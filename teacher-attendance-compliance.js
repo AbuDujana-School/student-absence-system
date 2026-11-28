@@ -2,7 +2,7 @@
    behavior records are never accessed. */
 (function () {
   "use strict";
-  const state = { mode: "today", requestId: 0, lastReport: null, loading: false, hostPrefix: "" };
+  const state = { mode: "today", requestIds: { dashboard: 0, arc: 0 }, reports: { dashboard: null, arc: null }, lastReport: null, loading: false, hostPrefix: "" };
   function reportId(id) {
     return state.hostPrefix ? "arc" + id.charAt(0).toUpperCase() + id.slice(1) : id;
   }
@@ -179,7 +179,8 @@
   }
   async function loadReport(fromOverride, toOverride, options) {
     state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
-    const requestId = ++state.requestId;
+    const hostKey = state.hostPrefix === "arc" ? "arc" : "dashboard";
+    const requestId = ++state.requestIds[hostKey];
     if (typeof fromOverride === "string" || typeof toOverride === "string") state.mode = "range";
     const dates = getDates();
     if (typeof fromOverride === "string") dates.from = fromOverride;
@@ -204,22 +205,26 @@
         reportRequest.admin_records_center = true;
       }
       const data = await appAuthRequest(reportRequest, token);
-      if (requestId !== state.requestId) return;
+      if (requestId !== state.requestIds[hostKey]) return;
       if (!data?.version) throw new Error("لا توجد نسخة جدول أسبوعي نشطة. لا يمكن احتساب الالتزام بدقة.");
       const report = makeReport(data, dates.from, dates.to, dates.today);
       state.lastReport = report;
+      state.reports[hostKey] = report;
       render(report);
       setStatus("تم تحديث التقرير. الحصة مكتملة فقط إذا وُجد سجل حفظ للحصة وكان اسم المعلم المسجل مطابقاً للمعلم المكلف.", "success");
     } catch (error) {
-      if (requestId !== state.requestId) return;
+      if (requestId !== state.requestIds[hostKey]) return;
       if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-rose-700">'+esc(error?.message || "تعذر تحميل التقرير.")+'</td></tr>';
       state.lastReport = null;
+      state.reports[hostKey] = null;
       reportElement("teachersActivityPrintBtn")?.setAttribute("disabled","disabled");
       setStatus(error?.message || "تعذر تحميل التقرير.", "error");
     }
   }
-  function printReport() {
-    const report = state.lastReport;
+  function printReport(options) {
+    if (options?.hostPrefix === "arc") state.hostPrefix = "arc";
+    else if (options?.hostPrefix === "dashboard") state.hostPrefix = "";
+    const report = state.reports[state.hostPrefix === "arc" ? "arc" : "dashboard"] || (state.hostPrefix === "arc" ? null : state.lastReport);
     if (!report?.rows?.length) { setStatus("لا توجد بيانات جاهزة للطباعة.", "error"); return; }
     // Some Android in-app browsers block window.open even when called from a
     // user click. Fall back to a same-page print frame instead of silently failing.
