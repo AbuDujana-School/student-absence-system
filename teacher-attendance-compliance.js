@@ -116,21 +116,28 @@
     }
 
     const saved = new Map();
-    Object.entries(db?.attendance || {}).forEach(([key, session]) => {
+    // The report API supplies attendance sessions freshly read from the
+    // authoritative attendance table for this exact date range. Never infer
+    // "not recorded" from an old local/offline cache.
+    (Array.isArray(data.attendance) ? data.attendance : []).forEach(session => {
       if (!session || typeof session !== "object") return;
-      const parsed = typeof parseAttendanceKey === "function" ? parseAttendanceKey(key) : null;
-      const date = String(parsed?.date || "");
-      const className = String(session.className || parsed?.className || "");
-      const period = Number(session.period || parsed?.period);
-      if (!date || date < from || date > to || date > today || !className || !Number.isInteger(period)) return;
-      saved.set(slotKey(date, period, className), normalize(session.teacher));
+      const date = String(session.date || "");
+      const className = String(session.className || "");
+      const period = Number(session.period);
+      const teacherName = normalize(session.teacherName);
+      if (!date || date < from || date > to || date > today || !className || !Number.isInteger(period) || !teacherName) return;
+      const key = slotKey(date, period, className);
+      const previous = saved.get(key);
+      const currentTime = Date.parse(String(session.updatedAt || "")) || 0;
+      const previousTime = Date.parse(String(previous?.updatedAt || "")) || 0;
+      if (!previous || currentTime >= previousTime) saved.set(key, { teacherName, updatedAt: session.updatedAt || null });
     });
 
     const rows = [];
     for (const item of expected.values()) {
       const complete = [], pending = [];
       for (const [key, slot] of item.slots) {
-        const savedTeacher = saved.get(key);
+        const savedTeacher = saved.get(key)?.teacherName;
         const label = slot.className + " — الحصة " + slot.period;
         if (savedTeacher && savedTeacher === normalize(item.name)) complete.push(label);
         else pending.push(label);
@@ -215,7 +222,7 @@
       const report = makeReport(data, dates.from, dates.to, dates.today);
       state.lastReport = report;
       render(report);
-      setStatus("تم تحديث التقرير. الحصة مكتملة فقط إذا وُجد سجل حفظ للحصة وكان اسم المعلم المسجل مطابقاً للمعلم المكلف.", "success");
+      setStatus("تم تحديث التقرير من سجلات الحضور المحفوظة على الخادم. الحصة مكتملة إذا طابق المعلم المسجل المعلم المكلف.", "success");
     } catch (error) {
       if (requestId !== state.requestId) return;
       if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-rose-700">'+esc(error?.message || "تعذر تحميل التقرير.")+'</td></tr>';
