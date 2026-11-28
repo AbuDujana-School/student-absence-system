@@ -1232,7 +1232,7 @@ async function handle(req: Request) {
         return reply(200, { ok: true, version: null, versions: [], teachers: [], cells: [], assignments: [] });
       }
       const versionIds = relevantVersions.map((version:any) => version.id);
-      const [cellGroups, rawAssignments] = await Promise.all([
+      const [cellGroups, rawAssignments, rawAttendance] = await Promise.all([
         Promise.all(relevantVersions.map(async (version:any) => {
           const rows = await fetchAllTimetableCells((from,to) => db.from("timetable_weekly_cells")
             .select("version_id,matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
@@ -1244,6 +1244,13 @@ async function handle(req: Request) {
           .in("version_id", versionIds).eq("assignment_type", "substitution")
           .gte("assignment_date", dateFrom).lte("assignment_date", dateTo)
           .order("assignment_date").order("period").order("id").range(from,to)),
+        // Read the authoritative saved registers directly for this report range.
+        // Do not rely on the browser's db.attendance cache, which may be stale or
+        // limited by the offline fallback retention window.
+        fetchAllSubstitutionRows((from,to) => db.from("attendance")
+          .select("date_str,class_name,teacher_name,period,updated_at")
+          .gte("date_str", dateFrom).lte("date_str", dateTo)
+          .order("date_str").order("period").order("class_name").range(from,to)),
       ]);
       const systemTeachers = directory.filter((teacher:any) => teacher.role === "teacher")
         .map((teacher:any) => ({ name: String(teacher.name || "").trim() })).filter((teacher:any) => teacher.name);
@@ -1268,11 +1275,18 @@ async function handle(req: Request) {
         classSections: Array.isArray(row.class_sections) ? row.class_sections : [],
         subject: String(row.subject || ""),
       }));
+      const attendance = (rawAttendance || []).map((row:any) => ({
+        date: String(row.date_str || ""),
+        className: String(row.class_name || ""),
+        teacher: String(row.teacher_name || "").trim(),
+        period: Number(row.period),
+      })).filter((row:any) => row.date && row.className && row.teacher &&
+        Number.isInteger(row.period) && row.period >= 1 && row.period <= 8);
       return reply(200, {
         ok: true, version: relevantVersions[relevantVersions.length - 1],
         versions: relevantVersions,
         teachers: directory.filter((teacher:any) => teacher.role === "teacher").map((teacher:any) => String(teacher.name || "").trim()).filter(Boolean),
-        cells, assignments,
+        cells, assignments, attendance,
       });
     } catch (error) {
       console.error("Teacher attendance compliance report data failed:", error instanceof Error ? error.message : "unknown");

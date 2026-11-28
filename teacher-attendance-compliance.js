@@ -113,14 +113,17 @@
       }
     }
 
+    // Always use the attendance snapshot returned by the same authenticated report
+    // request. The dashboard's db.attendance cache may be stale, partial, or limited
+    // to the local fallback window; it is not an authoritative report data source.
     const saved = new Map();
-    Object.entries(db?.attendance || {}).forEach(([key, session]) => {
+    (Array.isArray(data.attendance) ? data.attendance : []).forEach(session => {
       if (!session || typeof session !== "object") return;
-      const parsed = typeof parseAttendanceKey === "function" ? parseAttendanceKey(key) : null;
-      const date = String(parsed?.date || "");
-      const className = String(session.className || parsed?.className || "");
-      const period = Number(session.period || parsed?.period);
-      if (!date || date < from || date > to || date > today || !className || !Number.isInteger(period)) return;
+      const date = String(session.date || "");
+      const className = String(session.className || "");
+      const period = Number(session.period);
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date < from || date > to ||
+          date > today || !className || !Number.isInteger(period) || period < 1 || period > 8) return;
       saved.set(slotKey(date, period, className), normalize(session.teacher));
     });
 
