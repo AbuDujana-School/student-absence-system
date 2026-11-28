@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const complianceModule = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
+const backend = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
 const start = html.indexOf("function reportDateRangeDays(");
 const exportBoundary = html.indexOf("\n// Expose the validator", start);
 const end = exportBoundary > start ? exportBoundary : html.indexOf("\nfunction reportCatalog()", start);
@@ -40,7 +41,7 @@ test("report date range rejects invalid and reversed dates", () => {
 });
 
 test("report action preserves the validation message for the user", () => {
-  assert.match(html, /catch\s*\(e\)\s*\{\s*delete window\.__arcReportRange;\s*if\(msg\)msg\.textContent=e\.message/);
+  assert.match(html, /catch\s*\(e\)\s*\{\s*delete window\.__arcReportRange;\s*window\.__arcReportHostPrefix=\x27\x27;\s*if\(msg\)msg\.textContent=e\.message/);
 });
 
 
@@ -110,10 +111,48 @@ test("teacher activity report counts normalized multi-type behavior records", ()
 
 test("administrative records center mounts the timetable-backed compliance report instead of printing stale local totals", () => {
   assert.ok(html.includes("async function teacherComplianceReportsView(from,to)"));
-  assert.ok(html.includes("await window.loadTeachersActivityCompliance(from,to)"));
+  assert.ok(html.includes("await window.loadTeachersActivityCompliance(from,to,{hostPrefix:'arc'})"));
   assert.ok(html.includes("await teacherComplianceReportsView(from,to)"));
   assert.ok(html.includes("dashboardTeachersActivity"));
   assert.ok(complianceModule.includes("timetable_activity_report_data"));
   assert.ok(complianceModule.includes("reportRequest.admin_records_center = true"));
-  assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride)"));
+  assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride, options)"));
+});
+
+
+test("administrative compliance report owns its markup and does not move the dashboard report panel", () => {
+  const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const end = html.indexOf("\nasync function studentAffairsReportsView(from,to)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /arcTeachersActivityTableBody/);
+  assert.match(source, /hostPrefix:'arc'/);
+  assert.doesNotMatch(source, /dashboardTeachersActivity|appendChild\(panel\)|teacherActivityHome/);
+});
+
+test("timetable report endpoint retrieves saved attendance rows inside the requested date range", () => {
+  const start = backend.indexOf('if (body.action === "timetable_activity_report_data")');
+  const end = backend.indexOf('if (body.action === "timetable_teacher_weekly_get")', start);
+  assert.ok(start >= 0 && end > start);
+  const source = backend.slice(start, end);
+  assert.match(source, /db\.from\("attendance"\)/);
+  assert.match(source, /select\("record_key,date_str,class_name,period,teacher_name"\)/);
+  assert.match(source, /\.gte\("date_str", dateFrom\)\.lte\("date_str", dateTo\)/);
+  assert.match(source, /attendance:\s*\(attendanceRows\s*\|\|\s*\[\]\)\.map/);
+});
+
+
+test("absence and behavior reports render into administrative-owned hosts while retaining original PDF renderers", () => {
+  assert.match(html, /function adminReportHostElement\(id\)/);
+  for (const id of ["reportDatePicker","reportClassFilter","reportClassesContainer","behaviorReportDatePicker","behaviorReportClassFilter","behaviorReportClassesContainer"]) {
+    assert.ok(html.includes("adminReportHostElement('" + id + "')"), "Missing isolated host mapping for " + id);
+  }
+  const actionStart = html.indexOf("async function reportAction(k,from,to)");
+  const actionEnd = html.indexOf("\nfunction statsView()", actionStart);
+  const action = html.slice(actionStart, actionEnd);
+  assert.match(action, /arcReportClassesContainer/);
+  assert.match(action, /arcBehaviorReportClassesContainer/);
+  assert.match(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
+  assert.match(action, /window\.__arcReportHostPrefix=''/);
 });

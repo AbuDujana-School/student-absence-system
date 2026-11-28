@@ -9755,28 +9755,28 @@ function buildMorningAssemblyReportRows(rows) {
     .sort((a,b)=>b.count-a.count || String(a.className).localeCompare(String(b.className),'ar',{numeric:true}) || a.name.localeCompare(b.name,'ar'));
 }
 async function loadMorningAssemblyLatenessReport() {
-  const container = document.getElementById('morningAssemblyReportContainer'); if (!container) return;
+  const container = adminReportHostElement('morningAssemblyReportContainer'); if (!container) return;
   if (!canViewMorningAssemblyLatenessReport()) {
-    document.getElementById('morningAssemblyReportAccess')?.classList.remove('hidden');
-    document.getElementById('morningAssemblyReportAccess').textContent = 'لا تملك صلاحية الاطلاع على تقرير التأخر عن الطابور الصباحي.';
+    adminReportHostElement('morningAssemblyReportAccess')?.classList.remove('hidden');
+    adminReportHostElement('morningAssemblyReportAccess').textContent = 'لا تملك صلاحية الاطلاع على تقرير التأخر عن الطابور الصباحي.';
     return;
   }
   try {
     container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin ml-2"></i> جارٍ تحميل التقرير...</div>';
-    const requestedYear = document.getElementById('morningAssemblyReportYear')?.value || '';
+    const requestedYear = adminReportHostElement('morningAssemblyReportYear')?.value || '';
     const data = await callMorningAssemblyLatenessApi({action:'report',academic_year:requestedYear || undefined});
-    const yearSelect = document.getElementById('morningAssemblyReportYear');
+    const yearSelect = adminReportHostElement('morningAssemblyReportYear');
     if (yearSelect) {
       const years = Array.isArray(data.available_years) ? data.available_years : [data.academic_year];
       yearSelect.innerHTML = years.map(year => '<option value="' + escapeHtml(year) + '">' + escapeHtml(year) + '</option>').join('');
       yearSelect.value = data.academic_year;
     }
     morningAssemblyReportRows = buildMorningAssemblyReportRows(data.rows || []);
-    document.getElementById('morningAssemblyReportMeta').textContent = 'العام الدراسي ' + data.academic_year + ' · عدد الطلاب المتأخرين: ' + morningAssemblyReportRows.length;
+    adminReportHostElement('morningAssemblyReportMeta').textContent = 'العام الدراسي ' + data.academic_year + ' · عدد الطلاب المتأخرين: ' + morningAssemblyReportRows.length;
     if (!morningAssemblyReportRows.length) { container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">لا توجد سجلات تأخر لهذا العام الدراسي.</div>'; return; }
     const totalLate = morningAssemblyReportRows.reduce((sum,item)=>sum+item.count,0);
     const totalAbsence = morningAssemblyReportRows.reduce((sum,item)=>sum+item.absenceDays,0);
-    document.getElementById('morningAssemblyReportMeta').innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><small class="block text-[10px] text-slate-500">الطلاب المتأخرون</small><b class="text-xl text-slate-900">'+morningAssemblyReportRows.length+'</b></div><div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-3"><small class="block text-[10px] text-fuchsia-700">إجمالي مرات التأخر</small><b class="text-xl text-fuchsia-900">'+totalLate+'</b></div><div class="col-span-2 sm:col-span-1 rounded-2xl bg-rose-50 border border-rose-200 p-3"><small class="block text-[10px] text-rose-700">أيام الغياب المستحقة</small><b class="text-xl text-rose-900">'+totalAbsence+'</b></div></div><div class="flex flex-wrap gap-2 mt-3 text-[10px] font-black"><span class="rounded-lg border bg-white text-slate-800 px-3 py-2">1 مرة: أبيض</span><span class="rounded-lg border border-amber-300 bg-amber-100 text-amber-900 px-3 py-2">2–3: أصفر</span><span class="rounded-lg border border-rose-300 bg-rose-100 text-rose-900 px-3 py-2">4–7: أحمر</span><span class="rounded-lg border border-slate-900 bg-slate-950 text-white px-3 py-2">8+: أسود</span></div>';
+    adminReportHostElement('morningAssemblyReportMeta').innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><small class="block text-[10px] text-slate-500">الطلاب المتأخرون</small><b class="text-xl text-slate-900">'+morningAssemblyReportRows.length+'</b></div><div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-3"><small class="block text-[10px] text-fuchsia-700">إجمالي مرات التأخر</small><b class="text-xl text-fuchsia-900">'+totalLate+'</b></div><div class="col-span-2 sm:col-span-1 rounded-2xl bg-rose-50 border border-rose-200 p-3"><small class="block text-[10px] text-rose-700">أيام الغياب المستحقة</small><b class="text-xl text-rose-900">'+totalAbsence+'</b></div></div><div class="flex flex-wrap gap-2 mt-3 text-[10px] font-black"><span class="rounded-lg border bg-white text-slate-800 px-3 py-2">1 مرة: أبيض</span><span class="rounded-lg border border-amber-300 bg-amber-100 text-amber-900 px-3 py-2">2–3: أصفر</span><span class="rounded-lg border border-rose-300 bg-rose-100 text-rose-900 px-3 py-2">4–7: أحمر</span><span class="rounded-lg border border-slate-900 bg-slate-950 text-white px-3 py-2">8+: أسود</span></div>';
     let html = '<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-xs text-right"><thead class="bg-slate-900 text-white"><tr><th class="p-3">الترتيب</th><th class="p-3">الطالب / الصف</th><th class="p-3">مرات التأخر</th><th class="p-3">أيام الغياب</th><th class="p-3">تفاصيل التواريخ والأوقات</th></tr></thead><tbody>';
     morningAssemblyReportRows.forEach((item,index) => {
       const tier = item.count >= 8 ? 'tier-black' : item.count >= 4 ? 'tier-red' : item.count >= 2 ? 'tier-yellow' : 'tier-white';
@@ -9799,7 +9799,7 @@ function printMorningAssemblyLatenessReport() {
   if(!filtered.length){showToast('لا توجد حالات تأخر مسجلة في الفترة المحددة.','info');return;}
   const rows=filtered.map(function(item,index){const tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';return '<tr class="'+tier+'"><td>'+(index+1)+'</td><td><strong>'+escapeHtml(item.name)+'</strong><small>الصف '+escapeHtml(formatClassName(item.className))+'</small></td><td>'+item.count+'</td><td>'+item.absenceDays+'</td><td>'+item.events.map(function(e){return escapeHtml(e.late_date)+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(e.recorded_at))+' · '+escapeHtml(e.recorder_name||'—');}).join('<br>')+'</td></tr>';}).join('');
   const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(document.getElementById('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
 function renderBehaviorClassesGrid() {
@@ -10325,7 +10325,7 @@ function openClassDetailModal(className) {
 function sortAttendanceIssues(issues) { const O = { absent: 0, escape: 1, late: 2, outside: 3 }; return [...issues].sort((a, b) => { const s = (O[a[1]] ?? 4) - (O[b[1]] ?? 4); return s !== 0 ? s : String(a[0]).localeCompare(String(b[0]), 'ar'); }); }
 /* ============ Real-data late lesson follow-up report ============ */
 function getLateFollowupRows(){
- const from=document.getElementById('lateReportFrom')?.value||'',to=document.getElementById('lateReportTo')?.value||'',cf=document.getElementById('lateReportClassFilter')?.value||'all',rows=[];
+ const from=adminReportHostElement('lateReportFrom')?.value||'',to=adminReportHostElement('lateReportTo')?.value||'',cf=adminReportHostElement('lateReportClassFilter')?.value||'all',rows=[];
  Object.entries(db?.attendance||{}).forEach(([key,sd])=>{
   const m=String(key).match(/^(\d{4}-\d{2}-\d{2})_(.+)_p(\d+)$/);if(!m||!sd?.records)return;
   const date=m[1],className=m[2],period=Number(m[3]);if((from&&date<from)||(to&&date>to)||(cf!=='all'&&cf!==className))return;
@@ -10335,16 +10335,16 @@ function getLateFollowupRows(){
 }
 function renderLateFollowupReport(){
  if(!canAccessReport('reportClassLatenessFollowup'))return;
- const body=document.getElementById('lateFollowupReportBody');if(!body)return;
- const fromEl=document.getElementById('lateReportFrom'),toEl=document.getElementById('lateReportTo'),today=getOmanLocalDate();
+ const body=adminReportHostElement('lateFollowupReportBody');if(!body)return;
+ const fromEl=adminReportHostElement('lateReportFrom'),toEl=adminReportHostElement('lateReportTo'),today=getOmanLocalDate();
  if(!fromEl.value&&!toEl.value){const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-6);fromEl.value=d.toISOString().slice(0,10);toEl.value=today;}
  else if(!fromEl.value)fromEl.value=toEl.value;else if(!toEl.value)toEl.value=fromEl.value;
- if(fromEl.value>toEl.value){body.innerHTML='<tr><td colspan="6" class="p-8 text-red-600 text-xs font-bold">تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</td></tr>';document.getElementById('lateReportTotal').textContent='0';document.getElementById('lateReportStudents').textContent='0';return;}
- const sel=document.getElementById('lateReportClassFilter'),old=sel.value||'all';
+ if(fromEl.value>toEl.value){body.innerHTML='<tr><td colspan="6" class="p-8 text-red-600 text-xs font-bold">تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</td></tr>';adminReportHostElement('lateReportTotal').textContent='0';adminReportHostElement('lateReportStudents').textContent='0';return;}
+ const sel=adminReportHostElement('lateReportClassFilter'),old=sel.value||'all';
  sel.innerHTML='<option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(c=>'<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>').join('');
  sel.value=old==='all'||(db.classes||[]).includes(old)?old:'all';
  const rows=getLateFollowupRows(),students=new Set(rows.map(r=>r.className+'::'+r.student));
- document.getElementById('lateReportTotal').textContent=rows.length.toLocaleString('en-US');document.getElementById('lateReportStudents').textContent=students.size.toLocaleString('en-US');
+ adminReportHostElement('lateReportTotal').textContent=rows.length.toLocaleString('en-US');adminReportHostElement('lateReportStudents').textContent=students.size.toLocaleString('en-US');
  body.innerHTML=rows.length?rows.map((r,i)=>'<tr class="'+(i%2?'bg-slate-50 dark:bg-slate-900/40':'')+'"><td class="p-3 border">'+(i+1)+'</td><td class="p-3 border text-right font-bold">'+escapeHtml(r.student)+'</td><td class="p-3 border" dir="ltr">'+escapeHtml(formatClassName(r.className))+'</td><td class="p-3 border">'+r.period+'</td><td class="p-3 border" dir="ltr">'+escapeHtml(r.date)+'</td><td class="p-3 border">'+escapeHtml(r.teacher)+'</td></tr>').join(''):'<tr><td colspan="6" class="p-8 text-slate-400 text-xs">لا توجد حالات تأخر مسجلة في الفترة المحددة.</td></tr>';
 }
 function resetLateFollowupReport(){
@@ -10354,7 +10354,7 @@ function resetLateFollowupReport(){
 }
 function printLateFollowupReport(){
  if(!canAccessReport('reportClassLatenessFollowup')){showToast('لا تملك صلاحية طباعة كشف متابعة التأخر عن الحصص.','error');return;}
- const from=document.getElementById('lateReportFrom')?.value||'',to=document.getElementById('lateReportTo')?.value||'',cf=document.getElementById('lateReportClassFilter')?.value||'all';
+ const from=adminReportHostElement('lateReportFrom')?.value||'',to=adminReportHostElement('lateReportTo')?.value||'',cf=adminReportHostElement('lateReportClassFilter')?.value||'all';
  if(from>to){showToast('تحقق من الفترة الزمنية قبل الطباعة.','error');return;}
  const rows=getLateFollowupRows().sort((a,b)=>sortClassesList([a.className,b.className]).indexOf(a.className)-sortClassesList([a.className,b.className]).indexOf(b.className)||b.date.localeCompare(a.date)||a.period-b.period||a.student.localeCompare(b.student,'ar'));if(!rows.length){showToast('لا توجد حالات تأخر للطباعة في الفترة المحددة.','info');return;}
  const esc=escapeHtml,label=cf==='all'?'جميع الصفوف':'الصف '+formatClassName(cf);
@@ -10364,8 +10364,8 @@ function printLateFollowupReport(){
 let reserveDistributionReportRows = [];
 function initSubstitutionDistributionReport() {
   const today = getOmanLocalDate();
-  const from = document.getElementById('reserveDistributionFrom');
-  const to = document.getElementById('reserveDistributionTo');
+  const from = adminReportHostElement('reserveDistributionFrom');
+  const to = adminReportHostElement('reserveDistributionTo');
   if (from && !from.value) from.value = today;
   if (to && !to.value) to.value = today;
 }
@@ -10378,7 +10378,7 @@ function resetSubstitutionDistributionReport() {
   loadSubstitutionDistributionReport();
 }
 function setSubstitutionDistributionReportStatus(message, kind) {
-  const box = document.getElementById('reserveDistributionReportStatus');
+  const box = adminReportHostElement('reserveDistributionReportStatus');
   if (!box) return;
   box.textContent = message || '';
   box.classList.toggle('hidden', !message);
@@ -10387,8 +10387,8 @@ function setSubstitutionDistributionReportStatus(message, kind) {
     : 'border-cyan-200 bg-cyan-50 text-cyan-900 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-200');
 }
 function renderSubstitutionDistributionReport() {
-  const host = document.getElementById('reserveDistributionReportResults');
-  const summary = document.getElementById('reserveDistributionReportSummary');
+  const host = adminReportHostElement('reserveDistributionReportResults');
+  const summary = adminReportHostElement('reserveDistributionReportSummary');
   if (!host || !summary) return;
   const byDate = new Map();
   reserveDistributionReportRows.forEach(row => {
@@ -10432,13 +10432,13 @@ async function loadSubstitutionDistributionReport(silent) {
     return;
   }
   initSubstitutionDistributionReport();
-  const from = document.getElementById('reserveDistributionFrom')?.value || '';
-  const to = document.getElementById('reserveDistributionTo')?.value || '';
+  const from = adminReportHostElement('reserveDistributionFrom')?.value || '';
+  const to = adminReportHostElement('reserveDistributionTo')?.value || '';
   if (!from || !to || from > to) {
     setSubstitutionDistributionReportStatus('حدد فترة زمنية صحيحة؛ يجب ألا يتجاوز تاريخ البداية تاريخ النهاية.', 'error');
     return;
   }
-  const button = document.querySelector('#reserveDistributionReportPanel button[onclick="loadSubstitutionDistributionReport()"]');
+  const button = adminReportHostElement('reserveDistributionLoadBtn');
   if (button) { button.disabled = true; button.textContent = 'جارٍ تحميل التقرير...'; }
   setSubstitutionDistributionReportStatus('جارٍ تحميل جميع توزيعات الاحتياط من قاعدة البيانات...', 'info');
   try {
@@ -10514,19 +10514,24 @@ function printSubstitutionDistributionReport() {
   });
   window.printSchoolwideReserveDistributionReport(pages);
 }
+function adminReportHostElement(id) {
+  const prefix = window.__arcReportHostPrefix === 'arc' ? 'arc' : '';
+  return document.getElementById(prefix + id.charAt(0).toUpperCase() + id.slice(1));
+}
 function renderReportsSection() {
-  if (!canAccessReport('reportComprehensiveAbsence')) { document.getElementById('reportClassesContainer')?.replaceChildren(); return; }
-  const cf = document.getElementById('reportClassFilter').value;
-  const td = document.getElementById('reportDatePicker').value;
-  const c = document.getElementById('reportClassesContainer'); if (!c) return;
+  if (!canAccessReport('reportComprehensiveAbsence')) { adminReportHostElement('reportClassesContainer')?.replaceChildren(); return; }
+  const cf = adminReportHostElement('reportClassFilter').value;
+  const td = adminReportHostElement('reportDatePicker').value;
+  const c = adminReportHostElement('reportClassesContainer'); if (!c) return;
   c.innerHTML = '';
   const classes = cf === 'all' ? db.classes : [cf];
   classes.forEach(cn => {
     const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
     const sid = escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="reportGrid_${sid}"></div>`;
+    const gridId = (window.__arcReportHostPrefix === 'arc' ? 'arc' : '') + 'reportGrid_' + sid;
+    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="${gridId}"></div>`;
     c.appendChild(cb);
-    const g = document.getElementById(`reportGrid_${sid}`);
+    const g = cb.querySelector('#' + gridId);
     for (let p = 1; p <= 8; p++) {
       const sd = db.attendance[`${td}_${cn}_p${p}`];
       const rec = sd?.records || {}; const tn = sd?.teacher || '(غير مسجل)';
@@ -10544,12 +10549,12 @@ function renderReportsSection() {
       g.appendChild(pc);
     }
   });
-  if (canAccessReport('reportClassLatenessFollowup')) renderLateFollowupReport();
+  if (window.__arcReportHostPrefix !== 'arc' && canAccessReport('reportClassLatenessFollowup')) renderLateFollowupReport();
 }
 function printHorizontalReport() {
   if (!canAccessReport('reportComprehensiveAbsence')) { showToast('لا تملك صلاحية الاطلاع على تقارير الغياب الشامل.','error'); return; }
-  const endDate=document.getElementById('reportDatePicker').value,range=window.__arcReportRange||{from:endDate,to:endDate},dates=reportDateRangeDays(range.from||endDate,range.to||endDate);
-  const cf=document.getElementById('reportClassFilter').value,classes=sortClassesList(cf==='all'?db.classes:[cf]);
+  const endDate=adminReportHostElement('reportDatePicker').value,range=window.__arcReportRange||{from:endDate,to:endDate},dates=reportDateRangeDays(range.from||endDate,range.to||endDate);
+  const cf=adminReportHostElement('reportClassFilter').value,classes=sortClassesList(cf==='all'?db.classes:[cf]);
   let printHTML='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>غياب '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:"Tajawal",sans-serif;direction:rtl;font-size:10px;padding:5px}.report-day{page-break-after:always}.report-day:last-child{page-break-after:auto}.report-title-box{text-align:center;margin-bottom:15px;border-bottom:2px solid #065f46;padding-bottom:8px}.class-row-card{page-break-inside:avoid;border:2px solid #cbd5e1;border-radius:12px;margin-bottom:15px;background:#fff}.class-header-bar{padding:8px 14px;background:#f8fafc;border-bottom:2px solid #e2e8f0;display:flex;justify-content:space-between;font-weight:900;font-size:12px}.periods-horizontal-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:8px}.period-cell{border:1.5px solid #e2e8f0;border-radius:8px;padding:6px;min-height:130px;background:#f8fafc}.period-header{text-align:center;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:6px;background:#f1f5f9;border-radius:6px;padding-top:4px}.badge-absent{display:block;padding:3px 6px;text-align:center;border:2px solid #fbbf24;border-radius:9999px;background:#000;color:#fff;font-size:9px;font-weight:900;margin-bottom:4px}.badge-other{font-size:9px;font-weight:700;padding:2px 4px;margin-bottom:3px;border-radius:4px}</style></head><body>';
   dates.forEach(function(td){printHTML+='<section class="report-day"><div class="report-title-box"><h2>'+SCHOOL_NAME+' - تقرير الغياب</h2><p style="margin:4px 0 0 0;font-size:11px;color:#475569">التاريخ: '+escapeHtml(td)+' · الفترة: '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</p></div>';classes.forEach(function(cn){printHTML+='<div class="class-row-card"><div class="class-header-bar"><span>الصف: <span dir="ltr" style="display:inline-block">'+escapeHtml(formatClassName(cn))+'</span></span><span>التاريخ: '+escapeHtml(td)+'</span></div><div class="periods-horizontal-grid">';for(let p=1;p<=8;p++){const sd=db.attendance[td+'_'+cn+'_p'+p];printHTML+='<div class="period-cell"><div class="period-header"><div style="font-size:11px;font-weight:900">الحصة '+p+'</div><div style="font-size:8.5px;color:#64748b">('+escapeHtml(sd?.teacher||'غير مسجل')+')</div></div>';const iss=sortAttendanceIssues(Object.entries(sd?.records||{}).filter(function(x){return x[1]!=='present';})),hasAbsent=iss.some(function(x){return x[1]==='absent';});if(!sd)printHTML+='<div style="text-align:center;color:#64748b;font-size:9px;margin-top:25px;font-weight:700">لم يتم الرصد</div>';else{if(!hasAbsent)printHTML+='<div class="badge-absent">• لا غائب</div>';iss.forEach(function(x){const n=x[0],s=x[1];if(s==='absent')printHTML+='<div class="badge-absent">• '+escapeHtml(n)+' (غائب)</div>';else{const lb=s==='escape'?'متسرب':(s==='late'?'متأخر':'خارج');printHTML+='<div class="badge-other">• '+escapeHtml(n)+' ('+lb+')</div>';}});}printHTML+='</div>';}printHTML+='</div></div>';});printHTML+='</section>';});
   printHTML+='</body></html>';const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة.','error');return;}w.document.write(printHTML);w.document.close();w.focus();setTimeout(function(){w.print();},500);
@@ -10570,18 +10575,19 @@ function resetReportFilters() { document.getElementById('reportClassFilter').val
 function populateBehaviorReportClassSelect() { const s = document.getElementById('behaviorReportClassFilter'); if (!s) return; const c = s.value; s.innerHTML = '<option value="all">جميع الصفوف</option>'; sortClassesList(db.classes).forEach(x => s.innerHTML += `<option value="${escapeHtml(x)}">صف ${formatClassName(x)}</option>`); s.value = db.classes.includes(c) ? c : 'all'; }
 function resetBehaviorReportFilters() { document.getElementById('behaviorReportClassFilter').value = 'all'; document.getElementById('behaviorReportDatePicker').value = getOmanLocalDate(); renderBehaviorReportsSection(); }
 function renderBehaviorReportsSection() {
-  const cf = document.getElementById('behaviorReportClassFilter').value;
-  const td = document.getElementById('behaviorReportDatePicker').value;
-  const c = document.getElementById('behaviorReportClassesContainer'); if (!c) return;
+  const cf = adminReportHostElement('behaviorReportClassFilter').value;
+  const td = adminReportHostElement('behaviorReportDatePicker').value;
+  const c = adminReportHostElement('behaviorReportClassesContainer'); if (!c) return;
   c.innerHTML = '';
   const classes = cf === 'all' ? db.classes : [cf];
   const lbl = { normal: 'منضبط', eating: 'الأكل', talking: 'كلام', tools: 'أدوات', chaos: 'فوضى', sleeping: 'نوم', homework: 'واجب', other: 'أخرى' };
   classes.forEach(cn => {
     const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
     const sid = escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-teal-900">سلوكيات صف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="behaviorReportGrid_${sid}"></div>`;
+    const gridId = (window.__arcReportHostPrefix === 'arc' ? 'arc' : '') + 'behaviorReportGrid_' + sid;
+    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-teal-900">سلوكيات صف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="${gridId}"></div>`;
     c.appendChild(cb);
-    const g = document.getElementById(`behaviorReportGrid_${sid}`);
+    const g = cb.querySelector('#' + gridId);
     for (let p = 1; p <= 8; p++) {
       const sd = db.behaviors ? db.behaviors[`${td}_${cn}_p${p}`] : null;
       const tn = sd?.teacher || '(غير مسجل)';
@@ -10597,8 +10603,8 @@ function renderBehaviorReportsSection() {
 }
 function printHorizontalBehaviorReport() {
   if (!canAccessAdminTab('behaviorstats',activeUser)) { showToast('لا تملك صلاحية طباعة تقرير السلوكيات.','error'); return; }
-  const endDate=document.getElementById('behaviorReportDatePicker').value,range=window.__arcReportRange||{from:endDate,to:endDate},dates=reportDateRangeDays(range.from||endDate,range.to||endDate);
-  const cf=document.getElementById('behaviorReportClassFilter').value,classes=sortClassesList(cf==='all'?db.classes:[cf]),lbl={normal:'منضبط',eating:'الأكل',talking:'كلام',tools:'أدوات',chaos:'فوضى',sleeping:'نوم',homework:'واجب',other:'أخرى'};
+  const endDate=adminReportHostElement('behaviorReportDatePicker').value,range=window.__arcReportRange||{from:endDate,to:endDate},dates=reportDateRangeDays(range.from||endDate,range.to||endDate);
+  const cf=adminReportHostElement('behaviorReportClassFilter').value,classes=sortClassesList(cf==='all'?db.classes:[cf]),lbl={normal:'منضبط',eating:'الأكل',talking:'كلام',tools:'أدوات',chaos:'فوضى',sleeping:'نوم',homework:'واجب',other:'أخرى'};
   let printHTML='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>سلوكيات '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</title><style>@page{size:A4 landscape;margin:6mm}body{font-family:"Tajawal",sans-serif;direction:rtl;font-size:10px;padding:10px}.report-day{page-break-after:always}.report-day:last-child{page-break-after:auto}.header-title{text-align:center;margin-bottom:12px;border-bottom:2px solid #0d9488;padding-bottom:6px}.class-row-card{page-break-inside:avoid;border:2px solid #0d9488;border-radius:8px;margin-bottom:12px;background:#fff}.class-header-bar{padding:6px 12px;background:#0f766e;color:#fff;display:flex;justify-content:space-between;font-weight:bold;font-size:11px}.periods-horizontal-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:6px}.period-cell{border:1.5px solid #ccc;border-radius:6px;padding:4px;min-height:120px;background:#fafafa}.period-title{text-align:center;border-bottom:1px solid #ddd;padding-bottom:3px;margin-bottom:4px;background:#e6fffa;font-weight:bold}.item-violation{font-size:8.5px;font-weight:bold;color:#b91c1c;margin-bottom:3px;padding:2px;border-bottom:1px dashed #fca5a5}</style></head><body>';
   dates.forEach(function(td){printHTML+='<section class="report-day"><div class="header-title"><h2 style="margin:0;font-size:16px;color:#0f766e">'+SCHOOL_NAME+' - سلوكيات الطلاب</h2><p style="margin:2px 0 0 0;font-size:11px;color:#555">التاريخ: '+escapeHtml(td)+' · الفترة: '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</p></div>';classes.forEach(function(cn){printHTML+='<div class="class-row-card"><div class="class-header-bar"><span>الصف: <span dir="ltr" style="display:inline-block">'+escapeHtml(formatClassName(cn))+'</span></span><span>التاريخ: '+escapeHtml(td)+'</span></div><div class="periods-horizontal-grid">';for(let p=1;p<=8;p++){const sd=db.behaviors?db.behaviors[td+'_'+cn+'_p'+p]:null;printHTML+='<div class="period-cell"><div class="period-title">الحصة '+p+'<br><small>('+escapeHtml(sd?.teacher||'غير مسجل')+')</small></div>';const iss=Object.entries(sd?.records||{}).map(function(x){return [x[0],normalizeBehaviorRecord(x[1])];}).filter(function(x){return x[1].types.length;}).sort(function(a,b){return String(a[0]).localeCompare(String(b[0]),'ar');});if(!iss.length)printHTML+='<div style="text-align:center;color:#888;font-size:8px;margin-top:15px">منضبطون</div>';else iss.forEach(function(x){const n=x[0],o=x[1],labels=o.types.map(function(type){return (lbl[type]||type)+(type==='other'&&o.note?' - '+o.note:'');});printHTML+='<div class="item-violation">• '+escapeHtml(n)+'<br><span style="color:#333;font-weight:normal">['+escapeHtml(labels.join(' + '))+']</span></div>';});printHTML+='</div>';}printHTML+='</div></div>';});printHTML+='</section>';});
   printHTML+='</body></html>';const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة.','error');return;}w.document.write(printHTML);w.document.close();w.focus();setTimeout(function(){w.print();},500);
@@ -16857,8 +16863,9 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 }
 </style>
 <script src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
-<script src="./teacher-attendance-compliance.js?v=1"></script>
-<script src="./admin-report-center-adapters.js?v=20261128-independent-1"></script>
+<script src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
+<script src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
+<script src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
@@ -17230,19 +17237,20 @@ function openReportDateDialog(key){var report=reportCatalog().find(function(r){r
 function setReportDateShortcut(kind){var d=reportDateDefaults(),today=getOmanLocalDate(),from=d.from;if(kind==='7'){var x=new Date(today+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-6);from=x.toISOString().slice(0,10);}else if(kind==='month')from=today.slice(0,7)+'-01';modal.querySelector('#arcReportFrom').value=from;modal.querySelector('#arcReportTo').value=today;modal.querySelector('#arcReportDateError').textContent='';}
 function closeReportDateDialog(){modal?.querySelector('#arcReportDateDialog')?.classList.add('hidden');}
 async function teacherComplianceReportsView(from,to){
- var panel=document.getElementById('dashboardTeachersActivity');
- if(!panel||typeof window.loadTeachersActivityCompliance!=='function')throw Error('وحدة تقرير الالتزام برصد الغياب غير متاحة.');
- if(!teacherActivityHome)teacherActivityHome={parent:panel.parentNode,next:panel.nextSibling};
- view='teacherComplianceReports';head('تقرير الالتزام برصد الغياب','مطابقة الجدول الأسبوعي وتكليفات الاحتياط مع سجلات الرصد الفعلية',true);
- modal.querySelector('#arcBody').innerHTML='<div id="arcTeacherComplianceHost" class="min-w-0"></div>';
- panel.classList.remove('hidden');
- modal.querySelector('#arcTeacherComplianceHost').appendChild(panel);
- var fromInput=document.getElementById('teachersActivityFrom'),toInput=document.getElementById('teachersActivityTo');
- if(fromInput)fromInput.value=from;if(toInput)toInput.value=to;
- var range=document.getElementById('teachersActivityRange');if(range)range.classList.remove('hidden');
- document.getElementById('teachersActivityTodayBtn')?.classList.remove('bg-slate-900','text-white');
- document.getElementById('teachersActivityRangeBtn')?.classList.add('bg-slate-900','text-white');
- await window.loadTeachersActivityCompliance(from,to);
+ if(!tab('teachers'))throw Error('الصلاحية غير متاحة لتقرير الالتزام برصد الغياب.');
+ view='teacherComplianceReports';head('تقرير الالتزام برصد الغياب','مطابقة الجدول الأسبوعي وتكليفات الاحتياط مع سجلات الرصد المحفوظة مباشرة',true);
+ var body=modal.querySelector('#arcBody');
+ body.innerHTML='<section class="min-w-0 space-y-4" dir="rtl">'+
+ '<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2">'+
+ '<label class="text-xs font-bold text-slate-600">من تاريخ<input id="arcTeachersActivityFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-bold"></label>'+
+ '<label class="text-xs font-bold text-slate-600">إلى تاريخ<input id="arcTeachersActivityTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-bold"></label></div>'+
+ '<div class="mt-3 flex flex-wrap gap-2"><button type="button" class="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-black text-white" onclick="loadTeachersActivityCompliance(document.getElementById(\'arcTeachersActivityFrom\').value,document.getElementById(\'arcTeachersActivityTo\').value,{hostPrefix:\'arc\'})">عرض الفترة المحددة</button>'+
+ '<button id="arcTeachersActivityPrintBtn" type="button" disabled class="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white disabled:opacity-40" onclick="printTeachersActivityPDF({hostPrefix:&quot;arc&quot;})">طباعة التقرير PDF</button></div></div>'+
+ '<div id="arcTeachersActivitySummary" class="flex flex-wrap gap-2 text-xs font-bold"></div>'+
+ '<div id="arcTeachersActivityStatus" class="hidden rounded-xl border px-4 py-3 text-xs font-bold" role="status" aria-live="polite"></div>'+
+ '<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-inner"><table class="w-full min-w-[900px] text-xs text-right"><thead class="bg-slate-50 text-slate-700 font-black border-b border-slate-200"><tr><th class="p-3">المعلم</th><th class="p-3 text-center">عدد الحصص</th><th class="p-3">رصد الغياب</th><th class="p-3">لم يرصد الغياب</th><th class="p-3 text-center">نسبة الالتزام</th></tr></thead><tbody id="arcTeachersActivityTableBody" class="divide-y divide-slate-100 font-bold"><tr><td colspan="5" class="p-8 text-center text-slate-400">جارٍ تحميل التقرير...</td></tr></tbody></table></div>'+
+ '<p class="text-[10px] leading-5 text-slate-500">تُحتسب الحصة مكتملة عند وجود سجل حفظ للحصة باسم المعلم المكلف. وتُنقل الحصة المغطاة باحتياط إلى المعلم البديل، ولا تُحتسب التكليفات الملغاة.</p></section>';
+ await window.loadTeachersActivityCompliance(from,to,{hostPrefix:'arc'});
 }
 async function studentAffairsReportsView(from,to){
  var panel=document.getElementById('repStudentAffairsPanel');
@@ -17271,45 +17279,51 @@ async function reportAction(k,from,to){
   var handlers={
    absence:async function(){
     if(!rep('reportComprehensiveAbsence'))throw Error('الصلاحية غير متاحة لتقرير الغياب.');
-    if(typeof populateReportClassSelect==='function')populateReportClassSelect();
-    var date=document.getElementById('reportDatePicker'),classes=document.getElementById('reportClassFilter');
-    if(date)date.value=to;if(classes)classes.value='all';
-    window.__arcReportRange=range;
-    if(typeof renderReportsSection==='function')renderReportsSection();
-    if(typeof printHorizontalReport!=='function')throw Error('قالب تقرير الغياب غير متاح.');
-    printHorizontalReport();delete window.__arcReportRange;
+    if(typeof renderReportsSection!=='function'||typeof printHorizontalReport!=='function')throw Error('قالب تقرير الغياب الأصلي غير متاح.');
+    var options='<option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(function(c){return '<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>';}).join('');
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">التاريخ<input id="arcReportDatePicker" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">الصف<select id="arcReportClassFilter" class="mt-1 w-full rounded-xl border p-3">'+options+'</select></label></div></div><div id="arcReportClassesContainer" class="overflow-x-auto"></div></section>';
+    window.__arcReportHostPrefix='arc';window.__arcReportRange=range;
+    adminReportHostElement('reportDatePicker').value=to;adminReportHostElement('reportClassFilter').value='all';
+    renderReportsSection();printHorizontalReport();
+    delete window.__arcReportRange;window.__arcReportHostPrefix='';
    },
    behavior:async function(){
     if(!tab('behaviorstats'))throw Error('الصلاحية غير متاحة لتقرير السلوكيات.');
-    if(typeof populateBehaviorReportClassSelect==='function')populateBehaviorReportClassSelect();
-    var date=document.getElementById('behaviorReportDatePicker'),classes=document.getElementById('behaviorReportClassFilter');
-    if(date)date.value=to;if(classes)classes.value='all';
-    window.__arcReportRange=range;
-    if(typeof renderBehaviorReportsSection==='function')renderBehaviorReportsSection();
-    if(typeof printHorizontalBehaviorReport!=='function')throw Error('قالب تقرير السلوكيات غير متاح.');
-    printHorizontalBehaviorReport();delete window.__arcReportRange;
+    if(typeof renderBehaviorReportsSection!=='function'||typeof printHorizontalBehaviorReport!=='function')throw Error('قالب تقرير السلوكيات الأصلي غير متاح.');
+    var options='<option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(function(c){return '<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>';}).join('');
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">التاريخ<input id="arcBehaviorReportDatePicker" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">الصف<select id="arcBehaviorReportClassFilter" class="mt-1 w-full rounded-xl border p-3">'+options+'</select></label></div></div><div id="arcBehaviorReportClassesContainer" class="overflow-x-auto"></div></section>';
+    window.__arcReportHostPrefix='arc';window.__arcReportRange=range;
+    adminReportHostElement('behaviorReportDatePicker').value=to;adminReportHostElement('behaviorReportClassFilter').value='all';
+    renderBehaviorReportsSection();printHorizontalBehaviorReport();
+    delete window.__arcReportRange;window.__arcReportHostPrefix='';
    },
    morning:async function(){
     if(!rep('reportMorningAssemblyLateness'))throw Error('الصلاحية غير متاحة لتقرير الطابور الصباحي.');
-    window.__arcReportRange=range;
-    var yearSelect=document.getElementById('morningAssemblyReportYear');
     var academicYear=(function(){var parts=from.split('-'),year=Number(parts[0]),month=Number(parts[1]);return month>=9?year+'/'+(year+1):(year-1)+'/'+year;})();
-    if(yearSelect&&Array.from(yearSelect.options).some(function(option){return option.value===academicYear;}))yearSelect.value=academicYear;
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><label class="text-xs font-bold">العام الدراسي<select id="arcMorningAssemblyReportYear" class="mt-1 w-full rounded-xl border p-3"><option value="'+escapeHtml(academicYear)+'">'+escapeHtml(academicYear)+'</option></select></label><p class="mt-2 text-[10px] text-slate-500">الفترة المحددة: '+escapeHtml(from)+' إلى '+escapeHtml(to)+'</p><button type="button" class="mt-3 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white" onclick="printMorningAssemblyLatenessReport()">طباعة PDF</button></div><div id="arcMorningAssemblyReportAccess" class="hidden rounded-xl border p-3 text-xs font-bold"></div><div id="arcMorningAssemblyReportMeta" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div><div id="arcMorningAssemblyReportContainer" class="overflow-x-auto"></div></section>';
+    window.__arcReportHostPrefix='arc';window.__arcReportRange=range;
+    adminReportHostElement('morningAssemblyReportYear').value=academicYear;
     await loadMorningAssemblyLatenessReport();
     morningAssemblyReportRows=filterMorningAssemblyReportRowsByDate(morningAssemblyReportRows,from,to);
-    printMorningAssemblyLatenessReport();delete window.__arcReportRange;
+    printMorningAssemblyLatenessReport();
+    delete window.__arcReportRange;window.__arcReportHostPrefix='';
    },
    late:async function(){
     if(!rep('reportClassLatenessFollowup'))throw Error('الصلاحية غير متاحة لمتابعة التأخر عن الحصص.');
-    var start=document.getElementById('lateReportFrom'),end=document.getElementById('lateReportTo'),classes=document.getElementById('lateReportClassFilter');
-    if(start)start.value=from;if(end)end.value=to;if(classes)classes.value='all';
-    renderLateFollowupReport();printLateFollowupReport();
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">من تاريخ<input id="arcLateReportFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">إلى تاريخ<input id="arcLateReportTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold sm:col-span-2">الصف<select id="arcLateReportClassFilter" class="mt-1 w-full rounded-xl border p-3"><option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(function(c){return '<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>';}).join('')+'</select></label></div><div class="mt-3 flex items-center gap-3 text-xs font-bold"><span>السجلات: <b id="arcLateReportTotal">0</b></span><span>الطلاب: <b id="arcLateReportStudents">0</b></span><button type="button" class="mr-auto rounded-xl bg-slate-900 px-4 py-2 text-white" onclick="printLateFollowupReport()">طباعة PDF</button></div></div><div class="overflow-x-auto rounded-2xl border bg-white"><table class="w-full min-w-[760px] text-xs"><thead class="bg-slate-50"><tr><th class="p-3">م</th><th class="p-3">الطالب</th><th class="p-3">الصف</th><th class="p-3">الحصة</th><th class="p-3">التاريخ</th><th class="p-3">المعلم الراصد</th></tr></thead><tbody id="arcLateFollowupReportBody"></tbody></table></div></section>';
+    window.__arcReportHostPrefix='arc';
+    adminReportHostElement('lateReportFrom').value=from;adminReportHostElement('lateReportTo').value=to;adminReportHostElement('lateReportClassFilter').value='all';
+    renderLateFollowupReport();
+    printLateFollowupReport();
+    window.__arcReportHostPrefix='';
    },
    reserve:async function(){
     if(!rep('reportSubstitutionDistribution'))throw Error('الصلاحية غير متاحة لتقرير توزيع الاحتياط.');
-    var start=document.getElementById('reserveDistributionFrom'),end=document.getElementById('reserveDistributionTo');
-    if(start)start.value=from;if(end)end.value=to;
-    await loadSubstitutionDistributionReport();printSubstitutionDistributionReport();
+    modal.querySelector('#arcBody').innerHTML='<section id="arcReserveDistributionReportPanel" class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">من تاريخ<input id="arcReserveDistributionFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">إلى تاريخ<input id="arcReserveDistributionTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label></div><div class="mt-3 flex flex-wrap gap-2"><button id="arcReserveDistributionLoadBtn" type="button" class="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-black text-white" onclick="loadSubstitutionDistributionReport()">عرض التوزيعات</button><button type="button" class="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white" onclick="printSubstitutionDistributionReport()">طباعة PDF</button></div></div><div id="arcReserveDistributionReportStatus" class="hidden rounded-xl border p-3 text-xs font-bold"></div><div id="arcReserveDistributionReportSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div><div id="arcReserveDistributionReportResults" class="space-y-3"></div></section>';
+    window.__arcReportHostPrefix='arc';
+    adminReportHostElement('reserveDistributionFrom').value=from;adminReportHostElement('reserveDistributionTo').value=to;
+    await loadSubstitutionDistributionReport();
+    window.__arcReportHostPrefix='';
    },
    sa:async function(){
     if(!rep('reportStudentAffairs'))throw Error('الصلاحية غير متاحة لتقارير شؤون الطلبة.');
@@ -17327,7 +17341,7 @@ async function reportAction(k,from,to){
   else if(typeof handlers[k]==='function')await handlers[k]();
   else throw Error('الصلاحية غير متاحة أو أن قالب التقرير غير محمّل.');
  }catch(e){
-  delete window.__arcReportRange;
+  delete window.__arcReportRange;window.__arcReportHostPrefix='';
   if(msg)msg.textContent=e.message||'تعذر فتح التقرير.';
   showToast(e.message||'تعذر فتح التقرير.','error');
  }

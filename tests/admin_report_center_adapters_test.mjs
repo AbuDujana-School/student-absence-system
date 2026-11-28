@@ -35,7 +35,7 @@ test("unknown reports and missing adapters fail closed",async()=>{
  await assert.rejects(registry.execute("absence",{},{ }),/محوّل التقرير غير محمّل/);
 });
 test("the report center uses the detachable registry for catalog and dispatch",()=>{
- assert.match(html,/<script src="\.\/admin-report-center-adapters\.js\?v=20261128-independent-1"><\/script>/);
+ assert.match(html,/<script src="\.\/admin-report-center-adapters\.js\?v=20261129-independent-2"><\/script>/);
  const cs=html.indexOf("function reportCatalog()"),ce=html.indexOf("\nfunction reportsView()",cs);
  assert.ok(cs>=0&&ce>cs);assert.match(html.slice(cs,ce),/registry\.list/);
  const as=html.indexOf("async function reportAction(k,from,to)"),ae=html.indexOf("\nfunction statsView()",as);
@@ -89,9 +89,23 @@ test("Student Affairs and teacher-compliance PDF actions are the original sectio
  assert.ok(html.includes('onclick="repPrint()"'),"Student Affairs panel must retain its original PDF button");
  const compliance=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
  assert.ok(compliance.includes("window.printTeachersActivityPDF = printReport"),"Compliance module must expose its original PDF renderer");
- assert.ok(compliance.includes("function printReport()"),"Compliance PDF renderer must use its original print implementation");
+ assert.ok(compliance.includes("function printReport(options)"),"Compliance PDF renderer must use its original print implementation");
  assert.ok(html.includes('onclick="printTeachersActivityPDF()"'),"Teacher activity panel must retain its original PDF button");
  const registry=loadRegistry();
  assert.equal(registry.get("sa").pdfRenderer,"repPrint (original Student Affairs verified PDF renderer)");
  assert.equal(registry.get("teachers").pdfRenderer,"window.printTeachersActivityPDF (original compliance PDF renderer)");
+});
+
+
+test("teacher compliance report uses an independent administrative host rather than relocating the dashboard panel", () => {
+ const start=html.indexOf("async function teacherComplianceReportsView(from,to)");
+ const end=html.indexOf("\nasync function studentAffairsReportsView(from,to)",start);
+ assert.ok(start>=0&&end>start);
+ const view=html.slice(start,end);
+ assert.match(view,/arcTeachersActivityTableBody/);
+ assert.doesNotMatch(view,/dashboardTeachersActivity|appendChild\(panel\)/);
+ const compliance=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
+ assert.match(compliance,/function reportElement\(id\)/);
+ assert.match(compliance,/buildSavedAttendanceIndex\(data\.attendance/);
+ assert.doesNotMatch(compliance,/Object\.entries\(db\?\.attendance/);
 });
