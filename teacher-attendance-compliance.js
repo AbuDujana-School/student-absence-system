@@ -10,7 +10,9 @@
   const normalize = value => String(value || "").normalize("NFKC")
     .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و")
-    .replace(/ئ/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, "").trim();
+    .replace(/ئ/g, "ي").replace(/ة/g, "ه")
+    .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) >= 0x06f0 ? digit.charCodeAt(0)-0x06f0 : digit.charCodeAt(0)-0x0660))
+    .replace(/\s+/g, "").trim();
   const classValues = value => (Array.isArray(value) ? value : String(value || "").split(/[،,؛;]+/))
     .map(item => String(item || "").trim()).filter(Boolean);
   const slotKey = (date, period, className) => date + "|" + Number(period) + "|" + normalize(className);
