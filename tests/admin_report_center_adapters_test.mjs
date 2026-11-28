@@ -89,7 +89,7 @@ test("Student Affairs and teacher-compliance PDF actions are the original sectio
  assert.ok(html.includes('onclick="repPrint()"'),"Student Affairs panel must retain its original PDF button");
  const compliance=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
  assert.ok(compliance.includes("window.printTeachersActivityPDF = printReport"),"Compliance module must expose its original PDF renderer");
- assert.ok(compliance.includes("function printReport()"),"Compliance PDF renderer must use its original print implementation");
+ assert.ok(compliance.includes("function printReport(options)"),"Compliance PDF renderer must use its original print implementation");
  assert.ok(html.includes('onclick="printTeachersActivityPDF()"'),"Teacher activity panel must retain its original PDF button");
  const registry=loadRegistry();
  assert.equal(registry.get("sa").pdfRenderer,"repPrint (original Student Affairs verified PDF renderer)");
