@@ -10325,7 +10325,7 @@ function openClassDetailModal(className) {
 function sortAttendanceIssues(issues) { const O = { absent: 0, escape: 1, late: 2, outside: 3 }; return [...issues].sort((a, b) => { const s = (O[a[1]] ?? 4) - (O[b[1]] ?? 4); return s !== 0 ? s : String(a[0]).localeCompare(String(b[0]), 'ar'); }); }
 /* ============ Real-data late lesson follow-up report ============ */
 function getLateFollowupRows(){
- const from=document.getElementById('lateReportFrom')?.value||'',to=document.getElementById('lateReportTo')?.value||'',cf=document.getElementById('lateReportClassFilter')?.value||'all',rows=[];
+ const from=adminReportHostElement('lateReportFrom')?.value||'',to=adminReportHostElement('lateReportTo')?.value||'',cf=adminReportHostElement('lateReportClassFilter')?.value||'all',rows=[];
  Object.entries(db?.attendance||{}).forEach(([key,sd])=>{
   const m=String(key).match(/^(\d{4}-\d{2}-\d{2})_(.+)_p(\d+)$/);if(!m||!sd?.records)return;
   const date=m[1],className=m[2],period=Number(m[3]);if((from&&date<from)||(to&&date>to)||(cf!=='all'&&cf!==className))return;
@@ -10335,16 +10335,16 @@ function getLateFollowupRows(){
 }
 function renderLateFollowupReport(){
  if(!canAccessReport('reportClassLatenessFollowup'))return;
- const body=document.getElementById('lateFollowupReportBody');if(!body)return;
- const fromEl=document.getElementById('lateReportFrom'),toEl=document.getElementById('lateReportTo'),today=getOmanLocalDate();
+ const body=adminReportHostElement('lateFollowupReportBody');if(!body)return;
+ const fromEl=adminReportHostElement('lateReportFrom'),toEl=adminReportHostElement('lateReportTo'),today=getOmanLocalDate();
  if(!fromEl.value&&!toEl.value){const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-6);fromEl.value=d.toISOString().slice(0,10);toEl.value=today;}
  else if(!fromEl.value)fromEl.value=toEl.value;else if(!toEl.value)toEl.value=fromEl.value;
- if(fromEl.value>toEl.value){body.innerHTML='<tr><td colspan="6" class="p-8 text-red-600 text-xs font-bold">تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</td></tr>';document.getElementById('lateReportTotal').textContent='0';document.getElementById('lateReportStudents').textContent='0';return;}
- const sel=document.getElementById('lateReportClassFilter'),old=sel.value||'all';
+ if(fromEl.value>toEl.value){body.innerHTML='<tr><td colspan="6" class="p-8 text-red-600 text-xs font-bold">تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.</td></tr>';adminReportHostElement('lateReportTotal').textContent='0';adminReportHostElement('lateReportStudents').textContent='0';return;}
+ const sel=adminReportHostElement('lateReportClassFilter'),old=sel.value||'all';
  sel.innerHTML='<option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(c=>'<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>').join('');
  sel.value=old==='all'||(db.classes||[]).includes(old)?old:'all';
  const rows=getLateFollowupRows(),students=new Set(rows.map(r=>r.className+'::'+r.student));
- document.getElementById('lateReportTotal').textContent=rows.length.toLocaleString('en-US');document.getElementById('lateReportStudents').textContent=students.size.toLocaleString('en-US');
+ adminReportHostElement('lateReportTotal').textContent=rows.length.toLocaleString('en-US');adminReportHostElement('lateReportStudents').textContent=students.size.toLocaleString('en-US');
  body.innerHTML=rows.length?rows.map((r,i)=>'<tr class="'+(i%2?'bg-slate-50 dark:bg-slate-900/40':'')+'"><td class="p-3 border">'+(i+1)+'</td><td class="p-3 border text-right font-bold">'+escapeHtml(r.student)+'</td><td class="p-3 border" dir="ltr">'+escapeHtml(formatClassName(r.className))+'</td><td class="p-3 border">'+r.period+'</td><td class="p-3 border" dir="ltr">'+escapeHtml(r.date)+'</td><td class="p-3 border">'+escapeHtml(r.teacher)+'</td></tr>').join(''):'<tr><td colspan="6" class="p-8 text-slate-400 text-xs">لا توجد حالات تأخر مسجلة في الفترة المحددة.</td></tr>';
 }
 function resetLateFollowupReport(){
@@ -10354,7 +10354,7 @@ function resetLateFollowupReport(){
 }
 function printLateFollowupReport(){
  if(!canAccessReport('reportClassLatenessFollowup')){showToast('لا تملك صلاحية طباعة كشف متابعة التأخر عن الحصص.','error');return;}
- const from=document.getElementById('lateReportFrom')?.value||'',to=document.getElementById('lateReportTo')?.value||'',cf=document.getElementById('lateReportClassFilter')?.value||'all';
+ const from=adminReportHostElement('lateReportFrom')?.value||'',to=adminReportHostElement('lateReportTo')?.value||'',cf=adminReportHostElement('lateReportClassFilter')?.value||'all';
  if(from>to){showToast('تحقق من الفترة الزمنية قبل الطباعة.','error');return;}
  const rows=getLateFollowupRows().sort((a,b)=>sortClassesList([a.className,b.className]).indexOf(a.className)-sortClassesList([a.className,b.className]).indexOf(b.className)||b.date.localeCompare(a.date)||a.period-b.period||a.student.localeCompare(b.student,'ar'));if(!rows.length){showToast('لا توجد حالات تأخر للطباعة في الفترة المحددة.','info');return;}
  const esc=escapeHtml,label=cf==='all'?'جميع الصفوف':'الصف '+formatClassName(cf);
@@ -17309,9 +17309,12 @@ async function reportAction(k,from,to){
    },
    late:async function(){
     if(!rep('reportClassLatenessFollowup'))throw Error('الصلاحية غير متاحة لمتابعة التأخر عن الحصص.');
-    var start=document.getElementById('lateReportFrom'),end=document.getElementById('lateReportTo'),classes=document.getElementById('lateReportClassFilter');
-    if(start)start.value=from;if(end)end.value=to;if(classes)classes.value='all';
-    renderLateFollowupReport();printLateFollowupReport();
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">من تاريخ<input id="arcLateReportFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">إلى تاريخ<input id="arcLateReportTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold sm:col-span-2">الصف<select id="arcLateReportClassFilter" class="mt-1 w-full rounded-xl border p-3"><option value="all">جميع الصفوف</option>'+sortClassesList(db.classes||[]).map(function(c){return '<option value="'+escapeHtml(c)+'">صف '+escapeHtml(formatClassName(c))+'</option>';}).join('')+'</select></label></div><div class="mt-3 flex items-center gap-3 text-xs font-bold"><span>السجلات: <b id="arcLateReportTotal">0</b></span><span>الطلاب: <b id="arcLateReportStudents">0</b></span><button type="button" class="mr-auto rounded-xl bg-slate-900 px-4 py-2 text-white" onclick="printLateFollowupReport()">طباعة PDF</button></div></div><div class="overflow-x-auto rounded-2xl border bg-white"><table class="w-full min-w-[760px] text-xs"><thead class="bg-slate-50"><tr><th class="p-3">م</th><th class="p-3">الطالب</th><th class="p-3">الصف</th><th class="p-3">الحصة</th><th class="p-3">التاريخ</th><th class="p-3">المعلم الراصد</th></tr></thead><tbody id="arcLateFollowupReportBody"></tbody></table></div></section>';
+    window.__arcReportHostPrefix='arc';
+    adminReportHostElement('lateReportFrom').value=from;adminReportHostElement('lateReportTo').value=to;adminReportHostElement('lateReportClassFilter').value='all';
+    renderLateFollowupReport();
+    printLateFollowupReport();
+    window.__arcReportHostPrefix='';
    },
    reserve:async function(){
     if(!rep('reportSubstitutionDistribution'))throw Error('الصلاحية غير متاحة لتقرير توزيع الاحتياط.');
