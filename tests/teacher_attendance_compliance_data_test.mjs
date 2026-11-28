@@ -85,3 +85,30 @@ test("absence and behavior report renderers target the administrative host witho
   assert.match(behavior, /adminReportHostElement\('behaviorReportClassesContainer'\)/);
   assert.match(behavior, /cb\.querySelector\('#' \+ gridId\)/);
 });
+
+
+test("late, reserve, and morning-lateness reports use independent administrative controls and original printers", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const lateStart = html.indexOf("function getLateFollowupRows()");
+  const lateEnd = html.indexOf("\nfunction resetLateFollowupReport", lateStart);
+  assert.ok(lateStart >= 0 && lateEnd > lateStart);
+  const late = html.slice(lateStart, lateEnd);
+  assert.match(late, /adminReportHostElement\('lateReportFrom'\)/);
+  assert.match(late, /adminReportHostElement\('lateFollowupReportBody'\)/);
+  assert.match(late, /adminReportHostElement\('lateReportTotal'\)/);
+
+  const reserveStart = html.indexOf("function initSubstitutionDistributionReport()");
+  const reserveEnd = html.indexOf("\nfunction printSubstitutionDistributionReport()", reserveStart);
+  assert.ok(reserveStart >= 0 && reserveEnd > reserveStart);
+  const reserve = html.slice(reserveStart, reserveEnd);
+  assert.match(reserve, /adminReportHostElement\('reserveDistributionFrom'\)/);
+  assert.match(reserve, /adminReportHostElement\('reserveDistributionReportResults'\)/);
+  assert.match(reserve, /adminReportHostElement\('reserveDistributionLoadBtn'\)/);
+
+  const morningStart = html.indexOf("async function loadMorningAssemblyLatenessReport()");
+  const morningEnd = html.indexOf("\nfunction printMorningAssemblyLatenessReport()", morningStart);
+  assert.ok(morningStart >= 0 && morningEnd > morningStart);
+  const morning = html.slice(morningStart, morningEnd);
+  assert.match(morning, /adminReportHostElement\('morningAssemblyReportContainer'\)/);
+  assert.match(morning, /adminReportHostElement\('morningAssemblyReportYear'\)/);
+});
