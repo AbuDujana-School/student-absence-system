@@ -1282,7 +1282,7 @@ async function handle(req: Request) {
           date: String(row.date_str || ""),
           className: String(row.class_name || ""),
           period: Number(row.period),
-          teacherName: String(row.teacher_name || "").trim(),
+          teacherName: resolveTimetableTeacherName(row.teacher_name, row.teacher_name, systemTeachers) || String(row.teacher_name || "").trim(),
         })),
       });
     } catch (error) {
