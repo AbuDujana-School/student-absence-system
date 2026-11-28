@@ -8,7 +8,6 @@ on:
       - "admin-report-center-adapters.js"
       - "teacher-attendance-compliance.js"
       - "supabase/functions/timetable-management/index.ts"
-      - "tests/admin_report_center_independent_data_test.mjs"
       - "tests/admin_report_center_range_test.mjs"
       - "tests/admin_report_center_adapters_test.mjs"
       - "tests/admin_report_center_independent_data_test.mjs"
@@ -16,9 +15,15 @@ on:
   push:
     branches:
       - feature/admin-report-center-range-ui-20261126
+      - fix/admin-report-independent-attendance-source-20261128
     paths:
       - "index.html"
+      - "admin-report-center-adapters.js"
+      - "teacher-attendance-compliance.js"
+      - "supabase/functions/timetable-management/index.ts"
       - "tests/admin_report_center_range_test.mjs"
+      - "tests/admin_report_center_adapters_test.mjs"
+      - "tests/admin_report_center_independent_data_test.mjs"
       - ".github/workflows/admin-report-center-range-tests.yml"
 
 jobs:
