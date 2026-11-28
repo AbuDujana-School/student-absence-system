@@ -9755,28 +9755,28 @@ function buildMorningAssemblyReportRows(rows) {
     .sort((a,b)=>b.count-a.count || String(a.className).localeCompare(String(b.className),'ar',{numeric:true}) || a.name.localeCompare(b.name,'ar'));
 }
 async function loadMorningAssemblyLatenessReport() {
-  const container = document.getElementById('morningAssemblyReportContainer'); if (!container) return;
+  const container = adminReportHostElement('morningAssemblyReportContainer'); if (!container) return;
   if (!canViewMorningAssemblyLatenessReport()) {
-    document.getElementById('morningAssemblyReportAccess')?.classList.remove('hidden');
-    document.getElementById('morningAssemblyReportAccess').textContent = 'لا تملك صلاحية الاطلاع على تقرير التأخر عن الطابور الصباحي.';
+    adminReportHostElement('morningAssemblyReportAccess')?.classList.remove('hidden');
+    adminReportHostElement('morningAssemblyReportAccess').textContent = 'لا تملك صلاحية الاطلاع على تقرير التأخر عن الطابور الصباحي.';
     return;
   }
   try {
     container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin ml-2"></i> جارٍ تحميل التقرير...</div>';
-    const requestedYear = document.getElementById('morningAssemblyReportYear')?.value || '';
+    const requestedYear = adminReportHostElement('morningAssemblyReportYear')?.value || '';
     const data = await callMorningAssemblyLatenessApi({action:'report',academic_year:requestedYear || undefined});
-    const yearSelect = document.getElementById('morningAssemblyReportYear');
+    const yearSelect = adminReportHostElement('morningAssemblyReportYear');
     if (yearSelect) {
       const years = Array.isArray(data.available_years) ? data.available_years : [data.academic_year];
       yearSelect.innerHTML = years.map(year => '<option value="' + escapeHtml(year) + '">' + escapeHtml(year) + '</option>').join('');
       yearSelect.value = data.academic_year;
     }
     morningAssemblyReportRows = buildMorningAssemblyReportRows(data.rows || []);
-    document.getElementById('morningAssemblyReportMeta').textContent = 'العام الدراسي ' + data.academic_year + ' · عدد الطلاب المتأخرين: ' + morningAssemblyReportRows.length;
+    adminReportHostElement('morningAssemblyReportMeta').textContent = 'العام الدراسي ' + data.academic_year + ' · عدد الطلاب المتأخرين: ' + morningAssemblyReportRows.length;
     if (!morningAssemblyReportRows.length) { container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">لا توجد سجلات تأخر لهذا العام الدراسي.</div>'; return; }
     const totalLate = morningAssemblyReportRows.reduce((sum,item)=>sum+item.count,0);
     const totalAbsence = morningAssemblyReportRows.reduce((sum,item)=>sum+item.absenceDays,0);
-    document.getElementById('morningAssemblyReportMeta').innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><small class="block text-[10px] text-slate-500">الطلاب المتأخرون</small><b class="text-xl text-slate-900">'+morningAssemblyReportRows.length+'</b></div><div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-3"><small class="block text-[10px] text-fuchsia-700">إجمالي مرات التأخر</small><b class="text-xl text-fuchsia-900">'+totalLate+'</b></div><div class="col-span-2 sm:col-span-1 rounded-2xl bg-rose-50 border border-rose-200 p-3"><small class="block text-[10px] text-rose-700">أيام الغياب المستحقة</small><b class="text-xl text-rose-900">'+totalAbsence+'</b></div></div><div class="flex flex-wrap gap-2 mt-3 text-[10px] font-black"><span class="rounded-lg border bg-white text-slate-800 px-3 py-2">1 مرة: أبيض</span><span class="rounded-lg border border-amber-300 bg-amber-100 text-amber-900 px-3 py-2">2–3: أصفر</span><span class="rounded-lg border border-rose-300 bg-rose-100 text-rose-900 px-3 py-2">4–7: أحمر</span><span class="rounded-lg border border-slate-900 bg-slate-950 text-white px-3 py-2">8+: أسود</span></div>';
+    adminReportHostElement('morningAssemblyReportMeta').innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><div class="rounded-2xl bg-slate-50 border border-slate-200 p-3"><small class="block text-[10px] text-slate-500">الطلاب المتأخرون</small><b class="text-xl text-slate-900">'+morningAssemblyReportRows.length+'</b></div><div class="rounded-2xl bg-fuchsia-50 border border-fuchsia-200 p-3"><small class="block text-[10px] text-fuchsia-700">إجمالي مرات التأخر</small><b class="text-xl text-fuchsia-900">'+totalLate+'</b></div><div class="col-span-2 sm:col-span-1 rounded-2xl bg-rose-50 border border-rose-200 p-3"><small class="block text-[10px] text-rose-700">أيام الغياب المستحقة</small><b class="text-xl text-rose-900">'+totalAbsence+'</b></div></div><div class="flex flex-wrap gap-2 mt-3 text-[10px] font-black"><span class="rounded-lg border bg-white text-slate-800 px-3 py-2">1 مرة: أبيض</span><span class="rounded-lg border border-amber-300 bg-amber-100 text-amber-900 px-3 py-2">2–3: أصفر</span><span class="rounded-lg border border-rose-300 bg-rose-100 text-rose-900 px-3 py-2">4–7: أحمر</span><span class="rounded-lg border border-slate-900 bg-slate-950 text-white px-3 py-2">8+: أسود</span></div>';
     let html = '<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-xs text-right"><thead class="bg-slate-900 text-white"><tr><th class="p-3">الترتيب</th><th class="p-3">الطالب / الصف</th><th class="p-3">مرات التأخر</th><th class="p-3">أيام الغياب</th><th class="p-3">تفاصيل التواريخ والأوقات</th></tr></thead><tbody>';
     morningAssemblyReportRows.forEach((item,index) => {
       const tier = item.count >= 8 ? 'tier-black' : item.count >= 4 ? 'tier-red' : item.count >= 2 ? 'tier-yellow' : 'tier-white';
@@ -9799,7 +9799,7 @@ function printMorningAssemblyLatenessReport() {
   if(!filtered.length){showToast('لا توجد حالات تأخر مسجلة في الفترة المحددة.','info');return;}
   const rows=filtered.map(function(item,index){const tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';return '<tr class="'+tier+'"><td>'+(index+1)+'</td><td><strong>'+escapeHtml(item.name)+'</strong><small>الصف '+escapeHtml(formatClassName(item.className))+'</small></td><td>'+item.count+'</td><td>'+item.absenceDays+'</td><td>'+item.events.map(function(e){return escapeHtml(e.late_date)+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(e.recorded_at))+' · '+escapeHtml(e.recorder_name||'—');}).join('<br>')+'</td></tr>';}).join('');
   const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(document.getElementById('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
 function renderBehaviorClassesGrid() {
@@ -17299,13 +17299,14 @@ async function reportAction(k,from,to){
    },
    morning:async function(){
     if(!rep('reportMorningAssemblyLateness'))throw Error('الصلاحية غير متاحة لتقرير الطابور الصباحي.');
-    window.__arcReportRange=range;
-    var yearSelect=document.getElementById('morningAssemblyReportYear');
     var academicYear=(function(){var parts=from.split('-'),year=Number(parts[0]),month=Number(parts[1]);return month>=9?year+'/'+(year+1):(year-1)+'/'+year;})();
-    if(yearSelect&&Array.from(yearSelect.options).some(function(option){return option.value===academicYear;}))yearSelect.value=academicYear;
+    modal.querySelector('#arcBody').innerHTML='<section class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><label class="text-xs font-bold">العام الدراسي<select id="arcMorningAssemblyReportYear" class="mt-1 w-full rounded-xl border p-3"><option value="'+escapeHtml(academicYear)+'">'+escapeHtml(academicYear)+'</option></select></label><p class="mt-2 text-[10px] text-slate-500">الفترة المحددة: '+escapeHtml(from)+' إلى '+escapeHtml(to)+'</p><button type="button" class="mt-3 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white" onclick="printMorningAssemblyLatenessReport()">طباعة PDF</button></div><div id="arcMorningAssemblyReportAccess" class="hidden rounded-xl border p-3 text-xs font-bold"></div><div id="arcMorningAssemblyReportMeta" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div><div id="arcMorningAssemblyReportContainer" class="overflow-x-auto"></div></section>';
+    window.__arcReportHostPrefix='arc';window.__arcReportRange=range;
+    adminReportHostElement('morningAssemblyReportYear').value=academicYear;
     await loadMorningAssemblyLatenessReport();
     morningAssemblyReportRows=filterMorningAssemblyReportRowsByDate(morningAssemblyReportRows,from,to);
-    printMorningAssemblyLatenessReport();delete window.__arcReportRange;
+    printMorningAssemblyLatenessReport();
+    delete window.__arcReportRange;window.__arcReportHostPrefix='';
    },
    late:async function(){
     if(!rep('reportClassLatenessFollowup'))throw Error('الصلاحية غير متاحة لمتابعة التأخر عن الحصص.');
