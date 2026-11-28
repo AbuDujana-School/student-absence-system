@@ -17333,7 +17333,7 @@ async function reportAction(k,from,to){
   else if(typeof handlers[k]==='function')await handlers[k]();
   else throw Error('الصلاحية غير متاحة أو أن قالب التقرير غير محمّل.');
  }catch(e){
-  delete window.__arcReportRange;
+  delete window.__arcReportRange;window.__arcReportHostPrefix='';
   if(msg)msg.textContent=e.message||'تعذر فتح التقرير.';
   showToast(e.message||'تعذر فتح التقرير.','error');
  }
