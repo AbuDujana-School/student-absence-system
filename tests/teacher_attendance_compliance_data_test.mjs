@@ -57,7 +57,7 @@ test("server compliance action retrieves attendance sessions directly for the re
   const action = server.slice(start, end);
   assert.match(action, /db\.from\("attendance"\)/);
   assert.match(action, /\.gte\("date_str", dateFrom\)\.lte\("date_str", dateTo\)/);
-  assert.match(action, /teacherName: String\(row\.teacher_name/);
+  assert.match(action, /resolveTimetableTeacherName\(row\.teacher_name, row\.teacher_name, systemTeachers\)/);
   assert.match(action, /attendanceRows/);
 });
 
