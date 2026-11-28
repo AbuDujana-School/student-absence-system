@@ -114,12 +114,12 @@
     }
 
     const saved = new Map();
-    Object.entries(db?.attendance || {}).forEach(([key, session]) => {
+    const attendanceRows = Array.isArray(data.attendance) ? data.attendance : [];
+    attendanceRows.forEach(session => {
       if (!session || typeof session !== "object") return;
-      const parsed = typeof parseAttendanceKey === "function" ? parseAttendanceKey(key) : null;
-      const date = String(parsed?.date || "");
-      const className = String(session.className || parsed?.className || "");
-      const period = Number(session.period || parsed?.period);
+      const date = String(session.date || "");
+      const className = String(session.className || "");
+      const period = Number(session.period);
       if (!date || date < from || date > to || date > today || !className || !Number.isInteger(period)) return;
       saved.set(slotKey(date, period, className), normalize(session.teacher));
     });
