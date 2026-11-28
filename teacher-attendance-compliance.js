@@ -47,6 +47,19 @@
     }
     loadReport();
   }
+  function buildSavedAttendanceIndex(attendanceRows, from, to, today) {
+    const saved = new Map();
+    (Array.isArray(attendanceRows) ? attendanceRows : []).forEach(session => {
+      if (!session || typeof session !== "object") return;
+      const date = String(session.dateStr || session.date_str || "");
+      const className = String(session.className || session.class_name || "");
+      const period = Number(session.period);
+      const teacher = String(session.teacherName || session.teacher_name || "");
+      if (!date || date < from || date > to || (today && date > today) || !className || !Number.isInteger(period)) return;
+      saved.set(slotKey(date, period, className), normalize(teacher));
+    });
+    return saved;
+  }
   function makeReport(data, from, to, today) {
     const teachers = Array.isArray(data.teachers) ? data.teachers : [];
     const cells = Array.isArray(data.cells) ? data.cells : [];
@@ -113,16 +126,7 @@
       }
     }
 
-    const saved = new Map();
-    Object.entries(db?.attendance || {}).forEach(([key, session]) => {
-      if (!session || typeof session !== "object") return;
-      const parsed = typeof parseAttendanceKey === "function" ? parseAttendanceKey(key) : null;
-      const date = String(parsed?.date || "");
-      const className = String(session.className || parsed?.className || "");
-      const period = Number(session.period || parsed?.period);
-      if (!date || date < from || date > to || date > today || !className || !Number.isInteger(period)) return;
-      saved.set(slotKey(date, period, className), normalize(session.teacher));
-    });
+    const saved = buildSavedAttendanceIndex(data.attendance, from, to, today);
 
     const rows = [];
     for (const item of expected.values()) {
@@ -292,6 +296,7 @@
       '</main><script>window.addEventListener("load",function(){var ready=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();ready.then(function(){setTimeout(function(){window.focus();window.print()},500)})});<\\/script></body></html>';
     w.document.open(); w.document.write(html); w.document.close(); w.focus();
   }
+  window.TeacherAttendanceComplianceInternals = Object.freeze({ buildSavedAttendanceIndex });
   window.setTeachersActivityMode = setMode;
   window.loadTeachersActivityCompliance = loadReport;
   window.printTeachersActivityPDF = printReport;
