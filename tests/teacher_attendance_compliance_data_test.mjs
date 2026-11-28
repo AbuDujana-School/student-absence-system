@@ -60,3 +60,12 @@ test("server compliance action retrieves attendance sessions directly for the re
   assert.match(action, /teacherName: String\(row\.teacher_name/);
   assert.match(action, /attendanceRows/);
 });
+
+
+test("dashboard and administrative compliance reports keep separate request and print state", () => {
+  const module = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
+  assert.match(module, /requestIds:\s*\{\s*dashboard:\s*0,\s*arc:\s*0\s*\}/);
+  assert.match(module, /reports:\s*\{\s*dashboard:\s*null,\s*arc:\s*null\s*\}/);
+  assert.match(module, /state\.hostPrefix = options\?\.hostPrefix === "arc" \? "arc" : ""/);
+  assert.match(module, /state\.reports\[hostKey\] = report/);
+});
