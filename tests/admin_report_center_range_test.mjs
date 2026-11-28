@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const complianceModule = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
+const backend = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
 const start = html.indexOf("function reportDateRangeDays(");
 const exportBoundary = html.indexOf("\n// Expose the validator", start);
 const end = exportBoundary > start ? exportBoundary : html.indexOf("\nfunction reportCatalog()", start);
@@ -115,7 +116,7 @@ test("administrative records center mounts the timetable-backed compliance repor
   assert.ok(html.includes("dashboardTeachersActivity"));
   assert.ok(complianceModule.includes("timetable_activity_report_data"));
   assert.ok(complianceModule.includes("reportRequest.admin_records_center = true"));
-  assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride)"));
+  assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride, options)"));
 });
 
 
