@@ -10364,8 +10364,8 @@ function printLateFollowupReport(){
 let reserveDistributionReportRows = [];
 function initSubstitutionDistributionReport() {
   const today = getOmanLocalDate();
-  const from = document.getElementById('reserveDistributionFrom');
-  const to = document.getElementById('reserveDistributionTo');
+  const from = adminReportHostElement('reserveDistributionFrom');
+  const to = adminReportHostElement('reserveDistributionTo');
   if (from && !from.value) from.value = today;
   if (to && !to.value) to.value = today;
 }
@@ -10378,7 +10378,7 @@ function resetSubstitutionDistributionReport() {
   loadSubstitutionDistributionReport();
 }
 function setSubstitutionDistributionReportStatus(message, kind) {
-  const box = document.getElementById('reserveDistributionReportStatus');
+  const box = adminReportHostElement('reserveDistributionReportStatus');
   if (!box) return;
   box.textContent = message || '';
   box.classList.toggle('hidden', !message);
@@ -10387,8 +10387,8 @@ function setSubstitutionDistributionReportStatus(message, kind) {
     : 'border-cyan-200 bg-cyan-50 text-cyan-900 dark:border-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-200');
 }
 function renderSubstitutionDistributionReport() {
-  const host = document.getElementById('reserveDistributionReportResults');
-  const summary = document.getElementById('reserveDistributionReportSummary');
+  const host = adminReportHostElement('reserveDistributionReportResults');
+  const summary = adminReportHostElement('reserveDistributionReportSummary');
   if (!host || !summary) return;
   const byDate = new Map();
   reserveDistributionReportRows.forEach(row => {
@@ -10432,13 +10432,13 @@ async function loadSubstitutionDistributionReport(silent) {
     return;
   }
   initSubstitutionDistributionReport();
-  const from = document.getElementById('reserveDistributionFrom')?.value || '';
-  const to = document.getElementById('reserveDistributionTo')?.value || '';
+  const from = adminReportHostElement('reserveDistributionFrom')?.value || '';
+  const to = adminReportHostElement('reserveDistributionTo')?.value || '';
   if (!from || !to || from > to) {
     setSubstitutionDistributionReportStatus('حدد فترة زمنية صحيحة؛ يجب ألا يتجاوز تاريخ البداية تاريخ النهاية.', 'error');
     return;
   }
-  const button = document.querySelector('#reserveDistributionReportPanel button[onclick="loadSubstitutionDistributionReport()"]');
+  const button = adminReportHostElement('reserveDistributionLoadBtn');
   if (button) { button.disabled = true; button.textContent = 'جارٍ تحميل التقرير...'; }
   setSubstitutionDistributionReportStatus('جارٍ تحميل جميع توزيعات الاحتياط من قاعدة البيانات...', 'info');
   try {
@@ -17318,9 +17318,11 @@ async function reportAction(k,from,to){
    },
    reserve:async function(){
     if(!rep('reportSubstitutionDistribution'))throw Error('الصلاحية غير متاحة لتقرير توزيع الاحتياط.');
-    var start=document.getElementById('reserveDistributionFrom'),end=document.getElementById('reserveDistributionTo');
-    if(start)start.value=from;if(end)end.value=to;
-    await loadSubstitutionDistributionReport();printSubstitutionDistributionReport();
+    modal.querySelector('#arcBody').innerHTML='<section id="arcReserveDistributionReportPanel" class="space-y-3" dir="rtl"><div class="rounded-2xl border border-slate-200 bg-white p-4"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-bold">من تاريخ<input id="arcReserveDistributionFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border p-3"></label><label class="text-xs font-bold">إلى تاريخ<input id="arcReserveDistributionTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border p-3"></label></div><div class="mt-3 flex flex-wrap gap-2"><button id="arcReserveDistributionLoadBtn" type="button" class="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-black text-white" onclick="loadSubstitutionDistributionReport()">عرض التوزيعات</button><button type="button" class="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white" onclick="printSubstitutionDistributionReport()">طباعة PDF</button></div></div><div id="arcReserveDistributionReportStatus" class="hidden rounded-xl border p-3 text-xs font-bold"></div><div id="arcReserveDistributionReportSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div><div id="arcReserveDistributionReportResults" class="space-y-3"></div></section>';
+    window.__arcReportHostPrefix='arc';
+    adminReportHostElement('reserveDistributionFrom').value=from;adminReportHostElement('reserveDistributionTo').value=to;
+    await loadSubstitutionDistributionReport();
+    window.__arcReportHostPrefix='';
    },
    sa:async function(){
     if(!rep('reportStudentAffairs'))throw Error('الصلاحية غير متاحة لتقارير شؤون الطلبة.');
