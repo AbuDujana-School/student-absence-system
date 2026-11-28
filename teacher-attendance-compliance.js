@@ -55,7 +55,7 @@
       const className = String(session.className || session.class_name || "");
       const period = Number(session.period);
       const teacher = String(session.teacherName || session.teacher_name || "");
-      if (!date || date < from || date > to || (today && date > today) || !className || !Number.isInteger(period)) return;
+      if (!date || date < from || date > to || (today && date > today) || !className || !Number.isInteger(period) || period < 1 || period > 8) return;
       saved.set(slotKey(date, period, className), normalize(teacher));
     });
     return saved;
