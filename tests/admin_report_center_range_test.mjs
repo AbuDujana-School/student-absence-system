@@ -113,10 +113,10 @@ test("administrative records center mounts its own compliance report without mov
   assert.ok(html.includes("window.mountAdminTeacherComplianceReport(host,from,to)"));
   assert.ok(html.includes("await teacherComplianceReportsView(from,to)"));
   const viewStart = html.indexOf("async function teacherComplianceReportsView(from,to)");
-  const viewEnd = html.indexOf("\\nasync function studentAffairsReportsView", viewStart);
+  const viewEnd = html.indexOf("\nasync function studentAffairsReportsView", viewStart);
   assert.ok(viewStart >= 0 && viewEnd > viewStart);
   const viewSource = html.slice(viewStart, viewEnd);
-  assert.doesNotMatch(viewSource, /dashboardTeachersActivity|appendChild\\(panel\\)/);
+  assert.doesNotMatch(viewSource, /dashboardTeachersActivity|appendChild\(panel\)/);
   assert.ok(complianceModule.includes("window.mountAdminTeacherComplianceReport = mountReport"));
   assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride)"));
   assert.ok(complianceModule.includes("data.attendance"));
