@@ -1245,6 +1245,10 @@ async function handle(req: Request) {
           .gte("assignment_date", dateFrom).lte("assignment_date", dateTo)
           .order("assignment_date").order("period").order("id").range(from,to)),
       ]);
+      const attendanceRows = await fetchAllSubstitutionRows((from,to) => db.from("attendance")
+        .select("record_key,date_str,class_name,period,teacher_name")
+        .gte("date_str", dateFrom).lte("date_str", dateTo)
+        .order("date_str").order("class_name").order("period").range(from,to));
       const systemTeachers = directory.filter((teacher:any) => teacher.role === "teacher")
         .map((teacher:any) => ({ name: String(teacher.name || "").trim() })).filter((teacher:any) => teacher.name);
       const cells = cellGroups.flat().map((cell:any) => ({
@@ -1273,6 +1277,13 @@ async function handle(req: Request) {
         versions: relevantVersions,
         teachers: directory.filter((teacher:any) => teacher.role === "teacher").map((teacher:any) => String(teacher.name || "").trim()).filter(Boolean),
         cells, assignments,
+        attendance: (attendanceRows || []).map((row:any) => ({
+          recordKey: String(row.record_key || ""),
+          date: String(row.date_str || ""),
+          className: String(row.class_name || ""),
+          period: Number(row.period),
+          teacherName: String(row.teacher_name || "").trim(),
+        })),
       });
     } catch (error) {
       console.error("Teacher attendance compliance report data failed:", error instanceof Error ? error.message : "unknown");
