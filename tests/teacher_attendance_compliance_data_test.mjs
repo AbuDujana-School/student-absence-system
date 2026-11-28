@@ -69,3 +69,18 @@ test("dashboard and administrative compliance reports keep separate request and 
   assert.match(module, /state\.hostPrefix = options\?\.hostPrefix === "arc" \? "arc" : ""/);
   assert.match(module, /state\.reports\[hostKey\] = report/);
 });
+
+
+test("absence and behavior report renderers target the administrative host without touching dashboard containers", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const absenceStart = html.indexOf("function renderReportsSection()");
+  const behaviorStart = html.indexOf("function renderBehaviorReportsSection()");
+  const printAbsenceStart = html.indexOf("function printHorizontalReport()");
+  assert.ok(absenceStart >= 0 && behaviorStart > absenceStart && printAbsenceStart > behaviorStart);
+  const absence = html.slice(absenceStart, behaviorStart);
+  const behavior = html.slice(behaviorStart, printAbsenceStart);
+  assert.match(absence, /adminReportHostElement\('reportClassesContainer'\)/);
+  assert.match(absence, /cb\.querySelector\('#' \+ gridId\)/);
+  assert.match(behavior, /adminReportHostElement\('behaviorReportClassesContainer'\)/);
+  assert.match(behavior, /cb\.querySelector\('#' \+ gridId\)/);
+});
