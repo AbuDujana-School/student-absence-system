@@ -6,8 +6,12 @@ on:
     paths:
       - "index.html"
       - "admin-report-center-adapters.js"
+      - "teacher-attendance-compliance.js"
+      - "supabase/functions/timetable-management/index.ts"
       - "tests/admin_report_center_range_test.mjs"
       - "tests/admin_report_center_adapters_test.mjs"
+      - "supabase/functions/timetable-management/index.ts"
+      - "teacher-attendance-compliance.js"
       - ".github/workflows/admin-report-center-range-tests.yml"
   push:
     branches:
