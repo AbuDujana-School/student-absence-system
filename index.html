@@ -10522,15 +10522,16 @@ function renderReportsSection() {
   if (!canAccessReport('reportComprehensiveAbsence')) { adminReportHostElement('reportClassesContainer')?.replaceChildren(); return; }
   const cf = adminReportHostElement('reportClassFilter').value;
   const td = adminReportHostElement('reportDatePicker').value;
-  const c = document.getElementById('reportClassesContainer'); if (!c) return;
+  const c = adminReportHostElement('reportClassesContainer'); if (!c) return;
   c.innerHTML = '';
   const classes = cf === 'all' ? db.classes : [cf];
   classes.forEach(cn => {
     const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
     const sid = escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="reportGrid_${sid}"></div>`;
+    const gridId = (window.__arcReportHostPrefix === 'arc' ? 'arc' : '') + 'reportGrid_' + sid;
+    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="${gridId}"></div>`;
     c.appendChild(cb);
-    const g = document.getElementById(`reportGrid_${sid}`);
+    const g = cb.querySelector('#' + gridId);
     for (let p = 1; p <= 8; p++) {
       const sd = db.attendance[`${td}_${cn}_p${p}`];
       const rec = sd?.records || {}; const tn = sd?.teacher || '(غير مسجل)';
@@ -10583,9 +10584,10 @@ function renderBehaviorReportsSection() {
   classes.forEach(cn => {
     const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
     const sid = escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-teal-900">سلوكيات صف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="behaviorReportGrid_${sid}"></div>`;
+    const gridId = (window.__arcReportHostPrefix === 'arc' ? 'arc' : '') + 'behaviorReportGrid_' + sid;
+    cb.innerHTML = `<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-teal-900">سلوكيات صف: ${ltrHtml(cn)}</span><span class="font-extrabold text-sm">التاريخ: ${escapeHtml(td)}</span></div><div class="grid grid-cols-8 gap-2" id="${gridId}"></div>`;
     c.appendChild(cb);
-    const g = document.getElementById(`behaviorReportGrid_${sid}`);
+    const g = cb.querySelector('#' + gridId);
     for (let p = 1; p <= 8; p++) {
       const sd = db.behaviors ? db.behaviors[`${td}_${cn}_p${p}`] : null;
       const tn = sd?.teacher || '(غير مسجل)';
