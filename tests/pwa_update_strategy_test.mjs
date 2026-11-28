@@ -24,6 +24,11 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
 });
 
+test('service worker precaches the exact versioned compliance module requested by the app', () => {
+  assert.ok(html.includes('teacher-attendance-compliance.js?v=2'));
+  assert.ok(sw.includes('teacher-attendance-compliance.js?v=2'));
+});
+
 test('installed pages refresh after a new worker controls the login page', () => {
   assert.match(html, /hadControllerAtStartup = Boolean\(navigator\.serviceWorker\.controller\)/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\("controllerchange"/);
