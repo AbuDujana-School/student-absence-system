@@ -110,9 +110,12 @@ test("teacher activity report counts normalized multi-type behavior records", ()
 
 test("administrative records center mounts the timetable-backed compliance report instead of printing stale local totals", () => {
   assert.ok(html.includes("async function teacherComplianceReportsView(from,to)"));
-  assert.ok(html.includes("sourcePanel.cloneNode(true)"));
-  assert.ok(html.includes("await window.mountTeachersActivityCompliance(isolatedPanel,from,to)"));
-  assert.ok(!html.includes("appendChild(panel)"), "administrative compliance must not move the dashboard panel");
+  const complianceStart = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const complianceEnd = html.indexOf("\\nasync function studentAffairsReportsView", complianceStart);
+  const complianceView = html.slice(complianceStart, complianceEnd);
+  assert.ok(complianceView.includes("sourcePanel.cloneNode(true)"));
+  assert.ok(complianceView.includes("await window.mountTeachersActivityCompliance(isolatedPanel,from,to)"));
+  assert.doesNotMatch(complianceView, /appendChild\\(panel\\)/, "administrative compliance must not move the dashboard panel");
   assert.ok(html.includes("await teacherComplianceReportsView(from,to)"));
   assert.ok(html.includes("dashboardTeachersActivity"));
   assert.ok(complianceModule.includes("timetable_activity_report_data"));
