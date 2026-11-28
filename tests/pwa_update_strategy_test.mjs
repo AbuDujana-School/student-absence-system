@@ -19,9 +19,14 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v64/);
-  assert.match(sw, /abudujana-static-v71/);
+  assert.match(sw, /abudujana-app-v66/);
+  assert.match(sw, /abudujana-static-v73/);
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
+});
+
+test('service worker precaches the exact versioned compliance module requested by the app', () => {
+  assert.ok(html.includes('teacher-attendance-compliance.js?v=2'));
+  assert.ok(sw.includes('teacher-attendance-compliance.js?v=2'));
 });
 
 test('installed pages refresh after a new worker controls the login page', () => {

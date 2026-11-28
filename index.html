@@ -16857,7 +16857,7 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 }
 </style>
 <script src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
-<script src="./teacher-attendance-compliance.js?v=1"></script>
+<script src="./teacher-attendance-compliance.js?v=2"></script>
 <script src="./admin-report-center-adapters.js?v=20261128-independent-1"></script>
 
 <style id="substitution-single-screen-theme-v3">
@@ -17136,7 +17136,7 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
    authenticated state and existing report functions without changing auth. */
 (function(){
 'use strict';
-var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null;
+var modal=null,view='hub',pulse=null,repPanelHome=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function canViewAdminRecords(user=activeUser){if(!user)return false;var p=user.permissions||{};return isGeneralAdminUser(user)||user.canViewAdminRecords===true||p.canViewAdminRecords===true||p.adminRecords===true||p.additionalAdminOverrides?.adminRecords===true;}
 function allowed(){return canViewAdminRecords(activeUser);}
@@ -17181,7 +17181,7 @@ function sync(){var c=document.getElementById('adminRecordsDashboardCard');if(c)
 function open(){if(!allowed()){showToast('لا تملك صلاحية الاطلاع على السجلات الإدارية.','error');return;}ensureModal();document.getElementById('dashboardSelectionView')?.classList.add('hidden');modal.classList.remove('hidden');document.body.style.overflow='hidden';hub();}
 function restoreRepPanel(){
  if(repPanelHome){var panel=document.getElementById('repStudentAffairsPanel');if(panel&&repPanelHome.parent){if(repPanelHome.next&&repPanelHome.next.parentNode===repPanelHome.parent)repPanelHome.parent.insertBefore(panel,repPanelHome.next);else repPanelHome.parent.appendChild(panel);}repPanelHome=null;}
- if(teacherActivityHome){var activity=document.getElementById('dashboardTeachersActivity');if(activity&&teacherActivityHome.parent){if(teacherActivityHome.next&&teacherActivityHome.next.parentNode===teacherActivityHome.parent)teacherActivityHome.parent.insertBefore(activity,teacherActivityHome.next);else teacherActivityHome.parent.appendChild(activity);}teacherActivityHome=null;}
+ if(typeof window.unmountTeachersActivityCompliance==='function')window.unmountTeachersActivityCompliance();
 }
  function close(){if(!modal)return;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}
 function head(t,s,b,pulseHeader){modal.querySelector('#arcTitle').textContent=t;modal.querySelector('#arcSubtitle').textContent=s;modal.querySelector('#arcBack').classList.toggle('hidden',!b);modal.classList.toggle('arc-pulse-mode',!!pulseHeader);var h=modal.querySelector('.arc-head'),old=h.querySelector('#arcPulseMeta');if(old)old.remove();if(pulseHeader){var tools=document.createElement('div');tools.id='arcPulseMeta';tools.className='arc-pulse-meta';tools.innerHTML='<span class="arc-live"><i></i> بث مباشر</span><span class="arc-date">'+esc(getOmanLocalDate())+'</span><button type="button" class="arc-btn teal" data-arc-action="refresh"><i class="fa-solid fa-rotate"></i> تحديث</button>';h.insertBefore(tools,h.lastElementChild);}}
@@ -17230,19 +17230,15 @@ function openReportDateDialog(key){var report=reportCatalog().find(function(r){r
 function setReportDateShortcut(kind){var d=reportDateDefaults(),today=getOmanLocalDate(),from=d.from;if(kind==='7'){var x=new Date(today+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-6);from=x.toISOString().slice(0,10);}else if(kind==='month')from=today.slice(0,7)+'-01';modal.querySelector('#arcReportFrom').value=from;modal.querySelector('#arcReportTo').value=today;modal.querySelector('#arcReportDateError').textContent='';}
 function closeReportDateDialog(){modal?.querySelector('#arcReportDateDialog')?.classList.add('hidden');}
 async function teacherComplianceReportsView(from,to){
- var panel=document.getElementById('dashboardTeachersActivity');
- if(!panel||typeof window.loadTeachersActivityCompliance!=='function')throw Error('وحدة تقرير الالتزام برصد الغياب غير متاحة.');
- if(!teacherActivityHome)teacherActivityHome={parent:panel.parentNode,next:panel.nextSibling};
+ var sourcePanel=document.getElementById('dashboardTeachersActivity');
+ if(!sourcePanel||typeof window.mountTeachersActivityCompliance!=='function')throw Error('وحدة تقرير الالتزام المستقلة غير متاحة.');
  view='teacherComplianceReports';head('تقرير الالتزام برصد الغياب','مطابقة الجدول الأسبوعي وتكليفات الاحتياط مع سجلات الرصد الفعلية',true);
  modal.querySelector('#arcBody').innerHTML='<div id="arcTeacherComplianceHost" class="min-w-0"></div>';
- panel.classList.remove('hidden');
- modal.querySelector('#arcTeacherComplianceHost').appendChild(panel);
- var fromInput=document.getElementById('teachersActivityFrom'),toInput=document.getElementById('teachersActivityTo');
- if(fromInput)fromInput.value=from;if(toInput)toInput.value=to;
- var range=document.getElementById('teachersActivityRange');if(range)range.classList.remove('hidden');
- document.getElementById('teachersActivityTodayBtn')?.classList.remove('bg-slate-900','text-white');
- document.getElementById('teachersActivityRangeBtn')?.classList.add('bg-slate-900','text-white');
- await window.loadTeachersActivityCompliance(from,to);
+ var host=modal.querySelector('#arcTeacherComplianceHost');
+ var isolatedPanel=sourcePanel.cloneNode(true);
+ isolatedPanel.classList.remove('hidden');
+ host.appendChild(isolatedPanel);
+ await window.mountTeachersActivityCompliance(isolatedPanel,from,to);
 }
 async function studentAffairsReportsView(from,to){
  var panel=document.getElementById('repStudentAffairsPanel');

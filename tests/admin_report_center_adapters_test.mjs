@@ -95,3 +95,32 @@ test("Student Affairs and teacher-compliance PDF actions are the original sectio
  assert.equal(registry.get("sa").pdfRenderer,"repPrint (original Student Affairs verified PDF renderer)");
  assert.equal(registry.get("teachers").pdfRenderer,"window.printTeachersActivityPDF (original compliance PDF renderer)");
 });
+
+
+test("administrative teacher compliance mounts an isolated clone and never moves the dashboard panel",()=>{
+ const start=html.indexOf("async function teacherComplianceReportsView(from,to)");
+ const end=html.indexOf("\nasync function studentAffairsReportsView",start);
+ assert.ok(start>=0&&end>start);
+ const source=html.slice(start,end);
+ assert.match(source,/sourcePanel\.cloneNode\(true\)/);
+ assert.match(source,/mountTeachersActivityCompliance\(isolatedPanel,from,to\)/);
+ assert.doesNotMatch(source,/appendChild\(panel\)/);
+ assert.doesNotMatch(source,/teacherActivityHome/);
+ const module=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
+ assert.match(module,/window\.mountTeachersActivityCompliance/);
+ assert.match(module,/window\.unmountTeachersActivityCompliance/);
+ assert.match(module,/let reportRoot = document/);
+});
+
+test("teacher compliance uses fresh server attendance sessions rather than the local attendance cache",()=>{
+ const module=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
+ const backend=fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts",import.meta.url),"utf8");
+ assert.match(module,/Array\.isArray\(data\.attendance\)/);
+ assert.match(module,/session\.teacherName/);
+ assert.doesNotMatch(module,/Object\.entries\(db\?\.attendance/);
+ const action=backend.slice(backend.indexOf('if (body.action === "timetable_activity_report_data")'),backend.indexOf('if (body.action === "timetable_teacher_weekly_get")'));
+ assert.match(action,/db\.from\("attendance"\)/);
+ assert.match(action,/\.gte\("date_str", dateFrom\)/);
+ assert.match(action,/\.lte\("date_str", dateTo\)/);
+ assert.match(action,/attendance:\s*\(rawAttendance\s*\|\|\s*\[\]\)/);
+});
