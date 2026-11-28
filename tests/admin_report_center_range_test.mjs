@@ -41,7 +41,7 @@ test("report date range rejects invalid and reversed dates", () => {
 });
 
 test("report action preserves the validation message for the user", () => {
-  assert.match(html, /catch\s*\(e\)\s*\{\s*delete window\.__arcReportRange;\s*if\(msg\)msg\.textContent=e\.message/);
+  assert.match(html, /catch\s*\(e\)\s*\{\s*delete window\.__arcReportRange;\s*window\.__arcReportHostPrefix=\x27\x27;\s*if\(msg\)msg\.textContent=e\.message/);
 });
 
 
