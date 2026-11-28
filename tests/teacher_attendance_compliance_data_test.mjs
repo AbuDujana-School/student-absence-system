@@ -51,7 +51,7 @@ test("compliance report UI resolves summary and controls within its selected hos
 
 test("server compliance action retrieves attendance sessions directly for the requested dates", () => {
   const server = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
-  const start = server.indexOf('if (action === "timetable_activity_report_data")');
+  const start = server.indexOf('if (body.action === "timetable_activity_report_data")');
   const end = server.indexOf('if (body.action === "timetable_teacher_weekly_get")', start);
   assert.ok(start >= 0 && end > start);
   const action = server.slice(start, end);
