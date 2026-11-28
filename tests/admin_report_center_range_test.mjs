@@ -140,3 +140,19 @@ test("timetable report endpoint retrieves saved attendance rows inside the reque
   assert.match(source, /\.gte\("date_str", dateFrom\)\.lte\("date_str", dateTo\)/);
   assert.match(source, /attendance:\s*\(attendanceRows\s*\|\|\s*\[\]\)\.map/);
 });
+
+
+test("absence and behavior reports render into administrative-owned hosts while retaining original PDF renderers", () => {
+  assert.match(html, /function adminReportHostElement\(id\)/);
+  for (const id of ["reportDatePicker","reportClassFilter","reportClassesContainer","behaviorReportDatePicker","behaviorReportClassFilter","behaviorReportClassesContainer"]) {
+    assert.ok(html.includes("adminReportHostElement('" + id + "')"), "Missing isolated host mapping for " + id);
+  }
+  const actionStart = html.indexOf("async function reportAction(k,from,to)");
+  const actionEnd = html.indexOf("\nfunction statsView()", actionStart);
+  const action = html.slice(actionStart, actionEnd);
+  assert.match(action, /arcReportClassesContainer/);
+  assert.match(action, /arcBehaviorReportClassesContainer/);
+  assert.match(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
+  assert.match(action, /window\.__arcReportHostPrefix=''/);
+});
