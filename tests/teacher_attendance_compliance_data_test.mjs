@@ -28,3 +28,35 @@ test("attendance outside the selected window, future dates and invalid periods a
 test("missing server attendance payload fails closed instead of reporting every lesson as unrecorded", () => {
   assert.throws(() => load().buildSavedAttendanceIndex(undefined, "2026-11-20", "2026-11-20", "2026-11-20"), /لم يرسل الخادم سجلات الرصد/);
 });
+
+
+test("administrative compliance view renders independent prefixed controls without moving dashboard DOM", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const end = html.indexOf("\nasync function studentAffairsReportsView", start);
+  assert.ok(start >= 0 && end > start);
+  const view = html.slice(start, end);
+  assert.match(view, /arcTeachersActivityTableBody/);
+  assert.match(view, /hostPrefix:'arc'/);
+  assert.doesNotMatch(view, /dashboardTeachersActivity|appendChild\(panel\)|teacherActivityHome/);
+});
+
+test("compliance report UI resolves summary and controls within its selected host", () => {
+  const module = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
+  assert.match(module, /function reportId\(id\)/);
+  assert.match(module, /const setCount = \(id, value\) => \{ const el = reportElement\(id\)/);
+  assert.match(module, /reportElement\("teachersActivityFrom"\)/);
+  assert.match(module, /window\.printTeachersActivityPDF = printReport/);
+});
+
+test("server compliance action retrieves attendance sessions directly for the requested dates", () => {
+  const server = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
+  const start = server.indexOf('if (action === "timetable_activity_report_data")');
+  const end = server.indexOf('if (body.action === "timetable_teacher_weekly_get")', start);
+  assert.ok(start >= 0 && end > start);
+  const action = server.slice(start, end);
+  assert.match(action, /db\.from\("attendance"\)/);
+  assert.match(action, /\.gte\("date_str", dateFrom\)\.lte\("date_str", dateTo\)/);
+  assert.match(action, /teacherName: String\(row\.teacher_name/);
+  assert.match(action, /attendanceRows/);
+});
