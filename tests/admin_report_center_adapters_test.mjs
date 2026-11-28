@@ -95,3 +95,17 @@ test("Student Affairs and teacher-compliance PDF actions are the original sectio
  assert.equal(registry.get("sa").pdfRenderer,"repPrint (original Student Affairs verified PDF renderer)");
  assert.equal(registry.get("teachers").pdfRenderer,"window.printTeachersActivityPDF (original compliance PDF renderer)");
 });
+
+
+test("teacher compliance report uses an independent administrative host rather than relocating the dashboard panel", () => {
+ const start=html.indexOf("async function teacherComplianceReportsView(from,to)");
+ const end=html.indexOf("\nasync function studentAffairsReportsView(from,to)",start);
+ assert.ok(start>=0&&end>start);
+ const view=html.slice(start,end);
+ assert.match(view,/arcTeachersActivityTableBody/);
+ assert.doesNotMatch(view,/dashboardTeachersActivity|appendChild\(panel\)/);
+ const compliance=fs.readFileSync(new URL("../teacher-attendance-compliance.js",import.meta.url),"utf8");
+ assert.match(compliance,/function reportElement\(id\)/);
+ assert.match(compliance,/buildSavedAttendanceIndex\(data\.attendance/);
+ assert.doesNotMatch(compliance,/Object\.entries\(db\?\.attendance/);
+});
