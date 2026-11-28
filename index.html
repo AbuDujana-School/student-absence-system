@@ -16857,8 +16857,9 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 }
 </style>
 <script src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
-<script src="./teacher-attendance-compliance.js?v=1"></script>
-<script src="./admin-report-center-adapters.js?v=20261128-independent-1"></script>
+<script src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
+<script src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
+<script src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
@@ -17230,19 +17231,20 @@ function openReportDateDialog(key){var report=reportCatalog().find(function(r){r
 function setReportDateShortcut(kind){var d=reportDateDefaults(),today=getOmanLocalDate(),from=d.from;if(kind==='7'){var x=new Date(today+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-6);from=x.toISOString().slice(0,10);}else if(kind==='month')from=today.slice(0,7)+'-01';modal.querySelector('#arcReportFrom').value=from;modal.querySelector('#arcReportTo').value=today;modal.querySelector('#arcReportDateError').textContent='';}
 function closeReportDateDialog(){modal?.querySelector('#arcReportDateDialog')?.classList.add('hidden');}
 async function teacherComplianceReportsView(from,to){
- var panel=document.getElementById('dashboardTeachersActivity');
- if(!panel||typeof window.loadTeachersActivityCompliance!=='function')throw Error('وحدة تقرير الالتزام برصد الغياب غير متاحة.');
- if(!teacherActivityHome)teacherActivityHome={parent:panel.parentNode,next:panel.nextSibling};
- view='teacherComplianceReports';head('تقرير الالتزام برصد الغياب','مطابقة الجدول الأسبوعي وتكليفات الاحتياط مع سجلات الرصد الفعلية',true);
- modal.querySelector('#arcBody').innerHTML='<div id="arcTeacherComplianceHost" class="min-w-0"></div>';
- panel.classList.remove('hidden');
- modal.querySelector('#arcTeacherComplianceHost').appendChild(panel);
- var fromInput=document.getElementById('teachersActivityFrom'),toInput=document.getElementById('teachersActivityTo');
- if(fromInput)fromInput.value=from;if(toInput)toInput.value=to;
- var range=document.getElementById('teachersActivityRange');if(range)range.classList.remove('hidden');
- document.getElementById('teachersActivityTodayBtn')?.classList.remove('bg-slate-900','text-white');
- document.getElementById('teachersActivityRangeBtn')?.classList.add('bg-slate-900','text-white');
- await window.loadTeachersActivityCompliance(from,to);
+ if(!tab('teachers'))throw Error('الصلاحية غير متاحة لتقرير الالتزام برصد الغياب.');
+ view='teacherComplianceReports';head('تقرير الالتزام برصد الغياب','مطابقة الجدول الأسبوعي وتكليفات الاحتياط مع سجلات الرصد المحفوظة مباشرة',true);
+ var body=modal.querySelector('#arcBody');
+ body.innerHTML='<section class="min-w-0 space-y-4" dir="rtl">'+
+ '<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div class="grid grid-cols-1 gap-3 sm:grid-cols-2">'+
+ '<label class="text-xs font-bold text-slate-600">من تاريخ<input id="arcTeachersActivityFrom" type="date" value="'+from+'" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-bold"></label>'+
+ '<label class="text-xs font-bold text-slate-600">إلى تاريخ<input id="arcTeachersActivityTo" type="date" value="'+to+'" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm font-bold"></label></div>'+
+ '<div class="mt-3 flex flex-wrap gap-2"><button type="button" class="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-black text-white" onclick="loadTeachersActivityCompliance(document.getElementById(\'arcTeachersActivityFrom\').value,document.getElementById(\'arcTeachersActivityTo\').value,{hostPrefix:\'arc\'})">عرض الفترة المحددة</button>'+
+ '<button id="arcTeachersActivityPrintBtn" type="button" disabled class="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white disabled:opacity-40" onclick="printTeachersActivityPDF()">طباعة التقرير PDF</button></div></div>'+
+ '<div id="arcTeachersActivitySummary" class="flex flex-wrap gap-2 text-xs font-bold"></div>'+
+ '<div id="arcTeachersActivityStatus" class="hidden rounded-xl border px-4 py-3 text-xs font-bold" role="status" aria-live="polite"></div>'+
+ '<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-inner"><table class="w-full min-w-[900px] text-xs text-right"><thead class="bg-slate-50 text-slate-700 font-black border-b border-slate-200"><tr><th class="p-3">المعلم</th><th class="p-3 text-center">عدد الحصص</th><th class="p-3">رصد الغياب</th><th class="p-3">لم يرصد الغياب</th><th class="p-3 text-center">نسبة الالتزام</th></tr></thead><tbody id="arcTeachersActivityTableBody" class="divide-y divide-slate-100 font-bold"><tr><td colspan="5" class="p-8 text-center text-slate-400">جارٍ تحميل التقرير...</td></tr></tbody></table></div>'+
+ '<p class="text-[10px] leading-5 text-slate-500">تُحتسب الحصة مكتملة عند وجود سجل حفظ للحصة باسم المعلم المكلف. وتُنقل الحصة المغطاة باحتياط إلى المعلم البديل، ولا تُحتسب التكليفات الملغاة.</p></section>';
+ await window.loadTeachersActivityCompliance(from,to,{hostPrefix:'arc'});
 }
 async function studentAffairsReportsView(from,to){
  var panel=document.getElementById('repStudentAffairsPanel');
