@@ -117,3 +117,13 @@ test("administrative records center mounts the timetable-backed compliance repor
   assert.ok(complianceModule.includes("reportRequest.admin_records_center = true"));
   assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride)"));
 });
+
+
+test("teacher compliance report reads saved attendance rows from the server response, not a possibly stale browser cache", () => {
+  const compliance = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
+  const backend = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
+  assert.match(backend, /db\.from\("attendance"\)[\s\S]{0,260}\.select\("record_key,date_str,class_name,period,teacher_name,records"\)/);
+  assert.match(backend, /attendance,\s*\}\);/);
+  assert.match(compliance, /const attendanceRows = Array\.isArray\(data\.attendance\) \? data\.attendance : \[\]/);
+  assert.doesNotMatch(compliance, /Object\.entries\(db\?\.attendance/);
+});
