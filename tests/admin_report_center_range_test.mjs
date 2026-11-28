@@ -110,10 +110,32 @@ test("teacher activity report counts normalized multi-type behavior records", ()
 
 test("administrative records center mounts the timetable-backed compliance report instead of printing stale local totals", () => {
   assert.ok(html.includes("async function teacherComplianceReportsView(from,to)"));
-  assert.ok(html.includes("await window.loadTeachersActivityCompliance(from,to)"));
+  assert.ok(html.includes("await window.loadTeachersActivityCompliance(from,to,{hostPrefix:'arc'})"));
   assert.ok(html.includes("await teacherComplianceReportsView(from,to)"));
   assert.ok(html.includes("dashboardTeachersActivity"));
   assert.ok(complianceModule.includes("timetable_activity_report_data"));
   assert.ok(complianceModule.includes("reportRequest.admin_records_center = true"));
   assert.ok(complianceModule.includes("async function loadReport(fromOverride, toOverride)"));
+});
+
+
+test("administrative compliance report owns its markup and does not move the dashboard report panel", () => {
+  const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const end = html.indexOf("\nasync function studentAffairsReportsView(from,to)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  assert.match(source, /arcTeachersActivityTableBody/);
+  assert.match(source, /hostPrefix:'arc'/);
+  assert.doesNotMatch(source, /dashboardTeachersActivity|appendChild\(panel\)|teacherActivityHome/);
+});
+
+test("timetable report endpoint retrieves saved attendance rows inside the requested date range", () => {
+  const start = backend.indexOf('if (body.action === "timetable_activity_report_data")');
+  const end = backend.indexOf('if (body.action === "timetable_teacher_weekly_get")', start);
+  assert.ok(start >= 0 && end > start);
+  const source = backend.slice(start, end);
+  assert.match(source, /db\.from\("attendance"\)/);
+  assert.match(source, /select\("record_key,date_str,class_name,period,teacher_name"\)/);
+  assert.match(source, /\.gte\("date_str", dateFrom\)\.lte\("date_str", dateTo\)/);
+  assert.match(source, /attendance:\s*\(attendanceRows\s*\|\|\s*\[\]\)\.map/);
 });
