@@ -302,7 +302,7 @@
     const to = document.getElementById("teachersActivityTo");
     if (from && !from.value) from.value = today;
     if (to && !to.value) to.value = today;
-    loadReport();
+    // Defer the report query until a user opens or refreshes the report.
   });
 
   function installComplianceModernUI() {
