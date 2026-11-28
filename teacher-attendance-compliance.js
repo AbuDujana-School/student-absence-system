@@ -222,8 +222,7 @@
     }
   }
   function printReport(options) {
-    if (options?.hostPrefix === "arc") state.hostPrefix = "arc";
-    else if (options?.hostPrefix === "dashboard") state.hostPrefix = "";
+    state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
     const report = state.reports[state.hostPrefix === "arc" ? "arc" : "dashboard"] || (state.hostPrefix === "arc" ? null : state.lastReport);
     if (!report?.rows?.length) { setStatus("لا توجد بيانات جاهزة للطباعة.", "error"); return; }
     // Some Android in-app browsers block window.open even when called from a
