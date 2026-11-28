@@ -2,6 +2,8 @@
    behavior records are never accessed. */
 (function () {
   "use strict";
+  let reportRoot = document;
+  const getEl = id => reportRoot.querySelector("#" + id);
   const state = { mode: "today", requestId: 0, lastReport: null, loading: false };
   const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -16,12 +18,12 @@
   const slotKey = (date, period, className) => date + "|" + Number(period) + "|" + normalize(className);
   function getDates() {
     const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : new Date().toISOString().slice(0,10);
-    const from = state.mode === "today" ? today : (document.getElementById("teachersActivityFrom")?.value || "");
-    const to = state.mode === "today" ? today : (document.getElementById("teachersActivityTo")?.value || "");
+    const from = state.mode === "today" ? today : (getEl("teachersActivityFrom")?.value || "");
+    const to = state.mode === "today" ? today : (getEl("teachersActivityTo")?.value || "");
     return { from, to, today };
   }
   function setStatus(message, kind) {
-    const el = document.getElementById("teachersActivityStatus");
+    const el = getEl("teachersActivityStatus");
     if (!el) return;
     el.textContent = message;
     el.className = "rounded-xl border px-4 py-3 text-xs font-bold " +
@@ -32,16 +34,16 @@
   }
   function setMode(mode) {
     state.mode = mode === "range" ? "range" : "today";
-    const range = document.getElementById("teachersActivityRange");
+    const range = getEl("teachersActivityRange");
     range?.classList.toggle("hidden", state.mode !== "range");
-    document.getElementById("teachersActivityTodayBtn")?.classList.toggle("bg-slate-900", state.mode === "today");
-    document.getElementById("teachersActivityTodayBtn")?.classList.toggle("text-white", state.mode === "today");
-    document.getElementById("teachersActivityRangeBtn")?.classList.toggle("bg-slate-900", state.mode === "range");
-    document.getElementById("teachersActivityRangeBtn")?.classList.toggle("text-white", state.mode === "range");
+    getEl("teachersActivityTodayBtn")?.classList.toggle("bg-slate-900", state.mode === "today");
+    getEl("teachersActivityTodayBtn")?.classList.toggle("text-white", state.mode === "today");
+    getEl("teachersActivityRangeBtn")?.classList.toggle("bg-slate-900", state.mode === "range");
+    getEl("teachersActivityRangeBtn")?.classList.toggle("text-white", state.mode === "range");
     if (state.mode === "range") {
       const today = getOmanLocalDate();
-      const from = document.getElementById("teachersActivityFrom");
-      const to = document.getElementById("teachersActivityTo");
+      const from = getEl("teachersActivityFrom");
+      const to = getEl("teachersActivityTo");
       if (from && !from.value) from.value = today;
       if (to && !to.value) to.value = today;
     }
@@ -156,7 +158,7 @@
     ).join("") + '</ul>';
   }
   function render(report) {
-    const body = document.getElementById("teachersActivityTableBody");
+    const body = getEl("teachersActivityTableBody");
     if (!body) return;
     const rows = report.rows;
     if (!rows.length) {
@@ -173,13 +175,13 @@
       ).join("");
     }
     const rangeLabel = report.from === report.to ? report.from : report.from + " إلى " + report.to;
-    const summary = document.getElementById("teachersActivitySummary");
+    const summary = getEl("teachersActivitySummary");
     if (summary) summary.innerHTML =
       '<span class="rounded-xl bg-slate-100 px-3 py-2">الفترة: <b>'+esc(rangeLabel)+'</b></span>'+
       '<span class="rounded-xl bg-slate-100 px-3 py-2">إجمالي الحصص: <b>'+report.totalLessons+'</b></span>'+
       '<span class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">رُصدت: <b>'+report.completeLessons+'</b></span>'+
       '<span class="rounded-xl bg-rose-50 px-3 py-2 text-rose-800">لم تُرصد: <b>'+report.pendingLessons+'</b></span>';
-    const printButton = document.getElementById("teachersActivityPrintBtn");
+    const printButton = getEl("teachersActivityPrintBtn");
     if (printButton) printButton.disabled = !rows.length;
   }
   async function loadReport(fromOverride, toOverride) {
@@ -197,7 +199,7 @@
     if ((Date.parse(dates.to+"T00:00:00Z") - Date.parse(dates.from+"T00:00:00Z")) / 86400000 > 366) {
       setStatus("الفترة القصوى للتقرير 367 يوماً.", "error"); return;
     }
-    const body = document.getElementById("teachersActivityTableBody");
+    const body = getEl("teachersActivityTableBody");
     if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin ml-2"></i> جارٍ احتساب الحصص والتحقق من كشوف الرصد...</td></tr>';
     setStatus("جارٍ تحميل الجدول الأسبوعي وتكليفات الاحتياط وسجلات الحفظ.", "info");
     try {
@@ -218,7 +220,7 @@
       if (requestId !== state.requestId) return;
       if (body) body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-rose-700">'+esc(error?.message || "تعذر تحميل التقرير.")+'</td></tr>';
       state.lastReport = null;
-      document.getElementById("teachersActivityPrintBtn")?.setAttribute("disabled","disabled");
+      getEl("teachersActivityPrintBtn")?.setAttribute("disabled","disabled");
       setStatus(error?.message || "تعذر تحميل التقرير.", "error");
     }
   }
@@ -292,14 +294,28 @@
       '</main><script>window.addEventListener("load",function(){var ready=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();ready.then(function(){setTimeout(function(){window.focus();window.print()},500)})});<\\/script></body></html>';
     w.document.open(); w.document.write(html); w.document.close(); w.focus();
   }
+  window.mountTeachersActivityCompliance = async function(rootElement, from, to) {
+    if (!rootElement || typeof rootElement.querySelector !== "function") throw new Error("حاوية تقرير الالتزام المستقلة غير صالحة.");
+    reportRoot = rootElement;
+    state.mode = "range";
+    const fromInput = getEl("teachersActivityFrom");
+    const toInput = getEl("teachersActivityTo");
+    if (fromInput) fromInput.value = String(from || "");
+    if (toInput) toInput.value = String(to || "");
+    getEl("teachersActivityRange")?.classList.remove("hidden");
+    getEl("teachersActivityTodayBtn")?.classList.remove("bg-slate-900", "text-white");
+    getEl("teachersActivityRangeBtn")?.classList.add("bg-slate-900", "text-white");
+    await loadReport(from, to);
+  };
+  window.unmountTeachersActivityCompliance = function() { reportRoot = document; };
   window.setTeachersActivityMode = setMode;
   window.loadTeachersActivityCompliance = loadReport;
   window.printTeachersActivityPDF = printReport;
   window.renderTeachersActivity = loadReport;
   document.addEventListener("DOMContentLoaded", () => {
     const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : new Date().toISOString().slice(0,10);
-    const from = document.getElementById("teachersActivityFrom");
-    const to = document.getElementById("teachersActivityTo");
+    const from = getEl("teachersActivityFrom");
+    const to = getEl("teachersActivityTo");
     if (from && !from.value) from.value = today;
     if (to && !to.value) to.value = today;
     loadReport();
@@ -313,21 +329,21 @@
     style.textContent += "#teachersActivityTableBody td{font-size:14px!important;padding:8px 9px!important;line-height:1.55!important}#teachersActivityTableBody td:first-child{font-size:16px!important;font-weight:900!important;color:#172b45!important}#teachersActivityTableBody .compliance-status{font-size:12px!important;padding:5px 10px!important}#teachersActivityTableBody .compliance-empty{font-size:14px;color:#64748b}#teachersActivityTableBody .compliance-lesson-list{display:flex;flex-direction:column;align-items:stretch;gap:4px;list-style:none;margin:0;padding:0}#teachersActivityTableBody .compliance-lesson-list li{display:flex;align-items:flex-start;gap:7px;font-size:14px;line-height:1.45;padding:2px 0;overflow-wrap:anywhere}#teachersActivityTableBody .lesson-marker{flex:0 0 17px;font-weight:900;color:#047857}#teachersActivityTableBody td:nth-child(4) .lesson-marker{color:#be123c}#teachersActivityKpis .kpi-label{font-size:14px!important;line-height:1.45!important}#teachersActivityKpis .kpi{min-height:76px;padding:12px 14px!important}@media(max-width:640px){#teachersActivityTableBody td{font-size:14px!important;padding:8px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}#teachersActivityKpis .kpi-label{font-size:12px!important;min-height:42px}#teachersActivityKpis .kpi{min-height:84px}}@media print{#teachersActivityTableBody td{font-size:14px!important}#teachersActivityTableBody td:first-child{font-size:16px!important}}";
     style.textContent += "#teachersActivityTableBody{font-size:14px!important}#teachersActivityTableBody tr{height:auto}#teachersActivityTableBody td.compliance-cell{padding:5px 6px!important;vertical-align:top!important;font-size:14px!important;line-height:1.45!important;min-width:0!important}#teachersActivityTableBody td.compliance-cell--name{width:23%;min-width:135px;font-size:16px!important;font-weight:900!important;line-height:1.55!important}#teachersActivityTableBody td.compliance-cell--count{width:8%;min-width:48px;white-space:nowrap}#teachersActivityTableBody td.compliance-cell--lessons{min-width:0}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(3){width:25%}#teachersActivityTableBody td.compliance-cell--lessons:nth-child(4){width:31%}#teachersActivityTableBody td.compliance-cell--percentage{width:13%;min-width:76px;white-space:nowrap}#teachersActivityTableBody .compliance-lesson-list{gap:2px!important;margin:0!important;padding:0!important}#teachersActivityTableBody .compliance-lesson-list li{gap:4px!important;padding:1px 0!important;font-size:14px!important;line-height:1.4!important}#teachersActivityTableBody .lesson-marker{flex-basis:13px!important}#teachersActivityTableBody .compliance-status{padding:4px 7px!important;font-size:12px!important}#teachersActivityTableBody .compliance-progress{margin-top:5px!important;height:4px!important}.teachers-activity-table-scroll table{width:100%!important;min-width:620px!important;table-layout:fixed!important;border-collapse:collapse!important}.teachers-activity-table-scroll th{padding:7px 5px!important;font-size:13px!important;line-height:1.35!important;white-space:normal!important}.teachers-activity-table-scroll th:nth-child(1){width:23%!important}.teachers-activity-table-scroll th:nth-child(2){width:8%!important}.teachers-activity-table-scroll th:nth-child(3){width:25%!important}.teachers-activity-table-scroll th:nth-child(4){width:31%!important}.teachers-activity-table-scroll th:nth-child(5){width:13%!important}@media(max-width:640px){.teachers-activity-table-scroll table{min-width:620px!important}.teachers-activity-table-scroll{overflow-x:auto!important}.teachers-activity-table-scroll th{font-size:13px!important}#teachersActivityTableBody td.compliance-cell{padding:5px!important}#teachersActivityTableBody td.compliance-cell--name{min-width:135px;font-size:16px!important}}@media print{.teachers-activity-table-scroll{overflow:visible!important}.teachers-activity-table-scroll table{min-width:0!important;width:100%!important;table-layout:fixed!important}#teachersActivityTableBody td.compliance-cell{padding:4px 5px!important;font-size:14px!important}#teachersActivityTableBody td.compliance-cell--name{font-size:16px!important}#teachersActivityTableBody .compliance-lesson-list li{font-size:13px!important;line-height:1.35!important}}";
     document.head.appendChild(style);
-    const summary = document.getElementById("teachersActivitySummary");
+    const summary = getEl("teachersActivitySummary");
     if (!summary) return;
-    if (!document.getElementById("teachersActivityReportHeader")) {
+    if (!getEl("teachersActivityReportHeader")) {
       const header = document.createElement("section");
       header.id = "teachersActivityReportHeader";
       header.innerHTML = '<div class="official-lines">سلطنة عمان<br>وزارة التعليم<br>المديرية العامة للتعليم بمحافظة شمال الباطنة<br>إدارة التعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين ( 9 - 12 )</div><h2>تقرير الالتزام برصد الغياب</h2><div class="report-period" id="teachersActivityHeaderPeriod"></div>';
       summary.parentElement.insertBefore(header, summary);
     }
-    if (!document.getElementById("teachersActivityKpis")) {
+    if (!getEl("teachersActivityKpis")) {
       const kpis = document.createElement("section");
       kpis.id = "teachersActivityKpis";
       kpis.innerHTML = '<div class="kpi kpi--full"><div class="kpi-label">المعلمون الملتزمون بالكامل</div><div class="kpi-value" id="teachersActivityFullCount">0</div></div><div class="kpi kpi--partial"><div class="kpi-label">المعلمون برصد جزئي</div><div class="kpi-value" id="teachersActivityPartialCount">0</div></div><div class="kpi kpi--zero"><div class="kpi-label">المعلمون الذين لم يرصدوا الغياب</div><div class="kpi-value" id="teachersActivityZeroCount">0</div></div>';
       summary.parentElement.insertBefore(kpis, summary);
     }
-    const table = document.getElementById("teachersActivityTableBody")?.closest("table");
+    const table = getEl("teachersActivityTableBody")?.closest("table");
     if (table && table.parentElement && !table.parentElement.classList.contains("teachers-activity-table-scroll")) {
       const wrap = document.createElement("div");
       wrap.className = "teachers-activity-table-scroll";
@@ -337,13 +353,13 @@
   }
   render = function(report) {
     installComplianceModernUI();
-    const body = document.getElementById("teachersActivityTableBody");
+    const body = getEl("teachersActivityTableBody");
     if (!body) return;
     const rows = report.rows;
     const full = rows.filter(r => r.percentage === 100).length;
     const zero = rows.filter(r => r.complete.length === 0).length;
     const partial = rows.length - full - zero;
-    const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+    const setCount = (id, value) => { const el = getEl(id); if (el) el.textContent = value; };
     setCount("teachersActivityFullCount", full);
     setCount("teachersActivityPartialCount", partial);
     setCount("teachersActivityZeroCount", zero);
@@ -358,9 +374,9 @@
         return '<tr class="align-top compliance-row--' + status + '"><td class="compliance-cell compliance-cell--name font-black text-slate-800">' + esc(row.name) + '<div class="mt-2"><span class="compliance-status compliance-status--' + status + '">' + label + '</span></div></td><td class="compliance-cell compliance-cell--count text-center font-black tabular-nums">' + row.total + '</td><td class="compliance-cell compliance-cell--lessons">' + listHtml(row.complete,"complete") + '</td><td class="compliance-cell compliance-cell--lessons">' + listHtml(row.pending,"pending") + '</td><td class="compliance-cell compliance-cell--percentage text-center"><span class="compliance-status compliance-status--' + status + '">' + row.percentage.toFixed(1) + '%</span><div class="compliance-progress"><span style="width:' + row.percentage + '%"></span></div></td></tr>';
       }).join("");
     }
-    const summaryEl = document.getElementById("teachersActivitySummary");
+    const summaryEl = getEl("teachersActivitySummary");
     if (summaryEl) summaryEl.innerHTML = '<span class="rounded-xl bg-slate-100 px-3 py-2">الفترة: <b>' + esc(period) + '</b></span><span class="rounded-xl bg-slate-100 px-3 py-2">إجمالي الحصص: <b>' + report.totalLessons + '</b></span><span class="rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">رُصدت: <b>' + report.completeLessons + '</b></span><span class="rounded-xl bg-rose-50 px-3 py-2 text-rose-800">لم تُرصد: <b>' + report.pendingLessons + '</b></span>';
-    const button = document.getElementById("teachersActivityPrintBtn");
+    const button = getEl("teachersActivityPrintBtn");
     if (button) button.disabled = !rows.length;
   };
   document.addEventListener("DOMContentLoaded", installComplianceModernUI);
