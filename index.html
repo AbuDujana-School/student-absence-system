@@ -3879,6 +3879,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
           <div class="text-xs font-black text-purple-900 dark:text-purple-200">صلاحيات التقارير المستقلة</div>
           <p class="text-[11px] leading-5 text-purple-800 dark:text-purple-300">فعّل التقارير التي يسمح لهذا المعلم بالاطلاع عليها فقط. لا تمنح صلاحية تقرير واحد الوصول إلى التقارير الأخرى. صلاحية «التقارير» القديمة لا تمنح وصولاً تلقائياً؛ حدّد التقارير المطلوبة صراحةً.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportMorningAssemblyLateness" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">🚦 تقرير التأخر عن الطابور الصباحي</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportStudentAffairs" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📊 لوحة تقارير شؤون الطلبة</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportComprehensiveAbsence" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📋 تقارير الغياب الشامل</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportClassLatenessFollowup" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">🕒 كشف متابعة التأخر عن الحصص</span></label>
@@ -12029,9 +12030,45 @@ const teacherSubjectBadgeColors = {
   'الإداريون': 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50',
   'بدون تصنيف': 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 };
+function bindTeacherManagementActions(container) {
+  if (container.dataset.teacherActionsBound === 'true') return;
+  container.addEventListener('click', async (event) => {
+    const button = event.target instanceof Element
+      ? event.target.closest('button[data-teacher-action]')
+      : null;
+    if (!button || !container.contains(button)) return;
+    event.preventDefault();
+    const idx = Number(button.dataset.teacherIndex);
+    if (!Number.isInteger(idx) || !db.teachers[idx]) return;
+    button.disabled = true;
+    try {
+      switch (button.dataset.teacherAction) {
+        case 'permissions':
+          openPermissionsModal(idx);
+          break;
+        case 'pin':
+          await showTeacherPin(idx);
+          break;
+        case 'delete':
+          await deleteTeacher(idx);
+          break;
+        default:
+          return;
+      }
+    } catch (error) {
+      console.error('Teacher management action failed:', error);
+      showToast(error?.message || 'تعذر تنفيذ الإجراء المطلوب.', 'error');
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
+  });
+  container.dataset.teacherActionsBound = 'true';
+}
+
 function renderTeachersList() {
   const c = document.getElementById('teachersList');
   if (!c) return;
+  bindTeacherManagementActions(c);
   const allTeachers = Array.isArray(db.teachers) ? db.teachers : [];
   const count = document.getElementById('totalTeachersCount');
   if (count) count.textContent = allTeachers.length.toLocaleString('en-US');
@@ -12069,9 +12106,9 @@ function renderTeachersList() {
           </div>
         </div>
         <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
-          <button type="button" onclick="openPermissionsModal(${idx})" class="bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-key"></i> الصلاحيات</button>
-          <button type="button" onclick="showTeacherPin(${idx})" class="bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5" title="إنشاء PIN جديد وإظهاره"><i class="fa-solid fa-rotate-right"></i> تدوير PIN</button>
-          <button type="button" onclick="deleteTeacher(${idx})" class="bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5" title="حذف المعلم"><i class="fa-solid fa-trash-can"></i> حذف</button>
+          <button type="button" data-teacher-action="permissions" data-teacher-index="${idx}" class="bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-key"></i> الصلاحيات</button>
+          <button type="button" data-teacher-action="pin" data-teacher-index="${idx}" class="bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5" title="إنشاء PIN جديد وإظهاره"><i class="fa-solid fa-rotate-right"></i> تدوير PIN</button>
+          <button type="button" data-teacher-action="delete" data-teacher-index="${idx}" class="bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 text-[11px] font-bold px-2.5 py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1.5" title="حذف المعلم"><i class="fa-solid fa-trash-can"></i> حذف</button>
         </div>
       </article>`;
   }).join('');
