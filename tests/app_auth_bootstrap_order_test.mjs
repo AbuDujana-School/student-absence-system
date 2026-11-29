@@ -157,20 +157,21 @@ test("admin login defers full timetable portal status loading until the settings
   assert.ok(settingsGate >= 0 && settingsTab.indexOf("timetableLoadPortalStatus();", settingsGate) > settingsGate);
 });
 
-test("authenticated cloud bootstrap shares the deferred offline snapshot restore", () => {
+test("authenticated cloud bootstrap restores the shared offline snapshot on demand before manifest reads", () => {
   const loader = section("async function loadSystemDataFromCloud()", "function syncValuesEqual");
-  assert.match(loader, /const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored\(\)/);
-  assert.match(html, /let offlineSnapshotRestorePromise = null/);
-  assert.match(html, /function ensureOfflineSnapshotRestored\(\)/);
+  assert.ok(loader.includes("const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored()"));
+  assert.ok(html.includes("let offlineSnapshotRestorePromise = null"));
+  assert.ok(html.includes("function ensureOfflineSnapshotRestored()"));
   const boot = section("window.addEventListener('DOMContentLoaded'", "function ");
-  assert.match(boot, /const startOfflineSnapshotRestore = \(\) =>/);
-  assert.match(boot, /ensureOfflineSnapshotRestored\(\)\.then\(available =>/);
-  assert.match(boot, /requestAnimationFrame\(\(\) => window\.setTimeout\(startOfflineSnapshotRestore, 0\)\)/);
+  assert.equal(boot.includes("startOfflineSnapshotRestore"), false, "Boot must not eagerly schedule the full IndexedDB restore");
+  assert.equal(boot.includes("ensureOfflineSnapshotRestored()"), false, "Boot must not start IndexedDB reads while the PIN screen is in use");
+  const localRestore = loader.indexOf("const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored()");
+  const manifestFetch = loader.indexOf("fetchAppSyncManifest()");
+  assert.ok(localRestore >= 0 && manifestFetch > localRestore, "Authenticated cloud bootstrap must restore dirty local data before the manifest request");
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
+  assert.ok(login.includes("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()"));
   assert.ok(login.indexOf("await ensureOfflineSnapshotRestored()") < login.indexOf("hasUsableOfflineLoginSnapshot()"));
 });
-
 test("cloud bootstrap bounds IndexedDB snapshot persistence so verification cannot hang", () => {
   const persistence = section("async function persistOfflineStateWithTimeout", "async function fetchAppSyncManifest");
   assert.match(persistence, /withAppSyncTimeout\(/);
@@ -397,18 +398,18 @@ test("morning assembly today response is discarded if the Oman date changes duri
 });
 
 
-test("a cold app launch shows the PIN gate without waiting for IndexedDB restoration", () => {
+test("a cold app launch shows the PIN gate without starting IndexedDB restore work", () => {
   const boot = section("window.addEventListener('DOMContentLoaded'", "function ");
   assert.equal(boot.includes("await checkExistingSession();"), false, "cold start must not silently restore an earlier browser session");
   assert.ok(boot.includes('document.body.classList.add("login-mode")'));
   assert.ok(boot.includes('document.getElementById("loginView")?.classList.remove("hidden")'));
   assert.ok(boot.includes('document.getElementById("dashboardSelectionView")?.classList.add("hidden")'));
-  assert.match(boot, /const startOfflineSnapshotRestore = \(\) =>/);
-  assert.doesNotMatch(boot, /offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\)/);
+  assert.equal(boot.includes("startOfflineSnapshotRestore"), false, "Cold start must not schedule an IndexedDB restore during PIN entry");
+  assert.equal(boot.includes("ensureOfflineSnapshotRestored()"), false, "Cold start must not begin parsing the stored school snapshot");
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
+  assert.ok(login.includes("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()"));
+  assert.ok(login.indexOf("await ensureOfflineSnapshotRestored()") < login.indexOf("hasUsableOfflineLoginSnapshot()"));
 });
-
 
 
 test("XLSX is loaded only inside the workbook worker, not on the initial main-thread boot", async () => {

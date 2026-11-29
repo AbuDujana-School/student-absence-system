@@ -53,6 +53,7 @@ ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
 ${styleBlock("ios-login-rendering-optimization")}
+${styleBlock("touch-mobile-login-motion-optimization")}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -239,6 +240,78 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
 
     await page.locator('[data-digit="3"]').tap();
     await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
+  } finally {
+    await context.close();
+  }
+});
+
+test("touch-first mobile login art is static on both mobile engines while desktop keeps motion", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    const fixture = loginFixture.replace('class="ios-webkit-device"', 'class="mobile-touch-device"');
+    await page.setContent(fixture, { waitUntil: "domcontentloaded" });
+    const media = await page.evaluate(() => ({
+      coarse: window.matchMedia("(hover: none) and (pointer: coarse)").matches,
+      ringAnimation: getComputedStyle(document.querySelector("#loginView .sl-hero-ring")).animationName,
+      floatAnimation: getComputedStyle(document.querySelector("#loginView .sl-hero-float")).animationName,
+      glowFilter: getComputedStyle(document.querySelector("#loginView .sl-glow")).filter
+    }));
+    expect(media.coarse).toBe(true);
+    expect(media.ringAnimation).toBe("none");
+    expect(media.floatAnimation).toBe("none");
+    expect(media.glowFilter).toBe("none");
+
+    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
+    await page.addScriptTag({ content:
+      "window.__touchSkyRafCalls=0;" +
+      "const __nativeTouchRaf=window.requestAnimationFrame.bind(window);" +
+      "window.requestAnimationFrame=function(callback){window.__touchSkyRafCalls++;return __nativeTouchRaf(callback);};" +
+      skyController + "initSchoolLoginSky();"
+    });
+    expect(await page.evaluate(() => window.__touchSkyRafCalls)).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("desktop login keeps its decorative sky animation when reduced motion is not requested", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  try {
+    const fixture = loginFixture.replace('class="ios-webkit-device"', 'class="desktop-motion-device"');
+    await page.setContent(fixture, { waitUntil: "domcontentloaded" });
+    const media = await page.evaluate(() => window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+    expect(media).toBe(false);
+    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
+    await page.addScriptTag({ content:
+      "window.__desktopSkyRafCalls=0;" +
+      "const __nativeDesktopRaf=window.requestAnimationFrame.bind(window);" +
+      "window.requestAnimationFrame=function(callback){window.__desktopSkyRafCalls++;return __nativeDesktopRaf(callback);};" +
+      skyController + "initSchoolLoginSky();"
+    });
+    expect(await page.evaluate(() => window.__desktopSkyRafCalls)).toBeGreaterThan(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test("iOS WebKit login sky paints once without scheduling a continuous animation loop", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
+    await page.addScriptTag({ content:
+      "window.__iosSkyRafCalls=0;" +
+      "const __nativeSchoolRaf=window.requestAnimationFrame.bind(window);" +
+      "window.requestAnimationFrame=function(callback){window.__iosSkyRafCalls++;return __nativeSchoolRaf(callback);};" +
+      skyController + "initSchoolLoginSky();"
+    });
+    const result = await page.evaluate(() => ({
+      rafCalls: window.__iosSkyRafCalls,
+      initialized: document.getElementById("schoolLoginSky")?.dataset.bound === "1"
+    }));
+    expect(result.initialized).toBe(true);
+    expect(result.rafCalls).toBe(0);
   } finally {
     await context.close();
   }

@@ -257,6 +257,32 @@ Deno.test("session issuance overlaps best-effort expired-session cleanup with th
   if (!isValidAppSessionToken(issued.token)) throw new Error("Cleanup failure prevented valid session issuance");
 });
 
+Deno.test("session issuance returns after the required insert without waiting for expiry cleanup", async () => {
+  let releaseCleanup!: () => void;
+  let cleanupStarted = false;
+  let insertStarted = false;
+  const cleanupGate = new Promise<void>((resolve) => { releaseCleanup = resolve; });
+  const store: AppSessionStore = {
+    async deleteExpired() {
+      cleanupStarted = true;
+      await cleanupGate;
+    },
+    async insert() {
+      insertStarted = true;
+    },
+    async findByTokenHash() { return null; },
+    async deleteByTokenHash() {},
+  };
+  const issued = await issueAppSession(
+    store,
+    { type: "teacher", name: "Teacher A", permissions: {}, mustChangePin: false },
+    Date.parse("2026-01-01T00:00:00.000Z"),
+  );
+  if (!cleanupStarted || !insertStarted) throw new Error("Required session operations did not start");
+  if (!isValidAppSessionToken(issued.token)) throw new Error("Valid session was not issued");
+  releaseCleanup();
+});
+
 Deno.test("single-flight async loader performs one shared legacy-secret lookup for concurrent PIN checks", async () => {
   let calls = 0;
   const expected = { pbkdf2: "legacy-pepper", sha256: "legacy-hash-secret" };

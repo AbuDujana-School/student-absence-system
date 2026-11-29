@@ -364,33 +364,34 @@ Deno.test("an empty successful permission-gateway response never falls back to d
 });
 
 
-Deno.test("unauthenticated startup shows the PIN gate before local snapshot restoration and never fetches protected school tables", () => {
+Deno.test("cold-start PIN entry does not compete with eager IndexedDB restore; offline login and authenticated cloud bootstrap restore on demand", () => {
   const boot = section("window.addEventListener('DOMContentLoaded', async () => {", "function initDarkMode()");
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
-  const snapshotRestore = boot.indexOf("const startOfflineSnapshotRestore = () =>");
   const pinGate = boot.indexOf('document.body.classList.add("login-mode")');
-  assert(snapshotRestore >= 0, "Startup must schedule local-only snapshot restoration");
-  assert(pinGate > snapshotRestore, "The PIN gate must be shown after scheduling the non-blocking restore");
-  assert(boot.includes("requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0))"),
-    "The IndexedDB restore must begin after an initial paint opportunity");
-  assert(!boot.includes("await ensureOfflineSnapshotRestored()"), "Boot must not wait for IndexedDB before making the PIN gate available");
+  assert(pinGate >= 0, "The PIN gate must still be shown during startup");
+  assert(!boot.includes("startOfflineSnapshotRestore"), "Boot must not schedule a full local snapshot restore while the PIN screen is in use");
+  assert(!boot.includes("ensureOfflineSnapshotRestored()"), "Boot must not start IndexedDB reads on the PIN interaction path");
+  assert(!boot.includes("requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0))"),
+    "Cold start must leave the main thread available for keypad interaction");
   assert(!boot.includes("await checkExistingSession()"), "Startup must not silently restore a previous principal or bypass the PIN gate");
   const startupBeforeLogin = boot.slice(0, pinGate);
-  assert(!startupBeforeLogin.includes("loadSystemDataFromCloud("), "Startup must not directly download school tables before PIN authentication");
+  assert(!startupBeforeLogin.includes("loadSystemDataFromCloud("), "Startup must not download protected school tables before PIN authentication");
+
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord(");
   const offlineRestore = login.indexOf("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()");
   const offlineCredentialCheck = login.indexOf("hasUsableOfflineLoginSnapshot()");
   assert(offlineRestore >= 0 && offlineRestore < offlineCredentialCheck,
     "Offline PIN validation must await the shared local snapshot restore");
+
   const noUserGuard = load.indexOf("if (!activeUser)");
   const localOnlyGuard = load.indexOf("if (localOnlySession)", noUserGuard);
   const secureSessionGuard = load.indexOf("if (navigator.onLine && !await ensureAppAuthSession())", localOnlyGuard);
   const localRestore = load.indexOf("const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored()");
   const manifestFetch = load.indexOf("fetchAppSyncManifest()");
-  assert(noUserGuard >= 0 && noUserGuard < localRestore, "No active principal must stop cloud loading before any snapshot or table fetch");
+  assert(noUserGuard >= 0 && noUserGuard < localRestore, "No active principal must stop cloud loading before local snapshot reads");
   assert(localOnlyGuard > noUserGuard && localOnlyGuard < localRestore, "Local-only sessions must not reach protected cloud reads");
   assert(secureSessionGuard > localOnlyGuard && secureSessionGuard < localRestore, "Online reads must require a validated secure application session");
-  assert(localRestore < manifestFetch, "The manifest request may occur only after the authentication guards");
+  assert(localRestore < manifestFetch, "Local dirty records must be restored before the manifest or cloud data is read");
 });
 
 Deno.test("secure session validation completes before cloud loading begins", () => {

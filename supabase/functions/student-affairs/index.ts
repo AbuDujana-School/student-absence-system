@@ -69,7 +69,7 @@ function validPin(pin: unknown): pin is string { return typeof pin === "string" 
 
 const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
 
-async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincipal | null> {
+async function findAppPrincipal(pin: string, loadPepper: () => Promise<string>): Promise<AppPrincipal | null> {
   // The administrator is the highest-priority principal. Verify this record
   // first so an admin login never waits for full teacher/credential directory scans.
   const [{ data: adminSetting, error: adminError }, { data: adminSecure, error: adminSecureError }] = await Promise.all([
@@ -83,7 +83,7 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
   if (adminRecord?.hash && adminRecord?.salt) {
     const secure = adminSecure as any;
     const adminMatches = secure && secure.source_hash === adminRecord.hash && secure.source_salt === adminRecord.salt
-      ? await verifyNewPin(pin, secure.pin_salt, secure.pin_hash, pepper)
+      ? await verifyNewPin(pin, secure.pin_salt, secure.pin_hash, await loadPepper())
       : await verifyExistingPin(pin, adminRecord.salt, adminRecord.hash, await loadLegacyPeppers());
     if (adminMatches) {
       return {
@@ -121,7 +121,7 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
     if (!candidate) return false;
     const secure = secureMap.get(appCredentialLookupKey(candidate)) as any;
     if (secure && secure.source_hash === hash && secure.source_salt === salt) {
-      return await verifyNewPin(candidatePin, secure.pin_salt, secure.pin_hash, pepper);
+      return await verifyNewPin(candidatePin, secure.pin_salt, secure.pin_hash, await loadPepper());
     }
     const legacyPeppers = await loadLegacyPeppers();
     return await verifyExistingPin(candidatePin, salt, hash, legacyPeppers);
@@ -900,21 +900,34 @@ async function handle(req: Request) {
     });
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
-      const pepperStartedAt = performance.now();
-      const pepper = await getPepper();
-      console.info("Application login pepper lookup completed", {
-        durationMs: Math.round(performance.now() - pepperStartedAt),
+      // Load the modern pepper only when the matched credential actually uses
+      // the modern credential store. Legacy PINs already use the legacy peppers;
+      // fetching an unused secret here adds an avoidable network round-trip.
+      const loadPepper = createSingleFlightAsyncLoader(async () => {
+        const pepperStartedAt = performance.now();
+        try {
+          return await getPepper();
+        } finally {
+          console.info("Application login pepper lookup completed", {
+            durationMs: Math.round(performance.now() - pepperStartedAt),
+          });
+        }
       });
       const credentialStartedAt = performance.now();
-      const principal = await findAppPrincipal(body.pin, pepper);
+      const principal = await findAppPrincipal(body.pin, loadPepper);
       console.info("Application login credential check completed", {
         principalType: principal?.type || "none",
         durationMs: Math.round(performance.now() - credentialStartedAt),
       });
       if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
       const sessionStartedAt = performance.now();
-      const issued = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
-      await clearFailedLogin(rate.key);
+      // Session insertion and clearing a successful IP attempt counter are
+      // independent writes. Run them together instead of serializing two
+      // Supabase round-trips on the successful login path.
+      const [issued] = await Promise.all([
+        issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS),
+        clearFailedLogin(rate.key),
+      ]);
       console.info("Application login session issued", {
         principalType: principal.type,
         durationMs: Math.round(performance.now() - sessionStartedAt),
