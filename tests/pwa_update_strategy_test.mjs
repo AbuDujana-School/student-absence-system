@@ -19,7 +19,7 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v73/);
+  assert.match(sw, /abudujana-app-v74/);
   assert.match(sw, /abudujana-static-v79/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-performance-startup-2'));
-  assert.ok(html.includes('sw.js?v=20261129-performance-startup-2'));
+  assert.ok(html.includes('2026-11-29-performance-startup-3'));
+  assert.ok(html.includes('sw.js?v=20261129-performance-startup-3'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {
@@ -221,15 +221,18 @@ test('the PIN bootstrap runs immediately after the login markup, before the rema
   assert.ok(tailwind > reviewStart, 'optional application dependencies must remain after the early keypad bridge');
 });
 
-test('iOS WebKit uses a static login sky while Android and desktop retain their normal motion preference', () => {
+test('iOS WebKit and touch-first mobile devices use a static login sky while desktop retains normal motion', () => {
   const start = html.indexOf('function initSchoolLoginSky()');
   const end = html.indexOf('function initSchoolLoginPad()', start);
   assert.ok(start >= 0 && end > start);
   const sky = html.slice(start, end);
-  assert.ok(sky.includes('const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||document.documentElement.classList.contains("ios-webkit-device");'));
-  assert.match(sky, /if\(reduced\)draw\(1000\)/, 'the iOS login background should be rendered once without an animation loop');
+  assert.ok(sky.includes('window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches'));
+  assert.ok(sky.includes('document.documentElement.classList.contains("ios-webkit-device")'));
+  assert.match(sky, /if\(reduced\)draw\(1000\)/, 'touch-first mobile login backgrounds should be rendered once without an animation loop');
+  assert.match(html, /@media \(hover: none\) and \(pointer: coarse\)/);
+  const mobileMotion = html.slice(html.indexOf('<style id="touch-mobile-login-motion-optimization">'), html.indexOf('</style>', html.indexOf('<style id="touch-mobile-login-motion-optimization">')));
+  assert.match(mobileMotion, /\.sl-hero-float[\s\S]*animation: none !important/);
 });
-
 test('fast PIN bootstrap remains isolated from authentication and preserves the current lazy-chart path', () => {
   const bridgeStart = html.indexOf('Critical PIN interaction bootstrap');
   const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');

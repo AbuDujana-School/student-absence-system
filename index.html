@@ -46,9 +46,28 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
   html.ios-webkit-device #loginView.school-login .sl-card:before { opacity: .72; }
 }
 </style>
+<style id="touch-mobile-login-motion-optimization">
+/* Keep the decorative login artwork, but avoid continuously animating it on
+   touch-first phones and tablets. Desktop hover devices retain the full motion. */
+@media (hover: none) and (pointer: coarse) {
+  #loginView.school-login .sl-glow {
+    filter: none !important;
+    animation: none !important;
+    opacity: .12 !important;
+  }
+  #loginView.school-login .sl-card:before,
+  #loginView.school-login .sl-hero-ring,
+  #loginView.school-login .sl-hero-float,
+  #loginView.school-login .sl-slogan,
+  #loginView.school-login .sl-key.submit:after {
+    animation: none !important;
+  }
+  #loginView.school-login .sl-card:before { opacity: .72; }
+}
+</style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-performance-startup-2">
+<meta name="app-build" content="2026-11-29-performance-startup-3">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -8736,7 +8755,7 @@ function initSchoolLoginLogoFallbacks(){
 }
 function initSchoolLoginSky(){
  const canvas=document.getElementById("schoolLoginSky"),ctx=canvas?.getContext?.("2d"),view=document.getElementById("loginView");if(!canvas||!ctx||!view||canvas.dataset.bound)return;canvas.dataset.bound="1";
- const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||document.documentElement.classList.contains("ios-webkit-device");let w=0,h=0,stars=[],meteor=null,next=0,frame=0,running=false,lastFrameAt=0;
+ const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||document.documentElement.classList.contains("ios-webkit-device")||window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches;let w=0,h=0,stars=[],meteor=null,next=0,frame=0,running=false,lastFrameAt=0;
  const shouldAnimate=()=>!reduced&&!document.hidden&&!view.classList.contains("hidden")&&document.body.classList.contains("login-mode");
  const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;running=false;lastFrameAt=0;};
  const start=()=>{if(!shouldAnimate()||running)return;running=true;frame=requestAnimationFrame(draw);};
@@ -13740,7 +13759,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-performance-startup-2", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261129-performance-startup-3", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
