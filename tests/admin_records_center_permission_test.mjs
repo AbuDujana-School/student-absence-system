@@ -8,6 +8,7 @@ const policy = fs.readFileSync(new URL("../supabase/functions/_shared/admin_prin
 const reportPolicy = fs.readFileSync(new URL("../supabase/functions/_shared/report_access_policy.ts", import.meta.url), "utf8");
 const edge = fs.readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 const timetableEdge = fs.readFileSync(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url), "utf8");
+const timetableAuth = fs.readFileSync(new URL("../supabase/functions/timetable-management/session_auth.ts", import.meta.url), "utf8");
 const morningEdge = fs.readFileSync(new URL("../supabase/functions/morning-assembly-lateness/index.ts", import.meta.url), "utf8");
 const centerStart = html.indexOf("/* Administrative records center:");
 const centerEnd = html.indexOf("</script>", centerStart);
@@ -113,4 +114,20 @@ test("Student Affairs reports open inside the records center without granting da
   assert.ok(timetableEdge.includes("principal.adminRecordsCenterReportOnly === true"));
   assert.ok(morningEdge.includes("hasAdminRecordsCenterAccess(principal.type, principal.permissions"));
   assert.ok(reportPolicy.includes("report === \"reportStudentAffairs\" && adminRecordsCenterAccess"));
+});
+
+test("schoolwide reserve archive is independently granted and remains read-only", () => {
+  assert.match(html, /id="perm_p_schoolwideReserveArchive"/);
+  assert.match(html, /readEditableTeacherPermission\(p, 'schoolwideReserveArchive', false\)/);
+  assert.match(html, /nextPermissions\.schoolwideReserveArchive = document\.getElementById\('perm_p_schoolwideReserveArchive'\)\.checked/);
+  assert.match(html, /schoolwideReserveArchive: nextPermissions\.schoolwideReserveArchive/);
+  assert.match(html, /schoolwideReserveArchive: false/);
+  assert.match(policy, /schoolwideReserveArchive: false/);
+  assert.match(timetableAuth, /additionalOverrides\.schoolwideReserveArchive/);
+  assert.match(timetableAuth, /schoolwideReserveArchiveAccess && new Set\(\[/);
+  assert.match(timetableEdge, /hasExplicitSchoolwideArchivePermission = principal\.type === "teacher" && \([\s\S]*?archiveOverrides\.schoolwideReserveArchive/);
+  const reportGateStart = timetableEdge.indexOf("const hasSubstitutionReportPermission =");
+  const reportGateEnd = timetableEdge.indexOf("if (!canUseTimetableAction", reportGateStart);
+  assert.ok(reportGateStart >= 0 && reportGateEnd > reportGateStart, "Could not locate substitution report permission gate");
+  assert.doesNotMatch(timetableEdge.slice(reportGateStart, reportGateEnd), /hasExplicitSchoolwideArchivePermission/);
 });
