@@ -97,7 +97,7 @@ export function canReadDutyReportPeriod(input: {
 }): boolean {
   const permissions: DutyPermissions = isRecord(input.permissions) ? input.permissions : {};
   if (permissions.dutyManagement === true || permissions.admin === true) return true;
-  if (input.principalType !== "teacher" || permissions.dutyToday === false) return false;
+  if (input.principalType !== "teacher" || (permissions.duty !== true && permissions.dutyToday === false)) return false;
 
   const now = input.now instanceof Date ? input.now : new Date();
   if (!Number.isFinite(now.getTime())) return false;
