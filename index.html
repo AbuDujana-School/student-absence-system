@@ -9095,7 +9095,8 @@ function getSingleAdminPanelPermission(user = activeUser) {
 function hasAnyPermission(user) { return user?.permissions ? (ADMIN_TAB_PERMISSIONS.some(k => canAccessAdminTab(k, user)) || user.permissions.studentAffairs === true) : false; }
 function getAssignedAdminPermissionKeys(user = activeUser) {
   const permissions = user?.permissions || {};
-  return [...ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user)), 'studentAffairs'].filter(key => permissions[key] === true);
+  return [...ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user)), 'studentAffairs']
+    .filter(key => key === 'duty' ? permissions.dutyManagement === true : permissions[key] === true);
 }
 function getSingleAdminPermission(user = activeUser) {
   const keys = getAssignedAdminPermissionKeys(user);
