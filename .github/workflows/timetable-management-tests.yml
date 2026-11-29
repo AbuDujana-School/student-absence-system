@@ -161,6 +161,8 @@ jobs:
         run: node --check reserve-workflow.js
       - name: Run canonical reserve UI regression tests
         run: node --test tests/substitution_single_screen_adapter_test.mjs
+      - name: Verify permanent, weekly, and management duty permissions stay separate
+        run: node --test tests/duty_permission_separation_test.mjs
 
       - name: Protect main-page substitution UI from timetable daily-tab removal
         run: node --test tests/timetable_dashboard_navigation_test.mjs
