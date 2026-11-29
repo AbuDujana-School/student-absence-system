@@ -419,3 +419,42 @@ test("administrative compliance print selector passes the chosen scope and names
   assert.ok(complianceModule.includes("<h1>' + esc(selection.title) + '</h1>"));
   assert.ok(complianceModule.includes("totalLessons: selection.rows.reduce"));
 });
+
+test("administrative teacher-compliance report defaults to today while keeping editable from/to dates", () => {
+  const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const end = html.indexOf("\nasync function studentAffairsReportsView", start);
+  assert.ok(start >= 0 && end > start, "administrative compliance report view must exist");
+  const source = html.slice(start, end);
+  assert.match(source, /var today=getOmanLocalDate\(\);from=today;to=today;/);
+  assert.ok(source.includes("id=\"arcTeachersActivityFrom\" type=\"date\" value=\"'+from+'\""));
+  assert.ok(source.includes("id=\"arcTeachersActivityTo\" type=\"date\" value=\"'+to+'\""));
+  assert.match(source, /color-scheme:light/);
+  assert.match(source, /text-slate-900/);
+});
+
+test("teacher-compliance PDF uses a visible in-app preview and synchronous print action instead of a delayed popup", () => {
+  const start = complianceModule.indexOf("function printReport(options)");
+  const end = complianceModule.indexOf("\n  window.setTeachersActivityMode", start);
+  assert.ok(start >= 0 && end > start, "compliance print handler must exist");
+  const source = complianceModule.slice(start, end);
+  assert.equal(source.includes("window.open("), false, "popup blockers must not silently discard the print request");
+  assert.ok(source.includes('document.createElement("iframe")'));
+  assert.ok(source.includes("teachersActivityPdfPreview"));
+  assert.ok(source.includes("w.print()"), "print must be invoked directly from the button click");
+  assert.ok(source.includes("afterprint"));
+  assert.ok(source.includes("closeTeachersActivityPdfPreview"));
+  assert.ok(source.includes("طباعة / حفظ PDF"));
+});
+
+test("teacher-compliance report displays high-contrast dates in day/month/year format", () => {
+  const start = complianceModule.indexOf("function formatComplianceDate(value)");
+  const end = complianceModule.indexOf("  const DAYS", start);
+  assert.ok(start >= 0 && end > start, "date formatting helper must exist");
+  const source = complianceModule.slice(start, end);
+  const helpers = vm.runInNewContext("(function(){ " + source + "; return {formatComplianceDate,formatCompliancePeriod}; })()");
+  assert.equal(helpers.formatComplianceDate("2026-11-29"), "29/11/2026");
+  assert.equal(helpers.formatCompliancePeriod("2026-11-20","2026-11-29"), "20/11/2026 إلى 29/11/2026");
+  assert.ok(complianceModule.includes(".period-date{"));
+  assert.ok(complianceModule.includes("color:#102f49!important"));
+  assert.ok(complianceModule.includes(".period{") && complianceModule.includes("background:#eaf2f8"));
+});
