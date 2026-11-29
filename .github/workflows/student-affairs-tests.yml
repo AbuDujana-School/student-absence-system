@@ -66,30 +66,6 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
       - name: Verify isolated app session schema, privileges, lifecycle, and cleanup
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/app_sessions_isolation.sql
-      - name: Prepare isolated beneficiary account tables
-        run: |
-          psql -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE public.teachers (
-            name text PRIMARY KEY, role text NOT NULL,
-            pin_hash text NOT NULL, pin_salt text NOT NULL,
-            permissions jsonb NOT NULL DEFAULT '{}'::jsonb
-          );
-          CREATE TABLE public.student_affairs_credentials (
-            principal_type text NOT NULL, principal_name text NOT NULL,
-            pin_salt text NOT NULL, pin_hash text NOT NULL,
-            source_hash text, source_salt text,
-            PRIMARY KEY (principal_type, principal_name)
-          );
-          CREATE TABLE public.student_affairs_sessions (
-            token_hash text PRIMARY KEY, principal_type text NOT NULL,
-            principal_name text NOT NULL, expires_at timestamptz NOT NULL,
-            created_at timestamptz NOT NULL DEFAULT now()
-          );
-          SQL
-      - name: Apply atomic beneficiary management migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
-      - name: Verify beneficiary permissions, PIN rotation, deletion and isolation
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
       - name: Apply isolated official notice ledger migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261112150000_student_affairs_notice_ledger.sql
       - name: Apply official notice period validation correction
@@ -1108,3 +1084,33 @@ jobs:
             combined-report-evidence/
           if-no-files-found: warn
           retention-days: 7
+
+  beneficiary-management-integration:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: beneficiary_management_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL 16
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb beneficiary_management_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d beneficiary_management_test
+      - name: Create Supabase roles
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          SQL
+      - name: Create isolated general application sessions table
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
+      - name: Apply beneficiary management migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
+      - name: Verify atomic permission updates, PIN rotation, scoped deletion and data preservation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
