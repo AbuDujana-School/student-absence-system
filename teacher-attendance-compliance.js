@@ -17,7 +17,7 @@
   }
 
   function shiftComplianceIsoDate(value, days) {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(value || ""));
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
     if (!match) return "";
     const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
     if (Number.isNaN(date.getTime())) return "";
@@ -26,7 +26,7 @@
   }
   function getComplianceQuickRange(preset, today) {
     const end = String(today || (typeof getOmanLocalDate === "function" ? getOmanLocalDate() : ""));
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(end)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
     if (preset === "today") return { from: end, to: end };
     if (preset === "last7") {
       const from = shiftComplianceIsoDate(end, -6);
