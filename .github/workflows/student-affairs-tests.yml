@@ -1114,5 +1114,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
       - name: Apply beneficiary management migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
+      - name: Apply delegated-admin PIN session revocation correction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129190000_admin_pin_rotation_revokes_delegated_sessions.sql
       - name: Verify atomic permission updates, PIN rotation, scoped deletion and data preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
