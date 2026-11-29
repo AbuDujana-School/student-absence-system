@@ -83,7 +83,7 @@ Deno.test("competition term calendar and visibility settings use one database re
   assert(reader.includes("visibility?.showBothTerms === true"), "The visibility behavior must remain unchanged");
 });
 
-Deno.test("report permissions are independent and legacy broad access is denied", () => {
+Deno.test("report permissions are independent and legacy broad access maps only to comprehensive absence", () => {
   const helperStart = html.indexOf("const REPORT_PERMISSION_KEYS");
   const helperEnd = html.indexOf("function switchAdminTab", helperStart);
   assert(helperStart >= 0 && helperEnd > helperStart, "Could not locate report permission helpers");
@@ -103,10 +103,14 @@ Deno.test("report permissions are independent and legacy broad access is denied"
     return create(user, isAdminAuthorized, isGeneralAdminUser, () => centerOpen, isAdditionalAdminUser, canBypassDashboard);
   };
   const legacy = make({ type: "teacher", permissions: { reports: true } });
-  assert(!legacy.canAccessAnyReport(), "Legacy broad reports permission must not open the reports section");
-  for (const key of ["reportMorningAssemblyLateness", "reportStudentAffairs", "reportComprehensiveAbsence", "reportClassLatenessFollowup", "reportSubstitutionDistribution"]) {
-    assert(!legacy.canAccessReport(key), "Each report requires its own explicit permission");
+  assert(legacy.canAccessAnyReport(), "Legacy reports permission must preserve access to the comprehensive absence report");
+  assert(legacy.canAccessReport("reportComprehensiveAbsence"), "Legacy reports permission must preserve the comprehensive absence report");
+  for (const key of ["reportMorningAssemblyLateness", "reportStudentAffairs", "reportClassLatenessFollowup", "reportSubstitutionDistribution"]) {
+    assert(!legacy.canAccessReport(key), "Legacy reports permission must not grant unrelated reports");
   }
+  const granularOtherOnly = make({ type: "teacher", permissions: { reports: true, reportStudentAffairs: true } });
+  assert(granularOtherOnly.canAccessReport("reportStudentAffairs"), "The explicit Student Affairs report must remain accessible");
+  assert(!granularOtherOnly.canAccessReport("reportComprehensiveAbsence"), "Granular report assignments must not inherit the legacy comprehensive report");
 
   const limited = make({ type: "teacher", permissions: {
     reports: true,

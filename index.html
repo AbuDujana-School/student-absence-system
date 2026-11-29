@@ -11558,7 +11558,13 @@ function canAccessReport(key, user = activeUser) {
   if (isAdminRecordsCenterScopedAccess(user)) return true;
   if (canBypassDashboard(user)) return true;
   const p = user?.permissions && typeof user.permissions === 'object' ? user.permissions : {};
-  return p[key] === true;
+  if (Object.prototype.hasOwnProperty.call(p, key)) return p[key] === true;
+  // Backward compatibility: the old broad Reports permission represented
+  // the comprehensive absence report. Do not project it onto the newer
+  // individually controlled reports, or override any explicit report choice.
+  return key === 'reportComprehensiveAbsence' &&
+    p.reports === true &&
+    !hasGranularReportPermissions(p);
 }
 function canAccessAnyReport(user = activeUser) {
   return canBypassDashboard(user) || REPORT_PERMISSION_KEYS.some(key => canAccessReport(key, user));

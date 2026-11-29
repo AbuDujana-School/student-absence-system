@@ -156,3 +156,37 @@ test("absence and behavior reports render into administrative-owned hosts while 
   assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
   assert.match(action, /window\.__arcReportHostPrefix=''/);
 });
+
+
+test("legacy general reports permission preserves the comprehensive absence report only", () => {
+  const policyStart = html.indexOf("function hasGranularReportPermissions(permissions)");
+  const policyEnd = html.indexOf("\nfunction refreshReportPanelsVisibility()", policyStart);
+  assert.ok(policyStart >= 0 && policyEnd > policyStart, "report permission policy must exist");
+  const policySource = html.slice(policyStart, policyEnd);
+  const policy = vm.runInNewContext(`(function () {
+    const REPORT_PERMISSION_KEYS = ["reportMorningAssemblyLateness","reportStudentAffairs","reportComprehensiveAbsence","reportClassLatenessFollowup","reportSubstitutionDistribution"];
+    const activeUser = null;
+    function isAdminRecordsCenterScopedAccess(user) { return user?.recordsCenter === true; }
+    function canBypassDashboard(user) { return user?.bypass === true; }
+    function isGeneralAdminUser() { return false; }
+    function isAdminAuthorized() { return false; }
+    ${policySource}
+    return { canAccessReport, canAccessAnyReport };
+  })()`);
+
+  const can = (key, permissions, extra = {}) => policy.canAccessReport(key, { permissions, ...extra });
+  const legacy = { reports: true };
+  assert.equal(can("reportComprehensiveAbsence", legacy), true);
+  assert.equal(policy.canAccessAnyReport({ permissions: legacy }), true);
+  for (const key of ["reportMorningAssemblyLateness","reportStudentAffairs","reportClassLatenessFollowup","reportSubstitutionDistribution"]) {
+    assert.equal(can(key, legacy), false, key + " must not be granted by the legacy broad permission");
+  }
+  assert.equal(can("reportComprehensiveAbsence", { reports: true, reportComprehensiveAbsence: false }), false);
+  assert.equal(can("reportComprehensiveAbsence", { reports: true, reportStudentAffairs: true }), false);
+  assert.equal(can("reportComprehensiveAbsence", { reports: true, reportStudentAffairs: false }), false);
+  assert.equal(can("reportComprehensiveAbsence", { reports: false }), false);
+  assert.equal(can("reportComprehensiveAbsence", { reportComprehensiveAbsence: true }), true);
+  assert.equal(can("reportStudentAffairs", { reportStudentAffairs: true }), true);
+  assert.equal(can("reportComprehensiveAbsence", {}, { recordsCenter: true }), true);
+  assert.equal(can("reportComprehensiveAbsence", {}, { bypass: true }), true);
+});
