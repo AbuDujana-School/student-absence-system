@@ -7,6 +7,14 @@
     return state.hostPrefix ? "arc" + id.charAt(0).toUpperCase() + id.slice(1) : id;
   }
   function reportElement(id) { return document.getElementById(reportId(id)); }
+  function formatComplianceDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    return match ? match[3] + "/" + match[2] + "/" + match[1] : String(value || "");
+  }
+  function formatCompliancePeriod(from, to) {
+    const start = formatComplianceDate(from);
+    return from === to ? start : start + " إلى " + formatComplianceDate(to);
+  }
   const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -167,7 +175,7 @@
         '</tr>'
       ).join("");
     }
-    const rangeLabel = report.from === report.to ? report.from : report.from + " إلى " + report.to;
+    const rangeLabel = formatCompliancePeriod(report.from, report.to);
     const summary = reportElement("teachersActivitySummary");
     if (summary) summary.innerHTML =
       '<span class="rounded-xl bg-slate-100 px-3 py-2">الفترة: <b>'+esc(rangeLabel)+'</b></span>'+
@@ -259,29 +267,10 @@
       completeLessons: selection.rows.reduce((sum,row) => sum + (Array.isArray(row.complete) ? row.complete.length : 0), 0),
       pendingLessons: selection.rows.reduce((sum,row) => sum + (Array.isArray(row.pending) ? row.pending.length : 0), 0)
     };
-    // Some Android in-app browsers block window.open even when called from a
-    // user click. Fall back to a same-page print frame instead of silently failing.
-    let w = window.open("", "_blank");
-    let printFrame = null;
-    if (!w) {
-      printFrame = document.createElement("iframe");
-      printFrame.setAttribute("title", selection.fileName);
-      printFrame.setAttribute("aria-hidden", "true");
-      printFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:2147483647";
-      document.body.appendChild(printFrame);
-      w = printFrame.contentWindow;
-      if (!w) {
-        printFrame.remove();
-        setStatus("تعذر فتح نافذة الطباعة في هذا المتصفح.", "error");
-        return;
-      }
-      w.addEventListener("afterprint", () => printFrame?.remove(), { once: true });
-    }
-    const fmtDate = value => {
-      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
-      return match ? match[3] + "-" + match[2] + "-" + match[1] : String(value || "");
-    };
-    const period = report.from === report.to ? fmtDate(report.from) : fmtDate(report.from) + " إلى " + fmtDate(report.to);
+    // Keep the report preview inside the app so popup blockers cannot silently swallow the action.
+    const period = report.from === report.to
+      ? '<bdi class="period-date" dir="ltr">' + esc(formatComplianceDate(report.from)) + '</bdi>'
+      : '<bdi class="period-date" dir="ltr">' + esc(formatComplianceDate(report.from)) + '</bdi><span class="period-separator">إلى</span><bdi class="period-date" dir="ltr">' + esc(formatComplianceDate(report.to)) + '</bdi>';
     const full = report.rows.filter(row => row.percentage === 100).length;
     const zero = report.rows.filter(row => row.complete.length === 0).length;
     const partial = report.rows.length - full - zero;
@@ -305,15 +294,15 @@
       '@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       'html,body{margin:0;padding:0}body{font-family:Tajawal,Arial,sans-serif;color:#172b3b;font-size:13px;line-height:1.55;background:#fff}' +
       '.official{border:1.6px solid #183653;border-top:5px solid #183653;padding:9px 14px 8px;text-align:center;margin-bottom:9px;break-inside:avoid}' +
-      '.official-lines{font-size:13px;font-weight:800;line-height:1.65;color:#263f55}.official h1{font-size:21px;line-height:1.3;margin:5px 0 2px;color:#123653;font-weight:900}.period{font-size:14px;font-weight:800;color:#526579}' +
+      '.official-lines{font-size:13px;font-weight:800;line-height:1.65;color:#263f55}.official h1{font-size:21px;line-height:1.3;margin:5px 0 2px;color:#123653;font-weight:900}.period{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin:7px auto 0;padding:7px 12px;border:1.5px solid #a9c3d8;border-radius:8px;background:#eaf2f8;color:#123653;font-size:15px;font-weight:900}.period-label{color:#405b73}.period-values{display:inline-flex;align-items:center;gap:8px}.period-date{display:inline-block;direction:ltr;unicode-bidi:isolate;background:#fff;border:1px solid #b9cddd;border-radius:6px;padding:3px 9px;color:#102f49!important;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.25px}.period-separator{color:#405b73;font-size:13px;font-weight:900}' +
       '.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0}.kpi{border:1px solid #cbd8e2;border-radius:7px;padding:7px 9px;background:#f5f8fb;text-align:center;min-height:56px;break-inside:avoid}.kpi-label{display:block;font-size:12px;font-weight:800;color:#526579}.kpi-value{display:block;font-size:21px;font-weight:900;line-height:1.25;color:#183653}.kpi--done{background:#effaf5;border-color:#b8e2cd}.kpi--done .kpi-value{color:#08734b}.kpi--pending{background:#fff5f4;border-color:#f0c7c3}.kpi--pending .kpi-value{color:#a63131}' +
       '.classification{display:flex;gap:8px;margin:7px 0 10px}.class-item{flex:1;border:1px solid #d6e0e8;border-radius:6px;padding:6px 9px;text-align:center;font-weight:800;background:#fafcfd}.class-item b{font-size:17px;margin-inline-start:5px}.class-item.full{color:#08734b}.class-item.partial{color:#98620a}.class-item.zero{color:#a63131}' +
       'table{width:100%;border-collapse:collapse;table-layout:fixed;direction:rtl}thead{display:table-header-group}tfoot{display:table-footer-group}th{background:#183653;color:#fff;font-size:13px;font-weight:900;padding:8px 5px;border:1px solid #183653;text-align:center}td{border:1px solid #cbd5df;padding:6px 7px;vertical-align:top;font-size:13px;line-height:1.5;overflow-wrap:break-word;word-break:normal}tbody tr:nth-child(even){background:#f7f9fb}.serial,.num,.pct{text-align:center;vertical-align:middle;font-weight:900;font-variant-numeric:tabular-nums}.serial{color:#64748b}.name{font-size:14px;font-weight:900;white-space:normal;overflow-wrap:normal;word-break:normal}.pct strong{display:block;font-size:15px;color:#183653}.status-label{display:block;font-size:11px;font-weight:800;margin-top:2px;color:#526579}.status-full{background:#f0faf5!important}.status-partial{background:#fffaf0!important}.status-zero{background:#fff5f5!important}.lessons{font-size:12.5px}.lesson-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:3px 9px}.lesson-list li{display:inline-block;white-space:nowrap;break-inside:avoid;page-break-inside:avoid}.complete .lesson-list li:before{content:"✓ ";color:#08734b;font-weight:900}.pending .lesson-list li:before{content:"• ";color:#b33b3b;font-weight:900}.empty{color:#94a3b8}.signatures{display:flex;justify-content:space-between;gap:40px;margin:20px 8px 0;break-inside:avoid;font-size:14px;font-weight:900}.signatures div{width:42%;text-align:center;padding-top:7px}.signatures .line{display:block;border-top:1px solid #8292a0;margin-top:34px;padding-top:5px;color:#34495e}' +
-      '.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;padding:10px 12px;border:1px solid #cbdbea;border-radius:8px;background:#f1f6fb;color:#29445e;font-size:13px}.toolbar button{border:0;border-radius:7px;background:#183653;color:white;padding:10px 18px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}' +
+      '.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;padding:10px 12px;border:1px solid #cbdbea;border-radius:8px;background:#f1f6fb;color:#29445e;font-size:13px}.toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.toolbar button{border:0;border-radius:7px;background:#183653;color:white;padding:10px 18px;font:inherit;font-weight:900;cursor:pointer;white-space:nowrap}.toolbar button.secondary{background:#526579}' +
       '@media screen{body{padding:12px;background:#eef2f6}.page{max-width:1200px;margin:0 auto;background:#fff;padding:16px;box-shadow:0 5px 22px #17324d18;border-radius:10px}}' +
-      '@media print{body{padding:0;background:#fff}.page{padding:0;max-width:none;box-shadow:none}.toolbar{display:none!important}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.official,.kpi,.classification,.signatures{break-inside:avoid;page-break-inside:avoid}th,td{font-size:13px} .lesson-list li{white-space:nowrap}}' +
+      '@media print{body{padding:0;background:#fff}.page{padding:0;max-width:none;box-shadow:none}.toolbar{display:none!important}.period{background:#eaf2f8!important;border-color:#a9c3d8!important;color:#123653!important}.period-date{background:#fff!important;color:#102f49!important;border-color:#b9cddd!important}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.official,.kpi,.classification,.signatures,.period{break-inside:avoid;page-break-inside:avoid}th,td{font-size:13px} .lesson-list li{white-space:nowrap}}' +
       '</style></head><body><main class="page">' +
-      '<header class="official"><div class="official-lines">سلطنة عمان — وزارة التعليم<br>المديرية العامة للتعليم بمحافظة شمال الباطنة<br>إدارة التعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9 - 12)</div><h1>' + esc(selection.title) + '</h1><div class="period">الفترة الزمنية: ' + esc(period) + '</div></header>' +
+      '<header class="official"><div class="official-lines">سلطنة عمان — وزارة التعليم<br>المديرية العامة للتعليم بمحافظة شمال الباطنة<br>إدارة التعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9 - 12)</div><h1>' + esc(selection.title) + '</h1><div class="period"><span class="period-label">الفترة الزمنية</span><span class="period-values">' + period + '</span></div></header>' +
       '<section class="summary">' +
       '<div class="kpi"><span class="kpi-label">إجمالي المعلمين</span><strong class="kpi-value">' + Number(report.totalTeachers || report.rows.length) + '</strong></div>' +
       '<div class="kpi"><span class="kpi-label">إجمالي الحصص</span><strong class="kpi-value">' + report.totalLessons + '</strong></div>' +
@@ -322,9 +311,47 @@
       '<section class="classification"><div class="class-item full">رصد جميع الحصص <b>' + full + '</b></div><div class="class-item partial">رصد بعض الحصص <b>' + partial + '</b></div><div class="class-item zero">لم يرصد الغياب <b>' + zero + '</b></div></section>' +
       '<table><colgroup><col style="width:4%"><col style="width:18%"><col style="width:8%"><col style="width:12%"><col style="width:29%"><col style="width:29%"></colgroup><thead><tr><th>م</th><th>اسم المعلم</th><th>عدد الحصص</th><th>نسبة الالتزام</th><th>الحصص المرصودة</th><th>الحصص غير المرصودة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<footer class="signatures"><div>مساعد مدير المدرسة<span class="line">التوقيع: ........................................</span></div><div>مدير المدرسة<span class="line">التوقيع: ........................................</span></div></footer>' +
-      '<div class="toolbar"><strong>لحفظ التقرير بصيغة PDF اختر «حفظ كملف PDF» من نافذة الطباعة.</strong><button type="button" onclick="window.focus();window.print()">طباعة / حفظ PDF</button></div>' +
-      '</main><script>window.addEventListener("load",function(){var ready=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();ready.then(function(){setTimeout(function(){window.focus();window.print()},500)})});<\\/script></body></html>';
-    w.document.open(); w.document.write(html); w.document.close(); w.focus();
+      '<div class="toolbar"><strong>لطباعة التقرير أو حفظه بصيغة PDF استخدم زر الطباعة.</strong><div class="toolbar-actions"><button type="button" onclick="window.focus();window.print()">طباعة / حفظ PDF</button><button class="secondary" type="button" onclick="parent.closeTeachersActivityPdfPreview()">إغلاق المعاينة</button></div></div>' +
+      '</main></body></html>';
+    if (typeof window.closeTeachersActivityPdfPreview === "function") window.closeTeachersActivityPdfPreview();
+    const previousOverflow = document.body.style.overflow || "";
+    const printFrame = document.createElement("iframe");
+    printFrame.id = "teachersActivityPdfPreview";
+    printFrame.setAttribute("title", selection.fileName + " - معاينة PDF");
+    printFrame.setAttribute("aria-label", selection.fileName + " - معاينة PDF");
+    printFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;background:#fff;z-index:2147483647";
+    printFrame.dataset.previousBodyOverflow = previousOverflow;
+    document.body.appendChild(printFrame);
+    document.body.style.overflow = "hidden";
+    const w = printFrame.contentWindow;
+    const closePreview = () => {
+      const frame = document.getElementById("teachersActivityPdfPreview");
+      if (frame) {
+        document.body.style.overflow = frame.dataset.previousBodyOverflow || "";
+        frame.remove();
+      } else {
+        document.body.style.overflow = previousOverflow;
+      }
+      if (window.closeTeachersActivityPdfPreview === closePreview) delete window.closeTeachersActivityPdfPreview;
+    };
+    window.closeTeachersActivityPdfPreview = closePreview;
+    if (!w || !w.document) {
+      closePreview();
+      setStatus("تعذر تجهيز معاينة التقرير في هذا المتصفح.", "error");
+      return;
+    }
+    w.addEventListener("afterprint", closePreview, { once: true });
+    try {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      if (typeof w.print === "function") w.print();
+      setStatus("تم تجهيز التقرير. عند ظهور نافذة الطباعة اختر «حفظ كملف PDF». وإذا لم تظهر، استخدم زر «طباعة / حفظ PDF» داخل المعاينة.", "success");
+    } catch (error) {
+      closePreview();
+      setStatus("تعذر فتح الطباعة: " + (error?.message || "خطأ غير معروف"), "error");
+    }
   }
   window.setTeachersActivityMode = setMode;
   window.loadTeachersActivityCompliance = loadReport;
@@ -383,7 +410,7 @@
     setCount("teachersActivityFullCount", full);
     setCount("teachersActivityPartialCount", partial);
     setCount("teachersActivityZeroCount", zero);
-    const period = report.from === report.to ? report.from : report.from + " إلى " + report.to;
+    const period = formatCompliancePeriod(report.from, report.to);
     setCount("teachersActivityHeaderPeriod", "الفترة: " + period);
     if (!rows.length) {
       body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500">لا توجد حصص تدريس أو احتياط مطلوبة ضمن الفترة المحددة.</td></tr>';
