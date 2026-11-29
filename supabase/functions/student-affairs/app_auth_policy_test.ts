@@ -271,3 +271,18 @@ Deno.test("single-flight async loader performs one shared legacy-secret lookup f
     throw new Error("Concurrent PIN checks did not share the same resolved secret value");
   }
 });
+
+
+Deno.test("concurrent legacy PIN checks share one in-flight secret fetch", async () => {
+  let loads = 0;
+  const loadLegacy = createSingleFlightAsyncLoader(async () => {
+    loads++;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return { pbkdf2: "legacy-pbkdf2", sha256: "legacy-sha256" };
+  });
+  const values = await Promise.all(Array.from({ length: 8 }, () => loadLegacy()));
+  if (loads !== 1) throw new Error(`Expected one legacy secret fetch, got ${loads}`);
+  if (values.some((value) => value.pbkdf2 !== "legacy-pbkdf2" || value.sha256 !== "legacy-sha256")) {
+    throw new Error("Concurrent callers did not receive the same secret result");
+  }
+});
