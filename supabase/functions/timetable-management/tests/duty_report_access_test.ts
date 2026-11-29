@@ -190,12 +190,19 @@ Deno.test("daily-duty teachers still obey the current-period window and cannot u
   if (canReadDutyReportPeriod({ ...common, now: new Date("2026-11-18T07:46:00+04:00") })) {
     throw new Error("Daily-duty teacher bypassed the end of the period");
   }
-  if (!canReadDutyReportPeriod({
+  if (canReadDutyReportPeriod({
     ...common,
     permissions: { dutyManagement: true },
     now: new Date("2026-11-18T15:30:00+04:00"),
   })) {
-    throw new Error("Duty manager lost the administrative period override");
+    throw new Error("Duty management incorrectly bypassed the active reporting period");
+  }
+  if (!canReadDutyReportPeriod({
+    ...common,
+    permissions: { admin: true },
+    now: new Date("2026-11-18T15:30:00+04:00"),
+  })) {
+    throw new Error("Full administrative access lost its existing period override");
   }
 });
 
