@@ -10867,8 +10867,8 @@ function printHorizontalReport() {
     const printStyle=document.createElement('style');
     printStyle.id='adminAbsenceReportPrintStyle';
     printStyle.textContent=(parsed.head.querySelector('style')?.textContent||'')+
-      '\\n@media screen{#adminAbsenceReportPrintRoot{display:none!important}}'+
-      '\\n@media print{html,body{background:#fff!important;color:#000!important}body>*:not(#adminAbsenceReportPrintRoot){display:none!important}#adminAbsenceReportPrintRoot{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}#adminAbsenceReportPrintRoot *{visibility:visible!important}}';
+      '\n@media screen{#adminAbsenceReportPrintRoot{display:none!important}}'+
+      '\n@media print{html,body{background:#fff!important;color:#000!important}body>*:not(#adminAbsenceReportPrintRoot){display:none!important}#adminAbsenceReportPrintRoot{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}#adminAbsenceReportPrintRoot *{visibility:visible!important}}';
     document.head.appendChild(printStyle);
     document.body.appendChild(printRoot);
     let cleaned=false;
