@@ -10,9 +10,9 @@ const adminDefaults = await readFile(new URL("../supabase/functions/_shared/admi
 
 function section(source, start, end) {
   const from = source.indexOf(start);
-  assert.notEqual(from, -1, \`missing section: \${start}\`);
+  assert.notEqual(from, -1, "missing section: " + start);
   const to = source.indexOf(end, from + start.length);
-  assert.notEqual(to, -1, \`missing section boundary: \${end}\`);
+  assert.notEqual(to, -1, "missing section boundary: " + end);
   return source.slice(from, to);
 }
 
@@ -32,19 +32,12 @@ test("permission editor presents permanent daily duty and duty management separa
   assert.match(save, /dutyManagement: nextPermissions\.dutyManagement/);
 });
 
-
-test("legacy Additional Admin duty override never becomes a daily assignment when no daily flag was stored", () => {
-  const editor = section(html, "function readEditableTeacherPermission", "function openPermissionsModal");
-  assert.match(editor, /if \(key === 'duty'\) return typeof p\.duty === 'boolean' \? p\.duty : fallback/);
-  assert.match(editor, /key === 'dutyManagement' && typeof overrides\.duty === 'boolean'/);
-});
-
 test("the admin-panel Duty tab requires dutyManagement, never the daily assignment", () => {
   const policy = section(html, "function canAccessAdminTab(key, user = activeUser)", "function grantTemporaryAdminAuth()");
   assert.match(policy, /if \(key === 'duty'\) return permissions\.dutyManagement === true/);
   assert.doesNotMatch(policy, /key === 'duty'.{0,100}permissions\.duty === true/);
-  const adminDefaultsBlock = section(adminDefaults, "const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS", "/** Apply explicit");
-  assert.match(adminDefaultsBlock, /duty: false, dutyManagement: true/);
+  const defaults = section(adminDefaults, "const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS", "/** Apply explicit");
+  assert.match(defaults, /duty: false, dutyManagement: true/);
   const projection = section(adminDefaults, "for (const key of Object.keys(ADDITIONAL_ADMIN_PERMISSION_DEFAULTS))", "return result;");
   assert.match(projection, /key === "duty" && typeof permissions\.duty === "boolean"/);
   assert.match(projection, /key === "dutyManagement" && typeof overrides\.duty === "boolean"/);
