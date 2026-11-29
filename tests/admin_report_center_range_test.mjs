@@ -415,7 +415,7 @@ test("administrative compliance print selector passes the chosen scope and names
   assert.match(source, /id="arcTeachersActivityPrintScope"/);
   assert.match(source, /scope:document\\.getElementById\\(&quot;arcTeachersActivityPrintScope&quot;\\)\\.value/);
   assert.match(complianceModule, /getCompliancePrintSelection\\(sourceReport\\.rows, options\\?\\.scope\\)/);
-  assert.match(complianceModule, /<title>' \\+ esc\\(selection\\.fileName\\) \\+ '<\\/title>/);
-  assert.match(complianceModule, /<h1>' \\+ esc\\(selection\\.title\\) \\+ '<\\/h1>/);
+  assert.ok(complianceModule.includes("<title>' + esc(selection.fileName) + '</title>"));
+  assert.ok(complianceModule.includes("<h1>' + esc(selection.title) + '</h1>"));
   assert.match(complianceModule, /totalLessons: selection\\.rows\\.reduce/);
 });
