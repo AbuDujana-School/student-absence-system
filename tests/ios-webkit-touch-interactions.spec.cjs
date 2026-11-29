@@ -40,6 +40,13 @@ if (!viewportMeta) throw new Error("The production viewport meta tag is missing.
 const loginMarkup = divElementById("loginView");
 const loginThemeFunction = functionSource("function initSchoolLoginTheme(){", "\nfunction initSchoolLoginLogoFallbacks(){");
 const loginPadFunction = functionSource("function initSchoolLoginPad(){", "\nasync function handleUserLogin(e)");
+const earlyBootstrapStart = source.indexOf("<!-- Critical PIN interaction bootstrap");
+const earlyScriptStart = source.indexOf("<script>", earlyBootstrapStart);
+const earlyScriptEnd = source.indexOf("</script>", earlyScriptStart);
+if (earlyBootstrapStart < 0 || earlyScriptStart < 0 || earlyScriptEnd < 0) {
+  throw new Error("The dependency-free PIN bootstrap is missing.");
+}
+const earlyBootstrapScript = source.slice(earlyScriptStart + "<script>".length, earlyScriptEnd);
 const loginFixture = `<!doctype html><html class="ios-webkit-device" lang="ar" dir="rtl"><head>
 <meta charset="UTF-8">${viewportMeta}
 ${styleBlock("login-first-paint")}
@@ -188,6 +195,44 @@ test("iPhone login uses a lighter WebKit rendering path without changing Android
     expect(result.glowAnimation).toBe("none");
     expect(result.ringAnimation).toBe("none");
     expect(result.viewportMeta).toContain("viewport-fit=cover");
+  } finally {
+    await context.close();
+  }
+});
+
+
+test("the early PIN bridge accepts taps before core initialization and safely hydrates once", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+    await page.addScriptTag({ content: earlyBootstrapScript });
+
+    await page.locator('[data-digit="1"]').tap();
+    await page.locator('[data-digit="2"]').tap();
+    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("12");
+
+    await page.locator("#schoolLoginForm").evaluate(form => form.requestSubmit());
+    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlySubmitRequested)).toBe(true);
+
+    await page.addScriptTag({ content:
+      "var schoolLoginKeyboardBound=false;var appLoginInProgress=false;var schoolLoginPinCode='';" +
+      "const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
+      "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
+      "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
+      "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
+      "function renderSchoolLoginPin(){}function initSchoolLoginTheme(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
+      "async function handleUserLogin(e){e.preventDefault();window.__handledPin=schoolLoginPinCode;window.__handledPinCount=(window.__handledPinCount||0)+1;}" +
+      loginPadFunction +
+      "window.__readSchoolPin=()=>schoolLoginPinCode;initSchoolLoginPad();"
+    });
+
+    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("12");
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(1);
+    expect(await page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("");
+    expect(await page.evaluate(() => typeof window.__schoolLoginEarlyPinClear)).toBe("undefined");
+
+    await page.locator('[data-digit="3"]').tap();
+    await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
   } finally {
     await context.close();
   }
