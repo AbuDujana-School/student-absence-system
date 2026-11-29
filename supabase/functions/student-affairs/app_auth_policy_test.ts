@@ -229,3 +229,29 @@ Deno.test("general app principal resolution uses eight bounded PIN checks and pr
     throw new Error("Lower-priority credentials were checked after an administrator match");
   }
 });
+
+
+Deno.test("session issuance overlaps best-effort expired-session cleanup with the required insert", async () => {
+  let cleanupStarted = false;
+  let insertStarted = false;
+  const store: AppSessionStore = {
+    async deleteExpired() {
+      cleanupStarted = true;
+      await Promise.resolve();
+      throw new Error("Expired-session cleanup is unavailable");
+    },
+    async insert() {
+      insertStarted = true;
+      if (!cleanupStarted) throw new Error("Session insert waited for cleanup to start");
+    },
+    async findByTokenHash() { return null; },
+    async deleteByTokenHash() {},
+  };
+  const issued = await issueAppSession(
+    store,
+    { type: "teacher", name: "Teacher A", permissions: {}, mustChangePin: false },
+    Date.parse("2026-01-01T00:00:00.000Z"),
+  );
+  if (!cleanupStarted || !insertStarted) throw new Error("Cleanup and insert did not both start");
+  if (!isValidAppSessionToken(issued.token)) throw new Error("Cleanup failure prevented valid session issuance");
+});
