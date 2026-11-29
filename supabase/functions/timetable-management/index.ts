@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { matchSystemTeacherName, parseTimetableWorkbook, validateWorkbookSchema, type SystemTeacher } from "./timetable_import.ts";
 import { aggregateClassTimetables } from "./timetable_class_grid.ts";
-import { buildDutyReportContext } from "./duty_report_context.ts";
+import { buildDutyReportContext, type DutyReportClassContext } from "./duty_report_context.ts";
 import { buildDutyTeacherLatenessEvents } from "./duty_teacher_lateness_policy.ts";
 import { canReadDutyReportPeriod, isDutyReportEligibleOnDay } from "./duty_report_access.ts";
 import { fetchAllTimetablePages } from "./timetable_pagination.ts";
@@ -595,7 +595,7 @@ async function handle(req: Request) {
       if (!payload.length) {
         return reply(200, {
           ok: true, logged_count: 0, teachers: [],
-          unresolved_classes: classNames.filter(name => !contexts.some(context => context.className === name && context.lessons.length)),
+          unresolved_classes: classNames.filter((name: string) => !contexts.some((context: DutyReportClassContext) => context.className === name && context.lessons.length)),
           message: "لم يُعثر على أسماء معلمين موثقة في الجدول للصفوف المحددة؛ لم تتم إضافة سجلات تقديرية.",
         });
       }
@@ -607,7 +607,7 @@ async function handle(req: Request) {
         ok: true,
         logged_count: (inserted || []).length,
         teachers: events.map(event => event.teacherName),
-        unresolved_classes: classNames.filter(name => !contexts.some(context => context.className === name && context.lessons.length)),
+        unresolved_classes: classNames.filter((name: string) => !contexts.some((context: DutyReportClassContext) => context.className === name && context.lessons.length)),
         duplicate_events_ignored: Math.max(0, payload.length - (inserted || []).length),
       });
     } catch (error) {
