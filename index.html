@@ -12485,8 +12485,8 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
     const overrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
       ? p.additionalAdminOverrides : {};
     // The saved teacher duty value is now strictly the daily assignment.
-    // The legacy Additional Admin duty override is carried forward as management only.
-    if (key === 'duty' && typeof p.duty === 'boolean') return p.duty;
+    // Do not reinterpret the legacy Additional Admin duty override as a daily assignment.
+    if (key === 'duty') return typeof p.duty === 'boolean' ? p.duty : fallback;
     if (typeof overrides[key] === 'boolean') return overrides[key];
     if (key === 'dutyManagement' && typeof overrides.duty === 'boolean') return overrides.duty;
     const defaults = {
