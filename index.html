@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="//cdn.tailwindcss.com">
+<link rel="dns-prefetch" href="//cdn.jsdelivr.net">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style id="login-first-paint">
@@ -2519,6 +2523,36 @@ body.login-mode>main{display:grid;place-items:center;align-content:center;width:
 @media(max-width:360px){#loginView.school-login{padding:4px}#loginView.school-login .sl-topbar{gap:8px;padding:9px}#loginView.school-login .sl-emblem.mini{width:42px;height:42px}#loginView.school-login .sl-theme{width:38px;height:38px;flex-basis:38px}#loginView.school-login .sl-card{margin-top:10px;padding:16px 12px 17px;border-radius:25px}#loginView.school-login .sl-hero{width:122px;height:122px}#loginView.school-login .sl-key{height:62px;border-radius:15px;font-size:30px}#loginView.school-login .sl-pad{gap:7px}#loginView.school-login .sl-dots{gap:5px}#loginView.school-login .sl-dots.long{gap:2px}}
 @media(max-height:720px){#loginView.school-login .sl-card{margin-top:9px;padding-top:15px;padding-bottom:14px}#loginView.school-login .sl-hero{width:108px;height:108px;margin-bottom:7px}#loginView.school-login .sl-title{font-size:18px}#loginView.school-login .sl-pin-label{margin-top:10px}#loginView.school-login .sl-key{height:57px}#loginView.school-login .sl-foot{margin-top:8px}}
 @media(prefers-reduced-motion:reduce){#loginView.school-login *,#loginView.school-login *:before,#loginView.school-login *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* iOS Safari/WebView only: preserve the glass identity while reducing GPU compositing cost. */
+@supports (-webkit-touch-callout: none) {
+  html,body { -webkit-text-size-adjust: 100%; }
+  body.login-mode { min-height: -webkit-fill-available; }
+  #loginView.school-login .sl-card,
+  #loginView.school-login .sl-topbar {
+    -webkit-backdrop-filter: blur(11px);
+    backdrop-filter: blur(11px);
+  }
+  #loginView.school-login .sl-glow {
+    filter: blur(34px);
+    -webkit-filter: blur(34px);
+    opacity: .22;
+    animation: none;
+  }
+  #loginView.school-login .sl-hero-ring { animation: none; }
+  #loginView.school-login .sl-key {
+    -webkit-appearance: none;
+    appearance: none;
+    touch-action: manipulation;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loginView.school-login .sl-glow,
+  #loginView.school-login .sl-hero-ring,
+  #loginView.school-login .sl-ripple {
+    animation: none !important;
+  }
+}
 </style>
 <style id="premium-pin-responsive-layout">
 @media(max-width:759px){
@@ -4728,11 +4762,94 @@ function saSwitchMainSection(secNumber){
 }
 </script>
 
+<!-- Critical PIN interaction bootstrap: works while optional libraries are still downloading. -->
+<script>
+(function () {
+  var view = document.getElementById("loginView");
+  var pad = document.getElementById("schoolLoginPad");
+  var dots = document.getElementById("schoolLoginDots");
+  var pinBox = document.getElementById("schoolLoginPinBox");
+  var form = document.getElementById("schoolLoginForm");
+  var themeButton = document.getElementById("schoolLoginTheme");
+  if (!view || !pad || !dots || !form || pad.dataset.earlyBound) return;
+
+  var pendingPin = "";
+  var maxLength = 20;
+  var render = function () {
+    dots.replaceChildren();
+    for (var i = 0; i < pendingPin.length; i++) {
+      var dot = document.createElement("span");
+      dot.className = "sl-dot filled";
+      dot.setAttribute("aria-hidden", "true");
+      dots.appendChild(dot);
+    }
+    dots.setAttribute("aria-label", pendingPin.length ? "تم إدخال " + pendingPin.length + " أرقام" : "فارغ");
+    pinBox && pinBox.classList.toggle("active", pendingPin.length > 0);
+    window.__schoolLoginEarlyPin = pendingPin;
+  };
+  var applyTheme = function (theme) {
+    view.dataset.theme = theme;
+    if (themeButton) {
+      themeButton.textContent = theme === "dark" ? "🌙" : "☀️";
+      themeButton.setAttribute("aria-label", theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي");
+    }
+    try { localStorage.setItem("abuDujana_loginTheme", theme); } catch (error) {}
+  };
+  try { applyTheme(localStorage.getItem("abuDujana_loginTheme") === "light" ? "light" : "dark"); }
+  catch (error) { applyTheme("dark"); }
+  if (themeButton && !themeButton.dataset.bound) {
+    themeButton.dataset.bound = "1";
+    themeButton.addEventListener("click", function () {
+      applyTheme(view.dataset.theme === "dark" ? "light" : "dark");
+    });
+  }
+
+  window.__schoolLoginEarlySubmitRequested = false;
+  pad.dataset.earlyBound = "1";
+  pad.dataset.bound = "1";
+  pad.addEventListener("click", function (event) {
+    var button = event.target.closest("button.sl-key");
+    if (!button || button.disabled) return;
+    var api = window.__schoolLoginPinApi;
+    if (api) {
+      if (button.dataset.pinAction === "delete") api.remove();
+      else if (button.dataset.digit) api.append(button.dataset.digit);
+    } else {
+      if (button.dataset.pinAction === "delete") pendingPin = pendingPin.slice(0, -1);
+      else if (button.dataset.digit && /^[0-9]$/.test(button.dataset.digit) && pendingPin.length < maxLength) pendingPin += button.dataset.digit;
+      render();
+    }
+    var rect = button.getBoundingClientRect();
+    var ripple = document.createElement("span");
+    ripple.className = "sl-ripple";
+    ripple.style.left = (event.clientX ? event.clientX - rect.left : rect.width / 2) + "px";
+    ripple.style.top = (event.clientY ? event.clientY - rect.top : rect.height / 2) + "px";
+    button.appendChild(ripple);
+    window.setTimeout(function () { ripple.remove(); }, 620);
+  });
+
+  form.addEventListener("submit", function (event) {
+    if (!window.__schoolLoginPinApi) {
+      event.preventDefault();
+      window.__schoolLoginEarlySubmitRequested = true;
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (window.__schoolLoginPinApi || view.classList.contains("hidden") || !document.body.classList.contains("login-mode")) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target && event.target.matches("input,textarea,select,[contenteditable='true']")) return;
+    if (event.key === "Backspace") { event.preventDefault(); pendingPin = pendingPin.slice(0, -1); render(); return; }
+    if (event.key === "Enter") { event.preventDefault(); window.__schoolLoginEarlySubmitRequested = true; return; }
+    if (/^[0-9]$/.test(event.key)) { event.preventDefault(); if (pendingPin.length < maxLength) pendingPin += event.key; render(); }
+  });
+  render();
+})();
+</script>
+
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="./timetable-pdf-import.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script defer src="./timetable-pdf-import.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>tailwind.config = { darkMode: 'class' }</script>
 <script>
 /* ============ Supabase & Crypto config ============ */
@@ -8554,7 +8671,7 @@ function normalizeAppPinDigits(value) {
 
 const SCHOOL_LOGIN_PIN_MIN_LENGTH=4;
 const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;
-let schoolLoginPinCode="";
+let schoolLoginPinCode=String(window.__schoolLoginEarlyPin||"");
 let schoolLoginKeyboardBound=false;
 function renderSchoolLoginPin(){
  const dots=document.getElementById("schoolLoginDots"),box=document.getElementById("schoolLoginPinBox");
@@ -8590,19 +8707,23 @@ function initSchoolLoginLogoFallbacks(){
 }
 function initSchoolLoginSky(){
  const canvas=document.getElementById("schoolLoginSky"),ctx=canvas?.getContext?.("2d");if(!canvas||!ctx||canvas.dataset.bound)return;canvas.dataset.bound="1";
- const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;let w=0,h=0,stars=[],meteor=null,next=0,frame=0;
+ const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||((navigator.platform==="MacIntel")&&navigator.maxTouchPoints>1);const frameInterval=isIOS?50:33;let lastFrame=0,w=0,h=0,stars=[],meteor=null,next=0,frame=0;
  const resize=()=>{const d=Math.min(window.devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.max(1,Math.floor(w*d));canvas.height=Math.max(1,Math.floor(h*d));ctx.setTransform(d,0,0,d,0,0);stars=Array.from({length:Math.min(82,Math.max(28,Math.round(w*h/7200)))},(_,i)=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.25+.35,p:Math.random()*6.28,s:Math.random()*.0014+.0005,drift:Math.random()*.035+.008,bright:i%11===0}));};
- const draw=t=>{ctx.clearRect(0,0,w,h);const light=document.getElementById("loginView")?.dataset.theme==="light",rgb=light?"139,112,52":"255,236,190";
+ const draw=t=>{if(document.hidden||document.getElementById("loginView")?.classList.contains("hidden"))return;if(t-lastFrame<frameInterval){frame=requestAnimationFrame(draw);return;}lastFrame=t;ctx.clearRect(0,0,w,h);const light=document.getElementById("loginView")?.dataset.theme==="light",rgb=light?"139,112,52":"255,236,190";
   for(const star of stars){const a=.18+.72*Math.abs(Math.sin(t*star.s+star.p));ctx.fillStyle="rgba("+rgb+","+a+")";ctx.beginPath();if(star.bright){const r=2.5+2.8*a;ctx.moveTo(star.x,star.y-r);ctx.lineTo(star.x+r*.32,star.y-r*.32);ctx.lineTo(star.x+r,star.y);ctx.lineTo(star.x+r*.32,star.y+r*.32);ctx.lineTo(star.x,star.y+r);ctx.lineTo(star.x-r*.32,star.y+r*.32);ctx.lineTo(star.x-r,star.y);ctx.lineTo(star.x-r*.32,star.y-r*.32);ctx.closePath();}else ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fill();if(!reduced){star.y-=star.drift;if(star.y< -4)star.y=h+4;}}
   if(!reduced&&t>next){meteor={x:w*(.45+Math.random()*.5),y:Math.random()*h*.3,life:1};next=t+5000+Math.random()*7000;}
   if(meteor){const g=ctx.createLinearGradient(meteor.x,meteor.y,meteor.x+70,meteor.y-40);g.addColorStop(0,"rgba("+rgb+","+meteor.life+")");g.addColorStop(1,"rgba("+rgb+",0)");ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(meteor.x,meteor.y);ctx.lineTo(meteor.x+70,meteor.y-40);ctx.stroke();meteor.x-=4.6;meteor.y+=2.5;meteor.life-=.026;if(meteor.life<=0)meteor=null;}
   if(!reduced&&!document.hidden)frame=requestAnimationFrame(draw);
  };
- resize();window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(frame);else if(!reduced)frame=requestAnimationFrame(draw);});if(!reduced)frame=requestAnimationFrame(draw);else draw(1000);
+ resize();window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden||document.getElementById("loginView")?.classList.contains("hidden"))cancelAnimationFrame(frame);else if(!reduced)frame=requestAnimationFrame(draw);});if(!reduced)frame=requestAnimationFrame(draw);else draw(1000);
 }
 function initSchoolLoginPad(){
  const view=document.getElementById("loginView"),pad=document.getElementById("schoolLoginPad"),form=document.getElementById("schoolLoginForm");if(!view||!pad||!form)return;
+ window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit};
+ schoolLoginPinCode=normalizeAppPinDigits(String(window.__schoolLoginEarlyPin||schoolLoginPinCode)).slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
+ window.__schoolLoginEarlyPin="";
  initSchoolLoginTheme();initSchoolLoginLogoFallbacks();initSchoolLoginSky();renderSchoolLoginPin();
+ if(window.__schoolLoginEarlySubmitRequested){window.__schoolLoginEarlySubmitRequested=false;window.setTimeout(()=>form.requestSubmit(),0);}
  if(!pad.dataset.bound){pad.dataset.bound="1";pad.addEventListener("click",event=>{const button=event.target.closest("button.sl-key");if(!button||button.disabled)return;const r=button.getBoundingClientRect(),rip=document.createElement("span");rip.className="sl-ripple";rip.style.left=(event.clientX?event.clientX-r.left:r.width/2)+"px";rip.style.top=(event.clientY?event.clientY-r.top:r.height/2)+"px";button.appendChild(rip);window.setTimeout(()=>rip.remove(),620);if(button.dataset.pinAction==="delete")deleteSchoolLoginDigit();else if(button.dataset.digit)appendSchoolLoginDigit(button.dataset.digit);});}
  if(!schoolLoginKeyboardBound){schoolLoginKeyboardBound=true;document.addEventListener("keydown",event=>{
   if(view.classList.contains("hidden")||!document.body.classList.contains("login-mode"))return;if(event.ctrlKey||event.metaKey||event.altKey)return;
@@ -17230,11 +17351,11 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
   background-image: linear-gradient(rgba(255, 220, 125, 0.10), rgba(255, 220, 125, 0.10)) !important;
 }
 </style>
-<script src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
-<script src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
-<script src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
-<script src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
-<script src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>
+<script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
+<script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
+<script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
+<script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
+<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
