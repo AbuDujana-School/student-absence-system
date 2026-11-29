@@ -3866,6 +3866,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-fuchsia-50 dark:bg-fuchsia-950/30 rounded-2xl border border-fuchsia-200 dark:border-fuchsia-800"><input type="checkbox" id="perm_p_morningAssemblyLateness" class="accent-fuchsia-600 w-4 h-4"><span class="text-xs font-bold">⏰ تسجيل التأخر عن الطابور (للمناوبين تلقائياً)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-violet-50 dark:bg-violet-950/30 rounded-2xl border border-violet-200 dark:border-violet-800"><input type="checkbox" id="perm_p_morningAssemblyLatenessNonDuty" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🟣 تسجيل التأخر عن الطابور (لغير المناوبين)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-cyan-50 dark:bg-cyan-950/30 rounded-2xl border border-cyan-200 dark:border-cyan-800"><input type="checkbox" id="perm_p_reserve" class="accent-cyan-600 w-4 h-4"><span class="text-xs font-bold">📚 توزيع حصص الاحتياط</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800"><input type="checkbox" id="perm_p_schoolwideReserveArchive" class="accent-indigo-600 w-4 h-4"><span class="text-xs font-bold">🗂️ عرض أرشيف الاحتياط الشامل للمدرسة</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800"><input type="checkbox" id="perm_p_behavior" class="accent-teal-600 w-4 h-4"><span class="text-xs font-bold">⚖️ رصد السلوكيات</span></label>
         <div class="col-span-2 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/20 p-4 space-y-3">
           <label class="flex items-start gap-3 cursor-pointer rounded-xl border-2 border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 p-3">
@@ -12182,11 +12183,12 @@ function renderPermBadges(perms) {
     if (perms.alerts) b.push('<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">تنبيه</span>');
     if (perms.reports) b.push('<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-[10px] font-bold">تقارير</span>');
     if (perms.security) b.push('<span class="bg-slate-200 text-slate-800 px-2 py-0.5 rounded text-[10px] font-bold">أمان</span>');
+    if (perms.schoolwideReserveArchive) b.push('<span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-[10px] font-bold">أرشيف احتياط شامل</span>');
   }
   return b.join(' ') || '<span class="text-slate-400 text-[10px]">صلاحيات افتراضية</span>';
 }
 function buildTeacherPermissions(category) {
-  return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, admin: false };
+  return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, schoolwideReserveArchive: false, admin: false };
 }
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
@@ -12484,7 +12486,7 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
       admin: false, studentAffairs: true, reserve: false, morningAssemblyLateness: true,
       reportMorningAssemblyLateness: false, reportStudentAffairs: false,
       reportComprehensiveAbsence: false, reportClassLatenessFollowup: false,
-      reportSubstitutionDistribution: false, adminRecords: false
+      reportSubstitutionDistribution: false, schoolwideReserveArchive: false, adminRecords: false
     };
     if (Object.prototype.hasOwnProperty.call(defaults, key)) return defaults[key];
   }
@@ -12503,6 +12505,7 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_morningAssemblyLateness').checked = p.morningAssemblyLateness === true;
   document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked = p.morningAssemblyLatenessNonDuty === true;
   document.getElementById('perm_p_reserve').checked = p.reserve === true;
+  document.getElementById('perm_p_schoolwideReserveArchive').checked = readEditableTeacherPermission(p, 'schoolwideReserveArchive', false);
   document.getElementById('perm_p_dashboard').checked = readEditableTeacherPermission(p, 'dashboard', false);
   document.getElementById('perm_p_studstats').checked = readEditableTeacherPermission(p, 'studstats', false);
   document.getElementById('perm_p_behaviorstats').checked = readEditableTeacherPermission(p, 'behaviorstats', false);
@@ -12543,6 +12546,7 @@ async function saveTeacherPermissions() {
   nextPermissions.morningAssemblyLateness = document.getElementById('perm_p_morningAssemblyLateness').checked;
   nextPermissions.morningAssemblyLatenessNonDuty = document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked;
   nextPermissions.reserve = document.getElementById('perm_p_reserve').checked;
+  nextPermissions.schoolwideReserveArchive = document.getElementById('perm_p_schoolwideReserveArchive').checked;
   nextPermissions.dashboard = document.getElementById('perm_p_dashboard').checked;
   nextPermissions.studstats = document.getElementById('perm_p_studstats').checked;
   nextPermissions.behaviorstats = document.getElementById('perm_p_behaviorstats').checked;
@@ -12576,7 +12580,8 @@ async function saveTeacherPermissions() {
       sync: nextPermissions.sync,
       security: nextPermissions.security,
       admin: nextPermissions.admin,
-      adminRecords: document.getElementById('perm_p_adminRecords').checked
+      adminRecords: document.getElementById('perm_p_adminRecords').checked,
+      schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive
     };
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
