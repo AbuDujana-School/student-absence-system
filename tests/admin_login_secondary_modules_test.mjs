@@ -129,7 +129,7 @@ test("attendance and behavior statistics require their matching read permissions
   assert.match(policy, /key === 'behaviorstats'.*permissions\.behaviorstats === true && permissions\.behavior !== false/);
 
   const access = section("function hasAdminPanelAccess(", "function getSingleAdminPanelPermission(");
-  assert.match(access, /ADMIN_TAB_PERMISSIONS\.some\(key => canAccessAdminTab\(key, user\)\)/);
+  assert.match(access, /return canBypassDashboard\(user\) \|\| hasDashboardPermission\(user\)/);
   const switcher = section("function switchAdminTab(tab)", "/* ============ Students admin ============ */");
   assert.match(switcher, /: canAccessAdminTab\(k, activeUser\)/);
   const setup = section("function setupRolePermissions()", "let currentUrgentType");

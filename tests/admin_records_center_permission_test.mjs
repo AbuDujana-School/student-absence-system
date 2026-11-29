@@ -53,7 +53,7 @@ test("trend aggregation is gated independently by attendance and behavior permis
   const centerStart = html.indexOf("/* Administrative records center:");
   const centerEnd = html.indexOf("</script>", centerStart);
   const center = html.slice(centerStart, centerEnd);
-  assert.match(center, /if\(!canAccessAdminTab\('studstats',activeUser\)\)/);
+  assert.match(center, /if\(!tab\('studstats'\)\)/);
 });
 
 test("additional-admin permission projection defaults to denied and preserves an explicit grant", () => {
