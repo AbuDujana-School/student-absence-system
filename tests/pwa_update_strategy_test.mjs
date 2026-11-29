@@ -209,6 +209,27 @@ test("Chart.js is absent from cold-start scripts and loads only when chart views
   assert.match(html.slice(analyticsStart, analyticsStart + 900), /await ensureChartJsLoaded\(\)/);
 });
 
+
+test('the PIN bootstrap runs immediately after the login markup, before the remaining application shell', () => {
+  const loginStart = html.indexOf('<div id="loginView"');
+  const reviewStart = html.indexOf('<section id="uiReviewLauncher"', loginStart);
+  const bridgeStart = html.indexOf('<!-- Critical PIN interaction bootstrap');
+  const bridgeEnd = html.indexOf('</script>', bridgeStart);
+  const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
+  assert.ok(loginStart >= 0 && reviewStart > loginStart);
+  assert.ok(bridgeStart > loginStart && bridgeEnd > bridgeStart && bridgeEnd < reviewStart);
+  assert.ok(tailwind > reviewStart, 'optional application dependencies must remain after the early keypad bridge');
+});
+
+test('iOS WebKit uses a static login sky while Android and desktop retain their normal motion preference', () => {
+  const start = html.indexOf('function initSchoolLoginSky()');
+  const end = html.indexOf('function initSchoolLoginPad()', start);
+  assert.ok(start >= 0 && end > start);
+  const sky = html.slice(start, end);
+  assert.ok(sky.includes('const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||document.documentElement.classList.contains("ios-webkit-device");'));
+  assert.match(sky, /if\(reduced\)draw\(1000\)/, 'the iOS login background should be rendered once without an animation loop');
+});
+
 test('fast PIN bootstrap remains isolated from authentication and preserves the current lazy-chart path', () => {
   const bridgeStart = html.indexOf('Critical PIN interaction bootstrap');
   const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');

@@ -243,3 +243,25 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
     await context.close();
   }
 });
+
+test("iOS WebKit login sky paints once without scheduling a continuous animation loop", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+    const skyController = functionSource("function initSchoolLoginSky(){", "\\nfunction initSchoolLoginPad()");
+    await page.addScriptTag({ content:
+      "window.__iosSkyRafCalls=0;" +
+      "const __nativeSchoolRaf=window.requestAnimationFrame.bind(window);" +
+      "window.requestAnimationFrame=function(callback){window.__iosSkyRafCalls++;return __nativeSchoolRaf(callback);};" +
+      skyController + "initSchoolLoginSky();"
+    });
+    const result = await page.evaluate(() => ({
+      rafCalls: window.__iosSkyRafCalls,
+      initialized: document.getElementById("schoolLoginSky")?.dataset.bound === "1"
+    }));
+    expect(result.initialized).toBe(true);
+    expect(result.rafCalls).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
