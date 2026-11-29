@@ -267,11 +267,10 @@ test("display-only PIN keypad preserves and normalizes Arabic, Persian, and full
 
 test("authenticated login refreshes all independent report panel visibility after role initialization", () => {
   const reports = section("function canAccessReport(key, user = activeUser)", "function switchAdminTab(tab)");
-  assert.match(reports, /isGeneralAdminUser\(user\)/);
-  assert.doesNotMatch(reports, /reportMorningAssemblyLateness/);
+  assert.match(reports, /canBypassDashboard\(user\)/);
+  assert.match(reports, /reportMorningAssemblyLateness/);
   const morningReportAccess = section("function canViewMorningAssemblyLatenessReport(", "function canAccessReport(");
-  assert.match(morningReportAccess, /p\.morningAssemblyLatenessNonDuty === true/);
-  assert.match(morningReportAccess, /p\.morningAssemblyLateness === true/);
+  assert.match(morningReportAccess, /canAccessReport\('reportMorningAssemblyLateness', user\)/);
   assert.match(reports, /reportStudentAffairs/);
   assert.match(reports, /reportComprehensiveAbsence/);
   assert.match(reports, /reportClassLatenessFollowup/);

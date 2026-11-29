@@ -82,11 +82,12 @@ test("additional administrators never inherit the general administrator frontend
   assert.doesNotMatch(identity, /permissions\?\.admin/);
 
   const adminPanels = section("function hasAdminPanelAccess(", "function hasAnyPermission(");
-  assert.match(adminPanels, /isGeneralAdminUser\(user\)/);
+  assert.match(adminPanels, /canBypassDashboard\(user\) \|\| hasDashboardPermission\(user\)/);
+  assert.doesNotMatch(adminPanels, /adminRecords|canAccessAnyReport/);
   assert.doesNotMatch(adminPanels, /permissions\?\.admin/);
 
   const reports = section("function canManageReportPermissions()", "function refreshReportPanelsVisibility()");
-  assert.match(reports, /isGeneralAdminUser\(user\)/);
+  assert.match(reports, /canBypassDashboard\(user\)/);
   assert.match(reports, /return p\[key\] === true/);
   assert.doesNotMatch(reports, /p\.admin === true/);
 });
@@ -108,8 +109,10 @@ test("delegated admin permission grants reserve management without the general-a
 const morningLateness = await readFile(new URL("../supabase/functions/morning-assembly-lateness/index.ts", import.meta.url), "utf8");
 test("additional administrators use teacher-scoped morning lateness permissions", () => {
   assert.match(morningLateness, /return \{type:"teacher",name:principalName,permissions:buildAdditionalAdminPermissions\(user\)\}/);
-  assert.match(morningLateness, /canViewMorningLatenessReport\(\{principalType:principal\.type,nonDutyPermission:principal\.permissions\.morningAssemblyLatenessNonDuty === true,customPermission:principal\.permissions\.morningAssemblyLateness === true\}\)/);
-  assert.doesNotMatch(morningLateness, /principal\.permissions\.reportMorningAssemblyLateness !== true/);
+  const reportRoute = morningLateness.slice(morningLateness.indexOf('if (action === "report")'), morningLateness.indexOf('const requestedYear', morningLateness.indexOf('if (action === "report")')));
+  assert.match(reportRoute, /reportMorningAssemblyLateness === true/);
+  assert.doesNotMatch(reportRoute, /morningAssemblyLatenessNonDuty|permissions\.morningAssemblyLateness === true/);
+  assert.match(morningLateness, /principal\.permissions\.morningAssemblyLatenessNonDuty === true/);
   assert.doesNotMatch(morningLateness, /principal\.type === "admin" && principal\.name !== "مدير النظام العام"/);
 });
 
@@ -122,12 +125,13 @@ test("legacy reserve management panels are absent from the reserve workflow", ()
 
 test("attendance and behavior statistics require their matching read permissions while admins retain access", () => {
   const policy = section("function canAccessAdminTab(", "function grantTemporaryAdminAuth()");
-  assert.match(policy, /isGeneralAdminUser\(user\) \|\| \(user === activeUser && isAdminAuthorized\(\)\)/);
+  assert.match(policy, /if \(canBypassDashboard\(user\)\) return true/);
+  assert.match(policy, /DASHBOARD_CHILD_PERMISSION_KEYS\.includes\(key\) && !hasDashboardPermission\(user\)/);
   assert.match(policy, /key === 'studstats'.*permissions\.studstats === true && permissions\.attendance !== false/);
   assert.match(policy, /key === 'behaviorstats'.*permissions\.behaviorstats === true && permissions\.behavior !== false/);
 
   const access = section("function hasAdminPanelAccess(", "function getSingleAdminPanelPermission(");
-  assert.match(access, /ADMIN_TAB_PERMISSIONS\.some\(key => canAccessAdminTab\(key, user\)\)/);
+  assert.match(access, /return canBypassDashboard\(user\) \|\| hasDashboardPermission\(user\)/);
   const switcher = section("function switchAdminTab(tab)", "/* ============ Students admin ============ */");
   assert.match(switcher, /: canAccessAdminTab\(k, activeUser\)/);
   const setup = section("function setupRolePermissions()", "let currentUrgentType");

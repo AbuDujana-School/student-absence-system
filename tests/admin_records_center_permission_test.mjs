@@ -53,7 +53,7 @@ test("trend aggregation is gated independently by attendance and behavior permis
   const centerStart = html.indexOf("/* Administrative records center:");
   const centerEnd = html.indexOf("</script>", centerStart);
   const center = html.slice(centerStart, centerEnd);
-  assert.match(center, /if\(!canAccessAdminTab\('studstats',activeUser\)\)/);
+  assert.match(center, /if\(!tab\('studstats'\)\)/);
 });
 
 test("additional-admin permission projection defaults to denied and preserves an explicit grant", () => {
@@ -65,13 +65,19 @@ test("additional-admin permission projection defaults to denied and preserves an
 test("administrative-records access unlocks the center only while its modal is open", () => {
   assert.ok(html.includes("function isAdminRecordsCenterScopedAccess(user = activeUser)"));
   assert.ok(html.includes("return granted && !!modal && !modal.classList.contains('hidden')"));
-  assert.ok(html.includes("isAdminRecordsCenterScopedAccess(user) && ['studstats','behaviorstats','teachers'].includes(key)"));
-  assert.ok(html.includes("isAdminRecordsCenterScopedAccess(user) && ['reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(key)"));
+  const adminTabPolicyStart = html.indexOf("function canAccessAdminTab(key, user = activeUser)");
+  const adminTabPolicyEnd = html.indexOf("function grantTemporaryAdminAuth()", adminTabPolicyStart);
+  const adminTabPolicy = html.slice(adminTabPolicyStart, adminTabPolicyEnd);
+  assert.doesNotMatch(adminTabPolicy, /isAdminRecordsCenterScopedAccess/);
+  assert.match(adminTabPolicy, /DASHBOARD_CHILD_PERMISSION_KEYS\.includes\(key\) && !hasDashboardPermission\(user\)/);
+  assert.ok(centerScript.includes("function tab(k){return canAccessAdminTab(k,activeUser)||(isAdminRecordsCenterScopedAccess(activeUser)&&['studstats','behaviorstats','teachers'].includes(k));}"));
+  assert.match(html, /const REPORT_PERMISSION_KEYS = \['reportMorningAssemblyLateness','reportStudentAffairs'/);
+  assert.ok(centerScript.includes("function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(k)?true:"));
   const panelStart = html.indexOf("function hasAdminPanelAccess(user = activeUser)");
   const panelEnd = html.indexOf("function getSingleAdminPanelPermission", panelStart);
   const panelAccess = html.slice(panelStart, panelEnd);
   assert.ok(panelStart >= 0 && panelEnd > panelStart);
-  assert.ok(panelAccess.includes("return isGeneralAdminUser(user) || ADMIN_TAB_PERMISSIONS.some(key => canAccessAdminTab(key, user));"));
+  assert.ok(panelAccess.includes("return canBypassDashboard(user) || hasDashboardPermission(user);"));
   assert.doesNotMatch(panelAccess, /adminRecords/);
   assert.ok(html.includes("function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true;"));
   assert.ok(centerScript.includes("function close(){if(!modal)return;restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
@@ -98,6 +104,10 @@ test("Student Affairs reports open inside the records center without granting da
   assert.ok(html.includes("admin_records_center:true"));
   assert.ok(edge.includes("hasAdminRecordsCenterAccess(appPrincipal.type, appPrincipal.permissions"));
   assert.ok(edge.includes("permissionsFor(p, false, adminRecordsCenterAccess)"));
+  assert.ok(edge.includes("const preserveAssignedStudentAffairsScope = adminRecordsCenterAccess && p.permissions?.studentAffairs === true;"));
+  assert.ok(edge.includes("const recordsCenterTeacherLookup = adminRecordsCenterAccess && p.type === \"admin\""));
+  assert.ok(edge.includes("reportsAccess = canAccessReportPermission(p.type, tp, \"reportStudentAffairs\", hasFullAdministrativeAccess(p), adminRecordsCenterAccess)"));
+  assert.ok(edge.includes("(adminRecordsCenterAccess && !preserveAssignedStudentAffairsScope)"));
   assert.ok(edge.includes("mode === \"notice_issue_commit\""));
   assert.ok(timetableEdge.includes("isSchoolwideReport = action === \"timetable_substitution_report\""));
   assert.ok(timetableEdge.includes("principal.adminRecordsCenterReportOnly === true"));
