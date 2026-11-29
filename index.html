@@ -10753,7 +10753,11 @@ function printSubstitutionDistributionReport() {
 }
 function adminReportHostElement(id) {
   const prefix = window.__arcReportHostPrefix === 'arc' ? 'arc' : '';
-  return document.getElementById(prefix + id.charAt(0).toUpperCase() + id.slice(1));
+  // Dashboard report controls keep their original lower-camel-case IDs.
+  // Only the isolated administrative report center adds the `arc` prefix
+  // and capitalizes the first character after that prefix.
+  const elementId = prefix ? prefix + id.charAt(0).toUpperCase() + id.slice(1) : id;
+  return document.getElementById(elementId);
 }
 function getAttendanceReportRecord(date,className,period){
   const key=date+'_'+className+'_p'+period;

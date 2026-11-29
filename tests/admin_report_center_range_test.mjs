@@ -284,3 +284,33 @@ test("administrative report falls back to the fully synced attendance snapshot w
   assert.equal(record.teacher,"Loaded snapshot");
   assert.equal(record.records["طالب"],"absent");
 });
+
+test("report host element resolves dashboard IDs and isolated administrative report IDs", () => {
+  const start = html.indexOf("function adminReportHostElement(id)");
+  const end = html.indexOf("function getAttendanceReportRecord", start + "function adminReportHostElement(id)".length);
+  assert.ok(start >= 0 && end > start, "report host element helper must exist");
+  const helperSource = html.slice(start, end);
+  const elements = new Map([
+    ["reportDatePicker", { id: "reportDatePicker" }],
+    ["reportClassFilter", { id: "reportClassFilter" }],
+    ["reportClassesContainer", { id: "reportClassesContainer" }],
+    ["arcReportDatePicker", { id: "arcReportDatePicker" }],
+    ["arcReportClassFilter", { id: "arcReportClassFilter" }],
+    ["arcReportClassesContainer", { id: "arcReportClassesContainer" }],
+  ]);
+  const context = {
+    window: { __arcReportHostPrefix: "" },
+    document: { getElementById(id) { return elements.get(id) || null; } },
+  };
+  vm.runInNewContext(helperSource, context);
+
+  for (const id of ["reportDatePicker", "reportClassFilter", "reportClassesContainer"]) {
+    assert.strictEqual(context.adminReportHostElement(id), elements.get(id), id + " must resolve in the regular dashboard");
+  }
+
+  context.window.__arcReportHostPrefix = "arc";
+  for (const id of ["reportDatePicker", "reportClassFilter", "reportClassesContainer"]) {
+    const prefixedId = "arc" + id.charAt(0).toUpperCase() + id.slice(1);
+    assert.strictEqual(context.adminReportHostElement(id), elements.get(prefixedId), prefixedId + " must resolve in the administrative report center");
+  }
+});
