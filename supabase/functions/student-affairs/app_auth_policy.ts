@@ -107,7 +107,7 @@ export function appCredentialLookupKey(candidate: Pick<AppLoginCandidate, "type"
  * Candidate order is normalized to the legacy login precedence: admin, custom, teacher.
  * The caller supplies the server-side credential verifier; raw credentials never leave this module.
  */
-const MAX_CONCURRENT_PIN_CHECKS = 4;
+const MAX_CONCURRENT_PIN_CHECKS = 8;
 
 /**
  * Resolve an application identity without coupling it to Student Affairs authorization.
@@ -186,13 +186,18 @@ export async function issueAppSession(
   const token = createAppSessionToken();
   const tokenHash = await hashAppSessionToken(token);
   const expiresAt = new Date(now + ttlHours * 60 * 60 * 1000).toISOString();
-  await store.deleteExpired(new Date(now).toISOString());
+  // Expired-session cleanup is maintenance only: readAppSession rejects expired
+  // records independently. Start cleanup alongside the required insert so a
+  // cleanup round-trip cannot be added serially to every successful login.
+  // Cleanup failures must not prevent a valid session from being issued.
+  const cleanup = store.deleteExpired(new Date(now).toISOString()).catch(() => undefined);
   await store.insert({
     token_hash: tokenHash,
     principal_type: principal.type,
     principal_name: principal.name,
     expires_at: expiresAt,
   });
+  await cleanup;
   return { token, expires_at: expiresAt };
 }
 

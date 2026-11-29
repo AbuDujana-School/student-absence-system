@@ -199,11 +199,11 @@ Deno.test("additional administrator uses the original teacher credential namespa
   if (custom !== "custom|Custom User") throw new Error("Custom credential namespace changed");
 });
 
-Deno.test("general app principal resolution bounds parallel PIN checks and preserves first-match precedence", async () => {
+Deno.test("general app principal resolution uses eight bounded PIN checks and preserves first-match precedence", async () => {
   const candidates = [
     { type: "teacher", name: "Teacher", hash: "teacher-match", salt: "s" },
     { type: "custom", name: "Custom", hash: "custom-match", salt: "s" },
-    ...Array.from({ length: 8 }, (_, index) => ({
+    ...Array.from({ length: 16 }, (_, index) => ({
       type: "admin",
       name: `Admin ${index + 1}`,
       hash: `admin-${index + 1}`,
@@ -219,13 +219,39 @@ Deno.test("general app principal resolution bounds parallel PIN checks and prese
     checked.push(hash);
     await new Promise((resolve) => setTimeout(resolve, 2));
     active--;
-    return hash === "admin-5" || hash === "custom-match" || hash === "teacher-match";
+    return hash === "admin-13" || hash === "custom-match" || hash === "teacher-match";
   });
-  if (resolved?.type !== "admin" || resolved.name !== "Admin 5") {
+  if (resolved?.type !== "admin" || resolved.name !== "Admin 13") {
     throw new Error("Bounded checks changed the legacy admin-first / first-match precedence");
   }
-  if (maximumActive !== 4) throw new Error(`Expected exactly four concurrent checks, got ${maximumActive}`);
-  if (checked.length !== 8 || checked.some((hash) => !hash.startsWith("admin-"))) {
+  if (maximumActive !== 8) throw new Error(`Expected exactly eight concurrent checks, got ${maximumActive}`);
+  if (checked.length !== 16 || checked.some((hash) => !hash.startsWith("admin-"))) {
     throw new Error("Lower-priority credentials were checked after an administrator match");
   }
+});
+
+
+Deno.test("session issuance overlaps best-effort expired-session cleanup with the required insert", async () => {
+  let cleanupStarted = false;
+  let insertStarted = false;
+  const store: AppSessionStore = {
+    async deleteExpired() {
+      cleanupStarted = true;
+      await Promise.resolve();
+      throw new Error("Expired-session cleanup is unavailable");
+    },
+    async insert() {
+      insertStarted = true;
+      if (!cleanupStarted) throw new Error("Session insert waited for cleanup to start");
+    },
+    async findByTokenHash() { return null; },
+    async deleteByTokenHash() {},
+  };
+  const issued = await issueAppSession(
+    store,
+    { type: "teacher", name: "Teacher A", permissions: {}, mustChangePin: false },
+    Date.parse("2026-01-01T00:00:00.000Z"),
+  );
+  if (!cleanupStarted || !insertStarted) throw new Error("Cleanup and insert did not both start");
+  if (!isValidAppSessionToken(issued.token)) throw new Error("Cleanup failure prevented valid session issuance");
 });
