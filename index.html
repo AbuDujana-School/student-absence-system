@@ -44,7 +44,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-ios-login-rendering-1">
+<meta name="app-build" content="2026-11-29-lazy-chartjs-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -4762,7 +4762,7 @@ function saSwitchMainSection(secNumber){
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./timetable-pdf-import.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- Chart.js is loaded on demand when a chart view is opened. -->
 <script>tailwind.config = { darkMode: 'class' }</script>
 <script>
 /* ============ Supabase & Crypto config ============ */
@@ -5320,6 +5320,7 @@ async function saLoadSupervisionTrend(scope="own"){
   if(status){status.textContent="جارٍ تحميل اتجاه حالات الغياب والانضباط...";status.classList.remove("hidden");}
   try{
     const d=await saRequest({action:"supervision_trend",scope,teacher_name:scope==="teacher"?saSupervisionTeacherName:"",from,to}),allRows=Array.isArray(d.series)?d.series:[],rows=saFilterSupervisionTrendRows(allRows),labels=rows.map(x=>x.date);
+    await ensureChartJsLoaded();
     const canvas=document.getElementById("saSupervisionTrendChart");if(saSupervisionTrendChart){saSupervisionTrendChart.destroy();saSupervisionTrendChart=null;}
     if(canvas&&typeof Chart!=="undefined"){
       const ctx=canvas.getContext("2d");
@@ -6695,9 +6696,29 @@ let attendanceUndoStack = [], behaviorUndoStack = [];
 let loginAttempts = 0, loginLockedUntil = 0, currentEditingTeacherIndex = null;
 /* Chart.js instances */
 const chartInstances = {};
+const chartRequestIds = {};
+let chartJsLoadPromise = null;
 
-/* ============ Chart.js Helpers ============ */
+/* ============ Lazy Chart.js Helpers ============ */
+function ensureChartJsLoaded() {
+  if (window.Chart) return Promise.resolve(window.Chart);
+  if (chartJsLoadPromise) return chartJsLoadPromise;
+  chartJsLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
+    script.async = true;
+    script.dataset.chartjsLoader = "1";
+    script.onload = () => window.Chart ? resolve(window.Chart) : reject(new Error("Chart.js loaded without exposing its API"));
+    script.onerror = () => {
+      chartJsLoadPromise = null;
+      reject(new Error("تعذر تحميل مكتبة الرسوم البيانية. تحقق من الاتصال ثم أعد فتح القسم."));
+    };
+    document.head.appendChild(script);
+  });
+  return chartJsLoadPromise;
+}
 function destroyChart(id) {
+  chartRequestIds[id] = (chartRequestIds[id] || 0) + 1;
   if (chartInstances[id]) {
     try { chartInstances[id].destroy(); } catch(e) {}
     delete chartInstances[id];
@@ -6707,7 +6728,12 @@ function createChart(canvasId, config) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   destroyChart(canvasId);
-  try { chartInstances[canvasId] = new Chart(canvas.getContext('2d'), config); } catch(e) { console.warn('Chart creation failed', canvasId, e); }
+  const requestId = chartRequestIds[canvasId];
+  ensureChartJsLoaded().then(ChartCtor => {
+    if (chartRequestIds[canvasId] !== requestId || !canvas.isConnected) return;
+    try { chartInstances[canvasId] = new ChartCtor(canvas.getContext('2d'), config); }
+    catch(e) { console.warn('Chart creation failed', canvasId, e); }
+  }).catch(error => console.warn("Chart.js unavailable for", canvasId, error));
 }
 function chartFont(size, weight = '700') { return { family: 'Tajawal', size, weight }; }
 
@@ -11097,7 +11123,8 @@ function updateAdvancedAnalyticsChart(id, config) {
 }
 async function updateAdvancedAnalytics() {
   const section = document.getElementById('advancedAnalyticsSection');
-  if (!section || typeof Chart === 'undefined') return;
+  if (!section) return;
+  try { await ensureChartJsLoaded(); } catch (error) { console.warn("Advanced analytics charts unavailable", error); return; }
   // Scope each trend source to its own explicit read permission.
   const canReadAttendance = typeof canAccessAdminTab === 'function' && canAccessAdminTab('studstats', activeUser);
   const canReadBehavior = typeof canAccessAdminTab === 'function' && canAccessAdminTab('behaviorstats', activeUser);
@@ -13521,7 +13548,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-ios-login-rendering-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261129-lazy-chartjs-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
