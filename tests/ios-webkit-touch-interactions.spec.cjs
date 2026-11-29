@@ -40,7 +40,7 @@ if (!viewportMeta) throw new Error("The production viewport meta tag is missing.
 const loginMarkup = divElementById("loginView");
 const loginThemeFunction = functionSource("function initSchoolLoginTheme(){", "\nfunction initSchoolLoginLogoFallbacks(){");
 const loginPadFunction = functionSource("function initSchoolLoginPad(){", "\nasync function handleUserLogin(e)");
-const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
+const loginFixture = `<!doctype html><html class="ios-webkit-device" lang="ar" dir="rtl"><head>
 <meta charset="UTF-8">${viewportMeta}
 ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
@@ -172,7 +172,7 @@ test("iPhone login uses a lighter WebKit rendering path without changing Android
       const glow = document.querySelector("#loginView .sl-glow");
       const ring = document.querySelector("#loginView .sl-hero-ring");
       return {
-        webkitRuleSupported: CSS.supports("(-webkit-touch-callout: none)"),
+        iosClassApplied: document.documentElement.classList.contains("ios-webkit-device"),
         topbarBlur: getComputedStyle(topbar).backdropFilter,
         cardBlur: getComputedStyle(card).backdropFilter,
         glowFilter: getComputedStyle(glow).filter,
@@ -181,7 +181,7 @@ test("iPhone login uses a lighter WebKit rendering path without changing Android
         viewportMeta: document.querySelector('meta[name="viewport"]').content
       };
     });
-    expect(result.webkitRuleSupported).toBe(true);
+    expect(result.iosClassApplied).toBe(true);
     expect(result.topbarBlur).toBe("none");
     expect(result.cardBlur).toBe("none");
     expect(result.glowFilter).toBe("none");
