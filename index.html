@@ -4805,6 +4805,15 @@ function saSwitchMainSection(secNumber){
   }
 
   window.__schoolLoginEarlySubmitRequested = false;
+  form.onsubmit = function (event) {
+    var api = window.__schoolLoginPinApi;
+    if (!api || typeof api.submit !== "function") {
+      event.preventDefault();
+      window.__schoolLoginEarlySubmitRequested = true;
+      return false;
+    }
+    return api.submit(event);
+  };
   pad.dataset.earlyBound = "1";
   pad.dataset.bound = "1";
   pad.addEventListener("click", function (event) {
@@ -8719,7 +8728,7 @@ function initSchoolLoginSky(){
 }
 function initSchoolLoginPad(){
  const view=document.getElementById("loginView"),pad=document.getElementById("schoolLoginPad"),form=document.getElementById("schoolLoginForm");if(!view||!pad||!form)return;
- window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit};
+ window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};
  schoolLoginPinCode=normalizeAppPinDigits(String(window.__schoolLoginEarlyPin||schoolLoginPinCode)).slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
  window.__schoolLoginEarlyPin="";
  initSchoolLoginTheme();initSchoolLoginLogoFallbacks();initSchoolLoginSky();renderSchoolLoginPin();
