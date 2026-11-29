@@ -12,6 +12,7 @@ on:
       - "manifest.webmanifest"
       - "tests/pwa_update_strategy_test.mjs"
       - "tests/pwa_responsive_login.spec.cjs"
+      - "tests/ios-webkit-touch-interactions.spec.cjs"
       - "tests/admin-panel-scroll.browser.spec.cjs"
       - ".github/workflows/pwa-responsive-login-tests.yml"
   pull_request:
@@ -50,14 +51,17 @@ jobs:
       - name: Install Playwright
         run: npm install --no-save @playwright/test
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Run PWA and responsive source regression tests
         run: node --test tests/pwa_update_strategy_test.mjs
 
       - name: Run real-browser responsive viewport tests
         run: npx playwright test tests/pwa_responsive_login.spec.cjs tests/admin-panel-scroll.browser.spec.cjs --reporter=line
+
+      - name: Run iOS WebKit touch and modal interaction tests
+        run: npx playwright test tests/ios-webkit-touch-interactions.spec.cjs --browser=webkit --reporter=line
 
       - name: Upload viewport screenshots and test report
         if: always()
