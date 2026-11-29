@@ -12953,10 +12953,11 @@ function canManageDuty(user = activeUser) {
   return user === activeUser && !isAdditionalAdminUser(user) && isAdminAuthorized();
 }
 function isTeacherAssignedToDutyToday(user = activeUser) {
-  if (user?.type !== 'teacher' || user.permissions?.dutyToday === false) return false;
+  if (user?.type !== 'teacher') return false;
   const weekday = dutyDayForDate(getOmanLocalDate());
-  // duty is the permanent daily assignment; dutyToday is the weekly assignment switch.
+  // The permanent daily assignment is independent from the weekly duty-day switch.
   if (user.permissions?.duty === true) return SCHOOL_DAYS.includes(weekday);
+  if (user.permissions?.dutyToday === false) return false;
   return isTeacherOnDutyToday(user.name);
 }
 function isWithinDutySchoolDay() {
