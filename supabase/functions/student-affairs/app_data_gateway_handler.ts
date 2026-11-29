@@ -40,6 +40,8 @@ export async function handleAppDataGatewayRead(
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
+  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
+    principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
     return gatewayReply(400, { error: "موضع الصفحة غير صالح." }, deps.headers);
   }
@@ -57,7 +59,8 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings"
+  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
+      (table === "duty_reports" && isDutyManager)
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
@@ -65,7 +68,8 @@ export async function handleAppDataGatewayRead(
   const firstClass = tableClasses[0] || "";
   const probe: Record<string, unknown> | null =
     table === "classes" ? { name: firstClass } :
-    table === "students" || table === "attendance" || table === "behaviors" || table === "duty_reports"
+    table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
+    table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
     table === "teachers" ? { name: principal.name } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
@@ -80,7 +84,7 @@ export async function handleAppDataGatewayRead(
     }
     requestedClassName = body.class_name.trim();
     if (!requestedClassName || requestedClassName.length > 120 ||
-      (!isGeneralAdmin && !tableClasses.includes(requestedClassName))) {
+      (!isGeneralAdmin && table !== "duty_reports" && !tableClasses.includes(requestedClassName))) {
       return gatewayReply(403, { error: "الصف المطلوب خارج نطاق صلاحيات الحساب." }, deps.headers);
     }
   }
@@ -93,7 +97,9 @@ export async function handleAppDataGatewayRead(
     } else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
-    } else if (["students", "attendance", "behaviors", "duty_reports"].includes(table)) {
+    } else if (table === "duty_reports") {
+      if (!isDutyManager) query = query.eq("reported_by", principal.name);
+    } else if (["students", "attendance", "behaviors"].includes(table)) {
       if (!tableClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("class_name", tableClasses);
     }
