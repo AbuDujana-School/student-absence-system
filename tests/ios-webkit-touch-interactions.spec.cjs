@@ -100,6 +100,7 @@ for (const viewport of viewports) {
         "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
         "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
         "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
+        "async function handleUserLogin(e){e?.preventDefault?.();}" +
         "function renderSchoolLoginPin(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
         loginThemeFunction + loginPadFunction +
         "window.__readSchoolPin=()=>schoolLoginPinCode;window.__submitCount=0;" +
