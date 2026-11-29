@@ -411,7 +411,7 @@ test("a cold app launch shows the PIN gate without waiting for IndexedDB restora
 
 test("login sky animation pauses as soon as the login screen is hidden and resumes on logout", () => {
   const sky = section("function initSchoolLoginSky()", "function initSchoolLoginPad()");
-  assert.match(sky, /const isLoginVisible=\(\)=>!document\.hidden&& !?loginView\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
+  assert.ok(sky.includes('const isLoginVisible=()=>!document.hidden&&!loginView.classList.contains("hidden")&&document.body.classList.contains("login-mode");'));
   assert.match(sky, /const stop=\(\)=>\{if\(frame\)\{cancelAnimationFrame\(frame\);frame=0;\}\}/);
   assert.match(sky, /observer\.observe\(loginView,\{attributes:true,attributeFilter:\["class"\]\}\)/);
   assert.match(sky, /if\(document\.hidden\)stop\(\);else start\(\)/);
