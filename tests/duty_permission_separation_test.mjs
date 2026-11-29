@@ -47,7 +47,7 @@ test("the admin-panel Duty tab requires dutyManagement, never the daily assignme
 
 test("daily duty applies every school day and does not depend on weekly dutyToday", () => {
   const duty = section(html, "function canManageDuty(user = activeUser)", "/* ============ Unified Duty Period Buttons ============ */");
-  assert.match(duty, /permissions\.dutyManagement === true/);
+  assert.match(duty, /user\.permissions\?\.dutyManagement === true/);
   assert.match(duty, /function isTeacherAssignedToDutyToday/);
   assert.match(duty, /if \(user\.permissions\?\.duty === true\) return SCHOOL_DAYS\.includes\(weekday\)/);
   assert.match(duty, /if \(user\.permissions\?\.dutyToday === false\) return false/);
