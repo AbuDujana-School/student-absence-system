@@ -408,3 +408,12 @@ test("a cold app launch shows the PIN gate without waiting for IndexedDB restora
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
   assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
 });
+
+
+test("XLSX is loaded only inside the workbook worker, not on the initial main-thread boot", async () => {
+  assert.doesNotMatch(html, /<script\\s+src=["']https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/xlsx@0\\.18\\.5\\/dist\\/xlsx\\.full\\.min\\.js["']/i);
+  const worker = await readFile(new URL("../timetable-text.worker.js", import.meta.url), "utf8");
+  assert.match(worker, /importScripts\\(["']https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/xlsx@0\\.18\\.5\\/dist\\/xlsx\\.full\\.min\\.js["']\\)/);
+  assert.match(html, /timetableParseWorkbookInWorker\\(file\\)/);
+  assert.match(html, /accept=["']\\.xlsx,\\.xls,\\.xlsm,\\.csv["']/);
+});
