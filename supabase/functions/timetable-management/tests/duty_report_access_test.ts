@@ -63,11 +63,11 @@ Deno.test("disabled dutyToday flag blocks category-based duty access", () => {
 
 Deno.test("daily duty applies on every school day but does not grant weekend or management access", () => {
   for (const weekday of ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]) {
-    if (!isDutyReportEligibleOnDay("teacher", { duty: true }, {}, weekday)) {
+    if (!isDutyReportEligibleOnDay("teacher", { duty: true, dutyToday: false }, {}, weekday)) {
       throw new Error("Permanent daily-duty teacher was denied on " + weekday);
     }
   }
-  if (isDutyReportEligibleOnDay("teacher", { duty: true }, {}, "الجمعة")) {
+  if (isDutyReportEligibleOnDay("teacher", { duty: true, dutyToday: false }, {}, "الجمعة")) {
     throw new Error("Permanent daily duty was treated as a management grant on Friday");
   }
   if (isDutyReportEligibleOnDay("custom", { duty: true }, {}, "الأربعاء")) {
@@ -176,7 +176,7 @@ Deno.test("invalid period, schedule, and non-teacher category assignment are den
 Deno.test("daily-duty teachers still obey the current-period window and cannot use the flag as an admin bypass", () => {
   const common = {
     principalType: "teacher",
-    permissions: { duty: true },
+    permissions: { duty: true, dutyToday: false },
     subjectDays: SETTINGS.subjectDays,
     date: "2026-11-18",
     weekday: "الأربعاء",
