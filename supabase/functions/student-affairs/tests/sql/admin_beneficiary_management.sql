@@ -22,13 +22,22 @@ create table public.student_affairs_sessions (
   expires_at timestamptz not null,
   created_at timestamptz not null default now()
 );
+create table public.student_affairs_permissions (
+  principal_type text not null,
+  principal_name text not null,
+  allowed_classes text[] not null default '{}',
+  can_read_attendance boolean not null default false,
+  can_read_behavior boolean not null default false,
+  primary key (principal_type, principal_name)
+);
 create table public.beneficiary_history_sentinel (owner_name text primary key, payload text not null);
 
 grant all on public.teachers, public.student_affairs_credentials,
-  public.student_affairs_sessions, public.beneficiary_history_sentinel to service_role;
+  public.student_affairs_sessions, public.student_affairs_permissions,
+  public.beneficiary_history_sentinel to service_role;
 
 insert into public.teachers(name, role, pin_hash, pin_salt, permissions) values
-  ('beneficiary-target', 'teacher', repeat('a',64), repeat('b',32), '{"attendance":true}'::jsonb),
+  ('beneficiary-target', 'teacher', repeat('a',64), repeat('b',32), '{"attendance":true,"studentAffairs":{"role":"supervisor"},"competition_participant":true}'::jsonb),
   ('beneficiary-peer', 'teacher', repeat('c',64), repeat('d',32), '{"attendance":false}'::jsonb),
   ('beneficiary-admin', 'teacher', repeat('e',64), repeat('f',32), '{"admin":true}'::jsonb);
 insert into public.student_affairs_credentials(principal_type, principal_name, pin_salt, pin_hash)
@@ -37,6 +46,9 @@ values ('teacher','beneficiary-target',repeat('1',32),repeat('2',64)),
 insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at)
 values (repeat('5',64),'teacher','beneficiary-target',now()+interval '1 hour'),
        (repeat('6',64),'teacher','beneficiary-peer',now()+interval '1 hour');
+insert into public.student_affairs_permissions(principal_type,principal_name,allowed_classes,can_read_attendance)
+values ('teacher','beneficiary-target',array['9/1'],true),
+       ('teacher','beneficiary-peer',array['10/1'],false);
 insert into public.app_sessions(token_hash, principal_type, principal_name, expires_at)
 values (repeat('7',64),'teacher','beneficiary-target',now()+interval '1 hour'),
        (repeat('8',64),'teacher','beneficiary-peer',now()+interval '1 hour');
@@ -61,8 +73,10 @@ do $$
 begin
   if not exists (select 1 from public.teachers where name='beneficiary-target'
     and permissions->>'attendance'='false' and permissions->>'behavior'='true'
-    and permissions->>'mustChangePin'='true' and pin_hash=repeat('9',64) and pin_salt=repeat('8',32)) then
-    raise exception 'Beneficiary permissions/PIN update failed';
+    and permissions->>'mustChangePin'='true' and pin_hash=repeat('9',64) and pin_salt=repeat('8',32)
+    and permissions->'studentAffairs'='{"role":"supervisor"}'::jsonb
+    and permissions->>'competition_participant'='true') then
+    raise exception 'Beneficiary permissions/PIN update failed or Student Affairs permissions were overwritten';
   end if;
   if exists (select 1 from public.app_sessions where principal_name='beneficiary-target')
     or exists (select 1 from public.student_affairs_sessions where principal_name='beneficiary-target') then
@@ -80,8 +94,9 @@ begin
   if exists (select 1 from public.teachers where name='beneficiary-target')
     or exists (select 1 from public.student_affairs_credentials where principal_name='beneficiary-target')
     or exists (select 1 from public.app_sessions where principal_name='beneficiary-target')
-    or exists (select 1 from public.student_affairs_sessions where principal_name='beneficiary-target') then
-    raise exception 'Beneficiary delete left authentication records behind';
+    or exists (select 1 from public.student_affairs_sessions where principal_name='beneficiary-target')
+    or exists (select 1 from public.student_affairs_permissions where principal_name='beneficiary-target') then
+    raise exception 'Beneficiary delete left authentication or scoped permission records behind';
   end if;
   if not exists (select 1 from public.teachers where name='beneficiary-peer')
     or not exists (select 1 from public.student_affairs_credentials where principal_name='beneficiary-peer')
