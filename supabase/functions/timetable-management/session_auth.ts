@@ -1,3 +1,5 @@
+import { hasDutyTeacherLatenessReportGrant as hasDutyTeacherLatenessReportPermissionGrant } from "./duty_teacher_lateness_policy.ts";
+
 export type TimetablePrincipalType = "admin" | "teacher" | "custom";
 
 export interface TimetablePrincipal {
@@ -19,6 +21,8 @@ export interface TimetablePrincipal {
   reserveAccess?: boolean;
   /** Current duty-report grant, checked only on the duty/report bootstrap actions. */
   dutyReportAccess?: boolean;
+  /** Read-only access to the independently stored duty-teacher lateness report. */
+  dutyTeacherLatenessReportOnly?: boolean;
   /** Fresh permission snapshot loaded with the authenticated teacher record. */
   permissions?: Record<string, unknown>;
 }
@@ -119,6 +123,13 @@ export async function resolveTimetablePrincipal(
   if (requestedAction === "admin_records_center:timetable_substitution_report" && hasAdminRecordsCenterGrant) {
     return { type, name, permissions, reportReadOnly: true, adminRecordsCenterReportOnly: true };
   }
+  if (requestedAction === "admin_records_center:timetable_duty_teacher_lateness_report" && hasAdminRecordsCenterGrant) {
+    return { type, name, permissions, reportReadOnly: true, adminRecordsCenterReportOnly: true, dutyTeacherLatenessReportOnly: true };
+  }
+  const hasDutyTeacherLatenessReportGrant = hasDutyTeacherLatenessReportPermissionGrant(permissions);
+  if (requestedAction === "timetable_duty_teacher_lateness_report" && hasDutyTeacherLatenessReportGrant) {
+    return { type, name, permissions, reportReadOnly: true, dutyTeacherLatenessReportOnly: true };
+  }
   if (requestedAction === "admin_records_center:timetable_activity_report_data" && hasAdminRecordsCenterGrant) {
     return { type, name, permissions, reportReadOnly: true, adminRecordsCenterReportOnly: true };
   }
@@ -157,7 +168,7 @@ export async function resolveTimetablePrincipal(
     store.hasSchoolwideReserveStatsAccess
       ? await store.hasSchoolwideReserveStatsAccess(type, name)
       : false;
-  const dutyReportAction = requestedAction === "timetable_duty_report_context";
+  const dutyReportAction = new Set(["timetable_duty_report_context", "timetable_duty_teacher_lateness_record"]).has(requestedAction);
   if (await store.hasTimetableAccess(type, name)) {
     const schoolwideReserveStats = await hasSchoolwideReserveStats();
     const dutyReportAccess = dutyReportAction && store.hasDutyReportAccess
@@ -228,7 +239,7 @@ export function canUseTimetableAction(
   dutyReportOnly = false,
 ): boolean {
   if (principalType === "admin") return true;
-  if (dutyReportOnly) return new Set(["health", "timetable_check_access", "timetable_duty_report_context", "teacher_substitution_get_today"]).has(action);
+  if (dutyReportOnly) return new Set(["health", "timetable_check_access", "timetable_duty_report_context", "timetable_duty_teacher_lateness_record", "teacher_substitution_get_today"]).has(action);
   if (schoolwideReserveStats && action === "timetable_substitution_stats") return true;
   if (portalOnly) return new Set([
     "health",
