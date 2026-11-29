@@ -154,7 +154,7 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
-  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: true } };
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: false } };
   const own = fixture({ principal: reporter, rows: [{ id: "own", class_name: "9/1", reported_by: "Teacher A" }] });
   const ownResponse = await request({ table: "duty_reports" }, own.deps);
   assertEquals(ownResponse.status, 200);
