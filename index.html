@@ -10752,8 +10752,8 @@ function printSubstitutionDistributionReport() {
   window.printSchoolwideReserveDistributionReport(pages);
 }
 const COMPREHENSIVE_REPORT_GRADE_LABELS = {
-  9: 'التاسع',
-  10: 'العاشر',
+  9: 'التواسع',
+  10: 'العواشر',
   11: 'الحادي عشر',
   12: 'الثاني عشر'
 };
@@ -10763,6 +10763,11 @@ function getComprehensiveReportClassParts(value) {
     .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
   const match = normalized.match(/^(\d+)\s*[\/／-]\s*(\d+)$/);
   return match ? { grade: Number(match[1]), section: Number(match[2]) } : null;
+}
+function isComprehensiveReportClassInConfiguredRange(className) {
+  const parts = getComprehensiveReportClassParts(className);
+  if (!parts || parts.grade < 9 || parts.grade > 12 || parts.section < 1) return false;
+  return parts.section <= (parts.grade === 9 ? 6 : 7);
 }
 function sortComprehensiveReportClasses(classes) {
   const unique = Array.from(new Set((Array.isArray(classes) ? classes : [])
@@ -10786,20 +10791,22 @@ function getComprehensiveAbsenceReportClasses(filter) {
   const gradeMatch = selected.match(/^grade:(9|10|11|12)$/);
   if (gradeMatch) {
     const grade = Number(gradeMatch[1]);
-    return available.filter(className => getComprehensiveReportClassParts(className)?.grade === grade);
+    return available.filter(className => {
+      const parts = getComprehensiveReportClassParts(className);
+      return parts?.grade === grade && isComprehensiveReportClassInConfiguredRange(className);
+    });
   }
-  return available.includes(selected) ? [selected] : [];
+  return available.includes(selected) && isComprehensiveReportClassInConfiguredRange(selected) ? [selected] : [];
 }
 function buildComprehensiveAbsenceReportClassOptions() {
   const gradeOptions = Object.entries(COMPREHENSIVE_REPORT_GRADE_LABELS).map(([grade, label]) =>
-    '<option value="grade:' + grade + '">جميع شعب الصف ' + label + '</option>'
+    '<option value="grade:' + grade + '">' + label + '</option>'
   ).join('');
-  const classOptions = sortComprehensiveReportClasses(db.classes || []).map(className =>
-    '<option value="' + escapeHtml(className) + '">صف ' + escapeHtml(formatClassName(className)) + '</option>'
-  ).join('');
-  return '<option value="all">جميع الصفوف</option>' +
-    '<optgroup label="التجميع حسب الصف">' + gradeOptions + '</optgroup>' +
-    '<optgroup label="الشعب الفردية">' + classOptions + '</optgroup>';
+  const classOptions = sortComprehensiveReportClasses(db.classes || [])
+    .filter(isComprehensiveReportClassInConfiguredRange)
+    .map(className => '<option value="' + escapeHtml(className) + '">' + escapeHtml(className) + '</option>')
+    .join('');
+  return '<option value="all">جميع الصفوف</option>' + gradeOptions + classOptions;
 }
 function adminReportHostElement(id) {
   const prefix = window.__arcReportHostPrefix === 'arc' ? 'arc' : '';
@@ -10949,7 +10956,7 @@ function exportAttendanceExcel() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `تفريغ_الغياب_${td}.csv`; a.click();
   showToast('تم تنزيل الملف.', 'info');
 }
-function populateReportClassSelect() { const s = document.getElementById('reportClassFilter'); if (!s) return; const selected = s.value; s.innerHTML = buildComprehensiveAbsenceReportClassOptions(); const valid = selected === 'all' || /^grade:(9|10|11|12)$/.test(selected) || (db.classes || []).includes(selected); s.value = valid ? selected : 'all'; }
+function populateReportClassSelect() { const s = document.getElementById('reportClassFilter'); if (!s) return; const selected = s.value; const options = buildComprehensiveAbsenceReportClassOptions(); s.innerHTML = options; const valid = options.includes('value="' + escapeHtml(selected) + '"'); s.value = valid ? selected : 'all'; }
 function resetReportFilters() { document.getElementById('reportClassFilter').value = 'all'; document.getElementById('reportDatePicker').value = getOmanLocalDate(); renderReportsSection(); }
 function populateBehaviorReportClassSelect() { const s = document.getElementById('behaviorReportClassFilter'); if (!s) return; const c = s.value; s.innerHTML = '<option value="all">جميع الصفوف</option>'; sortClassesList(db.classes).forEach(x => s.innerHTML += `<option value="${escapeHtml(x)}">صف ${formatClassName(x)}</option>`); s.value = db.classes.includes(c) ? c : 'all'; }
 function resetBehaviorReportFilters() { document.getElementById('behaviorReportClassFilter').value = 'all'; document.getElementById('behaviorReportDatePicker').value = getOmanLocalDate(); renderBehaviorReportsSection(); }
