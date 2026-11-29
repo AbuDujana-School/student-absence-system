@@ -206,6 +206,11 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
   try {
     await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
     await page.addScriptTag({ content: earlyBootstrapScript });
+    await page.locator("body").evaluate(body => body.classList.remove("login-mode"));
+    await page.keyboard.press("4");
+    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("4");
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("");
 
     await page.locator('[data-digit="1"]').tap();
     await page.locator('[data-digit="2"]').tap();
