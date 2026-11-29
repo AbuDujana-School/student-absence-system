@@ -15,6 +15,26 @@
     const start = formatComplianceDate(from);
     return from === to ? start : start + " إلى " + formatComplianceDate(to);
   }
+
+  function shiftComplianceIsoDate(value, days) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+    if (!match) return "";
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    if (Number.isNaN(date.getTime())) return "";
+    date.setUTCDate(date.getUTCDate() + Number(days || 0));
+    return date.toISOString().slice(0, 10);
+  }
+  function getComplianceQuickRange(preset, today) {
+    const end = String(today || (typeof getOmanLocalDate === "function" ? getOmanLocalDate() : ""));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+    if (preset === "today") return { from: end, to: end };
+    if (preset === "last7") {
+      const from = shiftComplianceIsoDate(end, -6);
+      return from ? { from, to: end } : null;
+    }
+    if (preset === "month") return { from: end.slice(0, 7) + "-01", to: end };
+    return null;
+  }
   const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -187,6 +207,7 @@
   }
   async function loadReport(fromOverride, toOverride, options) {
     state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
+    installComplianceQuickRangeControls();
     const hostKey = state.hostPrefix === "arc" ? "arc" : "dashboard";
     const requestId = ++state.requestIds[hostKey];
     if (typeof fromOverride === "string" || typeof toOverride === "string") state.mode = "range";
@@ -366,7 +387,101 @@
     // Defer the report query until a user opens or refreshes the report.
   });
 
+
+  function installComplianceQuickRangeControls() {
+    const from = reportElement("teachersActivityFrom");
+    const to = reportElement("teachersActivityTo");
+    if (!from || !to) return;
+
+    const groupId = reportId("teachersActivityQuickRanges");
+    let group = document.getElementById(groupId);
+    if (!group) {
+      const dateGrid = from.parentElement?.parentElement;
+      if (!dateGrid || dateGrid !== to.parentElement?.parentElement) return;
+
+      group = document.createElement("div");
+      group.id = groupId;
+      group.className = "tac-quick-range-toolbar";
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", "اختيار فترة سريعة");
+
+      const presets = [
+        { key: "today", label: "اليوم" },
+        { key: "last7", label: "آخر 7 أيام" },
+        { key: "month", label: "الشهر الحالي" }
+      ];
+      presets.forEach(preset => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "tac-quick-range-btn";
+        button.dataset.rangePreset = preset.key;
+        button.textContent = preset.label;
+        button.addEventListener("click", () => {
+          const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : "";
+          const range = getComplianceQuickRange(preset.key, today);
+          if (!range) {
+            setStatus("تعذر تحديد الفترة. تحقق من تاريخ اليوم.", "error");
+            return;
+          }
+          from.value = range.from;
+          to.value = range.to;
+          state.mode = "range";
+          updateActivePreset(preset.key);
+          loadReport(range.from, range.to, { hostPrefix: state.hostPrefix });
+        });
+        group.appendChild(button);
+      });
+
+      const styleId = reportId("teacherComplianceQuickRangeStyles");
+      if (!document.getElementById(styleId)) {
+        const style = document.createElement("style");
+        style.id = styleId;
+        style.textContent =
+          ".tac-quick-range-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;direction:rtl}" +
+          ".tac-quick-range-btn{appearance:none;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#334155;padding:9px 17px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}" +
+          ".tac-quick-range-btn:hover{border-color:#0f766e;background:#f0fdfa}" +
+          ".tac-quick-range-btn:focus-visible{outline:3px solid #99f6e4;outline-offset:2px}" +
+          ".tac-quick-range-btn.is-active{border-color:#0f766e;background:#0f766e;color:#fff;box-shadow:0 0 0 3px #ccfbf1;font-weight:900}" +
+          "@media(max-width:520px){.tac-quick-range-toolbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tac-quick-range-btn{padding:9px 5px;font-size:12px;white-space:nowrap}}";
+        document.head.appendChild(style);
+      }
+
+      if (dateGrid.parentNode) dateGrid.parentNode.insertBefore(group, dateGrid);
+    }
+
+    const updateActivePreset = (forcedPreset) => {
+      const today = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : "";
+      let selected = forcedPreset || "";
+      if (!selected) {
+        for (const key of ["today", "last7", "month"]) {
+          const range = getComplianceQuickRange(key, today);
+          if (range && from.value === range.from && to.value === range.to) {
+            selected = key;
+            break;
+          }
+        }
+      }
+      group.querySelectorAll(".tac-quick-range-btn").forEach(button => {
+        const active = button.dataset.rangePreset === selected;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    };
+
+    if (from.dataset.quickRangeListener !== "true") {
+      from.dataset.quickRangeListener = "true";
+      from.addEventListener("input", () => updateActivePreset());
+      from.addEventListener("change", () => updateActivePreset());
+    }
+    if (to.dataset.quickRangeListener !== "true") {
+      to.dataset.quickRangeListener = "true";
+      to.addEventListener("input", () => updateActivePreset());
+      to.addEventListener("change", () => updateActivePreset());
+    }
+    updateActivePreset();
+  }
   function installComplianceModernUI() {
+    installComplianceQuickRangeControls();
     const styleId = state.hostPrefix === "arc" ? "teacherComplianceModernStylesArc" : "teacherComplianceModernStyles";
     if (document.getElementById(styleId)) return;
     const style = document.createElement("style");
