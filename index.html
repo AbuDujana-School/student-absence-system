@@ -8680,7 +8680,7 @@ function normalizeAppPinDigits(value) {
 
 const SCHOOL_LOGIN_PIN_MIN_LENGTH=4;
 const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;
-let schoolLoginPinCode=String(window.__schoolLoginEarlyPin||"");
+let schoolLoginPinCode=typeof window!=="undefined"?String(window.__schoolLoginEarlyPin||""):"";
 let schoolLoginKeyboardBound=false;
 function renderSchoolLoginPin(){
  const dots=document.getElementById("schoolLoginDots"),box=document.getElementById("schoolLoginPinBox");
