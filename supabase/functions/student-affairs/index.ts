@@ -8,7 +8,7 @@ import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisio
 import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
-  resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey,
+  resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
@@ -79,7 +79,6 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
   ]);
   if (adminError || adminSecureError) throw new Error("Unable to load administrator login record");
   const adminRecord = adminSetting?.value;
-  let legacy: { pbkdf2: string; sha256: string } | null = null;
   if (adminRecord?.hash && adminRecord?.salt) {
     const secure = adminSecure as any;
     const adminMatches = secure && secure.source_hash === adminRecord.hash && secure.source_salt === adminRecord.salt
@@ -116,6 +115,7 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
     });
   }
   const secureMap = new Map((upgraded || []).map((item: any) => [item.principal_type + "|" + item.principal_name, item]));
+  const loadLegacyPeppers = createSingleFlightAsyncLoader(getLegacyPeppers);
   return await resolveAppPrincipal(pin, candidates, async (candidatePin, salt, hash) => {
     const candidate = candidates.find((item) => item.salt === salt && item.hash === hash);
     if (!candidate) return false;
@@ -123,7 +123,8 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
     if (secure && secure.source_hash === hash && secure.source_salt === salt) {
       return await verifyNewPin(candidatePin, secure.pin_salt, secure.pin_hash, pepper);
     }
-    return await verifyExistingPin(candidatePin, salt, hash, legacy || (legacy = await getLegacyPeppers()));
+    const legacyPeppers = await loadLegacyPeppers();
+    return await verifyExistingPin(candidatePin, salt, hash, legacyPeppers);
   });
 }
 
@@ -177,7 +178,7 @@ async function clientKey(req: Request) {
 }
 async function rateLimit(req: Request) {
   const key = await clientKey(req), now = new Date();
-  const { data } = await db.from("student_affairs_login_attempts").select("*").eq("client_key", key).maybeSingle();
+  const { data } = await db.from("student_affairs_login_attempts").select("blocked_until,window_started_at,failed_attempts").eq("client_key", key).maybeSingle();
   if (data?.blocked_until && new Date(data.blocked_until).getTime() > now.getTime()) return { key, blocked: true };
   if (data?.window_started_at && now.getTime() - new Date(data.window_started_at).getTime() > 15 * 60 * 1000) {
     await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: now.toISOString(), failed_attempts: 0, blocked_until: null });
@@ -891,21 +892,33 @@ async function handle(req: Request) {
   let body: any; try { body = await req.json(); } catch { return reply(400, { error: "Invalid request" }); }
   if (body?.action === "app_login") {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
-    const rate = await rateLimit(req);
-    if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     const loginStartedAt = performance.now();
+    const rateLimitStartedAt = performance.now();
+    const rate = await rateLimit(req);
+    console.info("Application login rate-limit check completed", {
+      durationMs: Math.round(performance.now() - rateLimitStartedAt),
+    });
+    if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
-      const principal = await findAppPrincipal(body.pin, await getPepper());
+      const pepperStartedAt = performance.now();
+      const pepper = await getPepper();
+      console.info("Application login pepper lookup completed", {
+        durationMs: Math.round(performance.now() - pepperStartedAt),
+      });
+      const credentialStartedAt = performance.now();
+      const principal = await findAppPrincipal(body.pin, pepper);
       console.info("Application login credential check completed", {
         principalType: principal?.type || "none",
-        durationMs: Math.round(performance.now() - loginStartedAt),
+        durationMs: Math.round(performance.now() - credentialStartedAt),
       });
       if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      const sessionStartedAt = performance.now();
       const issued = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
       await clearFailedLogin(rate.key);
       console.info("Application login session issued", {
         principalType: principal.type,
-        durationMs: Math.round(performance.now() - loginStartedAt),
+        durationMs: Math.round(performance.now() - sessionStartedAt),
+        totalDurationMs: Math.round(performance.now() - loginStartedAt),
       });
       return reply(200, { ...issued, principal });
     } catch (error) {
