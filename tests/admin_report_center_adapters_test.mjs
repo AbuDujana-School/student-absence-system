@@ -11,7 +11,7 @@ test("the independent registry contains all eight live school report adapters",(
  assert.deepEqual(Array.from(registry.keys),["absence","behavior","late","morning","reserve","sa","teachers","dutyTeacherLateness"]);
  const rows=registry.list(()=>true);
  assert.equal(rows.length,8);
- assert.equal(new Set(rows.map(row=>row.key)).size,7);
+ assert.equal(new Set(rows.map(row=>row.key)).size,8);
  assert.ok(rows.every(row=>row.readOnly===true));
  assert.ok(rows.every(row=>row.source?.module&&row.source?.reader&&row.source?.authority));
  assert.ok(rows.every(row=>row.permission?.key&&row.handler));
@@ -45,7 +45,7 @@ test("the adapter module is metadata and dispatch only; it performs no school-da
  assert.doesNotMatch(adapterSource,/\.insert\s*\(|\.update\s*\(|\.delete\s*\(|fetch\s*\(/);
 });
 
-test("all seven source handlers are registered and the original fallback remains available",()=>{
+test("all eight source handlers are registered and the original fallback remains available",()=>{
  const start=html.indexOf("async function reportAction(k,from,to)");
  const end=html.indexOf("\nfunction statsView()",start);
  assert.ok(start>=0&&end>start);
