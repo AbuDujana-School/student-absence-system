@@ -204,10 +204,12 @@ Deno.test("pending deletion intent survives localStorage failure through the dur
 
 
 
-Deno.test("teacher deletion UI does not claim the server record was deleted", () => {
+Deno.test("teacher deletion is server-first and preserves school history", () => {
   const removeTeacher = section("async function deleteTeacher(", "function openPermissionsModal(");
-  assert(removeTeacher.includes("حذف سجله من الخادم لم يُنفذ وهو بانتظار المراجعة"), "Teacher deletion must be described as local-only and pending review");
-  assert(!removeTeacher.includes("showToast('تم الحذف.'"), "Teacher deletion must not report completed server deletion");
+  assert(removeTeacher.includes("action: 'admin_delete_beneficiary'"), "Teacher deletion must use the authenticated beneficiary RPC");
+  assert(removeTeacher.indexOf("await appAuthRequest") < removeTeacher.indexOf("db.teachers.splice"), "The local account must be removed only after server confirmation");
+  assert(removeTeacher.includes("السجلات التاريخية محفوظة"), "Teacher deletion must explicitly preserve historical school records");
+  assert(!removeTeacher.includes("queueCloudDelete"), "Teacher deletion must not create an unexecuted local-only tombstone");
 });
 
 
