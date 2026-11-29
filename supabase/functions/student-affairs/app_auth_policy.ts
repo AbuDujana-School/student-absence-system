@@ -107,7 +107,7 @@ export function appCredentialLookupKey(candidate: Pick<AppLoginCandidate, "type"
  * Candidate order is normalized to the legacy login precedence: admin, custom, teacher.
  * The caller supplies the server-side credential verifier; raw credentials never leave this module.
  */
-const MAX_CONCURRENT_PIN_CHECKS = 4;
+const MAX_CONCURRENT_PIN_CHECKS = 8;
 
 /**
  * Resolve an application identity without coupling it to Student Affairs authorization.
