@@ -405,7 +405,7 @@ async function handle(req: Request) {
     principal.type === "admin" || principal.permissions?.teachers === true || principal.adminRecordsCenterReportOnly === true
   );
   const hasSubstitutionReportPermission = action === "timetable_substitution_report" && (
-    principal.type === "admin" || principal.reportReadOnly === true || hasReservePermission || hasTimetableGrant
+    principal.type === "admin" || principal.reportReadOnly === true
   );
   if (!canUseTimetableAction(principal.type, action, principal.portalOnly === true, hasReservePermission, principal.reserveStatsOnly === true, principal.schoolwideReserveStats === true, principal.dutyReportOnly === true)
     && !hasDutyReportPermission
