@@ -4874,9 +4874,20 @@ function showToast(message, type = 'success') {
   setTimeout(() => dismissToast(toast), 5000);
 }
 function dismissToast(toast) { if (!toast || toast.classList.contains('toast-exit')) return; toast.classList.remove('toast-enter'); toast.classList.add('toast-exit'); setTimeout(() => { if (toast.parentElement) toast.parentElement.removeChild(toast); }, 250); }
+function promoteModalToTop(modal) {
+  if (!(modal instanceof HTMLElement)) return modal;
+  // Lift beneficiary dialogs out of nested UI/scroll containers and above the admin panel.
+  document.body.appendChild(modal);
+  modal.style.position = 'fixed';
+  modal.style.inset = '0';
+  modal.style.zIndex = '2147483647';
+  modal.style.pointerEvents = 'auto';
+  return modal;
+}
+
 function showConfirm(message, options = {}) {
   return new Promise((resolve) => {
-    const modal = document.createElement('div'); modal.className = 'modal-shell';
+    const modal = document.createElement('div'); modal.className = 'modal-shell'; modal.style.zIndex = '2147483647';
     modal.innerHTML = `<div class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700"><h3 class="font-extrabold text-lg mb-3 text-slate-800 dark:text-white">${escapeHtml(options.title || 'تأكيد')}</h3><p class="text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed whitespace-pre-line">${escapeHtml(message)}</p><div class="flex gap-2 justify-end"><button data-action="cancel" class="px-4 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold">${escapeHtml(options.cancelText || 'إلغاء')}</button><button data-action="ok" class="px-5 py-2.5 ${options.danger ? 'bg-red-700 hover:bg-red-800' : 'bg-emerald-700 hover:bg-emerald-800'} text-white rounded-2xl text-xs font-bold shadow-md">${escapeHtml(options.okText || 'تأكيد')}</button></div></div>`;
     document.body.appendChild(modal);
     const okBtn = modal.querySelector('[data-action=ok]');
@@ -12199,6 +12210,7 @@ function showPinModal(name, pin) {
   v.className = 'font-mono font-black text-3xl tracking-widest text-amber-900 dark:text-amber-200';
   v.textContent = pin;
   m.dataset.pin = pin; m.dataset.name = name;
+  promoteModalToTop(m);
   m.classList.remove('hidden');
 }
 function showBulkPinModal(created, skipped) {
@@ -12210,6 +12222,7 @@ function showBulkPinModal(created, skipped) {
   v.className = 'space-y-2 max-h-64 overflow-y-auto custom-scrollbar';
   v.innerHTML = created.map(c => `<div class="bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-amber-200 flex justify-between items-center gap-2 text-right"><div class="min-w-0 flex-grow"><div class="font-extrabold text-xs text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</div><div class="text-[10px] text-slate-500 truncate">${escapeHtml(c.category)}</div></div><div class="font-mono font-black text-lg text-amber-700 dark:text-amber-300 tracking-widest shrink-0">${escapeHtml(c.pin)}</div></div>`).join('');
   if (skipped.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-slate-100 rounded-xl text-[11px] text-slate-600 font-bold">تم تخطي ${skipped.length}: ${escapeHtml(skipped.slice(0, 5).join(', '))}${skipped.length > 5 ? '...' : ''}</div>`;
+  promoteModalToTop(m);
   m.classList.remove('hidden');
   m.dataset.bulkPins = JSON.stringify(created);
 }
@@ -12457,7 +12470,10 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_admin').checked = !!p.admin;
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
   document.getElementById('perm_teacher_duty_day').value = SCHOOL_DAYS.includes(p.dutyDay) ? p.dutyDay : '';
-  document.getElementById('teacherPermissionsModal').classList.remove('hidden');
+  const modal = document.getElementById('teacherPermissionsModal');
+  if (!modal) throw new Error('نافذة الصلاحيات غير متاحة.');
+  promoteModalToTop(modal);
+  modal.classList.remove('hidden');
 }
 function closePermissionsModal() { document.getElementById('teacherPermissionsModal').classList.add('hidden'); currentEditingTeacherIndex = null; }
 async function saveTeacherPermissions() {
