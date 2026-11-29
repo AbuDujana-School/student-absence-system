@@ -32,7 +32,7 @@ export function isDutyReportEligibleOnDay(
   weekday: string,
 ): boolean {
   const permissions: DutyPermissions = isRecord(permissionsValue) ? permissionsValue : {};
-  if (permissions.dutyManagement === true || permissions.admin === true) return true;
+  if (permissions.admin === true) return true;
   if (principalType !== "teacher" || !validDutyDay(weekday)) return false;
   if (permissions.duty === true) return true;
   if (permissions.dutyToday === false) return false;
@@ -96,7 +96,7 @@ export function canReadDutyReportPeriod(input: {
   now?: Date;
 }): boolean {
   const permissions: DutyPermissions = isRecord(input.permissions) ? input.permissions : {};
-  if (permissions.dutyManagement === true || permissions.admin === true) return true;
+  if (permissions.admin === true) return true;
   if (input.principalType !== "teacher" || (permissions.duty !== true && permissions.dutyToday === false)) return false;
 
   const now = input.now instanceof Date ? input.now : new Date();
