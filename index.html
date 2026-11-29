@@ -10583,13 +10583,24 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   if(!options.force&&window.__arcAttendanceReportCache?.key===key&&window.__arcAttendanceReportCache.index){window.__arcAttendanceReportIndex=window.__arcAttendanceReportCache.index;return window.__arcAttendanceReportCache.meta;}
   const status=document.getElementById('arcReportDataStatus');
   if(status){status.textContent='جارٍ تحميل سجلات الغياب المحفوظة من الخادم للفترة المحددة...';status.classList.remove('hidden');}
-  const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
+  const toReportRows=function(source){return Object.entries(source||{}).map(function(entry){const recordKey=entry[0],row=entry[1];return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(function(row){return row.date_str>=from&&row.date_str<=to;});};
+  const localRows=toReportRows(db.attendance);
   const dirtyKeys=Array.from(dirtySets?.attendance||[]);
   const localDirtyRows=dirtyKeys.map(function(recordKey){const row=db.attendance?.[recordKey];if(!row)return null;return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(Boolean);
-  const index=window.AdminAttendanceReportData.buildIndex(result.rows,localDirtyRows,from,to);
-  const meta={source:'cloud',rows:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
+  let index,meta;
+  try{
+    const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
+    const useLocalFallback=result.rows.length===0&&localRows.length>0;
+    index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
+    meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
+    if(status){status.textContent=useLocalFallback?'لم يُرجع الخادم سجلات لهذه الفترة؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز.':'تم تحميل '+result.rows.length+' سجلاً محفوظاً من الخادم للفترة المحددة.';status.classList.remove('hidden');}
+  }catch(error){
+    if(!localRows.length)throw error;
+    index=window.AdminAttendanceReportData.buildIndex(localRows,localDirtyRows,from,to);
+    meta={source:'local-cache',rows:localRows.length,localDirtyRows:localDirtyRows.length,pages:0,from:from,to:to,warning:error?.message||'تعذر تحديث الخادم'};
+    if(status){status.textContent='تعذر تحديث الخادم؛ عُرضت النسخة المحلية المحفوظة على هذا الجهاز. '+(error?.message||'');status.classList.remove('hidden');}
+  }
   window.__arcAttendanceReportCache={key:key,index:index,meta:meta};window.__arcAttendanceReportIndex=index;
-  if(status){status.textContent='تم تحميل '+result.rows.length+' سجلاً محفوظاً من الخادم للفترة المحددة.';status.classList.remove('hidden');}
   return meta;
 }
 async function refreshComprehensiveAbsenceReport(options){
