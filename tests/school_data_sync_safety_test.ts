@@ -368,7 +368,7 @@ Deno.test("cold-start PIN entry does not compete with eager IndexedDB restore; o
   const boot = section("window.addEventListener('DOMContentLoaded', async () => {", "function initDarkMode()");
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
   const pinGate = boot.indexOf('document.body.classList.add("login-mode")');
-  assert.ok(pinGate >= 0, "The PIN gate must still be shown during startup");
+  assert(pinGate >= 0, "The PIN gate must still be shown during startup");
   assert(!boot.includes("startOfflineSnapshotRestore"), "Boot must not schedule a full local snapshot restore while the PIN screen is in use");
   assert(!boot.includes("ensureOfflineSnapshotRestored()"), "Boot must not start IndexedDB reads on the PIN interaction path");
   assert(!boot.includes("requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0))"),
