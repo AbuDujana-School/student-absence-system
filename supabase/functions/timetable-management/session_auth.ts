@@ -131,7 +131,11 @@ export async function resolveTimetablePrincipal(
     return { type: "admin", name, permissions };
   }
   const reserveAccess = type === "teacher" && teacher.reserveAccess === true;
-  const schoolwideReserveArchiveAccess = type === "teacher" && permissions.schoolwideReserveArchive === true;
+  const schoolwideReserveArchiveAccess = type === "teacher" && (
+    permissions.additionalAdmin === true && typeof additionalOverrides.schoolwideReserveArchive === "boolean"
+      ? additionalOverrides.schoolwideReserveArchive === true
+      : permissions.schoolwideReserveArchive === true
+  );
   // These two reads are strictly self-scoped by their request handlers. The
   // handlers verify the live portal allow-list or query only this teacher's
   // assignments, so preflight permission/portal queries here are redundant.
