@@ -504,5 +504,10 @@ test("teacher compliance report injects three visible quick-range buttons in the
   assert.ok(source.includes("from.value = range.from"));
   assert.ok(source.includes("to.value = range.to"));
   assert.ok(source.includes("loadReport(range.from, range.to, { hostPrefix: state.hostPrefix })"));
+  assert.ok(source.includes("dateGrid.parentNode.insertBefore(group, dateGrid)"), "quick choices must appear above the date fields");
+  const loadStart = complianceModule.indexOf("async function loadReport(");
+  const loadEnd = complianceModule.indexOf("const COMPLIANCE_PRINT_SCOPES", loadStart);
+  assert.ok(loadStart >= 0 && loadEnd > loadStart);
+  assert.ok(complianceModule.slice(loadStart, loadEnd).includes("installComplianceQuickRangeControls()"), "quick choices must be visible before the initial report fetch");
   assert.ok(source.includes("tac-quick-range-btn.is-active"));
 });
