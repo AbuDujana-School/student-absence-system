@@ -102,6 +102,15 @@ export function appCredentialLookupKey(candidate: Pick<AppLoginCandidate, "type"
   return `${String(credentialType)}|${name}`;
 }
 
+/** Share one in-flight asynchronous secret/config lookup across concurrent verifications. */
+export function createSingleFlightAsyncLoader<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | null = null;
+  return () => {
+    if (!pending) pending = load();
+    return pending;
+  };
+}
+
 /**
  * Resolve an application identity without coupling it to Student Affairs access.
  * Candidate order is normalized to the legacy login precedence: admin, custom, teacher.
