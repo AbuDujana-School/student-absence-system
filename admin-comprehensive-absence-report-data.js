@@ -51,7 +51,10 @@
  function normalizeRow(row){
   const date=String(row?.date_str||row?.date||''),className=String(row?.class_name||row?.className||''),period=Number(row?.period);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!className||!Number.isInteger(period)||period<1||period>8)return null;
-  const key=String(row?.record_key||date+'_'+className+'_p'+period);
+  // Report lookups use the application's stable date_class_period key. Some
+  // legacy rows may carry a different record_key; normalize from the row fields
+  // so valid attendance data remains addressable by the original report renderer.
+  const key=date+'_'+className+'_p'+period;
   return [key,{teacher:row?.teacher_name||row?.teacher||'',date:date,className:className,period:period,records:row?.records&&typeof row.records==='object'?row.records:{},timestamp:row?.updated_at||row?.timestamp||''}];
  }
  function buildIndex(cloudRows,localDirtyRows,from,to){

@@ -252,3 +252,32 @@ test("comprehensive absence report index merges unsynced dirty records and exclu
   assert.equal(index["2026-11-20_9/1_p1"].records["طالب"],"absent");
   assert.equal(index["2026-11-19_9/1_p1"],undefined);
 });
+
+test("comprehensive absence report normalizes legacy record keys to the renderer's date/class/period key", () => {
+  const reader=loadAttendanceReportData();
+  const index=reader.buildIndex([{
+    record_key:"legacy-or-external-key",
+    date_str:"2026-11-20",
+    class_name:"9/1",
+    teacher_name:"معلم",
+    period:"1",
+    records:{طالب:"absent"}
+  }], [], "2026-11-20", "2026-11-20");
+  assert.equal(index["2026-11-20_9/1_p1"]?.teacher, "معلم");
+  assert.equal(index["legacy-or-external-key"], undefined);
+});
+
+test("administrative report falls back to the fully synced attendance snapshot when a range-index key is absent", () => {
+  const start=html.indexOf("function getAttendanceReportRecord(");
+  const end=html.indexOf("\nfunction getAttendanceReportDates(",start);
+  assert.ok(start>=0&&end>start);
+  const source=html.slice(start,end);
+  const context={
+    window:{__arcReportHostPrefix:"arc",__arcAttendanceReportIndex:{}},
+    db:{attendance:{"2026-11-20_9/1_p1":{teacher:"Loaded snapshot",records:{طالب:"absent"}}}}
+  };
+  vm.runInNewContext(source,context);
+  const record=context.getAttendanceReportRecord("2026-11-20","9/1",1);
+  assert.equal(record.teacher,"Loaded snapshot");
+  assert.equal(record.records["طالب"],"absent");
+});
