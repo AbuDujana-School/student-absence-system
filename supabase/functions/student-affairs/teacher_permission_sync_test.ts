@@ -129,6 +129,6 @@ Deno.test("only administrators can change report permissions in the teacher edit
   assert(editor.includes("control.disabled = !canManageReportPermissions()"), "Non-admin report permission controls must be disabled");
   assert(editor.includes("if (canManageReportPermissions())"), "Save must ignore report permission edits from non-admin accounts");
   for (const key of ["reportMorningAssemblyLateness", "reportStudentAffairs", "reportComprehensiveAbsence", "reportClassLatenessFollowup", "reportSubstitutionDistribution"]) {
-    assert(editor.includes("t.permissions." + key), "Teacher permission save must persist " + key);
+    assert(editor.includes("nextPermissions." + key), "Teacher permission save must persist " + key in the server-first payload");
   }
 });
