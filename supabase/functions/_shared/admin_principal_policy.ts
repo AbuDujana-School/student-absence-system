@@ -27,6 +27,8 @@ export function buildAdditionalAdminPermissions(value: unknown): Record<string, 
   const result = { ...ADDITIONAL_ADMIN_PERMISSION_DEFAULTS };
   for (const key of Object.keys(ADDITIONAL_ADMIN_PERMISSION_DEFAULTS)) {
     if (typeof overrides[key] === "boolean") result[key] = overrides[key] as boolean;
+    else if (key === "duty" && typeof permissions.duty === "boolean") result[key] = permissions.duty;
+    else if (key === "dutyManagement" && typeof overrides.duty === "boolean") result[key] = overrides.duty;
     else if (key === "adminRecords" && typeof permissions.adminRecords === "boolean") result[key] = permissions.adminRecords;
   }
   return result;
