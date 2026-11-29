@@ -90,3 +90,16 @@ test("every permission field read by the teacher editor exists in its modal", ()
     assert.ok(html.includes(`id="${id}"`), `Missing teacher permission control: ${id}`);
   }
 });
+
+
+test("beneficiary action dialogs are promoted above the admin panel", () => {
+  const helper = functionBody(html, "function promoteModalToTop(modal)", "function showConfirm(message, options = {})");
+  assert.match(helper, /document\\.body\\.appendChild\\(modal\\)/);
+  assert.match(helper, /modal\\.style\\.zIndex = ['"]2147483647['"]/);
+  const permissions = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
+  assert.match(permissions, /promoteModalToTop\\(modal\\)/);
+  const pin = functionBody(html, "function showPinModal(name, pin)", "function showBulkPinModal(created, skipped)");
+  assert.match(pin, /promoteModalToTop\\(m\\)/);
+  const confirm = functionBody(html, "function showConfirm(message, options = {})", "function showPrompt(message, options = {})");
+  assert.match(confirm, /modal\\.style\\.zIndex = ['"]2147483647['"]/);
+});
