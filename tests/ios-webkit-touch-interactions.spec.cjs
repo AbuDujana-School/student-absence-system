@@ -88,7 +88,7 @@ for (const viewport of viewports) {
     try {
       await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
       await page.addScriptTag({ content:
-        "let schoolLoginKeyboardBound=false;let appLoginInProgress=false;let schoolLoginPinCode='';function handleUserLogin(e){e?.preventDefault?.();}" +
+        "const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;const SCHOOL_LOGIN_PIN_MIN_LENGTH=4;let schoolLoginKeyboardBound=false;let appLoginInProgress=false;let schoolLoginPinCode='';function handleUserLogin(e){e?.preventDefault?.();}" +
         "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
         "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
         "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
