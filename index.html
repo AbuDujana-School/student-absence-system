@@ -10854,7 +10854,34 @@ function printHorizontalReport() {
   if(!dates.length){showToast('لا توجد سجلات رصد محفوظة ضمن الفترة والصف المحددَين للطباعة.','error');return;}
   let printHTML='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>غياب '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:"Tajawal",sans-serif;direction:rtl;font-size:10px;padding:5px}.report-day{page-break-after:always}.report-day:last-child{page-break-after:auto}.report-title-box{text-align:center;margin-bottom:15px;border-bottom:2px solid #065f46;padding-bottom:8px}.class-row-card{page-break-inside:avoid;border:2px solid #cbd5e1;border-radius:12px;margin-bottom:15px;background:#fff}.class-header-bar{padding:8px 14px;background:#f8fafc;border-bottom:2px solid #e2e8f0;display:flex;justify-content:space-between;font-weight:900;font-size:12px}.periods-horizontal-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:8px}.period-cell{border:1.5px solid #e2e8f0;border-radius:8px;padding:6px;min-height:130px;background:#f8fafc}.period-header{text-align:center;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin-bottom:6px;background:#f1f5f9;border-radius:6px;padding-top:4px}.badge-absent{display:block;padding:3px 6px;text-align:center;border:2px solid #fbbf24;border-radius:9999px;background:#000;color:#fff;font-size:9px;font-weight:900;margin-bottom:4px}.badge-other{font-size:9px;font-weight:700;padding:2px 4px;margin-bottom:3px;border-radius:4px}</style></head><body>';
   dates.forEach(function(td){printHTML+='<section class="report-day"><div class="report-title-box"><h2>'+SCHOOL_NAME+' - تقرير الغياب</h2><p style="margin:4px 0 0 0;font-size:11px;color:#475569">التاريخ: '+escapeHtml(td)+' · الفترة: '+escapeHtml(range.from)+' إلى '+escapeHtml(range.to)+'</p></div>';classes.forEach(function(cn){printHTML+='<div class="class-row-card"><div class="class-header-bar"><span>الصف: <span dir="ltr" style="display:inline-block">'+escapeHtml(formatClassName(cn))+'</span></span><span>التاريخ: '+escapeHtml(td)+'</span></div><div class="periods-horizontal-grid">';for(let p=1;p<=8;p++){const sd=getAttendanceReportRecord(td,cn,p);printHTML+='<div class="period-cell"><div class="period-header"><div style="font-size:11px;font-weight:900">الحصة '+p+'</div><div style="font-size:8.5px;color:#64748b">('+escapeHtml(sd?.teacher||'غير مسجل')+')</div></div>';const iss=sortAttendanceIssues(Object.entries(sd?.records||{}).filter(function(x){return x[1]!=='present';})),hasAbsent=iss.some(function(x){return x[1]==='absent';});if(!sd)printHTML+='<div style="text-align:center;color:#64748b;font-size:9px;margin-top:25px;font-weight:700">لم يتم الرصد</div>';else{if(!hasAbsent)printHTML+='<div class="badge-absent">• لا غائب</div>';iss.forEach(function(x){const n=x[0],s=x[1];if(s==='absent')printHTML+='<div class="badge-absent">• '+escapeHtml(n)+' (غائب)</div>';else{const lb=s==='escape'?'متسرب':(s==='late'?'متأخر':'خارج');printHTML+='<div class="badge-other">• '+escapeHtml(n)+' ('+lb+')</div>';}});}printHTML+='</div>';}printHTML+='</div></div>';});printHTML+='</section>';});
-  printHTML+='</body></html>';const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة.','error');return;}w.document.write(printHTML);w.document.close();w.focus();setTimeout(function(){w.print();},500);
+  printHTML+='</body></html>';
+  // Print in the current browsing context. Popup windows are frequently blocked
+  // inside installed PWAs and mobile WebViews (especially iOS); using the
+  // browser's native print flow avoids requiring a second window.
+  try{
+    const parsed=new DOMParser().parseFromString(printHTML,'text/html');
+    const printRoot=document.createElement('div');
+    printRoot.id='adminAbsenceReportPrintRoot';
+    printRoot.setAttribute('dir','rtl');
+    printRoot.innerHTML=parsed.body.innerHTML;
+    const printStyle=document.createElement('style');
+    printStyle.id='adminAbsenceReportPrintStyle';
+    printStyle.textContent=(parsed.head.querySelector('style')?.textContent||'')+
+      '\n@media screen{#adminAbsenceReportPrintRoot{display:none!important}}'+
+      '\n@media print{html,body{background:#fff!important;color:#000!important}body>*:not(#adminAbsenceReportPrintRoot){display:none!important}#adminAbsenceReportPrintRoot{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}#adminAbsenceReportPrintRoot *{visibility:visible!important}}';
+    document.head.appendChild(printStyle);
+    document.body.appendChild(printRoot);
+    let cleaned=false;
+    const cleanup=function(){if(cleaned)return;cleaned=true;printRoot.remove();printStyle.remove();window.removeEventListener('afterprint',cleanup);};
+    window.addEventListener('afterprint',cleanup,{once:true});
+    // Keep the report mounted while the native print dialog is active.
+    setTimeout(function(){try{window.focus();window.print();}catch(error){cleanup();showToast('تعذر فتح نافذة الطباعة في هذا المتصفح. جرّب فتح النظام في Chrome أو Safari.','error');}},150);
+    // Some embedded browsers do not dispatch afterprint; prevent stale markup.
+    setTimeout(cleanup,120000);
+  }catch(error){
+    console.error('Comprehensive absence report print failed:',error);
+    showToast('تعذر تجهيز ملف الطباعة: '+(error?.message||'خطأ غير معروف'),'error');
+  }
 }
 function exportAttendanceExcel() {
   if (!canAccessReport('reportComprehensiveAbsence')) { showToast('لا تملك صلاحية تصدير تقارير الغياب الشامل.','error'); return; }
