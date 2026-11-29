@@ -11,7 +11,7 @@ function exactlyOne(text, label) {
 test("the PIN keypad has an early, dependency-free interaction bridge before blocking libraries", () => {
   const loginMarkup = html.indexOf('<div id="loginView"');
   const early = html.indexOf("Critical PIN interaction bootstrap");
-  const tailwind = html.indexOf('<script src="https://cdn.tailwindcss.com">');
+  const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
   const supabase = html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">');
   assert.ok(loginMarkup >= 0 && early > loginMarkup && tailwind > early && supabase > tailwind);
   const bootstrap = html.slice(early, tailwind);
@@ -34,6 +34,7 @@ test("the production PIN state hydrates the early digits without changing the au
 
 test("optional libraries are deferred while authentication-critical libraries retain their original order", () => {
   for (const tag of [
+    '<script defer src="https://cdn.tailwindcss.com"></script>',
     '<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>',
     '<script defer src="./timetable-pdf-import.js"></script>',
     '<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>',
@@ -43,9 +44,10 @@ test("optional libraries are deferred while authentication-critical libraries re
     '<script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>',
     '<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>'
   ]) assert.ok(html.includes(tag), "missing deferred script: " + tag);
-  assert.ok(html.includes('<script src="https://cdn.tailwindcss.com"></script>'));
+  assert.ok(html.includes('<script defer src="https://cdn.tailwindcss.com"></script>'));
+  assert.ok(html.includes("window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };"));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
-  assert.ok(html.indexOf('<script src="https://cdn.tailwindcss.com"></script>') < html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
+  assert.ok(html.indexOf('<script defer src="https://cdn.tailwindcss.com"></script>') < html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
 });
 
 test("iOS-only glass optimization is scoped to WebKit touch browsers and Android animation cadence is unchanged", () => {
