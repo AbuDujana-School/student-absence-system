@@ -80,7 +80,7 @@ test('supporting department teacher cards recover when the source renderer popul
 
 
 test('app entry is a direct display-only PIN gate with both school-logo positions', () => {
- const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<section id="uiReviewLauncher"',start);
+ const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<!-- Critical PIN interaction bootstrap',start);
  assert.ok(start>=0&&end>start);const login=html.slice(start,end);
  assert.doesNotMatch(html,/id="schoolSplash"|dismissSchoolSplash|function closeSplash/);
  assert.doesNotMatch(login,/<(?:input|textarea)\b|contenteditable/i);
@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-comprehensive-absence-report-2'));
-  assert.ok(html.includes('sw.js?v=20261129-comprehensive-absence-report-2'));
+  assert.ok(html.includes('2026-11-29-performance-startup-1'));
+  assert.ok(html.includes('sw.js?v=20261129-performance-startup-1'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {
