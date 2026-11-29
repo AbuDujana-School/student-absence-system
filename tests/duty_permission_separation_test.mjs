@@ -22,13 +22,21 @@ test("permission editor presents permanent daily duty and duty management separa
   assert.match(modal, /id="perm_p_dutyManagement"[\s\S]*إدارة المناوبة في لوحة التحكم/);
   const editor = section(html, "function readEditableTeacherPermission", "function openPermissionsModal");
   assert.match(editor, /duty: false, dutyManagement: true/);
-  assert.match(editor, /key === 'duty' && typeof p\.duty === 'boolean'[\s\S]*overrides\[key\][\s\S]*key === 'dutyManagement'/);
+  assert.match(editor, /if \(key === 'duty'\) return typeof p\.duty === 'boolean' \? p\.duty : fallback/);
+  assert.match(editor, /key === 'dutyManagement' && typeof overrides\.duty === 'boolean'/);
   const open = section(html, "function openPermissionsModal", "function closePermissionsModal");
   assert.match(open, /perm_p_dutyManagement.*dutyManagement/);
   const save = section(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
   assert.match(save, /nextPermissions\.duty = document\.getElementById\('perm_p_duty'\)\.checked/);
   assert.match(save, /nextPermissions\.dutyManagement = document\.getElementById\('perm_p_dutyManagement'\)\.checked/);
   assert.match(save, /dutyManagement: nextPermissions\.dutyManagement/);
+});
+
+
+test("legacy Additional Admin duty override never becomes a daily assignment when no daily flag was stored", () => {
+  const editor = section(html, "function readEditableTeacherPermission", "function openPermissionsModal");
+  assert.match(editor, /if \(key === 'duty'\) return typeof p\.duty === 'boolean' \? p\.duty : fallback/);
+  assert.match(editor, /key === 'dutyManagement' && typeof overrides\.duty === 'boolean'/);
 });
 
 test("the admin-panel Duty tab requires dutyManagement, never the daily assignment", () => {
