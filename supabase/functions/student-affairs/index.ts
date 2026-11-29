@@ -1193,6 +1193,80 @@ async function handle(req: Request) {
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
     }
   }
+  if (body?.action === "admin_update_beneficiary" || body?.action === "admin_delete_beneficiary") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      const canManageBeneficiaries = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManageBeneficiaries) {
+        return reply(403, { error: "لا تملك صلاحية إدارة حسابات المستفيدين." });
+      }
+
+      const name = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
+      const role = body.principal_role;
+      if (!name || name.length > 200 || !["teacher", "custom"].includes(role)) {
+        return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
+      }
+      const isDelete = body.action === "admin_delete_beneficiary";
+      if (isDelete && name === principal.name) {
+        return reply(400, { error: "لا يمكن حذف الحساب المستخدم حالياً." });
+      }
+
+      let permissions: Record<string, unknown> | null = null;
+      let pinHash: string | null = null;
+      let pinSalt: string | null = null;
+      if (!isDelete) {
+        if (!body.permissions || typeof body.permissions !== "object" || Array.isArray(body.permissions)) {
+          return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
+        }
+        permissions = body.permissions as Record<string, unknown>;
+        if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
+          if (typeof body.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(body.pin_hash) ||
+              typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
+            return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+          }
+          pinHash = body.pin_hash.toLowerCase();
+          pinSalt = body.pin_salt.toLowerCase();
+        }
+        // An additional administrator may manage ordinary teacher permissions,
+        // but cannot grant administrative elevation or edit another admin profile.
+        if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
+          if (permissions.admin === true || permissions.additionalAdmin === true) {
+            return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
+          }
+          const { data: target, error: targetError } = await db.from("teachers")
+            .select("permissions").eq("name", name).eq("role", role).maybeSingle();
+          if (targetError) throw targetError;
+          if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
+          if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
+            return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
+          }
+        }
+      }
+
+      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
+        p_action: isDelete ? "delete" : "update",
+        p_principal_name: name,
+        p_principal_role: role,
+        p_permissions: permissions,
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+      });
+      if (error) {
+        if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
+        if (error.code === "42501") return reply(403, { error: "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
+        throw error;
+      }
+      if (result?.ok !== true) throw new Error("Beneficiary operation was not confirmed by the database.");
+      return reply(200, { ok: true, result });
+    } catch (error) {
+      console.error("Secure beneficiary management failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تنفيذ العملية على حساب المستفيد. لم يتم تأكيد الحفظ." });
+    }
+  }
+
   if (body?.action === "app_session") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
