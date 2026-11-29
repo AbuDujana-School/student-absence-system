@@ -54,6 +54,8 @@ test("Student Affairs role assignments keep their own attendance and behavior sc
 test("morning assembly report access uses its report grant, independently of recording", () => {
   assert.match(html, /const REPORT_PERMISSION_KEYS = \['reportMorningAssemblyLateness'/);
   assert.match(html, /function canViewMorningAssemblyLatenessReport\(user = activeUser\)\{?\s*return canAccessReport\('reportMorningAssemblyLateness', user\)/);
+  assert.match(html, /function canViewMorningAssemblyLatenessCard\(\)[\s\S]*?if \(canViewMorningAssemblyLatenessReport\(activeUser\)\) return true/);
+  assert.match(html, /صلاحية الاطلاع على التقرير فقط/);
   assert.match(morningLateness, /nonDutyPermission:principal\.permissions\.reportMorningAssemblyLateness === true,customPermission:principal\.permissions\.reportMorningAssemblyLateness === true/);
   assert.match(morningLateness, /principal\.permissions\.morningAssemblyLatenessNonDuty === true/);
 });

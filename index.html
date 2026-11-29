@@ -9474,6 +9474,8 @@ function canUseMorningAssemblyLateness() {
 }
 function canViewMorningAssemblyLatenessCard() {
   if (!activeUser) return false;
+  // A report-only user must still be able to open the module in read-only mode.
+  if (canViewMorningAssemblyLatenessReport(activeUser)) return true;
   if (isGeneralAdminUser(activeUser) || activeUser.type === 'custom') return canUseMorningAssemblyLateness();
   if (activeUser.type !== 'teacher') return false;
   return (activeUser.permissions?.dutyToday !== false && isTeacherOnDutyToday(activeUser.name))
@@ -9500,7 +9502,8 @@ function refreshMorningAssemblyLatenessCard() {
   card.classList.toggle('hidden', !show);
   const status = document.getElementById('morningAssemblyLatenessCardStatus');
   if (status && show) {
-    if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير — متاح في أي وقت';
+    if (canViewMorningAssemblyLatenessReport(activeUser) && !canUseMorningAssemblyLateness()) status.textContent = 'صلاحية الاطلاع على التقرير فقط';
+    else if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير — متاح في أي وقت';
     else if (activeUser?.type === 'custom') status.textContent = 'صلاحية استثنائية مفعلة';
     else if (activeUser?.permissions?.morningAssemblyLatenessNonDuty === true && !isTeacherOnDutyToday(activeUser.name)) status.textContent = 'صلاحية تسجيل لغير المناوب · 7:00–8:30 صباحاً';
     else status.textContent = 'مناوب اليوم · التسجيل متاح من 7:00 إلى 8:30 صباحاً';
