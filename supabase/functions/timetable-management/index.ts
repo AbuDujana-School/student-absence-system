@@ -194,10 +194,13 @@ const timetableAuthStore: TimetableAuthStore = {
   async hasDutyReportAccess(type, _name, teacherPermissions, checkCurrentDay = true) {
     const permissions = teacherPermissions && typeof teacherPermissions === "object"
       ? teacherPermissions : {};
-    if (permissions.duty === true) return true;
+    if (permissions.dutyManagement === true || permissions.admin === true) return true;
     if (type !== "teacher" || permissions.dutyToday === false) return false;
-    // The duty-context handler performs the authoritative date/period check; do not read duty_module twice.
-    if (!checkCurrentDay) return true;
+    // Daily duty is eligible on every school day; weekly duty follows the configured day.
+    // The context handler performs the authoritative current-period check.
+    if (!checkCurrentDay) return permissions.duty === true ||
+      !!(permissions.dutyDay || permissions.category);
+    
     const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
       .select("value").eq("key", "duty_module").maybeSingle();
     if (dutySettingError) return false;
@@ -207,7 +210,7 @@ const timetableAuthStore: TimetableAuthStore = {
   async canReadDutyReportContext(type, _name, date, weekday, period, teacherPermissions) {
     const permissions = teacherPermissions && typeof teacherPermissions === "object"
       ? teacherPermissions : {};
-    if (permissions.duty === true) return true;
+    if (permissions.dutyManagement === true || permissions.admin === true) return true;
     if (type !== "teacher" || permissions.dutyToday === false) return false;
     const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
       .select("value").eq("key", "duty_module").maybeSingle();
