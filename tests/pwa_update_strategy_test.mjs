@@ -19,8 +19,8 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v68/);
-  assert.match(sw, /abudujana-static-v75/);
+  assert.match(sw, /abudujana-app-v69/);
+  assert.match(sw, /abudujana-static-v76/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1'));
@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-login-sky-pause-1'));
-  assert.ok(html.includes('sw.js?v=20261129-login-sky-pause-1'));
+  assert.ok(html.includes('2026-11-29-ios-login-rendering-1'));
+  assert.ok(html.includes('sw.js?v=20261129-ios-login-rendering-1'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {

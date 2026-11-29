@@ -5,15 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>(function(){var ua=navigator.userAgent||"";if(/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))document.documentElement.classList.add("ios-webkit-device");})();</script>
 <style id="login-first-paint">
 html,body{min-height:100%;margin:0;background:#04121f!important;color-scheme:dark}
 body.login-mode{min-height:100svh;min-height:100dvh;background:#04121f!important;overflow-x:hidden;overflow-y:auto}
 body.login-mode>header{display:none!important}
 body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:100%!important;max-width:none!important;min-height:100svh;min-height:100dvh;height:auto!important;margin:0!important;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))!important;box-sizing:border-box;overflow:visible!important}
 </style>
+<style id="ios-login-rendering-optimization">
+/* iOS-only rendering budget: retain the glass palette without expensive live blur. */
+@media (max-width: 760px) {
+  html.ios-webkit-device body.login-mode,
+  html.ios-webkit-device body.login-mode > main { min-height: -webkit-fill-available; }
+  html.ios-webkit-device #loginView.school-login .sl-topbar,
+  html.ios-webkit-device #loginView.school-login .sl-card {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(8, 35, 49, .94) !important;
+  }
+  html.ios-webkit-device #loginView.school-login[data-theme="light"] .sl-topbar,
+  html.ios-webkit-device #loginView.school-login[data-theme="light"] .sl-card {
+    background: rgba(247, 249, 245, .97) !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-glow {
+    filter: none !important;
+    animation: none !important;
+    opacity: .12 !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-card:before,
+  html.ios-webkit-device #loginView.school-login .sl-hero-ring,
+  html.ios-webkit-device #loginView.school-login .sl-hero-float,
+  html.ios-webkit-device #loginView.school-login .sl-slogan,
+  html.ios-webkit-device #loginView.school-login .sl-key.submit:after {
+    animation: none !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-card:before { opacity: .72; }
+}
+</style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-login-sky-pause-1">
+<meta name="app-build" content="2026-11-29-ios-login-rendering-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -13490,7 +13521,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-login-sky-pause-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261129-ios-login-rendering-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
