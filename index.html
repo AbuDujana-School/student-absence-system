@@ -3879,6 +3879,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
           <div class="text-xs font-black text-purple-900 dark:text-purple-200">صلاحيات التقارير المستقلة</div>
           <p class="text-[11px] leading-5 text-purple-800 dark:text-purple-300">فعّل التقارير التي يسمح لهذا المعلم بالاطلاع عليها فقط. لا تمنح صلاحية تقرير واحد الوصول إلى التقارير الأخرى. صلاحية «التقارير» القديمة لا تمنح وصولاً تلقائياً؛ حدّد التقارير المطلوبة صراحةً.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportMorningAssemblyLateness" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">⏰ تقرير التأخر عن الطابور</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportStudentAffairs" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📊 لوحة تقارير شؤون الطلبة</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportComprehensiveAbsence" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📋 تقارير الغياب الشامل</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportClassLatenessFollowup" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">🕒 كشف متابعة التأخر عن الحصص</span></label>
@@ -12483,6 +12484,10 @@ async function saveTeacherPermissions() {
     showToast(e?.message || 'فشل حفظ الصلاحيات؛ بقيت النافذة مفتوحة ولم يُعتمد التغيير.', 'error');
   }
 }
+
+// Explicitly expose the actions used by dynamically rendered inline buttons.
+window.openPermissionsModal = openPermissionsModal;
+window.showTeacherPin = showTeacherPin;
 /* ============ Custom Users ============ */
 async function addCustomUser() {
   const name = document.getElementById('newCustomUserName').value.trim();
