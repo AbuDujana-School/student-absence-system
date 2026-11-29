@@ -462,7 +462,7 @@ test("teacher-compliance report displays high-contrast dates in day/month/year f
 
 test("teacher compliance quick date presets use inclusive Oman-local dates and select today first", () => {
   const helperStart = complianceModule.indexOf("function shiftComplianceIsoDate(");
-  const helperEnd = complianceModule.indexOf("\\nfunction installComplianceQuickRangeControls()", helperStart);
+  const helperEnd = complianceModule.indexOf("function installComplianceQuickRangeControls()", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "quick date range helpers must exist");
   const helperSource = complianceModule.slice(helperStart, helperEnd);
   const helpers = vm.runInNewContext("(function(){ " + helperSource + "; return { shiftComplianceIsoDate, getComplianceQuickRange }; })()");
@@ -492,7 +492,7 @@ test("teacher compliance quick date presets use inclusive Oman-local dates and s
 test("teacher compliance report injects three visible quick-range buttons in the requested order and loads the selected range", () => {
   assert.ok(complianceModule.includes("installComplianceQuickRangeControls();"), "quick buttons must install even when report styles already exist");
   const start = complianceModule.indexOf("function installComplianceQuickRangeControls()");
-  const end = complianceModule.indexOf("\\nfunction installComplianceModernUI()", start);
+  const end = complianceModule.indexOf("function installComplianceModernUI()", start);
   assert.ok(start >= 0 && end > start, "quick date controls installer must exist");
   const source = complianceModule.slice(start, end);
   const todayIndex = source.indexOf('{ key: "today", label: "اليوم" }');
