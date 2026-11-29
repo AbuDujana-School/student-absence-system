@@ -45,13 +45,17 @@ values ('teacher','beneficiary-target',repeat('1',32),repeat('2',64)),
        ('teacher','beneficiary-peer',repeat('3',32),repeat('4',64));
 insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at)
 values (repeat('5',64),'teacher','beneficiary-target',now()+interval '1 hour'),
-       (repeat('6',64),'teacher','beneficiary-peer',now()+interval '1 hour');
+       (repeat('6',64),'teacher','beneficiary-peer',now()+interval '1 hour'),
+       (repeat('9',64),'admin','beneficiary-target',now()+interval '1 hour'),
+       (repeat('a',64),'admin','beneficiary-peer',now()+interval '1 hour');
 insert into public.student_affairs_permissions(principal_type,principal_name,allowed_classes,can_read_attendance)
 values ('teacher','beneficiary-target',array['9/1'],true),
        ('teacher','beneficiary-peer',array['10/1'],false);
 insert into public.app_sessions(token_hash, principal_type, principal_name, expires_at)
 values (repeat('7',64),'teacher','beneficiary-target',now()+interval '1 hour'),
-       (repeat('8',64),'teacher','beneficiary-peer',now()+interval '1 hour');
+       (repeat('8',64),'teacher','beneficiary-peer',now()+interval '1 hour'),
+       (repeat('b',64),'admin','beneficiary-target',now()+interval '1 hour'),
+       (repeat('c',64),'admin','beneficiary-peer',now()+interval '1 hour');
 insert into public.beneficiary_history_sentinel values ('beneficiary-target','keep-this-history');
 
 do $$
@@ -82,8 +86,8 @@ begin
     or exists (select 1 from public.student_affairs_sessions where principal_name='beneficiary-target') then
     raise exception 'PIN rotation did not revoke the target sessions';
   end if;
-  if not exists (select 1 from public.app_sessions where principal_name='beneficiary-peer')
-    or not exists (select 1 from public.student_affairs_sessions where principal_name='beneficiary-peer') then
+  if (select count(*) from public.app_sessions where principal_name='beneficiary-peer') <> 2
+    or (select count(*) from public.student_affairs_sessions where principal_name='beneficiary-peer') <> 2 then
     raise exception 'PIN rotation affected another beneficiary session';
   end if;
 end $$;
