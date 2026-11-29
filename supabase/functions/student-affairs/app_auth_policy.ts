@@ -107,6 +107,14 @@ export function appCredentialLookupKey(candidate: Pick<AppLoginCandidate, "type"
  * Candidate order is normalized to the legacy login precedence: admin, custom, teacher.
  * The caller supplies the server-side credential verifier; raw credentials never leave this module.
  */
+const MAX_CONCURRENT_PIN_CHECKS = 4;
+
+/**
+ * Resolve an application identity without coupling it to Student Affairs authorization.
+ * Candidate order is normalized to the legacy login precedence: admin, custom, teacher.
+ * Credential checks run in small bounded batches to avoid serial PBKDF2 delays while
+ * preserving candidate order and the existing first-match precedence.
+ */
 export async function resolveAppPrincipal(
   pin: unknown,
   candidates: AppLoginCandidate[],
@@ -123,9 +131,22 @@ export async function resolveAppPrincipal(
     )
     .slice()
     .sort((a, b) => priority[a.type as AppPrincipalType] - priority[b.type as AppPrincipalType]);
-  for (const candidate of ordered) {
-    if (await verify(pin, candidate.salt as string, candidate.hash as string)) {
-      return projectAppPrincipal(candidate);
+
+  for (const type of ["admin", "custom", "teacher"] as const) {
+    const group = ordered.filter((candidate) => candidate.type === type);
+    for (let offset = 0; offset < group.length; offset += MAX_CONCURRENT_PIN_CHECKS) {
+      const batch = group.slice(offset, offset + MAX_CONCURRENT_PIN_CHECKS);
+      const results = await Promise.allSettled(
+        batch.map((candidate) => verify(pin, candidate.salt as string, candidate.hash as string)),
+      );
+      // Evaluate results in the original candidate order. An error before a
+      // matching candidate still fails closed; errors after the first match
+      // cannot override a credential that the legacy sequential flow accepted.
+      for (let index = 0; index < results.length; index++) {
+        const result = results[index];
+        if (result.status === "rejected") throw result.reason;
+        if (result.value) return projectAppPrincipal(batch[index]);
+      }
     }
   }
   return null;
