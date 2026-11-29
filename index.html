@@ -6708,7 +6708,7 @@ function ensureChartJsLoaded() {
     script.src = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
     script.async = true;
     script.dataset.chartjsLoader = "1";
-    script.onload = () => window.Chart ? resolve(window.Chart) : reject(new Error("Chart.js loaded without exposing its API"));
+    script.onload = () => { if (window.Chart) resolve(window.Chart); else { chartJsLoadPromise = null; reject(new Error("Chart.js loaded without exposing its API")); } };
     script.onerror = () => {
       chartJsLoadPromise = null;
       reject(new Error("تعذر تحميل مكتبة الرسوم البيانية. تحقق من الاتصال ثم أعد فتح القسم."));
