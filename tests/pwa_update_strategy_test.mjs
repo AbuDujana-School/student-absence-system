@@ -19,8 +19,8 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v67/);
-  assert.match(sw, /abudujana-static-v74/);
+  assert.match(sw, /abudujana-app-v68/);
+  assert.match(sw, /abudujana-static-v75/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1'));
@@ -170,6 +170,20 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-comprehensive-absence-report-1'));
-  assert.ok(html.includes('sw.js?v=20261129-comprehensive-absence-report-1'));
+  assert.ok(html.includes('2026-11-29-login-sky-pause-1'));
+  assert.ok(html.includes('sw.js?v=20261129-login-sky-pause-1'));
+});
+
+test('login sky animation is throttled and stops outside the visible PIN screen', () => {
+  const start = html.indexOf('function initSchoolLoginSky()');
+  const end = html.indexOf('function initSchoolLoginPad()', start);
+  assert.ok(start >= 0 && end > start, 'login sky controller must exist');
+  const sky = html.slice(start, end);
+  assert.match(sky, /const shouldAnimate=\(\)=>!reduced&&!document\.hidden&&!view\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
+  assert.match(sky, /if\(!reduced&&t-lastFrameAt<32\)/, 'canvas work should be capped near 30 frames per second');
+  assert.match(sky, /new MutationObserver\(syncAnimationState\)/);
+  assert.match(sky, /observer\.observe\(view/);
+  assert.match(sky, /observer\.observe\(document\.body/);
+  assert.match(sky, /document\.addEventListener\("visibilitychange",syncAnimationState\)/);
+  assert.match(sky, /const stop=\(\)=>\{if\(frame\)cancelAnimationFrame\(frame\)/);
 });
