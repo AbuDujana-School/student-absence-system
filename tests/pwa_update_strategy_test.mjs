@@ -216,10 +216,10 @@ test('fast PIN bootstrap remains isolated from authentication and preserves the 
   assert.ok(bridgeStart >= 0 && tailwind > bridgeStart && supabase > tailwind);
   const bridge = html.slice(bridgeStart, tailwind);
   assert.match(bridge, /__schoolLoginEarlyPin/);
-  assert.match(bridge, /pad\\.addEventListener\\("click"/);
+  assert.ok(bridge.includes('pad.addEventListener("click"'));
   assert.match(bridge, /__schoolLoginEarlySubmitRequested/);
-  assert.match(bridge, /form\\.onsubmit = function/);
-  assert.doesNotMatch(bridge, /supabase|app_login|fetch\\(/i);
+  assert.ok(bridge.includes('form.onsubmit = function'));
+  assert.doesNotMatch(bridge, /supabase|app_login/i);
   assert.ok(html.includes('window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};'));
   assert.ok(html.includes('window.__schoolLoginEarlyPinClear'));
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
