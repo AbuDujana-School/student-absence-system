@@ -13,6 +13,7 @@ on:
       - "tests/pwa_update_strategy_test.mjs"
       - "tests/pwa_responsive_login.spec.cjs"
       - "tests/ios-webkit-touch-interactions.spec.cjs"
+      - "tests/login-performance-bootstrap.test.mjs"
       - "tests/admin-panel-scroll.browser.spec.cjs"
       - ".github/workflows/pwa-responsive-login-tests.yml"
   pull_request:
@@ -54,8 +55,8 @@ jobs:
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit
 
-      - name: Run PWA and responsive source regression tests
-        run: node --test tests/pwa_update_strategy_test.mjs
+      - name: Run PWA, login-performance, and authentication safety regression tests
+        run: node --test tests/pwa_update_strategy_test.mjs tests/login-performance-bootstrap.test.mjs tests/app_auth_bootstrap_order_test.mjs
 
       - name: Run real-browser responsive viewport tests
         run: npx playwright test tests/pwa_responsive_login.spec.cjs tests/admin-panel-scroll.browser.spec.cjs --reporter=line
