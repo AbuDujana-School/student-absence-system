@@ -219,7 +219,8 @@ async function findPrincipal(pin: string, pepper: string): Promise<Principal | n
   return null;
 }
 async function permissionsFor(p: { type: string; name: string; permissions?: Record<string, unknown> }, strictCompetition = false, adminRecordsCenterAccess = false) {
-  if (hasFullAdministrativeAccess(p) || adminRecordsCenterAccess) {
+  const preserveAssignedStudentAffairsScope = adminRecordsCenterAccess && p.permissions?.studentAffairs === true;
+  if (hasFullAdministrativeAccess(p) || (adminRecordsCenterAccess && !preserveAssignedStudentAffairsScope)) {
     const [{ data: classes }, { data: teachers }, { data: permissionRows }] = await Promise.all([
       db.from("classes").select("name"),
       db.from("teachers").select("name,role,permissions").neq("role", "custom"),

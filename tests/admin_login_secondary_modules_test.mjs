@@ -82,11 +82,12 @@ test("additional administrators never inherit the general administrator frontend
   assert.doesNotMatch(identity, /permissions\?\.admin/);
 
   const adminPanels = section("function hasAdminPanelAccess(", "function hasAnyPermission(");
-  assert.match(adminPanels, /isGeneralAdminUser\(user\)/);
+  assert.match(adminPanels, /canBypassDashboard\(user\) \|\| hasDashboardPermission\(user\)/);
+  assert.doesNotMatch(adminPanels, /adminRecords|canAccessAnyReport/);
   assert.doesNotMatch(adminPanels, /permissions\?\.admin/);
 
   const reports = section("function canManageReportPermissions()", "function refreshReportPanelsVisibility()");
-  assert.match(reports, /isGeneralAdminUser\(user\)/);
+  assert.match(reports, /canBypassDashboard\(user\)/);
   assert.match(reports, /return p\[key\] === true/);
   assert.doesNotMatch(reports, /p\.admin === true/);
 });
@@ -122,7 +123,8 @@ test("legacy reserve management panels are absent from the reserve workflow", ()
 
 test("attendance and behavior statistics require their matching read permissions while admins retain access", () => {
   const policy = section("function canAccessAdminTab(", "function grantTemporaryAdminAuth()");
-  assert.match(policy, /isGeneralAdminUser\(user\) \|\| \(user === activeUser && isAdminAuthorized\(\)\)/);
+  assert.match(policy, /if \(canBypassDashboard\(user\)\) return true/);
+  assert.match(policy, /DASHBOARD_CHILD_PERMISSION_KEYS\.includes\(key\) && !hasDashboardPermission\(user\)/);
   assert.match(policy, /key === 'studstats'.*permissions\.studstats === true && permissions\.attendance !== false/);
   assert.match(policy, /key === 'behaviorstats'.*permissions\.behaviorstats === true && permissions\.behavior !== false/);
 

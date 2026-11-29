@@ -3867,13 +3867,21 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-violet-50 dark:bg-violet-950/30 rounded-2xl border border-violet-200 dark:border-violet-800"><input type="checkbox" id="perm_p_morningAssemblyLatenessNonDuty" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🟣 تسجيل التأخر عن الطابور (لغير المناوبين)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-cyan-50 dark:bg-cyan-950/30 rounded-2xl border border-cyan-200 dark:border-cyan-800"><input type="checkbox" id="perm_p_reserve" class="accent-cyan-600 w-4 h-4"><span class="text-xs font-bold">📚 توزيع حصص الاحتياط</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800"><input type="checkbox" id="perm_p_behavior" class="accent-teal-600 w-4 h-4"><span class="text-xs font-bold">⚖️ رصد السلوكيات</span></label>
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800"><input type="checkbox" id="perm_p_dashboard" class="accent-indigo-600 w-4 h-4"><span class="text-xs font-bold">🏠 الرئيسية</span></label>
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_studstats" class="accent-emerald-600 w-4 h-4"><span class="text-xs font-bold">📊 الإحصائيات</span></label>
+        <div class="col-span-2 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/20 p-4 space-y-3">
+          <label class="flex items-start gap-3 cursor-pointer rounded-xl border-2 border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 p-3">
+            <input type="checkbox" id="perm_p_dashboard" class="mt-1 accent-indigo-600 w-5 h-5">
+            <span><b class="block text-sm font-black text-indigo-900 dark:text-indigo-200">🏠 دخول لوحة التحكم</b><small class="mt-1 block text-[11px] leading-5 text-indigo-800 dark:text-indigo-300">صلاحية رئيسية مستقلة. فعّل القسم الفرعي المطلوب معها. التقارير والأقسام التشغيلية المستقلة لا تمنح دخول لوحة التحكم.</small></span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_studstats" class="accent-emerald-600 w-4 h-4"><span class="text-xs font-bold">📊 الإحصائيات</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_behaviorstats" class="accent-teal-600 w-4 h-4"><span class="text-xs font-bold">⚖️ كشوفات السلوك</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_users" class="accent-sky-600 w-4 h-4"><span class="text-xs font-bold">👥 إدارة المستخدمين</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_teachers" class="accent-cyan-600 w-4 h-4"><span class="text-xs font-bold">👨‍🏫 إدارة المعلمين</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_students" class="accent-indigo-600 w-4 h-4"><span class="text-xs font-bold">🎓 إدارة الطلاب</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_alerts" class="accent-red-600 w-4 h-4"><span class="text-xs font-bold">🔔 التنبيهات</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_security" class="accent-slate-600 w-4 h-4"><span class="text-xs font-bold">🔐 الأمان</span></label>
+          </div>
+        </div>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_reports" class="accent-purple-600 w-4 h-4" disabled><span class="text-xs font-bold">📄 دخول قسم التقارير (يُحدد تلقائياً)</span></label>
         <div class="col-span-2 rounded-2xl border-2 border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-purple-950/20 p-4 space-y-3">
           <div class="text-xs font-black text-purple-900 dark:text-purple-200">صلاحيات التقارير المستقلة</div>
@@ -3888,7 +3896,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
         </div>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_duty" class="accent-orange-600 w-4 h-4"><span class="text-xs font-bold">🕒 المناوبة الدائمة</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_sync" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🔄 المزامنة</span></label>
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_security" class="accent-slate-600 w-4 h-4"><span class="text-xs font-bold">🔐 الأمان</span></label>
+
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-red-50 dark:bg-red-950/40 rounded-2xl border-2 border-red-300 dark:border-red-800 col-span-2"><input type="checkbox" id="perm_p_admin" class="accent-red-600 w-4 h-4"><span class="text-xs font-bold text-red-700 dark:text-red-300">👑 الإدارة الكاملة (كل التبويبات)</span></label>
       </div>
     </div>
@@ -6717,12 +6725,27 @@ function isAdminRecordsCenterScopedAccess(user = activeUser) {
 }
 // Statistics are separately granted outside the administrative-records center.
 // General and additional administrators retain their existing privileged bypass.
+const DASHBOARD_CHILD_PERMISSION_KEYS = ['studstats','behaviorstats','users','students','teachers','alerts','security'];
+function canBypassDashboard(user = activeUser) {
+  return isGeneralAdminUser(user) || (user === activeUser && !isAdditionalAdminUser(user) && isAdminAuthorized());
+}
+function hasDashboardPermission(user = activeUser) {
+  if (!user) return false;
+  if (canBypassDashboard(user)) return true;
+  const permissions = user.permissions && typeof user.permissions === 'object' ? user.permissions : {};
+  if (Object.prototype.hasOwnProperty.call(permissions, 'dashboard')) return permissions.dashboard === true;
+  // Compatibility for older accounts: only existing dashboard-child grants
+  // are projected. Reports, records-center, timetable and Student Affairs
+  // permissions never imply entry to the dashboard.
+  return DASHBOARD_CHILD_PERMISSION_KEYS.some(key => permissions[key] === true);
+}
 function canAccessAdminTab(key, user = activeUser) {
-  if (isGeneralAdminUser(user) || (user === activeUser && isAdminAuthorized())) return true;
-  if (isAdminRecordsCenterScopedAccess(user) && ['studstats','behaviorstats','teachers'].includes(key)) return true;
+  if (canBypassDashboard(user)) return true;
   const permissions = user?.permissions && typeof user.permissions === 'object' ? user.permissions : {};
+  if (DASHBOARD_CHILD_PERMISSION_KEYS.includes(key) && !hasDashboardPermission(user)) return false;
   if (key === 'studstats') return permissions.studstats === true && permissions.attendance !== false;
   if (key === 'behaviorstats') return permissions.behaviorstats === true && permissions.behavior !== false;
+  if (key === 'reports') return canAccessAnyReport(user);
   return permissions[key] === true;
 }
 function grantTemporaryAdminAuth() { try { sessionStorage.setItem('abuDujana_adminAuthUntil', String(Date.now() + ADMIN_AUTH_TTL_MS)); } catch(e) {} window.refreshCombinedReportTabs?.(); }
@@ -8872,16 +8895,19 @@ function renderAuthenticatedDashboardShell() {
   startDistronDashboardStages();
   const user = activeUser;
   if (!user) return;
-  const isAdmin = isGeneralAdminUser(user) || isAdminAuthorized();
+  const isAdmin = canBypassDashboard(user);
   document.getElementById("loginView")?.classList.add("hidden");
   document.getElementById("dashboardSelectionView")?.classList.remove("hidden");
   const name = document.getElementById("activeUserName");
   if (name) name.textContent = user.name || "";
   const adminBtn = document.getElementById("adminPanelBtn");
-  const showAdminPanel = isAdmin || hasAdminPanelAccess(user);
+  const showAdminPanel = isAdmin || hasAdminPanelAccess(user) || canAccessIndependentAdminEntry(user);
   if (adminBtn) {
     adminBtn.classList.toggle("hidden", !showAdminPanel);
     adminBtn.classList.toggle("flex", showAdminPanel);
+    const label = adminBtn.querySelector('span');
+    if (label) label.textContent = adminPanelEntryLabel(user);
+    adminBtn.setAttribute('aria-label', adminPanelEntryLabel(user));
   }
   const studentAffairsBtn = document.getElementById("studentAffairsBtn");
   const showStudentAffairs = !localOnlySession && (isAdmin || user.permissions?.studentAffairs === true) && !distronDashboardStagePending(15000);
@@ -9000,18 +9026,19 @@ async function finalizeLoginState() {
   }
   document.getElementById('activeUserName').textContent = activeUser.name;
 
-  const isAdmin = isGeneralAdminUser(activeUser) || isAdminAuthorized();
+  const isAdmin = canBypassDashboard(activeUser);
   const singlePermission = !isAdmin ? getSingleAdminPanelPermission(activeUser) : null;
   const adminBtn = document.getElementById('adminPanelBtn');
   const studentAffairsBtn = document.getElementById('studentAffairsBtn');
   const teacherTimetableBtn = document.getElementById('teacherTimetableBtn');
-  const showAdminPanel = hasAdminPanelAccess(activeUser) || isAdmin;
+  const showAdminPanel = hasAdminPanelAccess(activeUser) || canAccessIndependentAdminEntry(activeUser) || isAdmin;
   const showStudentAffairs = !localOnlySession && (isAdmin || activeUser.permissions?.studentAffairs === true) && !distronDashboardStagePending(15000);
   if (adminBtn) {
     adminBtn.classList.toggle('hidden', !showAdminPanel);
     adminBtn.classList.toggle('flex', showAdminPanel);
     const label = adminBtn.querySelector('span');
-    if (label) label.textContent = 'لوحة التحكم';
+    if (label) label.textContent = adminPanelEntryLabel(activeUser);
+    adminBtn.setAttribute('aria-label', adminPanelEntryLabel(activeUser));
   }
   if (studentAffairsBtn) {
     studentAffairsBtn.classList.toggle('hidden', !showStudentAffairs);
@@ -9051,10 +9078,18 @@ async function finalizeLoginState() {
   refreshReportPanelsVisibility();
 }
 function hasAdminPanelAccess(user = activeUser) {
-  return isGeneralAdminUser(user) || ADMIN_TAB_PERMISSIONS.some(key => canAccessAdminTab(key, user));
+  return canBypassDashboard(user) || hasDashboardPermission(user);
+}
+function canAccessIndependentAdminEntry(user = activeUser) {
+  return canAccessAdminTab('reports', user) || canAccessAdminTab('duty', user) || canAccessAdminTab('sync', user);
+}
+function adminPanelEntryLabel(user = activeUser) {
+  if (hasAdminPanelAccess(user)) return 'لوحة التحكم';
+  if (canAccessAdminTab('reports', user) && !canAccessAdminTab('duty', user) && !canAccessAdminTab('sync', user)) return 'التقارير المصرح بها';
+  return 'الأقسام المصرح بها';
 }
 function getSingleAdminPanelPermission(user = activeUser) {
-  if (!user || isGeneralAdminUser(user)) return null;
+  if (!user || canBypassDashboard(user) || hasDashboardPermission(user)) return null;
   const keys = ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user));
   return keys.length === 1 ? keys[0] : null;
 }
@@ -10624,19 +10659,21 @@ function printHorizontalBehaviorReport() {
 async function openAdminModal() {
   document.getElementById('teacherTimetableView')?.classList.add('hidden');
   if (!isGeneralAdminUser(activeUser)) await timetableRefreshAccess();
-  const isAdmin = isGeneralAdminUser(activeUser) || isAdminAuthorized();
+  const isAdmin = canBypassDashboard(activeUser);
   const singlePermission = !isAdmin ? getSingleAdminPanelPermission(activeUser) : null;
   if (singlePermission) {
     openSinglePermissionModule(singlePermission);
     return;
   }
-  const hasAny = hasAdminPanelAccess(activeUser) || timetableCanAccess;
+  const hasAny = hasAdminPanelAccess(activeUser) || canAccessIndependentAdminEntry(activeUser) || timetableCanAccess;
 
   if (isAdmin || hasAny) {
-    // إذا كان مديراً أو لديه أي صلاحية، افتح اللوحة مباشرة
     openControlPanelDirectly();
+    if (!hasAdminPanelAccess(activeUser) && canAccessIndependentAdminEntry(activeUser)) {
+      const firstStandalone = ['reports','duty','sync'].find(key => canAccessAdminTab(key, activeUser));
+      if (firstStandalone) switchAdminTab(firstStandalone);
+    }
   } else {
-    // طلب رمز الإدارة فقط لمن لا يملك أي صلاحيات
     document.getElementById('adminModal').classList.remove('hidden');
     document.getElementById('adminAuthSection').classList.remove('hidden');
     document.getElementById('adminContentSection').classList.add('hidden');
@@ -10668,6 +10705,7 @@ function setupRolePermissions() {
 
   refreshReportPanelsVisibility();
   const badge = document.getElementById('roleBadge'), text = document.getElementById('roleNoticeText');
+  const fullPanelBypass = canBypassDashboard(activeUser);
   if (isGeneralAdminUser(activeUser)) {
     timetableCanAccess = true;
     text.textContent = "صلاحية الدخول: مدير النظام العام (تحكم كامل)";
@@ -10677,9 +10715,9 @@ function setupRolePermissions() {
     const saTab = document.getElementById('tab-studentAffairs'); if (saTab) saTab.style.display = 'flex';
     const timetableTab = document.getElementById('tab-timetable'); if (timetableTab) timetableTab.style.display = 'flex';
     switchAdminTab('dashboard');
-  } else if (isAdminAuthorized() || isGeneralAdminUser(activeUser)) {
-    text.textContent = isAdminAuthorized() && !isGeneralAdminUser(activeUser) ? "صلاحية إدارية مؤقتة (30 دقيقة)" : "إدارة كاملة";
-    badge.textContent = isAdminAuthorized() && !isGeneralAdminUser(activeUser) ? "إداري مؤقت" : "إدارة";
+  } else if (fullPanelBypass) {
+    text.textContent = "صلاحية إدارية مؤقتة (30 دقيقة)";
+    badge.textContent = "إداري مؤقت";
     badge.className = "bg-amber-700 text-white px-3 py-1 rounded-xl text-[10px] shadow-sm";
     const dashboardTab = document.getElementById('tab-dashboard'); if (dashboardTab) dashboardTab.style.display = 'flex';
     ADMIN_TAB_PERMISSIONS.forEach(id => { const el = document.getElementById(`tab-${id}`); if (el) el.style.display = 'flex'; });
@@ -10688,12 +10726,12 @@ function setupRolePermissions() {
     switchAdminTab('dashboard');
   } else {
     text.textContent = `صلاحية الدخول: ${activeUser?.name || ''}`;
-    badge.textContent = activeUser?.type === 'custom' ? "مستخدم مخصص" : "معلم بصلاحيات";
+    badge.textContent = activeUser?.type === 'custom' ? "مستخدم مخصص" : "حساب بصلاحيات مستقلة";
     badge.className = "bg-blue-700 text-white px-3 py-1 rounded-xl text-[10px] shadow-sm";
     let first = null;
     const dashboardTab = document.getElementById('tab-dashboard');
-    const canDashboard = hasMultipleAdminPermissions(activeUser);
-    const canBeneficiaries = !!(activeUser?.permissions?.teachers || activeUser?.permissions?.students);
+    const canDashboard = hasDashboardPermission(activeUser);
+    const canBeneficiaries = canDashboard && !!(activeUser?.permissions?.teachers || activeUser?.permissions?.students);
     if (dashboardTab) dashboardTab.style.display = canDashboard ? 'flex' : 'none';
     if (canDashboard) first = 'dashboard';
     else if (canBeneficiaries) first = 'beneficiaries';
@@ -10703,8 +10741,10 @@ function setupRolePermissions() {
       if (el) el.style.display = allow ? 'flex' : 'none';
       if (allow && !first && id !== 'students' && id !== 'teachers') first = id;
     });
-    const saTab = document.getElementById('tab-studentAffairs'); if (saTab) saTab.style.display = activeUser?.permissions?.studentAffairs === true ? 'flex' : 'none';
-    const timetableTab = document.getElementById('tab-timetable'); if (timetableTab) timetableTab.style.display = timetableCanAccess ? 'flex' : 'none';
+    const saTab = document.getElementById('tab-studentAffairs');
+    if (saTab) saTab.style.display = activeUser?.permissions?.studentAffairs === true ? 'flex' : 'none';
+    const timetableTab = document.getElementById('tab-timetable');
+    if (timetableTab) timetableTab.style.display = timetableCanAccess ? 'flex' : 'none';
     if (timetableCanAccess && !first) first = 'timetable';
     if (first) switchAdminTab(first);
   }
@@ -10714,18 +10754,19 @@ function setupRolePermissions() {
   document.getElementById('timetableAdminImportNotice')?.classList.toggle('hidden', timetableAdmin);
   const beneficiaryTab = document.getElementById('tab-beneficiaries');
   if (beneficiaryTab) {
-    const isSingleModule = isSinglePermissionMode();
-    const canOpenBeneficiaries = !isSingleModule && (isGeneralAdminUser(activeUser) || isAdminAuthorized() || !!isGeneralAdminUser(activeUser) || !!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students);
+    const canOpenBeneficiaries = fullPanelBypass || (hasDashboardPermission(activeUser) &&
+      (!!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students));
     beneficiaryTab.style.display = canOpenBeneficiaries ? 'flex' : 'none';
   }
   document.querySelectorAll('[data-beneficiary-card]').forEach(card => {
     const kind = card.getAttribute('data-beneficiary-card');
-    const isAdmin = isGeneralAdminUser(activeUser) || isAdminAuthorized() || !!isGeneralAdminUser(activeUser);
-    const allowed = isAdmin || (kind !== 'sa-admin' && !!activeUser?.permissions?.[kind]);
+    const allowed = fullPanelBypass || (hasDashboardPermission(activeUser) &&
+      kind !== 'sa-admin' && !!activeUser?.permissions?.[kind]);
     card.classList.toggle('hidden', !allowed);
   });
   initAdminDashboard();
 }
+
 let currentUrgentType = null;
 
 function getUrgentAttendanceRows(type, date = getOmanLocalDate()) {
@@ -11249,7 +11290,7 @@ function renderAdminOverview() {
   if (canTeachers) renderTeachersActivity();
 }
 function initAdminDashboard() {
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized() || isGeneralAdminUser(activeUser);
+  const isA = canBypassDashboard(activeUser);
   const has = (k) => k === 'timetable' ? (isA || timetableCanAccess) : canAccessAdminTab(k, activeUser);
   const activitySection = document.getElementById('dashboardTeachersActivity');
   if (activitySection) activitySection.classList.toggle('hidden', !has('teachers'));
@@ -11497,38 +11538,32 @@ async function repPrint(){
   }
 }
 
-const REPORT_PERMISSION_KEYS = ['reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'];
+const REPORT_PERMISSION_KEYS = ['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'];
 function canManageReportPermissions() {
-  return isGeneralAdminUser(activeUser) || isAdminAuthorized();
+  return canBypassDashboard(activeUser);
 }
 function hasGranularReportPermissions(permissions) {
   const p = permissions && typeof permissions === 'object' ? permissions : {};
   return REPORT_PERMISSION_KEYS.some(key => Object.prototype.hasOwnProperty.call(p, key));
 }
 function canViewMorningAssemblyLatenessReport(user = activeUser) {
-  if (!user) return false;
-  if (isAdminRecordsCenterScopedAccess(user)) return true;
-  if (isGeneralAdminUser(user)) return true;
-  const p = user.permissions && typeof user.permissions === 'object' ? user.permissions : {};
-  if (user.type === 'custom') return p.morningAssemblyLateness === true;
-  if (user.type === 'teacher') return p.morningAssemblyLatenessNonDuty === true;
-  return false;
+  return canAccessReport('reportMorningAssemblyLateness', user);
 }
 function canAccessReport(key, user = activeUser) {
   if (!REPORT_PERMISSION_KEYS.includes(key)) return false;
-  if (isAdminRecordsCenterScopedAccess(user) && ['reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(key)) return true;
+  if (isAdminRecordsCenterScopedAccess(user)) return true;
+  if (canBypassDashboard(user)) return true;
   const p = user?.permissions && typeof user.permissions === 'object' ? user.permissions : {};
-  if (isGeneralAdminUser(user) || isAdminAuthorized()) return true;
   return p[key] === true;
 }
 function canAccessAnyReport(user = activeUser) {
-  return isGeneralAdminUser(user) || isAdminAuthorized()
-    || REPORT_PERMISSION_KEYS.some(key => canAccessReport(key, user));
+  return canBypassDashboard(user) || REPORT_PERMISSION_KEYS.some(key => canAccessReport(key, user));
 }
 function refreshReportPanelsVisibility() {
   const visibility = {
     
     repStudentAffairsPanel: canAccessReport('reportStudentAffairs'),
+    morningAssemblyLatenessReportPanel: canAccessReport('reportMorningAssemblyLateness'),
     comprehensiveAbsenceReportPanel: canAccessReport('reportComprehensiveAbsence'),
     comprehensiveAbsenceActions: canAccessReport('reportComprehensiveAbsence'),
     reportClassesContainer: canAccessReport('reportComprehensiveAbsence'),
@@ -11540,10 +11575,10 @@ function refreshReportPanelsVisibility() {
 }
 function switchAdminTab(tab) {
   refreshReportPanelsVisibility();
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized() || isGeneralAdminUser(activeUser);
+  const isA = canBypassDashboard(activeUser);
   const has = (k) => k === 'timetable' ? (isA || timetableCanAccess) : k === 'reports' ? (isA || canAccessAnyReport()) : canAccessAdminTab(k, activeUser);
-  const canDashboard = isA || hasMultipleAdminPermissions(activeUser);
-  const canBeneficiaries = isA || !!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students;
+  const canDashboard = isA || hasDashboardPermission(activeUser);
+  const canBeneficiaries = isA || (hasDashboardPermission(activeUser) && (!!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students));
   if (tab === 'timetable' && !isGeneralAdminUser(activeUser) && !timetableCanAccess) { showToast('لا تملك صلاحية منظومة الجداول والاحتياط.', 'error'); return; }
   if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : !has(tab)) return;
   document.getElementById('sec-dashboard')?.classList.add('hidden');
@@ -12148,7 +12183,7 @@ function renderPermBadges(perms) {
   return b.join(' ') || '<span class="text-slate-400 text-[10px]">صلاحيات افتراضية</span>';
 }
 function buildTeacherPermissions(category) {
-  return { category, attendance: true, behavior: true, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, admin: false };
+  return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, admin: false };
 }
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
@@ -12434,6 +12469,26 @@ async function deleteTeacher(idx) {
     showToast(e?.message || 'فشل حذف المستفيد؛ لم تتغير القائمة المحلية.', 'error');
   }
 }
+function readEditableTeacherPermission(permissions, key, fallback = false) {
+  const p = permissions && typeof permissions === 'object' ? permissions : {};
+  if (p.additionalAdmin === true) {
+    const overrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
+      ? p.additionalAdminOverrides : {};
+    if (typeof overrides[key] === 'boolean') return overrides[key];
+    const defaults = {
+      dashboard: true, studstats: true, behaviorstats: true, users: true, students: true,
+      teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true,
+      admin: false, studentAffairs: true, reserve: false, morningAssemblyLateness: true,
+      reportMorningAssemblyLateness: false, reportStudentAffairs: false,
+      reportComprehensiveAbsence: false, reportClassLatenessFollowup: false,
+      reportSubstitutionDistribution: false, adminRecords: false
+    };
+    if (Object.prototype.hasOwnProperty.call(defaults, key)) return defaults[key];
+  }
+  if (Object.prototype.hasOwnProperty.call(p, key)) return p[key] === true;
+  if (key === 'dashboard') return DASHBOARD_CHILD_PERMISSION_KEYS.some(child => p[child] === true);
+  return fallback;
+}
 function openPermissionsModal(idx) {
   const t = db.teachers[idx]; if (!t) return;
   currentEditingTeacherIndex = idx;
@@ -12445,29 +12500,28 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_morningAssemblyLateness').checked = p.morningAssemblyLateness === true;
   document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked = p.morningAssemblyLatenessNonDuty === true;
   document.getElementById('perm_p_reserve').checked = p.reserve === true;
-  document.getElementById('perm_p_dashboard').checked = Object.prototype.hasOwnProperty.call(p, 'dashboard') ? p.dashboard === true : !!(p.studstats || p.teachers);
-  document.getElementById('perm_p_studstats').checked = !!p.studstats;
-  document.getElementById('perm_p_behaviorstats').checked = !!p.behaviorstats;
-  document.getElementById('perm_p_users').checked = !!p.users;
-  document.getElementById('perm_p_teachers').checked = !!p.teachers;
-  document.getElementById('perm_p_sync').checked = !!p.sync;
-  document.getElementById('perm_p_students').checked = !!p.students;
-  document.getElementById('perm_p_alerts').checked = !!p.alerts;
-  const hasGranularReports = hasGranularReportPermissions(p);
-  document.getElementById('perm_p_reportMorningAssemblyLateness').checked = hasGranularReports && p.reportMorningAssemblyLateness === true;
-  document.getElementById('perm_p_reportStudentAffairs').checked = hasGranularReports && p.reportStudentAffairs === true;
-  document.getElementById('perm_p_reportComprehensiveAbsence').checked = hasGranularReports && p.reportComprehensiveAbsence === true;
-  document.getElementById('perm_p_reportClassLatenessFollowup').checked = hasGranularReports && p.reportClassLatenessFollowup === true;
-  document.getElementById('perm_p_reportSubstitutionDistribution').checked = hasGranularReports && p.reportSubstitutionDistribution === true;
+  document.getElementById('perm_p_dashboard').checked = readEditableTeacherPermission(p, 'dashboard', false);
+  document.getElementById('perm_p_studstats').checked = readEditableTeacherPermission(p, 'studstats', false);
+  document.getElementById('perm_p_behaviorstats').checked = readEditableTeacherPermission(p, 'behaviorstats', false);
+  document.getElementById('perm_p_users').checked = readEditableTeacherPermission(p, 'users', false);
+  document.getElementById('perm_p_teachers').checked = readEditableTeacherPermission(p, 'teachers', false);
+  document.getElementById('perm_p_sync').checked = readEditableTeacherPermission(p, 'sync', false);
+  document.getElementById('perm_p_students').checked = readEditableTeacherPermission(p, 'students', false);
+  document.getElementById('perm_p_alerts').checked = readEditableTeacherPermission(p, 'alerts', false);
+  document.getElementById('perm_p_reportMorningAssemblyLateness').checked = readEditableTeacherPermission(p, 'reportMorningAssemblyLateness', false);
+  document.getElementById('perm_p_reportStudentAffairs').checked = readEditableTeacherPermission(p, 'reportStudentAffairs', false);
+  document.getElementById('perm_p_reportComprehensiveAbsence').checked = readEditableTeacherPermission(p, 'reportComprehensiveAbsence', false);
+  document.getElementById('perm_p_reportClassLatenessFollowup').checked = readEditableTeacherPermission(p, 'reportClassLatenessFollowup', false);
+  document.getElementById('perm_p_reportSubstitutionDistribution').checked = readEditableTeacherPermission(p, 'reportSubstitutionDistribution', false);
   document.getElementById('perm_p_reports').checked = REPORT_PERMISSION_KEYS.some(key => p[key] === true);
   document.getElementById('perm_p_reports').disabled = true;
   REPORT_PERMISSION_KEYS.forEach(key => {
     const control = document.getElementById('perm_p_' + key);
     if (control) control.disabled = !canManageReportPermissions();
   });
-  document.getElementById('perm_p_duty').checked = !!p.duty;
-  document.getElementById('perm_p_security').checked = !!p.security;
-  document.getElementById('perm_p_admin').checked = !!p.admin;
+  document.getElementById('perm_p_duty').checked = readEditableTeacherPermission(p, 'duty', false);
+  document.getElementById('perm_p_security').checked = readEditableTeacherPermission(p, 'security', false);
+  document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
   document.getElementById('perm_teacher_duty_day').value = SCHOOL_DAYS.includes(p.dutyDay) ? p.dutyDay : '';
   const modal = document.getElementById('teacherPermissionsModal');
@@ -12506,10 +12560,25 @@ async function saveTeacherPermissions() {
   nextPermissions.security = document.getElementById('perm_p_security').checked;
   nextPermissions.admin = document.getElementById('perm_p_admin').checked;
   if (nextPermissions.additionalAdmin === true) {
-    nextPermissions.additionalAdminOverrides = {
+    const overrides = {
       ...(nextPermissions.additionalAdminOverrides && typeof nextPermissions.additionalAdminOverrides === 'object' ? nextPermissions.additionalAdminOverrides : {}),
+      dashboard: nextPermissions.dashboard,
+      studstats: nextPermissions.studstats,
+      behaviorstats: nextPermissions.behaviorstats,
+      users: nextPermissions.users,
+      teachers: nextPermissions.teachers,
+      students: nextPermissions.students,
+      alerts: nextPermissions.alerts,
+      duty: nextPermissions.duty,
+      sync: nextPermissions.sync,
+      security: nextPermissions.security,
+      admin: nextPermissions.admin,
       adminRecords: document.getElementById('perm_p_adminRecords').checked
     };
+    if (canManageReportPermissions()) {
+      REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
+    }
+    nextPermissions.additionalAdminOverrides = overrides;
   } else {
     nextPermissions.adminRecords = document.getElementById('perm_p_adminRecords').checked;
   }
@@ -13182,7 +13251,7 @@ async function copyLastDutyMessage() {
 function renderDutyTodayRecords() {
   const el = document.getElementById('dutyTodayRecords'); if (!el) return;
   const today = getOmanLocalDate();
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized() || isGeneralAdminUser(activeUser);
+  const isA = canBypassDashboard(activeUser);
   const rows = dutyData().records.filter(r => r.date === today && (isA || r.reportedBy === activeUser?.name));
   if (!rows.length) { el.innerHTML = '<p class="text-slate-400 text-xs">لا بلاغات.</p>'; return; }
   el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${r.period}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
@@ -17299,7 +17368,7 @@ var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function canViewAdminRecords(user=activeUser){if(!user)return false;var p=user.permissions||{};return isGeneralAdminUser(user)||user.canViewAdminRecords===true||p.canViewAdminRecords===true||p.adminRecords===true||p.additionalAdminOverrides?.adminRecords===true;}
 function allowed(){return canViewAdminRecords(activeUser);}
-function tab(k){return canAccessAdminTab(k,activeUser);}
+function tab(k){return canAccessAdminTab(k,activeUser)||(isAdminRecordsCenterScopedAccess(activeUser)&&['studstats','behaviorstats','teachers'].includes(k));}
 function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(k)?true:(k==='reportMorningAssemblyLateness'?canViewMorningAssemblyLatenessReport(activeUser):canAccessReport(k,activeUser));}
 function dateKey(k,s){if(s&&s.date)return String(s.date);return String(parseAttendanceKey(k).date||'');}
 function injectStyle(){if(document.getElementById('arcStyles'))return;var s=document.createElement('style');s.id='arcStyles';s.textContent=
