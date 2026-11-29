@@ -207,6 +207,7 @@
   }
   async function loadReport(fromOverride, toOverride, options) {
     state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
+    installComplianceQuickRangeControls();
     const hostKey = state.hostPrefix === "arc" ? "arc" : "dashboard";
     const requestId = ++state.requestIds[hostKey];
     if (typeof fromOverride === "string" || typeof toOverride === "string") state.mode = "range";
@@ -436,7 +437,7 @@
         const style = document.createElement("style");
         style.id = styleId;
         style.textContent =
-          ".tac-quick-range-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;direction:rtl}" +
+          ".tac-quick-range-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;direction:rtl}" +
           ".tac-quick-range-btn{appearance:none;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#334155;padding:9px 17px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}" +
           ".tac-quick-range-btn:hover{border-color:#0f766e;background:#f0fdfa}" +
           ".tac-quick-range-btn:focus-visible{outline:3px solid #99f6e4;outline-offset:2px}" +
@@ -445,11 +446,7 @@
         document.head.appendChild(style);
       }
 
-      if (typeof dateGrid.insertAdjacentElement === "function") {
-        dateGrid.insertAdjacentElement("afterend", group);
-      } else if (dateGrid.parentNode) {
-        dateGrid.parentNode.insertBefore(group, dateGrid.nextSibling);
-      }
+      if (dateGrid.parentNode) dateGrid.parentNode.insertBefore(group, dateGrid);
     }
 
     const updateActivePreset = (forcedPreset) => {
