@@ -458,3 +458,51 @@ test("teacher-compliance report displays high-contrast dates in day/month/year f
   assert.ok(complianceModule.includes("color:#102f49!important"));
   assert.ok(complianceModule.includes(".period{") && complianceModule.includes("background:#eaf2f8"));
 });
+
+
+test("teacher compliance quick date presets use inclusive Oman-local dates and select today first", () => {
+  const helperStart = complianceModule.indexOf("function shiftComplianceIsoDate(");
+  const helperEnd = complianceModule.indexOf("\\nfunction installComplianceQuickRangeControls()", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "quick date range helpers must exist");
+  const helperSource = complianceModule.slice(helperStart, helperEnd);
+  const helpers = vm.runInNewContext("(function(){ " + helperSource + "; return { shiftComplianceIsoDate, getComplianceQuickRange }; })()");
+
+  const today = helpers.getComplianceQuickRange("today", "2026-11-29");
+  assert.equal(today.from, "2026-11-29");
+  assert.equal(today.to, "2026-11-29");
+
+  const lastSevenDays = helpers.getComplianceQuickRange("last7", "2026-11-29");
+  assert.equal(lastSevenDays.from, "2026-11-23");
+  assert.equal(lastSevenDays.to, "2026-11-29");
+
+  const currentMonth = helpers.getComplianceQuickRange("month", "2026-11-29");
+  assert.equal(currentMonth.from, "2026-11-01");
+  assert.equal(currentMonth.to, "2026-11-29");
+
+  const yearBoundary = helpers.getComplianceQuickRange("last7", "2027-01-03");
+  assert.equal(yearBoundary.from, "2026-12-28");
+  assert.equal(yearBoundary.to, "2027-01-03");
+
+  const leapBoundary = helpers.getComplianceQuickRange("last7", "2024-03-01");
+  assert.equal(leapBoundary.from, "2024-02-24");
+  assert.equal(leapBoundary.to, "2024-03-01");
+  assert.equal(helpers.getComplianceQuickRange("unknown", "2026-11-29"), null);
+});
+
+test("teacher compliance report injects three visible quick-range buttons in the requested order and loads the selected range", () => {
+  assert.ok(complianceModule.includes("installComplianceQuickRangeControls();"), "quick buttons must install even when report styles already exist");
+  const start = complianceModule.indexOf("function installComplianceQuickRangeControls()");
+  const end = complianceModule.indexOf("\\nfunction installComplianceModernUI()", start);
+  assert.ok(start >= 0 && end > start, "quick date controls installer must exist");
+  const source = complianceModule.slice(start, end);
+  const todayIndex = source.indexOf('{ key: "today", label: "اليوم" }');
+  const sevenDaysIndex = source.indexOf('{ key: "last7", label: "آخر 7 أيام" }');
+  const monthIndex = source.indexOf('{ key: "month", label: "الشهر الحالي" }');
+  assert.ok(todayIndex >= 0 && todayIndex < sevenDaysIndex && sevenDaysIndex < monthIndex, "Today must be the first quick choice");
+  assert.ok(source.includes('button.classList.toggle("is-active", active)'));
+  assert.ok(source.includes('button.setAttribute("aria-pressed", active ? "true" : "false")'));
+  assert.ok(source.includes("from.value = range.from"));
+  assert.ok(source.includes("to.value = range.to"));
+  assert.ok(source.includes("loadReport(range.from, range.to, { hostPrefix: state.hostPrefix })"));
+  assert.ok(source.includes("tac-quick-range-btn.is-active"));
+});
