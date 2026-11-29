@@ -115,7 +115,7 @@ test('PIN gate responsive layout removes helper text, shows only filled dots, an
   assert.ok(html.includes('min-height:100dvh'));
   const head = html.slice(0, html.indexOf('</head>'));
   assert.ok(!head.includes('<script src='));
-  const libs = html.indexOf('<script src="https://cdn.tailwindcss.com">');
+  const libs = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
   const core = html.indexOf('/* ============ Supabase & Crypto config ============ */');
   assert.ok(libs > 0 && core > libs);
   assert.equal(manifest.background_color, '#04121f');
