@@ -221,17 +221,51 @@
       setStatus(error?.message || "تعذر تحميل التقرير.", "error");
     }
   }
+  const COMPLIANCE_PRINT_SCOPES = Object.freeze({
+    all: { title: "تقرير الالتزام العام برصد الغياب", fileName: "تقرير الالتزام العام برصد الغياب" },
+    full: { title: "المعلمون الملتزمون بتسجيل الغياب", fileName: "المعلمون الملتزمون بتسجيل الغياب" },
+    partial: { title: "المعلمون ذوو الرصد الجزئي للغياب", fileName: "المعلمون ذوو الرصد الجزئي للغياب" },
+    zero: { title: "المعلمون الذين لم يرصدوا الغياب", fileName: "المعلمون الذين لم يرصدوا الغياب" }
+  });
+  function getComplianceRowStatus(row) {
+    const total = Math.max(0, Number(row?.total || 0));
+    const completeCount = Array.isArray(row?.complete) ? row.complete.length : 0;
+    if (total > 0 && completeCount >= total) return "full";
+    if (completeCount <= 0) return "zero";
+    return "partial";
+  }
+  function getCompliancePrintSelection(rows, scope) {
+    const selectedScope = Object.prototype.hasOwnProperty.call(COMPLIANCE_PRINT_SCOPES, scope) ? scope : "all";
+    const config = COMPLIANCE_PRINT_SCOPES[selectedScope];
+    const sourceRows = Array.isArray(rows) ? rows : [];
+    return {
+      scope: selectedScope,
+      title: config.title,
+      fileName: config.fileName,
+      rows: selectedScope === "all" ? sourceRows.slice() : sourceRows.filter(row => getComplianceRowStatus(row) === selectedScope)
+    };
+  }
   function printReport(options) {
     state.hostPrefix = options?.hostPrefix === "arc" ? "arc" : "";
-    const report = state.reports[state.hostPrefix === "arc" ? "arc" : "dashboard"] || (state.hostPrefix === "arc" ? null : state.lastReport);
-    if (!report?.rows?.length) { setStatus("لا توجد بيانات جاهزة للطباعة.", "error"); return; }
+    const sourceReport = state.reports[state.hostPrefix === "arc" ? "arc" : "dashboard"] || (state.hostPrefix === "arc" ? null : state.lastReport);
+    if (!sourceReport?.rows?.length) { setStatus("لا توجد بيانات جاهزة للطباعة.", "error"); return; }
+    const selection = getCompliancePrintSelection(sourceReport.rows, options?.scope);
+    if (!selection.rows.length) { setStatus("لا يوجد معلمون ضمن خيار الطباعة المحدد.", "error"); return; }
+    const report = {
+      ...sourceReport,
+      rows: selection.rows,
+      totalTeachers: selection.rows.length,
+      totalLessons: selection.rows.reduce((sum,row) => sum + Number(row.total || 0), 0),
+      completeLessons: selection.rows.reduce((sum,row) => sum + (Array.isArray(row.complete) ? row.complete.length : 0), 0),
+      pendingLessons: selection.rows.reduce((sum,row) => sum + (Array.isArray(row.pending) ? row.pending.length : 0), 0)
+    };
     // Some Android in-app browsers block window.open even when called from a
     // user click. Fall back to a same-page print frame instead of silently failing.
     let w = window.open("", "_blank");
     let printFrame = null;
     if (!w) {
       printFrame = document.createElement("iframe");
-      printFrame.setAttribute("title", "تقرير الالتزام برصد الغياب للطباعة");
+      printFrame.setAttribute("title", selection.fileName);
       printFrame.setAttribute("aria-hidden", "true");
       printFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:2147483647";
       document.body.appendChild(printFrame);
@@ -266,7 +300,7 @@
         '<td class="lessons pending">' + lessons(row.pending,"pending") + '</td>' +
         '</tr>';
     }).join("");
-    const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير الالتزام برصد الغياب</title>' +
+    const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(selection.fileName) + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><style>' +
       '@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       'html,body{margin:0;padding:0}body{font-family:Tajawal,Arial,sans-serif;color:#172b3b;font-size:13px;line-height:1.55;background:#fff}' +
@@ -279,7 +313,7 @@
       '@media screen{body{padding:12px;background:#eef2f6}.page{max-width:1200px;margin:0 auto;background:#fff;padding:16px;box-shadow:0 5px 22px #17324d18;border-radius:10px}}' +
       '@media print{body{padding:0;background:#fff}.page{padding:0;max-width:none;box-shadow:none}.toolbar{display:none!important}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.official,.kpi,.classification,.signatures{break-inside:avoid;page-break-inside:avoid}th,td{font-size:13px} .lesson-list li{white-space:nowrap}}' +
       '</style></head><body><main class="page">' +
-      '<header class="official"><div class="official-lines">سلطنة عمان — وزارة التعليم<br>المديرية العامة للتعليم بمحافظة شمال الباطنة<br>إدارة التعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9 - 12)</div><h1>تقرير الالتزام برصد الغياب</h1><div class="period">الفترة الزمنية: ' + esc(period) + '</div></header>' +
+      '<header class="official"><div class="official-lines">سلطنة عمان — وزارة التعليم<br>المديرية العامة للتعليم بمحافظة شمال الباطنة<br>إدارة التعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9 - 12)</div><h1>' + esc(selection.title) + '</h1><div class="period">الفترة الزمنية: ' + esc(period) + '</div></header>' +
       '<section class="summary">' +
       '<div class="kpi"><span class="kpi-label">إجمالي المعلمين</span><strong class="kpi-value">' + Number(report.totalTeachers || report.rows.length) + '</strong></div>' +
       '<div class="kpi"><span class="kpi-label">إجمالي الحصص</span><strong class="kpi-value">' + report.totalLessons + '</strong></div>' +
