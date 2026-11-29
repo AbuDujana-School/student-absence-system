@@ -73,7 +73,7 @@ test("administrative-records access unlocks the center only while its modal is o
   assert.match(adminTabPolicy, /DASHBOARD_CHILD_PERMISSION_KEYS\.includes\(key\) && !hasDashboardPermission\(user\)/);
   assert.ok(centerScript.includes("function tab(k){return canAccessAdminTab(k,activeUser)||(isAdminRecordsCenterScopedAccess(activeUser)&&['studstats','behaviorstats','teachers'].includes(k));}"));
   assert.match(html, /const REPORT_PERMISSION_KEYS = \['reportMorningAssemblyLateness','reportStudentAffairs'/);
-  assert.ok(centerScript.includes("function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(k)?true:"));
+  assert.ok(centerScript.includes("function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution','reportDutyTeacherLateness'].includes(k)?true:"));
   const panelStart = html.indexOf("function hasAdminPanelAccess(user = activeUser)");
   const panelEnd = html.indexOf("function getSingleAdminPanelPermission", panelStart);
   const panelAccess = html.slice(panelStart, panelEnd);
@@ -87,7 +87,7 @@ test("administrative-records access unlocks the center only while its modal is o
 test("Student Affairs and morning-assembly reports retain their independent access checks", () => {
   assert.ok(centerScript.includes("allowed:rep('reportStudentAffairs')"));
   assert.ok(centerScript.includes("allowed:rep('reportMorningAssemblyLateness')"));
-  assert.ok(centerScript.includes("function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(k)?true:(k==='reportMorningAssemblyLateness'?canViewMorningAssemblyLatenessReport(activeUser):canAccessReport(k,activeUser));}"));
+  assert.ok(centerScript.includes("function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution','reportDutyTeacherLateness'].includes(k)?true:(k==='reportMorningAssemblyLateness'?canViewMorningAssemblyLatenessReport(activeUser):canAccessReport(k,activeUser));}"));
   assert.ok(centerScript.includes("allowed:rep('reportMorningAssemblyLateness')"));
 });
 
