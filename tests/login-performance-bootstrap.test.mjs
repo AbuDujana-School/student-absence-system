@@ -24,8 +24,10 @@ test("the PIN keypad has an early, dependency-free interaction bridge before blo
 
 test("the production PIN state hydrates the early digits without changing the authentication handler", () => {
   assert.ok(html.includes('let schoolLoginPinCode=String(window.__schoolLoginEarlyPin||"");'));
-  assert.ok(html.includes("window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit};"));
+  assert.ok(html.includes("window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};"));
   assert.ok(html.includes("if(window.__schoolLoginEarlySubmitRequested){window.__schoolLoginEarlySubmitRequested=false;window.setTimeout(()=>form.requestSubmit(),0);}"));
+  assert.ok(html.includes("form.onsubmit = function (event)"));
+  assert.ok(html.includes("return api.submit(event);"));
   exactlyOne("async function handleUserLogin(e)", "the existing PIN authentication handler");
   assert.ok(html.includes("const SCHOOL_LOGIN_PIN_MIN_LENGTH=4;"));
   assert.ok(html.includes("const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;"));
