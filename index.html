@@ -48,7 +48,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-performance-startup-1">
+<meta name="app-build" content="2026-11-29-performance-startup-2">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -7745,21 +7745,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   try { const savedOffset = localStorage.getItem('abuDujana_timeOffset'); if (savedOffset !== null) serverTimeOffset = Number(savedOffset) || 0; } catch(e) {}
-  // Let the PIN gate paint and become interactive before opening IndexedDB.
-  // The same promise is shared with offline login and the authenticated cloud bootstrap.
-  const startOfflineSnapshotRestore = () => {
-    void ensureOfflineSnapshotRestored().then(available => {
-      offlineSnapshotRestoredAtBoot = available;
-    }).catch(error => {
-      offlineSnapshotRestoredAtBoot = false;
-      console.warn('Background offline snapshot restore failed; safe fallback will be retried when needed.', error);
-    });
-  };
-  if (typeof window.requestAnimationFrame === 'function') {
-    window.requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0));
-  } else {
-    window.setTimeout(startOfflineSnapshotRestore, 0);
-  }
+  // Do not restore the complete school snapshot while the user is entering
+  // the PIN. Offline login starts the shared restore on demand before checking
+  // local credentials; authenticated cloud bootstrap restores it before the
+  // manifest or any school-table request. This keeps IndexedDB/JSON work off
+  // the cold-start interaction path without changing offline data protection.
   syncServerTime();
   // Authentication/session restoration now precedes every protected cloud-table read.
   // Every fresh app launch begins at the PIN gate. The previous browser session is not silently reused.
@@ -13750,7 +13740,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-performance-startup-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261129-performance-startup-2", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
