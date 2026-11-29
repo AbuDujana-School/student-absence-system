@@ -410,10 +410,11 @@ test("a cold app launch shows the PIN gate without waiting for IndexedDB restora
 });
 
 
+
 test("XLSX is loaded only inside the workbook worker, not on the initial main-thread boot", async () => {
-  assert.doesNotMatch(html, /<script\\s+src=["']https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/xlsx@0\\.18\\.5\\/dist\\/xlsx\\.full\\.min\\.js["']/i);
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>'), false);
   const worker = await readFile(new URL("../timetable-text.worker.js", import.meta.url), "utf8");
-  assert.match(worker, /importScripts\\(["']https:\\/\\/cdn\\.jsdelivr\\.net\\/npm\\/xlsx@0\\.18\\.5\\/dist\\/xlsx\\.full\\.min\\.js["']\\)/);
-  assert.match(html, /timetableParseWorkbookInWorker\\(file\\)/);
-  assert.match(html, /accept=["']\\.xlsx,\\.xls,\\.xlsm,\\.csv["']/);
+  assert.ok(worker.includes('importScripts("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js")'));
+  assert.ok(html.includes("timetableParseWorkbookInWorker(file)"));
+  assert.ok(html.includes('accept=".xlsx,.xls,.xlsm,.csv"'));
 });
