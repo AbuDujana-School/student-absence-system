@@ -129,5 +129,5 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   const reportGateStart = timetableEdge.indexOf("const hasSubstitutionReportPermission =");
   const reportGateEnd = timetableEdge.indexOf("if (!canUseTimetableAction", reportGateStart);
   assert.ok(reportGateStart >= 0 && reportGateEnd > reportGateStart, "Could not locate substitution report permission gate");
-  assert.doesNotMatch(timetableEdge.slice(reportGateStart, reportGateEnd), /hasExplicitSchoolwideArchivePermission/);
+  assert.doesNotMatch(timetableEdge.slice(reportGateStart, reportGateEnd), /hasExplicitSchoolwideArchivePermission|hasReservePermission|hasTimetableGrant/);
 });
