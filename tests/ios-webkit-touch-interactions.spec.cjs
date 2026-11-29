@@ -45,6 +45,7 @@ const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
 ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
+${styleBlock("ios-login-rendering-optimization")}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -155,6 +156,38 @@ test("iOS WebKit can tap an admin action after scrolling the real modal shell", 
     await card.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await page.locator("#iosModalAction").tap();
     await expect.poll(() => page.evaluate(() => window.__adminActionCount)).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+
+test("iPhone login uses a lighter WebKit rendering path without changing Android styles", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+    const result = await page.evaluate(() => {
+      const topbar = document.querySelector("#loginView .sl-topbar");
+      const card = document.querySelector("#loginView .sl-card");
+      const glow = document.querySelector("#loginView .sl-glow");
+      const ring = document.querySelector("#loginView .sl-hero-ring");
+      return {
+        webkitRuleSupported: CSS.supports("(-webkit-touch-callout: none)"),
+        topbarBlur: getComputedStyle(topbar).backdropFilter,
+        cardBlur: getComputedStyle(card).backdropFilter,
+        glowFilter: getComputedStyle(glow).filter,
+        glowAnimation: getComputedStyle(glow).animationName,
+        ringAnimation: getComputedStyle(ring).animationName,
+        viewportMeta: document.querySelector('meta[name="viewport"]').content
+      };
+    });
+    expect(result.webkitRuleSupported).toBe(true);
+    expect(result.topbarBlur).toBe("none");
+    expect(result.cardBlur).toBe("none");
+    expect(result.glowFilter).toBe("none");
+    expect(result.glowAnimation).toBe("none");
+    expect(result.ringAnimation).toBe("none");
+    expect(result.viewportMeta).toContain("viewport-fit=cover");
   } finally {
     await context.close();
   }
