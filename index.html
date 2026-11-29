@@ -3895,7 +3895,8 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
              <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportSubstitutionDistribution" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📚 تقرير توزيع الاحتياط (جميع المواد)</span></label>
           </div>
         </div>
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_duty" class="accent-orange-600 w-4 h-4"><span class="text-xs font-bold">🕒 المناوبة الدائمة</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_duty" class="accent-orange-600 w-4 h-4"><span class="text-xs font-bold">🕒 المناوبة اليومية الدائمة (أداء المناوبة)</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-amber-50 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-800"><input type="checkbox" id="perm_p_dutyManagement" class="accent-amber-600 w-4 h-4"><span class="text-xs font-bold">🛠️ إدارة المناوبة في لوحة التحكم</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_sync" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🔄 المزامنة</span></label>
 
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-red-50 dark:bg-red-950/40 rounded-2xl border-2 border-red-300 dark:border-red-800 col-span-2"><input type="checkbox" id="perm_p_admin" class="accent-red-600 w-4 h-4"><span class="text-xs font-bold text-red-700 dark:text-red-300">👑 الإدارة الكاملة (كل التبويبات)</span></label>
@@ -6747,6 +6748,8 @@ function canAccessAdminTab(key, user = activeUser) {
   if (key === 'studstats') return permissions.studstats === true && permissions.attendance !== false;
   if (key === 'behaviorstats') return permissions.behaviorstats === true && permissions.behavior !== false;
   if (key === 'reports') return canAccessAnyReport(user);
+  // The duty tab is management-only; the legacy duty flag means a teacher is assigned daily duty.
+  if (key === 'duty') return permissions.dutyManagement === true;
   return permissions[key] === true;
 }
 function grantTemporaryAdminAuth() { try { sessionStorage.setItem('abuDujana_adminAuthUntil', String(Date.now() + ADMIN_AUTH_TTL_MS)); } catch(e) {} window.refreshCombinedReportTabs?.(); }
@@ -8866,14 +8869,9 @@ function startDistronDashboardStages() {
     if (status && allowed) status.textContent = 'صلاحية استثنائية مفعلة';
   }, 'morning-assembly');
   schedule(10000, () => {
-    const card = document.getElementById('dutyDashboardCard');
-    const allowed = isGeneralAdminUser(activeUser) ||
-      activeUser?.permissions?.duty === true || isAdminAuthorized();
-    if (card) card.classList.toggle('hidden', !allowed);
-    if (allowed) {
-      const label = document.getElementById('dutyDashboardTime');
-      if (label) label.textContent = 'صلاحية المناوبة مفعلة — اضغط للفتح';
-    }
+    // Recalculate the daily-duty card from its own assignment/time rules.
+    // A management grant is separate and must not be inferred from permissions.duty.
+    refreshDutyDashboardCard();
     void timetableRefreshAccess({ deferAdminPortalStatus: true }).catch(error => {
       console.warn('Distron timetable access refresh deferred:', error);
     });
@@ -9097,7 +9095,8 @@ function getSingleAdminPanelPermission(user = activeUser) {
 function hasAnyPermission(user) { return user?.permissions ? (ADMIN_TAB_PERMISSIONS.some(k => canAccessAdminTab(k, user)) || user.permissions.studentAffairs === true) : false; }
 function getAssignedAdminPermissionKeys(user = activeUser) {
   const permissions = user?.permissions || {};
-  return [...ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user)), 'studentAffairs'].filter(key => permissions[key] === true);
+  return [...ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user)), 'studentAffairs']
+    .filter(key => key === 'duty' ? permissions.dutyManagement === true : permissions[key] === true);
 }
 function getSingleAdminPermission(user = activeUser) {
   const keys = getAssignedAdminPermissionKeys(user);
@@ -12485,10 +12484,14 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
   if (p.additionalAdmin === true) {
     const overrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
       ? p.additionalAdminOverrides : {};
+    // The saved teacher duty value is now strictly the daily assignment.
+    // Do not reinterpret the legacy Additional Admin duty override as a daily assignment.
+    if (key === 'duty') return typeof p.duty === 'boolean' ? p.duty : fallback;
     if (typeof overrides[key] === 'boolean') return overrides[key];
+    if (key === 'dutyManagement' && typeof overrides.duty === 'boolean') return overrides.duty;
     const defaults = {
       dashboard: true, studstats: true, behaviorstats: true, users: true, students: true,
-      teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true,
+      teachers: true, duty: false, dutyManagement: true, alerts: true, reports: true, sync: true,
       admin: false, studentAffairs: true, reserve: false, morningAssemblyLateness: true,
       reportMorningAssemblyLateness: false, reportStudentAffairs: false,
       reportComprehensiveAbsence: false, reportClassLatenessFollowup: false,
@@ -12532,6 +12535,7 @@ function openPermissionsModal(idx) {
     if (control) control.disabled = !canManageReportPermissions();
   });
   document.getElementById('perm_p_duty').checked = readEditableTeacherPermission(p, 'duty', false);
+  document.getElementById('perm_p_dutyManagement').checked = readEditableTeacherPermission(p, 'dutyManagement', false);
   document.getElementById('perm_p_security').checked = readEditableTeacherPermission(p, 'security', false);
   document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
@@ -12569,6 +12573,7 @@ async function saveTeacherPermissions() {
     nextPermissions.reports = REPORT_PERMISSION_KEYS.some(key => nextPermissions[key] === true);
   }
   nextPermissions.duty = document.getElementById('perm_p_duty').checked;
+  nextPermissions.dutyManagement = document.getElementById('perm_p_dutyManagement').checked;
   nextPermissions.sync = document.getElementById('perm_p_sync').checked;
   nextPermissions.security = document.getElementById('perm_p_security').checked;
   nextPermissions.admin = document.getElementById('perm_p_admin').checked;
@@ -12583,6 +12588,7 @@ async function saveTeacherPermissions() {
       students: nextPermissions.students,
       alerts: nextPermissions.alerts,
       duty: nextPermissions.duty,
+      dutyManagement: nextPermissions.dutyManagement,
       sync: nextPermissions.sync,
       security: nextPermissions.security,
       admin: nextPermissions.admin,
@@ -12933,64 +12939,81 @@ function printDailyReportPDF() {
   w.document.close();
 }
 /* ============ Duty Module ============ */
+// Management access is deliberately separate from the daily/weekly duty assignment flags.
+function canManageDuty(user = activeUser) {
+  if (!user) return false;
+  if (isGeneralAdminUser(user) || user.permissions?.admin === true) return true;
+  if (isAdditionalAdminUser(user)) {
+    const overrides = user.permissions?.additionalAdminOverrides;
+    if (overrides && typeof overrides === 'object' && typeof overrides.dutyManagement === 'boolean') {
+      return overrides.dutyManagement;
+    }
+  }
+  if (user.permissions?.dutyManagement === true) return true;
+  return user === activeUser && !isAdditionalAdminUser(user) && isAdminAuthorized();
+}
+function isTeacherAssignedToDutyToday(user = activeUser) {
+  if (user?.type !== 'teacher') return false;
+  const weekday = dutyDayForDate(getOmanLocalDate());
+  // The permanent daily assignment is independent from the weekly duty-day switch.
+  if (user.permissions?.duty === true) return SCHOOL_DAYS.includes(weekday);
+  if (user.permissions?.dutyToday === false) return false;
+  return isTeacherOnDutyToday(user.name);
+}
+function isWithinDutySchoolDay() {
+  if (!SCHOOL_DAYS.includes(dutyDayForDate(getOmanLocalDate()))) return false;
+  const now = omanNowParts().minutes;
+  let lastEnd = 0;
+  dutyData().periods.forEach(period => {
+    const end = toMinutes(period.end);
+    if (end !== null && end > lastEnd) lastEnd = end;
+  });
+  // Keep the existing end-of-day grace; without configured period times, preserve the module's fallback.
+  return lastEnd === 0 || now <= lastEnd + 30;
+}
+function canTeacherUseDutyModule(user = activeUser) {
+  return isTeacherAssignedToDutyToday(user) && isWithinDutySchoolDay();
+}
+function isDutyPeriodOpen(periodNumber, nowMinutes = omanNowParts().minutes) {
+  const d = dutyData();
+  const period = d.periods[Number(periodNumber) - 1];
+  const start = toMinutes(period?.start), end = toMinutes(period?.end);
+  return start !== null && end !== null && end > start &&
+    nowMinutes >= start + d.graceMinutes && nowMinutes <= end;
+}
+// Administrative duty management does not grant the teacher's daily reporting card
+// or bypass the period window. Only the general/delegated full administrator can bypass it.
+function canBypassDutyPeriodWindow(user = activeUser) {
+  return isGeneralAdminUser(user) || user?.permissions?.admin === true;
+}
 function refreshDutyDashboardCard() {
   refreshMorningAssemblyLatenessCard();
   const card = document.getElementById('dutyDashboardCard'); if (!card) return;
-  
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized();
-  const hasDutyPerm = activeUser?.permissions?.duty === true || isGeneralAdminUser(activeUser);
-  
-  const checkWorkingHours = () => {
-      const d = dutyData();
-      const now = omanNowParts().minutes;
-      let lastEnd = 0;
-      d.periods.forEach(p => {
-          const e = toMinutes(p.end);
-          if (e !== null && e > lastEnd) lastEnd = e;
-      });
-      if (lastEnd === 0) return true; 
-      return now <= lastEnd + 30; 
-  };
-
-  const isTE = activeUser?.type === 'teacher' && activeUser?.permissions?.dutyToday !== false && isTeacherOnDutyToday(activeUser.name) && checkWorkingHours();
-  const show = (isA || hasDutyPerm || isTE) && !distronDashboardStagePending(10000);
-  
+  const assignedTeacher = canTeacherUseDutyModule(activeUser);
+  const show = assignedTeacher && !distronDashboardStagePending(10000);
   card.classList.toggle('hidden', !show);
-  
   if (!show) return;
-  
-  const l = document.getElementById('dutyDashboardTime'); if (!l) return;
-  
-  if (isA || hasDutyPerm) { 
-      l.textContent = 'صلاحية المناوبة مفعلة — اضغط للفتح'; 
-      return; 
+  const label = document.getElementById('dutyDashboardTime'); if (!label) return;
+  if (activeUser?.permissions?.duty === true) {
+    label.textContent = 'المناوبة اليومية الدائمة';
+  } else {
+    const cat = getTeacherCategory(activeUser?.name) || '—';
+    const day = getTeacherDutyDay(activeUser?.name) || '—';
+    label.textContent = `مناوب اليوم: ${day} · الفئة: ${cat}`;
   }
-  
-  const cat = getTeacherCategory(activeUser?.name) || '—';
-  const day = getTeacherDutyDay(activeUser?.name) || '—';
-  l.textContent = `مناوب اليوم: ${day} · الفئة: ${cat}`;
 }
-
 function openDutyView() {
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized();
-  const hasDutyPerm = activeUser?.permissions?.duty === true || isGeneralAdminUser(activeUser);
-  
-  const d = dutyData();
-  const now = omanNowParts().minutes;
-  let lastEnd = 0;
-  d.periods.forEach(p => { const e = toMinutes(p.end); if (e !== null && e > lastEnd) lastEnd = e; });
-  const isWithinTime = lastEnd === 0 || now <= lastEnd + 30;
-  
-  const isTE = activeUser?.type === 'teacher' && activeUser?.permissions?.dutyToday !== false && isTeacherOnDutyToday(activeUser.name) && isWithinTime;
-
-  if (!isA && !hasDutyPerm && !isTE) { showToast('غير متاح حالياً أو انتهى وقت العمل.', 'error'); return; }
-  
+  const adminBypass = canBypassDutyPeriodWindow(activeUser);
+  const assignedTeacher = canTeacherUseDutyModule(activeUser);
+  if (!adminBypass && !assignedTeacher) {
+    showToast('المناوبة غير متاحة خارج أيام أو أوقات التكليف.', 'error');
+    return;
+  }
   ['classesView','attendanceView','behaviorClassesView','behaviorSessionView','dashboardSelectionView','dutyClassesView'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   document.getElementById('dutyView').classList.remove('hidden');
   document.getElementById('dutyTodayLabel').textContent = getOmanLocalDate();
   renderDutyPeriods(); renderDutyTodayRecords();
 }
-
 function closeDutyView() {
   selectedDutyPeriod = null; lastDutyMessage = '';
   document.getElementById('dutyView').classList.add('hidden');
@@ -13010,7 +13033,8 @@ function renderDutyPeriods() {
   const w = document.getElementById('dutyPeriodsGrid'); if (!w) return;
   w.innerHTML = '';
   const d = dutyData(), now = omanNowParts();
-  const isAT = isGeneralAdminUser(activeUser) || isAdminAuthorized() || activeUser?.permissions?.duty === true || isGeneralAdminUser(activeUser);
+  const isAT = canBypassDutyPeriodWindow(activeUser);
+  const isTeacherDutyToday = isTeacherAssignedToDutyToday(activeUser);
   const cat = getTeacherCategory(activeUser?.name);
   const tDay = getTeacherDutyDay(activeUser?.name);
   const td = dutyDayForDate(getOmanLocalDate());
@@ -13021,8 +13045,9 @@ function renderDutyPeriods() {
     let allow = false, reason = '';
     
     if (isAT) { allow = true; reason = '(صلاحية إدارية)'; }
+    else if (!isTeacherDutyToday) reason = 'ليس يوم تكليفك';
     else if (!valid) reason = 'غير مضبوطة';
-    else if (td !== tDay) reason = 'ليس يوم مناوبتك';
+    else if (td !== tDay && activeUser?.permissions?.duty !== true) reason = 'ليس يوم مناوبتك';
     else if (now.minutes < s + d.graceMinutes) reason = `بعد ${Math.ceil((s + d.graceMinutes - now.minutes))} د`;
     else if (now.minutes > e) reason = 'انتهت';
     else { allow = true; reason = `${p.start}–${p.end}`; }
@@ -13049,9 +13074,11 @@ function selectDutyPeriod(period) {
   const d = dutyData();
   const p = d.periods[period - 1];
   const now = omanNowParts(), s = toMinutes(p.start), e = toMinutes(p.end);
-  const isAT = isGeneralAdminUser(activeUser) || isAdminAuthorized() || activeUser?.permissions?.duty === true || isGeneralAdminUser(activeUser);
-  
-  if (!isAT && (s === null || e === null || now.minutes < s + d.graceMinutes || now.minutes > e)) { showToast('خارج وقت الحصة.', 'error'); return; }
+  const isAT = canBypassDutyPeriodWindow(activeUser);
+  if (!isAT && (!isTeacherAssignedToDutyToday(activeUser) || s === null || e === null ||
+      now.minutes < s + d.graceMinutes || now.minutes > e)) {
+    showToast('خارج وقت الحصة أو لست مكلفاً بالمناوبة اليوم.', 'error'); return;
+  }
   selectedDutyPeriod = period;
 
   const badge = document.getElementById('dutyClassesPeriodBadge');
@@ -13192,14 +13219,10 @@ async function submitDutyReport() {
   const date = getOmanLocalDate(), day = dutyDayForDate(date), d = dutyData();
   const createdAt = getTrustedDate().toISOString();
 
-  const isAT = isGeneralAdminUser(activeUser) || isAdminAuthorized() || activeUser?.permissions?.duty === true || isGeneralAdminUser(activeUser);
+  const isAT = canBypassDutyPeriodWindow(activeUser);
   if (!isAT) {
-    const pC = d.periods[selectedDutyPeriod - 1];
     const nowMin = omanNowParts().minutes;
-    const ps = toMinutes(pC?.start), pe = toMinutes(pC?.end);
-    const tDay = getTeacherDutyDay(activeUser.name);
-    if (activeUser?.permissions?.dutyToday === false || dutyDayForDate(date) !== tDay ||
-        ps === null || pe === null || nowMin < ps + d.graceMinutes || nowMin > pe) {
+    if (!isTeacherAssignedToDutyToday(activeUser) || !isDutyPeriodOpen(selectedDutyPeriod, nowMin)) {
       showToast('انتهت نافذة المناوبة أو لم يعد هذا المعلم مكلفاً بها اليوم.', 'error'); return;
     }
   }
@@ -13265,12 +13288,13 @@ async function copyLastDutyMessage() {
 function renderDutyTodayRecords() {
   const el = document.getElementById('dutyTodayRecords'); if (!el) return;
   const today = getOmanLocalDate();
-  const isA = canBypassDashboard(activeUser);
+  const isA = canManageDuty(activeUser);
   const rows = dutyData().records.filter(r => r.date === today && (isA || r.reportedBy === activeUser?.name));
   if (!rows.length) { el.innerHTML = '<p class="text-slate-400 text-xs">لا بلاغات.</p>'; return; }
   el.innerHTML = rows.map(r => `<div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800"><strong>صف ${ltrHtml(r.className)}</strong> · ح${r.period}${r.teacherName ? ' · ' + escapeHtml(r.teacherName) : ''} · <span class="text-amber-700 dark:text-amber-400">${escapeHtml(dutyStatusLabel(r.status))}</span></div>`).join('');
 }
 function initDutyAdminPanel() {
+  if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية إدارة المناوبة.', 'error'); return; }
   const d = dutyData();
   const s = document.getElementById('dutyPeriodSettings'); if (!s) return;
   s.innerHTML = d.periods.map((p, i) => `<div class="grid grid-cols-3 gap-2 items-center border border-slate-200 rounded-xl p-2"><strong class="text-xs">الحصة ${i + 1}</strong><input id="dutyP${i + 1}Start" type="time" value="${escapeHtml(p.start)}" class="min-w-0 border border-slate-200 rounded-lg p-2 text-xs bg-white dark:bg-slate-800"><input id="dutyP${i + 1}End" type="time" value="${escapeHtml(p.end)}" class="min-w-0 border border-slate-200 rounded-lg p-2 text-xs bg-white dark:bg-slate-800"></div>`).join('');
@@ -13278,6 +13302,7 @@ function initDutyAdminPanel() {
   renderDutyAdminReview();
 }
 async function saveDutySettings() {
+  if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية إدارة إعدادات المناوبة.', 'error'); return; }
   const d = dutyData(); const periods = [];
   for (let i = 1; i <= 8; i++) {
     const s = document.getElementById(`dutyP${i}Start`).value;
@@ -13294,6 +13319,15 @@ async function saveDutySettings() {
   showToast(ok ? 'تم.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
 }
 function renderDutyAdminReview() {
+  if (!canManageDuty(activeUser)) {
+    const review = document.getElementById('dutyReviewList');
+    const stats = document.getElementById('dutyAdminStats');
+    const teachers = document.getElementById('dutyTeacherStats');
+    if (review) review.textContent = 'لا تملك صلاحية إدارة المناوبة.';
+    if (stats) stats.replaceChildren();
+    if (teachers) teachers.replaceChildren();
+    return;
+  }
   const d = dutyData();
   const el = document.getElementById('dutyReviewList'), st = document.getElementById('dutyAdminStats'), ts = document.getElementById('dutyTeacherStats');
   if (!el || !st) return;
@@ -13312,7 +13346,7 @@ function renderDutyAdminReview() {
   }).join('') : '<p class="text-slate-400 text-xs">لا بلاغات.</p>';
 }
 async function updateDutyRecordStatus(sel) {
-  const isA = isGeneralAdminUser(activeUser) || isAdminAuthorized() || isGeneralAdminUser(activeUser) || activeUser?.permissions?.duty;
+  const isA = canManageDuty(activeUser);
   if (!isA) { showToast('لا تملك صلاحية مراجعة البلاغات.', 'error'); renderDutyAdminReview(); return; }
   const id = sel.dataset.id;
   const r = dutyData().records.find(x => String(x.id) === id); if (!r) return;
@@ -13324,6 +13358,7 @@ async function updateDutyRecordStatus(sel) {
   showToast(ok ? 'تم.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
 }
 function exportDutyReportsCSV() {
+  if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية تصدير سجلات المناوبة.', 'error'); return; }
   const recs = dutyData().records || [];
   if (recs.length === 0) { showToast('لا بلاغات.', 'info'); return; }
   let csv = '\uFEFFالتاريخ,اليوم,الحصة,الصف,المعلم,المبلّغ,الحالة,المراجع,وقت المراجعة\n';

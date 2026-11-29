@@ -32,9 +32,11 @@ export function isDutyReportEligibleOnDay(
   weekday: string,
 ): boolean {
   const permissions: DutyPermissions = isRecord(permissionsValue) ? permissionsValue : {};
-  if (permissions.duty === true || permissions.admin === true) return true;
-  if (principalType !== "teacher" || permissions.dutyToday === false) return false;
-  return validDutyDay(weekday) && assignedDutyDay(permissions, subjectDaysValue) === weekday;
+  if (permissions.admin === true) return true;
+  if (principalType !== "teacher" || !validDutyDay(weekday)) return false;
+  if (permissions.duty === true) return true;
+  if (permissions.dutyToday === false) return false;
+  return assignedDutyDay(permissions, subjectDaysValue) === weekday;
 }
 
 function omanDateParts(now: Date): { date: string; weekday: string; minutes: number } {
@@ -94,8 +96,8 @@ export function canReadDutyReportPeriod(input: {
   now?: Date;
 }): boolean {
   const permissions: DutyPermissions = isRecord(input.permissions) ? input.permissions : {};
-  if (permissions.duty === true || permissions.admin === true) return true;
-  if (input.principalType !== "teacher" || permissions.dutyToday === false) return false;
+  if (permissions.admin === true) return true;
+  if (input.principalType !== "teacher" || (permissions.duty !== true && permissions.dutyToday === false)) return false;
 
   const now = input.now instanceof Date ? input.now : new Date();
   if (!Number.isFinite(now.getTime())) return false;
@@ -104,7 +106,7 @@ export function canReadDutyReportPeriod(input: {
   const weekday = String(input.weekday || "").trim();
   const period = Number(input.period);
   if (date !== current.date || weekday !== current.weekday || !validDutyDay(weekday)) return false;
-  if (assignedDutyDay(permissions, input.subjectDays) !== weekday) return false;
+  if (permissions.duty !== true && assignedDutyDay(permissions, input.subjectDays) !== weekday) return false;
   if (!Number.isInteger(period) || period < 1 || period > 8) return false;
 
   const periods = Array.isArray(input.periods) ? input.periods : [];

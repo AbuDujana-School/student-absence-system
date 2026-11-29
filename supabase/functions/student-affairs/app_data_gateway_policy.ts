@@ -124,8 +124,12 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "duty_reports") {
-    return operation === "read" && permissions.duty === true &&
-      isRecord(row) && classes.has(className);
+    if (operation !== "read" || !isRecord(row)) return false;
+    if (permissions.dutyManagement === true) return true;
+    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+    return principal.type === "teacher" &&
+      (permissions.duty === true || permissions.dutyToday !== false) &&
+      String(row.reported_by || "") === principal.name;
   }
 
   return false;

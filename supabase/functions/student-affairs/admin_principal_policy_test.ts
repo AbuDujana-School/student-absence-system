@@ -62,3 +62,40 @@ Deno.test("additional admins receive the administrative-records portal only when
   } });
   if (overridden.adminRecords !== false) throw new Error("The explicit additional-admin override must take precedence");
 });
+
+Deno.test("additional-admin daily duty is separate from the legacy duty-management override", async () => {
+  const { buildAdditionalAdminPermissions } = await import("./admin_principal_policy.ts");
+  const daily = buildAdditionalAdminPermissions({
+    role: "teacher",
+    permissions: {
+      additionalAdmin: true,
+      duty: true,
+      additionalAdminOverrides: { duty: false },
+    },
+  });
+  if (daily.duty !== true) throw new Error("The stored permanent daily-duty assignment was not preserved");
+  if (daily.dutyManagement !== false) throw new Error("The legacy disabled management override was not carried forward");
+
+  const manager = buildAdditionalAdminPermissions({
+    role: "teacher",
+    permissions: {
+      additionalAdmin: true,
+      duty: false,
+      additionalAdminOverrides: { duty: true },
+    },
+  });
+  if (manager.duty !== false) throw new Error("The old management override was incorrectly converted into a daily assignment");
+  if (manager.dutyManagement !== true) throw new Error("The legacy management grant was not mapped to dutyManagement");
+
+  const explicitlyDenied = buildAdditionalAdminPermissions({
+    role: "teacher",
+    permissions: {
+      additionalAdmin: true,
+      duty: true,
+      additionalAdminOverrides: { duty: true, dutyManagement: false },
+    },
+  });
+  if (explicitlyDenied.duty !== true || explicitlyDenied.dutyManagement !== false) {
+    throw new Error("The new explicit management override did not take priority over the legacy setting");
+  }
+});

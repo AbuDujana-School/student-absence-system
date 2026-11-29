@@ -10,7 +10,7 @@ export function isAdditionalAdminTeacher(value: unknown): boolean {
 
 const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS: Record<string, boolean> = {
   dashboard: true, studstats: true, behaviorstats: true, users: true, students: true, teachers: true,
-  duty: true, alerts: true, reports: true, sync: true, security: true, admin: false,
+  duty: false, dutyManagement: true, alerts: true, reports: true, sync: true, security: true, admin: false,
   studentAffairs: true, morningAssemblyLateness: true,
   reserve: false, schoolwideReserveArchive: false, reportSubstitutionDistribution: false,
   reportClassLatenessFollowup: false, reportComprehensiveAbsence: false,
@@ -26,7 +26,11 @@ export function buildAdditionalAdminPermissions(value: unknown): Record<string, 
     ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
   const result = { ...ADDITIONAL_ADMIN_PERMISSION_DEFAULTS };
   for (const key of Object.keys(ADDITIONAL_ADMIN_PERMISSION_DEFAULTS)) {
-    if (typeof overrides[key] === "boolean") result[key] = overrides[key] as boolean;
+    // The teacher's stored duty flag is a daily assignment, not an admin override.
+    if (key === "duty" && typeof permissions.duty === "boolean") result[key] = permissions.duty;
+    else if (typeof overrides[key] === "boolean") result[key] = overrides[key] as boolean;
+    // Carry forward the old Additional Admin duty override as the new management grant.
+    else if (key === "dutyManagement" && typeof overrides.duty === "boolean") result[key] = overrides.duty;
     else if (key === "adminRecords" && typeof permissions.adminRecords === "boolean") result[key] = permissions.adminRecords;
   }
   return result;

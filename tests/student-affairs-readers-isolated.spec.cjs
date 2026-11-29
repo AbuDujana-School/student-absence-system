@@ -496,6 +496,12 @@ test("Distron dashboard pilot reveals secondary sections in staged order without
       }];
     }));
     window.__distronPilotNodes = pilotNodes;
+    // Isolate the staged-visibility contract from real-time teacher eligibility.
+    // This pilot fixture represents an admin principal, not a daily-duty teacher.
+    refreshMorningAssemblyLatenessCard = () => {};
+    refreshDutyDashboardCard = () => {
+      pilotNodes.dutyDashboardCard.classList.toggle("hidden", false);
+    };
     const nativeGetElementById = document.getElementById.bind(document);
     document.getElementById = (id) => pilotNodes[id] || nativeGetElementById(id);
     const nativeSetTimeout = window.setTimeout;
