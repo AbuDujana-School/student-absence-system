@@ -17228,9 +17228,11 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
  }
  function subxArchiveSetStatus(mode,message,isError=false){const node=document.getElementById(mode==='school'?'subxArchiveSchoolStatus':'subxArchiveDepartmentStatus');if(node){node.textContent=String(message||'');node.className='text-xs font-bold '+(isError?'text-rose-700':'text-slate-500');}}
  function subxArchiveMountLegacyTools(){
+   const section=document.getElementById('subxArchiveAdminToolsSection');
+   if(window.substitutionArchiveOnlyMode===true){if(section)section.classList.add('hidden');return;}
    const target=document.getElementById('subxArchiveAdminToolsMount');if(!target)return;
    ['ttAdminReserveTools','ttDepartmentReserveTools'].map(id=>document.getElementById(id)).filter(Boolean).forEach(node=>{if(node.parentElement!==target)target.appendChild(node);});
-   const section=document.getElementById('subxArchiveAdminToolsSection');if(section)section.classList.toggle('hidden',!target.childElementCount);
+   if(section)section.classList.toggle('hidden',!target.childElementCount);
  }
  function subxArchiveBindControls(){
    const departmentOpen=document.getElementById('subxArchiveDepartmentOpen'),schoolOpen=document.getElementById('subxArchiveSchoolOpen'),departmentPanel=document.getElementById('subxArchiveDepartmentPanel'),schoolPanel=document.getElementById('subxArchiveSchoolPanel');
