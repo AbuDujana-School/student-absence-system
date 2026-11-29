@@ -36,6 +36,16 @@ test("beneficiary deletion is server-first and never queues a local-only tombsto
   assert.match(body, /catch\(e\)[\s\S]*لم تتغير القائمة المحلية/);
 });
 
+test("custom beneficiary permissions and deletion also require server confirmation", () => {
+  const toggle = functionBody(html, "async function toggleCustomMorningAssemblyPermission(idx)", "async function deleteCustomUser(idx)");
+  assert.match(toggle, /admin_update_beneficiary/);
+  assert.ok(toggle.indexOf("await appAuthRequest") < toggle.indexOf("user.permissions = nextPermissions"));
+  const remove = functionBody(html, "async function deleteCustomUser(idx)", "/* ============ Admin PIN & reset ============ */");
+  assert.match(remove, /admin_delete_beneficiary/);
+  assert.ok(remove.indexOf("await appAuthRequest") < remove.indexOf("db.customUsers.splice"));
+  assert.doesNotMatch(remove, /queueCloudDelete/);
+});
+
 test("Edge Function requires a verified administrator session and calls the restricted RPC", () => {
   const start = edge.indexOf('body?.action === "admin_update_beneficiary"');
   const end = edge.indexOf('body?.action === "app_session"', start);
