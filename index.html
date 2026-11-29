@@ -12981,18 +12981,20 @@ function isDutyPeriodOpen(periodNumber, nowMinutes = omanNowParts().minutes) {
   return start !== null && end !== null && end > start &&
     nowMinutes >= start + d.graceMinutes && nowMinutes <= end;
 }
+// Administrative duty management does not grant the teacher's daily reporting card
+// or bypass the period window. Only the general/delegated full administrator can bypass it.
+function canBypassDutyPeriodWindow(user = activeUser) {
+  return isGeneralAdminUser(user) || user?.permissions?.admin === true;
+}
 function refreshDutyDashboardCard() {
   refreshMorningAssemblyLatenessCard();
   const card = document.getElementById('dutyDashboardCard'); if (!card) return;
-  const manager = canManageDuty(activeUser);
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
-  const show = (manager || assignedTeacher) && !distronDashboardStagePending(10000);
+  const show = assignedTeacher && !distronDashboardStagePending(10000);
   card.classList.toggle('hidden', !show);
   if (!show) return;
   const label = document.getElementById('dutyDashboardTime'); if (!label) return;
-  if (manager) {
-    label.textContent = 'إدارة المناوبة متاحة — اضغط للفتح';
-  } else if (activeUser?.permissions?.duty === true) {
+  if (activeUser?.permissions?.duty === true) {
     label.textContent = 'المناوبة اليومية الدائمة';
   } else {
     const cat = getTeacherCategory(activeUser?.name) || '—';
@@ -13001,9 +13003,9 @@ function refreshDutyDashboardCard() {
   }
 }
 function openDutyView() {
-  const manager = canManageDuty(activeUser);
+  const adminBypass = canBypassDutyPeriodWindow(activeUser);
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
-  if (!manager && !assignedTeacher) {
+  if (!adminBypass && !assignedTeacher) {
     showToast('المناوبة غير متاحة خارج أيام أو أوقات التكليف.', 'error');
     return;
   }
@@ -13031,7 +13033,7 @@ function renderDutyPeriods() {
   const w = document.getElementById('dutyPeriodsGrid'); if (!w) return;
   w.innerHTML = '';
   const d = dutyData(), now = omanNowParts();
-  const isAT = canManageDuty(activeUser);
+  const isAT = canBypassDutyPeriodWindow(activeUser);
   const isTeacherDutyToday = isTeacherAssignedToDutyToday(activeUser);
   const cat = getTeacherCategory(activeUser?.name);
   const tDay = getTeacherDutyDay(activeUser?.name);
@@ -13072,7 +13074,7 @@ function selectDutyPeriod(period) {
   const d = dutyData();
   const p = d.periods[period - 1];
   const now = omanNowParts(), s = toMinutes(p.start), e = toMinutes(p.end);
-  const isAT = canManageDuty(activeUser);
+  const isAT = canBypassDutyPeriodWindow(activeUser);
   if (!isAT && (!isTeacherAssignedToDutyToday(activeUser) || s === null || e === null ||
       now.minutes < s + d.graceMinutes || now.minutes > e)) {
     showToast('خارج وقت الحصة أو لست مكلفاً بالمناوبة اليوم.', 'error'); return;
@@ -13217,7 +13219,7 @@ async function submitDutyReport() {
   const date = getOmanLocalDate(), day = dutyDayForDate(date), d = dutyData();
   const createdAt = getTrustedDate().toISOString();
 
-  const isAT = canManageDuty(activeUser);
+  const isAT = canBypassDutyPeriodWindow(activeUser);
   if (!isAT) {
     const nowMin = omanNowParts().minutes;
     if (!isTeacherAssignedToDutyToday(activeUser) || !isDutyPeriodOpen(selectedDutyPeriod, nowMin)) {
