@@ -73,8 +73,8 @@ Deno.test("daily duty applies on every school day but does not grant weekend or 
   if (isDutyReportEligibleOnDay("custom", { duty: true }, {}, "الأربعاء")) {
     throw new Error("The permanent daily assignment flag granted a custom account module access");
   }
-  if (!isDutyReportEligibleOnDay("teacher", { dutyManagement: true }, {}, "الجمعة")) {
-    throw new Error("Explicit duty management permission should retain its management override");
+  if (isDutyReportEligibleOnDay("teacher", { dutyManagement: true }, {}, "الجمعة")) {
+    throw new Error("Duty management must not grant permission to submit daily duty reports");
   }
   if (!isDutyReportEligibleOnDay("teacher", { admin: true }, {}, "الجمعة")) {
     throw new Error("Administrator permission should retain its management override");
