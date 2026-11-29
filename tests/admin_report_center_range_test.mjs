@@ -179,7 +179,10 @@ test("comprehensive absence report counts saved sessions across the selected ran
   assert.ok(printer.includes("getAttendanceReportDates(range.from||endDate,range.to||endDate,classes)"));
   assert.match(printer, /انتظر اكتمال تحميل سجلات الغياب قبل الطباعة/);
   assert.match(printer, /لا توجد سجلات رصد محفوظة ضمن الفترة/);
-  assert.match(printer, /window\.open\(/);
+  assert.match(printer, /new DOMParser\(\)/);
+  assert.match(printer, /adminAbsenceReportPrintRoot/);
+  assert.match(printer, /window\.print\(\)/);
+  assert.doesNotMatch(printer, /window\.open\(/);
   const actionStart = html.indexOf("async function reportAction(k,from,to)");
   const actionEnd = html.indexOf("\nfunction statsView()", actionStart);
   const action = html.slice(actionStart, actionEnd);
