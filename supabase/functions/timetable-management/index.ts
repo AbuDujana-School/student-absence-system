@@ -198,8 +198,7 @@ const timetableAuthStore: TimetableAuthStore = {
     if (type !== "teacher" || (permissions.duty !== true && permissions.dutyToday === false)) return false;
     // Daily duty is eligible on every school day; weekly duty follows the configured day.
     // The context handler performs the authoritative current-period check.
-    if (!checkCurrentDay) return permissions.duty === true ||
-      !!(permissions.dutyDay || permissions.category);
+    if (!checkCurrentDay) return true;
     
     const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
       .select("value").eq("key", "duty_module").maybeSingle();
