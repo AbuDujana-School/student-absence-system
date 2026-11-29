@@ -19,8 +19,8 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v69/);
-  assert.match(sw, /abudujana-static-v76/);
+  assert.match(sw, /abudujana-app-v70/);
+  assert.match(sw, /abudujana-static-v77/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1'));
@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-ios-login-rendering-1'));
-  assert.ok(html.includes('sw.js?v=20261129-ios-login-rendering-1'));
+  assert.ok(html.includes('2026-11-29-lazy-chartjs-1'));
+  assert.ok(html.includes('sw.js?v=20261129-lazy-chartjs-1'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {
@@ -186,4 +186,25 @@ test('login sky animation is throttled and stops outside the visible PIN screen'
   assert.match(sky, /observer\.observe\(document\.body/);
   assert.match(sky, /document\.addEventListener\("visibilitychange",syncAnimationState\)/);
   assert.match(sky, /const stop=\(\)=>\{if\(frame\)cancelAnimationFrame\(frame\)/);
+});
+
+
+test("Chart.js is absent from cold-start scripts and loads only when chart views are opened", () => {
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
+  assert.match(html, /function ensureChartJsLoaded\(\)/);
+  assert.match(html, /script\.async = true/);
+  const helperStart = html.indexOf("function ensureChartJsLoaded()");
+  const helperEnd = html.indexOf("function destroyChart(", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart);
+  assert.match(html.slice(helperStart, helperEnd), /chartJsLoadPromise/);
+  const chartFactoryStart = html.indexOf("function createChart(");
+  const chartFactoryEnd = html.indexOf("function chartFont(", chartFactoryStart);
+  assert.ok(chartFactoryStart >= 0 && chartFactoryEnd > chartFactoryStart);
+  assert.match(html.slice(chartFactoryStart, chartFactoryEnd), /ensureChartJsLoaded\(\)/);
+  const supervisionStart = html.indexOf("async function saLoadSupervisionTrend(");
+  assert.ok(supervisionStart >= 0);
+  assert.match(html.slice(supervisionStart, supervisionStart + 12000), /await ensureChartJsLoaded\(\)/);
+  const analyticsStart = html.indexOf("async function updateAdvancedAnalytics()");
+  assert.ok(analyticsStart >= 0);
+  assert.match(html.slice(analyticsStart, analyticsStart + 900), /await ensureChartJsLoaded\(\)/);
 });
