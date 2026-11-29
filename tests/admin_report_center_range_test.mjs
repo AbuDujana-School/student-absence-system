@@ -169,7 +169,8 @@ test("comprehensive absence report counts saved sessions across the selected ran
   assert.match(render, /reportDateRangeDays\(from, td\)/);
   assert.match(render, /recordedPeriods/);
   assert.match(render, /daysWithRecords/);
-  assert.match(render, /db\.attendance\?\.\[/);
+  assert.match(render, /getAttendanceReportRecord\(date,cn,p\)/);
+  assert.match(render, /loadComprehensiveAbsenceReportData\(from,to,options\)/);
   const printStart = html.indexOf("function printHorizontalReport()");
   const printEnd = html.indexOf("\nfunction exportAttendanceExcel()", printStart);
   assert.ok(printStart >= 0 && printEnd > printStart);
