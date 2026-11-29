@@ -176,7 +176,7 @@ test("comprehensive absence report counts saved sessions across the selected ran
   assert.ok(printStart >= 0 && printEnd > printStart);
   const printer = html.slice(printStart, printEnd);
   assert.match(printer, /arcReportFromDate/);
-  assert.match(printer, /getAttendanceReportDates\\(range.from\\|\\|endDate,range.to\\|\\|endDate,classes\\)/);
+  assert.ok(printer.includes("getAttendanceReportDates(range.from||endDate,range.to||endDate,classes)"));
   assert.match(printer, /انتظر اكتمال تحميل سجلات الغياب قبل الطباعة/);
   assert.match(printer, /لا توجد سجلات رصد محفوظة ضمن الفترة/);
   assert.match(printer, /window\.open\(/);
