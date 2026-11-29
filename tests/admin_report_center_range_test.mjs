@@ -406,16 +406,16 @@ test("teacher compliance PDF print scopes classify teachers and provide matching
 
 test("administrative compliance print selector passes the chosen scope and names the PDF accordingly", () => {
   const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
-  const end = html.indexOf("\\nasync function studentAffairsReportsView(from,to)", start);
+  const end = html.indexOf("\nasync function studentAffairsReportsView(from,to)", start);
   assert.ok(start >= 0 && end > start);
   const source = html.slice(start, end);
   for (const [value,label] of [["all","الالتزام العام"],["full","رصد تام"],["partial","رصد جزئي"],["zero","لم يرصد"]]) {
-    assert.match(source, new RegExp('<option value="' + value + '">' + label + '</option>'));
+    assert.ok(source.includes('<option value="' + value + '">' + label + '</option>'));
   }
-  assert.match(source, /id="arcTeachersActivityPrintScope"/);
-  assert.match(source, /scope:document\\.getElementById\\(&quot;arcTeachersActivityPrintScope&quot;\\)\\.value/);
-  assert.match(complianceModule, /getCompliancePrintSelection\\(sourceReport\\.rows, options\\?\\.scope\\)/);
+  assert.ok(source.includes('id="arcTeachersActivityPrintScope"'));
+  assert.ok(source.includes('scope:document.getElementById(&quot;arcTeachersActivityPrintScope&quot;).value'));
+  assert.ok(complianceModule.includes("getCompliancePrintSelection(sourceReport.rows, options?.scope)"));
   assert.ok(complianceModule.includes("<title>' + esc(selection.fileName) + '</title>"));
   assert.ok(complianceModule.includes("<h1>' + esc(selection.title) + '</h1>"));
-  assert.match(complianceModule, /totalLessons: selection\\.rows\\.reduce/);
+  assert.ok(complianceModule.includes("totalLessons: selection.rows.reduce"));
 });
