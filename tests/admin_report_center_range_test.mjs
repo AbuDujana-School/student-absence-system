@@ -371,3 +371,51 @@ test("comprehensive absence preview, PDF and Excel share the selected class scop
   assert.ok(excel.includes("getComprehensiveAbsenceReportClasses("));
   assert.ok(html.includes("var options=buildComprehensiveAbsenceReportClassOptions()"), "administrative report center must show the same grade and class choices");
 });
+
+
+test("teacher compliance PDF print scopes classify teachers and provide matching Arabic document names", () => {
+  const helperStart = complianceModule.indexOf("const COMPLIANCE_PRINT_SCOPES");
+  const helperEnd = complianceModule.indexOf("  function printReport(options)", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "compliance print scope helpers must exist");
+  const helperSource = complianceModule.slice(helperStart, helperEnd);
+  const helpers = vm.runInNewContext("(function(){ " + helperSource + "; return { getComplianceRowStatus, getCompliancePrintSelection }; })()");
+  const sampleRows = [
+    { name: "معلم رصد تام", total: 3, complete: ["أ", "ب", "ج"], pending: [], percentage: 100 },
+    { name: "معلم رصد جزئي", total: 3, complete: ["أ"], pending: ["ب", "ج"], percentage: 33.3 },
+    { name: "معلم لم يرصد", total: 2, complete: [], pending: ["أ", "ب"], percentage: 0 },
+  ];
+  assert.deepEqual(sampleRows.map(row => helpers.getComplianceRowStatus(row)), ["full", "partial", "zero"]);
+  const all = helpers.getCompliancePrintSelection(sampleRows, "all");
+  assert.equal(all.title, "تقرير الالتزام العام برصد الغياب");
+  assert.equal(all.fileName, "تقرير الالتزام العام برصد الغياب");
+  assert.deepEqual(Array.from(all.rows, row => row.name), ["معلم رصد تام", "معلم رصد جزئي", "معلم لم يرصد"]);
+  const full = helpers.getCompliancePrintSelection(sampleRows, "full");
+  assert.equal(full.title, "المعلمون الملتزمون بتسجيل الغياب");
+  assert.equal(full.fileName, "المعلمون الملتزمون بتسجيل الغياب");
+  assert.deepEqual(Array.from(full.rows, row => row.name), ["معلم رصد تام"]);
+  const partial = helpers.getCompliancePrintSelection(sampleRows, "partial");
+  assert.equal(partial.title, "المعلمون ذوو الرصد الجزئي للغياب");
+  assert.equal(partial.fileName, "المعلمون ذوو الرصد الجزئي للغياب");
+  assert.deepEqual(Array.from(partial.rows, row => row.name), ["معلم رصد جزئي"]);
+  const zero = helpers.getCompliancePrintSelection(sampleRows, "zero");
+  assert.equal(zero.title, "المعلمون الذين لم يرصدوا الغياب");
+  assert.equal(zero.fileName, "المعلمون الذين لم يرصدوا الغياب");
+  assert.deepEqual(Array.from(zero.rows, row => row.name), ["معلم لم يرصد"]);
+  assert.equal(helpers.getCompliancePrintSelection(sampleRows, "unknown").scope, "all");
+});
+
+test("administrative compliance print selector passes the chosen scope and names the PDF accordingly", () => {
+  const start = html.indexOf("async function teacherComplianceReportsView(from,to)");
+  const end = html.indexOf("\nasync function studentAffairsReportsView(from,to)", start);
+  assert.ok(start >= 0 && end > start);
+  const source = html.slice(start, end);
+  for (const [value,label] of [["all","الالتزام العام"],["full","رصد تام"],["partial","رصد جزئي"],["zero","لم يرصد"]]) {
+    assert.ok(source.includes('<option value="' + value + '">' + label + '</option>'));
+  }
+  assert.ok(source.includes('id="arcTeachersActivityPrintScope"'));
+  assert.ok(source.includes('scope:document.getElementById(&quot;arcTeachersActivityPrintScope&quot;).value'));
+  assert.ok(complianceModule.includes("getCompliancePrintSelection(sourceReport.rows, options?.scope)"));
+  assert.ok(complianceModule.includes("<title>' + esc(selection.fileName) + '</title>"));
+  assert.ok(complianceModule.includes("<h1>' + esc(selection.title) + '</h1>"));
+  assert.ok(complianceModule.includes("totalLessons: selection.rows.reduce"));
+});
