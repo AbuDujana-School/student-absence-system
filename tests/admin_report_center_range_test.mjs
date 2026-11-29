@@ -152,7 +152,7 @@ test("absence and behavior reports render into administrative-owned hosts while 
   const action = html.slice(actionStart, actionEnd);
   assert.match(action, /arcReportClassesContainer/);
   assert.match(action, /arcBehaviorReportClassesContainer/);
-  assert.match(action, /renderReportsSection\(\);/);
+  assert.match(action, /await refreshComprehensiveAbsenceReport\(\{force:true\}\)/);
   assert.match(action, /onclick="printHorizontalReport\(\)"/);
   assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
   assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
@@ -166,11 +166,11 @@ test("comprehensive absence report counts saved sessions across the selected ran
   const renderEnd = html.indexOf("\nfunction printHorizontalReport()", renderStart);
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
   const render = html.slice(renderStart, renderEnd);
-  assert.match(render, /reportDateRangeDays\(from, td\)/);
+  assert.match(render, /getAttendanceReportDates\(from,td,classes\)/);
   assert.match(render, /recordedPeriods/);
-  assert.match(render, /daysWithRecords/);
+  assert.match(render, /dates\.length/);
   assert.match(render, /getAttendanceReportRecord\(date,cn,p\)/);
-  assert.match(render, /loadComprehensiveAbsenceReportData\(from,to,options\)/);
+  assert.match(html, /async function loadComprehensiveAbsenceReportData\(from,to,options\)/);
   const printStart = html.indexOf("function printHorizontalReport()");
   const printEnd = html.indexOf("\nfunction exportAttendanceExcel()", printStart);
   assert.ok(printStart >= 0 && printEnd > printStart);
@@ -221,7 +221,7 @@ test("legacy general reports permission preserves the comprehensive absence repo
 
 const attendanceReportModule = fs.readFileSync(new URL("../admin-comprehensive-absence-report-data.js", import.meta.url), "utf8");
 function loadAttendanceReportData(XMLHttpRequestImpl) {
-  const context = { window: {}, URL, XMLHttpRequest: XMLHttpRequestImpl };
+  const context = { window: { XMLHttpRequest: XMLHttpRequestImpl }, URL, XMLHttpRequest: XMLHttpRequestImpl };
   vm.runInNewContext(attendanceReportModule, context);
   return context.window.AdminAttendanceReportData;
 }
