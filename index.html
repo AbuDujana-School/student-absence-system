@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>(function(){var ua=navigator.userAgent||"";if(/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))document.documentElement.classList.add("ios-webkit-device");})();</script>
 <style id="login-first-paint">
 html,body{min-height:100%;margin:0;background:#04121f!important;color-scheme:dark}
 body.login-mode{min-height:100svh;min-height:100dvh;background:#04121f!important;overflow-x:hidden;overflow-y:auto}
@@ -13,8 +14,11 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <style id="ios-login-rendering-optimization">
 /* WebKit/iPhone-only rendering budget: retain the glass look without expensive live blur. */
-@supports (-webkit-touch-callout: none) {
-  @media (max-width: 760px) {
+html.ios-webkit-device {
+  --ios-login-rendering: 1;
+}
+@media (max-width: 760px) {
+  html.ios-webkit-device {
     body.login-mode,
     body.login-mode > main { min-height: -webkit-fill-available; }
     #loginView.school-login .sl-topbar,
@@ -40,7 +44,6 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
       animation: none !important;
     }
     #loginView.school-login .sl-card:before { opacity: .72; }
-  }
 }
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
