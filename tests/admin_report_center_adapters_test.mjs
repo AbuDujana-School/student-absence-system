@@ -6,11 +6,11 @@ const html=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const adapterSource=fs.readFileSync(new URL("../admin-report-center-adapters.js",import.meta.url),"utf8");
 function loadRegistry(){const context={window:{}};vm.runInNewContext(adapterSource,context);return context.window.AdminReportCenterAdapters;}
 
-test("the independent registry contains all seven live school report adapters",()=>{
+test("the independent registry contains all eight live school report adapters",()=>{
  const registry=loadRegistry();
- assert.deepEqual(Array.from(registry.keys),["absence","behavior","late","morning","reserve","sa","teachers"]);
+ assert.deepEqual(Array.from(registry.keys),["absence","behavior","late","morning","reserve","sa","teachers","dutyTeacherLateness"]);
  const rows=registry.list(()=>true);
- assert.equal(rows.length,7);
+ assert.equal(rows.length,8);
  assert.equal(new Set(rows.map(row=>row.key)).size,7);
  assert.ok(rows.every(row=>row.readOnly===true));
  assert.ok(rows.every(row=>row.source?.module&&row.source?.reader&&row.source?.authority));
@@ -35,7 +35,7 @@ test("unknown reports and missing adapters fail closed",async()=>{
  await assert.rejects(registry.execute("absence",{},{ }),/محوّل التقرير غير محمّل/);
 });
 test("the report center uses the detachable registry for catalog and dispatch",()=>{
- assert.match(html,/<script defer src="\.\/admin-report-center-adapters\.js\?v=20261129-independent-2"><\/script>/);
+ assert.match(html,/<script defer src="\.\/admin-report-center-adapters\.js\?v=20261129-duty-teacher-lateness-1"><\/script>/);
  const cs=html.indexOf("function reportCatalog()"),ce=html.indexOf("\nfunction reportsView()",cs);
  assert.ok(cs>=0&&ce>cs);assert.match(html.slice(cs,ce),/registry\.list/);
  const as=html.indexOf("async function reportAction(k,from,to)"),ae=html.indexOf("\nfunction statsView()",as);
@@ -50,7 +50,7 @@ test("all seven source handlers are registered and the original fallback remains
  const end=html.indexOf("\nfunction statsView()",start);
  assert.ok(start>=0&&end>start);
  const source=html.slice(start,end);
- for(const key of ["absence","behavior","late","morning","reserve","sa","teachers"]) assert.ok(source.includes(key+":async function"),"Missing report handler: "+key);
+ for(const key of ["absence","behavior","late","morning","reserve","sa","teachers","dutyTeacherLateness"]) assert.ok(source.includes(key+":async function"),"Missing report handler: "+key);
  assert.match(source,/else if\(typeof handlers\[k\]==='function'\)await handlers\[k\]\(\)/);
  const catalogStart=html.indexOf("function reportCatalog()");
  const catalogEnd=html.indexOf("\nfunction reportsView()",catalogStart);
@@ -66,7 +66,8 @@ test("every report preserves the original section PDF or print view instead of u
   morning:"printMorningAssemblyLatenessReport",
   reserve:"printSubstitutionDistributionReport",
   sa:"repPrint",
-  teachers:"printTeachersActivityPDF"
+  teachers:"printTeachersActivityPDF",
+  dutyTeacherLateness:"DutyTeacherLatenessReport.print"
  };
  for(const [key,renderer] of Object.entries(expected)){
   const item=registry.get(key);
@@ -77,7 +78,7 @@ test("every report preserves the original section PDF or print view instead of u
  const end=html.indexOf("\nfunction statsView()",start);
  assert.ok(start>=0&&end>start);
  const source=html.slice(start,end);
- for(const renderer of ["printHorizontalReport()","printHorizontalBehaviorReport()","printLateFollowupReport()","printMorningAssemblyLatenessReport()","printSubstitutionDistributionReport()","studentAffairsReportsView(from,to)","teacherComplianceReportsView(from,to)"]){
+ for(const renderer of ["printHorizontalReport()","printHorizontalBehaviorReport()","printLateFollowupReport()","printMorningAssemblyLatenessReport()","printSubstitutionDistributionReport()","studentAffairsReportsView(from,to)","teacherComplianceReportsView(from,to)","DutyTeacherLatenessReport.render"]){
   assert.ok(source.includes(renderer), "Center must call the original report output: "+renderer);
  }
 });
