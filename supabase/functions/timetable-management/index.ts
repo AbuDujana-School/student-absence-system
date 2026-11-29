@@ -211,7 +211,7 @@ const timetableAuthStore: TimetableAuthStore = {
     const permissions = teacherPermissions && typeof teacherPermissions === "object"
       ? teacherPermissions : {};
     if (permissions.dutyManagement === true || permissions.admin === true) return true;
-    if (type !== "teacher" || permissions.dutyToday === false) return false;
+    if (type !== "teacher" || (permissions.duty !== true && permissions.dutyToday === false)) return false;
     const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
       .select("value").eq("key", "duty_module").maybeSingle();
     if (dutySettingError || !dutySetting?.value) return false;
