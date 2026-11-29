@@ -48,7 +48,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-fast-login-bootstrap-1">
+<meta name="app-build" content="2026-11-29-comprehensive-absence-report-2">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -10757,7 +10757,12 @@ function adminReportHostElement(id) {
 }
 function getAttendanceReportRecord(date,className,period){
   const key=date+'_'+className+'_p'+period;
-  if(window.__arcReportHostPrefix==='arc'&&window.__arcAttendanceReportIndex)return window.__arcAttendanceReportIndex[key]||null;
+  if(window.__arcReportHostPrefix==='arc'&&window.__arcAttendanceReportIndex){
+    // The range query is an optimization, not a replacement for the fully synced
+    // in-memory school snapshot. Fall back per key so a partial/legacy response
+    // can never hide an attendance record that is already loaded in db.attendance.
+    return window.__arcAttendanceReportIndex[key]||db.attendance?.[key]||null;
+  }
   return db.attendance?.[key]||null;
 }
 function getAttendanceReportDates(from,to,classes){
@@ -17403,7 +17408,7 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 <script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
 <script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
 <script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
-<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>
+<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
