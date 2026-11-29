@@ -408,3 +408,12 @@ test("a cold app launch shows the PIN gate without waiting for IndexedDB restora
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
   assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
 });
+
+test("login sky animation pauses as soon as the login screen is hidden and resumes on logout", () => {
+  const sky = section("function initSchoolLoginSky()", "function initSchoolLoginPad()");
+  assert.match(sky, /const isLoginVisible=\(\)=>!document\.hidden&& !?loginView\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
+  assert.match(sky, /const stop=\(\)=>\{if\(frame\)\{cancelAnimationFrame\(frame\);frame=0;\}\}/);
+  assert.match(sky, /observer\.observe\(loginView,\{attributes:true,attributeFilter:\["class"\]\}\)/);
+  assert.match(sky, /if\(document\.hidden\)stop\(\);else start\(\)/);
+  assert.match(sky, /if\(!isLoginVisible\(\)\)return/);
+});
