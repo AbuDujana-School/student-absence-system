@@ -152,11 +152,32 @@ test("absence and behavior reports render into administrative-owned hosts while 
   const action = html.slice(actionStart, actionEnd);
   assert.match(action, /arcReportClassesContainer/);
   assert.match(action, /arcBehaviorReportClassesContainer/);
-  assert.match(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /renderReportsSection\(\)/);
+  assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /onclick="printHorizontalReport\(\)"/);
+  assert.match(action, /window\.__arcReportHostPrefix='arc';window\.__arcReportRange=range/);
   assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
   assert.match(action, /window\.__arcReportHostPrefix=''/);
 });
 
+
+test("comprehensive absence report selects only recorded dates and ignores empty dates", () => {
+  const start = html.indexOf("function getAttendanceReportDates(");
+  const end = html.indexOf("\nfunction renderReportsSection()", start);
+  assert.ok(start >= 0 && end > start, "attendance report date selector must exist");
+  const dateRange = vm.runInNewContext("(" + html.slice(html.indexOf("function reportDateRangeDays("), html.indexOf("\n// Expose the validator")).trim() + ")");
+  const context = {
+    reportDateRangeDays: dateRange,
+    db: { attendance: {
+      "2026-11-20_9/1_p1": { records: { طالب: "absent" } },
+      "2026-11-22_9/1_p3": { records: { طالب: "present" } },
+      "2026-11-23_9/2_p1": { records: { طالب: "absent" } },
+    } },
+  };
+  const selectDates = vm.runInNewContext("(" + html.slice(start, end).trim() + ")", context);
+  assert.deepEqual(Array.from(selectDates("2026-11-20", "2026-11-23", ["9/1"])), ["2026-11-20", "2026-11-22"]);
+  assert.deepEqual(Array.from(selectDates("2026-11-20", "2026-11-23", ["9/3"])), []);
+});
 
 test("legacy general reports permission preserves the comprehensive absence report only", () => {
   const policyStart = html.indexOf("function hasGranularReportPermissions(permissions)");
