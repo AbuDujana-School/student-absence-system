@@ -65,3 +65,18 @@ test("database mutation is service-role-only and leaves historical school record
   assert.match(migration, /delete from public\.teachers/);
   assert.doesNotMatch(migration, /delete from public\.(attendance|behaviors|duty_reports|students|classes)/i);
 });
+
+test("permission modal opener references only fields present in the modal markup", () => {
+  const body = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal");
+  const ids = [...body.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1]);
+  for (const id of ids) {
+    assert.ok(html.includes('id="' + id + '"') || html.includes("id='" + id + "'"), "Missing permission modal field: " + id);
+  }
+});
+
+test("dynamic teacher action buttons have explicit global handlers", () => {
+  assert.match(html, /window\.openPermissionsModal\s*=\s*openPermissionsModal/);
+  assert.match(html, /window\.showTeacherPin\s*=\s*showTeacherPin/);
+  assert.match(html, /onclick="openPermissionsModal\(\$\{idx\}\)"/);
+  assert.match(html, /onclick="showTeacherPin\(\$\{idx\}\)"/);
+});
