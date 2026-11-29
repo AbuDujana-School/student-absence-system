@@ -52,7 +52,7 @@ test("the report API enforces the current semester and reports date, period, tea
   const route = section(timetable, 'if (action === "timetable_duty_teacher_lateness_report")', 'if (action === "timetable_substitution_archive_access")');
   const termReader = section(timetable, "async function readDutyTeacherLatenessTerms()", "function dutyTeacherLatenessTermForDate");
   assert.match(termReader, /competition_term_calendar/);
-  assert.match(route, /readDutyTeacherLatenessTerms\\(\\)/);
+  assert.match(route, /readDutyTeacherLatenessTerms\(\)/);
   assert.match(route, /dateFrom < currentTerm\.start/);
   assert.match(route, /dateTo > today/);
   assert.match(route, /teacher_name,department_name,class_names,subjects/);
