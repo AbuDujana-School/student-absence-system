@@ -387,8 +387,13 @@ async function handle(req: Request) {
   // Schoolwide archive is a distinct, explicit teacher grant. Preserve the
   // existing full-school access for reserve coordinators and custom absence
   // coordinators, but do not infer it from a teacher's generic timetable grant.
-  const hasExplicitSchoolwideArchivePermission = principal.type === "teacher" &&
-    principal.permissions?.schoolwideReserveArchive === true;
+  const archiveOverrides = principal.permissions?.additionalAdminOverrides && typeof principal.permissions.additionalAdminOverrides === "object"
+    ? principal.permissions.additionalAdminOverrides as Record<string, unknown> : {};
+  const hasExplicitSchoolwideArchivePermission = principal.type === "teacher" && (
+    principal.permissions?.additionalAdmin === true && typeof archiveOverrides.schoolwideReserveArchive === "boolean"
+      ? archiveOverrides.schoolwideReserveArchive === true
+      : principal.permissions?.schoolwideReserveArchive === true
+  );
   const hasSchoolwideArchiveGrant = principal.type === "admin" || hasReservePermission ||
     (principal.type === "custom" && hasTimetableGrant) || hasExplicitSchoolwideArchivePermission;
   const hasArchivePermission = principal.type === "admin" || hasReservePermission ||
@@ -400,7 +405,7 @@ async function handle(req: Request) {
     principal.type === "admin" || principal.permissions?.teachers === true || principal.adminRecordsCenterReportOnly === true
   );
   const hasSubstitutionReportPermission = action === "timetable_substitution_report" && (
-    principal.type === "admin" || principal.reportReadOnly === true || hasReservePermission || hasTimetableGrant || hasExplicitSchoolwideArchivePermission
+    principal.type === "admin" || principal.reportReadOnly === true || hasReservePermission || hasTimetableGrant
   );
   if (!canUseTimetableAction(principal.type, action, principal.portalOnly === true, hasReservePermission, principal.reserveStatsOnly === true, principal.schoolwideReserveStats === true, principal.dutyReportOnly === true)
     && !hasDutyReportPermission
