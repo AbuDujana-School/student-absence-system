@@ -53,6 +53,7 @@ ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
 ${styleBlock("ios-login-rendering-optimization")}
+${styleBlock("touch-mobile-login-motion-optimization")}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
