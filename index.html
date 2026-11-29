@@ -3866,6 +3866,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-fuchsia-50 dark:bg-fuchsia-950/30 rounded-2xl border border-fuchsia-200 dark:border-fuchsia-800"><input type="checkbox" id="perm_p_morningAssemblyLateness" class="accent-fuchsia-600 w-4 h-4"><span class="text-xs font-bold">⏰ تسجيل التأخر عن الطابور (للمناوبين تلقائياً)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-violet-50 dark:bg-violet-950/30 rounded-2xl border border-violet-200 dark:border-violet-800"><input type="checkbox" id="perm_p_morningAssemblyLatenessNonDuty" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🟣 تسجيل التأخر عن الطابور (لغير المناوبين)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-cyan-50 dark:bg-cyan-950/30 rounded-2xl border border-cyan-200 dark:border-cyan-800"><input type="checkbox" id="perm_p_reserve" class="accent-cyan-600 w-4 h-4"><span class="text-xs font-bold">📚 توزيع حصص الاحتياط</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800"><input type="checkbox" id="perm_p_schoolwideReserveArchive" class="accent-indigo-600 w-4 h-4"><span class="text-xs font-bold">🗂️ عرض أرشيف الاحتياط الشامل للمدرسة</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800"><input type="checkbox" id="perm_p_behavior" class="accent-teal-600 w-4 h-4"><span class="text-xs font-bold">⚖️ رصد السلوكيات</span></label>
         <div class="col-span-2 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/20 p-4 space-y-3">
           <label class="flex items-start gap-3 cursor-pointer rounded-xl border-2 border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 p-3">
@@ -12182,11 +12183,12 @@ function renderPermBadges(perms) {
     if (perms.alerts) b.push('<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-[10px] font-bold">تنبيه</span>');
     if (perms.reports) b.push('<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-[10px] font-bold">تقارير</span>');
     if (perms.security) b.push('<span class="bg-slate-200 text-slate-800 px-2 py-0.5 rounded text-[10px] font-bold">أمان</span>');
+    if (perms.schoolwideReserveArchive) b.push('<span class="bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded text-[10px] font-bold">أرشيف احتياط شامل</span>');
   }
   return b.join(' ') || '<span class="text-slate-400 text-[10px]">صلاحيات افتراضية</span>';
 }
 function buildTeacherPermissions(category) {
-  return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, admin: false };
+  return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, schoolwideReserveArchive: false, admin: false };
 }
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
@@ -12484,7 +12486,7 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
       admin: false, studentAffairs: true, reserve: false, morningAssemblyLateness: true,
       reportMorningAssemblyLateness: false, reportStudentAffairs: false,
       reportComprehensiveAbsence: false, reportClassLatenessFollowup: false,
-      reportSubstitutionDistribution: false, adminRecords: false
+      reportSubstitutionDistribution: false, schoolwideReserveArchive: false, adminRecords: false
     };
     if (Object.prototype.hasOwnProperty.call(defaults, key)) return defaults[key];
   }
@@ -12503,6 +12505,7 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_morningAssemblyLateness').checked = p.morningAssemblyLateness === true;
   document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked = p.morningAssemblyLatenessNonDuty === true;
   document.getElementById('perm_p_reserve').checked = p.reserve === true;
+  document.getElementById('perm_p_schoolwideReserveArchive').checked = readEditableTeacherPermission(p, 'schoolwideReserveArchive', false);
   document.getElementById('perm_p_dashboard').checked = readEditableTeacherPermission(p, 'dashboard', false);
   document.getElementById('perm_p_studstats').checked = readEditableTeacherPermission(p, 'studstats', false);
   document.getElementById('perm_p_behaviorstats').checked = readEditableTeacherPermission(p, 'behaviorstats', false);
@@ -12543,6 +12546,7 @@ async function saveTeacherPermissions() {
   nextPermissions.morningAssemblyLateness = document.getElementById('perm_p_morningAssemblyLateness').checked;
   nextPermissions.morningAssemblyLatenessNonDuty = document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked;
   nextPermissions.reserve = document.getElementById('perm_p_reserve').checked;
+  nextPermissions.schoolwideReserveArchive = document.getElementById('perm_p_schoolwideReserveArchive').checked;
   nextPermissions.dashboard = document.getElementById('perm_p_dashboard').checked;
   nextPermissions.studstats = document.getElementById('perm_p_studstats').checked;
   nextPermissions.behaviorstats = document.getElementById('perm_p_behaviorstats').checked;
@@ -12576,7 +12580,8 @@ async function saveTeacherPermissions() {
       sync: nextPermissions.sync,
       security: nextPermissions.security,
       admin: nextPermissions.admin,
-      adminRecords: document.getElementById('perm_p_adminRecords').checked
+      adminRecords: document.getElementById('perm_p_adminRecords').checked,
+      schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive
     };
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
@@ -16289,9 +16294,28 @@ async function timetableSaveOwner() {
   window.refreshSubstitutionDashboardCard=function(){
     const card=document.getElementById('substitutionDashboardCard');
     if(!card)return;
-    const allowed=canManageReserveWorkspace(activeUser);
-    card.classList.toggle('hidden',!allowed);
+    const canManage=canManageReserveWorkspace(activeUser);
+    const archiveOnly=!canManage&&activeUser?.permissions?.schoolwideReserveArchive===true;
+    card.classList.toggle('hidden',!(canManage||archiveOnly));
+    const badge=card.querySelector('span.rounded-xl');
+    const title=card.querySelector('h4');
+    const description=card.querySelector('p');
+    const action=card.querySelector('.border-t span');
+    if(badge)badge.textContent=archiveOnly?'اطلاع فقط':'توزيع ذكي';
+    if(title)title.textContent=archiveOnly?'أرشيف الاحتياط الشامل':'توزيع الاحتياط';
+    if(description)description.textContent=archiveOnly?'استعراض أرشيف احتياط المدرسة كاملاً دون صلاحية التوزيع أو التعديل.':'توزيع جماعي عادل لحصص الغياب مع مراجعة فورية';
+    if(action)action.textContent=archiveOnly?'افتح الأرشيف':'افتح لوحة التوزيع';
   };
+  window.substitutionArchiveOnlyMode=false;
+  function setSubstitutionArchiveOnlyUI(enabled){
+    const root=document.getElementById('substitutionView');
+    if(root){
+      root.querySelectorAll('[data-subx-tab]').forEach(item=>item.classList.toggle('hidden',!!enabled&&item.dataset.subxTab!=='archive'));
+      root.querySelectorAll('[data-subx-go]').forEach(item=>item.classList.toggle('hidden',!!enabled&&item.dataset.subxGo!=='archive'));
+    }
+    document.getElementById('subxRulesToggle')?.classList.toggle('hidden',!!enabled);
+    document.getElementById('subxOpenRulesBtn')?.classList.toggle('hidden',!!enabled);
+  }
   function bindOtherDepartmentControls(){
     const other=document.getElementById('substitutionOtherDepartments');
     if(other&&other.dataset.departmentBinding!=='ready'){
@@ -16329,20 +16353,25 @@ async function timetableSaveOwner() {
     }
   }
   window.openSubstitutionView=async function(){
-    const allowed=canManageReserveWorkspace(activeUser);
-    if(!allowed){showToast('لا تملك صلاحية توزيع حصص الاحتياط.','error');return;}
-    bindOtherDepartmentControls();
+    const canManage=canManageReserveWorkspace(activeUser);
+    const archiveOnly=!canManage&&activeUser?.permissions?.schoolwideReserveArchive===true;
+    if(!canManage&&!archiveOnly){showToast('لا تملك صلاحية توزيع حصص الاحتياط أو عرض أرشيف المدرسة.','error');return;}
+    window.substitutionArchiveOnlyMode=archiveOnly;
+    if(canManage)bindOtherDepartmentControls();
     ['dashboardSelectionView','dutyView','dutyClassesView','teacherTimetableView','attendanceView','classesView','behaviorClassesView','behaviorSessionView'].forEach(function(id){document.getElementById(id)?.classList.add('hidden');});
     document.getElementById('substitutionView')?.classList.remove('hidden');
     const date=document.getElementById('substitutionDate');
     if(date&&!date.value)date.value=getOmanLocalDate();
-    const canExpand=canManageReserveWorkspace(activeUser);
-    document.getElementById('substitutionOtherDepartmentsWrap')?.classList.toggle('hidden',!canExpand);
+    document.getElementById('substitutionOtherDepartmentsWrap')?.classList.toggle('hidden',!canManage);
+    setSubstitutionArchiveOnlyUI(archiveOnly);
     clearPlan();
+    if(archiveOnly)return;
     await window.substitutionLoadAbsentees();
     await window.substitutionLoadStats();
   };
   window.closeSubstitutionView=function(){
+    window.substitutionArchiveOnlyMode=false;
+    setSubstitutionArchiveOnlyUI(false);
     document.getElementById('substitutionView')?.classList.add('hidden');
     document.getElementById('dashboardSelectionView')?.classList.remove('hidden');
     window.refreshSubstitutionDashboardCard();
@@ -17199,9 +17228,11 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
  }
  function subxArchiveSetStatus(mode,message,isError=false){const node=document.getElementById(mode==='school'?'subxArchiveSchoolStatus':'subxArchiveDepartmentStatus');if(node){node.textContent=String(message||'');node.className='text-xs font-bold '+(isError?'text-rose-700':'text-slate-500');}}
  function subxArchiveMountLegacyTools(){
+   const section=document.getElementById('subxArchiveAdminToolsSection');
+   if(window.substitutionArchiveOnlyMode===true){if(section)section.classList.add('hidden');return;}
    const target=document.getElementById('subxArchiveAdminToolsMount');if(!target)return;
    ['ttAdminReserveTools','ttDepartmentReserveTools'].map(id=>document.getElementById(id)).filter(Boolean).forEach(node=>{if(node.parentElement!==target)target.appendChild(node);});
-   const section=document.getElementById('subxArchiveAdminToolsSection');if(section)section.classList.toggle('hidden',!target.childElementCount);
+   if(section)section.classList.toggle('hidden',!target.childElementCount);
  }
  function subxArchiveBindControls(){
    const departmentOpen=document.getElementById('subxArchiveDepartmentOpen'),schoolOpen=document.getElementById('subxArchiveSchoolOpen'),departmentPanel=document.getElementById('subxArchiveDepartmentPanel'),schoolPanel=document.getElementById('subxArchiveSchoolPanel');
@@ -17348,9 +17379,9 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
  function go(n,push=true){if(n!=='hub'&&!screens[n])return;if(push&&n!==current)history.push(current);current=n;hub.classList.toggle('is-visible',n==='hub');Object.entries(screens).forEach(([k,e])=>e.classList.toggle('is-visible',k===n));document.getElementById('subxScreenHeading').textContent=names[n];if(n==='date')document.getElementById('substitutionDate')?.setAttribute('min',window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10));if(n==='smart')window.timetableLoadOtherDepartmentOptions?.('substitutionOtherDepartments','substitutionOtherDepartmentSelect').then(()=>window.renderSubstitutionOtherTeacherChoices?.()).catch(error=>showToast(error?.message||'تعذر تحميل الأقسام المساندة.','error'));if(n==='stats')window.substitutionLoadStats?.();if(n==='archive')loadArchive('subxArchiveMountArea');if(n==='edit')loadArchive('subxEditMountArea');window.scrollTo({top:0,behavior:'smooth'});}
  window.subxNavigateToScreen=function(name,push){go(name,push!==false);};
  hub.querySelectorAll('[data-subx-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.subxGo)));
- header.querySelector('#subxMasterBackBtn').addEventListener('click',()=>{if(current==='hub'){window.closeSubstitutionView?.();return;}go(history.pop()||'hub',false);});
+ header.querySelector('#subxMasterBackBtn').addEventListener('click',()=>{if(window.substitutionArchiveOnlyMode===true||current==='hub'){window.closeSubstitutionView?.();return;}go(history.pop()||'hub',false);});
  header.querySelector('#subxOpenRulesBtn').addEventListener('click',()=>{let d=root.querySelector('#subxRulesDrawer');if(!d){d=document.createElement('div');d.id='subxRulesDrawer';d.className='subx-overlay hidden';d.innerHTML='<div class="subx-popup-box"><h3 class="font-black text-lg">قواعد العدالة والنقاط</h3><p class="mt-3 text-sm">يُرتب النظام البدلاء وفق قواعد النقاط والعدالة والجدول المعتمد.</p><button class="subx-cta-primary mt-4" type="button">إغلاق</button></div>';root.append(d);d.querySelector('button').onclick=()=>d.classList.add('hidden');}d.classList.remove('hidden');});
- const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go('hub',false);};
+ const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go(window.substitutionArchiveOnlyMode===true?'archive':'hub',false);};
  const deptControl=document.getElementById('substitutionOtherDepartments');if(deptControl&&deptControl.tagName==='INPUT'){const label=deptControl.closest('label'),span=label?.querySelector('span'),box=document.createElement('div');box.id='substitutionOtherDepartments';box.className='text-xs font-extrabold';box.innerHTML=span?.innerHTML||'حدد الأقسام المساندة';label?.replaceWith(box);}
  const date=document.getElementById('substitutionDate');if(date){date.min=window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10);if(!date.value)date.value=date.min;}
  // The reserve workflow installs the only quick-date controls (Today and Tomorrow) using Muscat local time.
