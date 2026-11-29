@@ -1048,6 +1048,47 @@ async function handle(req: Request) {
       return reply(500, { error: "تعذر تحميل البيانات المطلوبة حالياً." });
     }
   }
+  if (body?.action === "admin_delete_beneficiary") {
+    try {
+      const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!appSession) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = appSession.principal;
+      if (principal.type !== "admin" || principal.adminScope !== "general") {
+        return reply(403, { error: "حذف حسابات المستفيدين متاح لمدير النظام العام فقط." });
+      }
+      const name = String(body.name || "").trim();
+      const role = String(body.role || "");
+      if (!name || name.length > 120 || !["teacher", "custom"].includes(role)) {
+        return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
+      }
+      if (name === principal.name || name === "مدير النظام العام") {
+        return reply(400, { error: "لا يمكن حذف حساب مدير النظام الحالي." });
+      }
+      const { data: existing, error: lookupError } = await db.from("teachers")
+        .select("name,role").eq("name", name).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing || existing.role !== role) {
+        return reply(404, { error: "المستفيد غير موجود أو تغير نوع حسابه؛ حدّث القائمة ثم أعد المحاولة." });
+      }
+      const { data, error } = await db.rpc("admin_delete_beneficiary", {
+        p_name: name,
+        p_role: role,
+        p_actor_name: principal.name
+      });
+      if (error) {
+        console.error("Beneficiary deletion RPC failed:", error.message || "unknown error");
+        return reply(500, { error: "تعذر حذف المستفيد من الخادم. لم يتغير الحساب محلياً." });
+      }
+      if (data?.ok !== true || data.name !== name || data.role !== role) {
+        return reply(409, { error: "لم يؤكد الخادم اكتمال حذف المستفيد؛ لم يتغير الحساب محلياً." });
+      }
+      return reply(200, { ok: true, name, role });
+    } catch (error) {
+      console.error("Beneficiary deletion failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "حدث خطأ أثناء حذف المستفيد. لم يتغير الحساب محلياً." });
+    }
+  }
+
   if (body?.action === "admin_save_student_roster") {
     try {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
