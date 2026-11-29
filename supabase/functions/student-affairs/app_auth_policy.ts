@@ -199,14 +199,16 @@ export async function issueAppSession(
   // records independently. Start cleanup alongside the required insert so a
   // cleanup round-trip cannot be added serially to every successful login.
   // Cleanup failures must not prevent a valid session from being issued.
-  const cleanup = store.deleteExpired(new Date(now).toISOString()).catch(() => undefined);
+  // Cleanup is housekeeping only: expired sessions are rejected by
+  // readAppSession even while old rows await deletion. Never delay login on it.
+  // Catch failures here so a background cleanup rejection cannot become unhandled.
+  void store.deleteExpired(new Date(now).toISOString()).catch(() => undefined);
   await store.insert({
     token_hash: tokenHash,
     principal_type: principal.type,
     principal_name: principal.name,
     expires_at: expiresAt,
   });
-  await cleanup;
   return { token, expires_at: expiresAt };
 }
 
