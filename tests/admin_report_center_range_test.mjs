@@ -315,40 +315,47 @@ test("report host element resolves dashboard IDs and isolated administrative rep
   }
 });
 
-test("comprehensive absence report class filter offers all grades and each live class", () => {
+test("comprehensive absence report class filter uses the exact requested labels and ordered section ranges", () => {
   const start = html.indexOf("const COMPREHENSIVE_REPORT_GRADE_LABELS");
   const end = html.indexOf("function adminReportHostElement(id)", start);
   assert.ok(start >= 0 && end > start, "comprehensive class filter helpers must exist");
   const helperSource = html.slice(start, end);
   const context = {
-    db: { classes: ["12/7", "9/3", "10/2", "9/1", "11/1", "9/2", "12/1", "10/1", "غير مصنف", "9/1"] },
-    escapeHtml(value) { return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;"); },
-    formatClassName(value) { return String(value); },
+    db: { classes: ["12/7", "9/3", "10/2", "9/1", "11/1", "9/2", "12/1", "10/1", "غير مصنف", "9/1", "9/4", "9/5", "9/6", "9/7", "10/7", "10/6", "11/7"] },
+    escapeHtml(value) { return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); },
   };
   vm.runInNewContext(helperSource, context);
 
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("all")), [
-    "9/1", "9/2", "9/3", "10/1", "10/2", "11/1", "12/1", "12/7", "غير مصنف",
+    "9/1", "9/2", "9/3", "9/4", "9/5", "9/6", "9/7",
+    "10/1", "10/2", "10/6", "10/7", "11/1", "11/7", "12/1", "12/7", "غير مصنف",
   ]);
-  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:9")), ["9/1", "9/2", "9/3"]);
-  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:10")), ["10/1", "10/2"]);
-  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:11")), ["11/1"]);
+  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:9")), ["9/1", "9/2", "9/3", "9/4", "9/5", "9/6"]);
+  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:10")), ["10/1", "10/2", "10/6", "10/7"]);
+  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:11")), ["11/1", "11/7"]);
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:12")), ["12/1", "12/7"]);
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("9/2")), ["9/2"]);
+  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("9/7")), []);
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("9/99")), []);
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:8")), []);
 
   const options = context.buildComprehensiveAbsenceReportClassOptions();
-  assert.ok(options.startsWith('<option value="all">جميع الصفوف</option>'));
-  for (const label of ["جميع شعب الصف التاسع", "جميع شعب الصف العاشر", "جميع شعب الصف الحادي عشر", "جميع شعب الصف الثاني عشر"]) {
-    assert.ok(options.includes(label), label + " option must be present");
-  }
-  for (const className of ["9/1", "9/2", "9/3", "10/1", "11/1", "12/1", "12/7"]) {
-    assert.ok(options.includes('value="' + className + '"'), className + " individual option must be present");
-  }
+  const optionPairs = Array.from(options.matchAll(/<option value="([^"]+)">([^<]*)<\/option>/g), match => [match[1], match[2]]);
+  assert.deepEqual(optionPairs.slice(0, 5), [
+    ["all", "جميع الصفوف"],
+    ["grade:9", "التواسع"],
+    ["grade:10", "العواشر"],
+    ["grade:11", "الحادي عشر"],
+    ["grade:12", "الثاني عشر"],
+  ]);
+  assert.deepEqual(optionPairs.slice(5), [
+    ["9/1", "9/1"], ["9/2", "9/2"], ["9/3", "9/3"], ["9/4", "9/4"], ["9/5", "9/5"], ["9/6", "9/6"],
+    ["10/1", "10/1"], ["10/2", "10/2"], ["10/6", "10/6"], ["10/7", "10/7"],
+    ["11/1", "11/1"], ["11/7", "11/7"], ["12/1", "12/1"], ["12/7", "12/7"],
+  ]);
+  assert.ok(!options.includes("جميع شعب الصف") && !options.includes("التجميع حسب الصف") && !options.includes("الشعب الفردية") && !options.includes("صف 9/"));
   assert.equal(options.split('value="9/1"').length - 1, 1, "duplicate live classes must not duplicate options");
 });
-
 test("comprehensive absence preview, PDF and Excel share the selected class scope", () => {
   const renderStart = html.indexOf("function renderReportsSection()");
   const renderEnd = html.indexOf("\nfunction printHorizontalReport()", renderStart);
