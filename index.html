@@ -12520,27 +12520,57 @@ function renderCustomUsersList() {
 }
 async function toggleCustomMorningAssemblyPermission(idx) {
   const user = db.customUsers[idx]; if (!user) return;
-  if (!user.permissions) user.permissions = {};
-  const enable = user.permissions.morningAssemblyLateness !== true;
+  const nextPermissions = { ...(user.permissions || {}) };
+  const enable = nextPermissions.morningAssemblyLateness !== true;
   const approved = await showConfirm(enable
     ? 'منح هذا المستخدم صلاحية استثنائية لدخول قسم التأخر عن الطابور وتسجيل الطلاب خارج وقت المناوبة؟'
     : 'إلغاء صلاحية تسجيل التأخر لهذا المستخدم؟');
   if (!approved) return;
-  user.permissions.morningAssemblyLateness = enable;
-  dirtySets.teachers.add(user.name);
-  const saved = await saveSystemDataToCloud();
-  renderCustomUsersList();
-  showToast(saved ? (enable ? 'تم منح الصلاحية الاستثنائية.' : 'تم إلغاء الصلاحية.') : 'حُفظ التغيير محلياً بانتظار المزامنة.', saved ? 'success' : 'info');
+  nextPermissions.morningAssemblyLateness = enable;
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل صلاحيات المستخدم.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: user.name,
+      principal_role: 'custom',
+      permissions: nextPermissions
+    }, token);
+    user.permissions = nextPermissions;
+    dirtySets.teachers.delete(user.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderCustomUsersList();
+    showToast(enable ? 'تم منح الصلاحية وحفظها على الخادم.' : 'تم إلغاء الصلاحية وحفظها على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom user permission update failed:', e);
+    showToast(e?.message || 'فشل حفظ الصلاحية؛ لم يُعتمد التغيير.', 'error');
+  }
 }
 async function deleteCustomUser(idx) {
   const u = db.customUsers[idx]; if (!u) return;
-  const ok = await showConfirm(`حذف (${u.name})؟`, { danger: true }); if (!ok) return;
-  db.customUsers.splice(idx, 1); dirtySets.teachers.add(u.name);
-  await saveSystemDataToCloud();
-  await queueCloudDelete('teachers', { name: u.name, role: 'custom' });
-  renderCustomUsersList(); showToast('أُخفي الحساب محلياً؛ حذف سجله من الخادم بانتظار المراجعة.', 'info');
+  const ok = await showConfirm(`حذف حساب (${u.name})؟ ستُحذف بيانات الدخول والجلسات الخاصة بهذا الحساب فقط، ولن تُحذف سجلات المدرسة التاريخية.`, { danger: true });
+  if (!ok) return;
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل حذف المستفيد.');
+    await appAuthRequest({
+      action: 'admin_delete_beneficiary',
+      principal_name: u.name,
+      principal_role: 'custom'
+    }, token);
+    const currentIndex = db.customUsers.findIndex(item => item.name === u.name);
+    if (currentIndex >= 0) db.customUsers.splice(currentIndex, 1);
+    dirtySets.teachers.delete(u.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderCustomUsersList();
+    showToast('تم حذف حساب المستخدم وجلساته من الخادم. السجلات التاريخية محفوظة.', 'success');
+  } catch(e) {
+    console.error('Custom user deletion failed:', e);
+    showToast(e?.message || 'فشل حذف المستفيد؛ لم تتغير القائمة المحلية.', 'error');
+  }
 }
-
 /* ============ Admin PIN & reset ============ */
 async function saveNewAdminPin() {
   const np = document.getElementById('settingAdminPin').value.trim();
