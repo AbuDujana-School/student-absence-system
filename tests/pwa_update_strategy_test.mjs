@@ -254,7 +254,7 @@ test('fast PIN bootstrap remains isolated from authentication and preserves the 
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>'));
   assert.ok(html.includes('<script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>'));
   assert.ok(html.includes('<script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>'));
-  assert.ok(html.includes('<script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>'));
+  assert.ok(html.includes('<script defer src="./admin-report-center-adapters.js?v=20261129-duty-teacher-lateness-1"></script>'));
   assert.ok(html.includes('<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>'));
   assert.ok(html.includes('window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: \'class\' };'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));

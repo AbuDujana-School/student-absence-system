@@ -66,6 +66,8 @@ jobs:
             sudo apt-get install -y postgresql-client
           fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261129195000_duty_teacher_lateness_ledger.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/functions/timetable-management/tests/sql/duty_teacher_lateness_ledger.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261113120000_timetable_import_store.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261114150000_timetable_import_idempotency.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261114180000_teacher_personal_timetable_portal.sql
@@ -155,6 +157,10 @@ jobs:
           echo "Deployed development timetable endpoint rejected both missing and unknown app sessions (HTTP 401)."
       - name: Run timetable unit tests
         run: deno test --allow-read=supabase/migrations --allow-read=supabase/functions/timetable-management/index.ts --allow-read=supabase/functions/timetable-management/session_auth.ts supabase/functions/timetable-management/tests
+      - name: Check duty-teacher lateness report UI JavaScript syntax
+        run: node --check admin-duty-teacher-lateness-report.js
+      - name: Run duty-teacher lateness report isolation and UI regression tests
+        run: node --test tests/duty_teacher_lateness_report_test.mjs
       - name: Check timetable worker JavaScript syntax
         run: node --check timetable-text.worker.js
       - name: Check reserve workflow JavaScript syntax

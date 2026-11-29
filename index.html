@@ -4042,6 +4042,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportComprehensiveAbsence" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📋 تقارير الغياب الشامل</span></label>
             <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportClassLatenessFollowup" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">🕒 كشف متابعة التأخر عن الحصص</span></label>
              <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportSubstitutionDistribution" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">📚 تقرير توزيع الاحتياط (جميع المواد)</span></label>
+            <label class="flex items-center gap-2 cursor-pointer rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 p-3"><input type="checkbox" id="perm_p_reportDutyTeacherLateness" class="accent-purple-600 w-4 h-4"><span class="text-xs font-bold">🕒 تقرير رصد تأخر المعلمين أثناء المناوبة</span></label>
           </div>
         </div>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-700"><input type="checkbox" id="perm_p_duty" class="accent-orange-600 w-4 h-4"><span class="text-xs font-bold">🕒 المناوبة اليومية الدائمة (أداء المناوبة)</span></label>
@@ -11889,7 +11890,7 @@ async function repPrint(){
   }
 }
 
-const REPORT_PERMISSION_KEYS = ['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'];
+const REPORT_PERMISSION_KEYS = ['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution','reportDutyTeacherLateness'];
 function canManageReportPermissions() {
   return isGeneralAdminUser(activeUser) || isAdminAuthorized();
 }
@@ -11905,6 +11906,11 @@ function canAccessReport(key, user = activeUser) {
   if (isAdminRecordsCenterScopedAccess(user)) return true;
   if (canBypassDashboard(user)) return true;
   const p = user?.permissions && typeof user.permissions === 'object' ? user.permissions : {};
+  if (p.additionalAdmin === true) {
+    const overrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
+      ? p.additionalAdminOverrides : {};
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key] === true;
+  }
   if (Object.prototype.hasOwnProperty.call(p, key)) return p[key] === true;
   // Backward compatibility: the old broad Reports permission represented
   // the comprehensive absence report. Do not project it onto the newer
@@ -12843,7 +12849,7 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
       admin: false, studentAffairs: true, reserve: false, morningAssemblyLateness: true,
       reportMorningAssemblyLateness: false, reportStudentAffairs: false,
       reportComprehensiveAbsence: false, reportClassLatenessFollowup: false,
-      reportSubstitutionDistribution: false, schoolwideReserveArchive: false, adminRecords: false
+      reportSubstitutionDistribution: false, reportDutyTeacherLateness: false, schoolwideReserveArchive: false, adminRecords: false
     };
     if (Object.prototype.hasOwnProperty.call(defaults, key)) return defaults[key];
   }
@@ -12876,6 +12882,7 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_reportComprehensiveAbsence').checked = readEditableTeacherPermission(p, 'reportComprehensiveAbsence', false);
   document.getElementById('perm_p_reportClassLatenessFollowup').checked = readEditableTeacherPermission(p, 'reportClassLatenessFollowup', false);
   document.getElementById('perm_p_reportSubstitutionDistribution').checked = readEditableTeacherPermission(p, 'reportSubstitutionDistribution', false);
+  document.getElementById('perm_p_reportDutyTeacherLateness').checked = readEditableTeacherPermission(p, 'reportDutyTeacherLateness', false);
   document.getElementById('perm_p_reports').checked = REPORT_PERMISSION_KEYS.some(key => p[key] === true);
   document.getElementById('perm_p_reports').disabled = true;
   REPORT_PERMISSION_KEYS.forEach(key => {
@@ -12918,6 +12925,7 @@ async function saveTeacherPermissions() {
     nextPermissions.reportComprehensiveAbsence = document.getElementById('perm_p_reportComprehensiveAbsence').checked;
     nextPermissions.reportClassLatenessFollowup = document.getElementById('perm_p_reportClassLatenessFollowup').checked;
     nextPermissions.reportSubstitutionDistribution = document.getElementById('perm_p_reportSubstitutionDistribution').checked;
+    nextPermissions.reportDutyTeacherLateness = document.getElementById('perm_p_reportDutyTeacherLateness').checked;
     nextPermissions.reports = REPORT_PERMISSION_KEYS.some(key => nextPermissions[key] === true);
   }
   nextPermissions.duty = document.getElementById('perm_p_duty').checked;
@@ -13619,8 +13627,47 @@ async function submitDutyReport() {
   renderDutyTodayRecords();
   const builtMessage = await buildDutyWhatsAppMessage(selectedClasses, selectedDutyPeriod);
   lastDutyMessage = builtMessage.message;
-  showToast(builtMessage.contextLoaded ? `تم حفظ ${selectedClasses.length} صف.` : (builtMessage.contextError || 'تم حفظ البلاغ، لكن تعذر تحميل بيانات الجدول.'), builtMessage.contextLoaded ? 'success' : 'error');
+
+  // Hand the report to WhatsApp first. The browser cannot inspect whether the
+  // user presses Send inside WhatsApp, so this ledger marks the in-app share
+  // handoff rather than claiming a delivery receipt.
   openWhatsAppSafely(lastDutyMessage);
+
+  // This is a separate, append-only observation ledger. It runs only for a
+  // submitted "class without a teacher" report and resolves teacher identities
+  // again on the server from the approved timetable.
+  let latenessLedgerNotice = '';
+  if (builtMessage.contextLoaded) {
+    try {
+      const token = appAuthSession?.token || readAppAuthToken();
+      if (!token) throw new Error('انتهت جلسة الدخول الآمنة.');
+      const ledgerResult = await appAuthRequest({
+        action: 'timetable_duty_teacher_lateness_record',
+        date,
+        weekday: day,
+        period: Number(selectedDutyPeriod),
+        classNames: selectedClasses
+      }, token);
+      if (!ledgerResult?.ok) throw new Error(ledgerResult?.error || 'لم يؤكد الخادم تسجيل الرصد.');
+      if (Number(ledgerResult.logged_count || 0) > 0) {
+        latenessLedgerNotice = ` تم توثيق ${Number(ledgerResult.logged_count)} رصد للمعلمين.`;
+      } else if (Number(ledgerResult.duplicate_events_ignored || 0) > 0) {
+        latenessLedgerNotice = ' سبق تسجيل المعلمين لهذه الحصة، ولم تُكرر أسماؤهم.';
+      } else if (Array.isArray(ledgerResult.unresolved_classes) && ledgerResult.unresolved_classes.length) {
+        latenessLedgerNotice = ' لم تُسجل بعض الصفوف لعدم وجود اسم معلم موثق لها في الجدول.';
+      }
+    } catch (ledgerError) {
+      console.error('Duty teacher lateness ledger save failed:', ledgerError);
+      latenessLedgerNotice = ' تنبيه: تعذر حفظ سجل رصد المعلمين؛ تم الإبقاء على بلاغ المناوبة دون تغيير.';
+    }
+  } else {
+    latenessLedgerNotice = ' لم يسجل رصد المعلمين لأن بيانات الجدول لم تُحمّل بصورة موثوقة.';
+  }
+
+  const baseMessage = builtMessage.contextLoaded
+    ? `تم حفظ ${selectedClasses.length} صف.`
+    : (builtMessage.contextError || 'تم حفظ البلاغ، لكن تعذر تحميل بيانات الجدول.');
+  showToast(baseMessage + latenessLedgerNotice, builtMessage.contextLoaded && !latenessLedgerNotice.includes('تعذر') ? 'success' : 'error');
   setTimeout(() => { backToDutyPeriods(); }, 900);
 }
 function openWhatsAppSafely(msg) {
@@ -17507,7 +17554,8 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
 <script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
 <script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
 <script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
-<script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
+<script defer src="./admin-duty-teacher-lateness-report.js?v=20261129-duty-teacher-lateness-1"></script>
+<script defer src="./admin-report-center-adapters.js?v=20261129-duty-teacher-lateness-1"></script>
 <script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>
 
 <style id="substitution-single-screen-theme-v3">
@@ -17794,7 +17842,7 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retur
 function canViewAdminRecords(user=activeUser){if(!user)return false;var p=user.permissions||{};return isGeneralAdminUser(user)||user.canViewAdminRecords===true||p.canViewAdminRecords===true||p.adminRecords===true||p.additionalAdminOverrides?.adminRecords===true;}
 function allowed(){return canViewAdminRecords(activeUser);}
 function tab(k){return canAccessAdminTab(k,activeUser)||(isAdminRecordsCenterScopedAccess(activeUser)&&['studstats','behaviorstats','teachers'].includes(k));}
-function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'].includes(k)?true:(k==='reportMorningAssemblyLateness'?canViewMorningAssemblyLatenessReport(activeUser):canAccessReport(k,activeUser));}
+function rep(k){return isAdminRecordsCenterScopedAccess(activeUser)&&['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution','reportDutyTeacherLateness'].includes(k)?true:(k==='reportMorningAssemblyLateness'?canViewMorningAssemblyLatenessReport(activeUser):canAccessReport(k,activeUser));}
 function dateKey(k,s){if(s&&s.date)return String(s.date);return String(parseAttendanceKey(k).date||'');}
 function injectStyle(){if(document.getElementById('arcStyles'))return;var s=document.createElement('style');s.id='arcStyles';s.textContent=
 '#adminRecordsCenterModal{position:fixed;inset:0;z-index:100500;padding:clamp(8px,2vw,22px);display:flex;background:rgba(7,19,33,.78);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}'+
@@ -17874,12 +17922,13 @@ function reportCatalog(){
  {key:'morning',title:'تقرير التأخر عن الطابور الصباحي',desc:'كشف تراكمي لتأخر الطلاب وتواريخه وفق سجل الطابور المعتمد.',category:'students',label:'شؤون الطلاب',icon:'fa-person-circle-exclamation',tone:'#b88932',allowed:rep('reportMorningAssemblyLateness')},
  {key:'reserve',title:'توزيع حصص الاحتياط',desc:'سجل التوزيعات وتغطية الغياب وفق قالب الاحتياط الأصلي.',category:'staff',label:'المعلمون والاحتياط',icon:'fa-arrows-rotate',tone:'#168c85',allowed:rep('reportSubstitutionDistribution')},
  {key:'sa',title:'تقارير شؤون الطلبة',desc:'تقارير الغياب والسلوك وفق الصفوف والصلاحيات المسندة.',category:'students',label:'شؤون الطلاب',icon:'fa-people-group',tone:'#183653',allowed:rep('reportStudentAffairs')},
- {key:'teachers',title:'تقرير الالتزام برصد الغياب',desc:'مطابقة الحصص التدريسية وتكليفات الاحتياط مع كشوف الرصد المحفوظة.',category:'staff',label:'المعلمون والاحتياط',icon:'fa-chart-column',tone:'#b88932',allowed:tab('teachers')}
+ {key:'teachers',title:'تقرير الالتزام برصد الغياب',desc:'مطابقة الحصص التدريسية وتكليفات الاحتياط مع كشوف الرصد المحفوظة.',category:'staff',label:'المعلمون والاحتياط',icon:'fa-chart-column',tone:'#b88932',allowed:tab('teachers')},
+ {key:'dutyTeacherLateness',title:'رصد تأخر المعلمين أثناء المناوبة',desc:'سجل تراكمي لبلاغات عدم وجود المعلم في الحصة أثناء الرصد، مع كشف مستقل لكل معلم.',category:'staff',label:'المعلمون والمناوبة',icon:'fa-user-clock',tone:'#b88932',allowed:rep('reportDutyTeacherLateness')}
  ];
 }
 function reportsView(){restoreRepPanel();view='reports';head('مركز التقارير والطباعة','إصدار الكشوف الرسمية وفق صلاحيات الحساب',true);var cards=reportCatalog().filter(function(r){return r.allowed;});var html='<div class="arc-reports-hero"><div><span class="arc-reports-kicker">SCHOOL REPORTS CENTER</span><h3>مركز التقارير والطباعة</h3><p>اختر التقرير ثم حدّد الفترة قبل الانتقال إلى القالب المعتمد.</p></div><div class="arc-reports-count"><strong id="arcReportsCount">'+cards.length+'</strong><span>تقارير متاحة</span></div></div><div class="arc-report-toolbar"><label class="arc-report-search"><i class="fa-solid fa-magnifying-glass"></i><input id="arcReportSearch" type="search" placeholder="ابحث باسم التقرير أو وصفه..." autocomplete="off"></label><div class="arc-report-filters"><button type="button" class="is-active" data-arc-filter="all">الكل</button><button type="button" data-arc-filter="students">شؤون الطلاب</button><button type="button" data-arc-filter="staff">المعلمون والاحتياط</button></div></div><div id="arcReportsGrid" class="arc-report-grid arc-report-grid-lux">'+cards.map(function(r){return '<button type="button" class="arc-report-card" data-report-card="'+r.key+'" data-category="'+r.category+'" data-search="'+(r.title+' '+r.desc+' '+r.label).toLowerCase()+'" data-arc-report="'+r.key+'"><span class="arc-report-card-top"><span class="arc-report-icon" style="--report-tone:'+r.tone+'"><i class="fa-solid '+r.icon+'"></i></span><span class="arc-report-tag">'+r.label+'</span></span><strong>'+r.title+'</strong><span class="arc-report-description">'+r.desc+'</span><span class="arc-report-card-foot"><span>تحديد الفترة</span><i class="fa-solid fa-arrow-left"></i></span></button>';}).join('')+'</div><div id="arcReportsEmpty" class="arc-empty hidden"><b>لا توجد تقارير مطابقة</b><p>جرّب تغيير عبارة البحث أو التصنيف.</p></div><p class="arc-reports-permission-note"><i class="fa-solid fa-shield-halved"></i> تظهر هنا التقارير المتاحة لحسابك فقط، وتظل كل وظيفة خاضعة لصلاحيتها الأصلية.</p><div id="arcReportMessage" class="arc-muted mt-3" role="status" aria-live="polite"></div><div id="arcReportDateDialog" class="arc-report-date-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="arcReportDateTitle"><section class="arc-report-date-dialog"><header><span class="arc-report-date-mark"><i class="fa-regular fa-calendar-days"></i></span><div><small>إعداد الكشف الرسمي</small><h3 id="arcReportDateTitle">تحديد الفترة الزمنية</h3><p id="arcReportDateSubtitle">اختر بداية ونهاية الفترة.</p></div><button type="button" class="arc-report-date-close" data-arc-date-cancel aria-label="إغلاق">✕</button></header><div class="arc-report-date-fields"><label>من تاريخ<input id="arcReportFrom" type="date"></label><label>إلى تاريخ<input id="arcReportTo" type="date"></label></div><div class="arc-report-date-shortcuts"><button type="button" data-arc-date-shortcut="school">من 1/9 إلى اليوم</button><button type="button" data-arc-date-shortcut="7">آخر 7 أيام</button><button type="button" data-arc-date-shortcut="month">الشهر الحالي</button></div><div class="arc-report-date-actions"><button type="button" class="arc-btn" data-arc-date-cancel>إلغاء</button><button type="button" class="arc-btn teal" data-arc-date-confirm><i class="fa-solid fa-file-circle-check"></i> عرض الكشف / الانتقال للطباعة</button></div><p id="arcReportDateError" class="arc-report-date-error" role="alert"></p></section></div>';modal.querySelector('#arcBody').innerHTML=html;filterArcReports();}
 function filterArcReports(){if(!modal)return;var q=(modal.querySelector('#arcReportSearch')?.value||'').trim().toLowerCase(),cat=modal.querySelector('[data-arc-filter].is-active')?.dataset.arcFilter||'all',shown=0;modal.querySelectorAll('[data-report-card]').forEach(function(card){var ok=(cat==='all'||card.dataset.category===cat)&&(!q||card.dataset.search.includes(q));card.classList.toggle('hidden',!ok);if(ok)shown++;});var count=modal.querySelector('#arcReportsCount');if(count)count.textContent=shown;modal.querySelector('#arcReportsEmpty')?.classList.toggle('hidden',shown>0);}
-function openReportDateDialog(key){var report=reportCatalog().find(function(r){return r.key===key&&r.allowed;});if(!report){showToast('هذا التقرير غير متاح ضمن صلاحيات حسابك.','error');return;}var d=reportDateDefaults(),dialog=modal.querySelector('#arcReportDateDialog');dialog.dataset.reportKey=key;modal.querySelector('#arcReportDateTitle').textContent=report.title;modal.querySelector('#arcReportDateSubtitle').textContent='حدد الفترة التي تريد تضمين سجلاتها في الكشف.';modal.querySelector('#arcReportFrom').value=d.from;modal.querySelector('#arcReportTo').value=d.to;modal.querySelector('#arcReportDateError').textContent='';dialog.classList.remove('hidden');}
+function openReportDateDialog(key){var report=reportCatalog().find(function(r){return r.key===key&&r.allowed;});if(!report){showToast('هذا التقرير غير متاح ضمن صلاحيات حسابك.','error');return;}var d=reportDateDefaults(),dialog=modal.querySelector('#arcReportDateDialog');dialog.dataset.reportKey=key;modal.querySelector('#arcReportDateTitle').textContent=report.title;modal.querySelector('#arcReportDateSubtitle').textContent='حدد الفترة التي تريد تضمين سجلاتها في الكشف.';modal.querySelector('#arcReportFrom').value=d.from;modal.querySelector('#arcReportTo').value=d.to;modal.querySelector('#arcReportDateError').textContent='';dialog.classList.remove('hidden');if(key==='dutyTeacherLateness'&&window.DutyTeacherLatenessReport){var confirmBtn=dialog.querySelector('[data-arc-date-confirm]');if(confirmBtn)confirmBtn.disabled=true;window.DutyTeacherLatenessReport.api({meta:true}).then(function(meta){if(dialog.classList.contains('hidden')||dialog.dataset.reportKey!=='dutyTeacherLateness')return;modal.querySelector('#arcReportFrom').value=meta.default_from;modal.querySelector('#arcReportTo').value=meta.default_to;modal.querySelector('#arcReportDateSubtitle').textContent=(meta.term?.label||'الفصل الدراسي')+' · من بداية الفصل حتى اليوم';if(confirmBtn)confirmBtn.disabled=false;}).catch(function(error){modal.querySelector('#arcReportDateError').textContent=error?.message||'تعذر تحميل بداية الفصل الدراسي المعتمدة.';if(confirmBtn)confirmBtn.disabled=false;});}}
 function setReportDateShortcut(kind){var d=reportDateDefaults(),today=getOmanLocalDate(),from=d.from;if(kind==='7'){var x=new Date(today+'T12:00:00Z');x.setUTCDate(x.getUTCDate()-6);from=x.toISOString().slice(0,10);}else if(kind==='month')from=today.slice(0,7)+'-01';modal.querySelector('#arcReportFrom').value=from;modal.querySelector('#arcReportTo').value=today;modal.querySelector('#arcReportDateError').textContent='';}
 function closeReportDateDialog(){modal?.querySelector('#arcReportDateDialog')?.classList.add('hidden');}
 async function teacherComplianceReportsView(from,to){
@@ -17981,6 +18030,13 @@ async function reportAction(k,from,to){
     if(!tab('teachers'))throw Error('الصلاحية غير متاحة لتقرير الالتزام برصد الغياب.');
     await teacherComplianceReportsView(from,to);
     showToast('تم تحميل تقرير الالتزام من الجدول المعتمد وتكليفات الاحتياط وسجلات الرصد. راجع الكشف ثم اضغط زر الطباعة.','success');
+   },
+   dutyTeacherLateness:async function(){
+    if(!rep('reportDutyTeacherLateness'))throw Error('الصلاحية غير متاحة لتقرير رصد تأخر المعلمين أثناء المناوبة.');
+    if(!window.DutyTeacherLatenessReport)throw Error('مكوّن تقرير رصد المعلمين غير محمّل.');
+    var fetchData=function(options){return window.DutyTeacherLatenessReport.api(Object.assign({dateFrom:from,dateTo:to},options||{}));};
+    var data=await fetchData();
+    window.DutyTeacherLatenessReport.render(modal.querySelector('#arcBody'),data,from,to,fetchData,activeUser?.name||'');
    }
   };
   var registry=window.AdminReportCenterAdapters;
