@@ -110,13 +110,13 @@ Deno.test("report permissions are independent and legacy broad access is denied"
     reportStudentAffairs: true,
     reportComprehensiveAbsence: false,
     reportClassLatenessFollowup: false
-  } }, () => false, isGeneralAdminUser, () => false);
+  } }, false);
   assert(limited.canAccessReport("reportStudentAffairs"), "The selected report must be accessible");
   assert(!limited.canAccessReport("reportMorningAssemblyLateness"), "Unselected morning report must be hidden");
   assert(!limited.canAccessReport("reportComprehensiveAbsence"), "Unselected absence report must be hidden");
   assert(!limited.canAccessReport("reportClassLatenessFollowup"), "Unselected class-lateness report must be hidden");
 
-  const centerOnly = make({ type: "teacher", permissions: { adminRecords: true } }, () => false, isGeneralAdminUser, () => true);
+  const centerOnly = make({ type: "teacher", permissions: { adminRecords: true } }, true);
   assert(centerOnly.canAccessReport("reportComprehensiveAbsence"), "Center access must enable the absence report while the center is open");
   assert(centerOnly.canAccessReport("reportClassLatenessFollowup"), "Center access must enable the class-lateness report while the center is open");
   assert(centerOnly.canAccessReport("reportSubstitutionDistribution"), "Center access must enable the reserve report while the center is open");
