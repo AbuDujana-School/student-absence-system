@@ -152,11 +152,36 @@ test("absence and behavior reports render into administrative-owned hosts while 
   const action = html.slice(actionStart, actionEnd);
   assert.match(action, /arcReportClassesContainer/);
   assert.match(action, /arcBehaviorReportClassesContainer/);
-  assert.match(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /renderReportsSection\(\);/);
+  assert.match(action, /onclick="printHorizontalReport\(\)"/);
+  assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
   assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
   assert.match(action, /window\.__arcReportHostPrefix=''/);
 });
 
+
+
+test("comprehensive absence report counts saved sessions across the selected range and prints only on an explicit click", () => {
+  const renderStart = html.indexOf("function renderReportsSection()");
+  const renderEnd = html.indexOf("\\nfunction printHorizontalReport()", renderStart);
+  assert.ok(renderStart >= 0 && renderEnd > renderStart);
+  const render = html.slice(renderStart, renderEnd);
+  assert.match(render, /reportDateRangeDays\\(from, td\\)/);
+  assert.match(render, /recordedPeriods/);
+  assert.match(render, /daysWithRecords/);
+  assert.match(render, /db\\.attendance\\?\\.\\[/);
+  const printStart = html.indexOf("function printHorizontalReport()");
+  const printEnd = html.indexOf("\\nfunction exportAttendanceExcel()", printStart);
+  assert.ok(printStart >= 0 && printEnd > printStart);
+  const printer = html.slice(printStart, printEnd);
+  assert.match(printer, /arcReportFromDate/);
+  assert.match(printer, /window\\.open\\(/);
+  const actionStart = html.indexOf("async function reportAction(k,from,to)");
+  const actionEnd = html.indexOf("\\nfunction statsView()", actionStart);
+  const action = html.slice(actionStart, actionEnd);
+  assert.match(action, /onclick="printHorizontalReport\\(\\)"/);
+  assert.doesNotMatch(action, /renderReportsSection\\(\\);printHorizontalReport\\(\\)/);
+});
 
 test("legacy general reports permission preserves the comprehensive absence report only", () => {
   const policyStart = html.indexOf("function hasGranularReportPermissions(permissions)");
