@@ -152,11 +152,42 @@ test("absence and behavior reports render into administrative-owned hosts while 
   const action = html.slice(actionStart, actionEnd);
   assert.match(action, /arcReportClassesContainer/);
   assert.match(action, /arcBehaviorReportClassesContainer/);
-  assert.match(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(action, /await refreshComprehensiveAbsenceReport\(\{force:true\}\)/);
+  assert.match(action, /onclick="printHorizontalReport\(\)"/);
+  assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
   assert.match(action, /renderBehaviorReportsSection\(\);printHorizontalBehaviorReport\(\)/);
   assert.match(action, /window\.__arcReportHostPrefix=''/);
 });
 
+
+
+test("comprehensive absence report counts saved sessions across the selected range and prints only on an explicit click", () => {
+  const renderStart = html.indexOf("function renderReportsSection()");
+  const renderEnd = html.indexOf("\nfunction printHorizontalReport()", renderStart);
+  assert.ok(renderStart >= 0 && renderEnd > renderStart);
+  const render = html.slice(renderStart, renderEnd);
+  assert.match(render, /getAttendanceReportDates\(from,td,classes\)/);
+  assert.match(render, /recordedPeriods/);
+  assert.match(render, /dates\.length/);
+  assert.match(render, /getAttendanceReportRecord\(date,cn,p\)/);
+  assert.match(html, /async function loadComprehensiveAbsenceReportData\(from,to,options\)/);
+  const printStart = html.indexOf("function printHorizontalReport()");
+  const printEnd = html.indexOf("\nfunction exportAttendanceExcel()", printStart);
+  assert.ok(printStart >= 0 && printEnd > printStart);
+  const printer = html.slice(printStart, printEnd);
+  assert.match(printer, /arcReportFromDate/);
+  assert.ok(printer.includes("getAttendanceReportDates(range.from||endDate,range.to||endDate,classes)"));
+  assert.match(printer, /انتظر اكتمال تحميل سجلات الغياب قبل الطباعة/);
+  assert.match(printer, /لا توجد سجلات رصد محفوظة ضمن الفترة/);
+  assert.match(printer, /window\.open\(/);
+  const actionStart = html.indexOf("async function reportAction(k,from,to)");
+  const actionEnd = html.indexOf("\nfunction statsView()", actionStart);
+  const action = html.slice(actionStart, actionEnd);
+  assert.match(action, /onclick="printHorizontalReport\(\)"/);
+  assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(html, /function close\(\)\{if\(!modal\)return;delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;/);
+  assert.match(html, /function hub\(\)\{if\(!allowed\(\)\)return close\(\);delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;/);
+});
 
 test("legacy general reports permission preserves the comprehensive absence report only", () => {
   const policyStart = html.indexOf("function hasGranularReportPermissions(permissions)");
@@ -189,4 +220,35 @@ test("legacy general reports permission preserves the comprehensive absence repo
   assert.equal(can("reportStudentAffairs", { reportStudentAffairs: true }), true);
   assert.equal(can("reportComprehensiveAbsence", {}, { recordsCenter: true }), true);
   assert.equal(can("reportComprehensiveAbsence", {}, { bypass: true }), true);
+});
+
+const attendanceReportModule = fs.readFileSync(new URL("../admin-comprehensive-absence-report-data.js", import.meta.url), "utf8");
+function loadAttendanceReportData(XMLHttpRequestImpl) {
+  const context = { window: { XMLHttpRequest: XMLHttpRequestImpl }, URL, XMLHttpRequest: XMLHttpRequestImpl };
+  vm.runInNewContext(attendanceReportModule, context);
+  return context.window.AdminAttendanceReportData;
+}
+test("comprehensive absence report reads only saved attendance rows within the selected range and paginates", async () => {
+  const requests=[];
+  class FakeXHR {
+    open(method,url){this.method=method;this.url=url;}
+    setRequestHeader(){}
+    send(){requests.push(this.url);const page=requests.length===1?[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}]:[];this.status=200;this.responseText=JSON.stringify(page);this.onload();}
+  }
+  const reader=loadAttendanceReportData(FakeXHR);
+  const result=await reader.fetchRange({baseUrl:"https://school.example.supabase.co",from:"2026-11-20",to:"2026-11-26",headers:{apikey:"public"},pageSize:1});
+  assert.equal(result.rows.length,1);assert.equal(result.pages,2);
+  const first=new URL(requests[0]);assert.equal(first.pathname,"/rest/v1/attendance");
+  assert.equal(first.searchParams.get("and"),"(date_str.gte.2026-11-20,date_str.lte.2026-11-26)");
+  assert.equal(first.searchParams.get("select"),"record_key,date_str,class_name,teacher_name,period,records,updated_at");
+});
+test("comprehensive absence report index merges unsynced dirty records and excludes rows outside the range", () => {
+  const reader=loadAttendanceReportData();
+  const index=reader.buildIndex([{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"Cloud",period:1,records:{طالب:"present"}}],
+    [{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"Local",period:1,records:{طالب:"absent"}},
+     {record_key:"2026-11-19_9/1_p1",date_str:"2026-11-19",class_name:"9/1",teacher_name:"Old",period:1,records:{}}],
+    "2026-11-20","2026-11-26");
+  assert.equal(index["2026-11-20_9/1_p1"].teacher,"Local");
+  assert.equal(index["2026-11-20_9/1_p1"].records["طالب"],"absent");
+  assert.equal(index["2026-11-19_9/1_p1"],undefined);
 });

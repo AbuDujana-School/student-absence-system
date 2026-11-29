@@ -19,10 +19,11 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v66/);
-  assert.match(sw, /abudujana-static-v73/);
+  assert.match(sw, /abudujana-app-v67/);
+  assert.match(sw, /abudujana-static-v74/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
+  assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1'));
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
 });
 
@@ -169,6 +170,6 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-27-direct-pin-login-5'));
-  assert.ok(html.includes('sw.js?v=20261127-direct-pin-login-5'));
+  assert.ok(html.includes('2026-11-29-comprehensive-absence-report-1'));
+  assert.ok(html.includes('sw.js?v=20261129-comprehensive-absence-report-1'));
 });

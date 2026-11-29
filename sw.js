@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v66';
+const CACHE_NAME = 'abudujana-app-v67';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,11 +7,12 @@ const APP_SHELL = [
   './sw.js',
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
+  './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v73';
+const RUNTIME_CACHE = 'abudujana-static-v74';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
