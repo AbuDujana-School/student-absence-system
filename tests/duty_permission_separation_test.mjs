@@ -36,6 +36,11 @@ test("the Dashboard's Duty tab requires dutyManagement, never the daily duty ass
   assert.doesNotMatch(policy, /key === 'duty'.{0,100}permissions\.duty === true/);
   const adminDefaultsBlock = section(adminDefaults, "const ADDITIONAL_ADMIN_PERMISSION_DEFAULTS", "/** Apply explicit");
   assert.match(adminDefaultsBlock, /duty: false, dutyManagement: true/);
+  const projection = section(adminDefaults, "for (const key of Object.keys(ADDITIONAL_ADMIN_PERMISSION_DEFAULTS))", "return result;");
+  assert.match(projection, /key === "duty" && typeof permissions\.duty === "boolean"/);
+  assert.match(projection, /key === "dutyManagement" && typeof overrides\.duty === "boolean"/);
+  const permissionKeys = section(html, "function getAssignedAdminPermissionKeys(user = activeUser)", "function getSingleAdminPermission(");
+  assert.match(permissionKeys, /key === 'duty' \? permissions\.dutyManagement === true/);
 });
 
 test("daily duty is available every school day and weekly duty only on its assigned day", () => {
@@ -80,7 +85,9 @@ test("server-side duty report context treats daily duty as assignment, not manag
   assert.match(eligible, /permissions\.dutyManagement === true/);
   assert.match(eligible, /if \(permissions\.duty === true\) return true/);
   assert.match(eligible, /principalType !== "teacher"/);
-  const period = section(dutyPolicy, "export function canReadDutyReportPeriod", "function omanDateParts");
+  const periodStart = dutyPolicy.indexOf("export function canReadDutyReportPeriod");
+  assert.notEqual(periodStart, -1);
+  const period = dutyPolicy.slice(periodStart);
   assert.match(period, /permissions\.dutyManagement === true/);
   assert.match(period, /permissions\.duty !== true && assignedDutyDay/);
   assert.match(period, /current\.minutes >= start \+ grace && current\.minutes <= end/);
