@@ -22,6 +22,7 @@ test("permission editor presents permanent daily duty and duty management separa
   assert.match(modal, /id="perm_p_dutyManagement"[\s\S]*إدارة المناوبة في لوحة التحكم/);
   const editor = section(html, "function readEditableTeacherPermission", "function openPermissionsModal");
   assert.match(editor, /duty: false, dutyManagement: true/);
+  assert.match(editor, /key === 'duty' && typeof p\\.duty === 'boolean'[\\s\\S]*overrides\\[key\\][\\s\\S]*key === 'dutyManagement'/);
   const open = section(html, "function openPermissionsModal", "function closePermissionsModal");
   assert.match(open, /perm_p_dutyManagement.*dutyManagement/);
   const save = section(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
@@ -49,6 +50,7 @@ test("daily duty is available every school day and weekly duty only on its assig
   assert.match(duty, /function isTeacherAssignedToDutyToday/);
   assert.match(duty, /if \(user\.permissions\?\.duty === true\) return SCHOOL_DAYS\.includes\(weekday\)/);
   assert.match(duty, /return isTeacherOnDutyToday\(user\.name\)/);
+  assert.match(duty, /if \\(user\\.permissions\\?\\.dutyToday === false\\) return false/);
   assert.match(duty, /function isWithinDutySchoolDay/);
   assert.match(duty, /now <= lastEnd \+ 30/);
   assert.match(duty, /function canTeacherUseDutyModule/);
@@ -75,6 +77,8 @@ test("only duty managers can edit duty settings and review the administrative lo
   assert.match(settings, /if \(!canManageDuty\(activeUser\)\)/);
   const panel = section(html, "function initDutyAdminPanel()", "async function saveDutySettings()");
   assert.match(panel, /if \(!canManageDuty\(activeUser\)\)/);
+  const reviewList = section(html, "function renderDutyAdminReview()", "async function updateDutyRecordStatus(sel)");
+  assert.match(reviewList, /if \\(!canManageDuty\\(activeUser\\)\\)/);
   const review = section(html, "async function updateDutyRecordStatus(sel)", "function exportDutyReportsCSV()");
   assert.match(review, /const isA = canManageDuty\(activeUser\)/);
   assert.doesNotMatch(review, /permissions\?\.duty\s*;/);
