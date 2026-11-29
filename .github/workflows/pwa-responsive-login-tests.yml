@@ -1,4 +1,5 @@
 name: PWA responsive PIN login tests
+# Includes the isolated fast-login and iOS WebKit regression branch.
 
 on:
   push:
