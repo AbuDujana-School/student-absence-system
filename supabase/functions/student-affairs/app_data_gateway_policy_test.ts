@@ -114,7 +114,9 @@ Deno.test("additional administrators use explicit data permissions and never inh
   assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }, scope), true);
   assertEquals(authorizeAppDataOperation(additional, "attendance", "read", { class_name: "5/1" }, scope), true);
   assertEquals(authorizeAppDataOperation(additional, "behaviors", "read", { class_name: "5/1" }, scope), false);
-  assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), false);
+  const dutyManager = { ...additional, permissions: { ...additional.permissions, dutyManagement: true } };
+  assertEquals(authorizeAppDataOperation(dutyManager, "duty_reports", "read", { class_name: "12/1" }, { allowedClasses: [] }), true);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), false);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
@@ -139,4 +141,14 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), false);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
+});
+
+Deno.test("permanent/weekly duty can read only the teacher's own duty reports, never administer the log", () => {
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: true } };
+  const row = { class_name: "12/1", reported_by: "Teacher A" };
+  const other = { class_name: "12/1", reported_by: "Teacher B" };
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", row, { allowedClasses: [] }), true);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", other, { allowedClasses: [] }), false);
+  const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
+  assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
 });
