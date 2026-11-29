@@ -10625,7 +10625,7 @@ function renderReportsSection() {
     const cb=document.createElement('div');cb.className='glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
     const sid=escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g,'_'),gridId=(window.__arcReportHostPrefix==='arc'?'arc':'')+'reportGrid_'+sid;
     cb.innerHTML='<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: '+ltrHtml(cn)+'</span><span class="font-extrabold text-sm">معاينة يوم: '+escapeHtml(td)+'</span></div><div class="grid grid-cols-8 gap-2" id="'+gridId+'"></div>';
-    c.appendChild(cb);const grid=cb.querySelector('#'+gridId);
+    c.appendChild(cb);const grid=cb.querySelector('#' + gridId);
     for(let p=1;p<=8;p++){
       const sd=getAttendanceReportRecord(td,cn,p),rec=sd?.records||{},tn=sd?.teacher||'(غير مسجل)';
       const issues=sortAttendanceIssues(Object.entries(rec).filter(function(entry){return entry[1]!=='present';})),hasAbsent=issues.some(function(entry){return entry[1]==='absent';});
