@@ -1,6 +1,7 @@
 import { isAdditionalAdminTeacher } from "./admin_principal_policy.ts";
 import {
   createAppSessionToken,
+  createSingleFlightAsyncLoader,
   type AppSessionRecord,
   type AppSessionStore,
   extractAppBearerToken,
@@ -255,3 +256,19 @@ Deno.test("session issuance overlaps best-effort expired-session cleanup with th
   if (!cleanupStarted || !insertStarted) throw new Error("Cleanup and insert did not both start");
   if (!isValidAppSessionToken(issued.token)) throw new Error("Cleanup failure prevented valid session issuance");
 });
+
+Deno.test("single-flight async loader performs one shared legacy-secret lookup for concurrent PIN checks", async () => {
+  let calls = 0;
+  const expected = { pbkdf2: "legacy-pepper", sha256: "legacy-hash-secret" };
+  const load = createSingleFlightAsyncLoader(async () => {
+    calls++;
+    await Promise.resolve();
+    return expected;
+  });
+  const [first, second, third, fourth] = await Promise.all([load(), load(), load(), load()]);
+  if (calls !== 1) throw new Error(`Expected one legacy-secret lookup, got ${calls}`);
+  if (first !== expected || second !== first || third !== first || fourth !== first) {
+    throw new Error("Concurrent PIN checks did not share the same resolved secret value");
+  }
+});
+
