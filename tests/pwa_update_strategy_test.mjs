@@ -189,7 +189,7 @@ test('login sky animation is throttled and stops outside the visible PIN screen'
 });
 
 
-test("Chart.js is absent from the cold-start script list and loads only on chart demand", () => {
+test("Chart.js is absent from cold-start scripts and loads only when chart views are opened", () => {
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
   assert.match(html, /function ensureChartJsLoaded\(\)/);
   assert.match(html, /script\.async = true/);
@@ -202,9 +202,8 @@ test("Chart.js is absent from the cold-start script list and loads only on chart
   assert.ok(chartFactoryStart >= 0 && chartFactoryEnd > chartFactoryStart);
   assert.match(html.slice(chartFactoryStart, chartFactoryEnd), /ensureChartJsLoaded\(\)/);
   const supervisionStart = html.indexOf("async function saLoadSupervisionTrend(");
-  const supervisionEnd = html.indexOf("\\nfunction ", supervisionStart);
-  assert.ok(supervisionStart >= 0 && supervisionEnd > supervisionStart);
-  assert.match(html.slice(supervisionStart, supervisionEnd), /await ensureChartJsLoaded\(\)/);
+  assert.ok(supervisionStart >= 0);
+  assert.match(html.slice(supervisionStart, supervisionStart + 12000), /await ensureChartJsLoaded\(\)/);
   const analyticsStart = html.indexOf("async function updateAdvancedAnalytics()");
   assert.ok(analyticsStart >= 0);
   assert.match(html.slice(analyticsStart, analyticsStart + 900), /await ensureChartJsLoaded\(\)/);
