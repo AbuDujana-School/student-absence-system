@@ -462,7 +462,7 @@ test("teacher-compliance report displays high-contrast dates in day/month/year f
 
 test("teacher compliance quick date presets use inclusive Oman-local dates and select today first", () => {
   const helperStart = complianceModule.indexOf("function shiftComplianceIsoDate(");
-  const helperEnd = complianceModule.indexOf("function installComplianceQuickRangeControls()", helperStart);
+  const helperEnd = complianceModule.indexOf("  const DAYS =", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "quick date range helpers must exist");
   const helperSource = complianceModule.slice(helperStart, helperEnd);
   const helpers = vm.runInNewContext("(function(){ " + helperSource + "; return { shiftComplianceIsoDate, getComplianceQuickRange }; })()");
