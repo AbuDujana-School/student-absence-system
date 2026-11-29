@@ -17285,7 +17285,8 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    try{
      const access=await appAuthRequest({action:'timetable_substitution_archive_access'},token);reserveArchiveDashboardState.access=access||{};
      const departmentCard=document.getElementById('subxDepartmentArchiveCard'),schoolCard=document.getElementById('subxSchoolArchiveCard');
-     if(departmentCard)departmentCard.classList.toggle('hidden',!(access?.canView===true&&access?.canViewDepartmentArchive===true));
+     const archiveOnly=window.substitutionArchiveOnlyMode===true;
+     if(departmentCard)departmentCard.classList.toggle('hidden',archiveOnly||!(access?.canView===true&&access?.canViewDepartmentArchive===true));
      if(schoolCard)schoolCard.classList.toggle('hidden',!(access?.canView===true&&access?.canViewSchoolwide===true));
      if(!access?.canView||(!access?.canViewDepartmentArchive&&!access?.canViewSchoolwide)){if(statusNode)statusNode.textContent='لا تملك صلاحية عرض أرشيف الاحتياط. اطلب من مدير النظام منحك صلاحية الأرشيف.';subxArchiveMountLegacyTools();return;}
      const today=subxArchiveToday(),endDate=subxArchiveShiftDate(today,-1),startDate=subxArchiveShiftDate(endDate,-29);
