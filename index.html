@@ -13,37 +13,33 @@ body.login-mode>header{display:none!important}
 body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:100%!important;max-width:none!important;min-height:100svh;min-height:100dvh;height:auto!important;margin:0!important;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))!important;box-sizing:border-box;overflow:visible!important}
 </style>
 <style id="ios-login-rendering-optimization">
-/* WebKit/iPhone-only rendering budget: retain the glass look without expensive live blur. */
-html.ios-webkit-device {
-  --ios-login-rendering: 1;
-}
+/* iOS-only rendering budget: retain the glass palette without expensive live blur. */
 @media (max-width: 760px) {
-  html.ios-webkit-device {
-    body.login-mode,
-    body.login-mode > main { min-height: -webkit-fill-available; }
-    #loginView.school-login .sl-topbar,
-    #loginView.school-login .sl-card {
-      -webkit-backdrop-filter: none !important;
-      backdrop-filter: none !important;
-      background: rgba(8, 35, 49, .94) !important;
-    }
-    #loginView.school-login[data-theme="light"] .sl-topbar,
-    #loginView.school-login[data-theme="light"] .sl-card {
-      background: rgba(247, 249, 245, .97) !important;
-    }
-    #loginView.school-login .sl-glow {
-      filter: none !important;
-      animation: none !important;
-      opacity: .12 !important;
-    }
-    #loginView.school-login .sl-card:before,
-    #loginView.school-login .sl-hero-ring,
-    #loginView.school-login .sl-hero-float,
-    #loginView.school-login .sl-slogan,
-    #loginView.school-login .sl-key.submit:after {
-      animation: none !important;
-    }
-    #loginView.school-login .sl-card:before { opacity: .72; }
+  html.ios-webkit-device body.login-mode,
+  html.ios-webkit-device body.login-mode > main { min-height: -webkit-fill-available; }
+  html.ios-webkit-device #loginView.school-login .sl-topbar,
+  html.ios-webkit-device #loginView.school-login .sl-card {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(8, 35, 49, .94) !important;
+  }
+  html.ios-webkit-device #loginView.school-login[data-theme="light"] .sl-topbar,
+  html.ios-webkit-device #loginView.school-login[data-theme="light"] .sl-card {
+    background: rgba(247, 249, 245, .97) !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-glow {
+    filter: none !important;
+    animation: none !important;
+    opacity: .12 !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-card:before,
+  html.ios-webkit-device #loginView.school-login .sl-hero-ring,
+  html.ios-webkit-device #loginView.school-login .sl-hero-float,
+  html.ios-webkit-device #loginView.school-login .sl-slogan,
+  html.ios-webkit-device #loginView.school-login .sl-key.submit:after {
+    animation: none !important;
+  }
+  html.ios-webkit-device #loginView.school-login .sl-card:before { opacity: .72; }
 }
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
