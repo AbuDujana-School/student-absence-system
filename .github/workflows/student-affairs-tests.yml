@@ -781,6 +781,8 @@ jobs:
         run: node --test tests/student-affairs-trend-regression.test.mjs
       - name: Run combined report PDF layout regression tests
         run: node --test tests/combined-report-print-layout.test.mjs
+      - name: Test beneficiary permissions, PIN rotation and deletion safety
+        run: node --test tests/beneficiary-admin-actions.test.mjs
       - name: Test secure cloud bootstrap and session expiry gates
         run: node --test tests/app_auth_bootstrap_order_test.mjs tests/admin_login_secondary_modules_test.mjs tests/timetable_substitution_support_selection_test.mjs tests/offline_login_fallback_test.mjs tests/pwa_update_strategy_test.mjs
       - uses: denoland/setup-deno@v2
@@ -1084,3 +1086,33 @@ jobs:
             combined-report-evidence/
           if-no-files-found: warn
           retention-days: 7
+
+  beneficiary-management-integration:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: beneficiary_management_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL 16
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb beneficiary_management_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d beneficiary_management_test
+      - name: Create Supabase roles
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          SQL
+      - name: Create isolated general application sessions table
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
+      - name: Apply beneficiary management migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
+      - name: Verify atomic permission updates, PIN rotation, scoped deletion and data preservation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
