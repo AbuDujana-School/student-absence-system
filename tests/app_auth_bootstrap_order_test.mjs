@@ -167,7 +167,7 @@ test("authenticated cloud bootstrap shares the deferred offline snapshot restore
   assert.match(boot, /ensureOfflineSnapshotRestored\(\)\.then\(available =>/);
   assert.match(boot, /requestAnimationFrame\(\(\) => window\.setTimeout\(startOfflineSnapshotRestore, 0\)\)/);
   const login = section("async function handleUserLogin(e)", "\\nfunction ");
-  assert.match(login, /if \(useLegacyLogin\) \{\\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\\s*\}/);
+  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
   assert.ok(login.indexOf("await ensureOfflineSnapshotRestored()") < login.indexOf("hasUsableOfflineLoginSnapshot()"));
 });
 
@@ -406,5 +406,5 @@ test("a cold app launch shows the PIN gate without waiting for IndexedDB restora
   assert.match(boot, /const startOfflineSnapshotRestore = \(\) =>/);
   assert.doesNotMatch(boot, /offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\)/);
   const login = section("async function handleUserLogin(e)", "\\nfunction ");
-  assert.match(login, /if \(useLegacyLogin\) \{\\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\\s*\}/);
+  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
 });
