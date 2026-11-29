@@ -181,6 +181,8 @@ test("comprehensive absence report counts saved sessions across the selected ran
   const action = html.slice(actionStart, actionEnd);
   assert.match(action, /onclick="printHorizontalReport\(\)"/);
   assert.doesNotMatch(action, /renderReportsSection\(\);printHorizontalReport\(\)/);
+  assert.match(html, /function close\(\)\{if\(!modal\)return;delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;/);
+  assert.match(html, /function hub\(\)\{if\(!allowed\(\)\)return close\(\);delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;/);
 });
 
 test("legacy general reports permission preserves the comprehensive absence report only", () => {
