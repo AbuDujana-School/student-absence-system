@@ -180,7 +180,7 @@ test('login sky animation is throttled and stops outside the visible PIN screen'
   assert.ok(start >= 0 && end > start, 'login sky controller must exist');
   const sky = html.slice(start, end);
   assert.match(sky, /const shouldAnimate=\(\)=>!reduced&&!document\.hidden&&!view\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
-  assert.match(sky, /if\(t-lastFrameAt<32\)/, 'canvas work should be capped near 30 frames per second');
+  assert.match(sky, /if\(!reduced&&t-lastFrameAt<32\)/, 'canvas work should be capped near 30 frames per second');
   assert.match(sky, /new MutationObserver\(syncAnimationState\)/);
   assert.match(sky, /observer\.observe\(view/);
   assert.match(sky, /observer\.observe\(document\.body/);
