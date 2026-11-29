@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style id="login-first-paint">
@@ -2511,7 +2511,7 @@ body.login-mode>main{display:grid;place-items:center;align-content:center;width:
 #loginView.school-login .sl-key:focus-visible,#loginView.school-login .sl-theme:focus-visible{outline:2px solid var(--sl-gold-light);outline-offset:3px}
 #loginView.school-login .sl-key.delete{font-size:16px;color:var(--sl-gold)}
 #loginView.school-login .sl-key.submit{border-color:#4ac3a8;color:#fff;font-size:17px;background:linear-gradient(145deg,#27a38a,#12665a);box-shadow:0 8px 22px rgba(31,163,143,.36),inset 0 1px 0 rgba(255,255,255,.25)}
-#loginView.school-login .sl-key.submit:after{content:"";position:absolute;top:0;bottom:0;width:34%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.36),transparent);animation:sl-sweep 3.8s infinite}
+#loginView.school-login .sl-key.submit:after{content:"";pointer-events:none;position:absolute;top:0;bottom:0;width:34%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.36),transparent);animation:sl-sweep 3.8s infinite}
 @keyframes sl-sweep{45%,100%{left:140%}}
 #loginView.school-login .sl-ripple{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;pointer-events:none;background:var(--sl-gold-light);opacity:.42;animation:sl-ripple .55s ease-out forwards}
 @keyframes sl-ripple{to{transform:scale(9);opacity:0}}
