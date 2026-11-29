@@ -130,4 +130,9 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   const reportGateEnd = timetableEdge.indexOf("if (!canUseTimetableAction", reportGateStart);
   assert.ok(reportGateStart >= 0 && reportGateEnd > reportGateStart, "Could not locate substitution report permission gate");
   assert.doesNotMatch(timetableEdge.slice(reportGateStart, reportGateEnd), /hasExplicitSchoolwideArchivePermission|hasReservePermission|hasTimetableGrant/);
+  assert.match(html, /const archiveOnly=!canManage&&activeUser\?\.permissions\?\.schoolwideReserveArchive===true/);
+  assert.match(html, /card\.classList\.toggle\('hidden',!\(canManage\|\|archiveOnly\)\)/);
+  assert.match(html, /if\(archiveOnly\)return/);
+  assert.match(html, /go\(window\.substitutionArchiveOnlyMode===true\?'archive':'hub',false\)/);
+  assert.match(html, /window\.substitutionArchiveOnlyMode===true\|\|current==='hub'/);
 });
