@@ -272,5 +272,12 @@ test("administrative report falls back to the fully synced attendance snapshot w
   const end=html.indexOf("\nfunction getAttendanceReportDates(",start);
   assert.ok(start>=0&&end>start);
   const source=html.slice(start,end);
-  assert.match(source,/window\.__arcAttendanceReportIndex\[key\]\|\|db\.attendance\?\.\[key\]\|\|null/);
+  const context={
+    window:{__arcReportHostPrefix:"arc",__arcAttendanceReportIndex:{}},
+    db:{attendance:{"2026-11-20_9/1_p1":{teacher:"Loaded snapshot",records:{طالب:"absent"}}}}
+  };
+  vm.runInNewContext(source,context);
+  const record=context.getAttendanceReportRecord("2026-11-20","9/1",1);
+  assert.equal(record.teacher,"Loaded snapshot");
+  assert.equal(record.records["طالب"],"absent");
 });
