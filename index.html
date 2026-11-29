@@ -10589,27 +10589,31 @@ function renderReportsSection() {
   }));
   const summary = document.getElementById('arcReportSummary');
   if (summary) summary.innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"><div class="rounded-xl border bg-white p-3"><b class="block text-xl text-slate-900">'+recordedPeriods+'</b><span class="text-xs text-slate-500">حصص محفوظة في الفترة</span></div><div class="rounded-xl border bg-white p-3"><b class="block text-xl text-slate-900">'+daysWithRecords.size+'</b><span class="text-xs text-slate-500">أيام تحتوي رصداً</span></div><div class="rounded-xl border bg-white p-3 col-span-2 sm:col-span-1"><b class="block text-xl text-slate-900">'+absentEntries+'</b><span class="text-xs text-slate-500">حالات غياب مسجلة</span></div></div>';
-  const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
-  cb.innerHTML = '<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصفوف: '+(cf === 'all' ? 'جميع الصفوف' : ltrHtml(cf))+'</span><span class="font-extrabold text-sm">معاينة يوم: '+escapeHtml(td)+'</span></div>';
-  c.appendChild(cb);
-  const g = document.createElement('div'); g.className = 'grid grid-cols-8 gap-2'; cb.appendChild(g);
-  for (const cn of classes) for (let p = 1; p <= 8; p++) {
-    const sd = db.attendance?.[`${td}_${cn}_p${p}`];
-    const rec = sd?.records || {}, tn = sd?.teacher || '(غير مسجل)';
-    const iss = sortAttendanceIssues(Object.entries(rec).filter(([, v]) => v !== 'present'));
-    const hasAbsent = iss.some(([, status]) => status === 'absent');
-    const pc = document.createElement('div'); pc.className = 'border border-slate-200 rounded-2xl p-2 bg-slate-50/50 flex flex-col min-h-[150px]';
-    pc.innerHTML = '<div class="mb-2 pb-1 border-b text-center bg-slate-100 rounded-xl p-1"><div class="text-[11px] font-extrabold">صف '+ltrHtml(cn)+' · الحصة '+p+'</div><div class="text-[9px] text-slate-500 truncate">('+escapeHtml(tn)+')</div></div><div class="flex-grow space-y-1.5 pt-1"></div>';
-    const cd = pc.querySelector('.flex-grow');
-    if (!sd) cd.innerHTML = '<div class="text-[10px] text-slate-400 py-3 text-center">لم يتم الرصد في يوم المعاينة</div>';
-    else {
-      if (!hasAbsent) cd.innerHTML = '<div class="p-1 px-1.5 text-center border-2 border-amber-400 rounded-full bg-black text-white text-[9.5px] font-extrabold">• لا غائب</div>';
-      iss.forEach(([n, st]) => { if (st === 'absent') cd.innerHTML += '<div class="p-1 px-1.5 text-center border-2 border-amber-400 rounded-full bg-black text-white text-[9.5px] font-extrabold">• '+escapeHtml(n)+' (غائب)</div>'; else { const sl = st === 'escape' ? 'متسرب' : (st === 'late' ? 'متأخر' : 'خارج'); const tc = st === 'escape' ? 'text-red-600' : (st === 'late' ? 'text-blue-600' : 'text-purple-600'); cd.innerHTML += '<div class="text-[9.5px] '+tc+' px-1">• '+escapeHtml(n)+' ('+sl+')</div>'; } });
+  if (!recordedPeriods) c.insertAdjacentHTML('beforeend','<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900 mb-3">لا توجد سجلات رصد محفوظة ضمن الفترة المحددة والصف المختار. جرّب توسيع الفترة أو اختيار جميع الصفوف.</div>');
+  else c.insertAdjacentHTML('beforeend','<div class="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm font-bold text-teal-900 mb-3">تم العثور على '+recordedPeriods+' حصة محفوظة في '+daysWithRecords.size+' يومًا ضمن الفترة. زر الطباعة يصدر كامل الفترة، وليس يوم المعاينة فقط.</div>');
+  classes.forEach(cn => {
+    const cb = document.createElement('div'); cb.className = 'glass-card rounded-3xl shadow-md border border-slate-200/80 overflow-hidden mb-6 p-4 min-w-[980px]';
+    const sid = escapeHtml(cn).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const gridId = (window.__arcReportHostPrefix === 'arc' ? 'arc' : '') + 'reportGrid_' + sid;
+    cb.innerHTML = '<div class="pb-3 mb-4 border-b-2 border-slate-200 flex justify-between items-center"><span class="font-extrabold text-sm text-emerald-900">الصف: '+ltrHtml(cn)+'</span><span class="font-extrabold text-sm">معاينة يوم: '+escapeHtml(td)+'</span></div><div class="grid grid-cols-8 gap-2" id="'+gridId+'"></div>';
+    c.appendChild(cb);
+    const g = cb.querySelector('#' + gridId);
+    for (let p = 1; p <= 8; p++) {
+      const sd = db.attendance?.[`${td}_${cn}_p${p}`];
+      const rec = sd?.records || {}, tn = sd?.teacher || '(غير مسجل)';
+      const iss = sortAttendanceIssues(Object.entries(rec).filter(([, v]) => v !== 'present'));
+      const hasAbsent = iss.some(([, status]) => status === 'absent');
+      const pc = document.createElement('div'); pc.className = 'border border-slate-200 rounded-2xl p-2 bg-slate-50/50 flex flex-col min-h-[150px]';
+      pc.innerHTML = '<div class="mb-2 pb-1 border-b text-center bg-slate-100 rounded-xl p-1"><div class="text-[11px] font-extrabold">الحصة '+p+'</div><div class="text-[9px] text-slate-500 truncate">('+escapeHtml(tn)+')</div></div><div class="flex-grow space-y-1.5 pt-1"></div>';
+      const cd = pc.querySelector('.flex-grow');
+      if (!sd) cd.innerHTML = '<div class="text-[10px] text-slate-400 py-3 text-center">لم يتم الرصد في يوم المعاينة</div>';
+      else {
+        if (!hasAbsent) cd.innerHTML = '<div class="p-1 px-1.5 text-center border-2 border-amber-400 rounded-full bg-black text-white text-[9.5px] font-extrabold">• لا غائب</div>';
+        iss.forEach(([n, st]) => { if (st === 'absent') cd.innerHTML += '<div class="p-1 px-1.5 text-center border-2 border-amber-400 rounded-full bg-black text-white text-[9.5px] font-extrabold">• '+escapeHtml(n)+' (غائب)</div>'; else { const sl = st === 'escape' ? 'متسرب' : (st === 'late' ? 'متأخر' : 'خارج'); const tc = st === 'escape' ? 'text-red-600' : (st === 'late' ? 'text-blue-600' : 'text-purple-600'); cd.innerHTML += '<div class="text-[9.5px] '+tc+' px-1">• '+escapeHtml(n)+' ('+sl+')</div>'; } });
+      }
+      g.appendChild(pc);
     }
-    g.appendChild(pc);
-  }
-  if (!recordedPeriods) c.insertAdjacentHTML('afterbegin','<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900 mb-3">لا توجد سجلات رصد محفوظة ضمن الفترة المحددة والصف المختار. جرّب توسيع الفترة أو اختيار جميع الصفوف.</div>');
-  else c.insertAdjacentHTML('afterbegin','<div class="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm font-bold text-teal-900 mb-3">تم العثور على '+recordedPeriods+' حصة محفوظة في '+daysWithRecords.size+' يومًا ضمن الفترة. زر الطباعة يصدر كامل الفترة، وليس يوم المعاينة فقط.</div>');
+  });
   if (window.__arcReportHostPrefix !== 'arc' && canAccessReport('reportClassLatenessFollowup')) renderLateFollowupReport();
 }
 function printHorizontalReport() {
