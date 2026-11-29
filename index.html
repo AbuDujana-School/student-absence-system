@@ -13316,6 +13316,15 @@ async function saveDutySettings() {
   showToast(ok ? 'تم.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
 }
 function renderDutyAdminReview() {
+  if (!canManageDuty(activeUser)) {
+    const review = document.getElementById('dutyReviewList');
+    const stats = document.getElementById('dutyAdminStats');
+    const teachers = document.getElementById('dutyTeacherStats');
+    if (review) review.textContent = 'لا تملك صلاحية إدارة المناوبة.';
+    if (stats) stats.replaceChildren();
+    if (teachers) teachers.replaceChildren();
+    return;
+  }
   const d = dutyData();
   const el = document.getElementById('dutyReviewList'), st = document.getElementById('dutyAdminStats'), ts = document.getElementById('dutyTeacherStats');
   if (!el || !st) return;
@@ -13346,6 +13355,7 @@ async function updateDutyRecordStatus(sel) {
   showToast(ok ? 'تم.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
 }
 function exportDutyReportsCSV() {
+  if (!canManageDuty(activeUser)) { showToast('لا تملك صلاحية تصدير سجلات المناوبة.', 'error'); return; }
   const recs = dutyData().records || [];
   if (recs.length === 0) { showToast('لا بلاغات.', 'info'); return; }
   let csv = '\uFEFFالتاريخ,اليوم,الحصة,الصف,المعلم,المبلّغ,الحالة,المراجع,وقت المراجعة\n';
