@@ -61,14 +61,23 @@ Deno.test("disabled dutyToday flag blocks category-based duty access", () => {
   }
 });
 
-Deno.test("direct duty and administrator permissions preserve their existing override", () => {
-  for (const permissions of [{ duty: true }, { admin: true }]) {
-    if (!isDutyReportEligibleOnDay("teacher", permissions, {}, "الأربعاء")) {
-      throw new Error("Direct duty/admin permission was denied");
+Deno.test("daily duty applies on every school day but does not grant weekend or management access", () => {
+  for (const weekday of ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]) {
+    if (!isDutyReportEligibleOnDay("teacher", { duty: true }, {}, weekday)) {
+      throw new Error("Permanent daily-duty teacher was denied on " + weekday);
     }
   }
-  if (!isDutyReportEligibleOnDay("custom", { duty: true }, {}, "الأربعاء")) {
-    throw new Error("Custom account with explicit duty permission was denied");
+  if (isDutyReportEligibleOnDay("teacher", { duty: true }, {}, "الجمعة")) {
+    throw new Error("Permanent daily duty was treated as a management grant on Friday");
+  }
+  if (isDutyReportEligibleOnDay("custom", { duty: true }, {}, "الأربعاء")) {
+    throw new Error("The permanent daily assignment flag granted a custom account module access");
+  }
+  if (!isDutyReportEligibleOnDay("teacher", { dutyManagement: true }, {}, "الجمعة")) {
+    throw new Error("Explicit duty management permission should retain its management override");
+  }
+  if (!isDutyReportEligibleOnDay("teacher", { admin: true }, {}, "الجمعة")) {
+    throw new Error("Administrator permission should retain its management override");
   }
 });
 
@@ -162,4 +171,30 @@ Deno.test("invalid period, schedule, and non-teacher category assignment are den
     permissions: { category: "الرياضيات" },
     period: 1,
   })) throw new Error("Custom account gained category-based duty access");
+});
+
+Deno.test("daily-duty teachers still obey the current-period window and cannot use the flag as an admin bypass", () => {
+  const common = {
+    principalType: "teacher",
+    permissions: { duty: true },
+    subjectDays: SETTINGS.subjectDays,
+    date: "2026-11-18",
+    weekday: "الأربعاء",
+    period: 1,
+    periods: SETTINGS.periods,
+    graceMinutes: 5,
+  };
+  if (!canReadDutyReportPeriod({ ...common, now: WEDNESDAY })) {
+    throw new Error("Daily-duty teacher was denied a valid current period");
+  }
+  if (canReadDutyReportPeriod({ ...common, now: new Date("2026-11-18T07:46:00+04:00") })) {
+    throw new Error("Daily-duty teacher bypassed the end of the period");
+  }
+  if (!canReadDutyReportPeriod({
+    ...common,
+    permissions: { dutyManagement: true },
+    now: new Date("2026-11-18T15:30:00+04:00"),
+  })) {
+    throw new Error("Duty manager lost the administrative period override");
+  }
 });
