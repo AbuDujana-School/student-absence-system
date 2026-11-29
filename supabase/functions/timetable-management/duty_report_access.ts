@@ -33,8 +33,9 @@ export function isDutyReportEligibleOnDay(
 ): boolean {
   const permissions: DutyPermissions = isRecord(permissionsValue) ? permissionsValue : {};
   if (permissions.dutyManagement === true || permissions.admin === true) return true;
-  if (principalType !== "teacher" || permissions.dutyToday === false || !validDutyDay(weekday)) return false;
+  if (principalType !== "teacher" || !validDutyDay(weekday)) return false;
   if (permissions.duty === true) return true;
+  if (permissions.dutyToday === false) return false;
   return assignedDutyDay(permissions, subjectDaysValue) === weekday;
 }
 
