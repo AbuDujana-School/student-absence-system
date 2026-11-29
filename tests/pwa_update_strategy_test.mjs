@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-lazy-chartjs-1'));
-  assert.ok(html.includes('sw.js?v=20261129-lazy-chartjs-1'));
+  assert.ok(html.includes('2026-11-29-fast-pin-bootstrap-1'));
+  assert.ok(html.includes('sw.js?v=20261129-fast-pin-bootstrap-1'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {
@@ -207,4 +207,25 @@ test("Chart.js is absent from cold-start scripts and loads only when chart views
   const analyticsStart = html.indexOf("async function updateAdvancedAnalytics()");
   assert.ok(analyticsStart >= 0);
   assert.match(html.slice(analyticsStart, analyticsStart + 900), /await ensureChartJsLoaded\(\)/);
+});
+
+test('fast PIN bridge is available before blocking authentication and optional libraries', () => {
+  const bridge = html.indexOf('Critical PIN interaction bootstrap');
+  const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
+  const supabase = html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
+  assert.ok(bridge > 0 && tailwind > bridge && supabase > tailwind);
+  assert.ok(html.includes('window.__schoolLoginTakeEarlyPin'));
+  assert.ok(html.includes('window.__schoolLoginPinApi={append:appendSchoolLoginDigit'));
+  assert.ok(html.includes('window.__schoolLoginEarlySubmitRequested'));
+  assert.ok(html.includes('preconnect" href="https://cdn.tailwindcss.com"'));
+  assert.ok(html.includes('preconnect" href="https://cdn.jsdelivr.net"'));
+});
+
+test('fast PIN bridge preserves lazy Chart.js loading and keeps Supabase authentication blocking', () => {
+  assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
+  assert.match(html, /function ensureChartJsLoaded\(\)/);
+  assert.ok(html.includes('<script defer src="./timetable-pdf-import.js"></script>'));
+  assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
+  assert.match(html, /const earlyPin=typeof window\.__schoolLoginTakeEarlyPin/);
+  assert.match(html, /delete window\.__schoolLoginTakeEarlyPin/);
 });
