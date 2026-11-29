@@ -144,7 +144,7 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
 });
 
 Deno.test("permanent/weekly duty can read only the teacher's own duty reports, never administer the log", () => {
-  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: true } };
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: false } };
   const row = { class_name: "12/1", reported_by: "Teacher A" };
   const other = { class_name: "12/1", reported_by: "Teacher B" };
   assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", row, { allowedClasses: [] }), true);
