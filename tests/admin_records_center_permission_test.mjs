@@ -136,4 +136,5 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   assert.match(html, /go\(window\.substitutionArchiveOnlyMode===true\?'archive':'hub',false\)/);
   assert.match(html, /window\.substitutionArchiveOnlyMode===true\|\|current==='hub'/);
   assert.match(html, /if\(window\.substitutionArchiveOnlyMode===true\)\{if\(section\)section\.classList\.add\('hidden'\);return;\}/);
+  assert.match(html, /const archiveOnly=window\.substitutionArchiveOnlyMode===true;[\s\S]*?departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!/);
 });
