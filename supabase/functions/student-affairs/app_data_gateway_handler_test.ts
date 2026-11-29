@@ -152,3 +152,19 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(settings.status, 403);
   assertEquals(settingsCalls.some(([name]) => name === "from"), false);
 });
+
+Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: true } };
+  const own = fixture({ principal: reporter, rows: [{ id: "own", class_name: "9/1", reported_by: "Teacher A" }] });
+  const ownResponse = await request({ table: "duty_reports" }, own.deps);
+  assertEquals(ownResponse.status, 200);
+  assert(own.calls.some(([name, column, value]) => name === "eq" && column === "reported_by" && value === "Teacher A"));
+  assertEquals(own.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+
+  const manager = { ...reporter, permissions: { dutyManagement: true } };
+  const all = fixture({ principal: manager, rows: [{ id: "other", class_name: "9/1", reported_by: "Teacher B" }] });
+  const allResponse = await request({ table: "duty_reports" }, all.deps);
+  assertEquals(allResponse.status, 200);
+  assertEquals(all.calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
+  assertEquals(all.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+});
