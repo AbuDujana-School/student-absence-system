@@ -173,3 +173,17 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(html.includes('2026-11-29-comprehensive-absence-report-1'));
   assert.ok(html.includes('sw.js?v=20261129-comprehensive-absence-report-1'));
 });
+
+test('login sky animation is throttled and stops outside the visible PIN screen', () => {
+  const start = html.indexOf('function initSchoolLoginSky()');
+  const end = html.indexOf('function initSchoolLoginPad()', start);
+  assert.ok(start >= 0 && end > start, 'login sky controller must exist');
+  const sky = html.slice(start, end);
+  assert.match(sky, /const shouldAnimate=\(\)=>!reduced&&!document\.hidden&&!view\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
+  assert.match(sky, /if\(t-lastFrameAt<32\)/, 'canvas work should be capped near 30 frames per second');
+  assert.match(sky, /new MutationObserver\(syncAnimationState\)/);
+  assert.match(sky, /observer\.observe\(view/);
+  assert.match(sky, /observer\.observe\(document\.body/);
+  assert.match(sky, /document\.addEventListener\("visibilitychange",syncAnimationState\)/);
+  assert.match(sky, /const stop=\(\)=>\{if\(frame\)cancelAnimationFrame\(frame\)/);
+});
