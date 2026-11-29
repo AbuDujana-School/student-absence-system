@@ -88,7 +88,8 @@ test("additional administrators never inherit the general administrator frontend
 
   const reports = section("function canManageReportPermissions()", "function refreshReportPanelsVisibility()");
   assert.match(reports, /canBypassDashboard\(user\)/);
-  assert.match(reports, /return p\[key\] === true/);
+  assert.match(reports, /Object\.prototype\.hasOwnProperty\.call\(p, key\)/);
+  assert.match(reports, /key === 'reportComprehensiveAbsence'[\s\S]*p\.reports === true[\s\S]*!hasGranularReportPermissions\(p\)/);
   assert.doesNotMatch(reports, /p\.admin === true/);
 });
 
