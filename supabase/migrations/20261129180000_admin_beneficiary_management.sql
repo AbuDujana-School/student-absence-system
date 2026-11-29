@@ -40,7 +40,7 @@ begin
       raise exception 'Invalid PIN credential material' using errcode = '22023';
     end if;
 
-    select permissions into v_permissions
+    select permissions into v_existing_permissions
       from public.teachers
      where name = p_principal_name and role = p_principal_role
      for update;
