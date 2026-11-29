@@ -235,7 +235,9 @@ test('fast PIN bootstrap remains isolated from authentication and preserves the 
   const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
   const supabase = html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
   assert.ok(bridgeStart >= 0 && tailwind > bridgeStart && supabase > tailwind);
-  const bridge = html.slice(bridgeStart, tailwind);
+  const bridgeScriptStart = html.indexOf("<script>", bridgeStart);
+  const bridgeScriptEnd = html.indexOf("</script>", bridgeScriptStart);
+  const bridge = html.slice(bridgeStart, bridgeScriptEnd + "</script>".length);
   assert.match(bridge, /__schoolLoginEarlyPin/);
   assert.ok(bridge.includes('pad.addEventListener("click"'));
   assert.match(bridge, /__schoolLoginEarlySubmitRequested/);
