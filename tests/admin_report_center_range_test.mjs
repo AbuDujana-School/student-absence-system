@@ -269,8 +269,8 @@ test("comprehensive absence report normalizes legacy record keys to the renderer
 
 test("administrative report falls back to the fully synced attendance snapshot when a range-index key is absent", () => {
   const start=html.indexOf("function getAttendanceReportRecord(");
-  const end=html.indexOf("\\nfunction getAttendanceReportDates(",start);
+  const end=html.indexOf("\nfunction getAttendanceReportDates(",start);
   assert.ok(start>=0&&end>start);
   const source=html.slice(start,end);
-  assert.match(source,/window\\.__arcAttendanceReportIndex\\[key\\]\\|\\|db\\.attendance\\?\\.\\[key\\]\\|\\|null/);
+  assert.match(source,/window\.__arcAttendanceReportIndex\[key\]\|\|db\.attendance\?\.\[key\]\|\|null/);
 });
