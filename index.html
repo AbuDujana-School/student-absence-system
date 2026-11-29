@@ -12484,6 +12484,10 @@ function readEditableTeacherPermission(permissions, key, fallback = false) {
     const overrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object'
       ? p.additionalAdminOverrides : {};
     if (typeof overrides[key] === 'boolean') return overrides[key];
+    // Preserve the saved daily assignment, and map the former Additional Admin duty override
+    // to the new management permission until the administrator sets it explicitly.
+    if (key === 'duty' && typeof p.duty === 'boolean') return p.duty;
+    if (key === 'dutyManagement' && typeof overrides.duty === 'boolean') return overrides.duty;
     const defaults = {
       dashboard: true, studstats: true, behaviorstats: true, users: true, students: true,
       teachers: true, duty: false, dutyManagement: true, alerts: true, reports: true, sync: true,
