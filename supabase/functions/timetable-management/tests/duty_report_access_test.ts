@@ -198,3 +198,21 @@ Deno.test("daily-duty teachers still obey the current-period window and cannot u
     throw new Error("Duty manager lost the administrative period override");
   }
 });
+
+Deno.test("duty management does not grant a teacher the daily duty-report context", () => {
+  if (isDutyReportEligibleOnDay("teacher", { dutyManagement: true }, SETTINGS.subjectDays, "الجمعة")) {
+    throw new Error("Duty management was incorrectly treated as an assignment to report duty");
+  }
+  const allowed = canReadDutyReportPeriod({
+    principalType: "teacher",
+    permissions: { dutyManagement: true },
+    subjectDays: SETTINGS.subjectDays,
+    date: "2026-11-18",
+    weekday: "الأربعاء",
+    period: 1,
+    periods: SETTINGS.periods,
+    graceMinutes: 5,
+    now: WEDNESDAY,
+  });
+  if (allowed) throw new Error("Duty management incorrectly bypassed the active reporting period");
+});
