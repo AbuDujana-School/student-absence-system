@@ -1,0 +1,161 @@
+const { test, expect } = require("@playwright/test");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+
+const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+
+function styleBlock(id) {
+  const marker = '<style id="' + id + '">';
+  const start = source.indexOf(marker);
+  if (start < 0) throw new Error("Missing style block: " + id);
+  const end = source.indexOf("</style>", start);
+  if (end < 0) throw new Error("Unclosed style block: " + id);
+  return source.slice(start, end + "</style>".length);
+}
+
+function divElementById(id) {
+  const start = source.indexOf('<div id="' + id + '"');
+  if (start < 0) throw new Error("Missing element: " + id);
+  const tags = /<\/?div\b[^>]*>/gi;
+  tags.lastIndex = start;
+  let depth = 0;
+  let match;
+  while ((match = tags.exec(source))) {
+    if (match[0].startsWith("</")) depth -= 1;
+    else if (!match[0].endsWith("/>")) depth += 1;
+    if (depth === 0) return source.slice(start, tags.lastIndex);
+  }
+  throw new Error("Unclosed element: " + id);
+}
+
+function functionSource(startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start);
+  if (start < 0 || end < 0) throw new Error("Could not extract production function: " + startMarker);
+  return source.slice(start, end);
+}
+
+const viewportMeta = source.match(/<meta name="viewport"[^>]*>/i)?.[0];
+if (!viewportMeta) throw new Error("The production viewport meta tag is missing.");
+const loginMarkup = divElementById("loginView");
+const loginThemeFunction = functionSource("function initSchoolLoginTheme(){", "\nfunction initSchoolLoginLogoFallbacks(){");
+const loginPadFunction = functionSource("function initSchoolLoginPad(){", "\nasync function handleUserLogin(e)");
+const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8">${viewportMeta}
+${styleBlock("login-first-paint")}
+${styleBlock("premium-pin-login-style")}
+${styleBlock("premium-pin-responsive-layout")}
+</head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
+
+const adminModalMarkup = divElementById("adminModal");
+const adminCssIds = [
+  "admin-panel-universal-scroll-fix",
+  "universal-app-scroll-recovery",
+  "app-universal-vertical-scroll-repair",
+  "admin-report-behavior-scroll-fix",
+  "admin-dashboard-universal-scroll-fix"
+];
+const adminStyles = adminCssIds.map(styleBlock).join("\n");
+const adminFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;font-family:Arial,sans-serif}
+.hidden{display:none!important}.fixed{position:fixed}.inset-0{inset:0}.flex{display:flex}
+.items-center{align-items:center}.justify-center{justify-content:center}.flex-col{flex-direction:column}
+.w-full{width:100%}.glass-card{background:#fff;border:1px solid #ddd}
+</style>${adminStyles}</head><body>${adminModalMarkup}</body></html>`;
+
+const viewports = [
+  { name: "iPhone compact portrait", width: 375, height: 667 },
+  { name: "iPhone standard portrait", width: 390, height: 844 },
+  { name: "iPhone large portrait", width: 430, height: 932 },
+  { name: "iPhone landscape", width: 844, height: 390 }
+];
+
+async function createMobilePage(browser, viewport) {
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2
+  });
+  return { context, page: await context.newPage() };
+}
+
+for (const viewport of viewports) {
+  test("iOS WebKit receives real keypad taps — " + viewport.name, async ({ browser }) => {
+    const { context, page } = await createMobilePage(browser, viewport);
+    try {
+      await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+      await page.addScriptTag({ content:
+        "let schoolLoginKeyboardBound=false;let appLoginInProgress=false;let schoolLoginPinCode='';" +
+        "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
+        "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
+        "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
+        "function renderSchoolLoginPin(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
+        loginThemeFunction + loginPadFunction +
+        "window.__readSchoolPin=()=>schoolLoginPinCode;window.__submitCount=0;" +
+        "document.getElementById('schoolLoginForm').addEventListener('submit',e=>{e.preventDefault();window.__submitCount++;});" +
+        "initSchoolLoginPad();"
+      });
+
+      await page.locator('[data-digit="1"]').tap();
+      await page.locator('[data-digit="2"]').tap();
+      await page.locator('[data-digit="3"]').tap();
+      await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
+
+      await page.locator('[data-pin-action="delete"]').tap();
+      await page.locator('[data-digit="4"]').tap();
+      await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("124");
+
+      const submitShinePointerEvents = await page.locator("#loginSubmitBtn").evaluate(
+        button => getComputedStyle(button, "::after").pointerEvents
+      );
+      expect(submitShinePointerEvents).toBe("none");
+      await page.locator("#loginSubmitBtn").tap();
+      await expect.poll(() => page.evaluate(() => window.__submitCount)).toBe(1);
+
+      const theme = page.locator("#schoolLoginTheme");
+      if (await theme.count()) {
+        const before = await page.locator("#loginView").getAttribute("data-theme");
+        await theme.tap();
+        await expect(page.locator("#loginView")).not.toHaveAttribute("data-theme", before);
+      }
+
+      const metrics = await page.evaluate(() => ({
+        viewportWidth: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        viewportMeta: document.querySelector('meta[name="viewport"]').content
+      }));
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewportWidth + 1);
+      expect(metrics.viewportMeta).toContain("viewport-fit=cover");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("iOS WebKit can tap an admin action after scrolling the real modal shell", async ({ browser }) => {
+  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
+  try {
+    await page.setContent(adminFixture, { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => {
+      const modal = document.getElementById("adminModal");
+      modal.classList.remove("hidden");
+      document.getElementById("adminAuthSection")?.classList.add("hidden");
+      const content = document.getElementById("adminContentSection");
+      content.classList.remove("hidden");
+      content.innerHTML = '<section id="sec-ios-touch-fixture"><div style="height:1700px;padding:16px">محتوى اختبار طويل</div><button id="iosModalAction" type="button" style="height:56px;width:100%">إجراء الاختبار</button></section>';
+      window.__adminActionCount = 0;
+      document.getElementById("iosModalAction").addEventListener("click", () => window.__adminActionCount++);
+    });
+
+    const card = page.locator("#adminModal > .glass-card");
+    await expect.poll(() => card.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await card.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await page.locator("#iosModalAction").tap();
+    await expect.poll(() => page.evaluate(() => window.__adminActionCount)).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
