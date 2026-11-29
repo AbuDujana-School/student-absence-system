@@ -160,7 +160,7 @@ test("absence and behavior reports render into administrative-owned hosts while 
 
 test("legacy general reports permission preserves the comprehensive absence report only", () => {
   const policyStart = html.indexOf("function hasGranularReportPermissions(permissions)");
-  const policyEnd = html.indexOf("\\nfunction refreshReportPanelsVisibility()", policyStart);
+  const policyEnd = html.indexOf("\nfunction refreshReportPanelsVisibility()", policyStart);
   assert.ok(policyStart >= 0 && policyEnd > policyStart, "report permission policy must exist");
   const policySource = html.slice(policyStart, policyEnd);
   const policy = vm.runInNewContext(`(function () {
