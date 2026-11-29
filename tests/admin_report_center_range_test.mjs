@@ -346,7 +346,7 @@ test("comprehensive absence report class filter offers all grades and each live 
   for (const className of ["9/1", "9/2", "9/3", "10/1", "11/1", "12/1", "12/7"]) {
     assert.ok(options.includes('value="' + className + '"'), className + " individual option must be present");
   }
-  assert.equal((options.match(/value="9\\/1"/g) || []).length, 1, "duplicate live classes must not duplicate options");
+  assert.equal(options.split('value="9/1"').length - 1, 1, "duplicate live classes must not duplicate options");
 });
 
 test("comprehensive absence preview, PDF and Excel share the selected class scope", () => {
@@ -359,8 +359,8 @@ test("comprehensive absence preview, PDF and Excel share the selected class scop
   const excelStart = html.indexOf("function exportAttendanceExcel()");
   const excelEnd = html.indexOf("\nfunction populateReportClassSelect()", excelStart);
   const excel = html.slice(excelStart, excelEnd);
-  assert.match(render, /getComprehensiveAbsenceReportClasses\\(cf\\)/);
-  assert.match(printer, /getComprehensiveAbsenceReportClasses\\(cf\\)/);
-  assert.match(excel, /getComprehensiveAbsenceReportClasses\\(/);
-  assert.match(html, /var options=buildComprehensiveAbsenceReportClassOptions\\(\\)/, "administrative report center must show the same grade and class choices");
+  assert.ok(render.includes("getComprehensiveAbsenceReportClasses(cf)"));
+  assert.ok(printer.includes("getComprehensiveAbsenceReportClasses(cf)"));
+  assert.ok(excel.includes("getComprehensiveAbsenceReportClasses("));
+  assert.ok(html.includes("var options=buildComprehensiveAbsenceReportClassOptions()"), "administrative report center must show the same grade and class choices");
 });
