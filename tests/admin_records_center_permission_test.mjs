@@ -105,6 +105,8 @@ test("Student Affairs reports open inside the records center without granting da
   assert.ok(edge.includes("hasAdminRecordsCenterAccess(appPrincipal.type, appPrincipal.permissions"));
   assert.ok(edge.includes("permissionsFor(p, false, adminRecordsCenterAccess)"));
   assert.ok(edge.includes("const preserveAssignedStudentAffairsScope = adminRecordsCenterAccess && p.permissions?.studentAffairs === true;"));
+  assert.ok(edge.includes("const recordsCenterTeacherLookup = adminRecordsCenterAccess && p.type === \"admin\""));
+  assert.ok(edge.includes("reportsAccess = canAccessReportPermission(p.type, tp, \"reportStudentAffairs\", hasFullAdministrativeAccess(p), adminRecordsCenterAccess)"));
   assert.ok(edge.includes("(adminRecordsCenterAccess && !preserveAssignedStudentAffairsScope)"));
   assert.ok(edge.includes("mode === \"notice_issue_commit\""));
   assert.ok(timetableEdge.includes("isSchoolwideReport = action === \"timetable_substitution_report\""));

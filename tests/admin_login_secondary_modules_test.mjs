@@ -109,8 +109,10 @@ test("delegated admin permission grants reserve management without the general-a
 const morningLateness = await readFile(new URL("../supabase/functions/morning-assembly-lateness/index.ts", import.meta.url), "utf8");
 test("additional administrators use teacher-scoped morning lateness permissions", () => {
   assert.match(morningLateness, /return \{type:"teacher",name:principalName,permissions:buildAdditionalAdminPermissions\(user\)\}/);
-  assert.match(morningLateness, /canViewMorningLatenessReport\(\{principalType:principal\.type,nonDutyPermission:principal\.permissions\.morningAssemblyLatenessNonDuty === true,customPermission:principal\.permissions\.morningAssemblyLateness === true\}\)/);
-  assert.doesNotMatch(morningLateness, /principal\.permissions\.reportMorningAssemblyLateness !== true/);
+  const reportRoute = morningLateness.slice(morningLateness.indexOf('if (action === "report")'), morningLateness.indexOf('const requestedYear', morningLateness.indexOf('if (action === "report")')));
+  assert.match(reportRoute, /reportMorningAssemblyLateness === true/);
+  assert.doesNotMatch(reportRoute, /morningAssemblyLatenessNonDuty|permissions\.morningAssemblyLateness === true/);
+  assert.match(morningLateness, /principal\.permissions\.morningAssemblyLatenessNonDuty === true/);
   assert.doesNotMatch(morningLateness, /principal\.type === "admin" && principal\.name !== "مدير النظام العام"/);
 });
 

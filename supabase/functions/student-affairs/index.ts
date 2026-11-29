@@ -220,6 +220,9 @@ async function findPrincipal(pin: string, pepper: string): Promise<Principal | n
 }
 async function permissionsFor(p: { type: string; name: string; permissions?: Record<string, unknown> }, strictCompetition = false, adminRecordsCenterAccess = false) {
   const preserveAssignedStudentAffairsScope = adminRecordsCenterAccess && p.permissions?.studentAffairs === true;
+  const recordsCenterTeacherLookup = adminRecordsCenterAccess && p.type === "admin"
+    ? db.from("teachers").select("name,role,permissions").eq("name", p.name).maybeSingle()
+    : null;
   if (hasFullAdministrativeAccess(p) || (adminRecordsCenterAccess && !preserveAssignedStudentAffairsScope)) {
     const [{ data: classes }, { data: teachers }, { data: permissionRows }] = await Promise.all([
       db.from("classes").select("name"),
@@ -237,9 +240,9 @@ async function permissionsFor(p: { type: string; name: string; permissions?: Rec
     return { role: "admin", own_allowed_attendance_classes: all, own_allowed_behavior_classes: all, team_allowed_attendance_classes: all, team_allowed_behavior_classes: all, allowed_classes: all, allowed_attendance_classes: all, allowed_behavior_classes: all, attendance_statuses: ["absent", "late", "escape", "outside"], can_read_attendance: true, can_read_behavior: true, can_view_analytics: true, can_view_competition: true, competition_participant: false, can_print_attendance: true, can_print_behavior: true, can_print_combined: true, team_members: [], teacher_directory: teacherDirectory };
   }
   const principalPermissions = p.permissions && typeof p.permissions === "object" ? p.permissions : null;
-  const teacherLookup = principalPermissions
+  const teacherLookup = recordsCenterTeacherLookup || (principalPermissions
     ? Promise.resolve({ data: { name: p.name, role: p.type === "custom" ? "custom" : "teacher", permissions: principalPermissions }, error: null })
-    : db.from("teachers").select("name,role,permissions").eq("name", p.name).maybeSingle();
+    : db.from("teachers").select("name,role,permissions").eq("name", p.name).maybeSingle());
   const principalType = p.type === "admin" ? "teacher" : p.type;
   const [{ data }, { data: teacher }] = await Promise.all([
     db.from("student_affairs_permissions").select("*").eq("principal_type", principalType).eq("principal_name", p.name).maybeSingle(),
@@ -322,7 +325,7 @@ async function permissionsFor(p: { type: string; name: string; permissions?: Rec
     can_print_attendance: data?.can_print_attendance === true, can_print_behavior: data?.can_print_behavior === true,
     can_print_combined: data?.can_print_combined === true
   };
-  const reportsAccess = canAccessReportPermission(p.type, tp, "reportStudentAffairs", hasFullAdministrativeAccess(p));
+  const reportsAccess = canAccessReportPermission(p.type, tp, "reportStudentAffairs", hasFullAdministrativeAccess(p), adminRecordsCenterAccess);
   let reportClasses: string[] = [];
   if (reportsAccess) {
     const { data: classes, error: classesError } = await db.from("classes").select("name");

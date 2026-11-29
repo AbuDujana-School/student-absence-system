@@ -11540,7 +11540,7 @@ async function repPrint(){
 
 const REPORT_PERMISSION_KEYS = ['reportMorningAssemblyLateness','reportStudentAffairs','reportComprehensiveAbsence','reportClassLatenessFollowup','reportSubstitutionDistribution'];
 function canManageReportPermissions() {
-  return canBypassDashboard(activeUser);
+  return isGeneralAdminUser(activeUser) || isAdminAuthorized();
 }
 function hasGranularReportPermissions(permissions) {
   const p = permissions && typeof permissions === 'object' ? permissions : {};
