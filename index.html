@@ -8603,7 +8603,7 @@ function initSchoolLoginSky(){
  };
  resize();window.addEventListener("resize",resize,{passive:true});
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start();});
- if(typeof MutationObserver==="function"){const observer=new MutationObserver(start);observer.observe(loginView,{attributes:true,attributeFilter:["class"]});observer.observe(document.body,{attributes:true,attributeFilter:["class"]});}
+ if(typeof MutationObserver==="function"){const observer=new MutationObserver(()=>{if(isLoginVisible())start();else stop();});observer.observe(loginView,{attributes:true,attributeFilter:["class"]});observer.observe(document.body,{attributes:true,attributeFilter:["class"]});}
  if(reduced){if(isLoginVisible())draw(1000);}else start();
 }
 function initSchoolLoginPad(){
