@@ -26,8 +26,10 @@ export function buildAdditionalAdminPermissions(value: unknown): Record<string, 
     ? permissions.additionalAdminOverrides as Record<string, unknown> : {};
   const result = { ...ADDITIONAL_ADMIN_PERMISSION_DEFAULTS };
   for (const key of Object.keys(ADDITIONAL_ADMIN_PERMISSION_DEFAULTS)) {
-    if (typeof overrides[key] === "boolean") result[key] = overrides[key] as boolean;
-    else if (key === "duty" && typeof permissions.duty === "boolean") result[key] = permissions.duty;
+    // The teacher's stored duty flag is a daily assignment, not an admin override.
+    if (key === "duty" && typeof permissions.duty === "boolean") result[key] = permissions.duty;
+    else if (typeof overrides[key] === "boolean") result[key] = overrides[key] as boolean;
+    // Carry forward the old Additional Admin duty override as the new management grant.
     else if (key === "dutyManagement" && typeof overrides.duty === "boolean") result[key] = overrides.duty;
     else if (key === "adminRecords" && typeof permissions.adminRecords === "boolean") result[key] = permissions.adminRecords;
   }
