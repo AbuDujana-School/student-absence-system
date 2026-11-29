@@ -66,6 +66,30 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
       - name: Verify isolated app session schema, privileges, lifecycle, and cleanup
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/app_sessions_isolation.sql
+      - name: Prepare isolated beneficiary account tables
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.teachers (
+            name text PRIMARY KEY, role text NOT NULL,
+            pin_hash text NOT NULL, pin_salt text NOT NULL,
+            permissions jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
+          CREATE TABLE public.student_affairs_credentials (
+            principal_type text NOT NULL, principal_name text NOT NULL,
+            pin_salt text NOT NULL, pin_hash text NOT NULL,
+            source_hash text, source_salt text,
+            PRIMARY KEY (principal_type, principal_name)
+          );
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY, principal_type text NOT NULL,
+            principal_name text NOT NULL, expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          SQL
+      - name: Apply atomic beneficiary management migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
+      - name: Verify beneficiary permissions, PIN rotation, deletion and isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
       - name: Apply isolated official notice ledger migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261112150000_student_affairs_notice_ledger.sql
       - name: Apply official notice period validation correction
