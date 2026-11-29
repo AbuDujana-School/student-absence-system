@@ -13,7 +13,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-comprehensive-absence-report-1">
+<meta name="app-build" content="2026-11-29-login-sky-pause-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -8589,16 +8589,22 @@ function initSchoolLoginLogoFallbacks(){
  document.querySelectorAll("#loginView [data-school-logo]").forEach(frame=>{const img=frame.querySelector("img");if(!img||img.dataset.fallbackBound)return;img.dataset.fallbackBound="1";const fallback=()=>frame.classList.add("logo-fallback");img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();});
 }
 function initSchoolLoginSky(){
- const canvas=document.getElementById("schoolLoginSky"),ctx=canvas?.getContext?.("2d");if(!canvas||!ctx||canvas.dataset.bound)return;canvas.dataset.bound="1";
- const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;let w=0,h=0,stars=[],meteor=null,next=0,frame=0;
+ const canvas=document.getElementById("schoolLoginSky"),ctx=canvas?.getContext?.("2d"),view=document.getElementById("loginView");if(!canvas||!ctx||!view||canvas.dataset.bound)return;canvas.dataset.bound="1";
+ const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;let w=0,h=0,stars=[],meteor=null,next=0,frame=0,running=false,lastFrameAt=0;
+ const shouldAnimate=()=>!reduced&&!document.hidden&&!view.classList.contains("hidden")&&document.body.classList.contains("login-mode");
+ const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;running=false;lastFrameAt=0;};
+ const start=()=>{if(!shouldAnimate()||running)return;running=true;frame=requestAnimationFrame(draw);};
+ const syncAnimationState=()=>{if(shouldAnimate())start();else stop();};
  const resize=()=>{const d=Math.min(window.devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.max(1,Math.floor(w*d));canvas.height=Math.max(1,Math.floor(h*d));ctx.setTransform(d,0,0,d,0,0);stars=Array.from({length:Math.min(82,Math.max(28,Math.round(w*h/7200)))},(_,i)=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.25+.35,p:Math.random()*6.28,s:Math.random()*.0014+.0005,drift:Math.random()*.035+.008,bright:i%11===0}));};
- const draw=t=>{ctx.clearRect(0,0,w,h);const light=document.getElementById("loginView")?.dataset.theme==="light",rgb=light?"139,112,52":"255,236,190";
-  for(const star of stars){const a=.18+.72*Math.abs(Math.sin(t*star.s+star.p));ctx.fillStyle="rgba("+rgb+","+a+")";ctx.beginPath();if(star.bright){const r=2.5+2.8*a;ctx.moveTo(star.x,star.y-r);ctx.lineTo(star.x+r*.32,star.y-r*.32);ctx.lineTo(star.x+r,star.y);ctx.lineTo(star.x+r*.32,star.y+r*.32);ctx.lineTo(star.x,star.y+r);ctx.lineTo(star.x-r*.32,star.y+r*.32);ctx.lineTo(star.x-r,star.y);ctx.lineTo(star.x-r*.32,star.y-r*.32);ctx.closePath();}else ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fill();if(!reduced){star.y-=star.drift;if(star.y< -4)star.y=h+4;}}
-  if(!reduced&&t>next){meteor={x:w*(.45+Math.random()*.5),y:Math.random()*h*.3,life:1};next=t+5000+Math.random()*7000;}
+ const draw=t=>{frame=0;if(!shouldAnimate()){stop();return;}if(t-lastFrameAt<32){frame=requestAnimationFrame(draw);return;}lastFrameAt=t;ctx.clearRect(0,0,w,h);const light=view.dataset.theme==="light",rgb=light?"139,112,52":"255,236,190";
+  for(const star of stars){const a=.18+.72*Math.abs(Math.sin(t*star.s+star.p));ctx.fillStyle="rgba("+rgb+","+a+")";ctx.beginPath();if(star.bright){const r=2.5+2.8*a;ctx.moveTo(star.x,star.y-r);ctx.lineTo(star.x+r*.32,star.y-r*.32);ctx.lineTo(star.x+r,star.y);ctx.lineTo(star.x+r*.32,star.y+r*.32);ctx.lineTo(star.x,star.y+r);ctx.lineTo(star.x-r*.32,star.y+r*.32);ctx.lineTo(star.x-r,star.y);ctx.lineTo(star.x-r*.32,star.y-r*.32);ctx.closePath();}else ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fill();star.y-=star.drift;if(star.y< -4)star.y=h+4;}
+  if(t>next){meteor={x:w*(.45+Math.random()*.5),y:Math.random()*h*.3,life:1};next=t+5000+Math.random()*7000;}
   if(meteor){const g=ctx.createLinearGradient(meteor.x,meteor.y,meteor.x+70,meteor.y-40);g.addColorStop(0,"rgba("+rgb+","+meteor.life+")");g.addColorStop(1,"rgba("+rgb+",0)");ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(meteor.x,meteor.y);ctx.lineTo(meteor.x+70,meteor.y-40);ctx.stroke();meteor.x-=4.6;meteor.y+=2.5;meteor.life-=.026;if(meteor.life<=0)meteor=null;}
-  if(!reduced&&!document.hidden)frame=requestAnimationFrame(draw);
+  if(shouldAnimate())frame=requestAnimationFrame(draw);else running=false;
  };
- resize();window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",()=>{if(document.hidden)cancelAnimationFrame(frame);else if(!reduced)frame=requestAnimationFrame(draw);});if(!reduced)frame=requestAnimationFrame(draw);else draw(1000);
+ resize();window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",syncAnimationState);
+ if(typeof MutationObserver!=="undefined"){const observer=new MutationObserver(syncAnimationState);observer.observe(view,{attributes:true,attributeFilter:["class"]});observer.observe(document.body,{attributes:true,attributeFilter:["class"]});}
+ if(reduced)draw(1000);else syncAnimationState();
 }
 function initSchoolLoginPad(){
  const view=document.getElementById("loginView"),pad=document.getElementById("schoolLoginPad"),form=document.getElementById("schoolLoginForm");if(!view||!pad||!form)return;
