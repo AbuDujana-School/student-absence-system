@@ -65,3 +65,28 @@ test("database mutation is service-role-only and leaves historical school record
   assert.match(migration, /delete from public\.teachers/);
   assert.doesNotMatch(migration, /delete from public\.(attendance|behaviors|duty_reports|students|classes)/i);
 });
+
+test("teacher management controls use delegated click handling after dynamic list rendering", () => {
+  const renderer = functionBody(html, "function renderTeachersList()", "function filterTeachers()");
+  const binder = functionBody(html, "function bindTeacherManagementActions(container)", "function renderTeachersList()");
+  assert.match(renderer, /bindTeacherManagementActions\(c\)/);
+  assert.match(renderer, /data-teacher-action="permissions"/);
+  assert.match(renderer, /data-teacher-action="pin"/);
+  assert.match(renderer, /data-teacher-action="delete"/);
+  assert.doesNotMatch(renderer, /onclick="(?:openPermissionsModal|showTeacherPin|deleteTeacher)/);
+  assert.match(binder, /container\.addEventListener\(['"]click['"]/);
+  assert.match(binder, /openPermissionsModal\(idx\)/);
+  assert.match(binder, /await showTeacherPin\(idx\)/);
+  assert.match(binder, /await deleteTeacher\(idx\)/);
+});
+
+test("every permission field read by the teacher editor exists in its modal", () => {
+  const opener = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
+  const save = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
+  const referencedIds = [...new Set([...opener, ...save].flatMap(source =>
+    [...source.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(match => match[1])
+  ))];
+  for (const id of referencedIds) {
+    assert.ok(html.includes(`id="${id}"`), `Missing teacher permission control: ${id}`);
+  }
+});
