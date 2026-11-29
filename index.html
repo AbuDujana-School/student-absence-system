@@ -12268,13 +12268,29 @@ async function showTeacherPin(idx) {
   try {
     const pin = await generateUniquePin();
     const rec = await createPinRecord(pin);
+    const nextPermissions = { ...(t.permissions || {}), mustChangePin: true };
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تدوير رمز الدخول.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: t.name,
+      principal_role: 'teacher',
+      permissions: nextPermissions,
+      pin_hash: rec.hash,
+      pin_salt: rec.salt
+    }, token);
     t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = true;
-    dirtySets.teachers.add(t.name);
-    const success = await saveSystemDataToCloud();
+    t.permissions = nextPermissions;
+    dirtySets.teachers.delete(t.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderTeachersList();
     showPinModal(t.name, pin);
-    showToast(success ? 'تم إنشاء رمز جديد!' : 'حُفظ محلياً.', success ? 'success' : 'info');
-  } catch(e) { showToast('تعذر التوليد.', 'error'); }
+    showToast('تم حفظ رمز الدخول الجديد على الخادم وإلغاء الجلسات السابقة.', 'success');
+  } catch(e) {
+    console.error('Teacher PIN rotation failed:', e);
+    showToast(e?.message || 'فشل حفظ رمز الدخول الجديد؛ لم يتم اعتماد الرمز.', 'error');
+  }
 }
 async function editTeacherName(idx) {
   const t = db.teachers[idx]; if (!t) return;
@@ -12317,24 +12333,56 @@ async function editTeacherPin(idx) {
   const np = await showPrompt(`الرمز الجديد لـ (${t.name}):`, { title: 'تعديل يدوي', inputMode: 'numeric' });
   if (!np || !np.trim()) return;
   const tr = np.trim();
-  if (tr.length < 4) { showToast('4 أرقام على الأقل.', 'error'); return; }
+  if (tr.length < 4 || tr.length > 10 || !/^\\d+$/.test(tr)) { showToast('أدخل رمزاً من 4 إلى 10 أرقام.', 'error'); return; }
   if (await isPinTaken(tr, t.name)) { showToast('مستخدم.', 'error'); return; }
-  const rec = await createPinRecord(tr);
-  t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = false;
-  dirtySets.teachers.add(t.name);
-  const s = await saveSystemDataToCloud();
-  renderTeachersList();
-  showToast(s ? 'تم.' : 'حُفظ محلياً.', s ? 'success' : 'info');
+  try {
+    const rec = await createPinRecord(tr);
+    const nextPermissions = { ...(t.permissions || {}), mustChangePin: false };
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل رمز الدخول.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: t.name,
+      principal_role: 'teacher',
+      permissions: nextPermissions,
+      pin_hash: rec.hash,
+      pin_salt: rec.salt
+    }, token);
+    t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = false;
+    t.permissions = nextPermissions;
+    dirtySets.teachers.delete(t.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderTeachersList();
+    showToast('تم حفظ رمز الدخول الجديد على الخادم وإلغاء الجلسات السابقة.', 'success');
+  } catch(e) {
+    console.error('Manual teacher PIN update failed:', e);
+    showToast(e?.message || 'فشل حفظ رمز الدخول؛ لم يتم اعتماد التغيير.', 'error');
+  }
 }
 async function deleteTeacher(idx) {
   const t = db.teachers[idx]; if (!t) return;
-  const ok = await showConfirm(`حذف (${t.name}) نهائياً؟`, { danger: true }); if (!ok) return;
-  db.teachers.splice(idx, 1); dirtySets.teachers.add(t.name);
-  await saveSystemDataToCloud();
-  await queueCloudDelete('teachers', { name: t.name, role: 'teacher' });
-  renderTeachersList();
-  showToast('أُخفي الحساب محلياً؛ حذف سجله من الخادم لم يُنفذ وهو بانتظار المراجعة.', 'info');
-  if (activeUser?.type === 'teacher' && activeUser?.name === t.name) { showToast('تم حذف حسابك.', 'error'); setTimeout(() => _performLogout(), 800); }
+  const ok = await showConfirm(`حذف حساب (${t.name}) نهائياً؟ ستُحذف بيانات الدخول والجلسات الخاصة بهذا الحساب فقط، ولن تُحذف سجلات الغياب أو السلوك أو المناوبة أو السجلات التاريخية.`, { danger: true });
+  if (!ok) return;
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل حذف المستفيد.');
+    await appAuthRequest({
+      action: 'admin_delete_beneficiary',
+      principal_name: t.name,
+      principal_role: 'teacher'
+    }, token);
+    const currentIndex = db.teachers.findIndex(item => item.name === t.name);
+    if (currentIndex >= 0) db.teachers.splice(currentIndex, 1);
+    dirtySets.teachers.delete(t.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    renderTeachersList();
+    showToast('تم حذف حساب المستفيد وجلساته من الخادم. السجلات التاريخية محفوظة.', 'success');
+  } catch(e) {
+    console.error('Teacher deletion failed:', e);
+    showToast(e?.message || 'فشل حذف المستفيد؛ لم تتغير القائمة المحلية.', 'error');
+  }
 }
 function openPermissionsModal(idx) {
   const t = db.teachers[idx]; if (!t) return;
@@ -12378,42 +12426,63 @@ function closePermissionsModal() { document.getElementById('teacherPermissionsMo
 async function saveTeacherPermissions() {
   if (currentEditingTeacherIndex === null) return;
   const t = db.teachers[currentEditingTeacherIndex]; if (!t) return;
-  if (!t.permissions) t.permissions = {};
-  t.permissions.attendance = document.getElementById('perm_p_attendance').checked;
-  t.permissions.behavior = document.getElementById('perm_p_behavior').checked;
-  t.permissions.dutyToday = document.getElementById('perm_p_dutyToday').checked;
-  t.permissions.morningAssemblyLateness = document.getElementById('perm_p_morningAssemblyLateness').checked;
-  t.permissions.morningAssemblyLatenessNonDuty = document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked;
-  t.permissions.reserve = document.getElementById('perm_p_reserve').checked;
-  t.permissions.dashboard = document.getElementById('perm_p_dashboard').checked;
-  t.permissions.studstats = document.getElementById('perm_p_studstats').checked;
-  t.permissions.behaviorstats = document.getElementById('perm_p_behaviorstats').checked;
-  t.permissions.users = document.getElementById('perm_p_users').checked;
-  t.permissions.teachers = document.getElementById('perm_p_teachers').checked;
-  t.permissions.students = document.getElementById('perm_p_students').checked;
-  t.permissions.alerts = document.getElementById('perm_p_alerts').checked;
+  const nextPermissions = { ...(t.permissions || {}) };
+  nextPermissions.attendance = document.getElementById('perm_p_attendance').checked;
+  nextPermissions.behavior = document.getElementById('perm_p_behavior').checked;
+  nextPermissions.dutyToday = document.getElementById('perm_p_dutyToday').checked;
+  nextPermissions.morningAssemblyLateness = document.getElementById('perm_p_morningAssemblyLateness').checked;
+  nextPermissions.morningAssemblyLatenessNonDuty = document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked;
+  nextPermissions.reserve = document.getElementById('perm_p_reserve').checked;
+  nextPermissions.dashboard = document.getElementById('perm_p_dashboard').checked;
+  nextPermissions.studstats = document.getElementById('perm_p_studstats').checked;
+  nextPermissions.behaviorstats = document.getElementById('perm_p_behaviorstats').checked;
+  nextPermissions.users = document.getElementById('perm_p_users').checked;
+  nextPermissions.teachers = document.getElementById('perm_p_teachers').checked;
+  nextPermissions.students = document.getElementById('perm_p_students').checked;
+  nextPermissions.alerts = document.getElementById('perm_p_alerts').checked;
   if (canManageReportPermissions()) {
-    t.permissions.reportMorningAssemblyLateness = document.getElementById('perm_p_reportMorningAssemblyLateness').checked;
-    t.permissions.reportStudentAffairs = document.getElementById('perm_p_reportStudentAffairs').checked;
-    t.permissions.reportComprehensiveAbsence = document.getElementById('perm_p_reportComprehensiveAbsence').checked;
-    t.permissions.reportClassLatenessFollowup = document.getElementById('perm_p_reportClassLatenessFollowup').checked;
-    t.permissions.reportSubstitutionDistribution = document.getElementById('perm_p_reportSubstitutionDistribution').checked;
-    t.permissions.reports = REPORT_PERMISSION_KEYS.some(key => t.permissions[key] === true);
+    nextPermissions.reportMorningAssemblyLateness = document.getElementById('perm_p_reportMorningAssemblyLateness').checked;
+    nextPermissions.reportStudentAffairs = document.getElementById('perm_p_reportStudentAffairs').checked;
+    nextPermissions.reportComprehensiveAbsence = document.getElementById('perm_p_reportComprehensiveAbsence').checked;
+    nextPermissions.reportClassLatenessFollowup = document.getElementById('perm_p_reportClassLatenessFollowup').checked;
+    nextPermissions.reportSubstitutionDistribution = document.getElementById('perm_p_reportSubstitutionDistribution').checked;
+    nextPermissions.reports = REPORT_PERMISSION_KEYS.some(key => nextPermissions[key] === true);
   }
-  t.permissions.duty = document.getElementById('perm_p_duty').checked;
-  t.permissions.sync = document.getElementById('perm_p_sync').checked;
-  t.permissions.security = document.getElementById('perm_p_security').checked;
-  t.permissions.admin = document.getElementById('perm_p_admin').checked;
-  if (t.permissions.additionalAdmin === true) { t.permissions.additionalAdminOverrides = { ...(t.permissions.additionalAdminOverrides && typeof t.permissions.additionalAdminOverrides === 'object' ? t.permissions.additionalAdminOverrides : {}), adminRecords: document.getElementById('perm_p_adminRecords').checked }; } else { t.permissions.adminRecords = document.getElementById('perm_p_adminRecords').checked; }
+  nextPermissions.duty = document.getElementById('perm_p_duty').checked;
+  nextPermissions.sync = document.getElementById('perm_p_sync').checked;
+  nextPermissions.security = document.getElementById('perm_p_security').checked;
+  nextPermissions.admin = document.getElementById('perm_p_admin').checked;
+  if (nextPermissions.additionalAdmin === true) {
+    nextPermissions.additionalAdminOverrides = {
+      ...(nextPermissions.additionalAdminOverrides && typeof nextPermissions.additionalAdminOverrides === 'object' ? nextPermissions.additionalAdminOverrides : {}),
+      adminRecords: document.getElementById('perm_p_adminRecords').checked
+    };
+  } else {
+    nextPermissions.adminRecords = document.getElementById('perm_p_adminRecords').checked;
+  }
   const chosenDutyDay = document.getElementById('perm_teacher_duty_day').value;
-  t.permissions.dutyDay = SCHOOL_DAYS.includes(chosenDutyDay) ? chosenDutyDay : '';
-  dirtySets.teachers.add(t.name);
-  const ok = await saveSystemDataToCloud();
-  closePermissionsModal();
-  renderTeachersList();
-  showToast(ok ? 'تم حفظ الصلاحيات.' : 'حُفظ محلياً.', ok ? 'success' : 'info');
+  nextPermissions.dutyDay = SCHOOL_DAYS.includes(chosenDutyDay) ? chosenDutyDay : '';
+  try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل حفظ الصلاحيات.');
+    await appAuthRequest({
+      action: 'admin_update_beneficiary',
+      principal_name: t.name,
+      principal_role: 'teacher',
+      permissions: nextPermissions
+    }, token);
+    t.permissions = nextPermissions;
+    dirtySets.teachers.delete(t.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    closePermissionsModal();
+    renderTeachersList();
+    showToast('تم حفظ الصلاحيات على الخادم بنجاح.', 'success');
+  } catch(e) {
+    console.error('Teacher permissions save failed:', e);
+    showToast(e?.message || 'فشل حفظ الصلاحيات؛ بقيت النافذة مفتوحة ولم يُعتمد التغيير.', 'error');
+  }
 }
-
 /* ============ Custom Users ============ */
 async function addCustomUser() {
   const name = document.getElementById('newCustomUserName').value.trim();
