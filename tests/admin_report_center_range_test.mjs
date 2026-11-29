@@ -287,7 +287,7 @@ test("administrative report falls back to the fully synced attendance snapshot w
 
 test("report host element resolves dashboard IDs and isolated administrative report IDs", () => {
   const start = html.indexOf("function adminReportHostElement(id)");
-  const end = html.indexOf("\\nfunction getAttendanceReportRecord", start);
+  const end = html.indexOf("function getAttendanceReportRecord", start + "function adminReportHostElement(id)".length);
   assert.ok(start >= 0 && end > start, "report host element helper must exist");
   const helperSource = html.slice(start, end);
   const elements = new Map([
