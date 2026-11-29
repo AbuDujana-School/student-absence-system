@@ -157,13 +157,18 @@ test("admin login defers full timetable portal status loading until the settings
   assert.ok(settingsGate >= 0 && settingsTab.indexOf("timetableLoadPortalStatus();", settingsGate) > settingsGate);
 });
 
-test("authenticated cloud bootstrap reuses the offline snapshot already restored during app boot", () => {
+test("authenticated cloud bootstrap shares the deferred offline snapshot restore", () => {
   const loader = section("async function loadSystemDataFromCloud()", "function syncValuesEqual");
   assert.match(loader, /const offlineSnapshotAvailable = await ensureOfflineSnapshotRestored\(\)/);
   assert.match(html, /let offlineSnapshotRestorePromise = null/);
   assert.match(html, /function ensureOfflineSnapshotRestored\(\)/);
   const boot = section("window.addEventListener('DOMContentLoaded'", "function ");
-  assert.match(boot, /offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\)/);
+  assert.match(boot, /const startOfflineSnapshotRestore = \(\) =>/);
+  assert.match(boot, /ensureOfflineSnapshotRestored\(\)\.then\(available =>/);
+  assert.match(boot, /requestAnimationFrame\(\(\) => window\.setTimeout\(startOfflineSnapshotRestore, 0\)\)/);
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
+  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
+  assert.ok(login.indexOf("await ensureOfflineSnapshotRestored()") < login.indexOf("hasUsableOfflineLoginSnapshot()"));
 });
 
 test("cloud bootstrap bounds IndexedDB snapshot persistence so verification cannot hang", () => {
@@ -392,11 +397,14 @@ test("morning assembly today response is discarded if the Oman date changes duri
 });
 
 
-test("a cold app launch always shows the direct PIN gate before any previous session is restored", () => {
+test("a cold app launch shows the PIN gate without waiting for IndexedDB restoration", () => {
   const boot = section("window.addEventListener('DOMContentLoaded'", "function ");
   assert.equal(boot.includes("await checkExistingSession();"), false, "cold start must not silently restore an earlier browser session");
   assert.ok(boot.includes('document.body.classList.add("login-mode")'));
   assert.ok(boot.includes('document.getElementById("loginView")?.classList.remove("hidden")'));
   assert.ok(boot.includes('document.getElementById("dashboardSelectionView")?.classList.add("hidden")'));
-  assert.ok(boot.includes("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()"));
+  assert.match(boot, /const startOfflineSnapshotRestore = \(\) =>/);
+  assert.doesNotMatch(boot, /offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\)/);
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
+  assert.match(login, /if \(useLegacyLogin\) \{\s*offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored\(\);\s*\}/);
 });

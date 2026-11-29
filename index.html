@@ -7589,7 +7589,21 @@ window.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   try { const savedOffset = localStorage.getItem('abuDujana_timeOffset'); if (savedOffset !== null) serverTimeOffset = Number(savedOffset) || 0; } catch(e) {}
-  offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored();
+  // Let the PIN gate paint and become interactive before opening IndexedDB.
+  // The same promise is shared with offline login and the authenticated cloud bootstrap.
+  const startOfflineSnapshotRestore = () => {
+    void ensureOfflineSnapshotRestored().then(available => {
+      offlineSnapshotRestoredAtBoot = available;
+    }).catch(error => {
+      offlineSnapshotRestoredAtBoot = false;
+      console.warn('Background offline snapshot restore failed; safe fallback will be retried when needed.', error);
+    });
+  };
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0));
+  } else {
+    window.setTimeout(startOfflineSnapshotRestore, 0);
+  }
   syncServerTime();
   // Authentication/session restoration now precedes every protected cloud-table read.
   // Every fresh app launch begins at the PIN gate. The previous browser session is not silently reused.
@@ -8651,6 +8665,11 @@ async function handleUserLogin(e) {
         if (loginTimeoutId !== null) clearTimeout(loginTimeoutId);
         loginTimeoutId = null;
       }
+    }
+    // Offline PIN verification depends on the restored local credential snapshot.
+    // Wait here only when the server path is unavailable; never block the initial PIN screen.
+    if (useLegacyLogin) {
+      offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored();
     }
     if (useLegacyLogin && !hasUsableOfflineLoginSnapshot()) {
       throw new Error('لا توجد نسخة محلية موثوقة لتسجيل الدخول دون اتصال. اتصل بالإنترنت وأعد المحاولة.');

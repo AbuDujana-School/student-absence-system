@@ -364,16 +364,24 @@ Deno.test("an empty successful permission-gateway response never falls back to d
 });
 
 
-Deno.test("unauthenticated startup opens the direct PIN gate and never fetches protected school tables", () => {
+Deno.test("unauthenticated startup shows the PIN gate before local snapshot restoration and never fetches protected school tables", () => {
   const boot = section("window.addEventListener('DOMContentLoaded', async () => {", "function initDarkMode()");
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
-  const snapshotRestore = boot.indexOf("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()");
+  const snapshotRestore = boot.indexOf("const startOfflineSnapshotRestore = () =>");
   const pinGate = boot.indexOf('document.body.classList.add("login-mode")');
-  assert(snapshotRestore >= 0, "Startup may restore only the local snapshot before login");
-  assert(pinGate > snapshotRestore, "The PIN gate must be displayed after local-only snapshot restoration");
+  assert(snapshotRestore >= 0, "Startup must schedule local-only snapshot restoration");
+  assert(pinGate > snapshotRestore, "The PIN gate must be shown after scheduling the non-blocking restore");
+  assert(boot.includes("requestAnimationFrame(() => window.setTimeout(startOfflineSnapshotRestore, 0))"),
+    "The IndexedDB restore must begin after an initial paint opportunity");
+  assert(!boot.includes("await ensureOfflineSnapshotRestored()"), "Boot must not wait for IndexedDB before making the PIN gate available");
   assert(!boot.includes("await checkExistingSession()"), "Startup must not silently restore a previous principal or bypass the PIN gate");
   const startupBeforeLogin = boot.slice(0, pinGate);
   assert(!startupBeforeLogin.includes("loadSystemDataFromCloud("), "Startup must not directly download school tables before PIN authentication");
+  const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord(");
+  const offlineRestore = login.indexOf("offlineSnapshotRestoredAtBoot = await ensureOfflineSnapshotRestored()");
+  const offlineCredentialCheck = login.indexOf("hasUsableOfflineLoginSnapshot()");
+  assert(offlineRestore >= 0 && offlineRestore < offlineCredentialCheck,
+    "Offline PIN validation must await the shared local snapshot restore");
   const noUserGuard = load.indexOf("if (!activeUser)");
   const localOnlyGuard = load.indexOf("if (localOnlySession)", noUserGuard);
   const secureSessionGuard = load.indexOf("if (navigator.onLine && !await ensureAppAuthSession())", localOnlyGuard);
