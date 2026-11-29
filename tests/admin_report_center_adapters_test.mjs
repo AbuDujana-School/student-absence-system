@@ -35,7 +35,7 @@ test("unknown reports and missing adapters fail closed",async()=>{
  await assert.rejects(registry.execute("absence",{},{ }),/محوّل التقرير غير محمّل/);
 });
 test("the report center uses the detachable registry for catalog and dispatch",()=>{
- assert.match(html,/<script src="\.\/admin-report-center-adapters\.js\?v=20261129-independent-2"><\/script>/);
+ assert.match(html,/<script defer src="\.\/admin-report-center-adapters\.js\?v=20261129-independent-2"><\/script>/);
  const cs=html.indexOf("function reportCatalog()"),ce=html.indexOf("\nfunction reportsView()",cs);
  assert.ok(cs>=0&&ce>cs);assert.match(html.slice(cs,ce),/registry\.list/);
  const as=html.indexOf("async function reportAction(k,from,to)"),ae=html.indexOf("\nfunction statsView()",as);

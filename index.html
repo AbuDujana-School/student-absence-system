@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="//cdn.tailwindcss.com">
+<link rel="dns-prefetch" href="//cdn.jsdelivr.net">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>(function(){var ua=navigator.userAgent||"";if(/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))document.documentElement.classList.add("ios-webkit-device");})();</script>
@@ -44,7 +48,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-lazy-chartjs-1">
+<meta name="app-build" content="2026-11-29-fast-login-bootstrap-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -4759,11 +4763,105 @@ function saSwitchMainSection(secNumber){
 }
 </script>
 
-<script src="https://cdn.tailwindcss.com"></script>
+<!-- Critical PIN interaction bootstrap: works while optional libraries are still downloading. -->
+<script>
+(function () {
+  var view = document.getElementById("loginView");
+  var pad = document.getElementById("schoolLoginPad");
+  var dots = document.getElementById("schoolLoginDots");
+  var pinBox = document.getElementById("schoolLoginPinBox");
+  var form = document.getElementById("schoolLoginForm");
+  var themeButton = document.getElementById("schoolLoginTheme");
+  if (!view || !pad || !dots || !form || pad.dataset.earlyBound) return;
+
+  var pendingPin = "";
+  var maxLength = 20;
+  var render = function () {
+    dots.replaceChildren();
+    for (var i = 0; i < pendingPin.length; i++) {
+      var dot = document.createElement("span");
+      dot.className = "sl-dot filled";
+      dot.setAttribute("aria-hidden", "true");
+      dots.appendChild(dot);
+    }
+    dots.classList.toggle("mid", pendingPin.length > 8 && pendingPin.length <= 12);
+    dots.classList.toggle("long", pendingPin.length > 12);
+    dots.setAttribute("aria-label", pendingPin.length ? "تم إدخال " + pendingPin.length + " أرقام" : "فارغ");
+    pinBox && pinBox.classList.toggle("active", pendingPin.length > 0);
+    window.__schoolLoginEarlyPin = pendingPin;
+  };
+  var applyTheme = function (theme) {
+    view.dataset.theme = theme;
+    if (themeButton) {
+      themeButton.textContent = theme === "dark" ? "🌙" : "☀️";
+      themeButton.setAttribute("aria-label", theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي");
+    }
+    try { localStorage.setItem("abuDujana_loginTheme", theme); } catch (error) {}
+  };
+  try { applyTheme(localStorage.getItem("abuDujana_loginTheme") === "light" ? "light" : "dark"); }
+  catch (error) { applyTheme("dark"); }
+  if (themeButton && !themeButton.dataset.bound) {
+    themeButton.dataset.bound = "1";
+    themeButton.addEventListener("click", function () {
+      applyTheme(view.dataset.theme === "dark" ? "light" : "dark");
+    });
+  }
+
+  window.__schoolLoginEarlySubmitRequested = false;
+  window.__schoolLoginEarlyPinClear = function () { pendingPin = ""; };
+  form.onsubmit = function (event) {
+    var api = window.__schoolLoginPinApi;
+    if (!api || typeof api.submit !== "function") {
+      event.preventDefault();
+      window.__schoolLoginEarlySubmitRequested = true;
+      return false;
+    }
+    return api.submit(event);
+  };
+  pad.dataset.earlyBound = "1";
+  pad.dataset.bound = "1";
+  pad.addEventListener("click", function (event) {
+    var button = event.target.closest("button.sl-key");
+    if (!button || button.disabled) return;
+    var api = window.__schoolLoginPinApi;
+    if (api) {
+      if (button.dataset.pinAction === "delete") api.remove();
+      else if (button.dataset.digit) api.append(button.dataset.digit);
+    } else {
+      if (button.dataset.pinAction === "delete") pendingPin = pendingPin.slice(0, -1);
+      else if (button.dataset.digit && /^[0-9]$/.test(button.dataset.digit) && pendingPin.length < maxLength) pendingPin += button.dataset.digit;
+      render();
+    }
+    var rect = button.getBoundingClientRect();
+    var ripple = document.createElement("span");
+    ripple.className = "sl-ripple";
+    ripple.style.left = (event.clientX ? event.clientX - rect.left : rect.width / 2) + "px";
+    ripple.style.top = (event.clientY ? event.clientY - rect.top : rect.height / 2) + "px";
+    button.appendChild(ripple);
+    window.setTimeout(function () { ripple.remove(); }, 620);
+  });
+
+  form.addEventListener("submit", function (event) {
+    if (!window.__schoolLoginPinApi) {
+      event.preventDefault();
+      window.__schoolLoginEarlySubmitRequested = true;
+    }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (window.__schoolLoginPinApi || view.classList.contains("hidden")) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target && event.target.matches("input,textarea,select,[contenteditable='true']")) return;
+    if (event.key === "Backspace") { event.preventDefault(); pendingPin = pendingPin.slice(0, -1); render(); return; }
+    if (event.key === "Enter") { event.preventDefault(); window.__schoolLoginEarlySubmitRequested = true; return; }
+    if (/^[0-9]$/.test(event.key)) { event.preventDefault(); if (pendingPin.length < maxLength) pendingPin += event.key; render(); }
+  });
+  render();
+})();
+</script>
+<script defer src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./timetable-pdf-import.js"></script>
+<script defer src="./timetable-pdf-import.js"></script>
 <!-- Chart.js is loaded on demand when a chart view is opened. -->
-<script>tailwind.config = { darkMode: 'class' }</script>
+<script>window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };</script>
 <script>
 /* ============ Supabase & Crypto config ============ */
 // Cloudflare branch previews must never point at the live school database.
@@ -8664,6 +8762,13 @@ function initSchoolLoginSky(){
 }
 function initSchoolLoginPad(){
  const view=document.getElementById("loginView"),pad=document.getElementById("schoolLoginPad"),form=document.getElementById("schoolLoginForm");if(!view||!pad||!form)return;
+ window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};
+ schoolLoginPinCode=normalizeAppPinDigits(String(window.__schoolLoginEarlyPin||schoolLoginPinCode)).slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
+ window.__schoolLoginEarlyPin="";
+ if(typeof window.__schoolLoginEarlyPinClear==="function"){
+  window.__schoolLoginEarlyPinClear();
+  try{delete window.__schoolLoginEarlyPinClear;}catch(error){window.__schoolLoginEarlyPinClear=null;}
+ }
  initSchoolLoginTheme();initSchoolLoginLogoFallbacks();initSchoolLoginSky();renderSchoolLoginPin();
  if(!pad.dataset.bound){pad.dataset.bound="1";pad.addEventListener("click",event=>{const button=event.target.closest("button.sl-key");if(!button||button.disabled)return;const r=button.getBoundingClientRect(),rip=document.createElement("span");rip.className="sl-ripple";rip.style.left=(event.clientX?event.clientX-r.left:r.width/2)+"px";rip.style.top=(event.clientY?event.clientY-r.top:r.height/2)+"px";button.appendChild(rip);window.setTimeout(()=>rip.remove(),620);if(button.dataset.pinAction==="delete")deleteSchoolLoginDigit();else if(button.dataset.digit)appendSchoolLoginDigit(button.dataset.digit);});}
  if(!schoolLoginKeyboardBound){schoolLoginKeyboardBound=true;document.addEventListener("keydown",event=>{
@@ -8674,6 +8779,7 @@ function initSchoolLoginPad(){
   const raw=/^[0-9]$/.test(event.key)?event.key:/^Numpad[0-9]$/.test(event.code)?event.code.slice(-1):event.key;
   const digit=normalizeAppPinDigits(raw);if(/^[0-9]$/.test(digit)){event.preventDefault();appendSchoolLoginDigit(digit);}
  });}
+ if(window.__schoolLoginEarlySubmitRequested){window.__schoolLoginEarlySubmitRequested=false;window.setTimeout(()=>form.requestSubmit(),0);}
 }
 
 async function handleUserLogin(e) {
@@ -13548,7 +13654,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-lazy-chartjs-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261129-fast-login-bootstrap-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -17293,11 +17399,11 @@ html.dark #teacherTimetableWeekGrid tr.teacher-timetable-current-day-row > td.te
   background-image: linear-gradient(rgba(255, 220, 125, 0.10), rgba(255, 220, 125, 0.10)) !important;
 }
 </style>
-<script src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
-<script src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
-<script src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
-<script src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
-<script src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>
+<script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>
+<script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>
+<script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>
+<script defer src="./admin-report-center-adapters.js?v=20261129-independent-2"></script>
+<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-1"></script>
 
 <style id="substitution-single-screen-theme-v3">
 #substitutionView{position:relative;min-height:100vh;overflow-x:hidden;background:#e9eff5;color:#0f2338}html.dark #substitutionView{background:#0b1622;color:#f1f6fa}#substitutionView .subx-bg-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}#substitutionView .subx-glow{position:absolute;border-radius:50%;filter:blur(75px);opacity:.2}#substitutionView .subx-glow-1{width:320px;height:320px;top:-80px;right:-60px;background:#183653}#substitutionView .subx-glow-2{width:280px;height:280px;bottom:-60px;left:-60px;background:#168c85}#substitutionView .subx-glow-3{width:200px;height:200px;top:45%;left:30%;background:#d5a64a}#substitutionView .subx-wrapper{z-index:1}
