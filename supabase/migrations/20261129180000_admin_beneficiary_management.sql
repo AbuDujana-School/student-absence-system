@@ -16,6 +16,8 @@ set search_path = public, pg_temp
 as $$
 declare
   v_permissions jsonb;
+  v_existing_permissions jsonb;
+  v_key text;
   v_rows integer;
 begin
   if p_action not in ('update', 'delete')
@@ -38,14 +40,39 @@ begin
       raise exception 'Invalid PIN credential material' using errcode = '22023';
     end if;
 
+    select permissions into v_permissions
+      from public.teachers
+     where name = p_principal_name and role = p_principal_role
+     for update;
+    if not found then
+      raise exception 'Beneficiary not found' using errcode = 'P0002';
+    end if;
+
+    -- Preserve Student Affairs-owned fields from the canonical server row.
+    -- The general admin editor must never overwrite supervision/competition
+    -- assignments that are maintained by the separate Student Affairs module.
+    v_permissions := p_permissions;
+    foreach v_key in array array[
+      'studentAffairs', 'can_view_competition', 'competition_participant',
+      'competition_team_name', 'competition_team_classes',
+      'student_affairs_role', 'student_affairs_team_name',
+      'supervisor_team_leader_name'
+    ] loop
+      if v_existing_permissions ? v_key then
+        v_permissions := jsonb_set(v_permissions, array[v_key], v_existing_permissions -> v_key, true);
+      else
+        v_permissions := v_permissions - v_key;
+      end if;
+    end loop;
+
     update public.teachers
-       set permissions = p_permissions,
+       set permissions = v_permissions,
            pin_hash = coalesce(p_pin_hash, pin_hash),
            pin_salt = coalesce(p_pin_salt, pin_salt)
      where name = p_principal_name and role = p_principal_role;
     get diagnostics v_rows = row_count;
     if v_rows <> 1 then
-      raise exception 'Beneficiary not found' using errcode = 'P0002';
+      raise exception 'Beneficiary update was not confirmed' using errcode = 'P0002';
     end if;
 
     -- A PIN rotation invalidates active sessions for this account immediately.
