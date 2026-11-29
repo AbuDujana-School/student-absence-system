@@ -90,7 +90,11 @@ test("server-side duty report context treats daily duty as assignment, not manag
 });
 
 test("duty report data is schoolwide for managers and own-submission-only for reporters", () => {
-  const policy = section(appDataPolicy, 'if (table === "duty_reports")', "return false;");
+  const dutyStart = appDataPolicy.indexOf('if (table === "duty_reports")');
+  const dutyEnd = appDataPolicy.indexOf("\n  }\n\n  return false;", dutyStart);
+  assert.notEqual(dutyStart, -1);
+  assert.notEqual(dutyEnd, -1);
+  const policy = appDataPolicy.slice(dutyStart, dutyEnd);
   assert.match(policy, /permissions\.dutyManagement === true/);
   assert.match(policy, /row\.reported_by[\s\S]*principal\.name/);
   assert.doesNotMatch(policy, /permissions\.duty === true &&[\s\S]*classes\.has/);
