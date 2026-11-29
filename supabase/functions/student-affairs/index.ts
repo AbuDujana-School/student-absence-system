@@ -79,11 +79,12 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
   ]);
   if (adminError || adminSecureError) throw new Error("Unable to load administrator login record");
   const adminRecord = adminSetting?.value;
+  const loadLegacyPeppers = createSingleFlightAsyncLoader(getLegacyPeppers);
   if (adminRecord?.hash && adminRecord?.salt) {
     const secure = adminSecure as any;
     const adminMatches = secure && secure.source_hash === adminRecord.hash && secure.source_salt === adminRecord.salt
       ? await verifyNewPin(pin, secure.pin_salt, secure.pin_hash, pepper)
-      : await verifyExistingPin(pin, adminRecord.salt, adminRecord.hash, legacy || (legacy = await getLegacyPeppers()));
+      : await verifyExistingPin(pin, adminRecord.salt, adminRecord.hash, await loadLegacyPeppers());
     if (adminMatches) {
       return {
         type: "admin", adminScope: "general", name: "مدير النظام العام",
@@ -115,7 +116,6 @@ async function findAppPrincipal(pin: string, pepper: string): Promise<AppPrincip
     });
   }
   const secureMap = new Map((upgraded || []).map((item: any) => [item.principal_type + "|" + item.principal_name, item]));
-  const loadLegacyPeppers = createSingleFlightAsyncLoader(getLegacyPeppers);
   return await resolveAppPrincipal(pin, candidates, async (candidatePin, salt, hash) => {
     const candidate = candidates.find((item) => item.salt === salt && item.hash === hash);
     if (!candidate) return false;
