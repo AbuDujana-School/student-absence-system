@@ -418,3 +418,108 @@ test("XLSX is loaded only inside the workbook worker, not on the initial main-th
   assert.ok(html.includes("timetableParseWorkbookInWorker(file)"));
   assert.ok(html.includes('accept=".xlsx,.xls,.xlsm,.csv"'));
 });
+
+
+test("early PIN bootstrap captures keypad input and queues submit until the canonical login API is ready", () => {
+  const marker = "Critical PIN interaction bootstrap";
+  const markerAt = html.indexOf(marker);
+  const scriptStart = html.indexOf("<script>", markerAt);
+  const codeStart = html.indexOf(">", scriptStart) + 1;
+  const codeEnd = html.indexOf("</script>", codeStart);
+  assert.ok(markerAt >= 0 && scriptStart > markerAt && codeEnd > codeStart);
+  const bootstrap = html.slice(codeStart, codeEnd);
+
+  const listeners = {};
+  const makeClassList = () => ({
+    toggle() {},
+    contains() { return false; },
+  });
+  const view = { dataset: {}, classList: makeClassList() };
+  const dots = {
+    children: [],
+    classList: makeClassList(),
+    replaceChildren() { this.children = []; },
+    appendChild(node) { this.children.push(node); },
+    setAttribute() {},
+  };
+  const pinBox = { classList: makeClassList() };
+  const themeButton = {
+    dataset: {},
+    textContent: "",
+    setAttribute() {},
+    addEventListener(type, callback) { listeners["theme:" + type] = callback; },
+  };
+  const form = {
+    addEventListener(type, callback) { listeners["form:" + type] = callback; },
+    requestSubmit() {
+      const event = { prevented: false, preventDefault() { this.prevented = true; } };
+      this.onsubmit?.(event);
+      listeners["form:submit"]?.(event);
+      return event;
+    },
+  };
+  const pad = {
+    dataset: {},
+    addEventListener(type, callback) { listeners["pad:" + type] = callback; },
+  };
+  const document = {
+    body: { classList: makeClassList() },
+    getElementById(id) {
+      return ({
+        loginView: view,
+        schoolLoginPad: pad,
+        schoolLoginDots: dots,
+        schoolLoginPinBox: pinBox,
+        schoolLoginForm: form,
+        schoolLoginTheme: themeButton,
+      })[id] || null;
+    },
+    createElement() {
+      return { style: {}, setAttribute() {}, remove() {}, className: "" };
+    },
+    addEventListener(type, callback) { listeners["document:" + type] = callback; },
+  };
+  const window = { setTimeout() {}, __schoolLoginPinApi: null };
+  runInNewContext(bootstrap, {
+    window,
+    document,
+    localStorage: { getItem() { return null; }, setItem() {} },
+  });
+
+  const click = (dataset) => {
+    const button = {
+      dataset,
+      disabled: false,
+      getBoundingClientRect() { return { left: 0, top: 0, width: 40, height: 40 }; },
+      appendChild() {},
+    };
+    listeners["pad:click"]({
+      target: { closest(selector) { assert.equal(selector, "button.sl-key"); return button; } },
+      clientX: 0,
+      clientY: 0,
+    });
+  };
+
+  click({ digit: "1" });
+  click({ digit: "2" });
+  click({ pinAction: "delete" });
+  assert.equal(window.__schoolLoginEarlyPin, "1");
+  assert.equal(dots.children.length, 1);
+
+  const earlySubmit = { prevented: false, preventDefault() { this.prevented = true; } };
+  form.onsubmit(earlySubmit);
+  listeners["form:submit"](earlySubmit);
+  assert.equal(earlySubmit.prevented, true);
+  assert.equal(window.__schoolLoginEarlySubmitRequested, true);
+
+  let submitCalls = 0;
+  window.__schoolLoginPinApi = {
+    submit(event) { submitCalls += 1; event.preventDefault(); },
+    append() {},
+    remove() {},
+  };
+  const readySubmit = form.requestSubmit();
+  assert.equal(submitCalls, 1);
+  assert.equal(readySubmit.prevented, true);
+  assert.equal(window.__schoolLoginEarlyPin, "1");
+});
