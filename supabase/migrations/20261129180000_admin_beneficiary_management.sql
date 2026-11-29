@@ -12,7 +12,7 @@ create or replace function public.admin_manage_beneficiary(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_permissions jsonb;
@@ -20,7 +20,7 @@ declare
   v_key text;
   v_rows integer;
 begin
-  if p_action not in ('update', 'delete')
+  if p_action is null or p_action not in ('update', 'delete')
     or p_principal_role not in ('teacher', 'custom')
     or p_principal_name is null
     or length(btrim(p_principal_name)) = 0
@@ -104,6 +104,8 @@ begin
   delete from public.student_affairs_sessions
    where principal_type = p_principal_role and principal_name = p_principal_name;
   delete from public.student_affairs_credentials
+   where principal_type = p_principal_role and principal_name = p_principal_name;
+  delete from public.student_affairs_permissions
    where principal_type = p_principal_role and principal_name = p_principal_name;
   delete from public.teachers
    where name = p_principal_name and role = p_principal_role;
