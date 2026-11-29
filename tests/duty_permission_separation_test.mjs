@@ -113,7 +113,7 @@ test("duty management alone cannot use the timetable context required to submit 
   const eligible = section(dutyPolicy, "export function isDutyReportEligibleOnDay", "function omanDateParts");
   assert.doesNotMatch(eligible, /permissions\.dutyManagement === true/);
   const periodStart = dutyPolicy.indexOf("export function canReadDutyReportPeriod");
-  assert.doesNotEqual;
+  assert.notEqual(periodStart, -1);
   const period = dutyPolicy.slice(periodStart);
   assert.doesNotMatch(period, /permissions\.dutyManagement === true/);
 });
