@@ -173,6 +173,14 @@ test("retired legacy statistics and generic detail modals stay removed while liv
     "a.dataset.arcAction==='existing-stats'"
   ]) expect(source).not.toContain(legacy);
 
+  const singlePermissionStart=source.indexOf("function openSinglePermissionModule(permissionKey)");
+  const singlePermissionEnd=source.indexOf("function canAccessAttendance",singlePermissionStart);
+  expect(singlePermissionStart).toBeGreaterThanOrEqual(0);
+  expect(singlePermissionEnd).toBeGreaterThan(singlePermissionStart);
+  const singlePermissionSource=source.slice(singlePermissionStart,singlePermissionEnd);
+  expect(singlePermissionSource).toContain("const targetTab = permissionKey === 'studstats' ? 'dashboard' : permissionKey;");
+  expect(singlePermissionSource).toContain("switchAdminTab(targetTab);");
+
   for (const active of [
     'id="advancedAnalyticsParking"', 'id="advancedAnalyticsSection"', 'function statsView(){',
     'async function updateAdvancedAnalytics()', 'data-arc-view="stats"',
