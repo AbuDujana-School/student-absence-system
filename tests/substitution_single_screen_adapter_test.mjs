@@ -275,4 +275,5 @@ test('official reserve printing waits for layout and fonts and rejects empty pri
  assert.ok(workflow.includes("Promise.race([fontReady.catch"));
  assert.ok(workflow.includes("requestAnimationFrame(()=>requestAnimationFrame"));
  assert.ok(workflow.includes(".tt-official-table tbody tr"));
+ assert.ok(workflow.includes("body.tt-reserve-print-mode #ttReservePrintRoot,body.tt-reserve-print-mode #ttReservePrintRoot *{visibility:visible!important}"));
 });
