@@ -9581,6 +9581,7 @@ function openSinglePermissionModule(permissionKey) {
     showToast('تعذر التحقق من صلاحية هذا القسم. يرجى تسجيل الدخول مجدداً.', 'error');
     return;
   }
+  const targetTab = permissionKey === 'studstats' ? 'dashboard' : permissionKey;
   if (permissionKey === 'studentAffairs') {
     document.getElementById('dashboardSelectionView')?.classList.add('hidden');
     void openStudentAffairsView();
@@ -9588,7 +9589,7 @@ function openSinglePermissionModule(permissionKey) {
   }
   document.getElementById('dashboardSelectionView')?.classList.add('hidden');
   openControlPanelDirectly();
-  switchAdminTab(permissionKey);
+  switchAdminTab(targetTab);
 }
 function canAccessAttendance() { if (!activeUser) return false; if (isGeneralAdminUser(activeUser)) return true; if (activeUser.type === 'custom') return !!activeUser.permissions?.attendance; if (activeUser.type === 'teacher') return activeUser.permissions?.attendance !== false; return false; }
 function canAccessBehavior() { if (!activeUser) return false; if (isGeneralAdminUser(activeUser)) return true; if (activeUser.type === 'custom') return !!activeUser.permissions?.behavior; if (activeUser.type === 'teacher') return activeUser.permissions?.behavior !== false; return false; }
