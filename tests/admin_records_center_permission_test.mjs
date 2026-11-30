@@ -41,6 +41,8 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /attendanceReady/);
+  assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
+  assert.match(source, /behavior\.set\(className\+'\\|'\\+behaviorPeriod\\+'\\|'/);
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
@@ -63,6 +65,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
+  assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date\)\{pulseApplyTeacherLatenessCard\(pulseTeacherLatenessCache\);return;\}/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
