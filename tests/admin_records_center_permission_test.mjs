@@ -48,6 +48,17 @@ test("daily pulse is a schedule-only operational view and does not reuse analyti
   assert.match(view, /أوقات الحصص/);
   assert.doesNotMatch(view, /الطلاب الغائبون|الملاحظات السلوكية|مؤشرات اليوم|data-arc-detail|arc-pulse-grid/);
   assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
+
+  const timerStart = centerScript.indexOf("function pulseStartClock()");
+  const timerEnd = centerScript.indexOf("\\nfunction pulseFormatClock", timerStart);
+  assert.ok(timerStart >= 0 && timerEnd > timerStart, "Could not locate the local pulse clock");
+  const timer = centerScript.slice(timerStart, timerEnd);
+  assert.match(timer, /setInterval\\([\\s\\S]*?60000\\)/);
+  assert.match(timer, /document\\.hidden/);
+  assert.doesNotMatch(timer, /appAuthRequest|fetch\\s*\\(/);
+  assert.match(centerScript, /function close\\(\\)\\{pulseStopClock\\(\\)/);
+  assert.match(centerScript, /function reportsView\\(\\)\\{pulseStopClock\\(\\)/);
+  assert.match(centerScript, /function statsView\\(\\)\\{\\s*pulseStopClock\\(\\)/);
 });
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
   const start = html.indexOf("async function updateAdvancedAnalytics()");
