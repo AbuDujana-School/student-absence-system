@@ -39,5 +39,5 @@ test("PR branch preview serves the actual school app without touching production
   await page.screenshot({ path: "test-results/reserve-pr-preview.png", fullPage: true, animations: "disabled" });
   expect(productionRequests, "The PR preview must not call the production Supabase project").toEqual([]);
   expect(errors, "The PR preview must not throw uncaught page errors on initial load").toEqual([]);
-  console.log(`Preview: ${previewUrl}; rendered characters: ${body.length}; page errors: ${JSON.stringify(errors)}`);
+  console.log(`Preview: ${previewUrl}; login gate, PIN input, and login button rendered; page errors: ${JSON.stringify(errors)}`);
 });
