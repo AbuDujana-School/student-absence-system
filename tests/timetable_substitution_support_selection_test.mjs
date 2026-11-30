@@ -36,11 +36,11 @@ test("removed timetable daily panel does not remove home-page support department
 
 
 test("retired timetable-only support handlers are absent while the home reserve picker loader remains active", () => {
-  assert.doesNotMatch(html, /function timetableSubstitutionOtherDepartmentChanged\\(/);
-  assert.doesNotMatch(html, /async function timetableToggleOtherDepartments\\(/);
-  assert.doesNotMatch(html, /function timetableValidateWeeklyTeacherSets\\(/);
-  assert.match(html, /function timetableLoadOtherDepartmentOptions\\(/);
-  assert.match(html, /timetableLoadOtherDepartmentOptions\\?\\.\\('substitutionOtherDepartments','substitutionOtherDepartmentSelect'\\)/);
-  assert.match(html, /function timetableNormalizeNameKey\\(/);
-  assert.match(html, /timetableNormalizeNameKey\\(fields\\[1\\]\\)/);
+  assert.doesNotMatch(html, /function timetableSubstitutionOtherDepartmentChanged\(/);
+  assert.doesNotMatch(html, /async function timetableToggleOtherDepartments\(/);
+  assert.doesNotMatch(html, /function timetableValidateWeeklyTeacherSets\(/);
+  assert.match(html, /function timetableLoadOtherDepartmentOptions\(/);
+  assert.match(html, /timetableLoadOtherDepartmentOptions\?\.\('substitutionOtherDepartments','substitutionOtherDepartmentSelect'\)/);
+  assert.match(html, /function timetableNormalizeNameKey\(/);
+  assert.match(html, /timetableNormalizeNameKey\(fields\[1\]\)/);
 });
