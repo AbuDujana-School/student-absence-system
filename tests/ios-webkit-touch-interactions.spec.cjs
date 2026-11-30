@@ -85,6 +85,7 @@ for (const viewport of viewports) {
     const { context, page } = await createMobilePage(browser, viewport);
     try {
       await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+      await expect.poll(() => page.locator(".sl-background-art").evaluate(img => img.naturalWidth)).toBe(768);
       await page.addScriptTag({ content:
         "window.__submittedPin=null;" +
         "window.handleUserLogin=function(event){event.preventDefault();window.__submittedPin=document.getElementById('schoolLoginPinInput').value;};"
