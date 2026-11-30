@@ -149,3 +149,96 @@ Deno.test("manual candidate changes re-run the batch planner and preserve manual
   const select=reserveWorkflow.slice(selectStart,selectEnd);
   assert(select.includes("window.timetableDailyRefreshAll()"),"A manual choice must refresh the remaining virtual allocations");
 });
+
+Deno.test("polished support-department styles remain the final source for shared CSS declarations", () => {
+  function cssForStyle(id: string, variable: string): string {
+    const idAt = reserveWorkflow.indexOf(id);
+    const assignmentAt = reserveWorkflow.indexOf(variable + ".textContent=", idAt);
+    const appendAt = reserveWorkflow.indexOf("document.head.appendChild(" + variable + ")", assignmentAt);
+    assert(idAt >= 0 && assignmentAt >= 0 && appendAt > assignmentAt, "Missing dynamic style injector: " + id);
+    const assignment = reserveWorkflow.slice(assignmentAt, appendAt);
+    if (assignment.includes(".join(")) {
+      const arrayStart = assignment.indexOf("[") + 1;
+      const arrayEnd = assignment.lastIndexOf("].join");
+      assert(arrayStart > 0 && arrayEnd >= arrayStart, "Malformed CSS array: " + id);
+      return [...assignment.slice(arrayStart, arrayEnd).matchAll(/"(?:\\.|[^"\\])*"/g)]
+        .map((match) => JSON.parse(match[0]) as string)
+        .join("\n");
+    }
+    const literal = assignment.match(/=\s*("(?:\\.|[^"\\])*")/s)?.[1];
+    if (!literal) throw new Error("Missing CSS text literal: " + id);
+    return JSON.parse(literal) as string;
+  }
+  function hasExactDeclaration(css: string, selector: string, property: string, value: string): boolean {
+    let from = 0;
+    while (true) {
+      const start = css.indexOf(selector + "{", from);
+      if (start < 0) return false;
+      const bodyStart = start + selector.length + 1;
+      const end = css.indexOf("}", bodyStart);
+      if (end < 0) return false;
+      for (const declaration of css.slice(bodyStart, end).split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon < 0) continue;
+        const name = declaration.slice(0, colon).trim().toLowerCase();
+        const currentValue = declaration.slice(colon + 1).trim().replace(/\s+/g, " ");
+        if (name === property && currentValue === value) return true;
+      }
+      from = end + 1;
+    }
+  }
+  const baseCss = cssForStyle("subxReserveDepartmentChoiceStyles", "style");
+  const polishedCss = cssForStyle("subxReservePolishedChoiceStyles", "polish");
+  const baseAppend = reserveWorkflow.indexOf("document.head.appendChild(style)", reserveWorkflow.indexOf("subxReserveDepartmentChoiceStyles"));
+  const polishedInsert = reserveWorkflow.indexOf('polish.id="subxReservePolishedChoiceStyles"');
+  assert(baseAppend >= 0 && polishedInsert > baseAppend, "The polished CSS must be installed after its base styles");
+  const prefix = "#subxScreen_smart ";
+  const card = prefix + ".subx-department-choice-card";
+  const repeatedDeclarations: Array<[string, string, string]> = [
+    [prefix + ".subx-department-choice-grid", "display", "grid"],
+    [prefix + ".subx-department-choice-grid", "grid-template-columns", "repeat(2,minmax(0,1fr))"],
+    [card, "position", "relative"],
+    [card, "display", "grid"],
+    [card, "align-items", "center"],
+    [card, "width", "100%"],
+    [card, "min-width", "0"],
+    [card, "text-align", "right"],
+    [card + ".is-active:after", "content", "'✓'"],
+    [card + ".is-active:after", "position", "absolute"],
+    [card + ".is-active:after", "width", "25px"],
+    [card + ".is-active:after", "height", "25px"],
+    [card + ".is-active:after", "display", "grid"],
+    [card + ".is-active:after", "place-items", "center"],
+    [card + ".is-active:after", "border-radius", "50%"],
+    [card + ".is-active:after", "color", "#fff"],
+    [card + ".is-active:after", "font-weight", "1000"],
+    [card + "[hidden]", "display", "none!important"],
+    [prefix + ".subx-department-choice-icon", "display", "grid"],
+    [prefix + ".subx-department-choice-icon", "place-items", "center"],
+    [card + " .tt-reserve-choice-copy", "display", "grid"],
+    [card + " .tt-reserve-choice-copy", "min-width", "0"],
+    [prefix + ".subx-department-choice-kicker", "font-size", "10px"],
+    [prefix + ".subx-department-choice-kicker", "font-weight", "900"],
+    [card + " strong", "font-size", "15px"],
+    [card + " strong", "line-height", "1.5"],
+    [card + " strong", "font-weight", "1000"],
+    [card + " strong", "overflow-wrap", "anywhere"],
+    [card + " .tt-reserve-choice-copy small:last-child", "font-size", "11px"],
+    [prefix + ".subx-department-choice-action", "grid-column", "1/-1"],
+    [prefix + ".subx-department-choice-action", "display", "flex"],
+    [prefix + ".subx-department-choice-action", "justify-content", "center"],
+    [prefix + ".subx-department-choice-action", "align-items", "center"],
+    [prefix + ".subx-department-choice-action", "gap", "8px"],
+    [prefix + ".subx-department-choice-action", "min-height", "38px"],
+    [prefix + ".subx-department-choice-action", "border-radius", "13px"],
+    [prefix + ".subx-department-choice-action", "font-weight", "900"],
+    [prefix + ".subx-department-choice-grid", "grid-template-columns", "1fr"],
+    [card, "padding", "14px"]
+  ];
+  for (const [selector, property, value] of repeatedDeclarations) {
+    assert(!hasExactDeclaration(baseCss, selector, property, value),
+      "The base injector must not repeat a declaration owned by the polished layer: " + selector + " / " + property);
+    assert(hasExactDeclaration(polishedCss, selector, property, value),
+      "The polished layer must preserve the effective declaration: " + selector + " / " + property);
+  }
+});
