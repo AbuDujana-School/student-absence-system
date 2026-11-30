@@ -93,24 +93,6 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Always fetch the reserve workflow from the network first. Older releases
-  // could keep serving a cached JavaScript file after a GitHub Pages update.
-  if (url.origin === self.location.origin && /\/reserve-workflow\.js$/.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(RUNTIME_CACHE);
-      try {
-        const response = await fetchWithTimeout(request, 7000);
-        if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
-        return response;
-      } catch (error) {
-        const cached = await cache.match(request);
-        if (cached) return cached;
-        return new Response('', { status: 504, statusText: 'Reserve workflow unavailable offline' });
-      }
-    })());
-    return;
-  }
-
   // IMPORTANT: Keep HTML response bodies intact. index.html contains serialized
   // print-document HTML (including </body>) inside inline JavaScript strings.
   // Never inject scripts by regex/string replacement in the Service Worker:
