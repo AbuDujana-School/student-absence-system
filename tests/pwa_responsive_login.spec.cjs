@@ -92,7 +92,9 @@ for (const viewport of viewports) {
         titleFont: parseFloat(css(".sl-title").fontSize),
         bodyOverflowY: css("body").overflowY,
         mainOverflowY: css("main").overflowY,
-        cardDisplay: css(".sl-card").display
+        cardDisplay: css(".sl-card").display,
+        imageObjectFit: css(".sl-background-art").objectFit,
+        stageBackdrop: getComputedStyle(document.querySelector(".sl-stage"), "::before").backgroundImage
       };
     });
 
@@ -128,6 +130,8 @@ for (const viewport of viewports) {
       expect(metrics.image.top).toBeCloseTo(0, 0);
       expect(metrics.image.width).toBeCloseTo(viewport.width, 0);
       expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.imageObjectFit).toBe("contain");
+      expect(metrics.stageBackdrop).toContain("1796025364571.jpeg");
       expect(metrics.input.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
       expect(metrics.button.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
     } else if (viewport.width < 760) {
