@@ -108,6 +108,7 @@ test("school-day pulse timeline handles configured period boundaries without rem
       periodNamesMap: {},
       SCHOOL_DAYS: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
       tab: () => false,
+      rep: () => false,
       db: { attendance: {}, behaviors: {}, students: {} },
       dateKey: () => "",
       parseAttendanceKey: () => ({}),
