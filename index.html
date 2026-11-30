@@ -6531,17 +6531,6 @@ function saBuildPrintHtml(data){
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
   '
-<!-- Final login artwork sizing guard: keep its natural proportions on every viewport. -->
-<style id="school-login-final-artwork-fit">
-#loginView.school-login .sl-background-art{
-  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-  max-width:none!important;max-height:none!important;object-fit:cover!important;
-  object-position:center center!important;
-}
-@media(orientation:landscape) and (max-height:520px){
-  #loginView.school-login .sl-background-art{object-position:center 42%!important}
-}
-</style>
 </body></html>';
 }
 async function saPrint(){
@@ -19160,5 +19149,16 @@ html.dark #subxArchiveDepartmentSelect,
   color-scheme:light!important;
 }
 </style><script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+<!-- Final login artwork sizing guard: keep its natural proportions on every viewport. -->
+<style id="school-login-final-artwork-fit">
+#loginView.school-login .sl-background-art{
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;object-fit:cover!important;
+  object-position:center center!important;
+}
+@media(orientation:landscape) and (max-height:520px){
+  #loginView.school-login .sl-background-art{object-position:center 42%!important}
+}
+</style>
 </body>
 </html>
