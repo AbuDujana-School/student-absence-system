@@ -53,7 +53,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           branch_slug="$(printf '%s' "$HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g' | cut -c1-28)"
-          echo "PREVIEW_URL=https://${branch_slug}.abu-dujana-school-preview.pages.dev/" >> "$GITHUB_ENV"
+          echo "PREVIEW_URL=https://${branch_slug}.student-absence-system.pages.dev/" >> "$GITHUB_ENV"
 
       - name: Run live preview smoke test
         run: npx playwright test tests/preview-smoke.spec.cjs tests/reserve-ui-browser.spec.cjs --reporter=line
