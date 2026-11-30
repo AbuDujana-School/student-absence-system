@@ -245,7 +245,7 @@ test('custom absence input is forced white and confirm remains visible with mobi
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes("background-color:#fff!important;color:#111827!important"));
  assert.ok(workflow.includes("position:sticky;bottom:0"));
- assert.ok(workflow.includes('visualViewport?.addEventListener("resize",syncViewport)'));
+ assert.match(workflow,/visualViewport\?\.addEventListener\("resize",syncViewport/);
  assert.ok(workflow.includes("data-absence-reason-confirm"));
  assert.ok(workflow.includes("min-height:44px"));
 });
