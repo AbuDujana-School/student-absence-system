@@ -17414,7 +17414,7 @@ async function timetableSaveOwner() {
       const date=selectedDate(),weekday=weekdayFor(date),token=getToken();
       if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
       if(!weekday)throw new Error('لا يمكن إنشاء كشف الاحتياط إلا لتاريخ دراسي صحيح.');
-      const response=await appAuthRequest({action:'timetable_substitution_archive',dateFrom:date,dateTo:date,archiveScope:'department'},token);
+      const response=await appAuthRequest({action:'timetable_substitution_archive',dateFrom:date,dateTo:date},token);
       const records=(Array.isArray(response?.archive)?response.archive:[])
         .filter(item=>String(item.assignmentDate||'')===date&&item.status!=='cancelled')
         .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
