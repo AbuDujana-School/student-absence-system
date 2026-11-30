@@ -217,6 +217,18 @@ test('approved reserve PDF is rebuilt from saved department archive rows, not th
  assert.ok(!handler.includes("allAssignments"));
 });
 
+test('material archive date-range results include the selected current day so its PDF is not empty',()=>{
+ const workflow=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const start=workflow.indexOf('async function subxArchiveLoadMode(mode)');
+ const end=workflow.indexOf('function subxArchivePrintMode(mode)',start);
+ assert.ok(start>=0&&end>start);
+ const loader=workflow.slice(start,end);
+ assert.ok(loader.includes("date>=from&&date<=to&&row.status!=='cancelled'"));
+ assert.ok(!loader.includes('date<today'));
+ assert.ok(workflow.includes('id="subx-archive-department-select-contrast"'));
+ assert.ok(workflow.includes('#subxArchiveDepartmentSelect option'));
+});
+
 test('material archive exposes a current-day PDF that fetches fresh saved rows each time',()=>{
  assert.match(adapter,/id="subxArchiveDepartmentTodayPrint"/);
  assert.match(adapter,/async function subxArchivePrintToday/);
@@ -236,8 +248,10 @@ test('absence reasons remain touch-selectable and the custom option is last',()=
  const options=workflow.match(/const ABSENCE_REASON_OPTIONS=\[([^\]]+)\]/)?.[1]||'';
  assert.ok(options.indexOf('"دورة تدريبية"')<options.indexOf('"أخرى"'));
  assert.ok(options.trim().endsWith('"أخرى"'));
- assert.ok(workflow.includes('event.target?.closest?.(".tt-absence-reason-option")'));
+ assert.ok(workflow.includes('modal.querySelectorAll(".tt-absence-reason-option").forEach(option=>'));
+ assert.ok(workflow.includes('option.addEventListener("click",()=>{'));
  assert.ok(workflow.includes('radio.dispatchEvent(new Event("change",{bubbles:true}))'));
+ assert.ok(!workflow.includes('event.target?.closest?.(".tt-absence-reason-option")'));
  assert.ok(workflow.includes("touch-action:manipulation"));
 });
 
@@ -261,4 +275,5 @@ test('official reserve printing waits for layout and fonts and rejects empty pri
  assert.ok(workflow.includes("Promise.race([fontReady.catch"));
  assert.ok(workflow.includes("requestAnimationFrame(()=>requestAnimationFrame"));
  assert.ok(workflow.includes(".tt-official-table tbody tr"));
+ assert.ok(workflow.includes("body.tt-reserve-print-mode #ttReservePrintRoot,body.tt-reserve-print-mode #ttReservePrintRoot *{visibility:visible!important}"));
 });

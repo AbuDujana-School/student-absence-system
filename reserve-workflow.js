@@ -238,7 +238,6 @@
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{box-sizing:border-box;position:relative;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff!important;color:#0f172a!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;min-height:64px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:focus-within{outline:3px solid rgba(13,148,136,.32);outline-offset:2px;border-color:#0d9488}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option *{pointer-events:none}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{display:block;min-height:90px;box-sizing:border-box;background:#fff!important;background-color:#fff!important;color:#111827!important;-webkit-text-fill-color:#111827!important;caret-color:#111827!important;color-scheme:light!important;border:1px solid #94a3b8!important;opacity:1!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input::placeholder{color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions{position:sticky;bottom:0;z-index:5;flex:0 0 auto;margin-top:8px;padding:12px 0 max(4px,env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff!important;box-shadow:0 -8px 16px rgba(255,255,255,.94)}",
@@ -272,16 +271,19 @@
     let settled=false;
     const cancel=()=>{if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
     modal.querySelector("[data-absence-reason-cancel]")?.addEventListener("click",cancel);
-    modal.addEventListener("click",event=>{
-      const option=event.target?.closest?.(".tt-absence-reason-option");
-      if(option&&modal.contains(option)){
-        event.preventDefault();
+    // Bind every card directly so taps on its icon, label, or text use the same path.
+    // This avoids relying on event.target/closest behavior in mobile WebKit.
+    modal.querySelectorAll(".tt-absence-reason-option").forEach(option=>{
+      option.addEventListener("click",()=>{
         const radio=option.querySelector('input[name="ttAbsenceReasonChoice"]');
-        if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event("change",{bubbles:true}));}
-        return;
-      }
-      if(event.target===modal)cancel();
+        if(!radio)return;
+        if(!radio.checked){
+          radio.checked=true;
+          radio.dispatchEvent(new Event("change",{bubbles:true}));
+        }
+      });
     });
+    modal.addEventListener("click",event=>{if(event.target===modal)cancel();});
     modal.querySelector("[data-absence-reason-confirm]")?.addEventListener("click",()=>{
       const choice=modal.querySelector('input[name="ttAbsenceReasonChoice"]:checked')?.value||"";
       const custom=String(modal.querySelector("#ttAbsenceReasonOther")?.value||"").trim();
@@ -1686,7 +1688,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     document.title=String(options?.title||"").trim()||reservePrintDocumentTitle(subject);
     document.getElementById("ttReservePrintRoot")?.remove();document.getElementById("ttReserveOfficialPrintStyle")?.remove();
     const style=document.createElement("style");style.id="ttReserveOfficialPrintStyle";
-    style.textContent='@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body.tt-reserve-print-mode>*:not(#ttReservePrintRoot){display:none!important}body.tt-reserve-print-mode{background:#fff!important;color:#111!important}#ttReservePrintRoot{display:block!important;width:100%;margin:0!important;padding:0!important;color:#111!important;font-family:"Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;direction:rtl}'+
+    style.textContent='@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body.tt-reserve-print-mode *{visibility:hidden!important}body.tt-reserve-print-mode #ttReservePrintRoot,body.tt-reserve-print-mode #ttReservePrintRoot *{visibility:visible!important}body.tt-reserve-print-mode>*:not(#ttReservePrintRoot){display:none!important}body.tt-reserve-print-mode{background:#fff!important;color:#111!important}#ttReservePrintRoot{display:block!important;visibility:visible!important;width:100%;margin:0!important;padding:0!important;color:#111!important;font-family:"Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;direction:rtl}'+
       '.tt-official-page{box-sizing:border-box;width:100%;height:281mm;max-height:281mm;display:flex;flex-direction:column;direction:rtl;background:#fff;border:.35mm solid #333;padding:2.5mm 3mm 2mm;overflow:hidden;page-break-after:always;break-after:page}.tt-official-page:last-child{page-break-after:auto;break-after:auto}'+
       '.tt-official-heading{flex:0 0 auto;text-align:center;font-family:"Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;font-size:10.5pt;font-weight:700;line-height:1.35;padding:2.5mm 2mm 2mm;background:#078b98;color:#fff;border-bottom:1mm solid #155e75;-webkit-print-color-adjust:exact;print-color-adjust:exact}.tt-official-heading>div{margin:0}.tt-official-school{font-weight:900;font-size:12.5pt;margin-top:.7mm!important}'+
       '.tt-official-meta{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10mm;font-family:"Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;font-size:10.5pt;font-weight:700;margin:2mm 0 1.5mm}.tt-official-subject{flex:0 0 auto;text-align:center;font-size:10.5pt;font-weight:900;margin:0 auto 1.5mm;width:max-content;max-width:92%;padding:1mm 7mm;background:#e8f1ff;border:1.2px solid #315b91;border-radius:2mm;color:#173b68;box-shadow:0 0 0 .5mm #e8f1ff}.tt-official-table{flex:0 0 auto;width:100%;height:auto;border-collapse:collapse;table-layout:fixed;direction:rtl;margin:0;font-family:"Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;font-size:10.5pt;break-inside:avoid;page-break-inside:avoid}.tt-official-table.tt-official-table-full{height:162mm}.tt-official-table thead{display:table-header-group;height:9mm}.tt-official-table th,.tt-official-table td{box-sizing:border-box;border:1px solid #222;text-align:center;vertical-align:middle;padding:.7mm .8mm;overflow-wrap:anywhere}#ttReservePrintRoot .tt-official-table thead th{height:9mm;font-size:10pt!important;line-height:1.5!important;font-weight:900!important;background:#12345a!important;background-color:#12345a!important;color:#fff!important;border:1.2px solid #0b1f36!important;text-shadow:0 1px 0 rgba(0,0,0,.25);-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.tt-official-table tbody tr{height:6.8mm;break-inside:avoid;page-break-inside:avoid}.tt-official-table tbody td{height:6.8mm;font-size:9pt}.tt-official-table.tt-official-single-page tbody tr{height:auto!important;min-height:0;break-inside:avoid;page-break-inside:avoid}.tt-official-table.tt-official-single-page tbody td{height:auto!important;font-size:inherit!important;line-height:1.12;padding:.25mm .4mm}.tt-official-table .tt-official-merged{font-weight:800;white-space:normal}.tt-official-table .tt-official-group-start td{border-top:1.5px solid #111}'+

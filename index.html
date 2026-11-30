@@ -17742,8 +17742,8 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    try{
      const token=appAuthSession?.token||readAppAuthToken();if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
      const payload={action:'timetable_substitution_archive',dateFrom:from,dateTo:to,archiveScope:mode};if(!isSchool)payload.departmentId=departmentId;
-     const response=await appAuthRequest(payload,token),today=subxArchiveToday();
-     const rows=(Array.isArray(response.archive)?response.archive:[]).filter(row=>{const date=String(row.assignmentDate||'');return date>=from&&date<=to&&date<today&&row.status!=='cancelled';});
+     const response=await appAuthRequest(payload,token);
+     const rows=(Array.isArray(response.archive)?response.archive:[]).filter(row=>{const date=String(row.assignmentDate||'');return date>=from&&date<=to&&row.status!=='cancelled';});
      const state=reserveArchiveDashboardState[mode];state.records=rows;state.from=from;state.to=to;state.departmentId=isSchool?'':departmentId;
      const selectedDepartment=access.departments?.find(item=>String(item.id)===String(departmentId));
      state.departmentName=selectedDepartment?.name||access.departmentName||rows.find(row=>row.departmentName)?.departmentName||'';
@@ -18683,6 +18683,45 @@ html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>s
 .dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span.min-w-0.flex-1>span:first-child{color:#fff!important;-webkit-text-fill-color:#fff!important}
 html.dark #substitutionView #substitutionAbsenteeList>label>span:last-child,
 .dark #substitutionView #substitutionAbsenteeList>label>span:last-child{opacity:1!important;visibility:visible!important}
+</style>
+<style id="subx-archive-department-select-contrast">
+#subxArchiveDepartmentSelect,
+#subxArchiveDepartmentSelect:focus {
+  box-sizing:border-box!important;
+  min-width:0!important;
+  min-height:46px!important;
+  padding:.75rem 1rem!important;
+  border:1px solid #94a3b8!important;
+  border-radius:12px!important;
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#132238!important;
+  -webkit-text-fill-color:#132238!important;
+  color-scheme:light!important;
+  font-weight:800!important;
+  opacity:1!important;
+  appearance:auto!important;
+}
+#subxArchiveDepartmentSelect option {
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#132238!important;
+  -webkit-text-fill-color:#132238!important;
+  font-weight:700!important;
+}
+#subxArchiveDepartmentSelect:focus {
+  outline:0!important;
+  border-color:#0f766e!important;
+  box-shadow:0 0 0 3px rgba(15,118,110,.18)!important;
+}
+html.dark #subxArchiveDepartmentSelect,
+.dark #subxArchiveDepartmentSelect {
+  background:#fff!important;
+  background-color:#fff!important;
+  color:#132238!important;
+  -webkit-text-fill-color:#132238!important;
+  color-scheme:light!important;
+}
 </style><script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 </body>
 </html>

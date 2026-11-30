@@ -375,9 +375,12 @@ test("the restored illustrated absence picker is the only modal and preserves le
   await expect(page.locator("#timetableDailyAbsenceReasonModal").filter({ hasText: "إجازة مرضية" })).toBeVisible();
   await expect(page.locator("#subxReasonPopup")).toHaveCount(0);
 
-  await page.locator('label.tt-absence-reason-option').filter({
-    has: page.locator('input[name="ttAbsenceReasonChoice"][value="أخرى"]')
-  }).click();
+  for (const reason of ["طارئة", "موعد مستشفى", "مرضية", "دورة تدريبية", "أخرى"]) {
+    await page.locator("label.tt-absence-reason-option").filter({
+      has: page.locator('input[name="ttAbsenceReasonChoice"][value="' + reason + '"]')
+    }).click();
+    await expect(page.locator('input[name="ttAbsenceReasonChoice"][value="' + reason + '"]')).toBeChecked();
+  }
   await page.locator("#ttAbsenceReasonOther").fill("");
   await page.locator("[data-absence-reason-confirm]").click();
   expect(await page.evaluate(() => window.__reasonResult)).toBe("أخرى");
@@ -385,6 +388,40 @@ test("the restored illustrated absence picker is the only modal and preserves le
   expect(html).not.toContain("subxReasonPopup");
 });
 
+
+test("official reserve print root stays visible despite section-specific print hiding rules", async ({ page }) => {
+  const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
+  const printFunctionStart = source.indexOf("function printOfficialReservePages(pages,subject,options={}){");
+  const printFunctionEnd = source.indexOf("\n  async function reservePrintActorSubject", printFunctionStart);
+  if (printFunctionStart < 0 || printFunctionEnd < 0) throw new Error("Missing official reserve print function");
+  const printFunction = source.slice(printFunctionStart, printFunctionEnd).trim();
+  await page.setContent(`
+    <style>
+      @media print {
+        body * { visibility:hidden!important }
+        #substitutionView #subxScreen_archive,
+        #substitutionView #subxScreen_archive * { visibility:visible!important }
+      }
+    </style>
+    <div id="substitutionView"><div id="subxScreen_archive">Archive panel</div></div>
+  `);
+  await page.emulateMedia({ media: "print" });
+  await page.evaluate(({ printFunction }) => {
+    window.__reservePrintCalls = 0;
+    window.print = () => { window.__reservePrintCalls += 1; };
+    const print = new Function("window", "document", "reservePrintDocumentTitle", printFunction + "; return printOfficialReservePages;")(
+      window, document, subject => "كشف اختبار " + String(subject || "")
+    );
+    print(
+      ['<main class="tt-official-page"><table class="tt-official-table"><tbody><tr><td>سجل محفوظ</td></tr></tbody></table></main>'],
+      "",
+      { title: "كشف اختبار الطباعة" }
+    );
+  }, { printFunction });
+  await expect.poll(() => page.evaluate(() => window.__reservePrintCalls)).toBe(1);
+  await expect(page.locator("#ttReservePrintRoot .tt-official-page")).toHaveCSS("visibility", "visible");
+  await expect(page.locator("#ttReservePrintRoot .tt-official-page")).toContainText("سجل محفوظ");
+});
 
 test("official reserve archive printing orders days newest first and creates one A4 sheet per day", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
