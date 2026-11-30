@@ -2872,7 +2872,7 @@ body.login-mode > main{
 }
 #loginView.school-login .sl-card:before{display:none!important;content:none!important}
 #loginView.school-login .sl-form{
-  position:absolute!important;z-index:3!important;top:46.2%!important;left:8%!important;right:8%!important;
+  position:absolute!important;z-index:3!important;top:45%!important;left:8%!important;right:8%!important;
   display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
   gap:12px!important;width:84%!important;max-width:390px!important;height:auto!important;
   margin:0 auto!important;padding:0!important;pointer-events:auto!important;
@@ -2923,9 +2923,14 @@ body.login-mode > main{
 }
 @media(max-width:360px){
   body.login-mode > main{padding-right:8px!important;padding-left:8px!important}
-  #loginView.school-login #schoolLoginPinInput{height:52px!important;min-height:52px!important;max-height:52px!important;border-radius:14px!important}
-  #loginView.school-login #loginSubmitBtn{height:54px!important;min-height:54px!important;max-height:54px!important;border-radius:14px!important}
-  #loginView.school-login .sl-form{gap:10px!important}
+  #loginView.school-login .sl-form{top:45%!important;gap:8px!important}
+  #loginView.school-login #schoolLoginPinInput{height:48px!important;min-height:48px!important;max-height:48px!important;border-radius:14px!important}
+  #loginView.school-login #loginSubmitBtn{height:50px!important;min-height:50px!important;max-height:50px!important;border-radius:14px!important}
+}
+@media(max-width:280px){
+  #loginView.school-login .sl-form{top:43.5%!important;gap:6px!important}
+  #loginView.school-login #schoolLoginPinInput{height:46px!important;min-height:46px!important;max-height:46px!important;padding-right:8px!important;padding-left:8px!important}
+  #loginView.school-login #loginSubmitBtn{height:48px!important;min-height:48px!important;max-height:48px!important;font-size:16px!important}
 }
 @media(max-height:700px){body.login-mode > main{justify-content:flex-start!important}}
 @media(prefers-reduced-motion:reduce){#loginView.school-login #loginSubmitBtn{transition:none!important}}
