@@ -250,7 +250,20 @@ test("a secondary service 401 cannot clear a valid app session without canonical
 });
 
 
-test("display-only PIN keypad preserves and normalizes Arabic, Persian, and full-width numerals", () => {
+test("native password PIN field requests the phone numeric keyboard and normalizes numeral systems", () => {
+  const inputStart = html.indexOf('<input id="schoolLoginPinInput"');
+  const inputEnd = html.indexOf(">", inputStart);
+  assert.ok(inputStart >= 0 && inputEnd > inputStart);
+  const input = html.slice(inputStart, inputEnd + 1);
+  assert.match(input, /type="password"/);
+  assert.match(input, /inputmode="numeric"/);
+  assert.ok(input.includes('pattern="[0-9]*"'));
+  assert.match(input, /maxlength="20"/);
+  assert.match(input, /minlength="4"/);
+  assert.match(input, /enterkeyhint="go"/);
+  assert.equal(html.includes("schoolLoginPad"), false, "the in-app numeric keypad is removed");
+  assert.equal(html.includes("data-digit="), false, "no custom digit buttons remain");
+
   const helper = section("function normalizeAppPinDigits(value)", "async function handleUserLogin(e)");
   const normalize = runInNewContext(helper + "\nnormalizeAppPinDigits");
   assert.equal(normalize("١٢٣٤"), "1234");
@@ -261,12 +274,13 @@ test("display-only PIN keypad preserves and normalizes Arabic, Persian, and full
 
   const pinState = section("const SCHOOL_LOGIN_PIN_MIN_LENGTH", "async function handleUserLogin(e)");
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert.ok(pinState.includes('normalizeAppPinDigits(String(value??""))'), "keypad state is normalized as a string");
-  assert.ok(pinState.includes("schoolLoginPinCode+=digit"), "typed digits are appended as strings, retaining a leading zero");
-  assert.ok(login.includes("normalizeAppPinDigits(schoolLoginPinCode.trim())"), "login consumes the display-only keypad state");
-  assert.ok(login.includes("SCHOOL_LOGIN_PIN_MIN_LENGTH"), "minimum PIN length is enforced before server validation");
-  assert.ok(login.includes("appLoginAuthRequest("), "PIN still uses the existing canonical server authentication request");
-  assert.equal(html.includes('id="userPinInput"'), false, "no editable PIN input remains");
+  assert.ok(pinState.includes('input.addEventListener("input"'), "native input events update the PIN state");
+  assert.ok(pinState.includes('replace(/[^0-9]/g,"")'), "only normalized digits enter the PIN state");
+  assert.ok(login.includes("normalizeAppPinDigits(schoolLoginPinCode.trim())"), "login consumes the native input state");
+  assert.ok(login.includes("SCHOOL_LOGIN_PIN_MIN_LENGTH"), "minimum PIN length remains enforced");
+  assert.ok(login.includes("appLoginAuthRequest("), "the canonical server authentication request remains in use");
+  assert.ok(login.includes('action: "app_login", pin'), "the existing app_login action is unchanged");
+  assert.equal(html.includes('id="userPinInput"'), false);
   assert.equal(html.includes("SCHOOL_LOGIN_PIN_MAX_LENGTH=20"), true);
 });
 
@@ -421,106 +435,15 @@ test("XLSX is loaded only inside the workbook worker, not on the initial main-th
 });
 
 
-test("early PIN bootstrap captures keypad input and queues submit until the canonical login API is ready", () => {
-  const marker = "Critical PIN interaction bootstrap";
-  const markerAt = html.indexOf(marker);
-  const scriptStart = html.indexOf("<script>", markerAt);
-  const codeStart = html.indexOf(">", scriptStart) + 1;
-  const codeEnd = html.indexOf("</script>", codeStart);
-  assert.ok(markerAt >= 0 && scriptStart > markerAt && codeEnd > codeStart);
-  const bootstrap = html.slice(codeStart, codeEnd);
-
-  const listeners = {};
-  const makeClassList = () => ({
-    toggle() {},
-    contains() { return false; },
-  });
-  const view = { dataset: {}, classList: makeClassList() };
-  const dots = {
-    children: [],
-    classList: makeClassList(),
-    replaceChildren() { this.children = []; },
-    appendChild(node) { this.children.push(node); },
-    setAttribute() {},
-  };
-  const pinBox = { classList: makeClassList() };
-  const themeButton = {
-    dataset: {},
-    textContent: "",
-    setAttribute() {},
-    addEventListener(type, callback) { listeners["theme:" + type] = callback; },
-  };
-  const form = {
-    addEventListener(type, callback) { listeners["form:" + type] = callback; },
-    requestSubmit() {
-      const event = { prevented: false, preventDefault() { this.prevented = true; } };
-      this.onsubmit?.(event);
-      listeners["form:submit"]?.(event);
-      return event;
-    },
-  };
-  const pad = {
-    dataset: {},
-    addEventListener(type, callback) { listeners["pad:" + type] = callback; },
-  };
-  const document = {
-    body: { classList: makeClassList() },
-    getElementById(id) {
-      return ({
-        loginView: view,
-        schoolLoginPad: pad,
-        schoolLoginDots: dots,
-        schoolLoginPinBox: pinBox,
-        schoolLoginForm: form,
-        schoolLoginTheme: themeButton,
-      })[id] || null;
-    },
-    createElement() {
-      return { style: {}, setAttribute() {}, remove() {}, className: "" };
-    },
-    addEventListener(type, callback) { listeners["document:" + type] = callback; },
-  };
-  const window = { setTimeout() {}, __schoolLoginPinApi: null };
-  runInNewContext(bootstrap, {
-    window,
-    document,
-    localStorage: { getItem() { return null; }, setItem() {} },
-  });
-
-  const click = (dataset) => {
-    const button = {
-      dataset,
-      disabled: false,
-      getBoundingClientRect() { return { left: 0, top: 0, width: 40, height: 40 }; },
-      appendChild() {},
-    };
-    listeners["pad:click"]({
-      target: { closest(selector) { assert.equal(selector, "button.sl-key"); return button; } },
-      clientX: 0,
-      clientY: 0,
-    });
-  };
-
-  click({ digit: "1" });
-  click({ digit: "2" });
-  click({ pinAction: "delete" });
-  assert.equal(window.__schoolLoginEarlyPin, "1");
-  assert.equal(dots.children.length, 1);
-
-  const earlySubmit = { prevented: false, preventDefault() { this.prevented = true; } };
-  form.onsubmit(earlySubmit);
-  listeners["form:submit"](earlySubmit);
-  assert.equal(earlySubmit.prevented, true);
-  assert.equal(window.__schoolLoginEarlySubmitRequested, true);
-
-  let submitCalls = 0;
-  window.__schoolLoginPinApi = {
-    submit(event) { submitCalls += 1; event.preventDefault(); },
-    append() {},
-    remove() {},
-  };
-  const readySubmit = form.requestSubmit();
-  assert.equal(submitCalls, 1);
-  assert.equal(readySubmit.prevented, true);
-  assert.equal(window.__schoolLoginEarlyPin, "1");
+test("legacy keypad bootstrap is removed and the native login form submits directly", () => {
+  assert.equal(html.includes("Critical PIN interaction bootstrap"), false);
+  assert.equal(html.includes("__schoolLoginEarlyPin"), false);
+  assert.equal(html.includes("__schoolLoginPinApi"), false);
+  assert.equal(html.includes("schoolLoginPad"), false);
+  assert.ok(html.includes('<form id="schoolLoginForm" class="sl-form" onsubmit="handleUserLogin(event)"'));
+  assert.ok(html.includes('<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول</button>'));
+  const initializer = section("function initSchoolLoginPad()", "async function handleUserLogin(e)");
+  assert.match(initializer, /schoolLoginPinInput/);
+  assert.ok(initializer.includes('input.addEventListener("input"'));
+  assert.equal(initializer.includes('document.addEventListener("keydown"'), false);
 });

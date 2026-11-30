@@ -2797,6 +2797,45 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
   contain:none!important;
 }
 </style>
+<style id="traditional-native-pin-login">
+html,body{background:#f6f3eb!important}
+body.login-mode{min-height:100svh;min-height:100dvh;background:#f6f3eb!important;color:#183653!important;overflow-x:hidden;overflow-y:auto!important}
+body.login-mode>header{display:none!important}
+body.login-mode>main{display:flex!important;flex-direction:column;align-items:center;justify-content:center;width:100%!important;max-width:none!important;min-height:100svh;min-height:100dvh;height:auto!important;max-height:none!important;margin:0!important;padding:max(14px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom))!important;box-sizing:border-box;overflow-x:hidden!important;overflow-y:visible!important}
+#loginView.school-login{display:block;position:relative;isolation:isolate;width:100%;max-width:540px;margin:auto;padding:0;color:#183653;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-family:'Tajawal',Tahoma,Arial,sans-serif;direction:rtl}
+#loginView.school-login *{box-sizing:border-box}
+#loginView.school-login .sl-stage{display:flex;flex-direction:column;align-items:stretch;gap:18px;width:100%;max-width:540px;margin:0 auto}
+#loginView.school-login .sl-topbar{display:flex;align-items:center;justify-content:center;gap:14px;padding:8px 4px;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#loginView.school-login .sl-emblem{position:relative;display:grid;place-items:center;flex:0 0 62px;width:62px;height:62px;overflow:hidden;border:2px solid #c49a48;border-radius:50%;background:#fff;box-shadow:none}
+#loginView.school-login .sl-emblem img{display:block;width:92%;height:92%;object-fit:contain}
+#loginView.school-login .sl-logo-fallback{display:none;width:68%;height:68%;color:#183653}
+#loginView.school-login .sl-emblem.logo-fallback .sl-logo-fallback{display:block}
+#loginView.school-login .sl-emblem.logo-fallback img{display:none}
+#loginView.school-login .sl-top-info{min-width:0;flex:0 1 auto;text-align:right}
+#loginView.school-login .sl-top-info h2{margin:0;color:#183653;font-size:clamp(16px,4.2vw,21px);font-weight:900;line-height:1.55}
+#loginView.school-login .sl-top-info p{margin:3px 0 0;color:#7b6b4c;font-size:12px;line-height:1.5}
+#loginView.school-login .sl-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;margin:0;padding:clamp(22px,5vw,34px) clamp(16px,5vw,34px);border:1px solid #dfd2b6;border-top:3px solid #c49a48;border-radius:20px;background:#fffefa;box-shadow:0 8px 24px rgba(24,54,83,.07);text-align:center;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible}
+#loginView.school-login .sl-intro{width:100%;min-width:0}
+#loginView.school-login .sl-title{margin:0;color:#183653;font-size:clamp(23px,6vw,30px);font-weight:900;line-height:1.45}
+#loginView.school-login .sl-slogan{margin:7px 0 0;color:#9a742f;font-size:clamp(16px,4.4vw,20px);font-weight:900;line-height:1.6;background:none;-webkit-text-fill-color:currentColor;animation:none}
+#loginView.school-login .sl-motto{display:block;margin:7px 0 0;color:#52677a;font-size:14px;font-weight:700;line-height:1.6}
+#loginView.school-login .sl-motto:before,#loginView.school-login .sl-motto:after{display:none}
+#loginView.school-login .sl-quote{margin:6px 0 0;color:#7b6b4c;font-family:'Tajawal',Tahoma,Arial,sans-serif;font-size:13px;font-weight:700;line-height:1.7}
+#loginView.school-login .sl-form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:390px;margin:0 auto}
+#loginView.school-login .sl-pin-label{display:block;margin:0 2px;color:#183653;text-align:right;font-size:14px;font-weight:900;line-height:1.5}
+#loginView.school-login .sl-pin-input{display:block;width:100%;height:58px;min-height:58px;margin:0;padding:12px 16px;border:1.5px solid #c9b98f;border-radius:12px;background:#fff;color:#183653;font-family:Arial,Tahoma,sans-serif;font-size:21px;font-weight:700;letter-spacing:.16em;text-align:center;direction:ltr;box-shadow:none;outline:none;-webkit-appearance:none;appearance:none;touch-action:manipulation}
+#loginView.school-login .sl-pin-input::placeholder{color:#9b9b98;font-family:'Tajawal',Tahoma,Arial,sans-serif;font-size:15px;font-weight:500;letter-spacing:0}
+#loginView.school-login .sl-pin-input:focus{border-color:#183653;box-shadow:0 0 0 3px rgba(24,54,83,.10)}
+#loginView.school-login .sl-submit{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin:0;padding:13px 18px;border:1px solid #183653;border-radius:12px;background:#183653;color:#fff;font-family:'Tajawal',Tahoma,Arial,sans-serif;font-size:17px;font-weight:900;line-height:1.4;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#loginView.school-login .sl-submit:active{background:#102b43}
+#loginView.school-login .sl-submit:disabled{opacity:.72;cursor:wait}
+#loginView.school-login .sl-submit:focus-visible{outline:3px solid #c49a48;outline-offset:3px}
+#loginView.school-login .sl-error{margin:0;padding:9px 11px;border:1px solid #e7b7b7;border-radius:10px;background:#fff2f2;color:#a32632;font-size:12px;font-weight:800;line-height:1.6}
+#loginView.school-login .sl-foot{margin:0;color:#8a744d;text-align:center;font-size:12px;font-weight:700;line-height:1.6}
+@media(max-width:380px){body.login-mode>main{padding-right:11px!important;padding-left:11px!important}#loginView.school-login .sl-stage{gap:12px}#loginView.school-login .sl-topbar{gap:9px}#loginView.school-login .sl-emblem{flex-basis:52px;width:52px;height:52px}#loginView.school-login .sl-card{gap:17px;padding:20px 13px}#loginView.school-login .sl-pin-input{height:54px;min-height:54px}#loginView.school-login .sl-submit{min-height:52px}}
+@media(max-height:620px){body.login-mode>main{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))!important;padding-bottom:max(12px,env(safe-area-inset-bottom))!important}#loginView.school-login .sl-stage{gap:10px}#loginView.school-login .sl-topbar{padding:2px 4px}#loginView.school-login .sl-emblem{flex-basis:46px;width:46px;height:46px}#loginView.school-login .sl-card{gap:12px;padding:15px 14px}#loginView.school-login .sl-title{font-size:21px}#loginView.school-login .sl-slogan{margin-top:3px;font-size:15px}#loginView.school-login .sl-motto,#loginView.school-login .sl-quote{margin-top:3px;font-size:12px}#loginView.school-login .sl-pin-input{height:52px;min-height:52px}#loginView.school-login .sl-submit{min-height:50px}}
+@media(prefers-reduced-motion:reduce){#loginView.school-login *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -2843,170 +2882,33 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
 </div>
 <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
-  <div id="loginView" class="school-login" data-theme="dark">
-<div class="sl-background" aria-hidden="true"><div class="sl-glow a"></div><div class="sl-glow b"></div><canvas id="schoolLoginSky"></canvas></div>
-<div class="sl-stage">
-<header class="sl-topbar">
-<div class="sl-emblem mini" data-school-logo><img src="./logo.png" alt="" width="42" height="42" decoding="async" fetchpriority="high"><svg class="sl-logo-fallback" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20 78 34v34L50 82 22 68V34z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 37c-9-7-18-6-25-3v25c9-3 17-2 25 5 8-7 16-8 25-5V34c-7-3-16-4-25 3v27" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 22v14m-5-7h10" stroke="#c99a3b" stroke-width="4" stroke-linecap="round"/></svg></div>
-<div class="sl-top-info"><h2>مدرسة أبو دجانة الأنصاري للبنين (9-12)</h2><p>بوابة المتابعة والإحصاء المدرسي</p></div>
-<button type="button" class="sl-theme" id="schoolLoginTheme" aria-label="تبديل المظهر" title="تبديل المظهر">🌙</button>
-</header>
-<section class="sl-card" aria-label="بوابة تسجيل الدخول">
-<div class="sl-intro">
-<div class="sl-hero"><div class="sl-hero-ring" aria-hidden="true"></div><div class="sl-hero-float">
-<div class="sl-emblem hero-logo" data-school-logo><img src="./logo.png" alt="شعار مدرسة أبو دجانة الأنصاري" width="120" height="120" decoding="async" fetchpriority="high"><svg class="sl-logo-fallback" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20 78 34v34L50 82 22 68V34z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 37c-9-7-18-6-25-3v25c9-3 17-2 25 5 8-7 16-8 25-5V34c-7-3-16-4-25 3v27" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 22v14m-5-7h10" stroke="#c99a3b" stroke-width="4" stroke-linecap="round"/></svg></div>
-</div></div>
-<h1 class="sl-title">تطبيق مدرسة أبو دجانة الأنصاري</h1><p class="sl-slogan">بوابتك إلى بيئة مدرسية أكثر تميزاً وإبداعاً</p><p class="sl-motto">علم وانضباط وتميز</p><p class="sl-quote">«هنيئاً لمن يبني العقول ويغرس القيم في نفوس أبنائنا»</p>
+  <div id="loginView" class="school-login">
+  <div class="sl-stage">
+    <header class="sl-topbar">
+      <div class="sl-emblem" data-school-logo>
+        <img src="./logo.png" alt="شعار مدرسة أبو دجانة الأنصاري" width="64" height="64" decoding="async" fetchpriority="high">
+        <svg class="sl-logo-fallback" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20 78 34v34L50 82 22 68V34z" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 37c-9-7-18-6-25-3v25c9-3 17-2 25 5 8-7 16-8 25-5V34c-7-3-16-4-25 3v27" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M50 22v14m-5-7h10" stroke="#c99a3b" stroke-width="4" stroke-linecap="round"/></svg>
+      </div>
+      <div class="sl-top-info"><h2>مدرسة أبو دجانة الأنصاري للبنين</h2><p>بوابة المتابعة والإحصاء المدرسي</p></div>
+    </header>
+    <section class="sl-card" aria-label="بوابة تسجيل الدخول">
+      <div class="sl-intro">
+        <h1 class="sl-title">مرحباً بكم</h1>
+        <p class="sl-slogan">العلمُ بناءٌ، والأخلاقُ أساسُه</p>
+        <p class="sl-motto">نحو جيلٍ واعٍ، مبدعٍ، متميز</p>
+        <p class="sl-quote">«بالإخلاص نرتقي، وبالعلم نبني المستقبل»</p>
+      </div>
+      <form id="schoolLoginForm" class="sl-form" onsubmit="handleUserLogin(event)" autocomplete="off">
+        <label class="sl-pin-label" for="schoolLoginPinInput">الرقم السري</label>
+        <input id="schoolLoginPinInput" name="pin" class="sl-pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="20" minlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" dir="ltr" aria-label="أدخل الرقم السري" placeholder="أدخل الرقم السري هنا" required>
+        <div id="loginError" class="sl-error hidden" role="alert">الرمز السري غير صحيح</div>
+        <button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول</button>
+      </form>
+    </section>
+    <p class="sl-foot">✦ علمٌ وانضباطٌ وتميز ✦</p>
+  </div>
 </div>
-<form id="schoolLoginForm" class="sl-form" onsubmit="handleUserLogin(event)" autocomplete="off">
-<div class="sl-pin-label"><span>الرقم السري</span></div>
-<div class="sl-pin" id="schoolLoginPinBox" role="group" aria-label="عرض الرمز السري"><div class="sl-dots" id="schoolLoginDots" aria-live="polite" aria-label="الرمز السري"></div></div>
-<div id="loginError" class="sl-error hidden" role="alert">الرمز السري غير صحيح</div>
-<div class="sl-pad" id="schoolLoginPad" aria-label="لوحة إدخال الأرقام">
-<button type="button" class="sl-key" data-digit="1">1</button><button type="button" class="sl-key" data-digit="2">2</button><button type="button" class="sl-key" data-digit="3">3</button>
-<button type="button" class="sl-key" data-digit="4">4</button><button type="button" class="sl-key" data-digit="5">5</button><button type="button" class="sl-key" data-digit="6">6</button>
-<button type="button" class="sl-key" data-digit="7">7</button><button type="button" class="sl-key" data-digit="8">8</button><button type="button" class="sl-key" data-digit="9">9</button>
-<button type="button" class="sl-key delete" data-pin-action="delete">تعديل</button><button type="button" class="sl-key" data-digit="0">0</button><button type="submit" class="sl-key submit" id="loginSubmitBtn">موافق</button>
-</div></form></section><p class="sl-foot">✦ علم وانضباط وتميز ✦</p></div></div>
-  <!-- Critical PIN interaction bootstrap: works while optional libraries are still downloading. -->
-<script>
-(function () {
-  var view = document.getElementById("loginView");
-  var pad = document.getElementById("schoolLoginPad");
-  var dots = document.getElementById("schoolLoginDots");
-  var pinBox = document.getElementById("schoolLoginPinBox");
-  var form = document.getElementById("schoolLoginForm");
-  var themeButton = document.getElementById("schoolLoginTheme");
-  if (!view || !pad || !dots || !form || pad.dataset.earlyBound) return;
-
-  var pendingPin = "";
-  var maxLength = 20;
-  var render = function () {
-    dots.replaceChildren();
-    for (var i = 0; i < pendingPin.length; i++) {
-      var dot = document.createElement("span");
-      dot.className = "sl-dot filled";
-      dot.setAttribute("aria-hidden", "true");
-      dots.appendChild(dot);
-    }
-    dots.classList.toggle("mid", pendingPin.length > 8 && pendingPin.length <= 12);
-    dots.classList.toggle("long", pendingPin.length > 12);
-    dots.setAttribute("aria-label", pendingPin.length ? "تم إدخال " + pendingPin.length + " أرقام" : "فارغ");
-    pinBox && pinBox.classList.toggle("active", pendingPin.length > 0);
-    window.__schoolLoginEarlyPin = pendingPin;
-  };
-  var applyTheme = function (theme) {
-    view.dataset.theme = theme;
-    if (themeButton) {
-      themeButton.textContent = theme === "dark" ? "🌙" : "☀️";
-      themeButton.setAttribute("aria-label", theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي");
-    }
-    try { localStorage.setItem("abuDujana_loginTheme", theme); } catch (error) {}
-  };
-  try { applyTheme(localStorage.getItem("abuDujana_loginTheme") === "light" ? "light" : "dark"); }
-  catch (error) { applyTheme("dark"); }
-  if (themeButton && !themeButton.dataset.bound) {
-    themeButton.dataset.bound = "1";
-    themeButton.addEventListener("click", function () {
-      applyTheme(view.dataset.theme === "dark" ? "light" : "dark");
-    });
-  }
-
-  window.__schoolLoginEarlySubmitRequested = false;
-  window.__schoolLoginEarlyPinClear = function () { pendingPin = ""; };
-  form.onsubmit = function (event) {
-    var api = window.__schoolLoginPinApi;
-    if (!api || typeof api.submit !== "function") {
-      event.preventDefault();
-      window.__schoolLoginEarlySubmitRequested = true;
-      return false;
-    }
-    return api.submit(event);
-  };
-  pad.dataset.earlyBound = "1";
-  pad.dataset.bound = "1";
-  pad.addEventListener("click", function (event) {
-    var button = event.target.closest("button.sl-key");
-    if (!button || button.disabled) return;
-    // Entering or correcting a digit is a new intentional attempt, not the
-    // synthetic click paired with the previous pointerup.
-    var api = window.__schoolLoginPinApi;
-    if (api) {
-      if (button.dataset.pinAction === "delete") api.remove();
-      else if (button.dataset.digit) api.append(button.dataset.digit);
-    } else {
-      if (button.dataset.pinAction === "delete") pendingPin = pendingPin.slice(0, -1);
-      else if (button.dataset.digit && /^[0-9]$/.test(button.dataset.digit) && pendingPin.length < maxLength) pendingPin += button.dataset.digit;
-      render();
-    }
-    var rect = button.getBoundingClientRect();
-    var ripple = document.createElement("span");
-    ripple.className = "sl-ripple";
-    ripple.style.left = (event.clientX ? event.clientX - rect.left : rect.width / 2) + "px";
-    ripple.style.top = (event.clientY ? event.clientY - rect.top : rect.height / 2) + "px";
-    button.appendChild(ripple);
-    window.setTimeout(function () { ripple.remove(); }, 620);
-  });
-
-  form.addEventListener("submit", function (event) {
-    if (!window.__schoolLoginPinApi) {
-      event.preventDefault();
-      window.__schoolLoginEarlySubmitRequested = true;
-    }
-  });
-
-  // iOS Safari can occasionally miss the native submit-button activation on
-  // touch. Own pointerup and click so the canonical form can be submitted even
-  // when Safari drops its synthesized click after a PWA controller takeover.
-  var submitButton = document.getElementById("loginSubmitBtn");
-  if (submitButton && !submitButton.dataset.earlySubmitBound) {
-    submitButton.dataset.earlySubmitBound = "1";
-    var suppressNextSubmitClick = false;
-    var clearSuppressedSubmitClickTimer = 0;
-    var submitExistingLoginForm = function (event) {
-      event.preventDefault();
-      if (submitButton.disabled) return;
-      if (typeof form.requestSubmit === "function") {
-        try { form.requestSubmit(submitButton); return; } catch (error) {}
-        try { form.requestSubmit(); return; } catch (error) {}
-      }
-      var submitEvent = document.createEvent("Event");
-      submitEvent.initEvent("submit", true, true);
-      form.dispatchEvent(submitEvent);
-    };
-    submitButton.addEventListener("pointerup", function (event) {
-      if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
-      suppressNextSubmitClick = true;
-      if (clearSuppressedSubmitClickTimer) window.clearTimeout(clearSuppressedSubmitClickTimer);
-      clearSuppressedSubmitClickTimer = window.setTimeout(function () {
-        suppressNextSubmitClick = false;
-        clearSuppressedSubmitClickTimer = 0;
-      }, 400);
-      submitExistingLoginForm(event);
-    }, true);
-    submitButton.addEventListener("click", function (event) {
-      if (suppressNextSubmitClick) {
-        event.preventDefault();
-        suppressNextSubmitClick = false;
-        if (clearSuppressedSubmitClickTimer) window.clearTimeout(clearSuppressedSubmitClickTimer);
-        clearSuppressedSubmitClickTimer = 0;
-        return;
-      }
-      submitExistingLoginForm(event);
-    }, true);
-  }
-  document.addEventListener("keydown", function (event) {
-    if (window.__schoolLoginPinApi || view.classList.contains("hidden")) return;
-    if (event.ctrlKey || event.metaKey || event.altKey || event.target && event.target.matches("input,textarea,select,[contenteditable='true']")) return;
-    if (event.key === "Backspace") { event.preventDefault(); pendingPin = pendingPin.slice(0, -1); render(); return; }
-    if (event.key === "Enter") { event.preventDefault(); window.__schoolLoginEarlySubmitRequested = true; return; }
-    if (/^[0-9]$/.test(event.key)) { event.preventDefault(); if (pendingPin.length < maxLength) pendingPin += event.key; render(); }
-  });
-  render();
-})();
-</script>
-
-  <section id="uiReviewLauncher" class="hidden max-w-3xl mx-auto my-10 rounded-3xl border border-teal-200 bg-white p-6 shadow-xl dark:border-teal-900 dark:bg-slate-900" dir="rtl">
+<section id="uiReviewLauncher" class="hidden max-w-3xl mx-auto my-10 rounded-3xl border border-teal-200 bg-white p-6 shadow-xl dark:border-teal-900 dark:bg-slate-900" dir="rtl">
     <div class="flex items-center gap-3"><span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-200"><i class="fa-solid fa-eye text-xl"></i></span><div><h2 class="text-lg font-black text-slate-900 dark:text-white">معاينة واجهات شؤون الطلبة</h2><p class="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-300">نسخة عرض منفصلة. لا تتصل ببيانات المدرسة ولا تحفظ أي تعديل.</p></div></div>
     <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
       <button type="button" onclick="uiReviewOpenStudentAffairs()" class="rounded-2xl bg-teal-700 px-5 py-4 text-sm font-black text-white shadow hover:bg-teal-800"><i class="fa-solid fa-chart-line ml-2"></i> معاينة قسم شؤون الطلبة</button>
@@ -8764,79 +8666,46 @@ function normalizeAppPinDigits(value) {
 const SCHOOL_LOGIN_PIN_MIN_LENGTH=4;
 const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;
 let schoolLoginPinCode="";
-let schoolLoginKeyboardBound=false;
-function renderSchoolLoginPin(){
- const dots=document.getElementById("schoolLoginDots"),box=document.getElementById("schoolLoginPinBox");
- if(!dots||!box)return;
- const count=schoolLoginPinCode.length;
- dots.replaceChildren();
- dots.classList.toggle("mid",count>8&&count<=12);
- dots.classList.toggle("long",count>12);
- for(let i=0;i<count;i++){
-  const dot=document.createElement("span");
-  dot.className="sl-dot filled";
-  dot.setAttribute("aria-hidden","true");
-  dots.appendChild(dot);
- }
- dots.setAttribute("aria-label",count?"تم إدخال "+count+" أرقام":"فارغ");
- box.classList.toggle("active",count>0);
-}
-function setSchoolLoginPin(value){schoolLoginPinCode=normalizeAppPinDigits(String(value??"")).slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);renderSchoolLoginPin();}
-function appendSchoolLoginDigit(value){
- const digit=normalizeAppPinDigits(String(value??""));
- if(!/^[0-9]$/.test(digit)||appLoginInProgress||schoolLoginPinCode.length>=SCHOOL_LOGIN_PIN_MAX_LENGTH)return;
- schoolLoginPinCode+=digit;document.getElementById("loginError")?.classList.add("hidden");document.getElementById("schoolLoginPinBox")?.classList.remove("shake");renderSchoolLoginPin();
-}
-function deleteSchoolLoginDigit(){if(appLoginInProgress)return;schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);document.getElementById("loginError")?.classList.add("hidden");renderSchoolLoginPin();}
-function initSchoolLoginTheme(){
- const view=document.getElementById("loginView"),button=document.getElementById("schoolLoginTheme");if(!view||!button)return;
- let theme="dark";try{theme=localStorage.getItem("abuDujana_loginTheme")==="light"?"light":"dark";}catch(error){}
- const apply=t=>{view.dataset.theme=t;button.textContent=t==="dark"?"🌙":"☀️";button.setAttribute("aria-label",t==="dark"?"التبديل إلى الوضع النهاري":"التبديل إلى الوضع الليلي");try{localStorage.setItem("abuDujana_loginTheme",t);}catch(error){}};
- apply(theme);if(!button.dataset.bound){button.dataset.bound="1";button.addEventListener("click",()=>apply(view.dataset.theme==="dark"?"light":"dark"));}
+let schoolLoginInputBound=false;
+function setSchoolLoginPin(value){
+ const normalized=normalizeAppPinDigits(String(value??"")).replace(/[^0-9]/g,"").slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
+ schoolLoginPinCode=normalized;
+ const input=document.getElementById("schoolLoginPinInput");
+ if(input && input.value!==normalized) input.value=normalized;
+ document.getElementById("loginError")?.classList.add("hidden");
 }
 function initSchoolLoginLogoFallbacks(){
- document.querySelectorAll("#loginView [data-school-logo]").forEach(frame=>{const img=frame.querySelector("img");if(!img||img.dataset.fallbackBound)return;img.dataset.fallbackBound="1";const fallback=()=>frame.classList.add("logo-fallback");img.addEventListener("error",fallback,{once:true});if(img.complete&&!img.naturalWidth)fallback();});
-}
-function initSchoolLoginSky(){
- const canvas=document.getElementById("schoolLoginSky"),ctx=canvas?.getContext?.("2d"),view=document.getElementById("loginView");if(!canvas||!ctx||!view||canvas.dataset.bound)return;canvas.dataset.bound="1";
- const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches||document.documentElement.classList.contains("ios-webkit-device")||window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches;let w=0,h=0,stars=[],meteor=null,next=0,frame=0,running=false,lastFrameAt=0;
- const shouldAnimate=()=>!reduced&&!document.hidden&&!view.classList.contains("hidden")&&document.body.classList.contains("login-mode");
- const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;running=false;lastFrameAt=0;};
- const start=()=>{if(!shouldAnimate()||running)return;running=true;frame=requestAnimationFrame(draw);};
- const syncAnimationState=()=>{if(shouldAnimate())start();else stop();};
- const resize=()=>{const d=Math.min(window.devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.max(1,Math.floor(w*d));canvas.height=Math.max(1,Math.floor(h*d));ctx.setTransform(d,0,0,d,0,0);stars=Array.from({length:Math.min(82,Math.max(28,Math.round(w*h/7200)))},(_,i)=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.25+.35,p:Math.random()*6.28,s:Math.random()*.0014+.0005,drift:Math.random()*.035+.008,bright:i%11===0}));};
- const draw=t=>{frame=0;if(!reduced&&!shouldAnimate()){stop();return;}if(!reduced&&t-lastFrameAt<32){frame=requestAnimationFrame(draw);return;}if(!reduced)lastFrameAt=t;ctx.clearRect(0,0,w,h);const light=view.dataset.theme==="light",rgb=light?"139,112,52":"255,236,190";
-  for(const star of stars){const a=.18+.72*Math.abs(Math.sin(t*star.s+star.p));ctx.fillStyle="rgba("+rgb+","+a+")";ctx.beginPath();if(star.bright){const r=2.5+2.8*a;ctx.moveTo(star.x,star.y-r);ctx.lineTo(star.x+r*.32,star.y-r*.32);ctx.lineTo(star.x+r,star.y);ctx.lineTo(star.x+r*.32,star.y+r*.32);ctx.lineTo(star.x,star.y+r);ctx.lineTo(star.x-r*.32,star.y+r*.32);ctx.lineTo(star.x-r,star.y);ctx.lineTo(star.x-r*.32,star.y-r*.32);ctx.closePath();}else ctx.arc(star.x,star.y,star.r,0,Math.PI*2);ctx.fill();if(!reduced){star.y-=star.drift;if(star.y< -4)star.y=h+4;}}
-  if(!reduced&&t>next){meteor={x:w*(.45+Math.random()*.5),y:Math.random()*h*.3,life:1};next=t+5000+Math.random()*7000;}
-  if(meteor){const g=ctx.createLinearGradient(meteor.x,meteor.y,meteor.x+70,meteor.y-40);g.addColorStop(0,"rgba("+rgb+","+meteor.life+")");g.addColorStop(1,"rgba("+rgb+",0)");ctx.strokeStyle=g;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(meteor.x,meteor.y);ctx.lineTo(meteor.x+70,meteor.y-40);ctx.stroke();meteor.x-=4.6;meteor.y+=2.5;meteor.life-=.026;if(meteor.life<=0)meteor=null;}
-  if(!reduced&&shouldAnimate())frame=requestAnimationFrame(draw);else running=false;
- };
- resize();window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",syncAnimationState);
- if(typeof MutationObserver!=="undefined"){const observer=new MutationObserver(syncAnimationState);observer.observe(view,{attributes:true,attributeFilter:["class"]});observer.observe(document.body,{attributes:true,attributeFilter:["class"]});}
- if(reduced)draw(1000);else syncAnimationState();
+ document.querySelectorAll("#loginView [data-school-logo]").forEach(frame=>{
+  const img=frame.querySelector("img");
+  if(!img||img.dataset.fallbackBound)return;
+  img.dataset.fallbackBound="1";
+  const fallback=()=>frame.classList.add("logo-fallback");
+  img.addEventListener("error",fallback,{once:true});
+  if(img.complete&&!img.naturalWidth)fallback();
+ });
 }
 function initSchoolLoginPad(){
- const view=document.getElementById("loginView"),pad=document.getElementById("schoolLoginPad"),form=document.getElementById("schoolLoginForm");if(!view||!pad||!form)return;
- window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};
- schoolLoginPinCode=normalizeAppPinDigits(String(window.__schoolLoginEarlyPin||schoolLoginPinCode)).slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
- window.__schoolLoginEarlyPin="";
- if(typeof window.__schoolLoginEarlyPinClear==="function"){
-  window.__schoolLoginEarlyPinClear();
-  try{delete window.__schoolLoginEarlyPinClear;}catch(error){window.__schoolLoginEarlyPinClear=null;}
- }
- initSchoolLoginTheme();initSchoolLoginLogoFallbacks();initSchoolLoginSky();renderSchoolLoginPin();
- if(!pad.dataset.bound){pad.dataset.bound="1";pad.addEventListener("click",event=>{const button=event.target.closest("button.sl-key");if(!button||button.disabled)return;const r=button.getBoundingClientRect(),rip=document.createElement("span");rip.className="sl-ripple";rip.style.left=(event.clientX?event.clientX-r.left:r.width/2)+"px";rip.style.top=(event.clientY?event.clientY-r.top:r.height/2)+"px";button.appendChild(rip);window.setTimeout(()=>rip.remove(),620);if(button.dataset.pinAction==="delete")deleteSchoolLoginDigit();else if(button.dataset.digit)appendSchoolLoginDigit(button.dataset.digit);});}
- if(!schoolLoginKeyboardBound){schoolLoginKeyboardBound=true;document.addEventListener("keydown",event=>{
-  if(view.classList.contains("hidden")||!document.body.classList.contains("login-mode"))return;if(event.ctrlKey||event.metaKey||event.altKey)return;
-  if(event.target?.matches?.("input,textarea,select,[contenteditable='true']"))return;
-  if(event.key==="Backspace"){event.preventDefault();deleteSchoolLoginDigit();return;}
-  if(event.key==="Enter"){event.preventDefault();if(!appLoginInProgress)form.requestSubmit();return;}
-  const raw=/^[0-9]$/.test(event.key)?event.key:/^Numpad[0-9]$/.test(event.code)?event.code.slice(-1):event.key;
-  const digit=normalizeAppPinDigits(raw);if(/^[0-9]$/.test(digit)){event.preventDefault();appendSchoolLoginDigit(digit);}
- });}
- if(window.__schoolLoginEarlySubmitRequested){window.__schoolLoginEarlySubmitRequested=false;window.setTimeout(()=>form.requestSubmit(),0);}
+ const view=document.getElementById("loginView");
+ const input=document.getElementById("schoolLoginPinInput");
+ const form=document.getElementById("schoolLoginForm");
+ if(!view||!input||!form)return;
+ initSchoolLoginLogoFallbacks();
+ if(schoolLoginInputBound)return;
+ schoolLoginInputBound=true;
+ input.addEventListener("input",()=>{
+  const normalized=normalizeAppPinDigits(input.value).replace(/[^0-9]/g,"").slice(0,SCHOOL_LOGIN_PIN_MAX_LENGTH);
+  if(input.value!==normalized)input.value=normalized;
+  schoolLoginPinCode=normalized;
+  document.getElementById("loginError")?.classList.add("hidden");
+ });
+ input.addEventListener("paste",event=>{
+  event.preventDefault();
+  const pasted=event.clipboardData?.getData("text")||"";
+  setSchoolLoginPin((input.value||"")+pasted);
+  document.getElementById("loginError")?.classList.add("hidden");
+ });
 }
-
+ 
 async function handleUserLogin(e) {
   e.preventDefault();
   if (appLoginInProgress) {

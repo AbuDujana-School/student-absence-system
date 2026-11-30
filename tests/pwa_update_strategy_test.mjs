@@ -79,50 +79,46 @@ test('supporting department teacher cards recover when the source renderer popul
 });
 
 
-test('app entry is a direct display-only PIN gate with both school-logo positions', () => {
- const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<!-- Critical PIN interaction bootstrap',start);
+test('app entry is a direct traditional PIN gate without splash or custom keypad', () => {
+ const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<section id="uiReviewLauncher"',start);
  assert.ok(start>=0&&end>start);const login=html.slice(start,end);
  assert.doesNotMatch(html,/id="schoolSplash"|dismissSchoolSplash|function closeSplash/);
- assert.doesNotMatch(login,/<(?:input|textarea)\b|contenteditable/i);
- assert.equal((login.match(/src="\.\/logo\.png"/g)||[]).length,2);
- assert.match(login,/id="schoolLoginPad"/);assert.match(login,/type="submit"[^>]*id="loginSubmitBtn"/);
- assert.match(html,/SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);assert.match(html,/SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
- assert.match(html,/event\.key==="Backspace"/);assert.match(html,/event\.key==="Enter"/);assert.match(html,/Numpad\[0-9\]/);
+ assert.match(login,/id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
+ assert.match(login,/id="loginSubmitBtn"/);
+ assert.equal(login.includes("schoolLoginPad"),false);
+ assert.equal(login.includes("data-digit="),false);
+ assert.match(html,/SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);
+ assert.match(html,/SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
+ assert.match(html,/function initSchoolLoginPad\(\)/);
  assert.ok(html.includes('document.body.classList.add("login-mode")'));
- assert.equal(manifest.start_url,"./index.html");assert.match(sw,/'\.\/logo\.png'/);
+ assert.equal(manifest.start_url,"./index.html");
+ assert.match(sw,/'\.\/logo\.png'/);
  assert.deepEqual([...logo.subarray(0,8)],[137,80,78,71,13,10,26,10],"school logo must be a valid PNG file");
 });
 
-test('PIN gate responsive layout removes helper text, shows only filled dots, and uses desktop landscape columns', () => {
+test('traditional PIN gate uses one native numeric password field and preserves app authentication', () => {
   const loginStart = html.indexOf('<div id="loginView"');
   const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
   const login = html.slice(loginStart, loginEnd);
-  const rendererStart = html.indexOf('function renderSchoolLoginPin()');
-  const rendererEnd = html.indexOf('function setSchoolLoginPin(', rendererStart);
-  const renderer = html.slice(rendererStart, rendererEnd);
-  assert.ok(login.includes('<span>الرقم السري</span>'));
-  assert.ok(!login.includes('schoolLoginShow'));
-  assert.ok(!login.includes('schoolLoginHint'));
-  assert.ok(!login.includes('أدخل الرمز ثم اضغط موافق'));
-  assert.ok(!login.includes('تظهر أربع خانات'));
-  assert.ok(renderer.includes('const count=schoolLoginPinCode.length'));
-  assert.ok(renderer.includes('for(let i=0;i<count;i++)'));
-  assert.ok(!renderer.includes('data-digit'));
-  assert.ok(!renderer.includes('revealed'));
-  assert.ok(html.includes('@media(max-width:759px)'));
-  assert.ok(html.includes('@media(min-width:760px)'));
-  assert.ok(html.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
-  assert.ok(html.includes('min-height:100dvh'));
-  const head = html.slice(0, html.indexOf('</head>'));
-  assert.ok(!head.includes('<script src='));
-  const libs = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
-  const core = html.indexOf('/* ============ Supabase & Crypto config ============ */');
-  assert.ok(libs > 0 && core > libs);
+  assert.ok(login.includes('مدرسة أبو دجانة الأنصاري للبنين'));
+  assert.ok(login.includes('العلمُ بناءٌ، والأخلاقُ أساسُه'));
+  assert.ok(login.includes('for="schoolLoginPinInput"'));
+  assert.match(login, /type="password"/);
+  assert.match(login, /inputmode="numeric"/);
+  assert.match(login, /pattern="\[0-9\]\*"/);
+  assert.ok(login.includes('id="loginSubmitBtn"'));
+  assert.ok(!login.includes("schoolLoginPad"));
+  assert.ok(!login.includes("data-digit="));
+  assert.ok(html.includes("min-height:100dvh"));
+  assert.ok(html.includes("traditional-native-pin-login"));
+  const loginHandler = html.slice(html.indexOf("async function handleUserLogin(e)"), html.indexOf("async function findUserByPinWithRecord"));
+  assert.ok(loginHandler.includes('action: "app_login", pin'));
+  assert.equal(loginHandler.includes("schoolLoginPinCode.trim()"), true);
   assert.equal(manifest.background_color, '#04121f');
   assert.equal(manifest.theme_color, '#04121f');
 });
 
-test('PIN gate structure, responsive layout, and masked-dot display remain valid', () => {
+test('traditional PIN gate keeps its semantic form, responsive CSS, and existing PWA shell', () => {
  const head=html.slice(0,html.indexOf('</head>'));
  assert.equal((head.match(/<style/g)||[]).length,head.split('</style>').length-1,'all head style tags must close before </head>');
  const bodyStart=html.indexOf('<body');
@@ -130,64 +126,41 @@ test('PIN gate structure, responsive layout, and masked-dot display remain valid
  assert.ok(bodyStart>0&&loginStart>bodyStart);
  assert.ok(loginStart<html.indexOf('</main>',loginStart));
  const login=html.slice(loginStart,html.indexOf('<section id="uiReviewLauncher"',loginStart));
- const renderer=html.slice(html.indexOf('function renderSchoolLoginPin()'),html.indexOf('function setSchoolLoginPin('));
- assert.ok(login.includes('<span>الرقم السري</span>'));
- assert.ok(!login.includes('schoolLoginShow'));
- assert.ok(!login.includes('schoolLoginHint'));
- assert.ok(!login.includes('أدخل الرمز ثم اضغط موافق'));
- assert.ok(!login.includes('تظهر أربع خانات'));
- assert.ok(renderer.includes('const count=schoolLoginPinCode.length'));
- assert.ok(renderer.includes('for(let i=0;i<count;i++)'));
- assert.ok(!renderer.includes('data-digit'));
- assert.ok(!renderer.includes('revealed'));
- assert.ok(html.includes('@media(max-width:759px)'));
- assert.ok(html.includes('@media(min-width:760px)'));
- assert.ok(html.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
- assert.ok(html.includes('min-height:100dvh'));
+ assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
+ assert.match(login, /<input id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
+ assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
+ assert.equal(login.includes("schoolLoginPad"),false);
+ assert.equal(login.includes("data-digit="),false);
+ assert.ok(html.includes("traditional-native-pin-login"));
+ assert.ok(html.includes("min-height:100dvh"));
  assert.ok(!head.includes('<script src='));
- assert.equal(manifest.background_color,'#04121f');
- assert.equal(manifest.theme_color,'#04121f');
  assert.equal(manifest.orientation,'any');
 });
 
-
-test('PIN gate uses the full available phone viewport without shrinking touch controls or locking vertical scroll', () => {
-  const firstPaintStart = html.indexOf('<style id="login-first-paint">');
-  const firstPaintEnd = html.indexOf('</style>', firstPaintStart) + 8;
-  const responsiveStart = html.indexOf('<style id="premium-pin-responsive-layout">');
-  const responsiveEnd = html.indexOf('</style>', responsiveStart) + 8;
-  const firstPaint = html.slice(firstPaintStart, firstPaintEnd);
-  const responsive = html.slice(responsiveStart, responsiveEnd);
-  assert.ok(firstPaint.includes('overflow-y:auto'));
-  assert.ok(!firstPaint.includes('overflow:hidden'));
-  assert.ok(responsive.includes('@media(max-width:759px)'));
-  assert.ok(responsive.includes('flex-direction:column'));
-  assert.ok(responsive.includes('width:100%;max-width:560px'));
-  assert.ok(responsive.includes('min-height:100svh'));
-  assert.ok(responsive.includes('overflow-y:auto!important'));
-  assert.ok(responsive.includes('height:clamp(54px,7dvh,66px)'));
-  assert.ok(responsive.includes('font-size:clamp(18px,4.7vw,24px)'));
-  assert.ok(responsive.includes('@media(min-width:760px)'));
-  assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
-  assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
+test('traditional login remains scrollable and keeps input and submit controls usable on short viewports', () => {
+  const styleStart = html.indexOf('<style id="traditional-native-pin-login">');
+  const styleEnd = html.indexOf('</style>', styleStart);
+  assert.ok(styleStart >= 0 && styleEnd > styleStart);
+  const style = html.slice(styleStart, styleEnd);
+  assert.ok(style.includes('overflow-y:auto!important'));
+  assert.ok(style.includes('min-height:100svh'));
+  assert.ok(style.includes('max-height:620px'));
+  assert.ok(style.includes('height:58px;min-height:58px'));
+  assert.ok(style.includes('min-height:56px'));
+  assert.ok(style.includes('inputmode') === false, 'keyboard hints belong to the native input, not CSS');
   assert.ok(html.includes('2026-11-30-iphone16-pwa-update-1'));
   assert.ok(html.includes('sw.js?v=20261130-iphone16-pwa-update-1'));
 });
 
-test('login sky animation is throttled and stops outside the visible PIN screen', () => {
-  const start = html.indexOf('function initSchoolLoginSky()');
-  const end = html.indexOf('function initSchoolLoginPad()', start);
-  assert.ok(start >= 0 && end > start, 'login sky controller must exist');
-  const sky = html.slice(start, end);
-  assert.match(sky, /const shouldAnimate=\(\)=>!reduced&&!document\.hidden&&!view\.classList\.contains\("hidden"\)&&document\.body\.classList\.contains\("login-mode"\)/);
-  assert.match(sky, /if\(!reduced&&t-lastFrameAt<32\)/, 'canvas work should be capped near 30 frames per second');
-  assert.match(sky, /new MutationObserver\(syncAnimationState\)/);
-  assert.match(sky, /observer\.observe\(view/);
-  assert.match(sky, /observer\.observe\(document\.body/);
-  assert.match(sky, /document\.addEventListener\("visibilitychange",syncAnimationState\)/);
-  assert.match(sky, /const stop=\(\)=>\{if\(frame\)cancelAnimationFrame\(frame\)/);
+test('login screen has no animated canvas or decorative motion controller', () => {
+  const loginStart = html.indexOf('<div id="loginView"');
+  const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
+  const login = html.slice(loginStart, loginEnd);
+  assert.equal(login.includes('schoolLoginSky'), false);
+  assert.equal(login.includes('<canvas'), false);
+  assert.equal(html.includes('function initSchoolLoginSky()'), false);
+  assert.equal(html.includes('requestAnimationFrame(draw)'), false);
 });
-
 
 test("Chart.js is absent from cold-start scripts and loads only when chart views are opened", () => {
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
@@ -210,53 +183,38 @@ test("Chart.js is absent from cold-start scripts and loads only when chart views
 });
 
 
-test('the PIN bootstrap runs immediately after the login markup, before the remaining application shell', () => {
+test('native PIN field and initializer are present before the authentication handler', () => {
   const loginStart = html.indexOf('<div id="loginView"');
   const reviewStart = html.indexOf('<section id="uiReviewLauncher"', loginStart);
-  const bridgeStart = html.indexOf('<!-- Critical PIN interaction bootstrap');
-  const bridgeEnd = html.indexOf('</script>', bridgeStart);
-  const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
+  const initializer = html.indexOf('function initSchoolLoginPad()');
+  const handler = html.indexOf('async function handleUserLogin(e)');
   assert.ok(loginStart >= 0 && reviewStart > loginStart);
-  assert.ok(bridgeStart > loginStart && bridgeEnd > bridgeStart && bridgeEnd < reviewStart);
-  assert.ok(tailwind > reviewStart, 'optional application dependencies must remain after the early keypad bridge');
+  assert.ok(initializer > reviewStart && handler > initializer);
+  assert.ok(html.includes('id="schoolLoginPinInput"'));
+  assert.ok(html.includes('inputmode="numeric"'));
+  assert.ok(html.includes('enterkeyhint="go"'));
+  assert.ok(html.includes('input.addEventListener("input"'));
 });
 
-test('iOS WebKit and touch-first mobile devices use a static login sky while desktop retains normal motion', () => {
-  const start = html.indexOf('function initSchoolLoginSky()');
-  const end = html.indexOf('function initSchoolLoginPad()', start);
-  assert.ok(start >= 0 && end > start);
-  const sky = html.slice(start, end);
-  assert.ok(sky.includes('window.matchMedia?.("(hover: none) and (pointer: coarse)")?.matches'));
-  assert.ok(sky.includes('document.documentElement.classList.contains("ios-webkit-device")'));
-  assert.match(sky, /if\(reduced\)draw\(1000\)/, 'touch-first mobile login backgrounds should be rendered once without an animation loop');
-  assert.match(html, /@media \(hover: none\) and \(pointer: coarse\)/);
-  const mobileMotion = html.slice(html.indexOf('<style id="touch-mobile-login-motion-optimization">'), html.indexOf('</style>', html.indexOf('<style id="touch-mobile-login-motion-optimization">')));
-  assert.match(mobileMotion, /\.sl-hero-float[\s\S]*animation: none !important/);
+test('touch-first devices use a static traditional login without animation dependencies', () => {
+  const loginStart = html.indexOf('<div id="loginView"');
+  const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
+  const login = html.slice(loginStart, loginEnd);
+  assert.equal(login.includes('sl-glow'), false);
+  assert.equal(login.includes('sl-hero-float'), false);
+  assert.match(html, /@media\(max-height:620px\)/);
+  assert.match(html, /@media\(max-width:380px\)/);
 });
-test('fast PIN bootstrap remains isolated from authentication and preserves the current lazy-chart path', () => {
-  const bridgeStart = html.indexOf('Critical PIN interaction bootstrap');
-  const tailwind = html.indexOf('<script defer src="https://cdn.tailwindcss.com">');
-  const supabase = html.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>');
-  assert.ok(bridgeStart >= 0 && tailwind > bridgeStart && supabase > tailwind);
-  const bridgeScriptStart = html.indexOf("<script>", bridgeStart);
-  const bridgeScriptEnd = html.indexOf("</script>", bridgeScriptStart);
-  const bridge = html.slice(bridgeStart, bridgeScriptEnd + "</script>".length);
-  assert.match(bridge, /__schoolLoginEarlyPin/);
-  assert.ok(bridge.includes('pad.addEventListener("click"'));
-  assert.match(bridge, /__schoolLoginEarlySubmitRequested/);
-  assert.ok(bridge.includes('form.onsubmit = function'));
-  assert.doesNotMatch(bridge, /supabase|app_login/i);
-  assert.ok(html.includes('window.__schoolLoginPinApi={append:appendSchoolLoginDigit,remove:deleteSchoolLoginDigit,submit:handleUserLogin};'));
-  assert.ok(html.includes('window.__schoolLoginEarlyPinClear'));
+
+test('native PIN input does not alter lazy chart loading or application script dependencies', () => {
+  assert.equal(html.includes('Critical PIN interaction bootstrap'), false);
+  assert.equal(html.includes('__schoolLoginEarlyPin'), false);
+  assert.equal(html.includes('__schoolLoginPinApi'), false);
+  assert.equal(html.includes('schoolLoginPad'), false);
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
   assert.ok(html.includes('<script defer src="./timetable-pdf-import.js"></script>'));
   assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>'));
-  assert.ok(html.includes('<script defer src="./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1"></script>'));
-  assert.ok(html.includes('<script defer src="./teacher-attendance-compliance.js?v=20261129-independent-admin-1"></script>'));
-  assert.ok(html.includes('<script defer src="./admin-report-center-adapters.js?v=20261129-duty-teacher-lateness-1"></script>'));
-  assert.ok(html.includes('<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>'));
-  assert.ok(html.includes('window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: \'class\' };'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
 });
 
@@ -296,15 +254,13 @@ test('login screen is never covered by the PWA update notice after a worker take
   assert.ok(lifecycle.includes('noticeActions.style.pointerEvents = "auto"'));
 });
 
-test('iPhone PIN submit uses pointerup and suppresses only the paired click', () => {
-  const marker = "Critical PIN interaction bootstrap";
-  const start = html.indexOf(marker);
-  const end = html.indexOf("</script>", start);
-  const bridge = html.slice(start, end);
-  assert.ok(bridge.includes('submitButton.addEventListener("pointerup"'));
-  assert.ok(bridge.includes('event.pointerType !== "touch" && event.pointerType !== "pen"'));
-  assert.ok(bridge.includes("var suppressNextSubmitClick = false"));
-  assert.ok(bridge.includes("if (suppressNextSubmitClick)"));
-  assert.ok(bridge.includes("submitExistingLoginForm(event)"));
-  assert.ok(!bridge.includes("lastSubmitActivationAt"));
+test('native login form uses standard browser submission without custom pointer interception', () => {
+  const loginStart = html.indexOf('<div id="loginView"');
+  const loginEnd = html.indexOf('<section id="uiReviewLauncher"', loginStart);
+  const login = html.slice(loginStart, loginEnd);
+  assert.match(login, /<form id="schoolLoginForm"[^>]*onsubmit="handleUserLogin\(event\)"/);
+  assert.match(login, /<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول<\/button>/);
+  assert.equal(html.includes('submitButton.addEventListener("pointerup"'), false);
+  assert.equal(html.includes('schoolLoginPad'), false);
 });
+
