@@ -1743,7 +1743,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     if(!token)return "";
     try{
       const response=await appAuthRequest({action:"timetable_substitution_departments"},token);
-      return String(response?.actorDepartmentName||"").trim();
+      const department=String(response?.actorDepartmentName||"").trim();
+      if(!department)return "";
+      return /^قسم\s+/u.test(department) ? department : "قسم "+department;
     }catch(error){
       console.warn("Could not resolve reserve distributor subject for print:",error?.message||error);
       return "";
