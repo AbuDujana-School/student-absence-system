@@ -79,17 +79,20 @@ test('supporting department teacher cards recover when the source renderer popul
 });
 
 
-test('app entry is a direct display-only PIN gate with both school-logo positions', () => {
- const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<!-- Critical PIN interaction bootstrap',start);
+test('app entry is a direct traditional PIN gate without splash or custom keypad', () => {
+ const start=html.indexOf('<div id="loginView"'),end=html.indexOf('<section id="uiReviewLauncher"',start);
  assert.ok(start>=0&&end>start);const login=html.slice(start,end);
  assert.doesNotMatch(html,/id="schoolSplash"|dismissSchoolSplash|function closeSplash/);
- assert.doesNotMatch(login,/<(?:input|textarea)\b|contenteditable/i);
- assert.equal((login.match(/src="\.\/logo\.png"/g)||[]).length,2);
- assert.match(login,/id="schoolLoginPad"/);assert.match(login,/type="submit"[^>]*id="loginSubmitBtn"/);
- assert.match(html,/SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);assert.match(html,/SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
- assert.match(html,/event\.key==="Backspace"/);assert.match(html,/event\.key==="Enter"/);assert.match(html,/Numpad\[0-9\]/);
+ assert.match(login,/id="schoolLoginPinInput"[^>]*type="password"[^>]*inputmode="numeric"/);
+ assert.match(login,/id="loginSubmitBtn"/);
+ assert.equal(login.includes("schoolLoginPad"),false);
+ assert.equal(login.includes("data-digit="),false);
+ assert.match(html,/SCHOOL_LOGIN_PIN_MIN_LENGTH=4/);
+ assert.match(html,/SCHOOL_LOGIN_PIN_MAX_LENGTH=20/);
+ assert.match(html,/function initSchoolLoginPad\(\)/);
  assert.ok(html.includes('document.body.classList.add("login-mode")'));
- assert.equal(manifest.start_url,"./index.html");assert.match(sw,/'\.\/logo\.png'/);
+ assert.equal(manifest.start_url,"./index.html");
+ assert.match(sw,/'\.\/logo\.png'/);
  assert.deepEqual([...logo.subarray(0,8)],[137,80,78,71,13,10,26,10],"school logo must be a valid PNG file");
 });
 
