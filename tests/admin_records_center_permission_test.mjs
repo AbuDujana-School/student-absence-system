@@ -65,9 +65,12 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   const teacher = centerScript.slice(teacherStart, teacherEnd);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
-  assert.match(teacher, /value\.textContent=Number\(snapshot\.rate\)\.toFixed\(1\)\+'%'/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
   assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date\)\{pulseApplyTeacherLatenessCard\(pulseTeacherLatenessCache\);return;\}/);
+  const teacherApplyStart = centerScript.indexOf("function pulseApplyTeacherLatenessCard(");
+  const teacherApplyEnd = centerScript.indexOf("\nfunction pulseView(", teacherApplyStart);
+  const teacherApply = centerScript.slice(teacherApplyStart, teacherApplyEnd);
+  assert.match(teacherApply, /value\.textContent=Number\(snapshot\.rate\)\.toFixed\(1\)\+'%'/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
