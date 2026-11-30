@@ -84,7 +84,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
 });
 test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
-  const start = centerScript.indexOf("function pulseData()");
+  const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
   const source = centerScript.slice(start, end);
