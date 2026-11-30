@@ -207,7 +207,7 @@
   function reserveCurrentMuscatDate(){
     return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   }
-  const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","أخرى","دورة تدريبية"];
+  const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","دورة تدريبية","أخرى"];
   // One illustrated reason picker is shared by both reserve flows; «أخرى» remains valid without extra text.
   function openAbsenceReasonPicker(absentName,onConfirm,initialValue){
     const old=document.getElementById("timetableDailyAbsenceReasonModal");if(old)old.remove();
@@ -217,35 +217,78 @@
     const customValue=current.startsWith("أخرى:")?current.slice(5).trim():"";
     const modal=document.createElement("div");modal.id="timetableDailyAbsenceReasonModal";
     modal.className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm";
+    Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"100000",display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",overscrollBehavior:"contain",webkitOverflowScrolling:"touch",boxSizing:"border-box",padding:"max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom))"});
     const reasonPresentation={
       "طارئة":{label:"طارئة",icon:"fa-bolt",hint:"حالة طارئة"},
       "موعد مستشفى":{label:"موعد مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
       "مرضية":{label:"إجازة مرضية",icon:"fa-kit-medical",hint:"إجازة أو عذر مرضي"},
-      "أخرى":{label:"أخرى",icon:"fa-pen-to-square",hint:"يمكنك كتابة التفاصيل أو تركها فارغة"},
-      "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"مشاركة في دورة أو تدريب معتمد"}
+      "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"مشاركة في دورة أو تدريب معتمد"},
+      "أخرى":{label:"أخرى",icon:"fa-pen-to-square",hint:"يمكنك كتابة التفاصيل أو تركها فارغة"}
     };
-    modal.innerHTML='<section class="w-full max-w-lg space-y-5 rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" dir="rtl">'+
+    modal.innerHTML='<section class="tt-absence-reason-dialog w-full max-w-lg space-y-5 rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" dir="rtl">'+
       '<div class="flex items-center gap-3"><span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-600 text-xl"><i class="fa-solid fa-clipboard-question"></i></span><div><h3 class="text-lg font-black text-slate-900">سبب غياب '+esc(absentName)+'</h3><p class="mt-1 text-xs text-slate-500">اختر السبب المناسب للانتقال إلى اقتراح البدلاء.</p></div></div>'+
       '<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">'+ABSENCE_REASON_OPTIONS.map(reason=>{const item=reasonPresentation[reason];return '<label class="tt-absence-reason-option flex min-h-[5.2rem] cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-sm font-bold text-slate-800 transition"><input class="sr-only" type="radio" name="ttAbsenceReasonChoice" value="'+esc(reason)+'" '+(selected===reason?"checked":"")+'><span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 text-lg"><i class="fa-solid '+item.icon+'"></i></span><span class="min-w-0"><strong class="block text-sm font-black">'+esc(item.label||reason)+'</strong><small class="mt-1 block text-[10px] font-medium text-slate-500">'+item.hint+'</small></span></label>'}).join("")+'</div>'+
-      '<label id="ttAbsenceReasonOtherWrap" class="'+(selected==="أخرى"?"":"hidden")+' block text-xs font-bold text-slate-700">اكتب سبب الغياب<textarea id="ttAbsenceReasonOther" rows="2" maxlength="500" class="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="اكتب سبب الغياب بالتفصيل...">'+esc(customValue)+'</textarea></label>'+
-      '<p id="ttAbsenceReasonError" class="hidden rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700"></p>'+
-      '<div class="flex justify-end gap-2"><button type="button" data-absence-reason-cancel class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">إلغاء</button><button type="button" data-absence-reason-confirm class="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-black text-white">موافق</button></div></section>';
+      '<label id="ttAbsenceReasonOtherWrap" class="'+(selected==="أخرى"?"":"hidden")+' block text-xs font-bold text-slate-700">اكتب سبب الغياب<textarea id="ttAbsenceReasonOther" rows="2" maxlength="500" class="tt-absence-reason-custom-input mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="اكتب سبب الغياب بالتفصيل...">'+esc(customValue)+'</textarea></label>'+
+      '<p id="ttAbsenceReasonError" class="hidden rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700" role="alert" aria-live="polite"></p>'+
+      '<div class="tt-absence-reason-actions flex justify-end gap-2"><button type="button" data-absence-reason-cancel class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">إلغاء</button><button type="button" data-absence-reason-confirm class="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-black text-white">موافق</button></div></section>';
+    if(!document.getElementById("ttAbsenceReasonMobileStyles")){
+      const style=document.createElement("style");style.id="ttAbsenceReasonMobileStyles";
+      style.textContent=[
+        "#timetableDailyAbsenceReasonModal{touch-action:pan-y;-webkit-overflow-scrolling:touch}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{box-sizing:border-box;position:relative;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff!important;color:#0f172a!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;min-height:64px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:focus-within{outline:3px solid rgba(13,148,136,.32);outline-offset:2px;border-color:#0d9488}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option *{pointer-events:none}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{display:block;min-height:90px;box-sizing:border-box;background:#fff!important;background-color:#fff!important;color:#111827!important;-webkit-text-fill-color:#111827!important;caret-color:#111827!important;color-scheme:light!important;border:1px solid #94a3b8!important;opacity:1!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input::placeholder{color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions{position:sticky;bottom:0;z-index:5;flex:0 0 auto;margin-top:8px;padding:12px 0 max(4px,env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff!important;box-shadow:0 -8px 16px rgba(255,255,255,.94)}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions button{min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}",
+        "@media(max-width:640px){#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{width:100%;padding:16px!important}#timetableDailyAbsenceReasonModal .tt-absence-reason-option{min-height:60px}}"
+      ].join("\n");
+      document.head.appendChild(style);
+    }
     document.body.appendChild(modal);
+    const dialog=modal.querySelector(".tt-absence-reason-dialog");
+    const syncViewport=()=>{
+      const height=Number(window.visualViewport?.height)||Number(window.innerHeight)||640;
+      if(dialog)dialog.style.maxHeight=Math.max(240,Math.floor(height-16))+"px";
+    };
+    const visualViewport=window.visualViewport;
+    window.addEventListener("resize",syncViewport,{passive:true});
+    visualViewport?.addEventListener("resize",syncViewport,{passive:true});
+    const cleanup=()=>{
+      window.removeEventListener("resize",syncViewport);
+      visualViewport?.removeEventListener("resize",syncViewport);
+    };
+    syncViewport();
     modal.querySelectorAll('input[name="ttAbsenceReasonChoice"]').forEach(radio=>radio.addEventListener("change",()=>{
       modal.querySelector("#ttAbsenceReasonOtherWrap")?.classList.toggle("hidden",radio.value!=="أخرى");
-      if(radio.value==="أخرى")modal.querySelector("#ttAbsenceReasonOther")?.focus();
+      if(radio.value==="أخرى"){
+        const textarea=modal.querySelector("#ttAbsenceReasonOther");
+        textarea?.focus({preventScroll:true});
+        requestAnimationFrame(()=>{syncViewport();textarea?.scrollIntoView({behavior:"auto",block:"nearest"});});
+      }
     }));
     let settled=false;
-    const cancel=()=>{if(settled)return;settled=true;modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
+    const cancel=()=>{if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
     modal.querySelector("[data-absence-reason-cancel]")?.addEventListener("click",cancel);
-    modal.addEventListener("click",event=>{if(event.target===modal)cancel();});
+    modal.addEventListener("click",event=>{
+      const option=event.target?.closest?.(".tt-absence-reason-option");
+      if(option&&modal.contains(option)){
+        event.preventDefault();
+        const radio=option.querySelector('input[name="ttAbsenceReasonChoice"]');
+        if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event("change",{bubbles:true}));}
+        return;
+      }
+      if(event.target===modal)cancel();
+    });
     modal.querySelector("[data-absence-reason-confirm]")?.addEventListener("click",()=>{
       const choice=modal.querySelector('input[name="ttAbsenceReasonChoice"]:checked')?.value||"";
       const custom=String(modal.querySelector("#ttAbsenceReasonOther")?.value||"").trim();
       const error=modal.querySelector("#ttAbsenceReasonError");
       if(!choice){error.textContent="اختر سبب الغياب أولاً.";error.classList.remove("hidden");return;}
       const value=choice==="أخرى"?(custom?"أخرى: "+custom:"أخرى"):choice;
-      if(settled)return;settled=true;modal.remove();onConfirm(value);
+      if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(value);
     });
   }
   window.openSubstitutionAbsenceReasonPicker = function(absentName,currentValue,onConfirm){
@@ -1672,7 +1715,18 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     document.head.appendChild(style);const root=document.createElement("div");root.id="ttReservePrintRoot";root.innerHTML=(pages||[]).join("");document.body.appendChild(root);document.body.classList.add("tt-reserve-print-mode");
     let cleaned=false;const cleanup=()=>{if(cleaned)return;cleaned=true;document.body.classList.remove("tt-reserve-print-mode");root.remove();style.remove();document.title=previousTitle;window.removeEventListener("afterprint",cleanup);};
     window.addEventListener("afterprint",cleanup,{once:true});
-    try{window.print();}catch(error){cleanup();throw error;}
+    const printAfterLayout=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      try{
+        if(!root.querySelector(".tt-official-page")||!root.querySelector(".tt-official-table tbody tr")){
+          cleanup();console.error("Reserve PDF was not opened because the approved report contains no printable rows.");return;
+        }
+        void root.getBoundingClientRect().height;
+        window.print();
+      }catch(error){cleanup();console.error("Could not open the official reserve print view:",error);}
+    }));
+    const fontReady=document.fonts?.ready;
+    if(fontReady&&typeof fontReady.then==="function")Promise.race([fontReady.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1200))]).then(printAfterLayout);
+    else printAfterLayout();
     setTimeout(cleanup,15000);
   }
   async function reservePrintActorSubject(){

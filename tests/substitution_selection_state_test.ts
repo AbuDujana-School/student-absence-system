@@ -94,11 +94,11 @@ Deno.test("additional teacher search stays within the remaining server-ranked el
 
 Deno.test("review redesign preserves the existing atomic save, WhatsApp, and official A4 print pipelines", () => {
   const save = section("window.substitutionSavePlan=async function(){", "\n  function buildShareMessage(){");
-  const share = section("window.substitutionShareWhatsapp=function(){", "\n  window.substitutionPrintPdf=function(){");
-  const print = section("window.substitutionPrintPdf=function(){", "\n  window.substitutionLoadStats=async function(){");
+  const share = section("window.substitutionShareWhatsapp=function(){", "\n  window.substitutionPrintPdf=async function(){");
+  const print = section("window.substitutionPrintPdf=async function(){", "\n  window.substitutionLoadStats=async function(){");
   assert(save.includes("timetable_substitution_batch_save"), "Approval must continue through the existing atomic server action");
   assert(share.includes("buildShareMessage()"), "WhatsApp must use the existing current-plan message builder");
-  assert(print.includes("window.printOfficialReserveReport(orderedGroups,selectedDate(),weekdayFor(selectedDate()));"), "PDF must continue through the official reserve report template");
+  assert(print.includes("timetableDailyPrintArchiveRange(records"), "PDF must use the saved archive rows and the official A4 reserve archive template");
 });
 
 Deno.test("department options use a softer modern glass treatment and the smart action is a responsive circle", () => {

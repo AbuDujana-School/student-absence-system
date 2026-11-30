@@ -203,3 +203,62 @@ test('reserve save guard accepts YYYY-MM-DD and rejects only earlier dates',()=>
  assert.ok('2026-11-25'>='2026-11-25');
  assert.ok(!('2026-11-24'>='2026-11-25'));
 });
+
+
+test('approved reserve PDF is rebuilt from saved department archive rows, not the transient preview',()=>{
+ const start=html.indexOf('window.substitutionPrintPdf=async function');
+ const end=html.indexOf('window.substitutionLoadStats=async function',start);
+ assert.ok(start>=0&&end>start,'The saved-data PDF action must exist');
+ const handler=html.slice(start,end);
+ assert.ok(handler.includes("action:'timetable_substitution_archive'"));
+ assert.ok(handler.includes("dateFrom:date,dateTo:date"));
+ assert.ok(handler.includes(".filter(item=>String(item.assignmentDate||'')===date&&item.status!=='cancelled')"));
+ assert.ok(handler.includes("timetableDailyPrintArchiveRange(records"));
+ assert.ok(!handler.includes("allAssignments"));
+});
+
+test('material archive exposes a current-day PDF that fetches fresh saved rows each time',()=>{
+ assert.match(adapter,/id="subxArchiveDepartmentTodayPrint"/);
+ assert.match(adapter,/async function subxArchivePrintToday/);
+ const start=adapter.indexOf('async function subxArchivePrintToday');
+ const end=adapter.indexOf('function subxArchiveMountLegacyTools',start);
+ assert.ok(start>=0&&end>start);
+ const action=adapter.slice(start,end);
+ assert.ok(action.includes("dateFrom:date,dateTo:date,archiveScope:'department'"));
+ assert.ok(action.includes("appAuthRequest(payload,token)"));
+ assert.ok(action.includes("row.status!=='cancelled'"));
+ assert.ok(action.includes("timetableDailyPrintArchiveRange(records"));
+ assert.ok(action.includes("اضغط الزر مجدداً لجلب النسخة المحدّثة"));
+});
+
+test('absence reasons remain touch-selectable and the custom option is last',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ const options=workflow.match(/const ABSENCE_REASON_OPTIONS=\[([^\]]+)\]/)?.[1]||'';
+ assert.ok(options.indexOf('"دورة تدريبية"')<options.indexOf('"أخرى"'));
+ assert.ok(options.trim().endsWith('"أخرى"'));
+ assert.ok(workflow.includes('event.target?.closest?.(".tt-absence-reason-option")'));
+ assert.ok(workflow.includes('radio.dispatchEvent(new Event("change",{bubbles:true}))'));
+ assert.ok(workflow.includes("touch-action:manipulation"));
+});
+
+test('custom absence input is forced white and confirm remains visible with mobile keyboards',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ assert.ok(workflow.includes("background-color:#fff!important;color:#111827!important"));
+ assert.ok(workflow.includes("position:sticky;bottom:0"));
+ assert.match(workflow,/visualViewport\?\.addEventListener\("resize",syncViewport/);
+ assert.ok(workflow.includes("data-absence-reason-confirm"));
+ assert.ok(workflow.includes("min-height:44px"));
+});
+
+test('teacher names and absence reasons keep strong contrast in dark mode',()=>{
+ assert.ok(html.includes("substitution-absentee-dark-contrast-fix"));
+ assert.ok(html.includes("html.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>span:first-child"));
+ assert.ok(html.includes("html.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>[data-subx-absence-reason]"));
+});
+
+test('official reserve printing waits for layout and fonts and rejects empty print content',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ assert.ok(workflow.includes("Promise.race([fontReady.catch"));
+ assert.ok(workflow.includes("requestAnimationFrame(()=>requestAnimationFrame"));
+ assert.ok(workflow.includes(".tt-official-table tbody tr"));
+});

@@ -134,7 +134,7 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
   assert(!builder.includes("*توزيع حصص الاحتياط*") && !builder.includes("- الحصة *"), "The previous compact WhatsApp template must not return");
 
   const shareStart = indexHtml.indexOf("window.substitutionShareWhatsapp=function()");
-  const shareEnd = indexHtml.indexOf("window.substitutionPrintPdf=function()", shareStart);
+  const shareEnd = indexHtml.indexOf("window.substitutionPrintPdf=async function()", shareStart);
   assert(shareStart >= 0 && shareEnd > shareStart, "The visible saved-plan WhatsApp action must exist");
   assert(indexHtml.slice(shareStart, shareEnd).includes("encodeURIComponent(buildShareMessage())"), "The saved-plan WhatsApp action must use the corrected builder");
 });

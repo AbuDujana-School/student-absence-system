@@ -65,7 +65,9 @@ Deno.test("main substitution view requires, saves, and prints the selected absen
   assert(source.includes('const value=choice==="أخرى"?(custom?"أخرى: "+custom:"أخرى"):choice;'),"The custom reason may be entered or left empty when «أخرى» is selected");
   assert(html.includes("absenceReasonsByTeacher.has(name)"),"A reason is required for each selected absent teacher");
   assert(html.includes('absenceReason:absenceReasonsByTeacher.get(item.absentTeacherName)||"-"'),"The chosen reason must be included in the atomic batch-save payload");
-  assert(html.includes("absenceReasonsByTeacher.get(name)||storedReason"),"The selected reason must be available to the official PDF when preview rows do not carry it yet");
+  assert(html.includes("action:'timetable_substitution_archive',dateFrom:date,dateTo:date"),"The official PDF must fetch approved rows from the authenticated archive scope");
+  assert(html.includes("timetableDailyPrintArchiveRange(records"),"The official PDF must use saved archive rows as its printable source");
+  assert(source.includes('String(item.absenceReason||"").trim()'),"The official archive template must print the stored absence reason");
 });
 
 Deno.test("main substitution view allows changing a reason by deselecting and reselecting", async () => {
