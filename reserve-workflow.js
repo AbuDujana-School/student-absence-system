@@ -1543,9 +1543,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       });
     }catch(error){status(error?.message||"تعذر فتح نافذة تعديل تكليف الاحتياط.","error");}
   };
-  function formatReservePeriod(period){
-    return ({1:"الأولى",2:"الثانية",3:"الثالثة",4:"الرابعة",5:"الخامسة",6:"السادسة",7:"السابعة",8:"الثامنة"})[Number(period)]||String(period);
-  }
   function formatReserveDateArabic(dateValue){
     if(!dateValue)return "";
     const date=new Date(String(dateValue)+"T12:00:00+04:00");
