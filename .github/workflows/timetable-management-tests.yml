@@ -66,6 +66,9 @@ jobs:
             sudo apt-get install -y postgresql-client
           fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE TABLE public.morning_assembly_lateness (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), cancelled_at timestamptz, cancelled_by text, cancelled_by_type text, CONSTRAINT morning_assembly_lateness_cancellation_metadata_check CHECK ((cancelled_at IS NULL AND cancelled_by IS NULL AND cancelled_by_type IS NULL) OR (cancelled_at IS NOT NULL AND btrim(coalesce(cancelled_by, '')) <> '' AND cancelled_by_type IN ('admin','teacher','custom')))); GRANT SELECT ON TABLE public.morning_assembly_lateness TO service_role; GRANT UPDATE (cancelled_at, cancelled_by, cancelled_by_type) ON TABLE public.morning_assembly_lateness TO service_role;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261130020000_admin_morning_assembly_lateness_reset_rpc.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_morning_assembly_lateness_reset.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261129195000_duty_teacher_lateness_ledger.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/functions/timetable-management/tests/sql/duty_teacher_lateness_ledger.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261113120000_timetable_import_store.sql
