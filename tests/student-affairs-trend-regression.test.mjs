@@ -267,4 +267,7 @@ test("Student Affairs activity monitor is mounted on the statistics dashboard an
   const switchEnd=html.indexOf("/* ============ Students admin",switchStart);
   const switcher=html.slice(switchStart,switchEnd);
   assert.match(switcher,/if \(tab === 'dashboard'\)[\s\S]*loadStudentAffairsActivityStats\(\)/);
+  assert.match(switcher,/const canDashboard = isA \|\| hasDashboardPermission\(activeUser\) \|\| has\('studstats'\)/);
+  assert.match(html,/const canDashboard = hasDashboardPermission\(activeUser\) \|\| canAccessAdminTab\('studstats', activeUser\);/);
+
 });
