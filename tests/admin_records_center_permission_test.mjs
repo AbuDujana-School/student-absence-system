@@ -29,36 +29,51 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
-test("daily pulse is a schedule-only operational view and does not reuse analytics or reports", () => {
+test("daily pulse keeps concise live KPIs while leaving analytics and report functions independent", () => {
   const start = centerScript.indexOf("function pulseData()");
-  const end = centerScript.indexOf("\nfunction pulseView()", start);
+  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not locate pulseData");
   const source = centerScript.slice(start, end);
-  assert.match(source, /dutyData\(\)\.periods/);
-  assert.match(source, /omanNowParts\(\)/);
-  assert.match(source, /SCHOOL_DAYS\.includes\(day\)/);
-  assert.doesNotMatch(source, /tab\(['"]studstats['"]\)|tab\(['"]behaviorstats['"]\)|db\.attendance|db\.behaviors|canAccessReport|reportComprehensiveAbsence/);
+  assert.match(source, /tab\\(['"]studstats['"]\\)\\s*&&\\s*db\\.attendance/);
+  assert.match(source, /tab\\(['"]behaviorstats['"]\\)\\s*&&\\s*db\\.behaviors/);
+  assert.match(source, /normalizeBehaviorRecord/);
+  assert.match(source, /absent\\.set\\(/);
+  assert.match(source, /escape\\.set\\(/);
+  assert.match(source, /attendanceDenominator/);
+  assert.match(source, /attendanceReady/);
+  assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\\(/);
 
-  const viewStart = centerScript.indexOf("function pulseView()");
-  const viewEnd = centerScript.indexOf("\nfunction detail()", viewStart);
+  const viewStart = centerScript.indexOf("function pulseView(");
+  const viewEnd = centerScript.indexOf("\\nfunction detail()", viewStart);
   assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
   const view = centerScript.slice(viewStart, viewEnd);
+  assert.match(view, /الطلاب الغائبون اليوم/);
+  assert.match(view, /نسبة الغياب/);
+  assert.match(view, /حالات التسرب اليوم/);
+  assert.match(view, /الملاحظات السلوكية اليوم/);
+  assert.match(view, /المعلمون المرصود تأخرهم عن الحصص/);
   assert.match(view, /رحلة الحصص/);
-  assert.match(view, /المشهد الحالي/);
-  assert.match(view, /أوقات الحصص/);
-  assert.doesNotMatch(view, /الطلاب الغائبون|الملاحظات السلوكية|مؤشرات اليوم|data-arc-detail|arc-pulse-grid/);
-  assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
+  assert.doesNotMatch(view, /<canvas|طباعة PDF|تحديد الفترة|data-arc-report/);
+  assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير.") === false);
+
+  const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
+  const teacherEnd = centerScript.indexOf("\\nfunction pulseApplyTeacherLatenessCard", teacherStart);
+  assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "Could not locate teacher lateness snapshot");
+  const teacher = centerScript.slice(teacherStart, teacherEnd);
+  assert.match(teacher, /rep\\('reportDutyTeacherLateness'\\)/);
+  assert.match(teacher, /DutyTeacherLatenessReport\\.api\\(\\{dateFrom:date,dateTo:date\\}\\)/);
+  assert.match(teacher, /pulseTeacherLatenessRequest/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
-  const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
+  const timerEnd = centerScript.indexOf("\\nfunction pulseFormatClock", timerStart);
   assert.ok(timerStart >= 0 && timerEnd > timerStart, "Could not locate the local pulse clock");
   const timer = centerScript.slice(timerStart, timerEnd);
-  assert.match(timer, /setInterval\([\s\S]*?60000\)/);
-  assert.match(timer, /document\.hidden/);
-  assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(/);
-  assert.match(centerScript, /function close\(\)\{if\(!modal\)return;delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;pulseStopClock\(\)/);
-  assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
-  assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
+  assert.match(timer, /setInterval\\([\\s\\S]*?60000\\)/);
+  assert.match(timer, /document\\.hidden/);
+  assert.doesNotMatch(timer, /appAuthRequest|fetch\\s*\\(|DutyTeacherLatenessReport/);
+  assert.match(centerScript, /function close\\(\\)\\{if\\(!modal\\)return;delete window\\.__arcReportRange;window\\.__arcReportHostPrefix=\\x27\\x27;pulseStopClock\\(\\)/);
+  assert.match(centerScript, /function reportsView\\(\\)\\{pulseStopClock\\(\\)/);
+  assert.match(centerScript, /function statsView\\(\\)\\{\\s*pulseStopClock\\(\\)/);
 });
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
   const start = html.indexOf("async function updateAdvancedAnalytics()");
