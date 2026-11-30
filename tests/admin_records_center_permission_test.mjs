@@ -154,7 +154,7 @@ test("school-day pulse timeline handles configured period boundaries without rem
   ]);
   assert.equal(overlapping.state.kind, "warning");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
-  assert.doesNotMatch(source, /fetch\s*\\(|appAuthRequest|DutyTeacherLatenessReport/);
+  assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
 
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
