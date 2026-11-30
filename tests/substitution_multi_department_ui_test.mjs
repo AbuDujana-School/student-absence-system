@@ -29,8 +29,8 @@ test('server validates selected teachers against all selected department IDs',()
 
 
 test('retired timetable toggle handlers stay absent and the home-page department loader stays wired',()=>{
- assert.doesNotMatch(html,/async function timetableToggleOtherDepartments\\(/);
- assert.doesNotMatch(html,/function timetableSubstitutionOtherDepartmentChanged\\(/);
- assert.match(html,/function timetableLoadOtherDepartmentOptions\\(/);
- assert.match(html,/timetableLoadOtherDepartmentOptions\\?\\.\\('substitutionOtherDepartments','substitutionOtherDepartmentSelect'\\)/);
+ assert.doesNotMatch(html,/async function timetableToggleOtherDepartments\(/);
+ assert.doesNotMatch(html,/function timetableSubstitutionOtherDepartmentChanged\(/);
+ assert.match(html,/function timetableLoadOtherDepartmentOptions\(/);
+ assert.match(html,/timetableLoadOtherDepartmentOptions\?\.\('substitutionOtherDepartments','substitutionOtherDepartmentSelect'\)/);
 });
