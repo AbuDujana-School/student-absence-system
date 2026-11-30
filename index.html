@@ -11319,7 +11319,7 @@ function setupRolePermissions() {
     badge.className = "bg-blue-700 text-white px-3 py-1 rounded-xl text-[10px] shadow-sm";
     let first = null;
     const dashboardTab = document.getElementById('tab-dashboard');
-    const canDashboard = hasDashboardPermission(activeUser);
+    const canDashboard = hasDashboardPermission(activeUser) || canAccessAdminTab('studstats', activeUser);
     const canBeneficiaries = canDashboard && !!(activeUser?.permissions?.teachers || activeUser?.permissions?.students);
     if (dashboardTab) dashboardTab.style.display = canDashboard ? 'flex' : 'none';
     if (canDashboard) first = 'dashboard';
@@ -12179,7 +12179,7 @@ function switchAdminTab(tab) {
   refreshReportPanelsVisibility();
   const isA = canBypassDashboard(activeUser);
   const has = (k) => k === 'timetable' ? (isA || timetableCanAccess) : k === 'reports' ? (isA || canAccessAnyReport()) : canAccessAdminTab(k, activeUser);
-  const canDashboard = isA || hasDashboardPermission(activeUser);
+  const canDashboard = isA || hasDashboardPermission(activeUser) || has('studstats');
   const canBeneficiaries = isA || (hasDashboardPermission(activeUser) && (!!activeUser?.permissions?.teachers || !!activeUser?.permissions?.students));
   if (tab === 'timetable' && !isGeneralAdminUser(activeUser) && !timetableCanAccess) { showToast('لا تملك صلاحية منظومة الجداول والاحتياط.', 'error'); return; }
   if (tab === 'dashboard' ? !canDashboard : tab === 'beneficiaries' ? !canBeneficiaries : !has(tab)) return;
