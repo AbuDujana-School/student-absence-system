@@ -28,32 +28,15 @@ function divElementById(id) {
   throw new Error("Unclosed element: " + id);
 }
 
-function functionSource(startMarker, endMarker) {
-  const start = source.indexOf(startMarker);
-  const end = source.indexOf(endMarker, start);
-  if (start < 0 || end < 0) throw new Error("Could not extract production function: " + startMarker);
-  return source.slice(start, end);
-}
-
 const viewportMeta = source.match(/<meta name="viewport"[^>]*>/i)?.[0];
 if (!viewportMeta) throw new Error("The production viewport meta tag is missing.");
 const loginMarkup = divElementById("loginView");
-const loginThemeFunction = functionSource("function initSchoolLoginTheme(){", "\nfunction initSchoolLoginLogoFallbacks(){");
-const loginPadFunction = functionSource("function initSchoolLoginPad(){", "\nasync function handleUserLogin(e)");
-const earlyBootstrapStart = source.indexOf("<!-- Critical PIN interaction bootstrap");
-const earlyScriptStart = source.indexOf("<script>", earlyBootstrapStart);
-const earlyScriptEnd = source.indexOf("</script>", earlyScriptStart);
-if (earlyBootstrapStart < 0 || earlyScriptStart < 0 || earlyScriptEnd < 0) {
-  throw new Error("The dependency-free PIN bootstrap is missing.");
-}
-const earlyBootstrapScript = source.slice(earlyScriptStart + "<script>".length, earlyScriptEnd);
-const loginFixture = `<!doctype html><html class="ios-webkit-device" lang="ar" dir="rtl"><head>
+const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="UTF-8">${viewportMeta}
 ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
-${styleBlock("ios-login-rendering-optimization")}
-${styleBlock("touch-mobile-login-motion-optimization")}
+${styleBlock("traditional-native-pin-login")}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -92,45 +75,44 @@ async function createMobilePage(browser, viewport) {
 }
 
 for (const viewport of viewports) {
-  test("iOS WebKit receives real keypad taps — " + viewport.name, async ({ browser }) => {
+  test("iOS WebKit native numeric PIN entry and submit — " + viewport.name, async ({ browser }) => {
     const { context, page } = await createMobilePage(browser, viewport);
     try {
       await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
       await page.addScriptTag({ content:
-        "let schoolLoginKeyboardBound=false;let appLoginInProgress=false;let schoolLoginPinCode='';const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
-        "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
-        "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
-        "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
-        "async function handleUserLogin(e){e?.preventDefault?.();}" +
-        "function renderSchoolLoginPin(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
-        loginThemeFunction + loginPadFunction +
-        "window.__readSchoolPin=()=>schoolLoginPinCode;window.__submitCount=0;" +
-        "document.getElementById('schoolLoginForm').addEventListener('submit',e=>{e.preventDefault();window.__submitCount++;});" +
-        "initSchoolLoginPad();"
+        "window.__submittedPin=null;" +
+        "window.handleUserLogin=function(event){event.preventDefault();window.__submittedPin=document.getElementById('schoolLoginPinInput').value;};"
       });
 
-      await page.locator('[data-digit="1"]').tap();
-      await page.locator('[data-digit="2"]').tap();
-      await page.locator('[data-digit="3"]').tap();
-      await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
+      const input = page.locator("#schoolLoginPinInput");
+      await expect(input).toHaveAttribute("type", "password");
+      await expect(input).toHaveAttribute("inputmode", "numeric");
+      await expect(input).toHaveAttribute("pattern", "[0-9]*");
+      await expect(input).toHaveAttribute("maxlength", "20");
+      await expect(page.locator("#loginSubmitBtn")).toHaveText("تسجيل الدخول");
+      await expect(page.locator("#schoolLoginPad")).toHaveCount(0);
+      await expect(page.locator("[data-digit]")).toHaveCount(0);
 
-      await page.locator('[data-pin-action="delete"]').tap();
-      await page.locator('[data-digit="4"]').tap();
-      await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("124");
+      await input.tap();
+      await expect(input).toBeFocused();
+      await page.keyboard.type("01234");
+      await expect(input).toHaveValue("01234");
 
-      const submitShinePointerEvents = await page.locator("#loginSubmitBtn").evaluate(
-        button => getComputedStyle(button, "::after").pointerEvents
-      );
-      expect(submitShinePointerEvents).toBe("none");
+      const hitTarget = await page.locator("#loginSubmitBtn").evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          width: rect.width,
+          height: rect.height,
+          receivesTouch: target === button || button.contains(target)
+        };
+      });
+      expect(hitTarget.width).toBeGreaterThan(0);
+      expect(hitTarget.height).toBeGreaterThanOrEqual(48);
+      expect(hitTarget.receivesTouch).toBe(true);
+
       await page.locator("#loginSubmitBtn").tap();
-      await expect.poll(() => page.evaluate(() => window.__submitCount)).toBe(1);
-
-      const theme = page.locator("#schoolLoginTheme");
-      if (await theme.count()) {
-        const before = await page.locator("#loginView").getAttribute("data-theme");
-        await theme.tap();
-        await expect(page.locator("#loginView")).not.toHaveAttribute("data-theme", before);
-      }
+      await expect.poll(() => page.evaluate(() => window.__submittedPin)).toBe("01234");
 
       const metrics = await page.evaluate(() => ({
         viewportWidth: window.innerWidth,
@@ -165,222 +147,6 @@ test("iOS WebKit can tap an admin action after scrolling the real modal shell", 
     await card.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await page.locator("#iosModalAction").tap();
     await expect.poll(() => page.evaluate(() => window.__adminActionCount)).toBe(1);
-  } finally {
-    await context.close();
-  }
-});
-
-
-test("iPhone login uses a lighter WebKit rendering path without changing Android styles", async ({ browser }) => {
-  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
-  try {
-    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
-    const result = await page.evaluate(() => {
-      const topbar = document.querySelector("#loginView .sl-topbar");
-      const card = document.querySelector("#loginView .sl-card");
-      const glow = document.querySelector("#loginView .sl-glow");
-      const ring = document.querySelector("#loginView .sl-hero-ring");
-      return {
-        iosClassApplied: document.documentElement.classList.contains("ios-webkit-device"),
-        topbarBlur: getComputedStyle(topbar).backdropFilter,
-        cardBlur: getComputedStyle(card).backdropFilter,
-        glowFilter: getComputedStyle(glow).filter,
-        glowAnimation: getComputedStyle(glow).animationName,
-        ringAnimation: getComputedStyle(ring).animationName,
-        viewportMeta: document.querySelector('meta[name="viewport"]').content
-      };
-    });
-    expect(result.iosClassApplied).toBe(true);
-    expect(result.topbarBlur).toBe("none");
-    expect(result.cardBlur).toBe("none");
-    expect(result.glowFilter).toBe("none");
-    expect(result.glowAnimation).toBe("none");
-    expect(result.ringAnimation).toBe("none");
-    expect(result.viewportMeta).toContain("viewport-fit=cover");
-  } finally {
-    await context.close();
-  }
-});
-
-
-test("the early PIN bridge accepts taps before core initialization and safely hydrates once", async ({ browser }) => {
-  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
-  try {
-    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
-    await page.addScriptTag({ content: earlyBootstrapScript });
-    await page.locator("body").evaluate(body => body.classList.remove("login-mode"));
-    await page.keyboard.press("4");
-    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("4");
-    await page.keyboard.press("Backspace");
-    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("");
-
-    await page.locator('[data-digit="1"]').tap();
-    await page.locator('[data-digit="2"]').tap();
-    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("12");
-
-    await page.locator("#loginSubmitBtn").tap();
-    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlySubmitRequested)).toBe(true);
-
-    await page.addScriptTag({ content:
-      "var schoolLoginKeyboardBound=false;var appLoginInProgress=false;var schoolLoginPinCode='';" +
-      "const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
-      "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
-      "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
-      "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
-      "function renderSchoolLoginPin(){}function initSchoolLoginTheme(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
-      "async function handleUserLogin(e){e.preventDefault();window.__handledPin=schoolLoginPinCode;window.__handledPinCount=(window.__handledPinCount||0)+1;}" +
-      loginPadFunction +
-      "window.__readSchoolPin=()=>schoolLoginPinCode;initSchoolLoginPad();"
-    });
-
-    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("12");
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(1);
-    expect(await page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("");
-    expect(await page.evaluate(() => typeof window.__schoolLoginEarlyPinClear)).toBe("undefined");
-
-    await page.locator('[data-digit="3"]').tap();
-    await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
-    await page.locator("#loginSubmitBtn").tap();
-    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("123");
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBeGreaterThanOrEqual(2);
-  } finally {
-    await context.close();
-  }
-});
-
-test("touch-first mobile login art is static on both mobile engines while desktop keeps motion", async ({ browser }) => {
-  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
-  try {
-    const fixture = loginFixture.replace('class="ios-webkit-device"', 'class="mobile-touch-device"');
-    await page.setContent(fixture, { waitUntil: "domcontentloaded" });
-    const media = await page.evaluate(() => ({
-      coarse: window.matchMedia("(hover: none) and (pointer: coarse)").matches,
-      ringAnimation: getComputedStyle(document.querySelector("#loginView .sl-hero-ring")).animationName,
-      floatAnimation: getComputedStyle(document.querySelector("#loginView .sl-hero-float")).animationName,
-      glowFilter: getComputedStyle(document.querySelector("#loginView .sl-glow")).filter
-    }));
-    expect(media.coarse).toBe(true);
-    expect(media.ringAnimation).toBe("none");
-    expect(media.floatAnimation).toBe("none");
-    expect(media.glowFilter).toBe("none");
-
-    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
-    await page.addScriptTag({ content:
-      "window.__touchSkyRafCalls=0;" +
-      "const __nativeTouchRaf=window.requestAnimationFrame.bind(window);" +
-      "window.requestAnimationFrame=function(callback){window.__touchSkyRafCalls++;return __nativeTouchRaf(callback);};" +
-      skyController + "initSchoolLoginSky();"
-    });
-    expect(await page.evaluate(() => window.__touchSkyRafCalls)).toBe(0);
-  } finally {
-    await context.close();
-  }
-});
-
-test("desktop login keeps its decorative sky animation when reduced motion is not requested", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  try {
-    const fixture = loginFixture.replace('class="ios-webkit-device"', 'class="desktop-motion-device"');
-    await page.setContent(fixture, { waitUntil: "domcontentloaded" });
-    const media = await page.evaluate(() => window.matchMedia("(hover: none) and (pointer: coarse)").matches);
-    expect(media).toBe(false);
-    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
-    await page.addScriptTag({ content:
-      "window.__desktopSkyRafCalls=0;" +
-      "const __nativeDesktopRaf=window.requestAnimationFrame.bind(window);" +
-      "window.requestAnimationFrame=function(callback){window.__desktopSkyRafCalls++;return __nativeDesktopRaf(callback);};" +
-      skyController + "initSchoolLoginSky();"
-    });
-    expect(await page.evaluate(() => window.__desktopSkyRafCalls)).toBeGreaterThan(0);
-  } finally {
-    await context.close();
-  }
-});
-
-test("iOS WebKit login sky paints once without scheduling a continuous animation loop", async ({ browser }) => {
-  const { context, page } = await createMobilePage(browser, { width: 390, height: 844 });
-  try {
-    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
-    const skyController = functionSource("function initSchoolLoginSky(){", String.fromCharCode(10) + "function initSchoolLoginPad()");
-    await page.addScriptTag({ content:
-      "window.__iosSkyRafCalls=0;" +
-      "const __nativeSchoolRaf=window.requestAnimationFrame.bind(window);" +
-      "window.requestAnimationFrame=function(callback){window.__iosSkyRafCalls++;return __nativeSchoolRaf(callback);};" +
-      skyController + "initSchoolLoginSky();"
-    });
-    const result = await page.evaluate(() => ({
-      rafCalls: window.__iosSkyRafCalls,
-      initialized: document.getElementById("schoolLoginSky")?.dataset.bound === "1"
-    }));
-    expect(result.initialized).toBe(true);
-    expect(result.rafCalls).toBe(0);
-  } finally {
-    await context.close();
-  }
-});
-
-
-test("iPhone 16 WebKit can submit the PIN form by touching the visible confirm button", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 402, height: 874 },
-    isMobile: true,
-    hasTouch: true,
-    deviceScaleFactor: 3
-  });
-  const page = await context.newPage();
-  try {
-    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
-    await page.addScriptTag({ content: earlyBootstrapScript });
-
-    await page.locator('[data-digit="1"]').tap();
-    await page.locator('[data-digit="2"]').tap();
-
-    const hitTarget = await page.locator("#loginSubmitBtn").evaluate(button => {
-      const rect = button.getBoundingClientRect();
-      const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      return {
-        visible: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight,
-        receivesTouch: target === button || button.contains(target)
-      };
-    });
-    expect(hitTarget.visible).toBe(true);
-    expect(hitTarget.receivesTouch).toBe(true);
-
-    await page.locator("#loginSubmitBtn").tap();
-    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlySubmitRequested)).toBe(true);
-
-    await page.addScriptTag({ content:
-      "var schoolLoginKeyboardBound=false;var appLoginInProgress=false;var schoolLoginPinCode='';" +
-      "const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
-      "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
-      "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
-      "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
-      "function renderSchoolLoginPin(){}function initSchoolLoginTheme(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
-      "async function handleUserLogin(e){e.preventDefault();window.__handledPin=schoolLoginPinCode;window.__handledPinCount=(window.__handledPinCount||0)+1;}" +
-      loginPadFunction +
-      "window.__readSchoolPin=()=>schoolLoginPinCode;initSchoolLoginPad();"
-    });
-
-    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("12");
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(1);
-
-    // A touch pointer release must submit even when Safari does not synthesize click.
-    await page.waitForTimeout(700);
-    await page.locator("#loginSubmitBtn").dispatchEvent("pointerup", {
-      pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, buttons: 0
-    });
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
-    await page.locator("#loginSubmitBtn").dispatchEvent("click");
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
-
-    await page.waitForTimeout(700);
-    await page.locator('[data-digit="3"]').tap();
-    await page.locator("#loginSubmitBtn").tap();
-    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("123");
-    // This early-bridge fixture validates that the next PIN is submitted; the
-    // dedicated iPhone 16 test below asserts exact touch/click de-duplication.
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(3);
   } finally {
     await context.close();
   }
