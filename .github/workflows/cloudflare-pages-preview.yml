@@ -6,7 +6,6 @@ on:
       - feature/smart-substitution-system
       - fix/revision-sync-optimization-20261119
       - fix/integrated-school-sync-hardening-final-20261120
-      - maintenance/remove-shadowed-timetable-loader-20261130
     paths:
       - "index.html"
       - "manifest.webmanifest"
