@@ -375,9 +375,12 @@ test("the restored illustrated absence picker is the only modal and preserves le
   await expect(page.locator("#timetableDailyAbsenceReasonModal").filter({ hasText: "إجازة مرضية" })).toBeVisible();
   await expect(page.locator("#subxReasonPopup")).toHaveCount(0);
 
-  await page.locator('label.tt-absence-reason-option').filter({
-    has: page.locator('input[name="ttAbsenceReasonChoice"][value="أخرى"]')
-  }).click();
+  for (const reason of ["طارئة", "موعد مستشفى", "مرضية", "دورة تدريبية", "أخرى"]) {
+    await page.locator("label.tt-absence-reason-option").filter({
+      has: page.locator('input[name="ttAbsenceReasonChoice"][value="' + reason + '"]')
+    }).click();
+    await expect(page.locator('input[name="ttAbsenceReasonChoice"][value="' + reason + '"]')).toBeChecked();
+  }
   await page.locator("#ttAbsenceReasonOther").fill("");
   await page.locator("[data-absence-reason-confirm]").click();
   expect(await page.evaluate(() => window.__reasonResult)).toBe("أخرى");
