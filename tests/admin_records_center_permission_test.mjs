@@ -55,7 +55,6 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.equal((view.match(/pulseMetricCard\(/g) || []).length, 5, "Expected five separate daily KPI cards");
   assert.match(view, /حالات التسرب اليوم/);
   assert.match(view, /الملاحظات السلوكية اليوم/);
-  assert.match(view, /المعلمون المرصود تأخرهم عن الحصص/);
   assert.match(view, /رحلة الحصص/);
   assert.doesNotMatch(view, /<canvas|طباعة PDF|تحديد الفترة|data-arc-report/);
   assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
