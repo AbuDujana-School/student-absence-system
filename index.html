@@ -2836,6 +2836,107 @@ body.login-mode>main{display:flex!important;flex-direction:column;align-items:ce
 @media(max-height:620px){body.login-mode>main{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))!important;padding-bottom:max(12px,env(safe-area-inset-bottom))!important}#loginView.school-login .sl-stage{gap:10px}#loginView.school-login .sl-topbar{padding:2px 4px}#loginView.school-login .sl-emblem{flex-basis:46px;width:46px;height:46px}#loginView.school-login .sl-card{gap:12px;padding:15px 14px}#loginView.school-login .sl-title{font-size:21px}#loginView.school-login .sl-slogan{margin-top:3px;font-size:15px}#loginView.school-login .sl-motto,#loginView.school-login .sl-quote{margin-top:3px;font-size:12px}#loginView.school-login .sl-pin-input{height:52px;min-height:52px}#loginView.school-login .sl-submit{min-height:50px}}
 @media(prefers-reduced-motion:reduce){#loginView.school-login *{animation:none!important;transition:none!important}}
 </style>
+
+<style id="school-login-clean-background-layout">
+/* Responsive clean artwork with real, independent login controls.
+   Image intrinsic ratio: 768 x 1376. No runtime measurement or JavaScript is needed. */
+body.login-mode > main{
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:center!important;width:100%!important;max-width:none!important;
+  min-height:100vh!important;min-height:100svh!important;min-height:100dvh!important;height:auto!important;
+  margin:0!important;padding:8px 10px 12px!important;
+  padding:max(8px,env(safe-area-inset-top)) 10px max(12px,env(safe-area-inset-bottom))!important;
+  box-sizing:border-box!important;overflow-x:hidden!important;overflow-y:auto!important;
+}
+#loginView.school-login{
+  display:block!important;width:100%!important;max-width:430px!important;min-width:0!important;
+  min-height:0!important;height:auto!important;margin:0 auto!important;padding:0!important;
+  box-sizing:border-box!important;overflow:visible!important;background:transparent!important;
+}
+#loginView.school-login .sl-stage{
+  position:relative!important;display:block!important;width:100%!important;max-width:430px!important;
+  min-width:0!important;height:auto!important;margin:0 auto!important;padding:0!important;
+  overflow:visible!important;isolation:isolate!important;gap:0!important;
+}
+#loginView.school-login .sl-background-art{
+  position:relative!important;z-index:0!important;display:block!important;width:100%!important;
+  max-width:100%!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;
+  object-fit:contain!important;pointer-events:none!important;user-select:none!important;-webkit-user-drag:none!important;
+}
+#loginView.school-login .sl-topbar,#loginView.school-login .sl-foot,#loginView.school-login .sl-intro,
+#loginView.school-login .sl-glow,#loginView.school-login .sl-hero-ring,#loginView.school-login .sl-hero-float{display:none!important}
+#loginView.school-login .sl-card{
+  position:absolute!important;z-index:2!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;
+  overflow:visible!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-align:center!important;
+}
+#loginView.school-login .sl-card:before{display:none!important;content:none!important}
+#loginView.school-login .sl-form{
+  position:absolute!important;z-index:3!important;top:45%!important;left:8%!important;right:8%!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  gap:12px!important;width:84%!important;max-width:390px!important;height:auto!important;
+  margin:0 auto!important;padding:0!important;pointer-events:auto!important;
+}
+#loginView.school-login .sl-pin-label{
+  position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;
+}
+#loginView.school-login #schoolLoginPinInput{
+  display:block!important;box-sizing:border-box!important;width:100%!important;height:54px!important;
+  min-height:54px!important;max-height:54px!important;margin:0!important;padding:11px 16px!important;
+  border:1.5px solid #c9ad72!important;border-radius:16px!important;outline:none!important;
+  background:rgba(255,255,255,.97)!important;color:#183653!important;-webkit-text-fill-color:#183653!important;
+  font-family:'Tajawal',Tahoma,Arial,sans-serif!important;font-size:18px!important;font-size:clamp(16px,4vw,20px)!important;
+  font-weight:800!important;letter-spacing:.14em!important;line-height:1.4!important;text-align:center!important;
+  direction:ltr!important;box-shadow:0 7px 18px rgba(24,54,83,.16),inset 0 1px 0 rgba(255,255,255,.9)!important;
+  -webkit-appearance:none!important;appearance:none!important;touch-action:manipulation!important;pointer-events:auto!important;
+}
+#loginView.school-login #schoolLoginPinInput::placeholder{
+  color:#888b8d!important;-webkit-text-fill-color:#888b8d!important;font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+  font-size:15px!important;font-size:clamp(14px,3.6vw,16px)!important;font-weight:600!important;letter-spacing:0!important;opacity:1!important;
+}
+#loginView.school-login #schoolLoginPinInput:focus{
+  border-color:#183653!important;box-shadow:0 0 0 3px rgba(24,54,83,.13),0 7px 18px rgba(24,54,83,.14)!important;
+}
+#loginView.school-login #loginSubmitBtn{
+  display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;
+  width:100%!important;height:56px!important;min-height:56px!important;max-height:56px!important;
+  margin:0!important;padding:12px 18px!important;border:1.5px solid #c9a45e!important;border-radius:16px!important;
+  outline:none!important;background:linear-gradient(135deg,#214b70 0%,#183653 58%,#102a43 100%)!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+  font-size:18px!important;font-size:clamp(17px,4.2vw,19px)!important;font-weight:900!important;line-height:1.4!important;letter-spacing:0!important;
+  text-align:center!important;white-space:nowrap!important;cursor:pointer!important;
+  box-shadow:0 8px 18px rgba(17,43,67,.22),inset 0 1px 0 rgba(255,255,255,.17)!important;
+  touch-action:manipulation!important;-webkit-tap-highlight-color:transparent!important;pointer-events:auto!important;
+}
+#loginView.school-login #loginSubmitBtn:active{
+  background:linear-gradient(135deg,#183653,#0d2439)!important;transform:translateY(1px)!important;
+}
+#loginView.school-login #loginSubmitBtn:disabled{opacity:.78!important;cursor:wait!important;transform:none!important}
+#loginView.school-login #loginSubmitBtn:focus-visible{outline:3px solid #c9a45e!important;outline-offset:3px!important}
+#loginView.school-login #loginError:not(.hidden){
+  position:absolute!important;top:calc(100% + 7px)!important;left:0!important;right:0!important;
+  display:block!important;box-sizing:border-box!important;width:100%!important;margin:0!important;padding:6px 9px!important;
+  border:1px solid #e5b5b5!important;border-radius:10px!important;background:rgba(255,245,245,.97)!important;
+  color:#a32632!important;font-family:'Tajawal',Tahoma,Arial,sans-serif!important;font-size:12px!important;
+  font-weight:800!important;line-height:1.45!important;text-align:center!important;pointer-events:none!important;
+}
+@media(max-width:360px){
+  body.login-mode > main{padding-right:8px!important;padding-left:8px!important}
+  #loginView.school-login .sl-form{top:45%!important;gap:8px!important}
+  #loginView.school-login #schoolLoginPinInput{height:48px!important;min-height:48px!important;max-height:48px!important;border-radius:14px!important}
+  #loginView.school-login #loginSubmitBtn{height:50px!important;min-height:50px!important;max-height:50px!important;border-radius:14px!important}
+}
+@media(max-width:280px){
+  #loginView.school-login .sl-form{top:43.5%!important;gap:6px!important}
+  #loginView.school-login #schoolLoginPinInput{height:46px!important;min-height:46px!important;max-height:46px!important;padding-right:8px!important;padding-left:8px!important}
+  #loginView.school-login #loginSubmitBtn{height:48px!important;min-height:48px!important;max-height:48px!important;font-size:16px!important}
+}
+@media(max-height:700px){body.login-mode > main{justify-content:flex-start!important}}
+@media(prefers-reduced-motion:reduce){#loginView.school-login #loginSubmitBtn{transition:none!important}}
+</style>
+
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -2884,6 +2985,7 @@ body.login-mode>main{display:flex!important;flex-direction:column;align-items:ce
 
   <div id="loginView" class="school-login">
   <div class="sl-stage">
+    <img class="sl-background-art" src="./assets/1796025364571.jpeg" width="768" height="1376" alt="" aria-hidden="true" loading="eager" fetchpriority="high" decoding="async">
     <header class="sl-topbar">
       <div class="sl-emblem" data-school-logo>
         <img src="./logo.png" alt="شعار مدرسة أبو دجانة الأنصاري" width="64" height="64" decoding="async" fetchpriority="high">
