@@ -4595,6 +4595,36 @@ body.login-mode > main{
           <p class="text-[10px] leading-5 text-slate-500">تُحتسب الحصة مكتملة عند حفظ كشف الغياب باسم المعلم المكلف، حتى إذا لم يوجد غياب. وتُضاف حصص الاحتياط النشطة إلى حصص المعلم الأصلية، ولا تُحتسب التكليفات الملغاة.</p>
         </div>
 
+        <section id="studentAffairsActivityMonitor" class="hidden glass-card rounded-3xl border border-slate-200/80 p-5 shadow-lg space-y-4" dir="rtl">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">
+            <div>
+              <h4 class="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white"><i class="fa-solid fa-user-clock text-indigo-600"></i> مراقبة أداء معلمي شؤون الطلبة</h4>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل موثق للدخول والاطلاع على تقارير الغياب والسلوكيات والإنذارات الرسمية</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="loadStudentAffairsActivityStats()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200"><i class="fa-solid fa-rotate ml-1"></i> تحديث</button>
+              <button type="button" onclick="printStudentAffairsActivityPdf()" class="rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800"><i class="fa-solid fa-file-pdf ml-1"></i> تصدير التقرير PDF</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-900/60">
+            <label class="text-xs font-bold text-slate-700 dark:text-slate-200">من تاريخ
+              <input id="saActivityFrom" type="date" class="mt-1 block rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-600 dark:bg-slate-800">
+            </label>
+            <label class="text-xs font-bold text-slate-700 dark:text-slate-200">إلى تاريخ
+              <input id="saActivityTo" type="date" class="mt-1 block rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-600 dark:bg-slate-800">
+            </label>
+            <span class="text-[11px] text-slate-500">يشمل جميع معلمي شؤون الطلبة الحاليين، حتى من لم يسجلوا نشاطاً في الفترة.</span>
+          </div>
+          <div id="saActivitySummary" class="grid grid-cols-2 gap-3">
+            <p class="col-span-full rounded-xl bg-slate-50 p-4 text-xs text-slate-400 dark:bg-slate-900">اختر الفترة ثم حدّث التقرير.</p>
+          </div>
+          <div id="saActivityTeacherTable" class="overflow-x-auto"></div>
+          <div>
+            <h5 class="mb-2 text-sm font-black text-slate-800 dark:text-white">سجل العمليات بالتاريخ والوقت</h5>
+            <div id="saActivityEventTable" class="overflow-x-auto"></div>
+          </div>
+          <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">ملاحظة توثيقية: يبدأ تسجيل الأنشطة من تاريخ تفعيل هذه الميزة؛ لا يمكن استرجاع زيارات أو عمليات سابقة لم تكن مسجلة في النظام. ويعني سجل الطباعة أن نافذة الطباعة الرسمية فُتحت بعد الاعتماد؛ ولا يستطيع المتصفح تأكيد خروج الورق من الطابعة أو معرفة ما إذا ألغى المستخدم نافذة الطباعة.</p>
+        </section>
 
       </section>
 
@@ -10408,7 +10438,7 @@ function switchStatsSubTab(st) {
 async function loadStudentAffairsActivityStats() {
   const panel=document.getElementById('studentAffairsActivityMonitor');
   if(!panel)return;
-  const allowed=isGeneralAdminUser(activeUser)||isAdminAuthorized()||activeUser?.permissions?.studstats===true;
+  const allowed=canAccessAdminTab('studstats',activeUser);
   panel.classList.toggle('hidden',!allowed);
   if(!allowed)return;
   const fromEl=document.getElementById('saActivityFrom'),toEl=document.getElementById('saActivityTo');
@@ -11744,6 +11774,7 @@ function renderAdminOverview() {
   toggle('dashboardMetricsSection', canStats);
   toggle('dashboardUrgentSection', canStats);
   toggle('dashboardTeachersActivity', canTeachers);
+  toggle('studentAffairsActivityMonitor',canStats);
   const saAction = document.getElementById('dashboardStudentAffairsAction');
   if (saAction) { saAction.classList.toggle('hidden', !canStudentAffairs); saAction.classList.toggle('flex', canStudentAffairs); }
   if (false && canStats) {
@@ -12172,7 +12203,10 @@ function switchAdminTab(tab) {
   if (tab === 'beneficiaries' && beneficiaryTab) beneficiaryTab.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-400 dark:border-amber-500 bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 shadow-sm font-black ring-1 ring-amber-200 dark:ring-amber-900 transition-all';
   const ab = document.getElementById('tab-' + tab);
   if (ab) ab.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 shadow-sm font-bold ring-1 ring-emerald-200 dark:ring-emerald-900 transition-all';
-  if (tab === 'dashboard') renderAdminOverview();
+  if (tab === 'dashboard') {
+    renderAdminOverview();
+    if (canAccessAdminTab('studstats', activeUser)) setTimeout(() => loadStudentAffairsActivityStats(), 80);
+  }
   if (tab === 'studstats') switchStatsSubTab('absence');
   if (tab === 'studstats') setTimeout(() => loadStudentAffairsActivityStats(), 80);
   if (tab === 'studstats') { updateAdvancedAnalytics(); requestAnimationFrame(() => Object.values(chartInstances).forEach(chart => chart && chart.resize())); }
