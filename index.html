@@ -67,7 +67,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-11-29-performance-startup-3">
+<meta name="app-build" content="2026-11-30-iphone16-pwa-update-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -2959,9 +2959,16 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
   var submitButton = document.getElementById("loginSubmitBtn");
   if (submitButton && !submitButton.dataset.earlySubmitBound) {
     submitButton.dataset.earlySubmitBound = "1";
-    submitButton.addEventListener("click", function (event) {
+    var lastSubmitActivationAt = 0;
+    var submitExistingLoginForm = function (event) {
       event.preventDefault();
       if (submitButton.disabled) return;
+      // iOS may dispatch pointerup reliably while a synthesized click can be
+      // dropped after a PWA controller takeover. Coalesce pointerup + click so
+      // one physical tap can submit the canonical form only once.
+      var now = Date.now();
+      if (now - lastSubmitActivationAt < 650) return;
+      lastSubmitActivationAt = now;
       if (typeof form.requestSubmit === "function") {
         try { form.requestSubmit(submitButton); return; } catch (error) {}
         try { form.requestSubmit(); return; } catch (error) {}
@@ -2969,7 +2976,13 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
       var submitEvent = document.createEvent("Event");
       submitEvent.initEvent("submit", true, true);
       form.dispatchEvent(submitEvent);
+    };
+    submitButton.addEventListener("pointerup", function (event) {
+      if (event.pointerType === "touch" || event.pointerType === "pen") {
+        submitExistingLoginForm(event);
+      }
     }, true);
+    submitButton.addEventListener("click", submitExistingLoginForm, true);
   }
   document.addEventListener("keydown", function (event) {
     if (window.__schoolLoginPinApi || view.classList.contains("hidden")) return;
@@ -13790,16 +13803,20 @@ function exportDutyReportsCSV() {
 if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   const hadControllerAtStartup = Boolean(navigator.serviceWorker.controller);
   let updateNoticeShown = false;
+  let pwaControllerReloadStarted = false;
 
   function showPwaUpdateNotice() {
+    if (document.body.classList.contains("login-mode")) return;
     if (updateNoticeShown || document.getElementById("pwaUpdateNotice")) return;
     updateNoticeShown = true;
     const notice = document.createElement("div");
     notice.id = "pwaUpdateNotice";
     notice.dir = "rtl";
     notice.setAttribute("role", "status");
-    notice.style.cssText = "position:fixed;inset-inline:16px;bottom:16px;z-index:12000;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid #99d5cf;border-radius:18px;background:#f0fdfa;color:#134e4a;box-shadow:0 16px 40px rgba(15,23,42,.22);font:700 13px Tajawal,Arial,sans-serif";
+    notice.style.cssText = "position:fixed;inset-inline:16px;top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto;z-index:12000;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid #99d5cf;border-radius:18px;background:#f0fdfa;color:#134e4a;box-shadow:0 16px 40px rgba(15,23,42,.22);font:700 13px Tajawal,Arial,sans-serif;pointer-events:none";
     notice.innerHTML = '<span>توجد نسخة أحدث من نظام أبو دجانة. حدّث الصفحة لإظهار آخر الإضافات والإصلاحات.</span><span style="display:flex;gap:8px"><button type="button" data-pwa-refresh style="border:0;border-radius:11px;background:#0f766e;color:white;padding:9px 13px;font-weight:800">تحديث الآن</button><button type="button" data-pwa-dismiss style="border:1px solid #99d5cf;border-radius:11px;background:white;color:#134e4a;padding:9px 13px;font-weight:800">لاحقاً</button></span>';
+    const noticeActions = notice.querySelector("span:last-child");
+    if (noticeActions) noticeActions.style.pointerEvents = "auto";
     notice.querySelector("[data-pwa-refresh]")?.addEventListener("click", () => window.location.reload());
     notice.querySelector("[data-pwa-dismiss]")?.addEventListener("click", () => notice.remove());
     document.body.appendChild(notice);
@@ -13809,14 +13826,18 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
     // The very first installation has no old page to replace.
     if (!hadControllerAtStartup) return;
     const loginView = document.getElementById("loginView");
-    const loginIsVisible = loginView && !loginView.classList.contains("hidden");
+    // The body class is the canonical login-state signal. Also check the view
+    // itself to cover transitions where the body class is being repainted.
+    const loginIsVisible = document.body.classList.contains("login-mode") ||
+      Boolean(loginView && !loginView.classList.contains("hidden"));
     if (loginIsVisible) {
-      // A login screen has no unsaved school form data. Replace stale code now,
-      // so an old authentication handler cannot remain stuck on the spinner.
+      // Never leave the PIN screen running against mixed old/new worker state.
+      if (pwaControllerReloadStarted) return;
+      pwaControllerReloadStarted = true;
       window.location.reload();
       return;
     }
-    // Do not discard an active school form without telling the signed-in user.
+    // A notice must never be displayed above the PIN keypad.
     showPwaUpdateNotice();
   });
 
@@ -13825,7 +13846,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261129-performance-startup-3", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261130-iphone16-pwa-update-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
