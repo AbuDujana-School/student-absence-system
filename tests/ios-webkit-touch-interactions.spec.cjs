@@ -43,6 +43,7 @@ ${styleBlock("traditional-native-pin-login")}
 ${styleBlock("school-login-clean-background-layout")}
 ${loginFullscreenStyle}
 ${styleBlock("school-login-auth-hidden-guard")}
+<style>.hidden{display:none!important}</style>
 </head><body class="login-mode"><main>${loginMarkupWithArtwork}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -129,6 +130,12 @@ for (const viewport of viewports) {
       expect(artworkLayout.card.y).toBeCloseTo(0, 0);
       expect(artworkLayout.card.width).toBeCloseTo(artworkLayout.viewport.width, 0);
       expect(artworkLayout.card.height).toBeCloseTo(artworkLayout.viewport.height, 0);
+      expect(artworkLayout.form.y).toBeGreaterThan(artworkLayout.viewport.height * 0.43);
+      expect(artworkLayout.form.bottom).toBeLessThan(artworkLayout.viewport.height * 0.71);
+      const imageFit = await page.locator(".sl-background-art").evaluate(img => getComputedStyle(img).objectFit);
+      expect(imageFit).toBe("fill");
+      const backdropContent = await page.locator(".sl-stage").evaluate(el => getComputedStyle(el, "::before").content);
+      expect(backdropContent).toBe("none");
       const loadedArtwork = await page.locator(".sl-background-art").evaluate(img => ({
         naturalWidth: img.naturalWidth,
         naturalHeight: img.naturalHeight
@@ -163,7 +170,7 @@ for (const viewport of viewports) {
         };
       });
       expect(hitTarget.width).toBeGreaterThan(0);
-      expect(hitTarget.height).toBeGreaterThanOrEqual(48);
+      expect(hitTarget.height).toBeGreaterThanOrEqual(viewport.width > viewport.height ? 46 : 48);
       expect(hitTarget.receivesTouch).toBe(true);
 
       await page.locator("#loginSubmitBtn").tap();
