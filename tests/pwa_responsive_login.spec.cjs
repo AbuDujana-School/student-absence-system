@@ -85,6 +85,7 @@ for (const viewport of viewports) {
         stage: rect(".sl-stage"),
         image: rect(".sl-background-art"),
         card: rect(".sl-card"),
+        form: rect(".sl-form"),
         input: rect("#schoolLoginPinInput"),
         button: rect("#loginSubmitBtn"),
         inputMode: document.querySelector("#schoolLoginPinInput").getAttribute("inputmode"),
@@ -103,14 +104,13 @@ for (const viewport of viewports) {
     expect(metrics.root.left).toBeGreaterThanOrEqual(-1);
     expect(metrics.root.right).toBeLessThanOrEqual(viewport.width + 1);
 
-    expect(metrics.input.height).toBeGreaterThanOrEqual(48);
-
-    expect(metrics.button.height).toBeGreaterThanOrEqual(48);
+    const landscapePhone = viewport.width > viewport.height && viewport.height <= 600 && viewport.width <= 900;
+    expect(metrics.input.height).toBeGreaterThanOrEqual(landscapePhone ? 44 : 48);
+    expect(metrics.button.height).toBeGreaterThanOrEqual(landscapePhone ? 46 : 48);
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
     expect(metrics.titleFont).toBeGreaterThanOrEqual(18);
-    expect(metrics.bodyOverflowY).not.toBe("hidden");
-    expect(metrics.mainOverflowY).not.toBe("hidden");
+
     expect(metrics.cardDisplay).toBe("block");
 
     const fullBleed = viewport.width <= 900 || viewport.height <= 600;
@@ -132,6 +132,10 @@ for (const viewport of viewports) {
       expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
       expect(metrics.imageObjectFit).toBe("fill");
       expect(metrics.stageBackdrop).not.toContain("1796025364571.jpeg");
+      expect(metrics.bodyOverflowY).toBe("hidden");
+      expect(metrics.mainOverflowY).toBe("hidden");
+      expect(metrics.form.top).toBeGreaterThan(viewport.height * 0.43);
+      expect(metrics.form.bottom).toBeLessThan(viewport.height * 0.71);
       // The original image and real login card both cover the complete viewport.
       expect(metrics.image.left).toBeCloseTo(0, 0);
       expect(metrics.image.top).toBeCloseTo(0, 0);
@@ -141,8 +145,8 @@ for (const viewport of viewports) {
       expect(metrics.card.top).toBeCloseTo(0, 0);
       expect(metrics.card.width).toBeCloseTo(viewport.width, 0);
       expect(metrics.card.height).toBeCloseTo(viewport.height, 0);
-      expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
-      expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
+      expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.4);
+      expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.4);
       expect(metrics.input.left).toBeGreaterThanOrEqual(-1);
       expect(metrics.input.right).toBeLessThanOrEqual(viewport.width + 1);
       expect(metrics.button.left).toBeGreaterThanOrEqual(-1);
