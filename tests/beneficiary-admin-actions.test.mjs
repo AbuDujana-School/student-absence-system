@@ -22,7 +22,7 @@ test("teacher permission changes are committed by the authorized server before c
 });
 
 test("PIN rotation is not revealed or applied locally until the server confirms it", () => {
-  const body = functionBody(html, "async function showTeacherPin(idx)", "async function editTeacherName(idx)");
+  const body = functionBody(html, "async function showTeacherPin(idx)", "async function deleteTeacher(idx)");
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("t.pin_hash = rec.hash"));
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("showPinModal(t.name, pin)"));
   assert.match(body, /catch\(e\)[\s\S]*لم يتم اعتماد الرمز/);
@@ -102,4 +102,17 @@ test("beneficiary action dialogs are promoted above the admin panel", () => {
   assert.ok(pin.includes("promoteModalToTop(m)"));
   const confirm = functionBody(html, "function showConfirm(message, options = {})", "function showPrompt(message, options = {})");
   assert.ok(confirm.includes("modal.style.zIndex = '2147483647'"));
+});
+
+
+test("retired local teacher editors stay removed while the active server-first management controls remain", () => {
+  assert.doesNotMatch(html, /async function editTeacherName\(idx\)/);
+  assert.doesNotMatch(html, /async function editTeacherPin\(idx\)/);
+  const renderer = functionBody(html, "function renderTeachersList()", "function filterTeachers()");
+  const binder = functionBody(html, "function bindTeacherManagementActions(container)", "function renderTeachersList()");
+  assert.match(renderer, /data-teacher-action="permissions"/);
+  assert.match(renderer, /data-teacher-action="pin"/);
+  assert.match(renderer, /data-teacher-action="delete"/);
+  assert.match(binder, /await showTeacherPin\(idx\)/);
+  assert.match(binder, /await deleteTeacher\(idx\)/);
 });
