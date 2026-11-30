@@ -2798,7 +2798,7 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
 }
 </style>
 <style id="traditional-native-pin-login">
-html,body{background:#f6f3eb}
+html,body{background:#f6f3eb!important}
 body.login-mode{min-height:100svh;min-height:100dvh;background:#f6f3eb!important;color:#183653!important;overflow-x:hidden;overflow-y:auto!important}
 body.login-mode>header{display:none!important}
 body.login-mode>main{display:flex!important;flex-direction:column;align-items:center;justify-content:center;width:100%!important;max-width:none!important;min-height:100svh;min-height:100dvh;height:auto!important;max-height:none!important;margin:0!important;padding:max(14px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom))!important;box-sizing:border-box;overflow-x:hidden!important;overflow-y:visible!important}
@@ -8672,6 +8672,7 @@ function setSchoolLoginPin(value){
  schoolLoginPinCode=normalized;
  const input=document.getElementById("schoolLoginPinInput");
  if(input && input.value!==normalized) input.value=normalized;
+ document.getElementById("loginError")?.classList.add("hidden");
 }
 function initSchoolLoginLogoFallbacks(){
  document.querySelectorAll("#loginView [data-school-logo]").forEach(frame=>{
