@@ -305,4 +305,5 @@ test('iPhone PIN submit has a pointerup path and coalesces the click generated b
   assert.ok(bridge.includes('event.pointerType === "touch"'));
   assert.ok(bridge.includes('submitButton.addEventListener("click", submitExistingLoginForm, true)'));
   assert.ok(bridge.includes("now - lastSubmitActivationAt < 650"));
+  assert.ok(bridge.includes("if (button.dataset.digit || button.dataset.pinAction) lastSubmitActivationAt = 0"));
 });
