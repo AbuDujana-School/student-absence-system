@@ -2952,6 +2952,25 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
       window.__schoolLoginEarlySubmitRequested = true;
     }
   });
+
+  // iOS Safari can occasionally miss the native submit-button activation on
+  // touch. Own the button click and explicitly submit the existing form so the
+  // same canonical login handler runs on every device.
+  var submitButton = document.getElementById("loginSubmitBtn");
+  if (submitButton && !submitButton.dataset.earlySubmitBound) {
+    submitButton.dataset.earlySubmitBound = "1";
+    submitButton.addEventListener("click", function (event) {
+      event.preventDefault();
+      if (submitButton.disabled) return;
+      if (typeof form.requestSubmit === "function") {
+        try { form.requestSubmit(submitButton); return; } catch (error) {}
+        try { form.requestSubmit(); return; } catch (error) {}
+      }
+      var submitEvent = document.createEvent("Event");
+      submitEvent.initEvent("submit", true, true);
+      form.dispatchEvent(submitEvent);
+    }, true);
+  }
   document.addEventListener("keydown", function (event) {
     if (window.__schoolLoginPinApi || view.classList.contains("hidden")) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.target && event.target.matches("input,textarea,select,[contenteditable='true']")) return;
