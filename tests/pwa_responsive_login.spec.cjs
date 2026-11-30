@@ -113,7 +113,7 @@ for (const viewport of viewports) {
     expect(metrics.mainOverflowY).not.toBe("hidden");
     expect(metrics.cardDisplay).toBe("block");
 
-    const fullBleed = viewport.width <= 600 || viewport.height <= 600;
+    const fullBleed = viewport.width <= 900 || viewport.height <= 600;
     if (fullBleed) {
       expect(metrics.main.left).toBeCloseTo(0, 0);
       expect(metrics.main.top).toBeCloseTo(0, 0);
