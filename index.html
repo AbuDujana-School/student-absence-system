@@ -17891,8 +17891,8 @@ function table(rows,cols){if(!rows.length)return '<div class="arc-muted p-6 text
 function pulseFormatClock(minutes){var value=Math.max(0,Number(minutes)||0),hour=Math.floor(value/60)%24,minute=Math.floor(value%60),period=hour>=12?'م':'ص',display=hour%12||12;return display+':'+String(minute).padStart(2,'0')+' '+period;}
 function pulseData(){
  var now=omanNowParts(),date=getOmanLocalDate(),dayMap={Sunday:'الأحد',Monday:'الاثنين',Tuesday:'الثلاثاء',Wednesday:'الأربعاء',Thursday:'الخميس',Friday:'الجمعة',Saturday:'السبت'},day=dayMap[now.weekday]||'';
- var periods=(dutyData().periods||[]).map(function(item,index){var start=toMinutes(item?.start),end=toMinutes(item?.end);if(start===null||end===null||end<=start)return null;return {number:index+1,label:periodNamesMap[index+1]||('الحصة '+(index+1)),start:start,end:end,startLabel:pulseFormatClock(start),endLabel:pulseFormatClock(end)};}).filter(Boolean).sort(function(a,b){return a.start-b.start||a.number-b.number;});
- var overlap=periods.some(function(item,index){return index>0&&item.start<periods[index-1].end;});
+ var periods=(dutyData().periods||[]).map(function(item,index){var start=toMinutes(item?.start),end=toMinutes(item?.end);if(start===null||end===null||end<=start)return null;return {number:index+1,label:periodNamesMap[index+1]||('الحصة '+(index+1)),start:start,end:end,startLabel:pulseFormatClock(start),endLabel:pulseFormatClock(end)};}).filter(Boolean);
+ var overlap=periods.some(function(item,index){return index>0&&(item.start<periods[index-1].start||item.start<periods[index-1].end);});
  var current=periods.find(function(item){return now.minutes>=item.start&&now.minutes<item.end;})||null;
  var next=periods.find(function(item){return item.start>now.minutes;})||null;
  var previous=periods.filter(function(item){return item.end<=now.minutes;}).slice(-1)[0]||null;
@@ -17906,7 +17906,7 @@ function pulseData(){
  else if(next&&!previous)state={kind:'before',title:'الاستعداد لبداية اليوم',description:'تبدأ '+next.label+' عند '+next.startLabel+'.',progress:0,period:null,next:next,remaining:Math.max(0,next.start-now.minutes)};
  else if(next)state={kind:'between',title:'فاصل بين الحصص',description:'انتهت الحصة السابقة، وتبدأ '+next.label+' عند '+next.startLabel+'.',progress:0,period:previous,next:next,remaining:Math.max(0,next.start-now.minutes)};
  else state={kind:'finished',title:'اكتملت الحصص المجدولة',description:'انتهت أوقات الحصص المحددة لهذا اليوم الدراسي.',progress:100,period:periods[periods.length-1],next:null,remaining:null};
- var timeline=periods.map(function(item,index){var status=!isSchoolDay?'scheduled':now.minutes>=item.end?'done':now.minutes>=item.start?'current':'upcoming';return Object.assign({},item,{status:status,progress:status==='current'?Math.max(0,Math.min(100,Math.round((now.minutes-item.start)/(item.end-item.start)*100))):status==='done'?100:0,gapAfter:index<periods.length-1?Math.max(0,periods[index+1].start-item.end):0});});
+ var timeline=periods.map(function(item,index){var status=!isSchoolDay||overlap?'scheduled':now.minutes>=item.end?'done':now.minutes>=item.start?'current':'upcoming';return Object.assign({},item,{status:status,progress:status==='current'?Math.max(0,Math.min(100,Math.round((now.minutes-item.start)/(item.end-item.start)*100))):status==='done'?100:0,gapAfter:index<periods.length-1?Math.max(0,periods[index+1].start-item.end):0});});
  return {date:date,dateLabel:dateLabel,timeLabel:timeLabel,day:day,isSchoolDay:isSchoolDay,periods:timeline,state:state,configuredPeriods:timeline.length};
 }
 function pulseView(){
