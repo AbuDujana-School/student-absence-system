@@ -610,9 +610,9 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
   #dutyClassesPageGrid button[data-no-teacher="false"] .text-emerald-600 { color: var(--brand-turquoise) !important; }
   #dutyClassesPageGrid button[data-no-teacher="false"] .text-emerald-700 { color: var(--brand-turquoise-dk) !important; }
   button[onclick="submitDutyReport()"] { background: linear-gradient(135deg, #16a34a 0%, #15803d 100%) !important; box-shadow: 0 6px 18px -6px rgba(22,163,74,.4) !important; }
-  #adminModal > div, #generalModal > div, #studentDetailModal > div, #changePinModal > div, #teacherPermissionsModal > div, #selectPeriodModal > div, #pinDisplayModal > div, #forcePinChangeModal > div, #forceAdminPinModal > div { box-shadow: 0 32px 64px -20px rgba(24,54,83,.4) !important; border-radius: 1.75rem !important; }
-  #adminModal .bg-emerald-900, #generalModal .bg-emerald-900, #studentDetailModal .bg-emerald-900 { background: linear-gradient(135deg, var(--brand-navy) 0%, var(--brand-navy-dark) 100%) !important; }
-  #adminModal .bg-emerald-900 i.text-emerald-400, #generalModal .bg-emerald-900 i.text-emerald-400, #studentDetailModal .bg-emerald-900 i.text-emerald-400 { color: var(--brand-gold) !important; }
+  #adminModal > div, #changePinModal > div, #teacherPermissionsModal > div, #selectPeriodModal > div, #pinDisplayModal > div, #forcePinChangeModal > div, #forceAdminPinModal > div { box-shadow: 0 32px 64px -20px rgba(24,54,83,.4) !important; border-radius: 1.75rem !important; }
+  #adminModal .bg-emerald-900 { background: linear-gradient(135deg, var(--brand-navy) 0%, var(--brand-navy-dark) 100%) !important; }
+  #adminModal .bg-emerald-900 i.text-emerald-400 { color: var(--brand-gold) !important; }
   .admin-tab.bg-white { color: var(--brand-turquoise-dk) !important; box-shadow: 0 2px 8px -2px rgba(24,54,83,.15) !important; border-bottom: 2px solid var(--brand-turquoise) !important; }
   .admin-tab.bg-white i { color: var(--brand-turquoise) !important; }
   .bg-emerald-700:not(.status-btn):not(header *):not(#saveSessionBtn):not(#saveBehaviorSessionBtn) { background: linear-gradient(135deg, var(--brand-turquoise) 0%, var(--brand-turquoise-dk) 100%) !important; box-shadow: 0 4px 12px -4px rgba(22,140,133,.35) !important; }
@@ -624,8 +624,8 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
   input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, input[type="date"]:focus, input[type="time"]:focus, select:focus, textarea:focus { border-color: var(--brand-turquoise) !important; box-shadow: 0 0 0 3px rgba(22,140,133,.1) !important; outline: none !important; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]) { border-color: var(--brand-border) !important; }
   input[type="checkbox"] { accent-color: var(--brand-turquoise) !important; }
-  #generalModalBody table thead tr, #sec-reports table thead tr, #needsAttentionContainer table thead tr, #classStatsTableContainer table thead tr, #teacherActivityStatsContainer table thead tr, #behaviorTopStudentsContainer table thead tr, #smartAlertsContainer table thead tr { background: var(--brand-turquoise-mist) !important; }
-  #cardCountAbsent, #cardCountEscape, #cardCountLate, #cardCountOutside { font-family: 'Tajawal', sans-serif !important; letter-spacing: -0.02em; }
+  #sec-reports table thead tr, #needsAttentionContainer table thead tr, #classStatsTableContainer table thead tr, #behaviorTopStudentsContainer table thead tr, #smartAlertsContainer table thead tr { background: var(--brand-turquoise-mist) !important; }
+  
   .dark body { background-color: #08111b !important; }
   .dark .glass-card { background: #0f1a2b !important; border-color: rgba(255,255,255,.06) !important; }
   .dark header { background: linear-gradient(135deg, var(--brand-navy-dark) 0%, var(--brand-navy-deep) 100%) !important; }
@@ -1278,7 +1278,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
     box-shadow: 0 10px 22px -7px rgba(var(--tile-rgb), .78), inset 0 1px 0 rgba(255,255,255,.35);
   }
   #tab-dashboard { --tile-accent:#4f46e5; --tile-rgb:79,70,229; }
-  #tab-studstats { --tile-accent:#3979d8; --tile-rgb:57,121,216; }
+  
   #tab-behaviorstats { --tile-accent:#7955c7; --tile-rgb:121,85,199; }
   #tab-users { --tile-accent:#2686b8; --tile-rgb:38,134,184; }
   #tab-beneficiaries { --tile-accent:#d39a2e; --tile-rgb:211,154,46; }
@@ -1336,7 +1336,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 #adminModal .admin-tab.menu-tab-btn:hover>i{transform:translateY(-1px) scale(1.04)!important}
 #adminModal .admin-tab.menu-tab-btn:active{transform:scale(.98)!important}
 #tab-dashboard{--tile-accent:#5367dc!important;--tile-rgb:83,103,220!important}
-#tab-studstats{--tile-accent:#2588c7!important;--tile-rgb:37,136,199!important}
+
 #tab-behaviorstats{--tile-accent:#8a58c9!important;--tile-rgb:138,88,201!important}
 #tab-users{--tile-accent:#287eaa!important;--tile-rgb:40,126,170!important}
 #tab-beneficiaries{--tile-accent:#c58a28!important;--tile-rgb:197,138,40!important}
@@ -4382,31 +4382,9 @@ body.login-mode > main{
   </div>
 </div>
 
-<div id="generalModal" class="fixed inset-0 bg-slate-900/60 z-[9999] flex items-center justify-center hidden p-4 backdrop-blur-md">
-  <div class="glass-card rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
-    <div class="bg-emerald-900 dark:bg-emerald-950 text-white p-5 flex justify-between items-center">
-      <h3 id="generalModalTitle" class="font-extrabold text-base flex items-center gap-2"></h3>
-      <button onclick="closeGeneralModal()" class="text-emerald-200 text-lg w-9 h-9 rounded-2xl flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="p-6 overflow-y-auto space-y-3 flex-grow custom-scrollbar" id="generalModalBody"></div>
-    <div class="p-4 bg-slate-50/80 dark:bg-slate-900/60 border-t text-center">
-      <button onclick="closeGeneralModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-2.5 rounded-2xl text-xs font-bold shadow">إغلاق</button>
-    </div>
-  </div>
-</div>
 
-<div id="studentDetailModal" class="fixed inset-0 bg-slate-900/60 z-[9999] flex items-center justify-center hidden p-4 backdrop-blur-md">
-  <div class="glass-card rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
-    <div class="bg-emerald-900 dark:bg-emerald-950 text-white p-5 flex justify-between items-center">
-      <div><h3 id="modalStudentTitle" class="font-extrabold text-base flex items-center gap-2"></h3><p id="modalStudentSubtitle" class="text-xs text-emerald-200 mt-0.5 font-medium"></p></div>
-      <button onclick="closeStudentDetailModal()" class="text-emerald-200 text-lg w-9 h-9 rounded-2xl flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="p-6 overflow-y-auto space-y-4 flex-grow custom-scrollbar" id="modalStudentBody"></div>
-    <div class="p-4 bg-slate-50/80 dark:bg-slate-900/60 border-t text-center">
-      <button onclick="closeStudentDetailModal()" class="bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-2.5 rounded-2xl text-xs font-bold shadow">إغلاق</button>
-    </div>
-  </div>
-</div>
+
+
 
 <div id="adminModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4 backdrop-blur-md">
   <div class="glass-card rounded-3xl max-w-6xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
@@ -10425,16 +10403,6 @@ function filterStudentList(containerId) {
   c.querySelectorAll('.student-row').forEach(r => { const n = r.querySelector('.student-name')?.textContent?.toLowerCase() || ''; r.style.display = (!q || n.includes(q)) ? '' : 'none'; });
 }
 
-/* ============ Stats with Chart.js ============ */
-function updateCustomRangeVisibility() { const period = document.getElementById('statsPeriodFilter'); const el = document.getElementById('customDateRangeContainer'); if (!period || !el) return; const pt = period.value; if (pt === 'custom') { el.classList.remove('hidden'); el.classList.add('flex'); } else { el.classList.add('hidden'); el.classList.remove('flex'); } }
-function switchStatsSubTab(st) {
-  const a = document.getElementById('statsSubSec-absence'), b = document.getElementById('statsSubSec-behaviors');
-  const ab = document.getElementById('statsTab-absence'), bb = document.getElementById('statsTab-behaviors');
-  if (!a || !b || !ab || !bb) return;
-  if (st === 'absence') { a.classList.remove('hidden'); b.classList.add('hidden'); ab.className = "flex-1 py-3 px-4 rounded-xl font-extrabold text-xs bg-emerald-700 text-white shadow-md flex items-center justify-center gap-2"; bb.className = "flex-1 py-3 px-4 rounded-xl font-extrabold text-xs bg-transparent text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2"; setTimeout(() => renderStudentStatsDashboard(), 50); }
-  else { a.classList.add('hidden'); b.classList.remove('hidden'); bb.className = "flex-1 py-3 px-4 rounded-xl font-extrabold text-xs bg-teal-700 text-white shadow-md flex items-center justify-center gap-2"; ab.className = "flex-1 py-3 px-4 rounded-xl font-extrabold text-xs bg-transparent text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2"; setTimeout(() => renderBehaviorStatsDashboard(), 50); }
-}
-
 async function loadStudentAffairsActivityStats() {
   const panel=document.getElementById('studentAffairsActivityMonitor');
   if(!panel)return;
@@ -10507,307 +10475,6 @@ function printStudentAffairsActivityPdf(){
   w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقبة أداء معلمي شؤون الطلبة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:24px}h1{font-size:20px;margin:0 0 8px}p{font-size:12px;color:#526577}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:center}th{background:#eaf1f6}td:first-child{text-align:right}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>تقرير مراقبة أداء معلمي شؤون الطلبة</h1><p>الفترة: '+esc(data.from)+' إلى '+esc(data.to)+' | تاريخ إعداد التقرير: '+esc(new Date().toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</p><h2>ملخص نشاط كل معلم</h2>'+table(['المعلم','مرات الدخول','تقارير الغياب','تقارير السلوك','التقريران معًا','طباعة التنبيه الرسمي'],rows)+'<h2>تفصيل الدخول اليومي</h2>'+table(['المعلم','اليوم','مرات الدخول'],daily)+'<h2>تفصيل الدخول الأسبوعي</h2>'+table(['المعلم','الأسبوع','مرات الدخول'],weekly)+'<h2>سجل العمليات وتواريخ الطباعة</h2>'+table(['التاريخ والوقت','المعلم','العملية'],details)+'<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
-function getDateRange() {
-  const pt = document.getElementById('statsPeriodFilter').value;
-  const ts = getOmanLocalDate(); const td = getTrustedDate();
-  let s, e;
-  if (pt === 'today') s = e = ts;
-  else if (pt === 'yesterday') { const y = new Date(td); y.setDate(y.getDate() - 1); s = e = formatDateOman(y); }
-  else if (pt === 'week') { const w = new Date(td); w.setDate(w.getDate() - 6); s = formatDateOman(w); e = ts; }
-  else if (pt === 'month') { const f = new Date(td.getFullYear(), td.getMonth(), 1); s = formatDateOman(f); e = ts; }
-  else if (pt === 'semester') { const m = td.getMonth(); const y = td.getFullYear(); if (m >= 8 || m === 0) { s = formatDateOman(new Date(m >= 8 ? y : y - 1, 8, 1)); e = formatDateOman(new Date(m >= 8 ? y + 1 : y, 0, 31)); } else { s = formatDateOman(new Date(y, 1, 1)); e = formatDateOman(new Date(y, 5, 30)); } }
-  else if (pt === 'custom') { s = document.getElementById('statsStartDate').value; e = document.getElementById('statsEndDate').value; }
-  return { start: s, end: e, periodType: pt };
-}
-function getFilteredAttendanceRecords() {
-  const { start, end } = getDateRange(); const out = [];
-  Object.entries(db.attendance).forEach(([k, s]) => { const p = parseAttendanceKey(k); const sd = s.date || p.date; const inc = (!start || sd >= start) && (!end || sd <= end); if (inc && s && s.records) out.push({ key: k, date: sd, className: s.className || p.className, period: s.period || p.period, teacher: s.teacher || 'معلم', records: s.records }); });
-  return out;
-}
-function getFilteredBehaviorRecords() {
-  const { start, end } = getDateRange(); const out = [];
-  if (!db.behaviors) return out;
-  Object.entries(db.behaviors).forEach(([k, s]) => { const p = parseAttendanceKey(k); const sd = s.date || p.date; const inc = (!start || sd >= start) && (!end || sd <= end); if (inc && s && s.records) out.push({ key: k, date: sd, className: s.className || p.className, period: s.period || p.period, teacher: s.teacher || 'معلم', records: s.records }); });
-  return out;
-}
-
-function renderAbsenceCharts(sessions) {
-  // Count each student/status once per class and date, not once per lesson.
-  // A student absent in several periods on the same day is one daily absence.
-  const statusCounts = { present: 0, absent: 0, late: 0, escape: 0, outside: 0 };
-  const countedDailyStatuses = new Set();
-  const classMap = new Map();
-
-  sessions.forEach(s => {
-    const className = String(s.className || 'غير محدد');
-    const date = String(s.date || '');
-    Object.entries(s.records || {}).forEach(([student, rawStatus]) => {
-      const status = String(rawStatus || '');
-      if (!Object.prototype.hasOwnProperty.call(statusCounts, status)) return;
-      const studentName = String(student || '').trim();
-      if (!studentName) return;
-      const dailyKey = className + '::' + studentName + '::' + date + '::' + status;
-      if (countedDailyStatuses.has(dailyKey)) return;
-      countedDailyStatuses.add(dailyKey);
-      statusCounts[status]++;
-      if (status !== 'present') {
-        if (!classMap.has(className)) classMap.set(className, new Set());
-        classMap.get(className).add(studentName + '::' + date + '::' + status);
-      }
-    });
-  });
-
-  const totalCells = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
-  const violations = statusCounts.absent + statusCounts.late + statusCounts.escape + statusCounts.outside;
-  const summaryEl = document.getElementById('chartDistSummary');
-  if (summaryEl) {
-    const pct = totalCells ? Math.round(violations / totalCells * 100) : 0;
-    summaryEl.textContent = `${violations} حالة يومية فريدة / ${totalCells} حالة مرصودة (${pct}%)`;
-  }
-
-  const canvas1 = document.getElementById('absenceDistChart');
-  if (canvas1) {
-    const ctx = canvas1.getContext('2d');
-    const gradPresent = ctx.createLinearGradient(0, 0, 300, 300); gradPresent.addColorStop(0, '#10b981'); gradPresent.addColorStop(1, '#047857');
-    const gradAbsent = ctx.createLinearGradient(0, 0, 300, 300); gradAbsent.addColorStop(0, '#475569'); gradAbsent.addColorStop(1, '#0f172a');
-    const gradLate = ctx.createLinearGradient(0, 0, 300, 300); gradLate.addColorStop(0, '#fbbf24'); gradLate.addColorStop(1, '#d97706');
-    const gradEscape = ctx.createLinearGradient(0, 0, 300, 300); gradEscape.addColorStop(0, '#f87171'); gradEscape.addColorStop(1, '#b91c1c');
-    const gradOutside = ctx.createLinearGradient(0, 0, 300, 300); gradOutside.addColorStop(0, '#c084fc'); gradOutside.addColorStop(1, '#7e22ce');
-    createChart('absenceDistChart', {
-      type: 'doughnut',
-      data: {
-        labels: ['حاضر', 'غائب', 'متأخر', 'متسرب', 'خارج'],
-        datasets: [{
-          data: [statusCounts.present, statusCounts.absent, statusCounts.late, statusCounts.escape, statusCounts.outside],
-          backgroundColor: [gradPresent, gradAbsent, gradLate, gradEscape, gradOutside],
-          borderColor: '#ffffff', borderWidth: 3, hoverOffset: 14, hoverBorderWidth: 3
-        }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, cutout: '62%',
-        animation: { animateRotate: true, animateScale: true, duration: 900, easing: 'easeOutCubic' },
-        plugins: {
-          legend: { position: 'bottom', labels: { font: chartFont(12, '700'), padding: 14, usePointStyle: true, pointStyle: 'circle', boxWidth: 10 } },
-          tooltip: { backgroundColor: 'rgba(15,23,42,.95)', titleFont: chartFont(13, '800'), bodyFont: chartFont(12, '600'), padding: 12, cornerRadius: 12, displayColors: true, callbacks: { label: (c) => `${c.label}: ${c.parsed} (${totalCells ? Math.round(c.parsed/totalCells*100) : 0}%)` } }
-        }
-      }
-    });
-  }
-
-  const sortedClasses = Array.from(classMap.entries())
-    .map(([className, cases]) => [className, cases.size])
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 12);
-  const canvas2 = document.getElementById('classDistChart');
-  if (canvas2) {
-    const ctx2 = canvas2.getContext('2d');
-    const barGrad = ctx2.createLinearGradient(0, 0, 0, 300);
-    barGrad.addColorStop(0, '#14b8a6'); barGrad.addColorStop(0.5, '#0d9488'); barGrad.addColorStop(1, '#065f46');
-    createChart('classDistChart', {
-      type: 'bar',
-      data: {
-        labels: sortedClasses.map(([c]) => formatClassName(c)),
-        datasets: [{ label: 'الحالات اليومية الفريدة', data: sortedClasses.map(([,v]) => v), backgroundColor: barGrad, borderRadius: 8, borderSkipped: false, hoverBackgroundColor: '#10b981', maxBarThickness: 34 }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        animation: { duration: 800, easing: 'easeOutQuart' },
-        plugins: {
-          legend: { display: false },
-          tooltip: { backgroundColor: 'rgba(15,23,42,.95)', titleFont: chartFont(13, '800'), bodyFont: chartFont(12, '600'), padding: 12, cornerRadius: 12, callbacks: { title: (items) => 'صف ' + items[0].label } }
-        },
-        scales: {
-          x: { ticks: { font: chartFont(11, '700'), color: '#64748b', maxRotation: 0, autoSkip: true }, grid: { display: false } },
-          y: { beginAtZero: true, ticks: { font: chartFont(11, '700'), color: '#64748b', precision: 0 }, grid: { color: 'rgba(148,163,184,.15)' } }
-        }
-      }
-    });
-  }
-}
-function renderStudentStatsDashboard() {
-  if (!document.getElementById('statsSubSec-absence')) return;
-  updateCustomRangeVisibility();
-  const sessions = getFilteredAttendanceRecords();
-  const srl = {};
-  sessions.forEach(s => { Object.entries(s.records).forEach(([n, st]) => { if (st !== 'present') { const k = `${s.className}::${n}`; if (!srl[k]) srl[k] = { name: n, className: s.className, history: [] }; srl[k].history.push({ date: s.date, period: s.period, status: st, teacher: s.teacher, className: s.className }); } }); });
-  const counts = { absent: 0, escape: 0, late: 0, outside: 0 };
-  const sv = {}; const cs = {};
-  sortClassesList(db.classes).forEach(c => { cs[c] = { absent: 0, escape: 0, late: 0, outside: 0, total: 0 }; });
-  Object.entries(srl).forEach(([k, d]) => {
-    const { name, className, history } = d;
-    if (!cs[className]) cs[className] = { absent: 0, escape: 0, late: 0, outside: 0, total: 0 };
-    const dm = {}; history.forEach(h => { if (!dm[h.date]) dm[h.date] = new Set(); dm[h.date].add(h.status); });
-    let aD = 0, eD = 0, lD = 0, oD = 0;
-    Object.values(dm).forEach(ss => { if (ss.has('absent')) { aD++; counts.absent++; cs[className].absent++; cs[className].total++; } if (ss.has('escape')) { eD++; counts.escape++; cs[className].escape++; cs[className].total++; } if (ss.has('late')) { lD++; counts.late++; cs[className].late++; cs[className].total++; } if (ss.has('outside')) { oD++; counts.outside++; cs[className].outside++; cs[className].total++; } });
-    const t = aD + eD + lD + oD; if (t > 0) sv[k] = { name, className, absent: aD, escape: eD, late: lD, outside: oD, total: t, history };
-  });
-  document.getElementById('cardCountAbsent').textContent = counts.absent;
-  document.getElementById('cardCountEscape').textContent = counts.escape;
-  document.getElementById('cardCountLate').textContent = counts.late;
-  document.getElementById('cardCountOutside').textContent = counts.outside;
-  
-  renderAbsenceCharts(sessions);
-  
-  const na = Object.values(sv).filter(s => db.classes.includes(s.className) && s.total >= 2).sort((a, b) => b.total - a.total);
-  document.getElementById('needsAttentionCountBadge').textContent = `${na.length} طلاب`;
-  const nc = document.getElementById('needsAttentionContainer');
-  if (na.length === 0) nc.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs font-bold">لا حالات تكرار.</div>`;
-  else {
-    let html = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-amber-50 dark:bg-amber-950/40 border-b"><th class="p-3">الطالب</th><th class="p-3 text-center">الصف</th><th class="p-3 text-center">النوع</th><th class="p-3 text-center">التكرار</th><th class="p-3 text-center">الإجراء</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-    na.forEach(st => { let mv = 'متنوع'; const mx = Math.max(st.absent, st.escape, st.late, st.outside); if (mx === st.absent) mv = 'غياب متكرر'; else if (mx === st.escape) mv = 'تسرب متكرر'; else if (mx === st.late) mv = 'تأخير متكرر'; else if (mx === st.outside) mv = 'خروج متكرر'; html += `<tr><td class="p-3 font-bold cursor-pointer" data-class="${escapeHtml(st.className)}" data-name="${escapeHtml(st.name)}" onclick="openStudentProfileFromBtn(this)">${escapeHtml(st.name)}</td><td class="p-3 text-center text-emerald-700">${ltrHtml(st.className)}</td><td class="p-3 text-center font-bold text-amber-700">${escapeHtml(mv)}</td><td class="p-3 text-center"><span class="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2.5 py-1 rounded-full font-extrabold">${st.total}</span></td><td class="p-3 text-center"><button data-class="${escapeHtml(st.className)}" data-name="${escapeHtml(st.name)}" onclick="openStudentProfileFromBtn(this)" class="bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold">الملف</button></td></tr>`; });
-    nc.innerHTML = html + `</tbody></table>`;
-  }
-  const so = document.getElementById('classSortOrder').value;
-  const ce = Object.entries(cs).filter(([c]) => db.classes.includes(c));
-  if (so === 'violationsDesc') ce.sort((a, b) => b[1].total - a[1].total); else ce.sort((a, b) => a[0].localeCompare(b[0]));
-  const ctc = document.getElementById('classStatsTableContainer');
-  let ch = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-emerald-50 dark:bg-emerald-950/40 border-b"><th class="p-3">الصف</th><th class="p-3 text-center">غائب</th><th class="p-3 text-center">متأخر</th><th class="p-3 text-center">متسرب</th><th class="p-3 text-center">خارج</th><th class="p-3 text-center">الإجمالي</th><th class="p-3 text-center">التفاصيل</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-  ce.forEach(([cN, s]) => { ch += `<tr><td class="p-3 font-extrabold cursor-pointer" data-class="${escapeHtml(cN)}" onclick="openClassDetailFromBtn(this)">صف ${ltrHtml(cN)}</td><td class="p-3 text-center">${s.absent}</td><td class="p-3 text-center text-orange-600">${s.late}</td><td class="p-3 text-center text-red-600">${s.escape}</td><td class="p-3 text-center text-purple-600">${s.outside}</td><td class="p-3 text-center"><span class="bg-slate-200 dark:bg-slate-700 px-2.5 py-1 rounded-full font-extrabold">${s.total}</span></td><td class="p-3 text-center"><button data-class="${escapeHtml(cN)}" onclick="openClassDetailFromBtn(this)" class="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl font-bold">الطلاب</button></td></tr>`; });
-  ctc.innerHTML = ch + `</tbody></table>`;
-  renderSessionRegistrationStats();
-  renderTeacherActivityStats(sessions);
-}
-
-function renderBehaviorStatsDashboard() {
-  if (!document.getElementById('statsSubSec-behaviors')) return;
-  updateCustomRangeVisibility();
-  const sessions = getFilteredBehaviorRecords();
-  const map = {};
-  const lbl = { eating: 'الأكل 🍔', talking: 'كلام 🗣️', tools: 'أدوات 🎒', chaos: 'فوضى ⚡', sleeping: 'نوم 💤', homework: 'واجب 📚', other: 'أخرى ⚠️' };
-  const typeCounts = {};
-  Object.keys(lbl).forEach(k => typeCounts[k] = 0);
-
-  sessions.forEach(s => { Object.entries(s.records).forEach(([n, o]) => { if (o && o.type && o.type !== 'normal') { typeCounts[o.type] = (typeCounts[o.type] || 0) + 1; const k = `${s.className}::${n}`; if (!map[k]) map[k] = { name: n, className: s.className, totalViolations: 0, typesCount: {}, teachersSet: new Set(), history: [] }; map[k].totalViolations++; map[k].teachersSet.add(s.teacher); const tl = lbl[o.type] || o.type; map[k].typesCount[tl] = (map[k].typesCount[tl] || 0) + 1; map[k].history.push({ date: s.date, period: s.period, teacher: s.teacher, type: tl, note: o.note || '' }); } }); });
-
-  const behaviorCanvas = document.getElementById('behaviorDistChart');
-  if (behaviorCanvas) {
-    const ctx = behaviorCanvas.getContext('2d');
-    const colorMap = {
-      eating: { from: '#fbbf24', to: '#d97706' }, talking: { from: '#fb923c', to: '#ea580c' },
-      tools: { from: '#facc15', to: '#ca8a04' }, chaos: { from: '#f87171', to: '#dc2626' },
-      sleeping: { from: '#818cf8', to: '#4f46e5' }, homework: { from: '#60a5fa', to: '#2563eb' },
-      other: { from: '#fb7185', to: '#be123c' }
-    };
-    const grads = Object.keys(lbl).map(k => {
-      const g = ctx.createLinearGradient(0, 0, 0, 300);
-      const c = colorMap[k] || { from: '#94a3b8', to: '#475569' };
-      g.addColorStop(0, c.from); g.addColorStop(1, c.to); return g;
-    });
-    const totalBeh = Object.values(typeCounts).reduce((a, b) => a + b, 0);
-    const sumEl = document.getElementById('behaviorChartSummary');
-    if (sumEl) sumEl.textContent = `${totalBeh} مخالفة سلوكية`;
-    createChart('behaviorDistChart', {
-      type: 'bar',
-      data: {
-        labels: Object.keys(lbl).map(k => lbl[k]),
-        datasets: [{ label: 'عدد المخالفات', data: Object.keys(lbl).map(k => typeCounts[k] || 0), backgroundColor: grads, borderRadius: 10, borderSkipped: false, maxBarThickness: 48, hoverBorderColor: '#fff', hoverBorderWidth: 2 }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        animation: { duration: 900, easing: 'easeOutQuart' },
-        plugins: {
-          legend: { display: false },
-          tooltip: { backgroundColor: 'rgba(15,23,42,.95)', titleFont: chartFont(13, '800'), bodyFont: chartFont(12, '600'), padding: 12, cornerRadius: 12, callbacks: { label: (c) => `${c.parsed.y} مخالفة` } }
-        },
-        scales: {
-          x: { ticks: { font: chartFont(11, '700'), color: '#64748b' }, grid: { display: false } },
-          y: { beginAtZero: true, ticks: { font: chartFont(11, '700'), color: '#64748b', precision: 0 }, grid: { color: 'rgba(148,163,184,.15)' } }
-        }
-      }
-    });
-  }
-
-  const top = Object.values(map).sort((a, b) => b.totalViolations - a.totalViolations);
-  document.getElementById('behaviorTopCountBadge').textContent = `${top.length} طلاب`;
-  const c = document.getElementById('behaviorTopStudentsContainer');
-  if (top.length === 0) { c.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs font-bold">لا سجلات.</div>`; return; }
-  let html = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-teal-50 dark:bg-teal-950/40 border-b"><th class="p-3">الطالب</th><th class="p-3 text-center">الصف</th><th class="p-3 text-center">الأنواع</th><th class="p-3 text-center">الإجمالي</th><th class="p-3 text-center">الملف</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-  top.forEach(st => { const tf = Object.entries(st.typesCount).map(([t, c]) => `${t} (${c})`).join('، '); html += `<tr><td class="p-3 font-bold cursor-pointer hover:text-teal-600" data-class="${escapeHtml(st.className)}" data-name="${escapeHtml(st.name)}" onclick="openStudentBehaviorProfileFromBtn(this)">${escapeHtml(st.name)}</td><td class="p-3 text-center font-semibold text-teal-700">${ltrHtml(st.className)}</td><td class="p-3 text-center font-bold">${escapeHtml(tf)}</td><td class="p-3 text-center"><span class="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300 px-2.5 py-1 rounded-full font-extrabold">${st.totalViolations}</span></td><td class="p-3 text-center"><button data-class="${escapeHtml(st.className)}" data-name="${escapeHtml(st.name)}" onclick="openStudentBehaviorProfileFromBtn(this)" class="bg-teal-700 hover:bg-teal-800 text-white px-3 py-1.5 rounded-xl text-[11px] font-bold">التفاصيل</button></td></tr>`; });
-  c.innerHTML = html + `</tbody></table>`;
-}
-
-function renderSessionRegistrationStats() {
-  const c = document.getElementById('sessionRegistrationStatsContainer');
-  const t = getOmanLocalDate();
-  const tc = db.classes.length; const te = tc * 8;
-  let rtc = 0; const rt = new Set();
-  sortClassesList(db.classes).forEach(cn => { for (let p = 1; p <= 8; p++) { const k = `${t}_${cn}_p${p}`; if (db.attendance[k]) { rtc++; if (db.attendance[k].teacher) rt.add(db.attendance[k].teacher); } } });
-  const urt = Math.max(0, te - rtc);
-  const mt = db.teachers.map(t => t.name).filter(t => !rt.has(t));
-  c.innerHTML = `<div class="bg-slate-50/80 dark:bg-slate-900/50 p-4 rounded-2xl border space-y-2"><span class="text-xs text-slate-400 font-bold block">إجمالي حصص اليوم</span><div class="text-2xl font-extrabold">${rtc} <span class="text-xs font-normal text-slate-500">من ${te}</span></div><div class="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden"><div class="bg-emerald-600 h-full" style="width:${te ? (rtc / te) * 100 : 0}%"></div></div></div><div class="bg-slate-50/80 dark:bg-slate-900/50 p-4 rounded-2xl border space-y-2"><span class="text-xs text-slate-400 font-bold block">الحالة</span><div class="flex gap-4 text-xs font-bold"><span class="text-emerald-600">✔ ${rtc}</span><span class="text-red-600">✖ ${urt}</span></div></div><div class="bg-slate-50/80 dark:bg-slate-900/50 p-4 rounded-2xl border space-y-2"><span class="text-xs text-slate-400 font-bold block">المعلمون</span><div class="text-xs font-bold space-y-1"><div>أكملوا: <span class="text-emerald-600">${escapeHtml(Array.from(rt).join(', ') || 'لا أحد')}</span></div><div>لم يكملوا: <span class="text-red-600">${escapeHtml(mt.join(', ') || 'الجميع')}</span></div></div></div>`;
-}
-function renderTeacherActivityStats(sessions) {
-  const c = document.getElementById('teacherActivityStatsContainer');
-  const map = {};
-  db.teachers.forEach(t => { map[t.name] = { name: t.name, recordedPeriods: 0, totalAbsencesRecorded: 0 }; });
-  map['أخرى'] = { name: 'أخرى', recordedPeriods: 0, totalAbsencesRecorded: 0 };
-  (sessions || []).forEach(s => { const n = s.teacher || 'أخرى'; if (!map[n]) map[n] = { name: n, recordedPeriods: 0, totalAbsencesRecorded: 0 }; map[n].recordedPeriods++; if (s.records) Object.values(s.records).forEach(st => { if (st !== 'present') map[n].totalAbsencesRecorded++; }); });
-  const list = Object.values(map).sort((a, b) => b.recordedPeriods - a.recordedPeriods);
-  let html = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-emerald-50 dark:bg-emerald-950/40 border-b"><th class="p-3">المعلم</th><th class="p-3 text-center">الحصص</th><th class="p-3 text-center">المخالفات</th><th class="p-3 text-center">الحالة</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-  list.forEach(t => { html += `<tr><td class="p-3 font-bold">${escapeHtml(t.name)}</td><td class="p-3 text-center text-emerald-700 font-extrabold">${t.recordedPeriods}</td><td class="p-3 text-center">${t.totalAbsencesRecorded}</td><td class="p-3 text-center"><span class="px-3 py-1 rounded-full text-[10px] font-bold ${t.recordedPeriods > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${t.recordedPeriods > 0 ? 'نشط' : 'لم يسجل'}</span></td></tr>`; });
-  c.innerHTML = html + `</tbody></table>`;
-}
-
-/* ============ Student profiles ============ */
-function openStudentProfileFromBtn(btn) { openStudentProfileModal(btn.dataset.class, btn.dataset.name); }
-function openClassDetailFromBtn(btn) { openClassDetailModal(btn.dataset.class); }
-function openStudentBehaviorProfileFromBtn(btn) { openStudentBehaviorProfileModal(btn.dataset.class, btn.dataset.name); }
-function closeGeneralAndOpenProfileFromBtn(btn) { closeGeneralModal(); openStudentProfileModal(btn.dataset.class, btn.dataset.name); }
-function openStudentProfileModal(className, studentName) {
-  let rc = className;
-  if (!rc || rc === 'undefined' || rc === 'غير محدد') for (const [cN, sL] of Object.entries(db.students || {})) if (Array.isArray(sL) && sL.includes(studentName)) { rc = cN; break; }
-  if (!rc || rc === 'undefined') rc = 'غير محدد';
-  document.getElementById('modalStudentTitle').innerHTML = `<i class="fa-solid fa-user-graduate text-emerald-400"></i> الملف: ${escapeHtml(studentName)}`;
-  document.getElementById('modalStudentSubtitle').innerHTML = `الصف: ${ltrHtml(rc)}`;
-  const logs = [];
-  Object.entries(db.attendance || {}).forEach(([k, s]) => { const p = parseAttendanceKey(k); if ((s.className || p.className) !== rc) return; if (s.records && s.records[studentName]) { const st = s.records[studentName]; if (st && st !== 'present') logs.push({ date: s.date || p.date, period: s.period || p.period, status: st, teacher: s.teacher || 'معلم', className: rc }); } });
-  logs.sort((a, b) => new Date(b.date) - new Date(a.date) || b.period - a.period);
-  const dm = {}; logs.forEach(h => { if (!dm[h.date]) dm[h.date] = new Set(); dm[h.date].add(h.status); });
-  let aD = 0, eD = 0, lD = 0, oD = 0;
-  Object.values(dm).forEach(ss => { if (ss.has('absent')) aD++; if (ss.has('escape')) eD++; if (ss.has('late')) lD++; if (ss.has('outside')) oD++; });
-  let html = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center"><div class="bg-slate-50 dark:bg-slate-900/50 p-3.5 rounded-2xl border"><span class="text-xs text-slate-400 block font-bold">الغياب</span><span class="text-xl font-extrabold">${aD}</span></div><div class="bg-red-50 p-3.5 rounded-2xl border border-red-200"><span class="text-xs text-red-600 block font-bold">التسرب</span><span class="text-xl font-extrabold text-red-700">${eD}</span></div><div class="bg-orange-50 p-3.5 rounded-2xl border border-orange-200"><span class="text-xs text-orange-600 block font-bold">التأخير</span><span class="text-xl font-extrabold text-orange-700">${lD}</span></div><div class="bg-purple-50 p-3.5 rounded-2xl border border-purple-200"><span class="text-xs text-purple-600 block font-bold">الخروج</span><span class="text-xl font-extrabold text-purple-700">${oD}</span></div></div><div class="space-y-2 pt-3"><h5 class="font-extrabold text-xs">التفاصيل:</h5>`;
-  if (logs.length === 0) html += `<div class="text-center py-6 text-slate-400 text-xs font-bold">لا مخالفات.</div>`;
-  else logs.forEach(l => { const sl = l.status === 'absent' ? 'غياب' : (l.status === 'escape' ? 'متسرب' : (l.status === 'late' ? 'متأخر' : 'خارج')); const bg = l.status === 'absent' ? 'bg-black text-white border border-amber-400' : (l.status === 'escape' ? 'bg-red-100 text-red-700' : (l.status === 'late' ? 'bg-orange-100 text-orange-700' : 'bg-purple-100 text-purple-700')); html += `<div class="p-3.5 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border flex justify-between items-center gap-2"><div><span class="px-3 py-1 rounded-full text-[10px] font-bold ${bg}">${sl}</span><div class="text-xs font-bold mt-1.5">ح${l.period} | ${escapeHtml(l.teacher)}</div></div><div class="text-left font-mono text-xs text-emerald-700 font-bold">${escapeHtml(l.date)}</div></div>`; });
-  html += `</div>`;
-  document.getElementById('modalStudentBody').innerHTML = html;
-  document.getElementById('studentDetailModal').classList.remove('hidden');
-}
-function openStudentBehaviorProfileModal(className, studentName) {
-  let rc = className;
-  if (!rc || rc === 'undefined' || rc === 'غير محدد') for (const [cN, sL] of Object.entries(db.students || {})) if (Array.isArray(sL) && sL.includes(studentName)) { rc = cN; break; }
-  if (!rc || rc === 'undefined') rc = 'غير محدد';
-  document.getElementById('modalStudentTitle').innerHTML = `<i class="fa-solid fa-scale-balanced text-teal-400"></i> الملف السلوكي: ${escapeHtml(studentName)}`;
-  document.getElementById('modalStudentSubtitle').innerHTML = `الصف: ${ltrHtml(rc)}`;
-  const logs = [];
-  if (db.behaviors) Object.entries(db.behaviors).forEach(([k, s]) => { const p = parseAttendanceKey(k); if ((s.className || p.className) !== rc) return; if (s.records && s.records[studentName]) { const o = s.records[studentName]; if (o && o.type && o.type !== 'normal') logs.push({ date: s.date || p.date, period: s.period || p.period, type: o.type, note: o.note || '', teacher: s.teacher || 'معلم', className: rc }); } });
-  logs.sort((a, b) => new Date(b.date) - new Date(a.date) || b.period - a.period);
-  const lbl = { eating: 'الأكل 🍔', talking: 'كلام 🗣️', tools: 'أدوات 🎒', chaos: 'فوضى ⚡', sleeping: 'نوم 💤', homework: 'واجب 📚', other: 'أخرى ⚠️' };
-  let html = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center mb-3"><div class="bg-teal-50 p-3.5 rounded-2xl border border-teal-200"><span class="text-xs font-bold text-teal-700 block">إجمالي المخالفات</span><span class="text-xl font-extrabold">${logs.length}</span></div></div><div class="space-y-2 pt-2"><h5 class="font-extrabold text-xs">السجل:</h5>`;
-  if (logs.length === 0) html += `<div class="text-center py-6 text-slate-400 text-xs font-bold">لا مخالفات.</div>`;
-  else logs.forEach(l => { const lb = lbl[l.type] || l.type; const nt = (l.type === 'other' && l.note) ? ` - ${l.note}` : ''; html += `<div class="p-3.5 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border flex justify-between items-center gap-2"><div><span class="px-3 py-1 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">${escapeHtml(lb + nt)}</span><div class="text-xs font-bold mt-1.5">ح${l.period} | صف ${ltrHtml(l.className)} | ${escapeHtml(l.teacher)}</div></div><div class="text-left font-mono text-xs text-teal-700 font-bold">${escapeHtml(l.date)}</div></div>`; });
-  html += `</div>`;
-  document.getElementById('modalStudentBody').innerHTML = html;
-  document.getElementById('studentDetailModal').classList.remove('hidden');
-}
-function closeStudentDetailModal() { document.getElementById('studentDetailModal').classList.add('hidden'); }
-function closeGeneralModal() { document.getElementById('generalModal').classList.add('hidden'); }
-
-function openClassDetailModal(className) {
-  const sessions = getFilteredAttendanceRecords().filter(s => s.className === className);
-  const sdm = {}, list = [];
-  sessions.forEach(s => { Object.entries(s.records).forEach(([n, st]) => { if (st !== 'present') { const k = `${n}::${s.date}::${st}`; if (!sdm[k]) { sdm[k] = true; list.push({ studentName: n, status: st, date: s.date }); } } }); });
-  list.sort((a, b) => String(a.studentName).localeCompare(String(b.studentName), 'ar'));
-  document.getElementById('generalModalTitle').innerHTML = `<i class="fa-solid fa-building-columns text-emerald-400"></i> مخالفات صف ${ltrHtml(className)} (${list.length})`;
-  const b = document.getElementById('generalModalBody');
-  if (list.length === 0) b.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs font-bold">لا مخالفات.</div>`;
-  else {
-    let html = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-slate-100 dark:bg-slate-900 border-b"><th class="p-3">الطالب</th><th class="p-3 text-center">الحالة</th><th class="p-3 text-center">التاريخ</th><th class="p-3 text-center">الإجراء</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-    list.forEach(item => { const sl = item.status === 'absent' ? 'غائب' : (item.status === 'escape' ? 'متسرب' : (item.status === 'late' ? 'متأخر' : 'خارج')); const bg = item.status === 'absent' ? 'bg-black text-white border border-amber-400' : (item.status === 'escape' ? 'bg-red-100 text-red-700' : (item.status === 'late' ? 'bg-orange-100 text-orange-700' : 'bg-purple-100 text-purple-700')); html += `<tr><td class="p-3 font-bold cursor-pointer" data-class="${escapeHtml(className)}" data-name="${escapeHtml(item.studentName)}" onclick="closeGeneralAndOpenProfileFromBtn(this)">${escapeHtml(item.studentName)}</td><td class="p-3 text-center"><span class="px-3 py-1 rounded-full font-bold ${bg}">${sl}</span></td><td class="p-3 text-center">${escapeHtml(item.date)}</td><td class="p-3 text-center"><button data-class="${escapeHtml(className)}" data-name="${escapeHtml(item.studentName)}" onclick="closeGeneralAndOpenProfileFromBtn(this)" class="bg-emerald-700 text-white px-3 py-1 rounded-xl font-bold">الحصص</button></td></tr>`; });
-    b.innerHTML = html + `</tbody></table>`;
-  }
-  document.getElementById('generalModal').classList.remove('hidden');
-}
-
 /* ============ Reports ============ */
 function sortAttendanceIssues(issues) { const O = { absent: 0, escape: 1, late: 2, outside: 3 }; return [...issues].sort((a, b) => { const s = (O[a[1]] ?? 4) - (O[b[1]] ?? 4); return s !== 0 ? s : String(a[0]).localeCompare(String(b[0]), 'ar'); }); }
 /* ============ Real-data late lesson follow-up report ============ */
@@ -12094,9 +11761,6 @@ function switchAdminTab(tab) {
     renderAdminOverview();
     if (canAccessAdminTab('studstats', activeUser)) setTimeout(() => loadStudentAffairsActivityStats(), 80);
   }
-  if (tab === 'studstats') switchStatsSubTab('absence');
-  if (tab === 'studstats') setTimeout(() => loadStudentAffairsActivityStats(), 80);
-  if (tab === 'studstats') { updateAdvancedAnalytics(); requestAnimationFrame(() => Object.values(chartInstances).forEach(chart => chart && chart.resize())); }
   if (tab === 'behaviorstats') renderBehaviorReportsSection();
   if (tab === 'users') renderCustomUsersList();
   if (tab === 'teachers') { renderTeachersList(); renderSubjectDutyDays(); }
@@ -18303,7 +17967,7 @@ if(typeof setDefaultAdvancedAnalyticsRange==='function')setDefaultAdvancedAnalyt
 if(typeof updateAdvancedAnalytics==='function')updateAdvancedAnalytics();
 requestAnimationFrame(function(){Object.values(chartInstances||{}).forEach(function(chart){if(chart&&typeof chart.resize==='function')chart.resize();});});
 }
-function action(e){var v=e.target.closest('[data-arc-view]');if(v){if(v.dataset.arcView==='pulse')pulseView();if(v.dataset.arcView==='reports')reportsView();if(v.dataset.arcView==='stats')statsView();return;}var f=e.target.closest('[data-arc-filter]');if(f){modal.querySelectorAll('[data-arc-filter]').forEach(function(x){x.classList.toggle('is-active',x===f);});filterArcReports();return;}var sh=e.target.closest('[data-arc-date-shortcut]');if(sh){setReportDateShortcut(sh.dataset.arcDateShortcut);return;}var cancel=e.target.closest('[data-arc-date-cancel]');if(cancel){closeReportDateDialog();return;}var confirm=e.target.closest('[data-arc-date-confirm]');if(confirm){var from=modal.querySelector('#arcReportFrom').value,to=modal.querySelector('#arcReportTo').value,err=modal.querySelector('#arcReportDateError');if(!from||!to||from>to){err.textContent='تأكد من إدخال التاريخين وأن تاريخ البداية لا يتجاوز النهاية.';return;}var key=modal.querySelector('#arcReportDateDialog').dataset.reportKey;closeReportDateDialog();reportAction(key,from,to);return;}var d=e.target.closest('[data-arc-detail]');if(d){detail(d.dataset.arcDetail);return;}var r=e.target.closest('[data-arc-report]');if(r){openReportDateDialog(r.dataset.arcReport);return;}var a=e.target.closest('[data-arc-action]');if(!a)return;if(a.dataset.arcAction==='refresh')pulseView(true);if(a.dataset.arcAction==='existing-stats'){close();if(tab('studstats')||tab('behaviorstats'))openAdminModal().then(function(){switchAdminTab(tab('studstats')?'studstats':'behaviorstats');});}}
+function action(e){var v=e.target.closest('[data-arc-view]');if(v){if(v.dataset.arcView==='pulse')pulseView();if(v.dataset.arcView==='reports')reportsView();if(v.dataset.arcView==='stats')statsView();return;}var f=e.target.closest('[data-arc-filter]');if(f){modal.querySelectorAll('[data-arc-filter]').forEach(function(x){x.classList.toggle('is-active',x===f);});filterArcReports();return;}var sh=e.target.closest('[data-arc-date-shortcut]');if(sh){setReportDateShortcut(sh.dataset.arcDateShortcut);return;}var cancel=e.target.closest('[data-arc-date-cancel]');if(cancel){closeReportDateDialog();return;}var confirm=e.target.closest('[data-arc-date-confirm]');if(confirm){var from=modal.querySelector('#arcReportFrom').value,to=modal.querySelector('#arcReportTo').value,err=modal.querySelector('#arcReportDateError');if(!from||!to||from>to){err.textContent='تأكد من إدخال التاريخين وأن تاريخ البداية لا يتجاوز النهاية.';return;}var key=modal.querySelector('#arcReportDateDialog').dataset.reportKey;closeReportDateDialog();reportAction(key,from,to);return;}var d=e.target.closest('[data-arc-detail]');if(d){detail(d.dataset.arcDetail);return;}var r=e.target.closest('[data-arc-report]');if(r){openReportDateDialog(r.dataset.arcReport);return;}var a=e.target.closest('[data-arc-action]');if(!a)return;if(a.dataset.arcAction==='refresh')pulseView(true);}
 window.openAdminRecordsCenter=open;
 window.closeAdminRecordsCenter=close;
 injectStyle();ensureModal();
