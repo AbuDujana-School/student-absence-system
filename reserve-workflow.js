@@ -238,7 +238,6 @@
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{box-sizing:border-box;position:relative;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff!important;color:#0f172a!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;min-height:64px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:focus-within{outline:3px solid rgba(13,148,136,.32);outline-offset:2px;border-color:#0d9488}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option *{pointer-events:none}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{display:block;min-height:90px;box-sizing:border-box;background:#fff!important;background-color:#fff!important;color:#111827!important;-webkit-text-fill-color:#111827!important;caret-color:#111827!important;color-scheme:light!important;border:1px solid #94a3b8!important;opacity:1!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input::placeholder{color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions{position:sticky;bottom:0;z-index:5;flex:0 0 auto;margin-top:8px;padding:12px 0 max(4px,env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff!important;box-shadow:0 -8px 16px rgba(255,255,255,.94)}",
@@ -272,16 +271,19 @@
     let settled=false;
     const cancel=()=>{if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
     modal.querySelector("[data-absence-reason-cancel]")?.addEventListener("click",cancel);
-    modal.addEventListener("click",event=>{
-      const option=event.target?.closest?.(".tt-absence-reason-option");
-      if(option&&modal.contains(option)){
-        event.preventDefault();
+    // Bind every card directly so taps on its icon, label, or text use the same path.
+    // This avoids relying on event.target/closest behavior in mobile WebKit.
+    modal.querySelectorAll(".tt-absence-reason-option").forEach(option=>{
+      option.addEventListener("click",()=>{
         const radio=option.querySelector('input[name="ttAbsenceReasonChoice"]');
-        if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event("change",{bubbles:true}));}
-        return;
-      }
-      if(event.target===modal)cancel();
+        if(!radio)return;
+        if(!radio.checked){
+          radio.checked=true;
+          radio.dispatchEvent(new Event("change",{bubbles:true}));
+        }
+      });
     });
+    modal.addEventListener("click",event=>{if(event.target===modal)cancel();});
     modal.querySelector("[data-absence-reason-confirm]")?.addEventListener("click",()=>{
       const choice=modal.querySelector('input[name="ttAbsenceReasonChoice"]:checked')?.value||"";
       const custom=String(modal.querySelector("#ttAbsenceReasonOther")?.value||"").trim();
