@@ -119,7 +119,16 @@ for (const viewport of viewports) {
       expect(artworkLayout.stage.width).toBeGreaterThanOrEqual(artworkLayout.viewport.width - 1);
       expect(artworkLayout.artwork.width).toBeGreaterThan(0);
       expect(artworkLayout.artwork.height).toBeGreaterThan(0);
-      expect(artworkLayout.card.width / artworkLayout.card.height).toBeCloseTo(768 / 1376, 2);
+      expect(artworkLayout.stage.y).toBeLessThanOrEqual(1);
+      expect(artworkLayout.stage.height).toBeGreaterThanOrEqual(artworkLayout.viewport.height - 1);
+      expect(artworkLayout.artwork.x).toBeCloseTo(0, 0);
+      expect(artworkLayout.artwork.y).toBeCloseTo(0, 0);
+      expect(artworkLayout.artwork.width).toBeCloseTo(artworkLayout.viewport.width, 0);
+      expect(artworkLayout.artwork.height).toBeCloseTo(artworkLayout.viewport.height, 0);
+      expect(artworkLayout.card.x).toBeCloseTo(0, 0);
+      expect(artworkLayout.card.y).toBeCloseTo(0, 0);
+      expect(artworkLayout.card.width).toBeCloseTo(artworkLayout.viewport.width, 0);
+      expect(artworkLayout.card.height).toBeCloseTo(artworkLayout.viewport.height, 0);
       const loadedArtwork = await page.locator(".sl-background-art").evaluate(img => ({
         naturalWidth: img.naturalWidth,
         naturalHeight: img.naturalHeight
