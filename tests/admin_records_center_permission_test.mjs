@@ -30,7 +30,7 @@ test("the appended administrative center script parses as JavaScript", () => {
 });
 
 test("daily pulse keeps concise live KPIs while leaving analytics and report functions independent", () => {
-  const start = centerScript.indexOf("function pulseData()");
+  const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not locate pulseData");
   const source = centerScript.slice(start, end);
