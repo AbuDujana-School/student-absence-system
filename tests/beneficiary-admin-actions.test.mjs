@@ -106,13 +106,13 @@ test("beneficiary action dialogs are promoted above the admin panel", () => {
 
 
 test("retired local teacher editors stay removed while the active server-first management controls remain", () => {
-  assert.doesNotMatch(html, /async function editTeacherName\\(idx\\)/);
-  assert.doesNotMatch(html, /async function editTeacherPin\\(idx\\)/);
+  assert.doesNotMatch(html, /async function editTeacherName\(idx\)/);
+  assert.doesNotMatch(html, /async function editTeacherPin\(idx\)/);
   const renderer = functionBody(html, "function renderTeachersList()", "function filterTeachers()");
   const binder = functionBody(html, "function bindTeacherManagementActions(container)", "function renderTeachersList()");
   assert.match(renderer, /data-teacher-action="permissions"/);
   assert.match(renderer, /data-teacher-action="pin"/);
   assert.match(renderer, /data-teacher-action="delete"/);
-  assert.match(binder, /await showTeacherPin\\(idx\\)/);
-  assert.match(binder, /await deleteTeacher\\(idx\\)/);
+  assert.match(binder, /await showTeacherPin\(idx\)/);
+  assert.match(binder, /await deleteTeacher\(idx\)/);
 });
