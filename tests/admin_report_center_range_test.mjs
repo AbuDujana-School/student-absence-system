@@ -460,6 +460,16 @@ test("teacher-compliance report displays high-contrast dates in day/month/year f
 });
 
 
+test("administrative teacher-compliance report opens its own date window directly without the intermediate report date dialog", () => {
+  const start = html.indexOf("function openReportDateDialog(key)");
+  const end = html.indexOf("\\nfunction setReportDateShortcut", start);
+  assert.ok(start >= 0 && end > start, "report date dialog dispatcher must exist");
+  const source = html.slice(start, end);
+  assert.ok(source.includes("if(key==='teachers'){var today=getOmanLocalDate();reportAction(key,today,today);return;}"));
+  assert.ok(source.includes("var report=reportCatalog().find"), "other reports must retain their date dialog");
+  assert.ok(html.includes("async function teacherComplianceReportsView(from,to)"), "direct route must keep the existing report view with editable dates");
+});
+
 test("teacher compliance quick date presets use inclusive Oman-local dates and select today first", () => {
   const helperStart = complianceModule.indexOf("function shiftComplianceIsoDate(");
   const helperEnd = complianceModule.indexOf("  const DAYS =", helperStart);
