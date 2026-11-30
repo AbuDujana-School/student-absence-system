@@ -1650,6 +1650,13 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       return reserveOfficialPrintMarkup(pageGroups,date,weekday,subject,pageOptions);
     });
   }
+  function formatReserveAbsenceReasonForPrint(value){
+    const raw=String(value||"").trim();
+    if(!raw)return "";
+    // Keep the saved value intact; only omit the generic «أخرى» label in the PDF.
+    const custom=raw.match(/^أخرى(?:\s*[:：\-–—]\s*|\s+)(.+)$/u);
+    return custom?.[1]?.trim()||raw;
+  }
   function reserveOfficialPrintMarkup(groups,date,weekday,subject,options={}){
     const widths=[20,16,10.5,10.5,13,11,19];
     const columns='<colgroup>'+widths.map(width=>'<col style="width:'+width+'%">').join('')+'</colgroup>';
@@ -1657,7 +1664,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     let used=0;
     const rowsMarkup=(groups||[]).map(group=>{
       const rows=(group.rows||[]).slice().sort((a,b)=>Number(a.period)-Number(b.period));if(!rows.length)return "";used+=rows.length;
-      const absent=esc(group.absentName||""),departmentLabel=options?.showDepartment?String(group.departmentName||"").trim():"",absenceMarkup=absent+(departmentLabel?'<div style="font-size:75%;font-weight:600;line-height:1.1;margin-top:.4mm">القسم: '+esc(departmentLabel)+'</div>':""),rawAbsenceReason=String(group.absenceReason||group.reason||"").trim(),absenceReason=esc(rawAbsenceReason==="-"||rawAbsenceReason==="—"?"":rawAbsenceReason);
+      const absent=esc(group.absentName||""),departmentLabel=options?.showDepartment?String(group.departmentName||"").trim():"",absenceMarkup=absent+(departmentLabel?'<div style="font-size:75%;font-weight:600;line-height:1.1;margin-top:.4mm">القسم: '+esc(departmentLabel)+'</div>':""),rawAbsenceReason=String(group.absenceReason||group.reason||"").trim(),printAbsenceReason=formatReserveAbsenceReasonForPrint(rawAbsenceReason),absenceReason=esc(printAbsenceReason==="-"||printAbsenceReason==="—"?"":printAbsenceReason);
       return rows.map((row,rowIndex)=>{
         const merged=rowIndex===0?'<td class="tt-official-merged tt-official-absent" rowspan="'+rows.length+'">'+absenceMarkup+'</td><td class="tt-official-merged tt-official-reason" rowspan="'+rows.length+'">'+(absenceReason||"—")+'</td>':"";
         return '<tr class="'+(rowIndex===0?'tt-official-group-start':'')+'">'+merged+'<td>'+esc(formatReservePrintPeriod(row.period))+'</td><td class="tt-official-class">'+esc(row.className||"") +'</td><td class="tt-official-substitute">'+esc(row.substitute||"") +'</td><td class="tt-official-blank"></td><td class="tt-official-blank"></td></tr>';

@@ -255,6 +255,21 @@ test('absence reasons remain touch-selectable and the custom option is last',()=
  assert.ok(workflow.includes("touch-action:manipulation"));
 });
 
+test('PDF removes only the generic other-reason label and preserves custom text',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ const start=workflow.indexOf('function formatReserveAbsenceReasonForPrint(value){');
+ const end=workflow.indexOf('function reserveOfficialPrintMarkup(',start);
+ assert.ok(start>=0&&end>start);
+ const helper=workflow.slice(start,end);
+ const format=new Function(helper+'; return formatReserveAbsenceReasonForPrint;')();
+ assert.equal(format('أخرى: حفل تخرج'),'حفل تخرج');
+ assert.equal(format('أخرى حفل تخرج'),'حفل تخرج');
+ assert.equal(format('أخرى - حفل تخرج'),'حفل تخرج');
+ assert.equal(format('موعد مستشفى'),'موعد مستشفى');
+ assert.equal(format('أخرى'),'أخرى');
+ assert.ok(workflow.includes('printAbsenceReason=formatReserveAbsenceReasonForPrint(rawAbsenceReason)'));
+});
+
 test('custom absence input is forced white and confirm remains visible with mobile keyboards',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes("background-color:#fff!important;color:#111827!important"));
