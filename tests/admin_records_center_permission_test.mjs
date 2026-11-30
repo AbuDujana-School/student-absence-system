@@ -56,7 +56,7 @@ test("daily pulse is a schedule-only operational view and does not reuse analyti
   assert.match(timer, /setInterval\([\s\S]*?60000\)/);
   assert.match(timer, /document\.hidden/);
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(/);
-  assert.match(centerScript, /function close\(\)\{pulseStopClock\(\)/);
+  assert.match(centerScript, /function close\(\)\{if\(!modal\)return;delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;pulseStopClock\(\)/);
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
 });
