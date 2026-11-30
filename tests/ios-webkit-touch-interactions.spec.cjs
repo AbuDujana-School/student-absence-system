@@ -3,6 +3,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const imageData = readFileSync(path.join(__dirname, "..", "assets", "1796025364571.jpg")).toString("base64");
 
 function styleBlock(id) {
   const marker = '<style id="' + id + '">';
@@ -37,6 +38,7 @@ ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
 ${styleBlock("traditional-native-pin-login")}
+${styleBlock("school-login-image-overlay").replace("./assets/1796025364571.jpg", `data:image/jpeg;base64,${imageData}`)}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -90,6 +92,7 @@ for (const viewport of viewports) {
       await expect(input).toHaveAttribute("pattern", "[0-9]*");
       await expect(input).toHaveAttribute("maxlength", "20");
       await expect(page.locator("#loginSubmitBtn")).toHaveText("تسجيل الدخول");
+      await expect(page.locator("#loginView .sl-stage")).toHaveCSS("background-image", /data:image\/jpeg;base64/);
       await expect(page.locator("#schoolLoginPad")).toHaveCount(0);
       await expect(page.locator("[data-digit]")).toHaveCount(0);
 
@@ -108,7 +111,7 @@ for (const viewport of viewports) {
         };
       });
       expect(hitTarget.width).toBeGreaterThan(0);
-      expect(hitTarget.height).toBeGreaterThanOrEqual(48);
+      expect(hitTarget.height).toBeGreaterThanOrEqual(50);
       expect(hitTarget.receivesTouch).toBe(true);
 
       await page.locator("#loginSubmitBtn").tap();
