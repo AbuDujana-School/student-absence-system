@@ -148,3 +148,15 @@ test("new login credentials remain printable when popups are blocked", async ({ 
   await expect.poll(() => frame.evaluate(el => el.contentDocument && el.contentDocument.body ? el.contentDocument.body.innerText : ""))
     .toContain("Test Teacher");
 });
+
+
+test("admin dashboard excludes unreachable disabled statistics aggregation without removing live urgent metrics", async () => {
+  expect(source).not.toContain("if (false && canStats)");
+  expect(source).not.toContain("function refreshUrgentCategoryCounts()");
+  expect(source).not.toContain("refreshUrgentCategoryCounts()");
+  expect(source).toContain("function getUrgentAttendanceRows(");
+  expect(source).toContain("function toggleUrgentCategory(");
+  expect(source).toContain("function renderUrgentCategoryDetails(");
+  expect(source).toContain("function refreshDashboardDailyMetrics(");
+  expect(source).toContain("if (canTeachers) renderTeachersActivity();");
+});

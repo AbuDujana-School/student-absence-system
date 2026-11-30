@@ -11451,18 +11451,6 @@ function printUrgentCategoryReport(type) {
   popup.document.write(html);
   popup.document.close();
 }
-function refreshUrgentCategoryCounts() {
-  const today = getOmanLocalDate();
-  ['absent', 'escape', 'outside', 'late'].forEach(type => {
-    const uniqueStudents = new Set(getUrgentAttendanceRows(type, today).map(row => row.class_name + '::' + row.student));
-    const id = { absent: 'dashAbsentCount', escape: 'dashEscapeCount', outside: 'dashOutsideCount', late: 'dashLateCount' }[type];
-    const el = document.getElementById(id);
-    if (el) el.textContent = uniqueStudents.size.toLocaleString('en-US') + ' حالات';
-  });
-  const panel = document.getElementById('urgentCategoryDetailsContainer');
-  if (currentUrgentType && panel && !panel.classList.contains('hidden')) renderUrgentCategoryDetails(currentUrgentType);
-}
-
 // Dashboard-only daily metrics. Fetch once per Oman school day; never poll.
 let dashboardDailyMetricsDate = '';
 let dashboardDailyMetricsPromise = null;
@@ -11777,107 +11765,6 @@ function renderAdminOverview() {
   toggle('studentAffairsActivityMonitor',canStats);
   const saAction = document.getElementById('dashboardStudentAffairsAction');
   if (saAction) { saAction.classList.toggle('hidden', !canStudentAffairs); saAction.classList.toggle('flex', canStudentAffairs); }
-  if (false && canStats) {
-    const today = getOmanLocalDate();
-    const attendanceToday = [];
-    const latestByClass = new Map();
-    let recordedPeriods = 0;
-    Object.entries(db.attendance || {}).forEach(([key, session]) => {
-      if (!session || !session.records || typeof session.records !== 'object') return;
-      const parsed = parseAttendanceKey(key);
-      const date = session.date || parsed.date;
-      if (date !== today) return;
-      attendanceToday.push({ key, session, parsed, period: Number(session.period || parsed.period || 0), className: session.className || parsed.className });
-      if (Object.keys(session.records).length) recordedPeriods++;
-      const className = session.className || parsed.className;
-      if (!className) return;
-      const previous = latestByClass.get(className);
-      const period = Number(session.period || parsed.period || 0);
-      const stamp = String(session.timestamp || '');
-      if (!previous || period > previous.period || (period === previous.period && stamp > previous.stamp)) latestByClass.set(className, { session, period, stamp });
-    });
-    let totalSchoolStudents = 0;
-    const schoolRosters = db.students && typeof db.students === 'object' ? db.students : {};
-    const classNamesForCounts = Array.isArray(db.classes) && db.classes.length ? db.classes : Object.keys(schoolRosters);
-    const registeredStudents = new Set();
-    classNamesForCounts.forEach(className => {
-      const roster = Array.isArray(schoolRosters[className]) ? schoolRosters[className] : [];
-      roster.map(name => String(name || '').trim()).filter(Boolean).forEach(name => registeredStudents.add(className + '::' + name));
-    });
-    totalSchoolStudents = registeredStudents.size;
-
-    // يُحتسب الطالب غائباً طوال اليوم إذا سُجل غيابه في أي حصة من حصص اليوم.
-    // نستخدم Set لمنع تكرار الطالب إذا سُجل غائباً في أكثر من حصة.
-    const absentStudentsToday = new Set();
-    Object.entries(db.attendance || {}).forEach(([key, session]) => {
-      if (!session || !session.records || typeof session.records !== 'object') return;
-      const parsed = parseAttendanceKey(key);
-      if ((session.date || parsed.date) !== today) return;
-      const className = session.className || parsed.className || '';
-      if (!className) return;
-      Object.entries(session.records).forEach(([student, status]) => {
-        if (String(status) !== 'absent') return;
-        const studentName = String(student || '').trim();
-        if (!studentName) return;
-        absentStudentsToday.add(className + '::' + studentName);
-      });
-    });
-
-    // إذا كانت قوائم الطلاب غير متاحة إطلاقاً، نستخدم الطلاب المرصودين كمرجع احتياطي.
-    const observedStudentsToday = new Set();
-    if (!totalSchoolStudents) {
-      Object.entries(db.attendance || {}).forEach(([key, session]) => {
-        if (!session || !session.records || typeof session.records !== 'object') return;
-        const parsed = parseAttendanceKey(key);
-        if ((session.date || parsed.date) !== today) return;
-        const className = session.className || parsed.className || '';
-        Object.keys(session.records).forEach(student => {
-          const studentName = String(student || '').trim();
-          if (className && studentName) observedStudentsToday.add(className + '::' + studentName);
-        });
-      });
-    }
-    const attendanceDenominator = totalSchoolStudents || observedStudentsToday.size;
-    const absentToday = absentStudentsToday.size;
-    setText('dashTotalSchoolStudents', attendanceDenominator);
-    setText('dashAttendanceRate', attendanceDenominator ? Math.round((absentToday / attendanceDenominator) * 100) + '%' : '—');
-    setText('dashAbsentToday', absentToday.toLocaleString('en-US'));
-    const expectedPeriods = (db.classes || []).length * 8;
-    setText('dashPeriodsRecorded', recordedPeriods.toLocaleString('en-US') + ' / ' + expectedPeriods.toLocaleString('en-US'));
-    let behaviorCount = 0;
-    Object.entries(db.behaviors || {}).forEach(([key, session]) => {
-      if (!session || !session.records || typeof session.records !== 'object') return;
-      const parsed = parseAttendanceKey(key);
-      if ((session.date || parsed.date) !== today) return;
-      Object.values(session.records).forEach(record => { if (record && typeof record === 'object' && record.type && record.type !== 'normal') behaviorCount++; });
-    });
-    setText('dashBehaviorToday', behaviorCount.toLocaleString('en-US'));
-    const escapeStudents = new Set();
-    const lateDatesByStudent = new Map();
-    const weekDates = new Set();
-    for (let offset = 0; offset < 7; offset++) {
-      const d = new Date(getTrustedDate());
-      d.setDate(d.getDate() - offset);
-      weekDates.add(formatDateOman(d));
-    }
-    Object.entries(db.attendance || {}).forEach(([key, session]) => {
-      if (!session || !session.records || typeof session.records !== 'object') return;
-      const parsed = parseAttendanceKey(key);
-      const date = session.date || parsed.date;
-      const className = session.className || parsed.className;
-      if (date === today) Object.entries(session.records).forEach(([student, status]) => { if (status === 'escape') escapeStudents.add(className + '::' + student); });
-      if (!weekDates.has(date)) return;
-      Object.entries(session.records).forEach(([student, status]) => {
-        if (status !== 'late') return;
-        const keyForStudent = className + '::' + student;
-        if (!lateDatesByStudent.has(keyForStudent)) lateDatesByStudent.set(keyForStudent, new Set());
-        lateDatesByStudent.get(keyForStudent).add(date);
-      });
-    });
-    const repeatedLateStudents = Array.from(lateDatesByStudent.values()).filter(dates => dates.size > 2).length;
-    refreshUrgentCategoryCounts();
-    void repeatedLateStudents;
-  }
   if (canTeachers) renderTeachersActivity();
 }
 function initAdminDashboard() {
