@@ -19,8 +19,9 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v75/);
-  assert.match(sw, /abudujana-static-v80/);
+  assert.match(sw, /abudujana-app-v76/);
+  assert.match(sw, /abudujana-static-v81/);
+  assert.ok(sw.includes('./assets/1796025364571.jpg'), 'the original login artwork must be available offline');
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2'));
@@ -225,8 +226,8 @@ test('PWA update releases use a new worker URL, fresh app-shell cache, and bound
   assert.ok(workerRegistration);
   const expectedWorkerVersion = appBuildVersion.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(new URL(workerRegistration[1], "https://school.example/").searchParams.get("v"), expectedWorkerVersion);
-  assert.match(sw, /abudujana-app-v75/);
-  assert.match(sw, /abudujana-static-v80/);
+  assert.match(sw, /abudujana-app-v76/);
+  assert.match(sw, /abudujana-static-v81/);
   const installStart = sw.indexOf("self.addEventListener('install'");
   const installEnd = sw.indexOf("self.addEventListener('activate'", installStart);
   const install = sw.slice(installStart, installEnd);

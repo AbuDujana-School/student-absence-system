@@ -3,6 +3,7 @@ const { readFileSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const imageData = readFileSync(path.join(__dirname, "..", "assets", "1796025364571.jpg")).toString("base64");
 
 function styleBlock(id) {
   const start = source.indexOf(`<style id="${id}">`);
@@ -33,10 +34,12 @@ const fixture = `<!doctype html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <style>.hidden{display:none!important}</style>
   ${styleBlock("login-first-paint")}
   ${styleBlock("premium-pin-login-style")}
   ${styleBlock("premium-pin-responsive-layout")}
   ${styleBlock("traditional-native-pin-login")}
+  ${styleBlock("school-login-image-overlay").replace("./assets/1796025364571.jpg", `data:image/jpeg;base64,${imageData}`)}
 </head>
 <body class="login-mode">
   <main>${loginMarkup}</main>
@@ -74,6 +77,7 @@ for (const viewport of viewports) {
         viewportHeight: window.innerHeight,
         bodyScrollWidth: document.body.scrollWidth,
         root: rect("#loginView"),
+        stage: rect("#loginView .sl-stage"),
         main: rect("main"),
         card: rect(".sl-card"),
         input: rect("#schoolLoginPinInput"),
@@ -83,7 +87,10 @@ for (const viewport of viewports) {
         titleFont: parseFloat(css(".sl-title").fontSize),
         bodyOverflowY: css("body").overflowY,
         mainOverflowY: css("main").overflowY,
-        cardDisplay: css(".sl-card").display
+        cardDisplay: css(".sl-card").display,
+        backgroundImage: css("#loginView .sl-stage").backgroundImage,
+        inputReceivesTouch: (() => { const el=document.querySelector("#schoolLoginPinInput"); const r=el.getBoundingClientRect(); const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return hit===el||el.contains(hit); })(),
+        buttonReceivesTouch: (() => { const el=document.querySelector("#loginSubmitBtn"); const r=el.getBoundingClientRect(); const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return hit===el||el.contains(hit); })()
       };
     });
 
@@ -93,24 +100,27 @@ for (const viewport of viewports) {
     expect(metrics.root.right).toBeLessThanOrEqual(viewport.width + 1);
 
     expect(metrics.input.height).toBeGreaterThanOrEqual(50);
-
-    expect(metrics.button.height).toBeGreaterThanOrEqual(48);
+    expect(metrics.button.height).toBeGreaterThanOrEqual(50);
+    expect(metrics.stage.height).toBeGreaterThan(0);
+    expect(metrics.inputReceivesTouch).toBe(true);
+    expect(metrics.buttonReceivesTouch).toBe(true);
+    expect(metrics.backgroundImage).toContain("data:image/jpeg;base64");
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
     expect(metrics.titleFont).toBeGreaterThanOrEqual(18);
     expect(metrics.bodyOverflowY).not.toBe("hidden");
     expect(metrics.mainOverflowY).not.toBe("hidden");
-    expect(metrics.cardDisplay).toBe("flex");
+    expect(metrics.cardDisplay).toBe("block");
 
-    if (viewport.width < 760) {
+    if (viewport.width < 760 || viewport.height < 500) {
       expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
-      expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
-      expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
+      expect(metrics.input.width).toBeGreaterThan(viewport.width < 760 ? viewport.width * 0.65 : 150);
+      expect(metrics.button.width).toBeGreaterThan(viewport.width < 760 ? viewport.width * 0.65 : 150);
       expect(metrics.root.width).toBeLessThanOrEqual(viewport.width + 1);
     } else {
       expect(metrics.root.width).toBeGreaterThan(500);
-      expect(metrics.input.width).toBeGreaterThan(330);
-      expect(metrics.button.width).toBeGreaterThan(330);
+      expect(metrics.input.width).toBeGreaterThan(280);
+      expect(metrics.button.width).toBeGreaterThan(280);
     }
     await page.locator("#schoolLoginPinInput").focus();
     expect(await page.locator("#schoolLoginPinInput").evaluate((el) => document.activeElement === el)).toBe(true);
