@@ -81,7 +81,7 @@ test("additional administrators never inherit the general administrator frontend
   assert.match(identity, /user\.name === "مدير النظام العام"/);
   assert.doesNotMatch(identity, /permissions\?\.admin/);
 
-  const adminPanels = section("function hasAdminPanelAccess(", "function hasAnyPermission(");
+  const adminPanels = section("function hasAdminPanelAccess(", "function getAssignedAdminPermissionKeys(");
   assert.match(adminPanels, /canBypassDashboard\(user\) \|\| hasDashboardPermission\(user\)/);
   assert.doesNotMatch(adminPanels, /adminRecords|canAccessAnyReport/);
   assert.doesNotMatch(adminPanels, /permissions\?\.admin/);
@@ -102,7 +102,7 @@ test("delegated admin permission grants reserve management without the general-a
 
   const identity = section("function isGeneralAdminUser(", "function isAdditionalAdminUser(");
   assert.doesNotMatch(identity, /permissions\?\.admin/);
-  const adminPanels = section("function hasAdminPanelAccess(", "function hasAnyPermission(");
+  const adminPanels = section("function hasAdminPanelAccess(", "function getAssignedAdminPermissionKeys(");
   assert.doesNotMatch(adminPanels, /canManageReserveWorkspace|permissions\?\.admin/);
   assert.doesNotMatch(reserveWorkflow, /installAdminReserveTools|installDepartmentReserveTools|ttAdminReserveTools|ttDepartmentReserveTools/);
 });
@@ -140,4 +140,25 @@ test("attendance and behavior statistics require their matching read permissions
   const dashboard = section("function initAdminDashboard()", "/* Independent copy of Student Affairs report tools");
   assert.match(dashboard, /const has = \(k\) => k === 'timetable' \? \(isA \|\| timetableCanAccess\) : canAccessAdminTab\(k, activeUser\)/);
   assert.match(html, /const canStats = canAccessAdminTab\('studstats', activeUser\)/);
+});
+
+ 
+test("retired single-permission helpers are absent while the live permission entry path remains intact", () => {
+  assert.equal(html.includes("function hasAnyPermission("), false);
+  assert.equal(html.includes("function hasMultipleAdminPermissions("), false);
+  assert.equal(html.includes("function renderSinglePermissionLauncher("), false);
+  assert.equal(html.includes("singlePermissionLauncher"), false);
+
+  assert.ok(html.includes("function getAssignedAdminPermissionKeys("));
+  assert.ok(html.includes("function getSingleAdminPermission("));
+  assert.ok(html.includes("function getSingleAdminPanelPermission("));
+  assert.ok(html.includes("function isSinglePermissionMode("));
+  assert.ok(html.includes("function openSinglePermissionModule(permissionKey)"));
+
+  const entry = section("async function openAdminModal()", "function openControlPanelDirectly()");
+  assert.ok(entry.includes("getSingleAdminPanelPermission(activeUser)"));
+  assert.ok(entry.includes("openSinglePermissionModule(singlePermission)"));
+  const returnPath = section("function closeAdminModal()", "async function verifyAdminPinAndOpen()");
+  assert.ok(returnPath.includes("isSinglePermissionMode()"));
+  assert.ok(html.includes("data-single-permission-mode"));
 });
