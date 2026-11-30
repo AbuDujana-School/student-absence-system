@@ -39,6 +39,7 @@ const fixture = `<!doctype html>
   ${styleBlock("traditional-native-pin-login")}
   ${styleBlock("school-login-clean-background-layout")}
   ${styleBlock("school-login-auth-hidden-guard")}
+  ${styleBlock("school-login-fullscreen-mobile")}
   <style>.hidden{display:none!important}</style>
 </head>
 <body class="login-mode">
@@ -81,6 +82,8 @@ for (const viewport of viewports) {
         bodyScrollWidth: document.body.scrollWidth,
         root: rect("#loginView"),
         main: rect("main"),
+        stage: rect(".sl-stage"),
+        image: rect(".sl-background-art"),
         card: rect(".sl-card"),
         input: rect("#schoolLoginPinInput"),
         button: rect("#loginSubmitBtn"),
@@ -108,7 +111,26 @@ for (const viewport of viewports) {
     expect(metrics.mainOverflowY).not.toBe("hidden");
     expect(metrics.cardDisplay).toBe("block");
 
-    if (viewport.width < 760) {
+    const fullBleed = viewport.width <= 600 || viewport.height <= 600;
+    if (fullBleed) {
+      expect(metrics.main.left).toBeCloseTo(0, 0);
+      expect(metrics.main.top).toBeCloseTo(0, 0);
+      expect(metrics.main.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.root.left).toBeCloseTo(0, 0);
+      expect(metrics.root.top).toBeCloseTo(0, 0);
+      expect(metrics.root.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.root.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.stage.left).toBeCloseTo(0, 0);
+      expect(metrics.stage.top).toBeCloseTo(0, 0);
+      expect(metrics.stage.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.stage.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.image.left).toBeCloseTo(0, 0);
+      expect(metrics.image.top).toBeCloseTo(0, 0);
+      expect(metrics.image.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.input.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
+      expect(metrics.button.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
+    } else if (viewport.width < 760) {
       expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
       expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
       expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
