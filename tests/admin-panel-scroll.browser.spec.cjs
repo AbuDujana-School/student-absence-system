@@ -82,7 +82,7 @@ for (const viewport of viewports) {
 
     for (const id of panelIds) {
       await openAdminPanel(page, id);
-      const card = page.locator("#adminModal .glass-card");
+      const card = page.locator("#adminModal > .glass-card");
       const metrics = await card.evaluate(element => {
         const rect = element.getBoundingClientRect();
         const css = getComputedStyle(element);
