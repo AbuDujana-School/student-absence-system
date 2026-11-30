@@ -257,7 +257,7 @@ test("native password PIN field requests the phone numeric keyboard and normaliz
   const input = html.slice(inputStart, inputEnd + 1);
   assert.match(input, /type="password"/);
   assert.match(input, /inputmode="numeric"/);
-  assert.match(input, /pattern="\\[0-9\\]\\*"/);
+  assert.ok(input.includes('pattern="[0-9]*"'));
   assert.match(input, /maxlength="20"/);
   assert.match(input, /minlength="4"/);
   assert.match(input, /enterkeyhint="go"/);
@@ -265,7 +265,7 @@ test("native password PIN field requests the phone numeric keyboard and normaliz
   assert.equal(html.includes("data-digit="), false, "no custom digit buttons remain");
 
   const helper = section("function normalizeAppPinDigits(value)", "async function handleUserLogin(e)");
-  const normalize = runInNewContext(helper + "\\nnormalizeAppPinDigits");
+  const normalize = runInNewContext(helper + "\nnormalizeAppPinDigits");
   assert.equal(normalize("١٢٣٤"), "1234");
   assert.equal(normalize("۱۲۳۴"), "1234");
   assert.equal(normalize("１２３４"), "1234");
