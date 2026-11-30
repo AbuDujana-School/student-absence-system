@@ -190,7 +190,7 @@ Deno.test("polished support-department styles remain the final source for shared
   const baseCss = cssForStyle("subxReserveDepartmentChoiceStyles", "style");
   const polishedCss = cssForStyle("subxReservePolishedChoiceStyles", "polish");
   const baseAppend = reserveWorkflow.indexOf("document.head.appendChild(style)", reserveWorkflow.indexOf("subxReserveDepartmentChoiceStyles"));
-  const polishedInsert = reserveWorkflow.indexOf('polish.id = "subxReservePolishedChoiceStyles"');
+  const polishedInsert = reserveWorkflow.indexOf('polish.id="subxReservePolishedChoiceStyles"');
   assert(baseAppend >= 0 && polishedInsert > baseAppend, "The polished CSS must be installed after its base styles");
   const prefix = "#subxScreen_smart ";
   const card = prefix + ".subx-department-choice-card";
