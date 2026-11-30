@@ -160,3 +160,33 @@ test("admin dashboard excludes unreachable disabled statistics aggregation witho
   expect(source).toContain("function refreshDashboardDailyMetrics(");
   expect(source).toContain("if (canTeachers) renderTeachersActivity();");
 });
+
+
+test("retired legacy statistics and generic detail modals stay removed while live observatory and Student Affairs tools remain", async ({ page }) => {
+  for (const legacy of [
+    'id="generalModal"', 'id="studentDetailModal"', 'id="statsSubSec-absence"',
+    'id="statsSubSec-behaviors"', 'id="statsPeriodFilter"', 'id="statsStartDate"',
+    'id="statsEndDate"', 'function switchStatsSubTab(', 'function renderStudentStatsDashboard(',
+    'function renderBehaviorStatsDashboard(', 'function openStudentProfileModal(',
+    'function openStudentBehaviorProfileModal(', 'function openClassDetailModal(',
+    'function getFilteredAttendanceRecords(', 'function getFilteredBehaviorRecords(',
+    "a.dataset.arcAction==='existing-stats'"
+  ]) expect(source).not.toContain(legacy);
+
+  const singlePermissionStart=source.indexOf("function openSinglePermissionModule(permissionKey)");
+  const singlePermissionEnd=source.indexOf("function canAccessAttendance",singlePermissionStart);
+  expect(singlePermissionStart).toBeGreaterThanOrEqual(0);
+  expect(singlePermissionEnd).toBeGreaterThan(singlePermissionStart);
+  const singlePermissionSource=source.slice(singlePermissionStart,singlePermissionEnd);
+  expect(singlePermissionSource).toContain("const targetTab = permissionKey === 'studstats' ? 'dashboard' : permissionKey;");
+  expect(singlePermissionSource).toContain("switchAdminTab(targetTab);");
+
+  for (const active of [
+    'id="advancedAnalyticsParking"', 'id="advancedAnalyticsSection"', 'function statsView(){',
+    'async function updateAdvancedAnalytics()', 'data-arc-view="stats"',
+    'id="tab-behaviorstats"', "if (tab === 'behaviorstats') renderBehaviorReportsSection();",
+    'id="studentAffairsActivityMonitor"', 'async function loadStudentAffairsActivityStats()',
+    'function saPrintStudentProfile()', 'src="./student-detail-record.js',
+    "const ADMIN_TAB_PERMISSIONS = ['studstats','behaviorstats'"
+  ]) expect(source).toContain(active);
+});
