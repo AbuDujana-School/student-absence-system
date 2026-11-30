@@ -17405,28 +17405,34 @@ async function timetableSaveOwner() {
     const url='https://wa.me/?text='+encodeURIComponent(buildShareMessage());
     window.open(url,'_blank','noopener,noreferrer');
   };
-  window.substitutionPrintPdf=function(){
+  window.substitutionPrintPdf=async function(){
     if(!savedPlan||!currentPlan){showToast('احفظ التوزيع أولاً قبل الطباعة.','error');return;}
-    if(typeof window.printOfficialReserveReport!=='function'){
-      showToast('قالب الطباعة الرسمي غير جاهز. حدّث الصفحة ثم حاول مرة أخرى.','error');return;
+    const button=document.getElementById('substitutionPdfButton');
+    const originalLabel=button?.innerHTML||'<i class="fa-solid fa-file-pdf ml-2"></i>طباعة PDF';
+    if(button){button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin ml-2"></i>جارٍ قراءة التوزيع المعتمد...';}
+    try{
+      const date=selectedDate(),weekday=weekdayFor(date),token=getToken();
+      if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
+      if(!weekday)throw new Error('لا يمكن إنشاء كشف الاحتياط إلا لتاريخ دراسي صحيح.');
+      const response=await appAuthRequest({action:'timetable_substitution_archive',dateFrom:date,dateTo:date,archiveScope:'department'},token);
+      const records=(Array.isArray(response?.archive)?response.archive:[])
+        .filter(item=>String(item.assignmentDate||'')===date&&item.status!=='cancelled')
+        .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
+      if(!records.length)throw new Error('لم يعثر الأرشيف على تكليفات معتمدة لهذا التاريخ؛ لن يتم إنشاء ملف فارغ.');
+      if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
+      const departmentName=String(response?.departmentName||'قسمك').trim()||'قسمك';
+      window.timetableDailyPrintArchiveRange(records,{
+        archiveMode:false,
+        showDepartment:false,
+        pageTitle:'توزيع الاحتياط لمادة '+departmentName,
+        documentTitle:'كشف توزيع الاحتياط — '+departmentName+' — '+date
+      });
+      showToast('تم تجهيز كشف PDF من التوزيع المحفوظ والمعتمد.','success');
+    }catch(error){
+      showToast(error?.message||'تعذر إنشاء كشف PDF من التوزيع المعتمد.','error');
+    }finally{
+      if(button){button.disabled=!savedPlan;button.innerHTML=originalLabel;}
     }
-    const groups=new Map();
-    const allAssignments=[...(currentPlan.existingAssignments||[]),...(currentPlan.assignments||[])];
-    const addRow=function(item){
-      const name=String(item?.absentTeacherName||'').trim();
-      if(!name)return;
-      const storedReason=String(item?.absenceReason||item?.reason||'').trim();
-      const reason=(storedReason&&storedReason!=="-"&&storedReason!=="—")?storedReason:(absenceReasonsByTeacher.get(name)||storedReason);
-      if(!groups.has(name))groups.set(name,{absentName:name,reason,rows:[]});
-      else if(!groups.get(name).reason&&reason)groups.get(name).reason=reason;
-      groups.get(name).rows.push({period:item.period,className:item.className,substitute:item.substituteTeacherName||''});
-    };
-    allAssignments.forEach(addRow);
-    (currentPlan.unassigned||[]).forEach(addRow);
-    if(!groups.size){showToast('لا توجد حصص احتياط لعرضها في الكشف.','error');return;}
-    const orderedNames=[...currentAbsentNames,...[...groups.keys()].filter(name=>!currentAbsentNames.includes(name))];
-    const orderedGroups=orderedNames.map(name=>groups.get(name)).filter(Boolean);
-    window.printOfficialReserveReport(orderedGroups,selectedDate(),weekdayFor(selectedDate()));
   };
   window.substitutionLoadStats=async function(){
     const root=document.getElementById('substitutionStatsContent');
@@ -17615,6 +17621,7 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
       '<button id="subxArchiveDepartmentOpen" type="button" class="relative flex w-full items-center gap-3 text-right" aria-expanded="false"><span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-lg"><i class="fa-solid fa-book-open text-2xl"></i></span><span class="min-w-0 flex-1"><strong class="block text-base font-black text-slate-900 dark:text-white">أرشيف توزيع الاحتياط للقسم/المادة</strong><small id="subxArchiveDepartmentSummary" class="mt-1 block text-xs leading-5 text-slate-500">سجلات غياب وتوزيع القسم المصرّح لك فقط</small></span><i class="fa-solid fa-chevron-down text-teal-700 transition"></i></button>'+
       '<div id="subxArchiveDepartmentPanel" class="relative mt-4 hidden space-y-4 border-t border-teal-100 pt-4 dark:border-teal-900">'+
         '<div id="subxArchiveDepartmentPickerWrap" class="hidden"><label for="subxArchiveDepartmentSelect" class="mb-1 block text-xs font-extrabold text-slate-700 dark:text-slate-200">القسم/المادة</label><select id="subxArchiveDepartmentSelect" class="subx-input-field w-full"><option value="">اختر القسم أو المادة</option></select></div>'+
+      '<section class="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900 dark:bg-teal-950/25"><div class="flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><strong class="block text-xs font-black text-teal-950 dark:text-teal-100">ملف PDF لتوزيع اليوم</strong><p class="mt-1 text-[10px] leading-5 text-teal-900/80 dark:text-teal-200/80">يُجلب آخر توزيع محفوظ من الخادم عند كل طلب، ويشمل التعديلات التي اعتمدها المنسق خلال اليوم الدراسي.</p></div><button id="subxArchiveDepartmentTodayPrint" type="button" class="rounded-xl bg-teal-700 px-4 py-3 text-xs font-black text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"><i class="fa-solid fa-file-pdf ml-1"></i>إنشاء PDF اليوم</button></div><p id="subxArchiveDepartmentTodayStatus" class="mt-2 text-[10px] font-bold text-slate-600 dark:text-slate-300" role="status" aria-live="polite">يعرض أحدث نسخة معتمدة عند الضغط على الزر.</p></section>'+
         '<div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><label class="text-xs font-extrabold text-slate-600 dark:text-slate-300">من تاريخ<input id="subxArchiveDepartmentFrom" type="date" class="subx-input-field mt-1 w-full"></label><label class="text-xs font-extrabold text-slate-600 dark:text-slate-300">إلى تاريخ<input id="subxArchiveDepartmentTo" type="date" class="subx-input-field mt-1 w-full"></label></div>'+
         '<div class="flex flex-wrap gap-2"><button id="subxArchiveDepartmentLoad" type="button" class="subx-cta-primary flex-1"><i class="fa-solid fa-magnifying-glass ml-2"></i>عرض أرشيف القسم</button><button id="subxArchiveDepartmentPrint" type="button" class="rounded-xl border border-teal-300 bg-white px-4 py-3 text-xs font-black text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-40" disabled><i class="fa-solid fa-file-pdf ml-1"></i>كشف A4</button></div>'+
         '<div id="subxArchiveDepartmentStatus" class="text-xs font-bold text-slate-500" role="status" aria-live="polite"></div><div id="subxArchiveDepartmentResults" class="space-y-3"></div>'+
@@ -17665,6 +17672,49 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    }).join('');
  }
  function subxArchiveSetStatus(mode,message,isError=false){const node=document.getElementById(mode==='school'?'subxArchiveSchoolStatus':'subxArchiveDepartmentStatus');if(node){node.textContent=String(message||'');node.className='text-xs font-bold '+(isError?'text-rose-700':'text-slate-500');}}
+ async function subxArchivePrintToday(){
+   const state=reserveArchiveDashboardState.department,access=reserveArchiveDashboardState.access;
+   const button=document.getElementById('subxArchiveDepartmentTodayPrint'),status=document.getElementById('subxArchiveDepartmentTodayStatus');
+   if(access?.canView!==true||access?.canViewDepartmentArchive!==true){
+     if(status)status.textContent='لا تتوفر صلاحية عرض ملف PDF لأرشيف المادة.';
+     return;
+   }
+   const selectedDepartment=String(document.getElementById('subxArchiveDepartmentSelect')?.value||state.departmentId||access.departmentId||'').trim();
+   if(access.canViewSchoolwide===true&&!selectedDepartment){
+     if(status)status.textContent='اختر القسم/المادة أولاً حتى يتم إنشاء الكشف من نطاقه الصحيح.';
+     return;
+   }
+   const date=subxArchiveToday(),oldLabel=button?.innerHTML||'إنشاء PDF اليوم';
+   if(button){button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin ml-1"></i>جارٍ جلب التوزيع...';}
+   if(status)status.textContent='يتم جلب أحدث سجل معتمد لهذا اليوم مباشرة من الأرشيف...';
+   try{
+     const token=appAuthSession?.token||readAppAuthToken();
+     if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
+     const payload={action:'timetable_substitution_archive',dateFrom:date,dateTo:date,archiveScope:'department'};
+     if(selectedDepartment)payload.departmentId=selectedDepartment;
+     const response=await appAuthRequest(payload,token);
+     const records=(Array.isArray(response?.archive)?response.archive:[])
+       .filter(row=>String(row.assignmentDate||'')===date&&row.status!=='cancelled')
+       .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
+     if(!records.length){
+       if(status)status.textContent='لا توجد تكليفات معتمدة لهذا اليوم حتى الآن؛ لن يتم إنشاء ملف فارغ.';
+       return;
+     }
+     if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
+     const departmentName=String(response?.departmentName||state.departmentName||access.departmentName||'القسم المحدد').trim();
+     window.timetableDailyPrintArchiveRange(records,{
+       archiveMode:false,
+       showDepartment:false,
+       pageTitle:'توزيع الاحتياط لمادة '+departmentName,
+       documentTitle:'ملف توزيع الاحتياط — '+departmentName+' — '+date
+     });
+     if(status)status.textContent='تم تجهيز PDF من '+records.length+' تكليف محفوظ. عند أي تعديل لاحق، اضغط الزر مجدداً لجلب النسخة المحدّثة.';
+   }catch(error){
+     if(status)status.textContent=error?.message||'تعذر إنشاء ملف PDF من أرشيف المادة.';
+   }finally{
+     if(button){button.disabled=false;button.innerHTML=oldLabel;}
+   }
+ }
  function subxArchiveMountLegacyTools(){
    const section=document.getElementById('subxArchiveAdminToolsSection');
    if(window.substitutionArchiveOnlyMode===true){if(section)section.classList.add('hidden');return;}
@@ -17676,6 +17726,7 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    const departmentOpen=document.getElementById('subxArchiveDepartmentOpen'),schoolOpen=document.getElementById('subxArchiveSchoolOpen'),departmentPanel=document.getElementById('subxArchiveDepartmentPanel'),schoolPanel=document.getElementById('subxArchiveSchoolPanel');
    if(departmentOpen)departmentOpen.onclick=()=>{const open=departmentPanel?.classList.contains('hidden');departmentPanel?.classList.toggle('hidden',!open);schoolPanel?.classList.add('hidden');departmentOpen.setAttribute('aria-expanded',String(Boolean(open)));schoolOpen?.setAttribute('aria-expanded','false');};
    if(schoolOpen)schoolOpen.onclick=()=>{const open=schoolPanel?.classList.contains('hidden');schoolPanel?.classList.toggle('hidden',!open);departmentPanel?.classList.add('hidden');schoolOpen.setAttribute('aria-expanded',String(Boolean(open)));departmentOpen?.setAttribute('aria-expanded','false');};
+   const todayPdf=document.getElementById('subxArchiveDepartmentTodayPrint');if(todayPdf)todayPdf.onclick=()=>void subxArchivePrintToday();
    ['department','school'].forEach(mode=>{const prefix=mode==='school'?'subxArchiveSchool':'subxArchiveDepartment',load=document.getElementById(prefix+'Load'),print=document.getElementById(prefix+'Print');if(load)load.onclick=()=>void subxArchiveLoadMode(mode);if(print)print.onclick=()=>subxArchivePrintMode(mode);});
    ['subxArchiveDepartmentFrom','subxArchiveDepartmentTo','subxArchiveDepartmentSelect','subxArchiveSchoolFrom','subxArchiveSchoolTo'].forEach(id=>{const input=document.getElementById(id);if(input)input.onchange=()=>{const mode=id.startsWith('subxArchiveSchool')?'school':'department';reserveArchiveDashboardState[mode].records=[];const button=document.getElementById(mode==='school'?'subxArchiveSchoolPrint':'subxArchiveDepartmentPrint');if(button)button.disabled=true;};});
  }
@@ -18621,5 +18672,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <span id="analyticsReserveTrend" class="trend-direction">بانتظار البيانات</span>
   </section>
   <div class="trend-footnote"><i class="fa-solid fa-circle-info"></i><span>الارتفاع والانخفاض يعكسان حجم الحالات المسجلة خلال الفترة، ولا يُفسّران سبب الحالة. عند غياب صلاحية مصدر معيّن، يُعرض تنبيه بدلاً من إظهار قيمة تقديرية.</span></div>
-<script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script></body>
+<script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script><style id="substitution-absentee-dark-contrast-fix">
+html.dark #substitutionView #substitutionAbsenteeList>label,
+.dark #substitutionView #substitutionAbsenteeList>label{color:#f8fafc!important}
+html.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>span:first-child,
+.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>span:first-child{color:#f8fafc!important;-webkit-text-fill-color:#f8fafc!important;opacity:1!important;visibility:visible!important}
+html.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>[data-subx-absence-reason],
+.dark #substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>[data-subx-absence-reason]{color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important;opacity:1!important}
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span.min-w-0.flex-1>span:first-child,
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span.min-w-0.flex-1>span:first-child{color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.dark #substitutionView #substitutionAbsenteeList>label>span:last-child,
+.dark #substitutionView #substitutionAbsenteeList>label>span:last-child{opacity:1!important;visibility:visible!important}
+</style>
+</body>
 </html>
