@@ -71,7 +71,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(timer, /setInterval\([\s\S]*?60000\)/);
   assert.match(timer, /document\.hidden/);
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
-  assert.match(centerScript, /function close\(\)\{if\(!modal\)return;delete window\.__arcReportRange;window\.__arcReportHostPrefix=\x27\x27;pulseStopClock\(\)/);
+  assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
 });
