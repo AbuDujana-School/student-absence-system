@@ -2940,59 +2940,60 @@ body.login-mode > main{
 
 
 <style id="school-login-fullscreen-mobile">
-/* True edge-to-edge login: the original artwork itself fills the entire
-   phone viewport. No blurred backdrop, letterboxing, or portrait-ratio card. */
+/* The ORIGINAL school artwork is the only full-screen background.
+   Real PIN controls sit inside the empty cream panel in that artwork. */
 @media (max-width:900px), (max-height:600px) {
   html,body{
     width:100%!important;
+    min-width:0!important;
     min-height:100%!important;
     margin:0!important;
     padding:0!important;
   }
   body.login-mode{
     width:100%!important;
-    min-height:100vh!important;
-    min-height:100svh!important;
-    min-height:100dvh!important;
     height:100vh!important;
     height:100svh!important;
     height:100dvh!important;
+    min-height:100vh!important;
+    min-height:100svh!important;
+    min-height:100dvh!important;
     margin:0!important;
     padding:0!important;
     overflow:hidden!important;
+    background:transparent!important;
   }
   body.login-mode > main{
     display:block!important;
     position:relative!important;
     width:100%!important;
     max-width:none!important;
-    min-height:100vh!important;
-    min-height:100svh!important;
-    min-height:100dvh!important;
     height:100vh!important;
     height:100svh!important;
     height:100dvh!important;
+    min-height:100vh!important;
+    min-height:100svh!important;
+    min-height:100dvh!important;
     margin:0!important;
     padding:0!important;
     box-sizing:border-box!important;
     overflow:hidden!important;
+    background:transparent!important;
   }
   #loginView.school-login{
     display:block!important;
-    position:relative!important;
+    position:absolute!important;
+    inset:0!important;
     width:100%!important;
     max-width:none!important;
     min-width:0!important;
-    min-height:100vh!important;
-    min-height:100svh!important;
-    min-height:100dvh!important;
-    height:100vh!important;
-    height:100svh!important;
-    height:100dvh!important;
+    height:100%!important;
+    min-height:100%!important;
     margin:0!important;
     padding:0!important;
     box-sizing:border-box!important;
     overflow:hidden!important;
+    background:transparent!important;
   }
   #loginView.school-login .sl-stage{
     position:absolute!important;
@@ -3005,56 +3006,59 @@ body.login-mode > main{
     margin:0!important;
     padding:0!important;
     overflow:hidden!important;
+    isolation:isolate!important;
     background:transparent!important;
   }
-  /* The artwork itself is the background. Explicitly remove the old blurred
-     duplicate layer so no second image or tinted bands can show behind it. */
-  #loginView.school-login .sl-stage:before{
+  /* No blurred duplicate, tint, gradient, or secondary backdrop. */
+  #loginView.school-login .sl-stage:before,
+  #loginView.school-login .sl-stage:after{
     content:none!important;
     display:none!important;
     background:none!important;
     filter:none!important;
+    backdrop-filter:none!important;
   }
   #loginView.school-login .sl-background-art{
     position:absolute!important;
-    z-index:1!important;
+    z-index:0!important;
     inset:0!important;
     display:block!important;
     width:100%!important;
     max-width:none!important;
-    height:100%!important;
     min-width:100%!important;
+    height:100%!important;
     min-height:100%!important;
     margin:0!important;
     padding:0!important;
+    border:0!important;
     object-fit:fill!important;
     object-position:center center!important;
+    filter:none!important;
+    transform:none!important;
     pointer-events:none!important;
     user-select:none!important;
+    -webkit-user-drag:none!important;
   }
-  #loginView.school-login .sl-form{
-    top:calc(55.55% - clamp(23px,3.2dvh,27px) - clamp(24px,3.325dvh,28px) - clamp(4px,.7dvh,6px))!important;
-    left:8%!important;
-    right:8%!important;
-    width:84%!important;
-    max-width:390px!important;
-    gap:clamp(8px,1.4dvh,12px)!important;
+  /* Keep every decorative heading hidden: the artwork already contains them.
+     The actual input and submit button occupy only the clear central panel. */
+  #loginView.school-login .sl-topbar,
+  #loginView.school-login .sl-foot,
+  #loginView.school-login .sl-intro,
+  #loginView.school-login .sl-glow,
+  #loginView.school-login .sl-hero-ring,
+  #loginView.school-login .sl-hero-float{
+    display:none!important;
   }
   #loginView.school-login .sl-card{
     position:absolute!important;
     z-index:2!important;
     inset:0!important;
-    top:0!important;
-    left:0!important;
-    right:0!important;
-    bottom:0!important;
     display:block!important;
     width:100%!important;
     max-width:none!important;
     min-width:0!important;
     height:100%!important;
     min-height:100%!important;
-    aspect-ratio:auto!important;
     margin:0!important;
     padding:0!important;
     overflow:visible!important;
@@ -3062,20 +3066,166 @@ body.login-mode > main{
     border-radius:0!important;
     background:transparent!important;
     box-shadow:none!important;
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
     transform:none!important;
   }
+  #loginView.school-login .sl-card:before{
+    content:none!important;
+    display:none!important;
+  }
+  #loginView.school-login .sl-form{
+    position:absolute!important;
+    z-index:3!important;
+    top:49.5%!important;
+    left:8%!important;
+    right:8%!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    justify-content:flex-start!important;
+    gap:clamp(8px,1.4dvh,12px)!important;
+    width:84%!important;
+    max-width:390px!important;
+    height:auto!important;
+    margin:0 auto!important;
+    padding:0!important;
+    transform:none!important;
+    pointer-events:auto!important;
+  }
+  #loginView.school-login .sl-pin-label{
+    position:absolute!important;
+    width:1px!important;
+    height:1px!important;
+    margin:-1px!important;
+    padding:0!important;
+    overflow:hidden!important;
+    clip:rect(0,0,0,0)!important;
+    white-space:nowrap!important;
+    border:0!important;
+  }
   #loginView.school-login #schoolLoginPinInput{
+    display:block!important;
+    box-sizing:border-box!important;
+    width:100%!important;
     height:clamp(48px,6.4dvh,54px)!important;
     min-height:clamp(48px,6.4dvh,54px)!important;
     max-height:clamp(48px,6.4dvh,54px)!important;
+    margin:0!important;
+    padding:11px 16px!important;
+    border:1.5px solid #c9ad72!important;
+    border-radius:14px!important;
+    outline:none!important;
+    background:rgba(255,255,255,.98)!important;
+    color:#183653!important;
+    -webkit-text-fill-color:#183653!important;
+    font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+    font-size:clamp(16px,4vw,20px)!important;
+    font-weight:800!important;
+    letter-spacing:.14em!important;
+    line-height:1.4!important;
+    text-align:center!important;
+    direction:ltr!important;
+    box-shadow:0 5px 14px rgba(24,54,83,.12)!important;
+    -webkit-appearance:none!important;
+    appearance:none!important;
+    touch-action:manipulation!important;
+    pointer-events:auto!important;
+  }
+  #loginView.school-login #schoolLoginPinInput::placeholder{
+    color:#888b8d!important;
+    -webkit-text-fill-color:#888b8d!important;
+    font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+    font-size:clamp(14px,3.6vw,16px)!important;
+    font-weight:600!important;
+    letter-spacing:0!important;
+    opacity:1!important;
+  }
+  #loginView.school-login #schoolLoginPinInput:focus{
+    border-color:#183653!important;
+    box-shadow:0 0 0 3px rgba(24,54,83,.13)!important;
   }
   #loginView.school-login #loginSubmitBtn{
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    box-sizing:border-box!important;
+    width:100%!important;
     height:clamp(48px,6.65dvh,56px)!important;
     min-height:clamp(48px,6.65dvh,56px)!important;
     max-height:clamp(48px,6.65dvh,56px)!important;
+    margin:0!important;
+    padding:12px 18px!important;
+    border:1.5px solid #c9a45e!important;
+    border-radius:14px!important;
+    outline:none!important;
+    background:#183653!important;
+    color:#fff!important;
+    -webkit-text-fill-color:#fff!important;
+    font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+    font-size:clamp(17px,4.2vw,19px)!important;
+    font-weight:900!important;
+    line-height:1.4!important;
+    letter-spacing:0!important;
+    text-align:center!important;
+    white-space:nowrap!important;
+    cursor:pointer!important;
+    box-shadow:0 5px 14px rgba(17,43,67,.16)!important;
+    touch-action:manipulation!important;
+    -webkit-tap-highlight-color:transparent!important;
+    pointer-events:auto!important;
   }
-  body.login-mode > main > #loginView.school-login + section{
-    display:none!important;
+  #loginView.school-login #loginSubmitBtn:active{
+    background:#102a43!important;
+  }
+  #loginView.school-login #loginSubmitBtn:disabled{
+    opacity:.78!important;
+    cursor:wait!important;
+  }
+  #loginView.school-login #loginError:not(.hidden){
+    position:absolute!important;
+    top:calc(100% + 5px)!important;
+    left:0!important;
+    right:0!important;
+    display:block!important;
+    box-sizing:border-box!important;
+    width:100%!important;
+    margin:0!important;
+    padding:5px 8px!important;
+    border:1px solid #e5b5b5!important;
+    border-radius:9px!important;
+    background:rgba(255,245,245,.98)!important;
+    color:#a32632!important;
+    font-family:'Tajawal',Tahoma,Arial,sans-serif!important;
+    font-size:12px!important;
+    font-weight:800!important;
+    line-height:1.4!important;
+    text-align:center!important;
+    pointer-events:none!important;
+  }
+  /* Landscape phones have a short canvas: compact controls stay inside the
+     same empty panel and never collide with the artwork's printed wording. */
+  @media (orientation:landscape) and (max-height:600px) and (max-width:900px){
+    #loginView.school-login .sl-form{
+      top:45%!important;
+      left:15%!important;
+      right:15%!important;
+      width:70%!important;
+      max-width:360px!important;
+      gap:6px!important;
+    }
+    #loginView.school-login #schoolLoginPinInput{
+      height:44px!important;
+      min-height:44px!important;
+      max-height:44px!important;
+      border-radius:11px!important;
+    }
+    #loginView.school-login #loginSubmitBtn{
+      height:46px!important;
+      min-height:46px!important;
+      max-height:46px!important;
+      border-radius:11px!important;
+    }
   }
 }
 </style>
