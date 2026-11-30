@@ -2940,8 +2940,8 @@ body.login-mode > main{
 
 
 <style id="school-login-fullscreen-mobile">
-/* Full-bleed login artwork on compact/touch phone viewports.
-   The image covers the visual viewport; controls remain real HTML above it. */
+/* True edge-to-edge login: the original artwork itself fills the entire
+   phone viewport. No blurred backdrop, letterboxing, or portrait-ratio card. */
 @media (max-width:600px), (max-height:600px) {
   html,body{
     width:100%!important;
@@ -2954,10 +2954,12 @@ body.login-mode > main{
     min-height:100vh!important;
     min-height:100svh!important;
     min-height:100dvh!important;
+    height:100vh!important;
+    height:100svh!important;
+    height:100dvh!important;
     margin:0!important;
     padding:0!important;
-    overflow-x:hidden!important;
-    overflow-y:auto!important;
+    overflow:hidden!important;
   }
   body.login-mode > main{
     display:block!important;
@@ -2967,11 +2969,13 @@ body.login-mode > main{
     min-height:100vh!important;
     min-height:100svh!important;
     min-height:100dvh!important;
-    height:auto!important;
+    height:100vh!important;
+    height:100svh!important;
+    height:100dvh!important;
     margin:0!important;
     padding:0!important;
     box-sizing:border-box!important;
-    overflow:visible!important;
+    overflow:hidden!important;
   }
   #loginView.school-login{
     display:block!important;
@@ -3001,27 +3005,15 @@ body.login-mode > main{
     margin:0!important;
     padding:0!important;
     overflow:hidden!important;
-    background:#f2e8cf!important;
+    background:transparent!important;
   }
-  /* Seamless vertical edge extension: the same artwork fills the unused
-     top/bottom bands softly, while the foreground artwork stays crisp,
-     complete and undistorted. Static CSS only; no runtime measurement. */
+  /* The artwork itself is the background. Explicitly remove the old blurred
+     duplicate layer so no second image or tinted bands can show behind it. */
   #loginView.school-login .sl-stage:before{
-    content:""!important;
-    position:absolute!important;
-    z-index:0!important;
-    inset:-12px!important;
-    display:block!important;
-    background-image:
-      linear-gradient(rgba(242,232,207,.22),rgba(242,232,207,.22)),
-      url("./assets/1796025364571.jpeg")!important;
-    background-size:cover!important;
-    background-position:center center!important;
-    background-repeat:no-repeat!important;
-    filter:blur(14px) saturate(.92)!important;
-    transform:scale(1.035)!important;
-    opacity:.92!important;
-    pointer-events:none!important;
+    content:none!important;
+    display:none!important;
+    background:none!important;
+    filter:none!important;
   }
   #loginView.school-login .sl-background-art{
     position:absolute!important;
@@ -3031,39 +3023,38 @@ body.login-mode > main{
     width:100%!important;
     max-width:none!important;
     height:100%!important;
+    min-width:100%!important;
+    min-height:100%!important;
     margin:0!important;
     padding:0!important;
-    object-fit:contain!important;
+    object-fit:fill!important;
     object-position:center center!important;
     pointer-events:none!important;
+    user-select:none!important;
   }
   #loginView.school-login .sl-form{
-    top:45%!important;
+    top:calc(55.55% - clamp(23px,3.2dvh,27px) - clamp(24px,3.325dvh,28px) - clamp(4px,.7dvh,6px))!important;
+    left:8%!important;
+    right:8%!important;
+    width:84%!important;
+    max-width:390px!important;
+    gap:clamp(8px,1.4dvh,12px)!important;
   }
-  body.login-mode > main > #loginView.school-login + section{
-    display:none!important;
-  }
-}
-
-
-/* Keep the crisp artwork and real login controls in one shared, centered
-   aspect-ratio frame. This prevents the controls drifting when viewport
-   height changes or the mobile browser chrome expands/collapses. */
-@media (max-width:600px), (max-height:600px) {
   #loginView.school-login .sl-card{
     position:absolute!important;
     z-index:2!important;
-    top:50%!important;
-    left:50%!important;
-    right:auto!important;
-    bottom:auto!important;
+    inset:0!important;
+    top:0!important;
+    left:0!important;
+    right:0!important;
+    bottom:0!important;
     display:block!important;
-    width:min(100%,55.81395dvh)!important;
+    width:100%!important;
     max-width:none!important;
     min-width:0!important;
-    height:auto!important;
-    min-height:0!important;
-    aspect-ratio:768 / 1376!important;
+    height:100%!important;
+    min-height:100%!important;
+    aspect-ratio:auto!important;
     margin:0!important;
     padding:0!important;
     overflow:visible!important;
@@ -3071,17 +3062,7 @@ body.login-mode > main{
     border-radius:0!important;
     background:transparent!important;
     box-shadow:none!important;
-    transform:translate(-50%,-50%)!important;
-  }
-  #loginView.school-login .sl-form{
-    /* Center the complete control group inside the artwork's clear central
-       panel, not at a fixed percentage of the device viewport. */
-    top:calc(55.55% - clamp(23px,3.2dvh,27px) - clamp(24px,3.325dvh,28px) - clamp(4px,.7dvh,6px))!important;
-    left:8%!important;
-    right:8%!important;
-    width:84%!important;
-    max-width:390px!important;
-    gap:clamp(8px,1.4dvh,12px)!important;
+    transform:none!important;
   }
   #loginView.school-login #schoolLoginPinInput{
     height:clamp(48px,6.4dvh,54px)!important;
@@ -3092,6 +3073,9 @@ body.login-mode > main{
     height:clamp(48px,6.65dvh,56px)!important;
     min-height:clamp(48px,6.65dvh,56px)!important;
     max-height:clamp(48px,6.65dvh,56px)!important;
+  }
+  body.login-mode > main > #loginView.school-login + section{
+    display:none!important;
   }
 }
 </style>
