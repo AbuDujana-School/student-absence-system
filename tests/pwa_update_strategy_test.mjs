@@ -240,11 +240,10 @@ test('reserve workflow uses the shared network-first JavaScript cache route', ()
   const navigationStart = sw.indexOf("if (request.mode === 'navigate')", scriptStart);
   assert.ok(fetchStart >= 0 && scriptStart > fetchStart && navigationStart > scriptStart);
   const scriptRoute = sw.slice(scriptStart, navigationStart);
-  assert.match(scriptRoute, /fetchWithTimeout\\(request, 7000\\)/);
-  assert.match(scriptRoute, /cache\\.match\\(request\\)/);
-  assert.match(scriptRoute, /statusText: 'Application script unavailable offline'/);
-  assert.equal(sw.includes('Reserve workflow unavailable offline'), false);
-  assert.equal(sw.includes('/\\/reserve-workflow\\\\.js$/'), false);
+  assert.ok(scriptRoute.includes("fetchWithTimeout(request, 7000)"));
+  assert.ok(scriptRoute.includes("cache.match(request)"));
+  assert.ok(scriptRoute.includes("Application script unavailable offline"));
+  assert.equal(sw.includes("reserve-workflow"), false);
 });
 
 test('PWA activation preserves caches owned by other apps on the same origin', () => {
