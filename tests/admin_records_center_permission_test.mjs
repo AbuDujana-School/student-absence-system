@@ -31,16 +31,16 @@ test("the appended administrative center script parses as JavaScript", () => {
 
 test("daily pulse is a schedule-only operational view and does not reuse analytics or reports", () => {
   const start = centerScript.indexOf("function pulseData()");
-  const end = centerScript.indexOf("\\nfunction pulseView()", start);
+  const end = centerScript.indexOf("\nfunction pulseView()", start);
   assert.ok(start >= 0 && end > start, "Could not locate pulseData");
   const source = centerScript.slice(start, end);
-  assert.match(source, /dutyData\\(\\)\\.periods/);
-  assert.match(source, /omanNowParts\\(\\)/);
-  assert.match(source, /SCHOOL_DAYS\\.includes\\(day\\)/);
-  assert.doesNotMatch(source, /tab\\(['"]studstats['"]\\)|tab\\(['"]behaviorstats['"]\\)|db\\.attendance|db\\.behaviors|canAccessReport|reportComprehensiveAbsence/);
+  assert.match(source, /dutyData\(\)\.periods/);
+  assert.match(source, /omanNowParts\(\)/);
+  assert.match(source, /SCHOOL_DAYS\.includes\(day\)/);
+  assert.doesNotMatch(source, /tab\(['"]studstats['"]\)|tab\(['"]behaviorstats['"]\)|db\.attendance|db\.behaviors|canAccessReport|reportComprehensiveAbsence/);
 
   const viewStart = centerScript.indexOf("function pulseView()");
-  const viewEnd = centerScript.indexOf("\\nfunction detail()", viewStart);
+  const viewEnd = centerScript.indexOf("\nfunction detail()", viewStart);
   assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
   const view = centerScript.slice(viewStart, viewEnd);
   assert.match(view, /رحلة الحصص/);
