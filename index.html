@@ -2928,6 +2928,9 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
   pad.addEventListener("click", function (event) {
     var button = event.target.closest("button.sl-key");
     if (!button || button.disabled) return;
+    // Entering or correcting a digit is a new intentional attempt, not the
+    // synthetic click paired with the previous pointerup.
+    if (button.dataset.digit || button.dataset.pinAction) lastSubmitActivationAt = 0;
     var api = window.__schoolLoginPinApi;
     if (api) {
       if (button.dataset.pinAction === "delete") api.remove();
