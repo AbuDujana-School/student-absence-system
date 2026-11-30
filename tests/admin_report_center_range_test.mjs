@@ -547,3 +547,36 @@ test("shared reserve and matrix print CSS rules are not duplicated within their 
   assert.equal(count(matrix, ".matrix-table tr{break-inside:avoid!important;page-break-inside:avoid!important}"), 1);
   assert.equal(count(matrix, ".class-sheet,.matrix-table{break-inside:auto!important;page-break-inside:auto!important}"), 1);
 });
+
+test("static feature stylesheets keep only the final copy of identical cascade rules", () => {
+  const styleById = id => {
+    const opening = html.indexOf('<style id="' + id + '"');
+    assert.ok(opening >= 0, "missing stylesheet " + id);
+    const contentStart = html.indexOf(">", opening) + 1;
+    const closing = html.indexOf("</style>", contentStart);
+    assert.ok(closing > contentStart, "unclosed stylesheet " + id);
+    return html.slice(contentStart, closing);
+  };
+  const count = (source, rule) => source.split(rule).length - 1;
+  const a4 = styleById("sa-notice-a4-exact-layout");
+  const natural = styleById("sa-notice-natural-height-layout");
+  const morningVibrant = styleById("morning-assembly-vibrant-glass-theme");
+  const morningCalm = styleById("calm-glass-report-and-assembly-overrides-20261127");
+  const reserveBase = styleById("substitution-cinematic-ui");
+  const reserveRedesign = styleById("substitution-redesign-v2");
+
+  for (const rule of [
+    "#saNoticePrintRoot{overflow-x:auto!important}",
+    "#saNoticePrintRoot{width:100%!important;overflow:visible!important}",
+  ]) {
+    assert.equal(count(a4, rule), 0, "the earlier A4 style must not duplicate " + rule);
+    assert.equal(count(natural, rule), 1, "the later notice style must retain " + rule);
+  }
+  assert.equal(a4.includes("#saNoticePrintRoot .sa-notice-page:last-child{"), false);
+  assert.equal(natural.includes("#saNoticePrintRoot .sa-notice-page:last-child{"), true);
+  assert.equal(count(morningVibrant, "#morningAssemblyLatenessView .tier-black td{color:#fff!important}"), 0);
+  assert.equal(count(morningCalm, "#morningAssemblyLatenessView .tier-black td{color:#fff!important}"), 1);
+  const reducedMotionBlock = "@media(prefers-reduced-motion:reduce){#substitutionView *,#substitutionView *:before,#substitutionView *:after{animation:none!important;transition:none!important}}";
+  assert.equal(count(reserveBase, reducedMotionBlock), 0);
+  assert.equal(count(reserveRedesign, reducedMotionBlock), 1);
+});
