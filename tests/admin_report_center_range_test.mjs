@@ -545,4 +545,5 @@ test("shared reserve and matrix print CSS rules are not duplicated within their 
     "the 900px and 640px responsive rules must both remain");
   assert.equal(count(matrix, ".matrix-table thead{display:table-header-group!important}"), 1);
   assert.equal(count(matrix, ".matrix-table tr{break-inside:avoid!important;page-break-inside:avoid!important}"), 1);
+  assert.equal(count(matrix, ".class-sheet,.matrix-table{break-inside:auto!important;page-break-inside:auto!important}"), 1);
 });
