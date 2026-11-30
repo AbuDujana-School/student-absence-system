@@ -11777,7 +11777,7 @@ function renderAdminOverview() {
   toggle('studentAffairsActivityMonitor',canStats);
   const saAction = document.getElementById('dashboardStudentAffairsAction');
   if (saAction) { saAction.classList.toggle('hidden', !canStudentAffairs); saAction.classList.toggle('flex', canStudentAffairs); }
-    if (canTeachers) renderTeachersActivity();
+  if (canTeachers) renderTeachersActivity();
 }
 function initAdminDashboard() {
   const isA = canBypassDashboard(activeUser);
