@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { readFileSync } = require("node:fs");
+const { readFileSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
@@ -31,13 +31,19 @@ function divElementById(id) {
 const viewportMeta = source.match(/<meta name="viewport"[^>]*>/i)?.[0];
 if (!viewportMeta) throw new Error("The production viewport meta tag is missing.");
 const loginMarkup = divElementById("loginView");
+const loginArtworkDataUri = "data:image/jpeg;base64," + readFileSync(path.join(__dirname, "..", "assets", "1796025364571.jpeg")).toString("base64");
+const loginMarkupWithArtwork = loginMarkup.replace('src="./assets/1796025364571.jpeg"', 'src="' + loginArtworkDataUri + '"');
+const loginFullscreenStyle = styleBlock("school-login-fullscreen-mobile").replaceAll('url("./assets/1796025364571.jpeg")', 'url("' + loginArtworkDataUri + '")');
 const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="UTF-8">${viewportMeta}
 ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
 ${styleBlock("traditional-native-pin-login")}
-</head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
+${styleBlock("school-login-clean-background-layout")}
+${loginFullscreenStyle}
+${styleBlock("school-login-auth-hidden-guard")}
+</head><body class="login-mode"><main>${loginMarkupWithArtwork}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
 const adminCssIds = [
@@ -79,6 +85,7 @@ for (const viewport of viewports) {
     const { context, page } = await createMobilePage(browser, viewport);
     try {
       await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+      await expect.poll(() => page.locator(".sl-background-art").evaluate(img => img.naturalWidth)).toBe(768);
       await page.addScriptTag({ content:
         "window.__submittedPin=null;" +
         "window.handleUserLogin=function(event){event.preventDefault();window.__submittedPin=document.getElementById('schoolLoginPinInput').value;};"
@@ -92,6 +99,45 @@ for (const viewport of viewports) {
       await expect(page.locator("#loginSubmitBtn")).toHaveText("تسجيل الدخول");
       await expect(page.locator("#schoolLoginPad")).toHaveCount(0);
       await expect(page.locator("[data-digit]")).toHaveCount(0);
+
+      const artworkLayout = await page.evaluate(() => {
+        const rect = selector => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { x:r.x, y:r.y, width:r.width, height:r.height, right:r.right, bottom:r.bottom };
+        };
+        return {
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          stage: rect("#loginView .sl-stage"),
+          artwork: rect("#loginView .sl-background-art"),
+          card: rect("#loginView .sl-card"),
+          form: rect("#schoolLoginForm"),
+          input: rect("#schoolLoginPinInput"),
+          button: rect("#loginSubmitBtn")
+        };
+      });
+      expect(artworkLayout.stage.x).toBeLessThanOrEqual(1);
+      expect(artworkLayout.stage.width).toBeGreaterThanOrEqual(artworkLayout.viewport.width - 1);
+      expect(artworkLayout.artwork.width).toBeGreaterThan(0);
+      expect(artworkLayout.artwork.height).toBeGreaterThan(0);
+      expect(artworkLayout.card.width / artworkLayout.card.height).toBeCloseTo(768 / 1376, 2);
+      const loadedArtwork = await page.locator(".sl-background-art").evaluate(img => ({
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight
+      }));
+      expect(loadedArtwork).toEqual({ naturalWidth: 768, naturalHeight: 1376 });
+      mkdirSync(path.join(__dirname, "..", "test-results"), { recursive: true });
+      await page.screenshot({
+        path: path.join(__dirname, "..", "test-results", "ios-login-" + viewport.width + "x" + viewport.height + ".png"),
+        fullPage: true
+      });
+      expect(Math.abs((artworkLayout.card.x + artworkLayout.card.width / 2) - artworkLayout.viewport.width / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs((artworkLayout.card.y + artworkLayout.card.height / 2) - artworkLayout.viewport.height / 2)).toBeLessThanOrEqual(1);
+      for (const control of [artworkLayout.form, artworkLayout.input, artworkLayout.button]) {
+        expect(control.x).toBeGreaterThanOrEqual(artworkLayout.card.x - 1);
+        expect(control.right).toBeLessThanOrEqual(artworkLayout.card.right + 1);
+        expect(control.y).toBeGreaterThanOrEqual(artworkLayout.card.y - 1);
+        expect(control.bottom).toBeLessThanOrEqual(artworkLayout.card.bottom + 1);
+      }
 
       await input.tap();
       await expect(input).toBeFocused();
