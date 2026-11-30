@@ -391,7 +391,10 @@ test("the restored illustrated absence picker is the only modal and preserves le
 
 test("official reserve print root stays visible despite section-specific print hiding rules", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
-  const printFunction = extractFunction(source, "function printOfficialReservePages(");
+  const printFunctionStart = source.indexOf("function printOfficialReservePages(pages,subject,options={}){");
+  const printFunctionEnd = source.indexOf("\n  async function reservePrintActorSubject", printFunctionStart);
+  if (printFunctionStart < 0 || printFunctionEnd < 0) throw new Error("Missing official reserve print function");
+  const printFunction = source.slice(printFunctionStart, printFunctionEnd).trim();
   await page.setContent(`
     <style>
       @media print {
@@ -406,7 +409,9 @@ test("official reserve print root stays visible despite section-specific print h
   await page.evaluate(({ printFunction }) => {
     window.__reservePrintCalls = 0;
     window.print = () => { window.__reservePrintCalls += 1; };
-    const print = new Function("window", "document", printFunction + "; return printOfficialReservePages;")(window, document);
+    const print = new Function("window", "document", "reservePrintDocumentTitle", printFunction + "; return printOfficialReservePages;")(
+      window, document, subject => "كشف اختبار " + String(subject || "")
+    );
     print(
       ['<main class="tt-official-page"><table class="tt-official-table"><tbody><tr><td>سجل محفوظ</td></tr></tbody></table></main>'],
       "",
