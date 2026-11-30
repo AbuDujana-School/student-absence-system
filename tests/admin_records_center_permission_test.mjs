@@ -85,7 +85,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
 });
 test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseData()");
-  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
   const source = centerScript.slice(start, end);
 
@@ -101,7 +101,7 @@ test("school-day pulse timeline handles configured period boundaries without rem
       getTrustedDate: () => new Date("2026-11-30T06:00:00Z"),
       dutyData: () => ({ periods: configured }),
       toMinutes: value => {
-        if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+        if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
         const [hour, minute] = value.split(":").map(Number);
         return hour < 24 && minute < 60 ? hour * 60 + minute : null;
       },
@@ -114,7 +114,7 @@ test("school-day pulse timeline handles configured period boundaries without rem
       normalizeBehaviorRecord: () => ({ types: [] }),
       Intl, Map, Set, Object, Array, Math, String, Number
     };
-    return vm.runInNewContext(source + "\\npulseData();", sandbox);
+    return vm.runInNewContext(source + "\npulseData();", sandbox);
   };
 
   const before = run(419);
@@ -154,7 +154,7 @@ test("school-day pulse timeline handles configured period boundaries without rem
   ]);
   assert.equal(overlapping.state.kind, "warning");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
-  assert.doesNotMatch(source, /fetch\\s*\\(|appAuthRequest|DutyTeacherLatenessReport/);
+  assert.doesNotMatch(source, /fetch\s*\\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
 
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
