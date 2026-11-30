@@ -113,7 +113,7 @@ for (const viewport of viewports) {
     expect(metrics.mainOverflowY).not.toBe("hidden");
     expect(metrics.cardDisplay).toBe("block");
 
-    const fullBleed = viewport.width <= 600 || viewport.height <= 600;
+    const fullBleed = viewport.width <= 900 || viewport.height <= 600;
     if (fullBleed) {
       expect(metrics.main.left).toBeCloseTo(0, 0);
       expect(metrics.main.top).toBeCloseTo(0, 0);
@@ -130,22 +130,23 @@ for (const viewport of viewports) {
       expect(metrics.image.top).toBeCloseTo(0, 0);
       expect(metrics.image.width).toBeCloseTo(viewport.width, 0);
       expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
-      expect(metrics.imageObjectFit).toBe("contain");
-      expect(metrics.stageBackdrop).toContain("1796025364571.jpeg");
-      // The crisp artwork and controls share a portrait-ratio frame.
-      // In landscape the frame is intentionally narrower than the viewport;
-      // require usable controls relative to that frame, not the blurred edge fill.
-      const expectedFrameWidth = Math.min(viewport.width, viewport.height * 768 / 1376);
-      expect(metrics.card.width).toBeCloseTo(expectedFrameWidth, 0);
-      expect(metrics.card.height).toBeCloseTo(expectedFrameWidth * 1376 / 768, 0);
-      expect(metrics.card.left).toBeCloseTo((viewport.width - expectedFrameWidth) / 2, 0);
-      expect(metrics.card.top).toBeCloseTo((viewport.height - metrics.card.height) / 2, 0);
-      expect(metrics.input.width).toBeGreaterThan(metrics.card.width * 0.75);
-      expect(metrics.button.width).toBeGreaterThan(metrics.card.width * 0.75);
-      expect(metrics.input.left).toBeGreaterThanOrEqual(metrics.card.left - 1);
-      expect(metrics.input.right).toBeLessThanOrEqual(metrics.card.right + 1);
-      expect(metrics.button.left).toBeGreaterThanOrEqual(metrics.card.left - 1);
-      expect(metrics.button.right).toBeLessThanOrEqual(metrics.card.right + 1);
+      expect(metrics.imageObjectFit).toBe("fill");
+      expect(metrics.stageBackdrop).not.toContain("1796025364571.jpeg");
+      // The original image and real login card both cover the complete viewport.
+      expect(metrics.image.left).toBeCloseTo(0, 0);
+      expect(metrics.image.top).toBeCloseTo(0, 0);
+      expect(metrics.image.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.card.left).toBeCloseTo(0, 0);
+      expect(metrics.card.top).toBeCloseTo(0, 0);
+      expect(metrics.card.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.card.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
+      expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
+      expect(metrics.input.left).toBeGreaterThanOrEqual(-1);
+      expect(metrics.input.right).toBeLessThanOrEqual(viewport.width + 1);
+      expect(metrics.button.left).toBeGreaterThanOrEqual(-1);
+      expect(metrics.button.right).toBeLessThanOrEqual(viewport.width + 1);
     } else if (viewport.width < 760) {
       expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
       expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
