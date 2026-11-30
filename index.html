@@ -3044,6 +3044,78 @@ body.login-mode > main{
     display:none!important;
   }
 }
+
+<style id="school-login-artwork-anchored-controls">
+/* Keep the crisp artwork and real login controls in one shared, centered
+   aspect-ratio frame. This prevents the controls drifting when viewport
+   height changes or the mobile browser chrome expands/collapses. */
+@media (max-width:600px), (max-height:600px) {
+  #loginView.school-login .sl-background-art{
+    position:absolute!important;
+    z-index:1!important;
+    top:50%!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:auto!important;
+    inset:auto!important;
+    display:block!important;
+    width:min(100%,55.81395dvh)!important;
+    max-width:none!important;
+    height:auto!important;
+    aspect-ratio:768 / 1376!important;
+    margin:0!important;
+    padding:0!important;
+    object-fit:contain!important;
+    object-position:center!important;
+    transform:translate(-50%,-50%)!important;
+  }
+  #loginView.school-login .sl-card{
+    position:absolute!important;
+    z-index:2!important;
+    top:50%!important;
+    left:50%!important;
+    right:auto!important;
+    bottom:auto!important;
+    inset:auto!important;
+    display:block!important;
+    width:min(100%,55.81395dvh)!important;
+    max-width:none!important;
+    min-width:0!important;
+    height:auto!important;
+    min-height:0!important;
+    aspect-ratio:768 / 1376!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    transform:translate(-50%,-50%)!important;
+  }
+  #loginView.school-login .sl-form{
+    top:47%!important;
+    left:8%!important;
+    right:8%!important;
+    width:84%!important;
+    max-width:390px!important;
+    gap:clamp(8px,1.4dvh,12px)!important;
+  }
+  #loginView.school-login #schoolLoginPinInput{
+    height:clamp(46px,6.4dvh,54px)!important;
+    min-height:clamp(46px,6.4dvh,54px)!important;
+    max-height:clamp(46px,6.4dvh,54px)!important;
+  }
+  #loginView.school-login #loginSubmitBtn{
+    height:clamp(48px,6.65dvh,56px)!important;
+    min-height:clamp(48px,6.65dvh,56px)!important;
+    max-height:clamp(48px,6.65dvh,56px)!important;
+  }
+}
+@media (max-height:480px) {
+  #loginView.school-login .sl-form{top:43.5%!important}
+}
+</style>
 </style>
 
 <style id="school-login-auth-hidden-guard">
