@@ -218,7 +218,7 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
     await page.locator('[data-digit="2"]').tap();
     await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlyPin)).toBe("12");
 
-    await page.locator("#schoolLoginForm").evaluate(form => form.requestSubmit());
+    await page.locator("#loginSubmitBtn").tap();
     await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlySubmitRequested)).toBe(true);
 
     await page.addScriptTag({ content:
@@ -240,6 +240,9 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
 
     await page.locator('[data-digit="3"]').tap();
     await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
+    await page.locator("#loginSubmitBtn").tap();
+    await expect.poll(() => page.evaluate(() => window.__handledPin")).toBe("123");
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
   } finally {
     await context.close();
   }
@@ -312,6 +315,60 @@ test("iOS WebKit login sky paints once without scheduling a continuous animation
     }));
     expect(result.initialized).toBe(true);
     expect(result.rafCalls).toBe(0);
+  } finally {
+    await context.close();
+  }
+});
+
+
+test("iPhone 16 WebKit can submit the PIN form by touching the visible confirm button", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 402, height: 874 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3
+  });
+  const page = await context.newPage();
+  try {
+    await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
+    await page.addScriptTag({ content: earlyBootstrapScript });
+
+    await page.locator('[data-digit="1"]').tap();
+    await page.locator('[data-digit="2"]').tap();
+
+    const hitTarget = await page.locator("#loginSubmitBtn").evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return {
+        visible: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight,
+        receivesTouch: target === button || button.contains(target)
+      };
+    });
+    expect(hitTarget.visible).toBe(true);
+    expect(hitTarget.receivesTouch).toBe(true);
+
+    await page.locator("#loginSubmitBtn").tap();
+    await expect.poll(() => page.evaluate(() => window.__schoolLoginEarlySubmitRequested)).toBe(true);
+
+    await page.addScriptTag({ content:
+      "var schoolLoginKeyboardBound=false;var appLoginInProgress=false;var schoolLoginPinCode='';" +
+      "const SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
+      "function normalizeAppPinDigits(v){return String(v??'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));}" +
+      "function appendSchoolLoginDigit(v){if(!/^[0-9]$/.test(String(v))||appLoginInProgress)return;schoolLoginPinCode+=String(v);}" +
+      "function deleteSchoolLoginDigit(){schoolLoginPinCode=schoolLoginPinCode.slice(0,-1);}" +
+      "function renderSchoolLoginPin(){}function initSchoolLoginTheme(){}function initSchoolLoginLogoFallbacks(){}function initSchoolLoginSky(){}" +
+      "async function handleUserLogin(e){e.preventDefault();window.__handledPin=schoolLoginPinCode;window.__handledPinCount=(window.__handledPinCount||0)+1;}" +
+      loginPadFunction +
+      "window.__readSchoolPin=()=>schoolLoginPinCode;initSchoolLoginPad();"
+    });
+
+    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("12");
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(1);
+
+    await page.locator('[data-digit="3"]').tap();
+    await page.locator("#loginSubmitBtn").tap();
+    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("123");
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
   } finally {
     await context.close();
   }
