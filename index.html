@@ -2937,6 +2937,119 @@ body.login-mode > main{
 @media(prefers-reduced-motion:reduce){#loginView.school-login #loginSubmitBtn{transition:none!important}}
 </style>
 
+
+
+<style id="school-login-fullscreen-mobile">
+/* Full-bleed login artwork on compact/touch phone viewports.
+   The image covers the visual viewport; controls remain real HTML above it. */
+@media (max-width:600px), (max-height:600px) {
+  html,body{
+    width:100%!important;
+    min-height:100%!important;
+    margin:0!important;
+    padding:0!important;
+  }
+  body.login-mode{
+    width:100%!important;
+    min-height:100vh!important;
+    min-height:100svh!important;
+    min-height:100dvh!important;
+    margin:0!important;
+    padding:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+  }
+  body.login-mode > main{
+    display:block!important;
+    position:relative!important;
+    width:100%!important;
+    max-width:none!important;
+    min-height:100vh!important;
+    min-height:100svh!important;
+    min-height:100dvh!important;
+    height:auto!important;
+    margin:0!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+    overflow:visible!important;
+  }
+  #loginView.school-login{
+    display:block!important;
+    position:relative!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    min-height:100vh!important;
+    min-height:100svh!important;
+    min-height:100dvh!important;
+    height:100vh!important;
+    height:100svh!important;
+    height:100dvh!important;
+    margin:0!important;
+    padding:0!important;
+    box-sizing:border-box!important;
+    overflow:hidden!important;
+  }
+  #loginView.school-login .sl-stage{
+    position:absolute!important;
+    inset:0!important;
+    display:block!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    height:100%!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:hidden!important;
+    background:#f2e8cf!important;
+  }
+  /* A subdued, static edge fill keeps the whole original artwork visible
+     on tall phone screens without stretching or cropping its Arabic text. */
+  #loginView.school-login .sl-stage:before{
+    content:""!important;
+    position:absolute!important;
+    z-index:0!important;
+    inset:0!important;
+    display:block!important;
+    background-image:
+      linear-gradient(rgba(242,232,207,.62),rgba(242,232,207,.62)),
+      url("./assets/1796025364571.jpeg")!important;
+    background-size:cover!important;
+    background-position:center center!important;
+    background-repeat:no-repeat!important;
+    pointer-events:none!important;
+  }
+  #loginView.school-login .sl-background-art{
+    position:absolute!important;
+    z-index:1!important;
+    inset:0!important;
+    display:block!important;
+    width:100%!important;
+    max-width:none!important;
+    height:100%!important;
+    margin:0!important;
+    padding:0!important;
+    object-fit:contain!important;
+    object-position:center center!important;
+    pointer-events:none!important;
+  }
+  #loginView.school-login .sl-form{
+    top:45%!important;
+  }
+  body.login-mode > main > #loginView.school-login + section{
+    display:none!important;
+  }
+}
+</style>
+
+<style id="school-login-auth-hidden-guard">
+/* The login shell overrides the utility display rule while visible.
+   Explicitly restore hidden state after successful authentication. */
+#loginView.school-login.hidden,
+#loginView.school-login[hidden]{
+  display:none!important;
+}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 

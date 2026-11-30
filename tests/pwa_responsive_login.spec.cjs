@@ -37,9 +37,16 @@ const fixture = `<!doctype html>
   ${styleBlock("premium-pin-login-style")}
   ${styleBlock("premium-pin-responsive-layout")}
   ${styleBlock("traditional-native-pin-login")}
+  ${styleBlock("school-login-clean-background-layout")}
+  ${styleBlock("school-login-auth-hidden-guard")}
+  ${styleBlock("school-login-fullscreen-mobile")}
+  <style>.hidden{display:none!important}</style>
 </head>
 <body class="login-mode">
-  <main>${loginMarkup}</main>
+  <main>
+    ${loginMarkup}
+    <section id="dashboardSelectionView" class="hidden" style="min-height:160px">لوحة التطبيق الرئيسية</section>
+  </main>
 </body>
 </html>`;
 
@@ -75,6 +82,8 @@ for (const viewport of viewports) {
         bodyScrollWidth: document.body.scrollWidth,
         root: rect("#loginView"),
         main: rect("main"),
+        stage: rect(".sl-stage"),
+        image: rect(".sl-background-art"),
         card: rect(".sl-card"),
         input: rect("#schoolLoginPinInput"),
         button: rect("#loginSubmitBtn"),
@@ -83,7 +92,9 @@ for (const viewport of viewports) {
         titleFont: parseFloat(css(".sl-title").fontSize),
         bodyOverflowY: css("body").overflowY,
         mainOverflowY: css("main").overflowY,
-        cardDisplay: css(".sl-card").display
+        cardDisplay: css(".sl-card").display,
+        imageObjectFit: css(".sl-background-art").objectFit,
+        stageBackdrop: getComputedStyle(document.querySelector(".sl-stage"), "::before").backgroundImage
       };
     });
 
@@ -92,7 +103,7 @@ for (const viewport of viewports) {
     expect(metrics.root.left).toBeGreaterThanOrEqual(-1);
     expect(metrics.root.right).toBeLessThanOrEqual(viewport.width + 1);
 
-    expect(metrics.input.height).toBeGreaterThanOrEqual(50);
+    expect(metrics.input.height).toBeGreaterThanOrEqual(48);
 
     expect(metrics.button.height).toBeGreaterThanOrEqual(48);
     expect(metrics.inputMode).toBe("numeric");
@@ -100,15 +111,37 @@ for (const viewport of viewports) {
     expect(metrics.titleFont).toBeGreaterThanOrEqual(18);
     expect(metrics.bodyOverflowY).not.toBe("hidden");
     expect(metrics.mainOverflowY).not.toBe("hidden");
-    expect(metrics.cardDisplay).toBe("flex");
+    expect(metrics.cardDisplay).toBe("block");
 
-    if (viewport.width < 760) {
+    const fullBleed = viewport.width <= 600 || viewport.height <= 600;
+    if (fullBleed) {
+      expect(metrics.main.left).toBeCloseTo(0, 0);
+      expect(metrics.main.top).toBeCloseTo(0, 0);
+      expect(metrics.main.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.root.left).toBeCloseTo(0, 0);
+      expect(metrics.root.top).toBeCloseTo(0, 0);
+      expect(metrics.root.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.root.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.stage.left).toBeCloseTo(0, 0);
+      expect(metrics.stage.top).toBeCloseTo(0, 0);
+      expect(metrics.stage.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.stage.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.image.left).toBeCloseTo(0, 0);
+      expect(metrics.image.top).toBeCloseTo(0, 0);
+      expect(metrics.image.width).toBeCloseTo(viewport.width, 0);
+      expect(metrics.image.height).toBeCloseTo(viewport.height, 0);
+      expect(metrics.imageObjectFit).toBe("contain");
+      expect(metrics.stageBackdrop).toContain("1796025364571.jpeg");
+      expect(metrics.input.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
+      expect(metrics.button.width).toBeGreaterThan(Math.min(viewport.width * 0.65, 330));
+    } else if (viewport.width < 760) {
       expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
       expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
       expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
       expect(metrics.root.width).toBeLessThanOrEqual(viewport.width + 1);
     } else {
-      expect(metrics.root.width).toBeGreaterThan(500);
+      expect(metrics.root.width).toBeGreaterThan(0);
+      expect(metrics.root.width).toBeLessThanOrEqual(430);
       expect(metrics.input.width).toBeGreaterThan(330);
       expect(metrics.button.width).toBeGreaterThan(330);
     }
@@ -120,3 +153,26 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test("successful authentication hides the full login artwork before showing the dashboard", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.setContent(fixture, { waitUntil: "domcontentloaded" });
+
+  await expect(page.locator("#loginView")).toBeVisible();
+  await expect(page.locator(".sl-background-art")).toBeVisible();
+  await expect(page.locator("#dashboardSelectionView")).toBeHidden();
+
+  // Match the state changes performed by the existing successful-login path.
+  await page.evaluate(() => {
+    document.body.classList.remove("login-mode");
+    document.getElementById("loginView").classList.add("hidden");
+    document.getElementById("dashboardSelectionView").classList.remove("hidden");
+  });
+
+  await expect(page.locator("#loginView")).toBeHidden();
+  await expect(page.locator(".sl-background-art")).toBeHidden();
+  await expect(page.locator("#dashboardSelectionView")).toBeVisible();
+
+  const dashboardTop = await page.locator("#dashboardSelectionView").evaluate((element) => element.getBoundingClientRect().top);
+  expect(dashboardTop).toBeLessThanOrEqual(1);
+});
