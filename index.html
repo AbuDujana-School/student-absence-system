@@ -2838,7 +2838,7 @@ body.login-mode>main{display:flex!important;flex-direction:column;align-items:ce
 </style>
 
 <style id="school-login-image-overlay">
-/* Exact uploaded artwork as the login canvas; live controls remain above it. */
+/* Exact uploaded artwork remains the background. Interactive controls are real DOM elements above it. */
 body.login-mode > main{
   display:grid!important;
   place-items:center!important;
@@ -2866,13 +2866,11 @@ body.login-mode > main{
   position:relative!important;
   display:block!important;
   flex:none!important;
-  width:min(100%,430px,max(250px,calc(50vh - 8px)))!important;
-  width:min(100%,430px,max(250px,calc(50dvh - 8px)))!important;
+  width:min(100%,430px)!important;
   max-width:430px!important;
-  height:max(500px,min(860px,calc(100vh - 16px),calc(200vw - 32px)))!important;
-  height:max(500px,min(860px,calc(100dvh - 16px),calc(200vw - 32px)))!important;
-  aspect-ratio:1 / 2!important;
-  min-height:0!important;
+  height:auto!important;
+  max-height:calc(100dvh - 16px)!important;
+  aspect-ratio:768 / 1365!important;
   margin:0 auto!important;
   padding:0!important;
   overflow:hidden!important;
@@ -2885,6 +2883,7 @@ body.login-mode > main{
 #loginView.school-login .sl-intro{display:none!important}
 #loginView.school-login .sl-card{
   position:absolute!important;
+  z-index:1!important;
   inset:0!important;
   display:block!important;
   width:100%!important;
@@ -2903,6 +2902,7 @@ body.login-mode > main{
 #loginView.school-login .sl-card:before{display:none!important;content:none!important}
 #loginView.school-login .sl-form{
   position:absolute!important;
+  z-index:2!important;
   inset:0!important;
   display:block!important;
   width:100%!important;
@@ -2925,12 +2925,12 @@ body.login-mode > main{
 }
 #loginView.school-login #schoolLoginPinInput{
   position:absolute!important;
-  z-index:3!important;
+  z-index:5!important;
   left:9.1%!important;
-  top:40.5%!important;
+  top:47.4%!important;
   width:81.8%!important;
-  height:10%!important;
-  min-height:0!important;
+  height:8.2%!important;
+  min-height:44px!important;
   margin:0!important;
   padding:0 8px!important;
   border:0!important;
@@ -2964,12 +2964,12 @@ body.login-mode > main{
 }
 #loginView.school-login #loginSubmitBtn{
   position:absolute!important;
-  z-index:3!important;
+  z-index:5!important;
   left:9.1%!important;
-  top:50.5%!important;
+  top:57.8%!important;
   width:81.8%!important;
-  height:10%!important;
-  min-height:0!important;
+  height:8.7%!important;
+  min-height:44px!important;
   margin:0!important;
   padding:0!important;
   border:0!important;
@@ -2985,14 +2985,18 @@ body.login-mode > main{
   -webkit-tap-highlight-color:transparent!important;
   pointer-events:auto!important;
 }
+#loginView.school-login #loginSubmitBtn:focus-visible{
+  outline:3px solid rgba(24,54,83,.55)!important;
+  outline-offset:2px!important;
+}
 #loginView.school-login #loginSubmitBtn:disabled{
   opacity:1!important;
   cursor:wait!important;
 }
 #loginView.school-login #loginError{
   position:absolute!important;
-  z-index:4!important;
-  top:59.0%!important;
+  z-index:6!important;
+  top:67.2%!important;
   left:10%!important;
   width:80%!important;
   margin:0!important;
@@ -3006,7 +3010,8 @@ body.login-mode > main{
   pointer-events:none!important;
 }
 @media(max-height:620px){
-  body.login-mode>main{justify-content:center!important;align-content:center!important}
+  body.login-mode > main{justify-content:start!important;align-content:start!important}
+  #loginView.school-login .sl-stage{margin-top:0!important}
 }
 @media(prefers-reduced-motion:reduce){
   #loginView.school-login .sl-stage{scroll-behavior:auto!important}
