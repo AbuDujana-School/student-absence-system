@@ -15955,41 +15955,6 @@ function timetableDailyNormalizeName(value) {
     .replace(/[ًٌٍَُِّْـ]/g,"").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
 }
 
-async function timetableLoadSubstitutionOptions() {
-  const panel = document.getElementById("timetableSubstitutionPanel");
-  const reserveWorkspaceAllowed=canManageReserveWorkspace(activeUser)||appAuthSession?.principal?.type==="custom"||(appAuthSession?.principal?.type==="teacher"&&appAuthSession?.principal?.permissions?.reserve===true);
-  if (!panel || (!reserveWorkspaceAllowed && !timetableCanAccess)) return;
-  panel.classList.remove("hidden");
-  try {
-    const dateInput = document.getElementById("timetableSubstitutionDate");
-    if (dateInput && !dateInput.value) dateInput.value = typeof getOmanLocalDate === "function" ? getOmanLocalDate() : new Date().toISOString().slice(0,10);
-    const {date,weekday} = timetableSubstitutionGetDate();
-    const token = appAuthSession?.token || readAppAuthToken();
-    if (!token) throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
-    const response = await appAuthRequest({action:"timetable_substitution_preview",weekday,assignmentDate:date},token);
-    const select = document.getElementById("timetableSubstitutionAbsentTeacher");
-    if (!response.active) {
-      timetableDailyAbsentOptions = [];
-      timetableDailyAbsentTeachers = [];
-      timetableDailyPreviewByAbsent.clear();
-      if (select) select.innerHTML = '<option value="">لا يوجد جدول أسبوعي معتمد</option>';
-      timetableDailyRenderTags();
-      timetableDailyRenderLessons();
-      timetableSubstitutionSetStatus("لا يوجد جدول أسبوعي نشط. يجب اعتماد جدول الأيام الخمسة أولاً.","info");
-      return;
-    }
-    timetableDailyAbsentOptions = response.absentTeachers || [];
-    if (select) select.innerHTML = '<option value="">اختر المعلم الغائب</option>' + timetableDailyAbsentOptions.map(name => '<option value="'+timetableEsc(name)+'">'+timetableEsc(name)+'</option>').join("");
-    timetableSubstitutionContext = {date,weekday,version:response.version};
-    timetableDailyAbsentTeachers = timetableDailyAbsentTeachers.filter(name => timetableDailyAbsentOptions.includes(name));
-    timetableDailyRenderTags();
-    await timetableDailyRefreshAll();
-    timetableSubstitutionSetStatus("الجدول النشط رقم "+response.version.version+" — اختر معلماً أو أكثر لعرض حصصهم.","success");
-  } catch (error) {
-    timetableSubstitutionSetStatus(error?.message || "تعذر تحميل قائمة المعلمين.","error");
-  }
-}
-
 function timetableDailyFilterAbsentTeachers(query) {
   const host = document.getElementById("timetableDailySuggestions");
   if (!host) return;
