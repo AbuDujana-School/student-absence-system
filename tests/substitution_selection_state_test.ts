@@ -23,7 +23,7 @@ Deno.test("supporting-department refresh preserves valid selections across all s
 });
 
 Deno.test("distribution reads canonical selected-teacher state scoped to all selected departments", () => {
-  const getter = section("function getSubstitutionSelectedOtherTeacherNames()", "async function timetableToggleOtherDepartments(");
+  const getter = section("function getSubstitutionSelectedOtherTeacherNames()", "async function timetablePreviewSubstitutions(");
   assert(getter.includes("window.substitutionSelectedOtherTeacherNames"), "The selected teacher Set must remain the source of truth");
   assert(getter.includes("substitutionOtherDepartmentIds()"), "The getter must resolve all selected departments");
   assert(getter.includes("ids.has(String(d.id))"), "The allowed teacher set must include only selected departments");
@@ -43,7 +43,7 @@ Deno.test("changing selected supporting departments rerenders teachers and remov
 });
 
 Deno.test("stale checkbox DOM cannot override selections for a different department set", () => {
-  const getter = section("function getSubstitutionSelectedOtherTeacherNames()", "async function timetableToggleOtherDepartments(");
+  const getter = section("function getSubstitutionSelectedOtherTeacherNames()", "async function timetablePreviewSubstitutions(");
   assert(getter.includes("host.dataset.departmentIds===Array.from(ids).join(\",\")"), "Checkboxes may be read only when rendered for the current selected department set");
   assert(getter.includes("window.substitutionSelectedOtherTeacherNames=selected"), "The reconciled selection must be written back to canonical state");
   assert(getter.includes("return [...selected]"), "The getter must return the reconciled canonical selection");
