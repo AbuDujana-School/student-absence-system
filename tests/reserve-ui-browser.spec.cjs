@@ -423,6 +423,42 @@ test("official reserve print root stays visible despite section-specific print h
   await expect(page.locator("#ttReservePrintRoot .tt-official-page")).toContainText("سجل محفوظ");
 });
 
+test("official reserve PDF shows only the custom text for an absence reason marked as other", async ({ page }) => {
+  const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
+  const reasonStart = source.indexOf("function formatReserveAbsenceReasonForPrint(value){");
+  const markupStart = source.indexOf("function reserveOfficialPrintMarkup(groups,date,weekday,subject,options={}){");
+  const markupEnd = source.indexOf("function reservePrintDocumentTitle(", markupStart);
+  if (reasonStart < 0 || markupStart < 0 || markupEnd < 0) throw new Error("Missing official PDF reason formatter");
+  const reasonEnd = source.indexOf("\n  function reserveOfficialPrintMarkup", reasonStart);
+  const reasonFunction = source.slice(reasonStart, reasonEnd).trim();
+  const markupFunction = source.slice(markupStart, markupEnd).trim();
+  const periodFunction = extractFunction(source, "function formatReservePrintPeriod(");
+  const fullDateFunction = extractFunction(source, "function formatReservePrintFullDate(");
+  const buildMarkup = new Function(
+    "esc", "formatReservePrintPeriod", "formatReservePrintFullDate",
+    "formatReserveAbsenceReasonForPrint", "RESERVE_OFFICIAL_ROWS_PER_PAGE",
+    markupFunction + "; return reserveOfficialPrintMarkup;"
+  )(
+    value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"),
+    new Function(periodFunction + "; return formatReservePrintPeriod;")(),
+    new Function("formatReserveDateArabic", fullDateFunction + "; return formatReservePrintFullDate;")(() => "التاريخ"),
+    new Function(reasonFunction + "; return formatReserveAbsenceReasonForPrint;")(),
+    22
+  );
+  const html = buildMarkup([
+    { absentName: "معلم أول", absenceReason: "أخرى: حفل تخرج", rows: [{ period: 1, className: "12/1", substitute: "معلم بديل" }] },
+    { absentName: "معلم ثان", absenceReason: "مرضية", rows: [{ period: 2, className: "11/2", substitute: "معلم آخر" }] },
+    { absentName: "معلم ثالث", absenceReason: "أخرى", rows: [{ period: 3, className: "10/1", substitute: "معلم ثالث" }] }
+  ], "2026-11-30", "الإثنين", "", {});
+  await page.setContent(html);
+  const reasons = page.locator(".tt-official-reason");
+  await expect(reasons).toHaveCount(3);
+  await expect(reasons.nth(0)).toHaveText("حفل تخرج");
+  await expect(reasons.nth(0)).not.toContainText("أخرى");
+  await expect(reasons.nth(1)).toHaveText("مرضية");
+  await expect(reasons.nth(2)).toHaveText("أخرى");
+});
+
 test("official reserve archive printing orders days newest first and creates one A4 sheet per day", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const printRange = extractFunction(source, "window.timetableDailyPrintArchiveRange = function (sourceRecords) {");
