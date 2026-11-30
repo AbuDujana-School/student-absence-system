@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const reserveWorkflow = fs.readFileSync(new URL("../reserve-workflow.js", import.meta.url), "utf8");
 
 test("timetable dashboard exposes only general timetable settings and class schedules", () => {
   const navStart = html.indexOf('<nav class="tt-tabs tt-no-print"');
@@ -16,6 +17,10 @@ test("timetable dashboard exposes only general timetable settings and class sche
   assert.doesNotMatch(nav, /daily|الاحتياط اليومي|توزيع الاحتياط/i);
   assert.doesNotMatch(html, /id="timetableDailyTabButton"/);
   assert.doesNotMatch(html, /id="timetableSubstitutionPanel"/);
+  assert.doesNotMatch(html, /timetableLoadSubstitutionOptions/);
+  assert.doesNotMatch(reserveWorkflow, /timetableLoadSubstitutionOptions/);
+  assert.match(html, /async function timetableDailyAutoAssign/);
+  assert.match(reserveWorkflow, /window\.timetableDailyAutoAssign\s*=/);
   assert.doesNotMatch(html, /timetableSwitchDashboardTab\('daily'\)/);
   assert.match(html, /if \(tab === 'timetable'\) \{ timetableSwitchDashboardTab\('settings'\);/);
 });
