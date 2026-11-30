@@ -27,8 +27,6 @@ function divElementById(id) {
   throw new Error(`Unclosed element: ${id}`);
 }
 
-// Use the real login markup and its real CSS, without executing the school app's
-// authentication, Supabase, service-worker, or data-management scripts.
 const loginMarkup = divElementById("loginView");
 const fixture = `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -38,11 +36,13 @@ const fixture = `<!doctype html>
   ${styleBlock("login-first-paint")}
   ${styleBlock("premium-pin-login-style")}
   ${styleBlock("premium-pin-responsive-layout")}
+  ${styleBlock("traditional-native-pin-login")}
 </head>
 <body class="login-mode">
   <main>${loginMarkup}</main>
 </body>
 </html>`;
+
 
 const viewports = [
   { label: "compact phone 320x568", width: 320, height: 568 },
@@ -54,6 +54,66 @@ const viewports = [
   { label: "tablet portrait 800x1280", width: 800, height: 1280 },
   { label: "desktop 1366x768", width: 1366, height: 768 }
 ];
+
+mkdirSync(path.join(__dirname, "..", "test-results"), { recursive: true });
+
+for (const viewport of viewports) {
+  test(`Traditional PIN login layout — ${viewport.label}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.setContent(fixture, { waitUntil: "domcontentloaded" });
+
+    const metrics = await page.evaluate(() => {
+      const rect = (selector) => {
+        const element = document.querySelector(selector);
+        const box = element.getBoundingClientRect();
+        return { width: box.width, height: box.height, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      };
+      const css = (selector) => getComputedStyle(document.querySelector(selector));
+      return {
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        bodyScrollWidth: document.body.scrollWidth,
+        root: rect("#loginView"),
+        main: rect("main"),
+        card: rect(".sl-card"),
+        input: rect("#schoolLoginPinInput"),
+        button: rect("#loginSubmitBtn"),
+        inputMode: document.querySelector("#schoolLoginPinInput").getAttribute("inputmode"),
+        inputType: document.querySelector("#schoolLoginPinInput").type,
+        titleFont: parseFloat(css(".sl-title").fontSize),
+        bodyOverflowY: css("body").overflowY,
+        mainOverflowY: css("main").overflowY,
+        cardDisplay: css(".sl-card").display
+      };
+    });
+
+    expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(viewport.width + 1);
+    expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
+    expect(metrics.root.left).toBeGreaterThanOrEqual(-1);
+    expect(metrics.root.right).toBeLessThanOrEqual(viewport.width + 1);
+    expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
+    expect(metrics.input.height).toBeGreaterThanOrEqual(50);
+    expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
+    expect(metrics.button.height).toBeGreaterThanOrEqual(48);
+    expect(metrics.inputMode).toBe("numeric");
+    expect(metrics.inputType).toBe("password");
+    expect(metrics.titleFont).toBeGreaterThanOrEqual(18);
+    expect(metrics.bodyOverflowY).not.toBe("hidden");
+    expect(metrics.mainOverflowY).not.toBe("hidden");
+    expect(metrics.cardDisplay).toBe("flex");
+
+    if (viewport.width < 760) {
+      expect(metrics.root.width).toBeLessThanOrEqual(viewport.width + 1);
+    }
+    await page.locator("#schoolLoginPinInput").focus();
+    expect(await page.locator("#schoolLoginPinInput").evaluate((el) => document.activeElement === el)).toBe(true);
+    await page.screenshot({
+      path: path.join(__dirname, "..", "test-results", `traditional-login-${viewport.width}x${viewport.height}.png`),
+      fullPage: true
+    });
+  });
+}
+
 
 mkdirSync(path.join(__dirname, "..", "test-results"), { recursive: true });
 
