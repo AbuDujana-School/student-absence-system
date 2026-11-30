@@ -2930,7 +2930,6 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
     if (!button || button.disabled) return;
     // Entering or correcting a digit is a new intentional attempt, not the
     // synthetic click paired with the previous pointerup.
-    if (button.dataset.digit || button.dataset.pinAction) lastSubmitActivationAt = 0;
     var api = window.__schoolLoginPinApi;
     if (api) {
       if (button.dataset.pinAction === "delete") api.remove();
@@ -2957,21 +2956,16 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
   });
 
   // iOS Safari can occasionally miss the native submit-button activation on
-  // touch. Own the button click and explicitly submit the existing form so the
-  // same canonical login handler runs on every device.
+  // touch. Own pointerup and click so the canonical form can be submitted even
+  // when Safari drops its synthesized click after a PWA controller takeover.
   var submitButton = document.getElementById("loginSubmitBtn");
   if (submitButton && !submitButton.dataset.earlySubmitBound) {
     submitButton.dataset.earlySubmitBound = "1";
-    var lastSubmitActivationAt = 0;
+    var suppressNextSubmitClick = false;
+    var clearSuppressedSubmitClickTimer = 0;
     var submitExistingLoginForm = function (event) {
       event.preventDefault();
       if (submitButton.disabled) return;
-      // iOS may dispatch pointerup reliably while a synthesized click can be
-      // dropped after a PWA controller takeover. Coalesce pointerup + click so
-      // one physical tap can submit the canonical form only once.
-      var now = Date.now();
-      if (now - lastSubmitActivationAt < 650) return;
-      lastSubmitActivationAt = now;
       if (typeof form.requestSubmit === "function") {
         try { form.requestSubmit(submitButton); return; } catch (error) {}
         try { form.requestSubmit(); return; } catch (error) {}
@@ -2981,11 +2975,25 @@ body:not(.login-mode)>main{height:auto!important;min-height:100dvh!important;max
       form.dispatchEvent(submitEvent);
     };
     submitButton.addEventListener("pointerup", function (event) {
-      if (event.pointerType === "touch" || event.pointerType === "pen") {
-        submitExistingLoginForm(event);
-      }
+      if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+      suppressNextSubmitClick = true;
+      if (clearSuppressedSubmitClickTimer) window.clearTimeout(clearSuppressedSubmitClickTimer);
+      clearSuppressedSubmitClickTimer = window.setTimeout(function () {
+        suppressNextSubmitClick = false;
+        clearSuppressedSubmitClickTimer = 0;
+      }, 400);
+      submitExistingLoginForm(event);
     }, true);
-    submitButton.addEventListener("click", submitExistingLoginForm, true);
+    submitButton.addEventListener("click", function (event) {
+      if (suppressNextSubmitClick) {
+        event.preventDefault();
+        suppressNextSubmitClick = false;
+        if (clearSuppressedSubmitClickTimer) window.clearTimeout(clearSuppressedSubmitClickTimer);
+        clearSuppressedSubmitClickTimer = 0;
+        return;
+      }
+      submitExistingLoginForm(event);
+    }, true);
   }
   document.addEventListener("keydown", function (event) {
     if (window.__schoolLoginPinApi || view.classList.contains("hidden")) return;
