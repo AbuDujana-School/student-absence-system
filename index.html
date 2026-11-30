@@ -12531,74 +12531,6 @@ async function showTeacherPin(idx) {
     showToast(e?.message || 'فشل حفظ رمز الدخول الجديد؛ لم يتم اعتماد الرمز.', 'error');
   }
 }
-async function editTeacherName(idx) {
-  const t = db.teachers[idx]; if (!t) return;
-  const oldName = t.name;
-  const nn = await showPrompt(`الاسم الجديد لـ (${oldName}):`, { title: 'تعديل الاسم', defaultValue: oldName });
-  if (!nn || !nn.trim()) return;
-  const trimmed = nn.trim();
-  if (trimmed === oldName) return;
-  if (db.teachers.some((x, i) => i !== idx && x.name === trimmed) || (db.customUsers || []).some(u => u.name === trimmed)) {
-    showToast('الاسم مستخدم.', 'error'); return;
-  }
-  Object.entries(db.attendance).forEach(([k, s]) => { if (s.teacher === oldName) { s.teacher = trimmed; dirtySets.attendance.add(k); } });
-  Object.entries(db.behaviors).forEach(([k, s]) => { if (s.teacher === oldName) { s.teacher = trimmed; dirtySets.behaviors.add(k); } });
-  db.dutyModule.records.forEach(r => { let changed = false; if (r.reportedBy === oldName) { r.reportedBy = trimmed; changed = true; } if (r.reviewedBy === oldName) { r.reviewedBy = trimmed; changed = true; } if (changed) dirtySets.duty_reports.add(String(r.id)); });
-  t.name = trimmed;
-  dirtySets.teachers.add(trimmed);
-  const success = await saveSystemDataToCloud();
-  if (!success) {
-    await queueCloudDelete('teachers', { name: trimmed, role: 'teacher' });
-    t.name = oldName; dirtySets.teachers.delete(trimmed); dirtySets.teachers.add(oldName);
-    Object.entries(db.attendance).forEach(([k, s]) => { if (s.teacher === trimmed) { s.teacher = oldName; dirtySets.attendance.delete(k); } });
-    Object.entries(db.behaviors).forEach(([k, s]) => { if (s.teacher === trimmed) { s.teacher = oldName; dirtySets.behaviors.delete(k); } });
-    renderTeachersList(); showToast('فشل التحديث. لم يتم تغيير الاسم.', 'error'); return;
-  }
-  await queueCloudDelete('teachers', { name: oldName, role: 'teacher' });
-  renderTeachersList(); showToast('تم تحديث الاسم؛ إزالة السجل القديم من الخادم بانتظار المراجعة.', 'info');
-  if (activeUser?.name === oldName) {
-    activeUser.name = trimmed;
-    document.getElementById('activeUserName').textContent = trimmed;
-    const cp = await showPrompt('أدخل رمزك الحالي لتجديد الجلسة (تغيير الاسم يتطلب ذلك):', { title: 'تجديد الجلسة', inputMode: 'numeric' });
-    if (cp && await verifyPinAgainstRecord(cp, { hash: t.pin_hash, salt: t.pin_salt })) {
-      const ss = await deriveSessionSecret(cp, t.pin_salt);
-      await createSignedSession(trimmed, activeUser.type, ss);
-      showToast('تم تجديد الجلسة.', 'success');
-    } else { showToast('لم تُجدَّد الجلسة. سيُطلب منك الدخول مجدداً.', 'info'); }
-  }
-}
-async function editTeacherPin(idx) {
-  const t = db.teachers[idx]; if (!t) return;
-  const np = await showPrompt(`الرمز الجديد لـ (${t.name}):`, { title: 'تعديل يدوي', inputMode: 'numeric' });
-  if (!np || !np.trim()) return;
-  const tr = np.trim();
-  if (tr.length < 4 || tr.length > 10 || !/^\\d+$/.test(tr)) { showToast('أدخل رمزاً من 4 إلى 10 أرقام.', 'error'); return; }
-  if (await isPinTaken(tr, t.name)) { showToast('مستخدم.', 'error'); return; }
-  try {
-    const rec = await createPinRecord(tr);
-    const nextPermissions = { ...(t.permissions || {}), mustChangePin: false };
-    const token = appAuthSession?.token || readAppAuthToken();
-    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تعديل رمز الدخول.');
-    await appAuthRequest({
-      action: 'admin_update_beneficiary',
-      principal_name: t.name,
-      principal_role: 'teacher',
-      permissions: nextPermissions,
-      pin_hash: rec.hash,
-      pin_salt: rec.salt
-    }, token);
-    t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = false;
-    t.permissions = nextPermissions;
-    dirtySets.teachers.delete(t.name);
-    saveToLocalStorageSafe();
-    await persistOfflineState();
-    renderTeachersList();
-    showToast('تم حفظ رمز الدخول الجديد على الخادم وإلغاء الجلسات السابقة.', 'success');
-  } catch(e) {
-    console.error('Manual teacher PIN update failed:', e);
-    showToast(e?.message || 'فشل حفظ رمز الدخول؛ لم يتم اعتماد التغيير.', 'error');
-  }
-}
 async function deleteTeacher(idx) {
   const t = db.teachers[idx]; if (!t) return;
   const ok = await showConfirm(`حذف حساب (${t.name}) نهائياً؟ ستُحذف بيانات الدخول والجلسات الخاصة بهذا الحساب فقط، ولن تُحذف سجلات الغياب أو السلوك أو المناوبة أو السجلات التاريخية.`, { danger: true });
@@ -14777,24 +14709,6 @@ function timetableNormalizeNameKey(value) {
   return String(value || "").normalize("NFKC").replace(/[\u064b-\u065f\u0670\u0640]/g,"")
     .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").trim();
 }
-function timetableValidateWeeklyTeacherSets(days) {
-  const weekdays=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"];
-  if (!Array.isArray(days) || days.length !== 5) throw new Error("استيراد الأسبوع الكامل يتطلب الأيام الخمسة.");
-  const ordered=[...days].sort((a,b)=>weekdays.indexOf(a.weekday)-weekdays.indexOf(b.weekday));
-  if (ordered.some((day,index)=>day.weekday!==weekdays[index])) throw new Error("يجب أن تتضمن النسخة الأيام الدراسية الخمسة دون تكرار.");
-  const reference=ordered[0], referenceTeachers=reference.teachers||[];
-  if (!referenceTeachers.length || referenceTeachers.length>500) throw new Error("عدد المعلمين في الملف غير صالح.");
-  const periodCount=referenceTeachers[0]?.cells?.length;
-  if (![7,8].includes(periodCount)) throw new Error("يجب أن يحتوي جدول كل معلم على 7 أو 8 حصص.");
-  const names=referenceTeachers.map(teacher=>timetableNormalizeNameKey(teacher.matchStatus==="matched"&&teacher.matchedTeacherName?teacher.matchedTeacherName:teacher.sourceName)).sort();
-  if(names.some(name=>!name)||new Set(names).size!==names.length) throw new Error("توجد أسماء معلمين فارغة أو مكررة بعد المطابقة في يوم "+reference.weekday+".");
-  for(const day of ordered){
-    const teachers=day.teachers||[];
-    const dayNames=teachers.map(teacher=>timetableNormalizeNameKey(teacher.matchStatus==="matched"&&teacher.matchedTeacherName?teacher.matchedTeacherName:teacher.sourceName)).sort();
-    if(dayNames.length!==names.length||dayNames.some((name,index)=>name!==names[index])) throw new Error("قائمة المعلمين في يوم "+day.weekday+" لا تطابق قائمة يوم "+reference.weekday+".");
-    for(const teacher of teachers) if(!Array.isArray(teacher.cells)||teacher.cells.length!==periodCount) throw new Error("عدد حصص المعلم "+teacher.sourceName+" لا يطابق عدد الحصص في النسخة.");
-  }
-}
 function timetablePreflightTextWorker(sourceText) {
   return new Promise((resolve,reject) => {
     if(typeof Worker==="undefined") { resolve({issues:[],issueCount:0,lineCount:String(sourceText).split(/\\r?\n/).length,worker:false}); return; }
@@ -15263,11 +15177,6 @@ function timetableGetOtherDepartmentTeacherNames(){
   const department=departments.find(item=>String(item.id)===departmentId);
   return Array.from(new Set((department?.teachers||[]).map(teacher=>String(teacher.name||"").trim()).filter(Boolean)));
 }
-function timetableSubstitutionOtherDepartmentChanged(){
-  timetableDailyPreviewByAbsent.clear();
-  if(timetableDailyAbsentTeachers.length)void timetableDailyRefreshAll();
-  else void timetablePreviewSubstitutions();
-}
 window.timetableSubstitutionOtherDepartmentsData=Array.isArray(window.timetableSubstitutionOtherDepartmentsData)?window.timetableSubstitutionOtherDepartmentsData:[];
 window.substitutionOtherDepartmentsData=window.substitutionOtherDepartmentsData||[];
 window.substitutionSelectedOtherTeacherNames=window.substitutionSelectedOtherTeacherNames instanceof Set?window.substitutionSelectedOtherTeacherNames:new Set();
@@ -15289,19 +15198,6 @@ function getSubstitutionSelectedOtherTeacherNames(){
  const allowed=new Set(window.substitutionOtherDepartmentsData.filter(d=>ids.has(String(d.id))).flatMap(d=>(d.teachers||[]).map(t=>String(t.name||"").trim()).filter(Boolean)));
  const selected=new Set([...(window.substitutionSelectedOtherTeacherNames||[])].filter(n=>allowed.has(n)));
  if(host&&host.dataset.departmentIds===Array.from(ids).join(","))host.querySelectorAll('[data-other-department-teacher]').forEach(box=>{const n=String(box.getAttribute('data-other-department-teacher')||"");if(box.checked)selected.add(n);else selected.delete(n);});window.substitutionSelectedOtherTeacherNames=selected;return [...selected];
-}
-async function timetableToggleOtherDepartments(checkboxId,selectId) {
-  try {
-    const departments=await timetableLoadOtherDepartmentOptions(checkboxId,selectId);
-    if(checkboxId==="timetableSubstitutionOtherDepartments") {
-      timetableDailyPreviewByAbsent.clear();
-      if(timetableDailyAbsentTeachers.length)await timetableDailyRefreshAll();
-      else await timetablePreviewSubstitutions();
-    }
-  } catch(error) {
-    timetableSubstitutionSetStatus(error?.message||"تعذر تحميل أقسام المدرسة.","error");
-    if(checkboxId==="substitutionOtherDepartments")setStatus(error?.message||"تعذر تحميل أقسام المدرسة.",true);
-  }
 }
 async function timetablePreviewSubstitutions() {
   const host=document.getElementById("timetableSubstitutionResults");
