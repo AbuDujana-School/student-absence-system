@@ -149,3 +149,250 @@ Deno.test("manual candidate changes re-run the batch planner and preserve manual
   const select=reserveWorkflow.slice(selectStart,selectEnd);
   assert(select.includes("window.timetableDailyRefreshAll()"),"A manual choice must refresh the remaining virtual allocations");
 });
+
+Deno.test("polished support-department styles remain the final source for shared CSS declarations", () => {
+  function cssForStyle(id: string, variable: string): string {
+    const idAt = reserveWorkflow.indexOf(id);
+    const assignmentAt = reserveWorkflow.indexOf(variable + ".textContent=", idAt);
+    const appendAt = reserveWorkflow.indexOf("document.head.appendChild(" + variable + ")", assignmentAt);
+    assert.ok(idAt >= 0 && assignmentAt >= 0 && appendAt > assignmentAt, "Missing dynamic style injector: " + id);
+    const assignment = reserveWorkflow.slice(assignmentAt, appendAt);
+    if (assignment.includes(".join(")) {
+      const arrayStart = assignment.indexOf("[") + 1;
+      const arrayEnd = assignment.lastIndexOf("].join");
+      assert.ok(arrayStart > 0 && arrayEnd >= arrayStart, "Malformed CSS array: " + id);
+      return [...assignment.slice(arrayStart, arrayEnd).matchAll(/"(?:\\.|[^"\\])*"/g)]
+        .map((match) => JSON.parse(match[0]) as string)
+        .join("\n");
+    }
+    const literal = assignment.match(/=\s*("(?:\\.|[^"\\])*")/s)?.[1];
+    assert.ok(literal, "Missing CSS text literal: " + id);
+    return JSON.parse(literal) as string;
+  }
+  function hasExactDeclaration(css: string, selector: string, property: string, value: string): boolean {
+    let from = 0;
+    while (true) {
+      const start = css.indexOf(selector + "{", from);
+      if (start < 0) return false;
+      const bodyStart = start + selector.length + 1;
+      const end = css.indexOf("}", bodyStart);
+      if (end < 0) return false;
+      for (const declaration of css.slice(bodyStart, end).split(";")) {
+        const colon = declaration.indexOf(":");
+        if (colon < 0) continue;
+        const name = declaration.slice(0, colon).trim().toLowerCase();
+        const currentValue = declaration.slice(colon + 1).trim().replace(/\s+/g, " ");
+        if (name === property && currentValue === value) return true;
+      }
+      from = end + 1;
+    }
+  }
+  const baseCss = cssForStyle("subxReserveDepartmentChoiceStyles", "style");
+  const polishedCss = cssForStyle("subxReservePolishedChoiceStyles", "polish");
+  const baseAppend = reserveWorkflow.indexOf("document.head.appendChild(style)", reserveWorkflow.indexOf("subxReserveDepartmentChoiceStyles"));
+  const polishedInsert = reserveWorkflow.indexOf('polish.id = "subxReservePolishedChoiceStyles"');
+  assert.ok(baseAppend >= 0 && polishedInsert > baseAppend, "The polished CSS must be installed after its base styles");
+  const repeatedDeclarations: Array<[string, string, string]> = [
+  [
+    "#subxScreen_smart .subx-department-choice-grid",
+    "display",
+    "grid"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-grid",
+    "grid-template-columns",
+    "repeat(2,minmax(0,1fr))"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "position",
+    "relative"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "display",
+    "grid"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "align-items",
+    "center"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "width",
+    "100%"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "min-width",
+    "0"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "text-align",
+    "right"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "content",
+    "'✓'"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "position",
+    "absolute"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "width",
+    "25px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "height",
+    "25px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "display",
+    "grid"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "place-items",
+    "center"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "border-radius",
+    "50%"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "color",
+    "#fff"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card.is-active:after",
+    "font-weight",
+    "1000"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card[hidden]",
+    "display",
+    "none!important"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-icon",
+    "display",
+    "grid"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-icon",
+    "place-items",
+    "center"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card .tt-reserve-choice-copy",
+    "display",
+    "grid"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card .tt-reserve-choice-copy",
+    "min-width",
+    "0"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-kicker",
+    "font-size",
+    "10px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-kicker",
+    "font-weight",
+    "900"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card strong",
+    "font-size",
+    "15px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card strong",
+    "line-height",
+    "1.5"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card strong",
+    "font-weight",
+    "1000"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card strong",
+    "overflow-wrap",
+    "anywhere"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card .tt-reserve-choice-copy small:last-child",
+    "font-size",
+    "11px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "grid-column",
+    "1/-1"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "display",
+    "flex"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "justify-content",
+    "center"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "align-items",
+    "center"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "gap",
+    "8px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "min-height",
+    "38px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "border-radius",
+    "13px"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-action",
+    "font-weight",
+    "900"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-grid",
+    "grid-template-columns",
+    "1fr"
+  ],
+  [
+    "#subxScreen_smart .subx-department-choice-card",
+    "padding",
+    "14px"
+  ]
+];
+  for (const [selector, property, value] of repeatedDeclarations) {
+    assert.equal(hasExactDeclaration(baseCss, selector, property, value), false,
+      "The base injector must not repeat a declaration owned by the polished layer: " + selector + " / " + property);
+    assert.equal(hasExactDeclaration(polishedCss, selector, property, value), true,
+      "The polished layer must preserve the effective declaration: " + selector + " / " + property);
+  }
+});
