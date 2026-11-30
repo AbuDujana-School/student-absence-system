@@ -42,7 +42,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /attendanceReady/);
   assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
-  assert.match(source, /behavior\.set\(className\+'\\|'\\+behaviorPeriod\\+'\\|'/);
+  assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+type"));
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
