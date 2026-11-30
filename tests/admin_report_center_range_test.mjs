@@ -521,3 +521,29 @@ test("teacher compliance report injects three visible quick-range buttons in the
   assert.ok(complianceModule.slice(loadStart, loadEnd).includes("installComplianceQuickRangeControls()"), "quick choices must be visible before the initial report fetch");
   assert.ok(source.includes("tac-quick-range-btn.is-active"));
 });
+
+
+test("shared reserve and matrix print CSS rules are not duplicated within their active stylesheets", () => {
+  const styles = [];
+  let cursor = 0;
+  while (true) {
+    const opening = html.indexOf("<style", cursor);
+    if (opening < 0) break;
+    const contentStart = html.indexOf(">", opening) + 1;
+    const closing = html.indexOf("</style>", contentStart);
+    if (contentStart <= 0 || closing < 0) break;
+    styles.push(html.slice(contentStart, closing));
+    cursor = closing + 8;
+  }
+  const substitutions = styles.find(style => style.includes(".dark #substitutionView .subx-rules-grid p") && style.includes("subxShimmer"));
+  const matrix = styles.find(style => style.includes(".matrix-table thead") && style.includes(".matrix-day-line"));
+  assert.ok(substitutions, "reserve stylesheet must remain present");
+  assert.ok(matrix, "matrix print stylesheet must remain present");
+  const count = (source, rule) => source.split(rule).length - 1;
+  assert.equal(count(substitutions, ".dark #substitutionView .subx-rules-grid p{color:#cbd5e1}"), 1);
+  assert.equal(count(substitutions, "#substitutionView .subx-rules-grid{grid-template-columns:repeat(2,minmax(0,1fr))}"), 2,
+    "the 900px and 640px responsive rules must both remain");
+  assert.equal(count(matrix, ".matrix-table thead{display:table-header-group!important}"), 1);
+  assert.equal(count(matrix, ".matrix-table tr{break-inside:avoid!important;page-break-inside:avoid!important}"), 1);
+  assert.equal(count(matrix, ".class-sheet,.matrix-table{break-inside:auto!important;page-break-inside:auto!important}"), 1);
+});
