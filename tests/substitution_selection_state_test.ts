@@ -155,18 +155,18 @@ Deno.test("polished support-department styles remain the final source for shared
     const idAt = reserveWorkflow.indexOf(id);
     const assignmentAt = reserveWorkflow.indexOf(variable + ".textContent=", idAt);
     const appendAt = reserveWorkflow.indexOf("document.head.appendChild(" + variable + ")", assignmentAt);
-    assert.ok(idAt >= 0 && assignmentAt >= 0 && appendAt > assignmentAt, "Missing dynamic style injector: " + id);
+    assert(idAt >= 0 && assignmentAt >= 0 && appendAt > assignmentAt, "Missing dynamic style injector: " + id);
     const assignment = reserveWorkflow.slice(assignmentAt, appendAt);
     if (assignment.includes(".join(")) {
       const arrayStart = assignment.indexOf("[") + 1;
       const arrayEnd = assignment.lastIndexOf("].join");
-      assert.ok(arrayStart > 0 && arrayEnd >= arrayStart, "Malformed CSS array: " + id);
+      assert(arrayStart > 0 && arrayEnd >= arrayStart, "Malformed CSS array: " + id);
       return [...assignment.slice(arrayStart, arrayEnd).matchAll(/"(?:\\.|[^"\\])*"/g)]
         .map((match) => JSON.parse(match[0]) as string)
         .join("\n");
     }
     const literal = assignment.match(/=\s*("(?:\\.|[^"\\])*")/s)?.[1];
-    assert.ok(literal, "Missing CSS text literal: " + id);
+    if (!literal) throw new Error("Missing CSS text literal: " + id);
     return JSON.parse(literal) as string;
   }
   function hasExactDeclaration(css: string, selector: string, property: string, value: string): boolean {
@@ -191,7 +191,7 @@ Deno.test("polished support-department styles remain the final source for shared
   const polishedCss = cssForStyle("subxReservePolishedChoiceStyles", "polish");
   const baseAppend = reserveWorkflow.indexOf("document.head.appendChild(style)", reserveWorkflow.indexOf("subxReserveDepartmentChoiceStyles"));
   const polishedInsert = reserveWorkflow.indexOf('polish.id = "subxReservePolishedChoiceStyles"');
-  assert.ok(baseAppend >= 0 && polishedInsert > baseAppend, "The polished CSS must be installed after its base styles");
+  assert(baseAppend >= 0 && polishedInsert > baseAppend, "The polished CSS must be installed after its base styles");
   const prefix = "#subxScreen_smart ";
   const card = prefix + ".subx-department-choice-card";
   const repeatedDeclarations: Array<[string, string, string]> = [
@@ -236,9 +236,9 @@ Deno.test("polished support-department styles remain the final source for shared
     [card, "padding", "14px"]
   ];
   for (const [selector, property, value] of repeatedDeclarations) {
-    assert.equal(hasExactDeclaration(baseCss, selector, property, value), false,
+    assert(!hasExactDeclaration(baseCss, selector, property, value),
       "The base injector must not repeat a declaration owned by the polished layer: " + selector + " / " + property);
-    assert.equal(hasExactDeclaration(polishedCss, selector, property, value), true,
+    assert(hasExactDeclaration(polishedCss, selector, property, value),
       "The polished layer must preserve the effective declaration: " + selector + " / " + property);
   }
 });
