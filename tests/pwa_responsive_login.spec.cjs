@@ -94,7 +94,8 @@ for (const viewport of viewports) {
         mainOverflowY: css("main").overflowY,
         cardDisplay: css(".sl-card").display,
         imageObjectFit: css(".sl-background-art").objectFit,
-        stageBackdrop: getComputedStyle(document.querySelector(".sl-stage"), "::before").backgroundImage
+        stageBackdrop: getComputedStyle(document.querySelector(".sl-stage"), "::before").backgroundImage,
+        stageBackdropContent: getComputedStyle(document.querySelector(".sl-stage"), "::before").content
       };
     });
 
