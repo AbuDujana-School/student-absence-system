@@ -1860,7 +1860,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 
 <style id="sa-notice-a4-exact-layout">
 /* A4 preview at printable dimensions: 210mm paper minus 5mm margins per side. */
-#saNoticePrintRoot{overflow-x:auto!important}
+
 #saNoticePrintRoot .sa-notice-page{
   box-sizing:border-box!important;
   width:200mm!important;min-width:200mm!important;
@@ -1877,7 +1877,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 }
 @media print{
   @page{size:A4 portrait;margin:5mm}
-  #saNoticePrintRoot{width:100%!important;overflow:visible!important}
+  
   #saNoticePrintRoot .sa-notice-page{
     width:100%!important;min-width:0!important;
     height:287mm!important;min-height:287mm!important;max-height:287mm!important;
@@ -1887,9 +1887,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
     break-inside:avoid!important;page-break-inside:avoid!important;
     overflow:visible!important;
   }
-  #saNoticePrintRoot .sa-notice-page:last-child{
-    break-after:auto!important;page-break-after:auto!important;
-  }
+  
   #saNoticePrintRoot .sa-notice-page .sa-notice-card{
     flex:1 1 0!important;min-height:0!important;
     break-inside:avoid!important;page-break-inside:avoid!important;
@@ -2238,7 +2236,7 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 #morningAssemblyLatenessView #morningAssemblyReportMeta>div>div{background:linear-gradient(145deg,#fff,#f2f5ff)!important;border-color:#d9def4!important;border-radius:17px}
 #morningAssemblyLatenessView #morningAssemblyReportMeta b{color:#364b7a!important}
 #morningAssemblyLatenessView .tier-black{background:linear-gradient(100deg,#55427f,#374c83)!important;color:#fff!important}
-#morningAssemblyLatenessView .tier-black td{color:#fff!important}
+
 #morningAssemblyLatenessView .tier-red{background:linear-gradient(100deg,#ffdbe5,#ffe8e0)!important;color:#8e2949!important}
 #morningAssemblyLatenessView .tier-yellow{background:linear-gradient(100deg,#fff0c8,#ffe7b1)!important;color:#805315!important}
 #morningAssemblyLatenessView .tier-white{background:linear-gradient(100deg,#e9f6ff,#eff9f5)!important;color:#31556a!important}
@@ -3456,7 +3454,7 @@ body.login-mode > main{
 #substitutionView .rounded-3xl{transition:border-color .2s,box-shadow .2s}
 @keyframes subxReveal{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:640px){#substitutionView .subx-toolbar{padding:16px;border-radius:22px}#substitutionView .subx-toolbar h3{font-size:16px}#substitutionView .subx-rules-trigger{padding:9px 10px;font-size:10px}#substitutionView .subx-step{gap:5px}#substitutionView .subx-step>span{width:28px;height:28px;flex-basis:28px}#substitutionView .subx-step b{font-size:9px}#substitutionView .subx-step small{font-size:8px}#substitutionView .subx-floating-bar{width:calc(100vw - 18px);bottom:calc(8px + env(safe-area-inset-bottom));padding:9px;border-radius:17px;gap:8px}#substitutionView .subx-floating-copy b{font-size:10px}#substitutionView .subx-floating-copy small{font-size:9px}#substitutionView #subxGenerateDock #substitutionGenerateButton{padding:11px 12px;font-size:10px}}
-@media(prefers-reduced-motion:reduce){#substitutionView *,#substitutionView *:before,#substitutionView *:after{animation:none!important;transition:none!important}}
+
 
 /* Vibrant glass visual system — scoped strictly to substitutionView */
 #substitutionView{--subx-indigo:#4f46e5;--subx-blue:#2563eb;--subx-sky:#0ea5e9;--subx-amber:#f59e0b;--subx-rose:#f43f5e;--subx-emerald:#10b981}
