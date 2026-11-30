@@ -37,6 +37,9 @@ ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
 ${styleBlock("traditional-native-pin-login")}
+${styleBlock("school-login-clean-background-layout")}
+${styleBlock("school-login-fullscreen-mobile")}
+${styleBlock("school-login-auth-hidden-guard")}
 </head><body class="login-mode"><main>${loginMarkup}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
@@ -92,6 +95,35 @@ for (const viewport of viewports) {
       await expect(page.locator("#loginSubmitBtn")).toHaveText("تسجيل الدخول");
       await expect(page.locator("#schoolLoginPad")).toHaveCount(0);
       await expect(page.locator("[data-digit]")).toHaveCount(0);
+
+      const artworkLayout = await page.evaluate(() => {
+        const rect = selector => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { x:r.x, y:r.y, width:r.width, height:r.height, right:r.right, bottom:r.bottom };
+        };
+        return {
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          stage: rect("#loginView .sl-stage"),
+          artwork: rect("#loginView .sl-background-art"),
+          card: rect("#loginView .sl-card"),
+          form: rect("#schoolLoginForm"),
+          input: rect("#schoolLoginPinInput"),
+          button: rect("#loginSubmitBtn")
+        };
+      });
+      expect(artworkLayout.stage.x).toBeLessThanOrEqual(1);
+      expect(artworkLayout.stage.width).toBeGreaterThanOrEqual(artworkLayout.viewport.width - 1);
+      expect(artworkLayout.artwork.width).toBeGreaterThan(0);
+      expect(artworkLayout.artwork.height).toBeGreaterThan(0);
+      expect(artworkLayout.card.width / artworkLayout.card.height).toBeCloseTo(768 / 1376, 2);
+      expect(Math.abs((artworkLayout.card.x + artworkLayout.card.width / 2) - artworkLayout.viewport.width / 2)).toBeLessThanOrEqual(1);
+      expect(Math.abs((artworkLayout.card.y + artworkLayout.card.height / 2) - artworkLayout.viewport.height / 2)).toBeLessThanOrEqual(1);
+      for (const control of [artworkLayout.form, artworkLayout.input, artworkLayout.button]) {
+        expect(control.x).toBeGreaterThanOrEqual(artworkLayout.card.x - 1);
+        expect(control.right).toBeLessThanOrEqual(artworkLayout.card.right + 1);
+        expect(control.y).toBeGreaterThanOrEqual(artworkLayout.card.y - 1);
+        expect(control.bottom).toBeLessThanOrEqual(artworkLayout.card.bottom + 1);
+      }
 
       await input.tap();
       await expect(input).toBeFocused();
