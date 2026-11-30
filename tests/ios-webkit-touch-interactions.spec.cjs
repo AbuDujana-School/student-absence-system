@@ -241,7 +241,7 @@ test("the early PIN bridge accepts taps before core initialization and safely hy
     await page.locator('[data-digit="3"]').tap();
     await expect.poll(() => page.evaluate(() => window.__readSchoolPin())).toBe("123");
     await page.locator("#loginSubmitBtn").tap();
-    await expect.poll(() => page.evaluate(() => window.__handledPin")).toBe("123");
+    await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("123");
     await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
   } finally {
     await context.close();
