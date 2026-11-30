@@ -462,7 +462,7 @@ test("teacher-compliance report displays high-contrast dates in day/month/year f
 
 test("administrative teacher-compliance report opens its own date window directly without the intermediate report date dialog", () => {
   const start = html.indexOf("function openReportDateDialog(key)");
-  const end = html.indexOf("\\nfunction setReportDateShortcut", start);
+  const end = html.indexOf("\nfunction setReportDateShortcut", start);
   assert.ok(start >= 0 && end > start, "report date dialog dispatcher must exist");
   const source = html.slice(start, end);
   assert.ok(source.includes("if(key==='teachers'){var today=getOmanLocalDate();reportAction(key,today,today);return;}"));
