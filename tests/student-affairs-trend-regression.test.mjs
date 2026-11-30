@@ -240,3 +240,31 @@ test("Student Affairs detailed print/PDF is generated independently of browser p
   assert.match(html,/async function print\(prefix\)[\s\S]*?getData\(prefix\)[\s\S]*?printHtml\(data\)/);
   assert.match(html,/report_mode:"print_combined"/);
 });
+
+
+test("Student Affairs activity monitor is mounted on the statistics dashboard and remains permission-gated",()=>{
+  const dashboard=getElementById(html,"sec-dashboard");
+  const monitor=getElementById(dashboard,"studentAffairsActivityMonitor");
+  assert.ok(monitor.includes('id="saActivityFrom"'));
+  assert.ok(monitor.includes('id="saActivityTo"'));
+  assert.ok(monitor.includes('id="saActivitySummary"'));
+  assert.ok(monitor.includes('id="saActivityTeacherTable"'));
+  assert.ok(monitor.includes('id="saActivityEventTable"'));
+  assert.ok(monitor.includes('onclick="loadStudentAffairsActivityStats()"'));
+  assert.ok(monitor.includes('onclick="printStudentAffairsActivityPdf()"'));
+  assert.equal((html.match(/id="studentAffairsActivityMonitor"/g)||[]).length,1);
+  const loaderStart=html.indexOf("async function loadStudentAffairsActivityStats()");
+  const loaderEnd=html.indexOf("function printStudentAffairsActivityPdf()",loaderStart);
+  assert.ok(loaderStart>=0&&loaderEnd>loaderStart);
+  const loader=html.slice(loaderStart,loaderEnd);
+  assert.match(loader,/canAccessAdminTab\('studstats',activeUser\)/);
+  assert.match(loader,/action:'student_affairs_activity_list'/);
+  const overviewStart=html.indexOf("function renderAdminOverview()");
+  const overviewEnd=html.indexOf("\n}",overviewStart)+2;
+  const overview=html.slice(overviewStart,overviewEnd);
+  assert.match(overview,/toggle\('studentAffairsActivityMonitor',canStats\)/);
+  const switchStart=html.indexOf("function switchAdminTab(tab)");
+  const switchEnd=html.indexOf("/* ============ Students admin",switchStart);
+  const switcher=html.slice(switchStart,switchEnd);
+  assert.match(switcher,/if \(tab === 'dashboard'\)[\s\S]*loadStudentAffairsActivityStats\(\)/);
+});
