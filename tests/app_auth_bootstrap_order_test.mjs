@@ -444,6 +444,6 @@ test("legacy keypad bootstrap is removed and the native login form submits direc
   assert.ok(html.includes('<button type="submit" class="sl-submit" id="loginSubmitBtn">تسجيل الدخول</button>'));
   const initializer = section("function initSchoolLoginPad()", "async function handleUserLogin(e)");
   assert.match(initializer, /schoolLoginPinInput/);
-  assert.match(initializer, /input\\.addEventListener\\("input"/);
-  assert.doesNotMatch(initializer, /document\\.addEventListener\\("keydown"/);
+  assert.ok(initializer.includes('input.addEventListener("input"'));
+  assert.equal(initializer.includes('document.addEventListener("keydown"'), false);
 });
