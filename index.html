@@ -9481,10 +9481,8 @@ async function finalizeLoginState() {
   const dashboardView = document.getElementById('dashboardSelectionView');
   if (singlePermission) {
     dashboardView?.setAttribute('data-single-permission-mode', 'true');
-    document.getElementById('singlePermissionLauncher')?.remove();
   } else {
     dashboardView?.removeAttribute('data-single-permission-mode');
-    document.getElementById('singlePermissionLauncher')?.remove();
   }
 
   document.getElementById('changeTeacherPinBtn').classList.toggle('hidden', activeUser.type !== 'teacher');
@@ -9520,7 +9518,6 @@ function getSingleAdminPanelPermission(user = activeUser) {
   const keys = ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user));
   return keys.length === 1 ? keys[0] : null;
 }
-function hasAnyPermission(user) { return user?.permissions ? (ADMIN_TAB_PERMISSIONS.some(k => canAccessAdminTab(k, user)) || user.permissions.studentAffairs === true) : false; }
 function getAssignedAdminPermissionKeys(user = activeUser) {
   const permissions = user?.permissions || {};
   return [...ADMIN_TAB_PERMISSIONS.filter(key => canAccessAdminTab(key, user)), 'studentAffairs']
@@ -9530,44 +9527,9 @@ function getSingleAdminPermission(user = activeUser) {
   const keys = getAssignedAdminPermissionKeys(user);
   return keys.length === 1 ? keys[0] : null;
 }
-function hasMultipleAdminPermissions(user = activeUser) {
-  return getAssignedAdminPermissionKeys(user).length >= 2;
-}
 function isSinglePermissionMode(user = activeUser) {
   return !!user && !isGeneralAdminUser(user) && !isAdminAuthorized()
     && (!!getSingleAdminPanelPermission(user) || getSingleAdminPermission(user) === 'studentAffairs');
-}
-function renderSinglePermissionLauncher(permissionKey) {
-  const view = document.getElementById('dashboardSelectionView');
-  if (!view || !permissionKey) return;
-  let launcher = document.getElementById('singlePermissionLauncher');
-  if (!launcher) {
-    launcher = document.createElement('div');
-    launcher.id = 'singlePermissionLauncher';
-    launcher.className = 'mx-auto flex w-full max-w-xl justify-center px-2 py-8';
-    view.appendChild(launcher);
-  }
-  const sourceTab = document.getElementById('tab-' + permissionKey);
-  const sourceIcon = sourceTab?.querySelector('i');
-  const sourceLabel = sourceTab?.querySelector('span')?.textContent?.trim() || 'فتح القسم المخصص';
-  launcher.replaceChildren();
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'group flex min-h-44 w-full max-w-md flex-col items-center justify-center gap-5 rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl transition hover:-translate-y-1 hover:border-teal-400 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-teal-200 dark:border-slate-700 dark:bg-slate-900 dark:focus:ring-teal-900';
-  const iconWrap = document.createElement('span');
-  iconWrap.className = 'flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-teal-600 to-blue-900 text-3xl text-white shadow-lg transition group-hover:scale-105';
-  const icon = document.createElement('i');
-  icon.className = sourceIcon?.className || 'fa-solid fa-folder-open';
-  iconWrap.appendChild(icon);
-  const label = document.createElement('span');
-  label.className = 'text-xl font-black text-slate-800 dark:text-white';
-  label.textContent = sourceLabel;
-  const hint = document.createElement('span');
-  hint.className = 'text-xs font-bold text-slate-500 dark:text-slate-400';
-  hint.textContent = 'اضغط للدخول إلى القسم المخصص لك';
-  button.append(iconWrap, label, hint);
-  button.addEventListener('click', () => openSinglePermissionModule(permissionKey));
-  launcher.appendChild(button);
 }
 function openSinglePermissionModule(permissionKey) {
   const validPermission = permissionKey === 'studentAffairs'
