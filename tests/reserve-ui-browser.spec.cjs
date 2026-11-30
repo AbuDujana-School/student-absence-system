@@ -389,6 +389,35 @@ test("the restored illustrated absence picker is the only modal and preserves le
 });
 
 
+test("official reserve print root stays visible despite section-specific print hiding rules", async ({ page }) => {
+  const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
+  const printFunction = extractFunction(source, "function printOfficialReservePages(");
+  await page.setContent(`
+    <style>
+      @media print {
+        body * { visibility:hidden!important }
+        #substitutionView #subxScreen_archive,
+        #substitutionView #subxScreen_archive * { visibility:visible!important }
+      }
+    </style>
+    <div id="substitutionView"><div id="subxScreen_archive">Archive panel</div></div>
+  `);
+  await page.emulateMedia({ media: "print" });
+  await page.evaluate(({ printFunction }) => {
+    window.__reservePrintCalls = 0;
+    window.print = () => { window.__reservePrintCalls += 1; };
+    const print = new Function("window", "document", printFunction + "; return printOfficialReservePages;")(window, document);
+    print(
+      ['<main class="tt-official-page"><table class="tt-official-table"><tbody><tr><td>سجل محفوظ</td></tr></tbody></table></main>'],
+      "",
+      { title: "كشف اختبار الطباعة" }
+    );
+  }, { printFunction });
+  await expect.poll(() => page.evaluate(() => window.__reservePrintCalls)).toBe(1);
+  await expect(page.locator("#ttReservePrintRoot .tt-official-page")).toHaveCSS("visibility", "visible");
+  await expect(page.locator("#ttReservePrintRoot .tt-official-page")).toContainText("سجل محفوظ");
+});
+
 test("official reserve archive printing orders days newest first and creates one A4 sheet per day", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const printRange = extractFunction(source, "window.timetableDailyPrintArchiveRange = function (sourceRecords) {");
