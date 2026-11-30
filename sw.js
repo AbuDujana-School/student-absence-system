@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v74';
+const CACHE_NAME = 'abudujana-app-v75';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,7 +12,7 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v79';
+const RUNTIME_CACHE = 'abudujana-static-v80';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -22,26 +22,36 @@ function fetchWithTimeout(request, timeoutMs = 7000) {
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    // Do not let a slow CDN or a stalled shell request prevent the new worker
-    // from installing. Partial precaching is safe; runtime requests have fallbacks.
-    const precacheWork = (async () => {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.addAll(APP_SHELL);
-      // External CDN and backend requests are deliberately not precached.
-      // They remain normal browser network requests and are never intercepted here.
-    })();
-    await Promise.race([
-      precacheWork,
-      new Promise(resolve => setTimeout(resolve, 12000))
-    ]);
-  })().catch(error => { console.error('App shell precache failed:', error); }));
-  self.skipWaiting();
+    // Finish the bounded shell-precache phase before activating this release.
+    // skipWaiting belongs to the install lifetime; calling it outside waitUntil
+    // allowed activation to race the cache preparation on slower iPhones.
+    try {
+      const precacheWork = (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.addAll(APP_SHELL);
+        // External CDN and backend requests are deliberately not precached.
+        // They remain normal browser network requests and are never intercepted here.
+      })();
+      await Promise.race([
+        precacheWork.catch(error => { console.error('App shell precache failed:', error); }),
+        new Promise(resolve => setTimeout(resolve, 12000))
+      ]);
+    } catch (error) {
+      console.error('App shell precache failed:', error);
+    }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => ![CACHE_NAME, RUNTIME_CACHE].includes(key)).map(key => caches.delete(key)));
+    // Cache Storage is shared by all apps on an origin. Remove only this
+    // school's retired cache namespaces; never delete unrelated app caches.
+    const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');
+    await Promise.all(keys.filter(key =>
+      isSchoolAppCache(key) && ![CACHE_NAME, RUNTIME_CACHE].includes(key)
+    ).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });

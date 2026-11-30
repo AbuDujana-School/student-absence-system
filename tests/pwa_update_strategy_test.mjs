@@ -19,8 +19,8 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v74/);
-  assert.match(sw, /abudujana-static-v79/);
+  assert.match(sw, /abudujana-app-v75/);
+  assert.match(sw, /abudujana-static-v80/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2'));
@@ -170,8 +170,8 @@ test('PIN gate uses the full available phone viewport without shrinking touch co
   assert.ok(responsive.includes('@media(min-width:760px)'));
   assert.ok(responsive.includes('grid-template-columns:minmax(0,1fr) minmax(340px,440px)'));
   assert.doesNotMatch(responsive, /max-height:620px|\\.sl-key\\{height:36px|\\.sl-key\\{font-size:9px/);
-  assert.ok(html.includes('2026-11-29-performance-startup-3'));
-  assert.ok(html.includes('sw.js?v=20261129-performance-startup-3'));
+  assert.ok(html.includes('2026-11-30-iphone16-pwa-update-1'));
+  assert.ok(html.includes('sw.js?v=20261130-iphone16-pwa-update-1'));
 });
 
 test('login sky animation is throttled and stops outside the visible PIN screen', () => {
@@ -258,4 +258,53 @@ test('fast PIN bootstrap remains isolated from authentication and preserves the 
   assert.ok(html.includes('<script defer src="./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2"></script>'));
   assert.ok(html.includes('window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: \'class\' };'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
+});
+
+test('PWA update releases use a new worker URL, fresh app-shell cache, and bounded activation sequence', () => {
+  const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
+  const workerRegistration = html.match(/workerContainer\.register\("([^"]+)",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/);
+  assert.ok(appBuildVersion?.includes('2026-11-30-iphone16-pwa-update-1'));
+  assert.ok(workerRegistration);
+  const expectedWorkerVersion = appBuildVersion.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
+  assert.equal(new URL(workerRegistration[1], "https://school.example/").searchParams.get("v"), expectedWorkerVersion);
+  assert.match(sw, /abudujana-app-v75/);
+  assert.match(sw, /abudujana-static-v80/);
+  const installStart = sw.indexOf("self.addEventListener('install'");
+  const installEnd = sw.indexOf("self.addEventListener('activate'", installStart);
+  const install = sw.slice(installStart, installEnd);
+  assert.ok(install.includes("event.waitUntil"));
+  assert.ok(install.indexOf("await Promise.race") < install.indexOf("await self.skipWaiting()"));
+});
+
+test('PWA activation preserves caches owned by other apps on the same origin', () => {
+  const activateStart = sw.indexOf("self.addEventListener('activate'");
+  const activateEnd = sw.indexOf("function isSupabaseRequest", activateStart);
+  const activate = sw.slice(activateStart, activateEnd);
+  assert.ok(activate.includes("key.startsWith('abudujana-app-')"));
+  assert.ok(activate.includes("key.startsWith('abudujana-static-')"));
+  assert.ok(activate.includes("isSchoolAppCache(key)"));
+});
+
+test('login screen is never covered by the PWA update notice after a worker takeover', () => {
+  const updateStart = html.indexOf("const hadControllerAtStartup = Boolean(navigator.serviceWorker.controller);");
+  const updateEnd = html.indexOf("  // Register immediately instead of waiting for window.load", updateStart);
+  const lifecycle = html.slice(updateStart, updateEnd);
+  assert.ok(lifecycle.includes('document.body.classList.contains("login-mode")'));
+  assert.ok(lifecycle.includes("if (loginIsVisible)") && lifecycle.includes("window.location.reload()"));
+  assert.ok(lifecycle.includes('if (document.body.classList.contains("login-mode")) return'));
+  assert.ok(lifecycle.includes("pointer-events:none"));
+  assert.ok(lifecycle.includes('noticeActions.style.pointerEvents = "auto"'));
+});
+
+test('iPhone PIN submit uses pointerup and suppresses only the paired click', () => {
+  const marker = "Critical PIN interaction bootstrap";
+  const start = html.indexOf(marker);
+  const end = html.indexOf("</script>", start);
+  const bridge = html.slice(start, end);
+  assert.ok(bridge.includes('submitButton.addEventListener("pointerup"'));
+  assert.ok(bridge.includes('event.pointerType !== "touch" && event.pointerType !== "pen"'));
+  assert.ok(bridge.includes("var suppressNextSubmitClick = false"));
+  assert.ok(bridge.includes("if (suppressNextSubmitClick)"));
+  assert.ok(bridge.includes("submitExistingLoginForm(event)"));
+  assert.ok(!bridge.includes("lastSubmitActivationAt"));
 });
