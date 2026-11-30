@@ -32,11 +32,12 @@ test("PR branch preview serves the actual school app without touching production
   expect(response?.status()).toBe(200);
   await expect(page.locator("body")).toBeVisible();
   await page.waitForTimeout(4_000);
-  const body = (await page.locator("body").innerText()).trim();
-  expect(body.length, "The school application must render non-empty content").toBeGreaterThan(100);
+  await expect(page.getByRole("region", { name: "بوابة تسجيل الدخول" }), "The school login gate must render").toBeVisible();
+  await expect(page.getByRole("textbox", { name: "أدخل الرقم السري" }), "The real PIN input must be available").toBeVisible();
+  await expect(page.getByRole("button", { name: "تسجيل الدخول" }), "The real login button must be available").toBeVisible();
   expect(await page.title(), "The preview must return an HTML document title").not.toBe("");
   await page.screenshot({ path: "test-results/reserve-pr-preview.png", fullPage: true, animations: "disabled" });
   expect(productionRequests, "The PR preview must not call the production Supabase project").toEqual([]);
   expect(errors, "The PR preview must not throw uncaught page errors on initial load").toEqual([]);
-  console.log(`Preview: ${previewUrl}; rendered characters: ${body.length}; page errors: ${JSON.stringify(errors)}`);
+  console.log(`Preview: ${previewUrl}; login gate, PIN input, and login button rendered; page errors: ${JSON.stringify(errors)}`);
 });
