@@ -3094,7 +3094,9 @@ body.login-mode > main{
     transform:translate(-50%,-50%)!important;
   }
   #loginView.school-login .sl-form{
-    top:47%!important;
+    /* Center the complete control group inside the artwork's clear central
+       panel, not at a fixed percentage of the device viewport. */
+    top:calc(55.55% - clamp(23px,3.2dvh,27px) - clamp(24px,3.325dvh,28px) - clamp(4px,.7dvh,6px))!important;
     left:8%!important;
     right:8%!important;
     width:84%!important;
@@ -3111,9 +3113,6 @@ body.login-mode > main{
     min-height:clamp(48px,6.65dvh,56px)!important;
     max-height:clamp(48px,6.65dvh,56px)!important;
   }
-}
-@media (max-height:480px) {
-  #loginView.school-login .sl-form{top:43.5%!important}
 }
 </style>
 </style>
