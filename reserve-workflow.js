@@ -453,16 +453,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     wrap("timetableDailyFilterAbsentTeachers",()=>{
       $("timetableDailySuggestions")?.classList.add("hidden");
     });
-    const originalLoad=window.timetableLoadSubstitutionOptions;
-    if(typeof originalLoad==="function"&&!originalLoad.__ttReserveChecklistWrapped){
-      const wrappedLoad=async function(...args){
-        try{return await originalLoad.apply(this,args);}
-        finally{render();}
-      };
-      wrappedLoad.__ttReserveChecklistWrapped=true;
-      wrappedLoad.__ttReserveChecklistOriginal=originalLoad;
-      window.timetableLoadSubstitutionOptions=wrappedLoad;
-    }
     const originalBusy=window.timetableDailySetBusy;
     if(typeof originalBusy==="function"&&!originalBusy.__ttReserveChecklistWrapped){
       const wrappedBusy=function(disabled,...args){
