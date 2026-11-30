@@ -17926,9 +17926,9 @@ function pulseData(){
    behaviorSessions++;
    Object.entries(session.records).forEach(function(record){
     var name=String(record[0]||'');if(!name)return;
-    var normalized=normalizeBehaviorRecord(record[1]);
+    var normalized=normalizeBehaviorRecord(record[1]),behaviorPeriod=String(session.period||parsed.period||'—');
     (normalized.types||[]).filter(function(type){return type&&type!=='normal';}).forEach(function(type){
-     behavior.set(className+'|'+name+'|'+type,{name:name,className:className,type:type,note:normalized.note||''});
+     behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type,{name:name,className:className,period:behaviorPeriod,type:type,note:normalized.note||''});
     });
    });
   });
@@ -17967,7 +17967,7 @@ function pulseMetricCard(key,title,value,meta,status,description,icon,tone,locke
 function pulseTeacherLatenessSnapshot(date,force){
  var access=!!(pulse&&pulse.teacherLatenessAccess);
  if(!access||!window.DutyTeacherLatenessReport)return;
- if(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache.date===date&&pulseTeacherLatenessCache.state==='loaded'){pulseApplyTeacherLatenessCard(pulseTeacherLatenessCache);return;}
+ if(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache.date===date){pulseApplyTeacherLatenessCard(pulseTeacherLatenessCache);return;}
  if(!force&&pulseTeacherLatenessRequest&&pulseTeacherLatenessRequest.date===date)return;
  var request={date:date,state:'loading'};
  pulseTeacherLatenessRequest=request;
