@@ -366,15 +366,19 @@ test("iPhone 16 WebKit can submit the PIN form by touching the visible confirm b
     await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(1);
 
     // A touch pointer release must submit even when Safari does not synthesize click.
+    await page.waitForTimeout(700);
     await page.locator("#loginSubmitBtn").dispatchEvent("pointerup", {
       pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, buttons: 0
     });
     await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
+    await page.locator("#loginSubmitBtn").dispatchEvent("click");
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
 
+    await page.waitForTimeout(700);
     await page.locator('[data-digit="3"]').tap();
     await page.locator("#loginSubmitBtn").tap();
     await expect.poll(() => page.evaluate(() => window.__handledPin)).toBe("123");
-    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(2);
+    await expect.poll(() => page.evaluate(() => window.__handledPinCount)).toBe(3);
   } finally {
     await context.close();
   }
