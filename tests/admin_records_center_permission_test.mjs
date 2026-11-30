@@ -60,7 +60,7 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
   assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "Could not locate teacher lateness snapshot");
   const teacher = centerScript.slice(teacherStart, teacherEnd);
-  assert.match(teacher, /rep\('reportDutyTeacherLateness'\)/);
+  assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
 
