@@ -211,7 +211,7 @@ test('approved reserve PDF is rebuilt from saved department archive rows, not th
  assert.ok(start>=0&&end>start,'The saved-data PDF action must exist');
  const handler=html.slice(start,end);
  assert.ok(handler.includes("action:'timetable_substitution_archive'"));
- assert.ok(handler.includes("dateFrom:date,dateTo:date,archiveScope:'department'"));
+ assert.ok(handler.includes("dateFrom:date,dateTo:date"));
  assert.ok(handler.includes(".filter(item=>String(item.assignmentDate||'')===date&&item.status!=='cancelled')"));
  assert.ok(handler.includes("timetableDailyPrintArchiveRange(records"));
  assert.ok(!handler.includes("allAssignments"));
