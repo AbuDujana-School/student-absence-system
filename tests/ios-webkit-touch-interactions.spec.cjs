@@ -43,6 +43,7 @@ ${styleBlock("traditional-native-pin-login")}
 ${styleBlock("school-login-clean-background-layout")}
 ${loginFullscreenStyle}
 ${styleBlock("school-login-auth-hidden-guard")}
+<style>.hidden{display:none!important}</style>
 </head><body class="login-mode"><main>${loginMarkupWithArtwork}</main></body></html>`;
 
 const adminModalMarkup = divElementById("adminModal");
