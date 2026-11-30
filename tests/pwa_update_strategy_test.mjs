@@ -234,6 +234,19 @@ test('PWA update releases use a new worker URL, fresh app-shell cache, and bound
   assert.ok(install.indexOf("await Promise.race") < install.indexOf("await self.skipWaiting()"));
 });
 
+test('reserve workflow uses the shared network-first JavaScript cache route', () => {
+  const fetchStart = sw.indexOf("self.addEventListener('fetch'");
+  const scriptStart = sw.indexOf("if (url.origin === self.location.origin && /\\.(?:js|css)$/.test(url.pathname))", fetchStart);
+  const navigationStart = sw.indexOf("if (request.mode === 'navigate')", scriptStart);
+  assert.ok(fetchStart >= 0 && scriptStart > fetchStart && navigationStart > scriptStart);
+  const scriptRoute = sw.slice(scriptStart, navigationStart);
+  assert.match(scriptRoute, /fetchWithTimeout\\(request, 7000\\)/);
+  assert.match(scriptRoute, /cache\\.match\\(request\\)/);
+  assert.match(scriptRoute, /statusText: 'Application script unavailable offline'/);
+  assert.equal(sw.includes('Reserve workflow unavailable offline'), false);
+  assert.equal(sw.includes('/\\/reserve-workflow\\\\.js$/'), false);
+});
+
 test('PWA activation preserves caches owned by other apps on the same origin', () => {
   const activateStart = sw.indexOf("self.addEventListener('activate'");
   const activateEnd = sw.indexOf("function isSupabaseRequest", activateStart);
