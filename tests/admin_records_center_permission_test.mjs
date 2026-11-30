@@ -29,16 +29,26 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
-test("daily pulse data requires portal access and the matching attendance permission", () => {
+test("daily pulse is a schedule-only operational view and does not reuse analytics or reports", () => {
   const start = centerScript.indexOf("function pulseData()");
-  const end = centerScript.indexOf("\nfunction metric", start);
+  const end = centerScript.indexOf("\\nfunction pulseView()", start);
   assert.ok(start >= 0 && end > start, "Could not locate pulseData");
   const source = centerScript.slice(start, end);
-  assert.match(source, /if\(!allowed\(\)\)return[\s\S]*?restricted:true/);
-  assert.match(source, /if\(tab\('studstats'\)\)Object\.entries\(db\.attendance/);
-  assert.match(source, /if\(tab\('behaviorstats'\)\)Object\.entries\(db\.behaviors/);
-});
+  assert.match(source, /dutyData\\(\\)\\.periods/);
+  assert.match(source, /omanNowParts\\(\\)/);
+  assert.match(source, /SCHOOL_DAYS\\.includes\\(day\\)/);
+  assert.doesNotMatch(source, /tab\\(['"]studstats['"]\\)|tab\\(['"]behaviorstats['"]\\)|db\\.attendance|db\\.behaviors|canAccessReport|reportComprehensiveAbsence/);
 
+  const viewStart = centerScript.indexOf("function pulseView()");
+  const viewEnd = centerScript.indexOf("\\nfunction detail()", viewStart);
+  assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
+  const view = centerScript.slice(viewStart, viewEnd);
+  assert.match(view, /رحلة الحصص/);
+  assert.match(view, /المشهد الحالي/);
+  assert.match(view, /أوقات الحصص/);
+  assert.doesNotMatch(view, /الطلاب الغائبون|الملاحظات السلوكية|مؤشرات اليوم|data-arc-detail|arc-pulse-grid/);
+  assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
+});
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
   const start = html.indexOf("async function updateAdvancedAnalytics()");
   const end = html.indexOf("\nfunction renderAdminOverview()", start);
