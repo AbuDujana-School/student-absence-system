@@ -2937,6 +2937,15 @@ body.login-mode > main{
 @media(prefers-reduced-motion:reduce){#loginView.school-login #loginSubmitBtn{transition:none!important}}
 </style>
 
+
+<style id="school-login-auth-hidden-guard">
+/* The login shell overrides the utility display rule while visible.
+   Explicitly restore hidden state after successful authentication. */
+#loginView.school-login.hidden,
+#loginView.school-login[hidden]{
+  display:none!important;
+}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
