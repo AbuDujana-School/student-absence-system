@@ -25,18 +25,22 @@ self.addEventListener('install', event => {
     // Finish the bounded shell-precache phase before activating this release.
     // skipWaiting belongs to the install lifetime; calling it outside waitUntil
     // allowed activation to race the cache preparation on slower iPhones.
-    const precacheWork = (async () => {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.addAll(APP_SHELL);
-      // External CDN and backend requests are deliberately not precached.
-      // They remain normal browser network requests and are never intercepted here.
-    })();
-    await Promise.race([
-      precacheWork,
-      new Promise(resolve => setTimeout(resolve, 12000))
-    ]);
+    try {
+      const precacheWork = (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.addAll(APP_SHELL);
+        // External CDN and backend requests are deliberately not precached.
+        // They remain normal browser network requests and are never intercepted here.
+      })();
+      await Promise.race([
+        precacheWork.catch(error => { console.error('App shell precache failed:', error); }),
+        new Promise(resolve => setTimeout(resolve, 12000))
+      ]);
+    } catch (error) {
+      console.error('App shell precache failed:', error);
+    }
     await self.skipWaiting();
-  })().catch(error => { console.error('App shell precache failed:', error); }));
+  })());
 });
 
 self.addEventListener('activate', event => {
