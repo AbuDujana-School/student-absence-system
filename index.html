@@ -3003,20 +3003,24 @@ body.login-mode > main{
     overflow:hidden!important;
     background:#f2e8cf!important;
   }
-  /* A subdued, static edge fill keeps the whole original artwork visible
-     on tall phone screens without stretching or cropping its Arabic text. */
+  /* Seamless vertical edge extension: the same artwork fills the unused
+     top/bottom bands softly, while the foreground artwork stays crisp,
+     complete and undistorted. Static CSS only; no runtime measurement. */
   #loginView.school-login .sl-stage:before{
     content:""!important;
     position:absolute!important;
     z-index:0!important;
-    inset:0!important;
+    inset:-12px!important;
     display:block!important;
     background-image:
-      linear-gradient(rgba(242,232,207,.62),rgba(242,232,207,.62)),
+      linear-gradient(rgba(242,232,207,.22),rgba(242,232,207,.22)),
       url("./assets/1796025364571.jpeg")!important;
     background-size:cover!important;
     background-position:center center!important;
     background-repeat:no-repeat!important;
+    filter:blur(14px) saturate(.92)!important;
+    transform:scale(1.035)!important;
+    opacity:.92!important;
     pointer-events:none!important;
   }
   #loginView.school-login .sl-background-art{
