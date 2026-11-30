@@ -2433,7 +2433,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           "#subxScreen_smart .subx-department-choice-card[data-reserve-scope=local].is-active{background:linear-gradient(135deg,#075985 0%,#1d4ed8 48%,#6d28d9 100%);box-shadow:0 0 0 5px rgba(37,99,235,.22),0 22px 42px rgba(30,64,175,.32),inset 0 1px 0 rgba(255,255,255,.62)}",
           "#subxScreen_smart .subx-department-choice-card[data-reserve-scope=external].is-active{background:linear-gradient(135deg,#047857 0%,#0f766e 48%,#0e7490 100%);box-shadow:0 0 0 5px rgba(13,148,136,.24),0 22px 42px rgba(6,95,70,.32),inset 0 1px 0 rgba(255,255,255,.62)}",
           "#subxScreen_smart .subx-department-choice-card.is-active:after{top:9px;left:10px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.24);font-size:14px;box-shadow:0 3px 10px rgba(15,23,42,.16)}",
-          "#subxScreen_smart .subx-department-choice-card[hidden]{}",
           "#subxScreen_smart .subx-department-choice-icon{width:48px;height:48px;border:1px solid rgba(255,255,255,.55);border-radius:15px;background:rgba(255,255,255,.2);font-size:20px}",
           "#subxScreen_smart .subx-department-choice-card .tt-reserve-choice-copy{gap:4px;}",
           "#subxScreen_smart .subx-department-choice-kicker{color:rgba(255,255,255,.85)}",
@@ -2490,7 +2489,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           "@media(max-width:620px){#subxScreen_smart .subx-canonical-department-grid{grid-template-columns:1fr}#subxScreen_smart .subx-department-card-toolbar{align-items:flex-start}#subxScreen_smart .subx-canonical-department-card{grid-template-columns:28px 48px minmax(0,1fr) 20px;min-height:88px;padding:13px;gap:9px}#subxScreen_smart .subx-canonical-department-icon{width:48px;height:48px}#subxScreen_smart .subx-canonical-department-card input{width:26px;height:26px}}",
           "#subxScreen_smart .subx-smart-generate-button:disabled{opacity:.45!important;filter:grayscale(.25)}",
           "html.dark #subxScreen_smart .subx-department-choice-card{border-color:rgba(255,255,255,.2);box-shadow:0 14px 32px rgba(0,0,0,.28)}",
-          "@media(max-width:620px){#subxScreen_smart .subx-department-choice-grid{}#subxScreen_smart .subx-department-choice-card{min-height:126px;}}"
+          "@media(max-width:620px){#subxScreen_smart .subx-department-choice-card{min-height:126px;}}"
         ].join("\n");
         document.head.appendChild(style);
       }
