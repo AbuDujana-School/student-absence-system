@@ -3001,9 +3001,27 @@ body.login-mode > main{
     margin:0!important;
     padding:0!important;
     overflow:hidden!important;
+    background:#f2e8cf!important;
+  }
+  /* A subdued, static edge fill keeps the whole original artwork visible
+     on tall phone screens without stretching or cropping its Arabic text. */
+  #loginView.school-login .sl-stage:before{
+    content:""!important;
+    position:absolute!important;
+    z-index:0!important;
+    inset:0!important;
+    display:block!important;
+    background-image:
+      linear-gradient(rgba(242,232,207,.62),rgba(242,232,207,.62)),
+      url("./assets/1796025364571.jpeg")!important;
+    background-size:cover!important;
+    background-position:center center!important;
+    background-repeat:no-repeat!important;
+    pointer-events:none!important;
   }
   #loginView.school-login .sl-background-art{
     position:absolute!important;
+    z-index:1!important;
     inset:0!important;
     display:block!important;
     width:100%!important;
@@ -3011,7 +3029,7 @@ body.login-mode > main{
     height:100%!important;
     margin:0!important;
     padding:0!important;
-    object-fit:cover!important;
+    object-fit:contain!important;
     object-position:center center!important;
     pointer-events:none!important;
   }
