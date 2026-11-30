@@ -34,6 +34,7 @@ if (!viewportMeta) throw new Error("The production viewport meta tag is missing.
 const loginMarkup = divElementById("loginView");
 const loginFixture = `<!doctype html><html lang="ar" dir="rtl"><head>
 <meta charset="UTF-8">${viewportMeta}
+<style>.hidden{display:none!important}</style>
 ${styleBlock("login-first-paint")}
 ${styleBlock("premium-pin-login-style")}
 ${styleBlock("premium-pin-responsive-layout")}
