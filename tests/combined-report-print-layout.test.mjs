@@ -133,3 +133,11 @@ test("print pagination remains compact and uses the same scale for every student
   assert.match(markup, /\.matrix-table thead\{display:table-header-group!important\}/);
   assert.match(markup, /@page\{size:A4 landscape;margin:6mm 6mm 8mm\}/);
 });
+
+test("combined print document excludes app-only report-table CSS while retaining print layout", () => {
+  const markup = createPrintMarkup();
+  assert.doesNotMatch(markup, /report-tables-card-layout|#saResults|#repResults|#sec-reports/);
+  assert.match(markup, /\.matrix-table\{width:100%;border-collapse:collapse;table-layout:fixed/);
+  assert.match(markup, /@page\{size:A4 landscape;margin:6mm 6mm 8mm\}/);
+  assert.match(markup, /class="matrix-table"/);
+});
