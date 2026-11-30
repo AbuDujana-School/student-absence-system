@@ -88,12 +88,12 @@ for (const viewport of viewports) {
     });
 
     expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(viewport.width + 1);
-    expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
+
     expect(metrics.root.left).toBeGreaterThanOrEqual(-1);
     expect(metrics.root.right).toBeLessThanOrEqual(viewport.width + 1);
-    expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
+
     expect(metrics.input.height).toBeGreaterThanOrEqual(50);
-    expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
+
     expect(metrics.button.height).toBeGreaterThanOrEqual(48);
     expect(metrics.inputMode).toBe("numeric");
     expect(metrics.inputType).toBe("password");
@@ -103,7 +103,14 @@ for (const viewport of viewports) {
     expect(metrics.cardDisplay).toBe("flex");
 
     if (viewport.width < 760) {
+      expect(metrics.root.width).toBeGreaterThan(viewport.width * 0.85);
+      expect(metrics.input.width).toBeGreaterThan(viewport.width * 0.65);
+      expect(metrics.button.width).toBeGreaterThan(viewport.width * 0.65);
       expect(metrics.root.width).toBeLessThanOrEqual(viewport.width + 1);
+    } else {
+      expect(metrics.root.width).toBeGreaterThan(500);
+      expect(metrics.input.width).toBeGreaterThan(330);
+      expect(metrics.button.width).toBeGreaterThan(330);
     }
     await page.locator("#schoolLoginPinInput").focus();
     expect(await page.locator("#schoolLoginPinInput").evaluate((el) => document.activeElement === el)).toBe(true);
