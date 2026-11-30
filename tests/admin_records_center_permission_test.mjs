@@ -49,11 +49,12 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   const viewEnd = centerScript.indexOf("\nfunction detail()", viewStart);
   assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
   const view = centerScript.slice(viewStart, viewEnd);
-  assert.match(view, /الطلاب الغائبون اليوم/);
-  assert.match(view, /نسبة الغياب/);
+  assert.match(view, /عدد الطلاب الغائبين اليوم/);
+  assert.match(view, /نسبة الغياب اليوم/);
+  assert.match(view, /نسبة المعلمين المتأخرين عن الحصص/);
+  assert.equal((view.match(/pulseMetricCard\(/g) || []).length, 5, "Expected five separate daily KPI cards");
   assert.match(view, /حالات التسرب اليوم/);
   assert.match(view, /الملاحظات السلوكية اليوم/);
-  assert.match(view, /المعلمون المرصود تأخرهم عن الحصص/);
   assert.match(view, /رحلة الحصص/);
   assert.doesNotMatch(view, /<canvas|طباعة PDF|تحديد الفترة|data-arc-report/);
   assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
@@ -66,6 +67,10 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
   assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date\)\{pulseApplyTeacherLatenessCard\(pulseTeacherLatenessCache\);return;\}/);
+  const teacherApplyStart = centerScript.indexOf("function pulseApplyTeacherLatenessCard(");
+  const teacherApplyEnd = centerScript.indexOf("\nfunction pulseView(", teacherApplyStart);
+  const teacherApply = centerScript.slice(teacherApplyStart, teacherApplyEnd);
+  assert.match(teacherApply, /value\.textContent=Number\(snapshot\.rate\)\.toFixed\(1\)\+'%'/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);

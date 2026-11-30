@@ -17993,7 +17993,7 @@ function pulseApplyTeacherLatenessCard(snapshot){
  var value=document.getElementById('arcPulseTeacherLateValue'),meta=document.getElementById('arcPulseTeacherLateMeta'),status=document.getElementById('arcPulseTeacherLateStatus');
  if(!value||!meta||!status)return;
  if(snapshot.state==='loading'){value.textContent='—';meta.textContent='جارٍ قراءة سجل المناوبة لهذا اليوم';status.textContent='جارٍ التحقق';status.className='arc-pulse-card-status pending';}
- else if(snapshot.state==='loaded'){value.textContent=Number(snapshot.lateTeachers).toLocaleString('en-US');meta.textContent='النسبة '+Number(snapshot.rate).toLocaleString('en-US')+'% من '+Number(snapshot.totalTeachers).toLocaleString('en-US')+' معلماً · '+Number(snapshot.events).toLocaleString('en-US')+' رصد';status.textContent=snapshot.lateTeachers>0?'تحتاج متابعة':'لا توجد حالات مسجلة';status.className='arc-pulse-card-status '+(snapshot.lateTeachers>0?'attention':'stable');}
+ else if(snapshot.state==='loaded'){value.textContent=Number(snapshot.rate).toFixed(1)+'%';meta.textContent='عدد المعلمين '+Number(snapshot.lateTeachers).toLocaleString('en-US')+' من '+Number(snapshot.totalTeachers).toLocaleString('en-US')+' معلماً · '+Number(snapshot.events).toLocaleString('en-US')+' رصد';status.textContent=snapshot.lateTeachers>0?'تحتاج متابعة':'لا توجد حالات مسجلة';status.className='arc-pulse-card-status '+(snapshot.lateTeachers>0?'attention':'stable');}
  else{value.textContent='—';meta.textContent=snapshot.message||'تعذر تحميل بيانات اليوم';status.textContent='البيانات غير متاحة حالياً';status.className='arc-pulse-card-status pending';}
 }
 function pulseView(forceTeacherRefresh){
@@ -18005,8 +18005,11 @@ function pulseView(forceTeacherRefresh){
  var phaseIcon=s.kind==='current'?'fa-bell':s.kind==='between'?'fa-arrows-left-right':s.kind==='before'?'fa-sun':s.kind==='finished'?'fa-flag-checkered':s.kind==='closed'?'fa-calendar-day':s.kind==='warning'?'fa-triangle-exclamation':'fa-clock';
  var detail=s.period&&s.kind==='current'?'<div class="arc-pulse-phase-detail"><span>وقت نهاية الحصة</span><b dir="ltr">'+esc(s.period.endLabel)+'</b></div>':s.next?'<div class="arc-pulse-phase-detail"><span>الموعد القادم</span><b>'+esc(s.next.label)+' · '+esc(s.next.startLabel)+'</b></div>':'';
  var absentValue=p.attendanceAccess&&p.attendanceReady?Number(p.absent.length).toLocaleString('en-US'):'—';
- var absentMeta=p.attendanceAccess&&p.attendanceReady?'نسبة الغياب '+(p.attendanceDenominator?((p.absent.length/p.attendanceDenominator)*100).toFixed(1):'0.0')+'% من طلاب الصفوف المرصودة · '+p.attendanceSessions+' رصد':'بانتظار رصد حضور اليوم';
+ var absentMeta=p.attendanceAccess&&p.attendanceReady?'طلاب فريدون من الصفوف المرصودة · '+p.attendanceSessions+' رصد':'بانتظار رصد حضور اليوم';
  var absentStatus=!p.attendanceAccess?'غير متاح حسب الصلاحية':!p.attendanceReady?'بانتظار الرصد':p.absent.length?'تحتاج متابعة':'لا توجد حالات غياب';
+ var absenceRateValue=p.attendanceAccess&&p.attendanceReady?(p.attendanceDenominator?((p.absent.length/p.attendanceDenominator)*100).toFixed(1):'0.0')+'%':'—';
+ var absenceRateMeta=p.attendanceAccess&&p.attendanceReady?p.absent.length+' غائب من '+p.attendanceDenominator+' طالباً في الصفوف المرصودة':'بانتظار رصد حضور اليوم';
+ var absenceRateStatus=!p.attendanceAccess?'غير متاح حسب الصلاحية':!p.attendanceReady?'بانتظار الرصد':p.absent.length?'تحتاج متابعة':'لا توجد حالات غياب';
  var escapeValue=p.attendanceAccess&&p.attendanceReady?Number(p.escape.length).toLocaleString('en-US'):'—';
  var escapeMeta=p.attendanceAccess&&p.attendanceReady?'طلاب فريدون عبر الحصص · '+p.attendanceSessions+' رصد':'بانتظار رصد حضور اليوم';
  var escapeStatus=!p.attendanceAccess?'غير متاح حسب الصلاحية':!p.attendanceReady?'بانتظار الرصد':p.escape.length?'تحتاج متابعة':'لا توجد حالات تسرب';
@@ -18014,14 +18017,15 @@ function pulseView(forceTeacherRefresh){
  var behaviorMeta=p.behaviorAccess&&p.behaviorReady?'ملاحظات مسجلة في '+p.behaviorSessions+' جلسة رصد':'بانتظار رصد السلوك اليوم';
  var behaviorStatus=!p.behaviorAccess?'غير متاح حسب الصلاحية':!p.behaviorReady?'بانتظار الرصد':p.behavior.length?'تحتاج متابعة':'لا توجد ملاحظات مسجلة';
  var teacherSnapshot=p.teacherLatenessAccess&&pulseTeacherLatenessCache?.date===p.date?pulseTeacherLatenessCache:null;
- var teacherValue=teacherSnapshot?.state==='loaded'?Number(teacherSnapshot.lateTeachers).toLocaleString('en-US'):'—';
- var teacherMeta=teacherSnapshot?.state==='loaded'?'النسبة '+teacherSnapshot.rate+'% من '+teacherSnapshot.totalTeachers+' معلماً':'قراءة سجل المناوبة لهذا اليوم';
+ var teacherValue=teacherSnapshot?.state==='loaded'?Number(teacherSnapshot.rate).toFixed(1)+'%':'—';
+ var teacherMeta=teacherSnapshot?.state==='loaded'?'عدد المعلمين '+teacherSnapshot.lateTeachers+' من '+teacherSnapshot.totalTeachers+' معلماً · '+teacherSnapshot.events+' رصد':teacherSnapshot?.state==='error'?'تعذر تحميل سجل المناوبة':'قراءة سجل المناوبة لهذا اليوم';
  var teacherStatus=!p.teacherLatenessAccess?'غير متاح حسب الصلاحية':teacherSnapshot?.state==='loaded'?(teacherSnapshot.lateTeachers?'تحتاج متابعة':'لا توجد حالات مسجلة'):teacherSnapshot?.state==='error'?'البيانات غير متاحة حالياً':'جارٍ التحقق';
  b.innerHTML='<section class="arc-pulse-hero"><div class="arc-pulse-hero-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="arc-pulse-hero-content"><div class="arc-pulse-eyebrow"><span class="arc-pulse-live-dot"></span> يوم مدرسي نابض <span class="arc-pulse-eyebrow-line"></span> مدرسة أبو دجانة</div><div class="arc-pulse-hero-row"><div class="arc-pulse-hero-copy"><h3>كل حصة.. بداية جديدة للحياة المدرسية</h3><p>صورة تشغيلية موجزة لما يجري اليوم، مع مؤشرات من السجلات الفعلية ومسار الحصص المحفوظ.</p></div><div class="arc-pulse-date-card"><i class="fa-regular fa-calendar-check"></i><span>'+esc(p.day||'اليوم')+' · التاريخ</span><strong>'+esc(p.dateLabel)+'</strong><small dir="ltr">'+esc(p.timeLabel)+'</small></div></div><div class="arc-pulse-hero-bottom"><span><i class="fa-solid fa-clock"></i> توقيت سلطنة عُمان</span><span><i class="fa-solid fa-shield-heart"></i> مؤشرات وفق الصلاحيات الحالية</span></div></div></section><section class="arc-pulse-kpi-section"><div class="arc-pulse-section-head"><div><span>LIVE DAILY SNAPSHOT</span><h3>مؤشرات اليوم</h3><p>ملخص سريع للحضور والانضباط والسلوك ورصد الحصص، وليس تقريراً تحليلياً أو كشفاً للطباعة.</p></div><span class="arc-pulse-section-mark"><i class="fa-solid fa-heart-pulse"></i> نبض المدرسة</span></div><div class="arc-pulse-grid">'+
- pulseMetricCard('Absence','الطلاب الغائبون اليوم',absentValue,absentMeta,absentStatus,'عدد الطلاب الفريدين المسجل غيابهم اليوم مقارنة بطلاب الصفوف التي رُصد حضورها.','fa-user-xmark','#e46a83',!p.attendanceAccess)+
+ pulseMetricCard('Absence','عدد الطلاب الغائبين اليوم',absentValue,absentMeta,absentStatus,'عدد الطلاب الفريدين المسجل غيابهم اليوم في الصفوف التي رُصد حضورها.','fa-user-xmark','#e46a83',!p.attendanceAccess)+
+ pulseMetricCard('AbsenceRate','نسبة الغياب اليوم',absenceRateValue,absenceRateMeta,absenceRateStatus,'نسبة الطلاب الغائبين من إجمالي طلاب الصفوف التي سُجل حضورها اليوم.','fa-chart-pie','#d49a42',!p.attendanceAccess)+
  pulseMetricCard('Escape','حالات التسرب اليوم',escapeValue,escapeMeta,escapeStatus,'طلاب فريدون سُجلت حالتهم متسرباً في رصد الحضور اليوم.','fa-person-running','#e2ad52',!p.attendanceAccess)+
  pulseMetricCard('Behavior','الملاحظات السلوكية اليوم',behaviorValue,behaviorMeta,behaviorStatus,'عدد الملاحظات غير الطبيعية المسجلة فعلياً اليوم، دون تحليل الاتجاهات.','fa-scale-balanced','#54b8a7',!p.behaviorAccess)+
- pulseMetricCard('TeacherLate','المعلمون المرصود تأخرهم عن الحصص',teacherValue,teacherMeta,teacherStatus,'وفق سجل رصد المناوبة المعتمد لهذا اليوم؛ النسبة من إجمالي المعلمين في الدليل.','fa-chalkboard-user','#579bd3',!p.teacherLatenessAccess)+
+ pulseMetricCard('TeacherLate','نسبة المعلمين المتأخرين عن الحصص',teacherValue,teacherMeta,teacherStatus,'نسبة المعلمين الذين رُصد تأخرهم عن الحصص اليوم من إجمالي المعلمين في الدليل.','fa-chalkboard-user','#579bd3',!p.teacherLatenessAccess)+
  '</div></section><section class="arc-pulse-current '+phaseTone+'"><div class="arc-pulse-current-icon"><i class="fa-solid '+phaseIcon+'"></i></div><div class="arc-pulse-current-copy"><span class="arc-pulse-kicker">المشهد الحالي</span><h3>'+esc(s.title)+'</h3><p>'+esc(s.description)+'</p>'+detail+'</div>'+(s.kind==='current'?'<div class="arc-pulse-current-progress"><strong>'+s.progress+'%</strong><span>من زمن الحصة</span><div><i style="width:'+s.progress+'%"></i></div></div>':'')+'</section><section class="arc-pulse-route"><div class="arc-pulse-section-head"><div><span>THE SCHOOL DAY</span><h3>رحلة الحصص</h3><p>تتغير حالة كل حصة بحسب الساعة الحالية وأوقاتها المحفوظة.</p></div><span class="arc-pulse-section-mark"><i class="fa-solid fa-school"></i> '+(p.configuredPeriods?p.configuredPeriods+' حصص مرتبطة':'بانتظار الأوقات')+'</span></div><div class="arc-pulse-timeline-scroll"><div class="arc-pulse-track">'+periodMarkup+'</div></div></section><div class="arc-pulse-foot"><span><i class="fa-solid fa-shield-halved"></i> لا تتغير سجلات المدرسة من هذه المؤشرات</span><span>ملخص اليوم فقط · التفاصيل والتحليلات والطباعة في أقسامها المستقلة</span></div>';
  pulseStartClock();
  pulseTeacherLatenessSnapshot(p.date,!!forceTeacherRefresh);
@@ -18543,7 +18547,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 @media(prefers-reduced-motion:reduce){#adminRecordsCenterModal .arc-pulse-period{transition:none!important}}
 
 #adminRecordsCenterModal .arc-pulse-kpi-section{margin:0 0 21px}
-#adminRecordsCenterModal .arc-pulse-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#adminRecordsCenterModal .arc-pulse-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 #adminRecordsCenterModal .arc-pulse-card{min-width:0;position:relative;overflow:hidden;border:1px solid #e3eceb;border-radius:19px;background:linear-gradient(150deg,#fff 0%,#fbfefd 72%,#f2f8f7 100%);box-shadow:0 9px 25px #285b5510,inset 0 1px #fff;padding:15px;display:flex;flex-direction:column;gap:7px}
 #adminRecordsCenterModal .arc-pulse-card:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,var(--pulse-tone),transparent)}
 #adminRecordsCenterModal .arc-pulse-card:after{content:"";position:absolute;width:115px;height:115px;left:-62px;bottom:-76px;border-radius:50%;background:var(--pulse-tone);opacity:.07;pointer-events:none}
@@ -18559,7 +18563,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #adminRecordsCenterModal .arc-pulse-card-status.stable{background:#e7f7ec;color:#33865a}
 #adminRecordsCenterModal .arc-pulse-card-status.pending{background:#eef3f7;color:#6c8490}
 #adminRecordsCenterModal .arc-pulse-card-description{margin-top:auto;color:#86999a;font-size:9px;line-height:1.8}
-@media(max-width:950px){#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:680px){#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#adminRecordsCenterModal .arc-pulse-card{padding:11px;border-radius:15px}#adminRecordsCenterModal .arc-pulse-card-title{font-size:10px}#adminRecordsCenterModal .arc-pulse-card-meta{font-size:8px}#adminRecordsCenterModal .arc-pulse-card-description{font-size:8px}}
 </style>
 
