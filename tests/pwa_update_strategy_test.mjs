@@ -287,7 +287,7 @@ test('PWA activation preserves caches owned by other apps on the same origin', (
 
 test('login screen is never covered by the PWA update notice after a worker takeover', () => {
   const updateStart = html.indexOf("const hadControllerAtStartup = Boolean(navigator.serviceWorker.controller);");
-  const updateEnd = html.indexOf('navigator.serviceWorker.addEventListener("controllerchange"', updateStart);
+  const updateEnd = html.indexOf("  // Register immediately instead of waiting for window.load", updateStart);
   const lifecycle = html.slice(updateStart, updateEnd);
   assert.ok(lifecycle.includes('document.body.classList.contains("login-mode")'));
   assert.ok(lifecycle.includes("if (loginIsVisible)") && lifecycle.includes("window.location.reload()"));
