@@ -17,7 +17,7 @@ function section(source, start, end) {
 }
 
 test("permission editor presents permanent daily duty and duty management separately", () => {
-  const modal = section(html, 'id="teacherPermissionsModal"', 'id="generalModal"');
+  const modal = section(html, 'id="teacherPermissionsModal"', 'id="adminModal"');
   assert.match(modal, /id="perm_p_duty"[\s\S]*المناوبة اليومية الدائمة/);
   assert.match(modal, /id="perm_p_dutyManagement"[\s\S]*إدارة المناوبة في لوحة التحكم/);
   const editor = section(html, "function readEditableTeacherPermission", "function openPermissionsModal");
