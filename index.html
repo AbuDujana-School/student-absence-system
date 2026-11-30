@@ -107,7 +107,6 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
   .period-btn:hover { transform: translateY(-4px) scale(1.02); }
   .period-btn:active { transform: scale(.96); }
   .student-name-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .85rem; border-radius: 1rem; font-weight: 800; font-size: .82rem; letter-spacing: .01em; box-shadow: 0 4px 10px -4px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.25); border: 1px solid rgba(255,255,255,.25); }
-  .chart-container { position: relative; width: 100%; }
 
 /* ============ Automatic student notices ============ */
 #saNoticeModal{z-index:100000;align-items:flex-start;justify-content:center;overscroll-behavior:contain;padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom))!important}
@@ -135,19 +134,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 .sa-notice-cutline span{position:absolute;left:50%;top:-3.3mm;transform:translateX(-50%);background:#fff;color:#64748b;padding:0 3mm;font-size:10pt}
 .sa-notice-page:last-child{margin-bottom:0}
 #saStudentProfilePrintRoot{font-family:'Tajawal',Arial,sans-serif;color:#111827;direction:rtl}
-.sa-student-profile-doc{background:#fff;color:#111827;padding:10mm;line-height:1.65}
-.sa-student-profile-doc h1,.sa-student-profile-doc h2{text-align:center;font-weight:900}
-.sa-student-profile-doc table{width:100%;border-collapse:collapse;font-size:10pt;margin:3mm 0}
-.sa-student-profile-doc th,.sa-student-profile-doc td{border:1px solid #cbd5e1;padding:2mm;text-align:right;vertical-align:top}
-.sa-student-profile-doc th{background:#f1f5f9}
 @media print{
- body.sa-student-profile-print-mode *{visibility:hidden!important}
- body.sa-student-profile-print-mode #saStudentProfilePrintRoot,
- body.sa-student-profile-print-mode #saStudentProfilePrintRoot *{visibility:visible!important}
- body.sa-student-profile-print-mode #saStudentProfilePrintRoot{display:block!important;position:absolute!important;inset:0!important;width:100%!important;background:#fff!important}
- body.sa-student-profile-print-mode .sa-student-profile-doc{padding:0!important}
- body.sa-student-profile-print-mode .sa-student-profile-doc table{break-inside:auto}
- body.sa-student-profile-print-mode .sa-student-profile-doc tr{break-inside:avoid;page-break-inside:avoid}
 }
 @media print{
  @page{size:A4 portrait;margin:0}
@@ -168,9 +155,6 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
  #saNoticePrintRoot>.sa-notice-page:last-child{break-after:auto!important;page-break-after:auto!important}
  #saNoticePrintRoot>.sa-notice-page .sa-notice-card,
  #saNoticePrintRoot>.sa-notice-page .sa-notice-card *{break-inside:avoid!important;page-break-inside:avoid!important}
- .sa-notice-card.fit-tight .notice-items li{margin:.5mm 0!important}
- .sa-notice-card.fit-tight .notice-intro,.sa-notice-card.fit-tight .notice-conclusion{margin:.7mm 0!important}
- .sa-notice-card.fit-tight .notice-signatures{margin-top:1mm!important}
 
  .sa-notice-card{overflow:hidden!important;border:1px solid #94a3b8!important;border-radius:4px!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .sa-notice-cutline{border-top:1.2px dashed #64748b!important;margin:0!important}
@@ -219,12 +203,6 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 .sa-notice-card.full .notice-intro,
 .sa-notice-card.full .notice-conclusion{line-height:1.2!important;margin:.7mm 0!important}
 .sa-notice-card.full .notice-items li{line-height:1.18!important;margin:.45mm 0!important}
-
-/* When content is exceptionally long, retain the existing safe-fit shrink,
-   but keep text black and spacing readable as far as the available area allows. */
-.sa-notice-card.fit-tight .notice-items li{line-height:1.08!important}
-.sa-notice-card.fit-tight .notice-intro,
-.sa-notice-card.fit-tight .notice-conclusion{line-height:1.1!important}
 @media print{
  .sa-notice-card,.sa-notice-card *{color:#111!important}
  .sa-notice-card{background:#fff!important;border-color:#d1d5db!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -648,7 +626,6 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
   input[type="checkbox"] { accent-color: var(--brand-turquoise) !important; }
   #generalModalBody table thead tr, #sec-reports table thead tr, #needsAttentionContainer table thead tr, #classStatsTableContainer table thead tr, #teacherActivityStatsContainer table thead tr, #behaviorTopStudentsContainer table thead tr, #smartAlertsContainer table thead tr { background: var(--brand-turquoise-mist) !important; }
   #cardCountAbsent, #cardCountEscape, #cardCountLate, #cardCountOutside { font-family: 'Tajawal', sans-serif !important; letter-spacing: -0.02em; }
-  .chart-container { padding: 0.25rem; }
   .dark body { background-color: #08111b !important; }
   .dark .glass-card { background: #0f1a2b !important; border-color: rgba(255,255,255,.06) !important; }
   .dark header { background: linear-gradient(135deg, var(--brand-navy-dark) 0%, var(--brand-navy-deep) 100%) !important; }
@@ -1780,9 +1757,6 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
   white-space:normal!important;
   overflow-wrap:anywhere!important;
   word-break:normal!important;
-}
-#saNoticePrintRoot .sa-notice-card.fit-tight .notice-items li {
-  line-height:var(--notice-line-height,1.18)!important;
 }
 #saNoticePrintRoot .sa-notice-cutline {
   flex:0 0 0!important;
@@ -5818,12 +5792,12 @@ async function saLoadSupervisionTrend(scope="own"){
   }catch(e){if(status){status.textContent=e?.message||"تعذر تحميل مؤشر الأداء.";status.classList.remove("hidden");}if(saSupervisionTrendChart){saSupervisionTrendChart.destroy();saSupervisionTrendChart=null;}if(saSupervisionBehaviorChart){saSupervisionBehaviorChart.destroy();saSupervisionBehaviorChart=null;}}
 }
 function saCanViewCompetition(){const p=saReportPermissions||{};return isGeneralAdminUser(saSession?.principal)||p.can_view_competition===true;}
-function saDateShift(value,days){const d=new Date(value+"T12:00:00.000Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
+
 function saSetReportDateInputs(prefix,fromValue,toValue,preset){const from=document.getElementById(prefix+"From"),to=document.getElementById(prefix+"To"),select=document.getElementById(prefix+"DatePreset");if(!from||!to||!select)return;from.value=fromValue;to.value=toValue;select.value=preset;from.disabled=to.disabled=preset!=="custom";syncReportPeriodControls(prefix);}
 function saInitReportDateInputs(prefix){const today=getOmanLocalDate(),from=document.getElementById(prefix+"From"),to=document.getElementById(prefix+"To"),select=document.getElementById(prefix+"DatePreset");if(!from||!to||!select)return;if(!from.value&&!to.value){saSetReportDateInputs(prefix,today,today,"today");return;}const preset=from.value===today&&to.value===today?"today":select.value==="week"?"week":"custom";select.value=preset;from.disabled=to.disabled=preset!=="custom";syncReportPeriodControls(prefix);}
 function syncReportPeriodControls(prefix){const preset=document.getElementById(prefix+"DatePreset")?.value||"today",range=document.getElementById(prefix+"ReportDateRange"),todayBtn=document.getElementById(prefix+"ReportPeriodTodayBtn"),customBtn=document.getElementById(prefix+"ReportPeriodCustomBtn"),isCustom=preset==="custom";if(range)range.style.display=isCustom?"grid":"none";["From","To"].forEach(suffix=>{const input=document.getElementById(prefix+suffix),label=input?.closest("label");if(label)label.style.display=isCustom?"block":"none";});todayBtn?.classList.toggle("is-active",preset==="today");customBtn?.classList.toggle("is-active",isCustom);}
 function saSetReportPeriodMode(prefix,mode){if(prefix!=="sa"&&prefix!=="rep")return;if(mode!=="today"&&mode!=="custom")return;const today=getOmanLocalDate(),from=document.getElementById(prefix+"From"),to=document.getElementById(prefix+"To"),select=document.getElementById(prefix+"DatePreset");if(!from||!to||!select)return;if(mode==="today"){saSetReportDateInputs(prefix,today,today,"today");if(prefix==="sa")saLoadReport();else repLoadReport();return;}if(!from.value)from.value=today;if(!to.value)to.value=from.value;select.value="custom";from.disabled=to.disabled=false;syncReportPeriodControls(prefix);try{if(typeof from.showPicker==="function")from.showPicker();else from.focus();}catch(_){from.focus();}}
-function saApplyReportDatePreset(preset){const today=getOmanLocalDate();if(preset==="custom"){document.getElementById("saFrom").disabled=false;document.getElementById("saTo").disabled=false;return;}if(preset!=="today"&&preset!=="week")return;saSetReportDateInputs("sa",preset==="week"?saDateShift(today,-7):today,today,preset);saLoadReport();}
+
 const reportDateCommitTimers={sa:null,rep:null};
 function saCommitReportDateChange(prefix){const select=document.getElementById(prefix+"DatePreset"),from=document.getElementById(prefix+"From"),to=document.getElementById(prefix+"To");if(!select||!from||!to)return;select.value="custom";from.disabled=false;to.disabled=false;syncReportPeriodControls(prefix);if(reportDateCommitTimers[prefix])clearTimeout(reportDateCommitTimers[prefix]);reportDateCommitTimers[prefix]=setTimeout(()=>{reportDateCommitTimers[prefix]=null;const latestFrom=document.getElementById(prefix+"From")?.value||"",latestTo=document.getElementById(prefix+"To")?.value||"";if(!latestFrom||!latestTo||latestFrom>latestTo)return;if(prefix==="sa")saLoadReport();else repLoadReport();},180);}
 function saOnReportDateChanged(){saCommitReportDateChange("sa");}
@@ -5927,11 +5901,6 @@ async function saSetupCompetitionPanel(){
     if(status){status.textContent=error?.message||"تعذر تحميل إعدادات البطولة.";status.classList.remove("hidden");}
   }
 }
-function saCompetitionDayLabel(date){
-  const weekday=new Date(date+"T12:00:00.000Z").getUTCDay();
-  const days=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-  return (days[weekday]||"")+" "+date.slice(5);
-}
 function saRefreshCompetitionAfterRecordSave(){const panel=document.getElementById("saCompetitionPanel");if(panel&&!panel.classList.contains("hidden")&&saCanViewCompetition())saLoadCompetition();}
 let saCompetitionCutoffRefreshTimer=null;
 function saScheduleCompetitionCutoffRefresh(){
@@ -6017,10 +5986,6 @@ async function saLoadCompetition(){
     if(podium)podium.innerHTML='<div class="col-span-full rounded-xl border border-red-200 bg-red-50 p-5 text-center text-xs font-bold text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">'+escapeHtml(error?.message||"تعذر تحميل نتائج البطولة")+'</div>';
     saScheduleCompetitionCutoffRefresh();
   }
-}
-function saSetCompetitionCompareScope(scope){
-  window.saCompetitionCompareScope=scope==="own"?"own":"all";
-  if(saCompetitionData)saRenderCompetition(saCompetitionData);
 }
 function saRenderCompetition(data){
   const status=document.getElementById("saCompetitionStatus");
@@ -6722,7 +6687,6 @@ function saNoticeBackToConfig(){
   document.getElementById("saNoticePrintRoot").innerHTML="";
   saNoticeLastGenerated=[];saNoticeOfficialCommitted=false;
 }
-function saNoticeStartYear(){return 2000;}
 function saNoticePeriodKey(session){
   let value=session?.period;
   if(value==null||value===""){const match=String(session?.record_key||"").match(/_p(\d+)$/);if(match)value=match[1];}
@@ -6847,60 +6811,6 @@ function saNoticeBuildPages(students,perPage=3){
     pages.push({level:capacity===3?"three":capacity===2?"two":"one",items});
   }
   return pages;
-}
-function saNoticeFitCards(scope){
-  const root=scope||document.getElementById("saNoticePrintRoot");if(!root)return true;
-  let overflow=0;
-  root.querySelectorAll(".sa-notice-card").forEach(card=>{
-    card.removeAttribute("data-fit-failed");
-    card.classList.remove("fit-tight","fit-ultra");
-    ["font-size","line-height","--notice-line-height","--notice-item-gap","--notice-block-gap","--notice-card-pad"].forEach(prop=>card.style.removeProperty(prop));
-    const eventCount=Number(card.querySelectorAll(".notice-items li").length)||1;
-    const textLength=(card.querySelector(".notice-items")?.innerText||"").length;
-    const density=Math.max(eventCount,textLength/95);
-    // Fit each notice against its actual rendered height. First use the full
-    // available card space, then progressively tighten spacing and typography.
-    // Three students remain the target per A4 page; the caller only falls back
-    // to two/one when a complete, readable three-card page cannot be achieved.
-    const baseFont=11.5;
-    const levels=[
-      {shrink:0,line:1.42,item:1.25,block:1.15,pad:2.6},
-      {shrink:.25,line:1.38,item:1.0,block:1.0,pad:2.3},
-      {shrink:.5,line:1.34,item:.8,block:.8,pad:2.0},
-      {shrink:.8,line:1.30,item:.6,block:.65,pad:1.8},
-      {shrink:1.1,line:1.26,item:.45,block:.5,pad:1.6},
-      {shrink:1.5,line:1.22,item:.35,block:.4,pad:1.4}
-    ];
-    let fitted=false;
-    for(let i=0;i<levels.length;i++){
-      const level=levels[i];
-      const fontSize=Math.max(8.6,baseFont-level.shrink);
-      card.style.setProperty("font-size",fontSize+"pt","important");
-      card.style.setProperty("--notice-line-height",String(level.line));
-      card.style.setProperty("--notice-item-gap",level.item+"mm");
-      card.style.setProperty("--notice-block-gap",level.block+"mm");
-      card.style.setProperty("--notice-card-pad",level.pad+"mm");
-      if(i>=2)card.classList.add("fit-tight");
-      if(i>=4)card.classList.add("fit-ultra");
-      void card.offsetHeight;
-      const content=card.firstElementChild;
-      const footer=card.querySelector(".notice-signatures");
-      const list=card.querySelector(".notice-items");
-      const listFits=!list||list.scrollHeight<=list.clientHeight+1;
-      const contentHeight=content?content.scrollHeight:card.scrollHeight;
-      const available=content?content.clientHeight:card.clientHeight;
-      const cardRect=card.getBoundingClientRect();
-      const footerRect=footer?footer.getBoundingClientRect():null;
-      const contentRect=content?content.getBoundingClientRect():null;
-      const bodyFits=contentHeight<=available+1;
-      const footerFits=!footerRect||footerRect.bottom<=cardRect.bottom+1;
-      const bodyDoesNotCollide=!contentRect||!footerRect||contentRect.bottom<=footerRect.top+1;
-      const cardFits=card.scrollHeight<=card.clientHeight+1;
-      if(bodyFits&&listFits&&footerFits&&bodyDoesNotCollide&&cardFits){fitted=true;break;}
-    }
-    if(!fitted){card.dataset.fitFailed="true";overflow++;}
-  });
-  return overflow===0;
 }
 let saNoticePreviewFitRun=0;
 let saNoticePreviewReady=Promise.resolve(true);
@@ -10486,7 +10396,6 @@ function filterStudentList(containerId) {
 }
 
 /* ============ Stats with Chart.js ============ */
-function onStatsFilterChanged() { const absence = document.getElementById('statsSubSec-absence'), behaviors = document.getElementById('statsSubSec-behaviors'); if (!absence || !behaviors) return; updateCustomRangeVisibility(); if (!absence.classList.contains('hidden')) renderStudentStatsDashboard(); else if (!behaviors.classList.contains('hidden')) renderBehaviorStatsDashboard(); }
 function updateCustomRangeVisibility() { const period = document.getElementById('statsPeriodFilter'); const el = document.getElementById('customDateRangeContainer'); if (!period || !el) return; const pt = period.value; if (pt === 'custom') { el.classList.remove('hidden'); el.classList.add('flex'); } else { el.classList.add('hidden'); el.classList.remove('flex'); } }
 function switchStatsSubTab(st) {
   const a = document.getElementById('statsSubSec-absence'), b = document.getElementById('statsSubSec-behaviors');
@@ -10853,22 +10762,6 @@ function openStudentBehaviorProfileModal(className, studentName) {
 function closeStudentDetailModal() { document.getElementById('studentDetailModal').classList.add('hidden'); }
 function closeGeneralModal() { document.getElementById('generalModal').classList.add('hidden'); }
 
-function openStatusListModal(statusKey) {
-  const sessions = getFilteredAttendanceRecords();
-  const lbl = { absent: 'الغياب', escape: 'التسرب', late: 'التأخير', outside: 'الخروج' };
-  const sdm = {}, list = [];
-  sessions.forEach(s => { Object.entries(s.records).forEach(([n, st]) => { if (st === statusKey) { const k = `${s.className}::${n}::${s.date}`; if (!sdm[k]) { sdm[k] = true; list.push({ studentName: n, className: s.className, date: s.date }); } } }); });
-  list.sort((a, b) => String(a.studentName).localeCompare(String(b.studentName), 'ar'));
-  document.getElementById('generalModalTitle').innerHTML = `<i class="fa-solid fa-users text-emerald-400"></i> ${lbl[statusKey]} - ${list.length} حالة`;
-  const b = document.getElementById('generalModalBody');
-  if (list.length === 0) b.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs font-bold">لا حالات.</div>`;
-  else {
-    let html = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-slate-100 dark:bg-slate-900 border-b"><th class="p-3">الطالب</th><th class="p-3 text-center">الصف</th><th class="p-3 text-center">التاريخ</th><th class="p-3 text-center">الإجراء</th></tr></thead><tbody class="divide-y divide-slate-100">`;
-    list.forEach(item => { html += `<tr><td class="p-3 font-bold cursor-pointer" data-class="${escapeHtml(item.className)}" data-name="${escapeHtml(item.studentName)}" onclick="closeGeneralAndOpenProfileFromBtn(this)">${escapeHtml(item.studentName)}</td><td class="p-3 text-center">${ltrHtml(item.className)}</td><td class="p-3 text-center">${escapeHtml(item.date)}</td><td class="p-3 text-center"><button data-class="${escapeHtml(item.className)}" data-name="${escapeHtml(item.studentName)}" onclick="closeGeneralAndOpenProfileFromBtn(this)" class="bg-emerald-700 text-white px-3 py-1 rounded-xl font-bold">التفاصيل</button></td></tr>`; });
-    b.innerHTML = html + `</tbody></table>`;
-  }
-  document.getElementById('generalModal').classList.remove('hidden');
-}
 function openClassDetailModal(className) {
   const sessions = getFilteredAttendanceRecords().filter(s => s.className === className);
   const sdm = {}, list = [];
@@ -12075,7 +11968,7 @@ function repOnStatusFilterChange(changedId){
   }
 }
 
-function repApplyReportDatePreset(preset){const today=getOmanLocalDate();if(preset==="custom"){document.getElementById("repFrom").disabled=false;document.getElementById("repTo").disabled=false;return;}if(preset!=="today"&&preset!=="week")return;saSetReportDateInputs("rep",preset==="week"?saDateShift(today,-7):today,today,preset);repLoadReport();}
+
 function repOnReportDateChanged(){saCommitReportDateChange("rep");}
 function repUpdateSelectedClassCount(){const count=repGetSelectedReportClasses().length;const el=document.getElementById("repSelectedClassesCount");if(el)el.textContent=count+" صفوف";}
 
@@ -13582,32 +13475,6 @@ function generateSmartAlerts() {
   let h = `<table class="w-full text-xs text-right border-collapse"><thead><tr class="bg-red-50 border-b"><th class="p-3">الطالب</th><th class="p-3 text-center">الصف</th><th class="p-3 text-center">غياب</th><th class="p-3 text-center">تأخير</th><th class="p-3 text-center">تسرب</th><th class="p-3 text-center">خارج</th><th class="p-3 text-center">الإجمالي</th></tr></thead><tbody class="divide-y divide-slate-100">`;
   f.forEach(d => { h += `<tr><td class="p-3 font-bold text-emerald-700">${escapeHtml(d.studentName)}</td><td class="p-3 text-center">${ltrHtml(d.className)}</td><td class="p-3 text-center">${d.absent}</td><td class="p-3 text-center">${d.late}</td><td class="p-3 text-center">${d.escape}</td><td class="p-3 text-center">${d.outside}</td><td class="p-3 text-center"><span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full font-bold">${d.total}</span></td></tr>`; });
   c.innerHTML = h + `</tbody></table>`;
-}
-function openDailyAdminReportModal() {
-  const t = getOmanLocalDate();
-  const tot = { absent: 0, escape: 0, late: 0, outside: 0 };
-  const seen = new Set();
-  Object.entries(db.attendance).forEach(([k, s]) => { const p = parseAttendanceKey(k); if ((s.date || p.date) !== t) return; Object.entries(s.records || {}).forEach(([n, st]) => { if (st === 'present') return; const u = `${p.className}::${n}::${st}`; if (!seen.has(u)) { seen.add(u); if (tot[st] !== undefined) tot[st]++; } }); });
-  const html = `<div id="printableDailyReport" class="space-y-4 p-2"><div class="text-center border-b pb-3"><h3 class="font-extrabold text-base text-emerald-900">التقرير اليومي</h3><p class="text-xs text-slate-500">${SCHOOL_NAME} | ${escapeHtml(t)}</p></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center"><div class="p-3.5 bg-slate-50 rounded-2xl border"><span class="text-xs block text-slate-400 font-bold">الغياب</span><strong class="text-lg">${tot.absent}</strong></div><div class="p-3.5 bg-red-50 rounded-2xl border border-red-200"><span class="text-xs block text-red-600 font-bold">التسرب</span><strong class="text-lg text-red-700">${tot.escape}</strong></div><div class="p-3.5 bg-orange-50 rounded-2xl border border-orange-200"><span class="text-xs block text-orange-600 font-bold">التأخير</span><strong class="text-lg text-orange-700">${tot.late}</strong></div><div class="p-3.5 bg-purple-50 rounded-2xl border border-purple-200"><span class="text-xs block text-purple-600 font-bold">الخروج</span><strong class="text-lg text-purple-700">${tot.outside}</strong></div></div></div>`;
-  document.getElementById('generalModalTitle').innerHTML = `<i class="fa-solid fa-file-lines text-emerald-400"></i> التقرير اليومي`;
-  document.getElementById('generalModalBody').innerHTML = html + `<div class="text-center pt-3"><button onclick="printDailyReportPDF()" class="bg-emerald-700 text-white px-5 py-2.5 rounded-2xl text-xs font-bold"><i class="fa-solid fa-print"></i> طباعة</button></div>`;
-  document.getElementById('generalModal').classList.remove('hidden');
-}
-function printDailyReportPDF() {
-  const source = document.getElementById('printableDailyReport');
-  if (!source) { showToast('تعذر العثور على بيانات التقرير اليومي.', 'error'); return; }
-  const w = window.open('', '_blank');
-  if (!w) { showToast('يرجى السماح بالنوافذ المنبثقة لطباعة التقرير.', 'error'); return; }
-  const content = source.innerHTML;
-  const school = typeof SCHOOL_NAME !== 'undefined' ? SCHOOL_NAME : 'مدرسة أبو دجانة الأنصاري';
-  const date = getOmanLocalDate();
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>التقرير اليومي</title>'+
-    '<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">'+
-    '<style>@page{size:A4 portrait;margin:15mm}*{box-sizing:border-box}body{font-family:Tajawal,Arial,sans-serif;color:#1e293b;direction:rtl;margin:0;background:#fff}.head{text-align:center;border-bottom:3px double #059669;padding-bottom:13px;margin-bottom:18px}.school{font-size:21px;font-weight:900;color:#065f46}.title{font-size:17px;font-weight:800;margin-top:5px}.date{font-size:11px;color:#64748b;margin-top:5px}.daily-content{padding:0}.daily-content .text-center{ text-align:center}.daily-content .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.daily-content .grid>div{border:1px solid #cbd5e1;border-radius:10px;padding:16px;text-align:center;background:#f8fafc}.daily-content .grid>div:nth-child(2){background:#fff1f2;border-color:#fecdd3}.daily-content .grid>div:nth-child(3){background:#fffbeb;border-color:#fde68a}.daily-content .grid>div:nth-child(4){background:#faf5ff;border-color:#e9d5ff}.daily-content span{display:block;font-size:12px;font-weight:800;color:#475569;margin-bottom:8px}.daily-content strong{font-size:25px;font-weight:900;color:#0f172a}.daily-content .border-b{border-bottom:1px solid #cbd5e1;padding-bottom:12px}.daily-content .text-xs{font-size:11px;color:#64748b}.footer{margin-top:35px;display:flex;justify-content:space-between;gap:20px;font-size:11px;font-weight:800}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><header class="head"><div class="school">'+esc(school)+'</div><div class="title">ملخص المتابعة اليومية للحالات</div><div class="date">تاريخ الكشف: '+esc(date)+'</div></header><main class="daily-content">'+content+'</main><footer class="footer"><span>مُعد التقرير / إدارة المدرسة: ............................</span><span>اعتماد مدير المدرسة: ............................</span></footer><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>';
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
 }
 /* ============ Duty Module ============ */
 // Management access is deliberately separate from the daily/weekly duty assignment flags.
