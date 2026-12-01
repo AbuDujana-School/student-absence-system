@@ -55,6 +55,8 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
   assert.ok(view.includes("رحلة الحصص"), "The existing live lesson timeline must remain visible.");
+  assert.ok(centerScript.includes(".arc-pulse-period.current"), "The lesson timeline must have a distinct current-period style.");
+  assert.ok(centerScript.includes(".arc-pulse-timeline-scroll"), "The lesson timeline must remain horizontally scrollable on small screens.");
   assert.match(view, /p\.periods\.map/);
   assert.match(centerScript, /data-arc-detail/);
   assert.doesNotMatch(view, /توقيت سلطنة عُمان|توقيت مسقط|طباعة PDF|تحديد الفترة|data-arc-report/);
