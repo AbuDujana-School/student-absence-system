@@ -40,11 +40,12 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(source, /absent\.set\(/);
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
-  assert.match(source, /Array\.from\(attendanceClasses\)\.reduce/);
+  assert.match(source, /Object\.values\(db\.students\|\|\{\}\)\.reduce/);
   assert.match(source, /attendanceReady/);
   assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
   assert.match(source, /teacherAbsenceAccess:rep\('reportSubstitutionDistribution'\)\|\|adminCenterReportScope/);
+  assert.match(centerScript, /locked\?' disabled aria-disabled="true"'/);
   assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
   assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
@@ -57,6 +58,12 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
+  assert.match(view, /#1E3A8A/);
+  assert.match(view, /#881337/);
+  assert.match(view, /#78350F/);
+  assert.match(view, /#9A3412/);
+  assert.match(view, /#064E3B/);
+  assert.match(view, /#134E4A/);
   assert.ok(view.includes("رحلة الحصص"), "The existing live lesson timeline must remain visible.");
   assert.ok(centerScript.includes(".arc-pulse-period.current"), "The lesson timeline must have a distinct current-period style.");
   assert.ok(centerScript.includes(".arc-pulse-timeline-scroll"), "The lesson timeline must remain horizontally scrollable on small screens.");
