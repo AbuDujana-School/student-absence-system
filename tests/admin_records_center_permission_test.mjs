@@ -81,6 +81,15 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.ok(centerScript.includes("آخر تحديث: '+updated"));
   assert.ok(centerScript.includes("arc-pulse-sheet-grip"));
   assert.match(centerScript, /@keyframes arcPulseSheetUp/);
+  assert.match(centerScript, /pulseBehaviorLabel\(r\.type\)/);
+  assert.match(centerScript, /pulseLastDetailKey=key;dlg\.dataset\.detailTheme=key/);
+  assert.match(centerScript, /window\.refreshSchoolDayPulse=function\(\)/);
+  assert.match(centerScript, /if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\)/);
+  for (const color of ["#1E3A8A", "#881337", "#78350F", "#9A3412", "#064E3B", "#134E4A"]) {
+    assert.ok(centerScript.includes(color), "detail surfaces must retain the matching requested palette: " + color);
+  }
+  assert.match(centerScript, /#arcDetailDialog>section>header h3\{color:#fff!important/);
+  assert.match(centerScript, /\.arc-pulse-detail-row\{[\s\S]*?background:linear-gradient\(135deg,var\(--detail-start\),var\(--detail-end\)\)/);
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
@@ -93,7 +102,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
   const timer = centerScript.slice(timerStart, timerEnd);
-  assert.match(timer, /setInterval\([\s\S]*?60000\)/);
+  assert.match(timer, /setInterval\([\s\S]*?15000\)/);
   assert.match(timer, /document\.hidden/);
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
@@ -154,6 +163,71 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
   assert.equal(complete.attendanceClasses, 2);
   assert.equal(complete.absenceRate, 33.3);
 });
+test("current-class absence coverage follows the active lesson and updates when a class attendance snapshot appears", () => {
+  const start = centerScript.indexOf("function pulseFormatClock(");
+  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  assert.ok(start >= 0 && end > start);
+  const source = centerScript.slice(start, end);
+  const baseDb = {
+    classes: ["9/1", "9/2"],
+    students: { "9/1": ["طالب 1"], "9/2": ["طالب 2"] },
+    attendance: {
+      "today_9_1_p2": {
+        date: "2026-12-01", className: "9/1", period: 2, teacher: "المعلم أ",
+        timestamp: "2026-12-01T04:00:00.000Z", records: { "طالب 1": { status: "present" } }
+      },
+      "today_9_2_p1": {
+        date: "2026-12-01", className: "9/2", period: 1, teacher: "المعلم ب",
+        timestamp: "2026-12-01T03:20:00.000Z", records: { "طالب 2": { status: "present" } }
+      }
+    },
+    behaviors: {}
+  };
+  const periods = [{ start: "07:00", end: "07:40" }, { start: "07:50", end: "08:30" }];
+  const run = db => vm.runInNewContext(source + "\\npulseData();", {
+    db,
+    omanNowParts: () => ({ weekday: "Tuesday", minutes: 430 }),
+    getOmanLocalDate: () => "2026-12-01",
+    getTrustedDate: () => new Date("2026-12-01T06:00:00.000Z"),
+    dutyData: () => ({ periods }),
+    toMinutes: value => {
+      if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+      const [hour, minute] = value.split(":").map(Number);
+      return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+    },
+    periodNamesMap: { 1: "الحصة الأولى", 2: "الحصة الثانية" },
+    SCHOOL_DAYS: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
+    tab: key => key === "studstats",
+    rep: () => false,
+    activeUser: null,
+    isAdminRecordsCenterScopedAccess: () => false,
+    dateKey: (key, session) => session.date,
+    parseAttendanceKey: () => ({}),
+    normalizeBehaviorRecord: () => ({ types: [], note: "" }),
+    sortClassesList: values => values
+  });
+
+  const firstSnapshot = run(baseDb);
+  assert.equal(firstSnapshot.state.kind, "current");
+  assert.equal(firstSnapshot.currentAttendance.periodNumber, 1);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.observed, row => row.className), ["9/2"]);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.pending), ["9/1"]);
+  assert.equal(firstSnapshot.currentAttendance.total, 2);
+
+  const updatedDb = structuredClone(baseDb);
+  updatedDb.attendance["today_9_1_p1"] = {
+    date: "2026-12-01", className: "9/1", period: 1, teacher: "المعلم أ",
+    timestamp: "2026-12-01T06:12:00.000Z", records: { "طالب 1": { status: "absent" } }
+  };
+  const secondSnapshot = run(updatedDb);
+  assert.deepEqual(
+    Array.from(secondSnapshot.currentAttendance.observed, row => row.className),
+    ["9/1", "9/2"]
+  );
+  assert.deepEqual(Array.from(secondSnapshot.currentAttendance.pending), []);
+  assert.equal(secondSnapshot.currentAttendance.lastUpdated, "2026-12-01T06:12:00.000Z");
+});
+
 test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
