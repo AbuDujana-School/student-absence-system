@@ -244,7 +244,7 @@ test('PWA update releases use a new worker URL, fresh app-shell cache, and bound
   assert.ok(workerRegistration);
   const expectedWorkerVersion = appBuildVersion.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(new URL(workerRegistration[1], "https://school.example/").searchParams.get("v"), expectedWorkerVersion);
-  assert.match(sw, /abudujana-app-v75/);
+  assert.match(sw, /abudujana-app-v78/);
   assert.match(sw, /abudujana-static-v80/);
   const installStart = sw.indexOf("self.addEventListener('install'");
   const installEnd = sw.indexOf("self.addEventListener('activate'", installStart);
