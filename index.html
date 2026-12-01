@@ -17488,11 +17488,12 @@ s.textContent+="\n#adminRecordsCenterModal .arc-report-grid-lux{display:grid;gri
 #adminRecordsCenterModal .arc-pulse-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 2px;color:#64748b;font-size:10px;font-weight:800}
 #adminRecordsCenterModal .arc-pulse-foot i{color:#0f766e;margin-left:5px}
 #adminRecordsCenterModal .arc-detail-dialog{align-items:end;place-items:end center;padding:0;background:rgba(3,14,24,.64);backdrop-filter:blur(10px)}
-#adminRecordsCenterModal .arc-detail-dialog>section{width:min(820px,100%);max-height:88%;padding:20px 22px max(22px,env(safe-area-inset-bottom));border:1px solid rgba(251,191,36,.42);border-radius:25px 25px 0 0;background:#f8fafc;color:#0B192C;box-shadow:0 24px 75px rgba(0,0,0,.35)}
+#adminRecordsCenterModal .arc-detail-dialog>section{width:min(820px,100%);max-height:88%;padding:20px 22px max(22px,env(safe-area-inset-bottom));border:1px solid rgba(251,191,36,.42);border-radius:25px 25px 0 0;background:#f8fafc;color:#0B192C;box-shadow:0 24px 75px rgba(0,0,0,.35);animation:arcPulseSheetUp .32s cubic-bezier(.2,.85,.3,1)}
 #adminRecordsCenterModal .arc-detail-dialog>section>header{position:sticky;top:-20px;z-index:2;margin:-20px -22px 15px;padding:18px 22px 13px;border-bottom:1px solid #dbe5e8;border-radius:23px 23px 0 0;background:#f8fafc;color:#0B192C}
 #adminRecordsCenterModal .arc-detail-dialog>section>header h3{margin:0;color:#0B192C;font-size:17px;font-weight:950;line-height:1.55}
 #adminRecordsCenterModal .arc-detail-dialog>section>header button{flex:0 0 40px;width:40px;height:40px;border:1px solid #d7e1e5;border-radius:13px;background:#0B192C;color:#fff;font-size:18px}
 #adminRecordsCenterModal .arc-pulse-sheet-grip{display:block;width:42px;height:4px;margin:0 auto 10px;border-radius:99px;background:#cbd5e1}
+@keyframes arcPulseSheetUp{from{opacity:0;transform:translate3d(0,100%,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 #adminRecordsCenterModal .arc-pulse-detail-meta{display:grid;gap:5px;margin:0 0 14px;padding:12px 13px;border:1px solid #dbe5e8;border-radius:14px;background:#eef5f4;color:#183653;font-size:10px;line-height:1.8;font-weight:800}
 #adminRecordsCenterModal .arc-pulse-detail-meta p{margin:2px 0 0;color:#64748b;font-weight:700}
 #adminRecordsCenterModal .arc-pulse-detail-list{display:grid;gap:8px}
@@ -17596,7 +17597,7 @@ function pulseCollectDay(date){
    });
   });
  }
- var denominator=Array.from(attendanceClasses).reduce(function(total,className){var roster=db.students?.[className];return total+(Array.isArray(roster)?roster.length:0);},0);
+ var denominator=Object.values(db.students||{}).reduce(function(total,roster){return total+(Array.isArray(roster)?roster.length:0);},0);
  return {date:date,absent:Array.from(absent.values()),escape:Array.from(escape.values()),behavior:Array.from(behavior.values()),attendanceSessions:attendanceSessions,attendanceClasses:attendanceClasses,attendanceDenominator:denominator,attendanceReady:attendanceSessions.length>0&&denominator>0,behaviorSessions:behaviorSessions,behaviorReady:behaviorSessions>0,attendanceLastUpdated:attendanceLastUpdated,behaviorLastUpdated:behaviorLastUpdated};
 }
 function pulseData(){
@@ -17623,7 +17624,7 @@ function pulseData(){
  return {date:date,yesterday:yesterday,dateLabel:dateLabel,timeLabel:pulseFormatClock(now.minutes),day:day,isSchoolDay:isSchoolDay,periods:timeline,state:state,absent:todayData.absent,escape:todayData.escape,behavior:todayData.behavior,attendanceSessions:todayData.attendanceSessions.length,attendanceClasses:todayData.attendanceClasses.size,attendanceDenominator:todayData.attendanceDenominator,attendanceReady:todayData.attendanceReady,behaviorSessions:todayData.behaviorSessions,behaviorReady:todayData.behaviorReady,attendanceLastUpdated:todayData.attendanceLastUpdated,behaviorLastUpdated:todayData.behaviorLastUpdated,yesterdayAbsentCount:yesterdayData.absent.length,yesterdayEscapeCount:yesterdayData.escape.length,yesterdayBehaviorCount:yesterdayData.behavior.length,yesterdayAttendanceReady:yesterdayData.attendanceReady,yesterdayBehaviorReady:yesterdayData.behaviorReady,yesterdayAbsenceRate:yesterdayRate,absenceRate:absenceRate,attendanceAccess:tab('studstats'),behaviorAccess:tab('behaviorstats'),teacherLatenessAccess:rep('reportDutyTeacherLateness')||adminCenterReportScope,teacherAbsenceAccess:rep('reportSubstitutionDistribution')||adminCenterReportScope,currentAttendance:{periodNumber:periodNo,total:classNames.length,observed:observed,pending:pending,lastUpdated:pulseLatestTimestamp(observed,'timestamp'),ready:periodNo!==null&&classNames.length>0},classDirectory:classNames};
 }
 function pulseMetricCard(key,detailKey,title,value,secondary,comparison,status,description,icon,start,end,source,updated,locked){
- var id='arcPulse'+key;return '<button type="button" class="arc-pulse-card" style="--pulse-start:'+start+';--pulse-end:'+end+'" data-arc-detail="'+detailKey+'">'+
+ var id='arcPulse'+key;return '<button type="button" class="arc-pulse-card" style="--pulse-start:'+start+';--pulse-end:'+end+'" data-arc-detail="'+detailKey+'"'+(locked?' disabled aria-disabled="true"':'')+'>'+
  '<span class="arc-pulse-card-top"><span class="arc-pulse-card-icon"><i class="fa-solid '+icon+'"></i></span><span class="arc-pulse-card-tag">'+(locked?'غير متاح بالصلاحية':'عرض التفاصيل')+'</span></span><span class="arc-pulse-card-title">'+title+'</span><strong class="arc-pulse-card-value" id="'+id+'Value">'+value+'</strong><span class="arc-pulse-card-secondary" id="'+id+'Meta">'+secondary+'</span>'+
  (comparison?'<span class="arc-pulse-card-comparison" id="'+id+'Comparison">'+comparison+'</span>':'')+'<span class="arc-pulse-card-status" id="'+id+'Status">'+status+'</span><span class="arc-pulse-card-description">'+description+'</span>'+
  '<span class="arc-pulse-card-source"><span id="'+id+'Source">المصدر: '+source+'</span><span id="'+id+'Updated">آخر تحديث: '+updated+'</span></span></button>';
