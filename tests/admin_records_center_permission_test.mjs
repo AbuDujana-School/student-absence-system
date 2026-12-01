@@ -152,6 +152,8 @@ test("teacher lateness duration uses the saved period start and Muscat-local led
   assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", periods), "6 دقائق");
   assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", []), "غير متاح لعدم اكتمال التوقيت");
   assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-02", periods), "غير متاح لاختلاف تاريخ التوثيق");
+  assert.equal(run({ period: 2, created_at: "2026-12-01T05:02:00.000Z" }, "2026-12-01", periods), "قبل بداية الحصة بـ 3 دقائق");
+  assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", []), "غير متاح لعدم اكتمال التوقيت");
 });
 
 test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
