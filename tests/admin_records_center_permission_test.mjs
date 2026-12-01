@@ -82,7 +82,17 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /لم يُحفظ رصد الغياب لهذا الصف في أي حصة/);
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
-  assert.match(detail, /مدة التأخير: غير مسجلة/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المرصودة'/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','المعلم الراصد','وقت الرصد','السبب'/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','نوع السلوك'/);
+  assert.match(detail, /مدة التأخير حتى توثيق البلاغ/);
+  assert.match(detail, /pulseLatenessDuration\(r,pulse\.date\)/);
+  assert.match(detail, /تُحسب المدة من بداية الحصة المحفوظة/);
+  assert.match(centerScript, /function pulseLatenessDuration\(row,date\)/);
+  assert.match(centerScript, /إجمالي السجلات المعروضة:/);
+  assert.match(centerScript, /teacherLate.*arc-pulse-detail-row/);
+  assert.doesNotMatch(centerScript, /tools\.id='arcPulseMeta'/);
+  assert.match(centerScript, /title\.style\.display=pulseHeader\?'none'/);
   assert.match(detail, /body\.innerHTML=content\+pulseDetailMeta\(src,updated,note\)/);
   assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
   assert.match(centerScript, /data-detail-theme/);
