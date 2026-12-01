@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const adapter=html.match(/<script id="substitution-single-screen-adapter">([\s\S]*?)<\/script>/)?.[1]||'';
+const reserveWorkflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
 const style=html.match(/<style id="substitution-single-screen-theme-v3">([\s\S]*?)<\/style>/)?.[1]||'';
 test('single-screen adapter is installed and creates the four independent portal destinations',()=>{
  assert.ok(adapter.length>5000);for(const name of ['date','edit','archive','stats','absentees','smart'])assert.ok(adapter.includes("'"+name+"'"));
@@ -294,7 +295,7 @@ test('official reserve printing waits for layout and fonts and rejects empty pri
 });
 
 test('canonical reserve date guard binds capture listeners only once per input node',()=>{
-  const guard=adapter.match(/if\(distributionDate\.dataset\.canonicalPastDateGuard!=="1"\)\{[\s\S]*?distributionDate\.addEventListener\("input",enforceNoPastDistributionDate,true\);[\s\S]*?distributionDate\.addEventListener\("change",enforceNoPastDistributionDate,true\);[\s\S]*?\}/);
+  const guard=reserveWorkflow.match(/if\(distributionDate\.dataset\.canonicalPastDateGuard!=="1"\)\{[\s\S]*?distributionDate\.addEventListener\("input",enforceNoPastDistributionDate,true\);[\s\S]*?distributionDate\.addEventListener\("change",enforceNoPastDistributionDate,true\);[\s\S]*?\}/);
   assert.ok(guard,'date guard must be protected against repeated reserve-view installation');
   assert.match(guard[0],/canonicalPastDateGuard="1"/);
 });
