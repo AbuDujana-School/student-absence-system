@@ -7868,6 +7868,7 @@ function refreshCloudDependentViews() {
     if (!document.getElementById('classesView')?.classList.contains('hidden')) renderClassesGrid();
     if (!document.getElementById('behaviorClassesView')?.classList.contains('hidden')) renderBehaviorClassesGrid();
     refreshDutyDashboardCard();
+    if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
   } catch (error) { console.error('Cloud refresh view update failed:', error); }
 }
 
@@ -9874,6 +9875,7 @@ async function saveAttendanceSession() {
     db.attendance[key] = { teacher: activeUser.name, className: selectedClass, period: parseInt(period), records: { ...currentAttendanceRecord }, timestamp: getTrustedDate().toISOString() };
     dirtySets.attendance.add(key);
     const success = await saveSystemDataToCloud();
+    if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
     if (success) { attendanceDirty = false; attendanceUndoStack = []; document.getElementById('unsavedStatusIndicator').textContent = "تم الحفظ"; showToast("تم حفظ الحصة!", 'success'); loadSessionAttendance(); saRefreshCompetitionAfterRecordSave(); }
     else document.getElementById('unsavedStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
   } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
@@ -17398,7 +17400,7 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
    authenticated state and existing report functions without changing auth. */
 (function(){
 'use strict';
-var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null,pulseClockTimer=null,pulseTeacherLatenessCache=null,pulseTeacherLatenessRequest=null,pulseTeacherAbsenceCache=null,pulseTeacherAbsenceRequest=null,pulseLastDetailTrigger=null;
+var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null,pulseClockTimer=null,pulseTeacherLatenessCache=null,pulseTeacherLatenessRequest=null,pulseTeacherAbsenceCache=null,pulseTeacherAbsenceRequest=null,pulseLastDetailTrigger=null,pulseLastDetailKey=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function canViewAdminRecords(user=activeUser){if(!user)return false;var p=user.permissions||{};return isGeneralAdminUser(user)||user.canViewAdminRecords===true||p.canViewAdminRecords===true||p.adminRecords===true||p.additionalAdminOverrides?.adminRecords===true;}
 function allowed(){return canViewAdminRecords(activeUser);}
@@ -17539,6 +17541,48 @@ s.textContent+="\n#adminRecordsCenterModal .arc-report-grid-lux{display:grid;gri
 @media(max-width:560px){#adminRecordsCenterModal .arc-pulse-bar{padding:15px;border-radius:19px}#adminRecordsCenterModal .arc-pulse-bar-heading{align-items:flex-start;flex-wrap:wrap}#adminRecordsCenterModal .arc-pulse-bar-mark{flex-basis:42px;width:42px;height:42px;border-radius:14px}#adminRecordsCenterModal .arc-pulse-bar-date{grid-template-columns:auto 1fr auto;align-items:center;width:100%;min-width:0}#adminRecordsCenterModal .arc-pulse-bar-date strong{font-size:10px}#adminRecordsCenterModal .arc-pulse-bar-info{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}#adminRecordsCenterModal .arc-pulse-remaining{grid-column:1/-1}#adminRecordsCenterModal .arc-pulse-card{min-height:215px;padding:14px;border-radius:18px}#adminRecordsCenterModal .arc-pulse-card-value{font-size:31px}#adminRecordsCenterModal .arc-pulse-section-head{align-items:flex-start;flex-direction:column}#adminRecordsCenterModal .arc-pulse-class-columns{grid-template-columns:1fr}}
 @media(max-width:390px){#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:1fr}#adminRecordsCenterModal .arc-pulse-card{min-height:195px}}
 @media(prefers-reduced-motion:reduce){#adminRecordsCenterModal .arc-pulse-card,#adminRecordsCenterModal .arc-pulse-bar-track i{transition:none!important}#adminRecordsCenterModal .arc-detail-dialog>section{animation:none!important}}
+
+/* School Day Pulse: color-matched, high-contrast detail surfaces */
+#adminRecordsCenterModal #arcDetailDialog{--detail-start:#134E4A;--detail-end:#0F766E;--detail-glow:rgba(15,118,110,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="absence"]{--detail-start:#1E3A8A;--detail-end:#1D4ED8;--detail-glow:rgba(30,58,138,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="escape"]{--detail-start:#881337;--detail-end:#BE123C;--detail-glow:rgba(136,19,55,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="behavior"]{--detail-start:#78350F;--detail-end:#B45309;--detail-glow:rgba(120,53,15,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]{--detail-start:#9A3412;--detail-end:#C2410C;--detail-glow:rgba(154,52,18,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]{--detail-start:#064E3B;--detail-end:#047857;--detail-glow:rgba(6,78,59,.20)}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"]{--detail-start:#134E4A;--detail-end:#0F766E;--detail-glow:rgba(19,78,74,.20)}
+#adminRecordsCenterModal #arcDetailDialog>section{padding:20px 0 0;border-color:rgba(251,191,36,.55);background:linear-gradient(160deg,#f8fbfc,#edf4f5);box-shadow:0 28px 85px rgba(0,0,0,.42)}
+#adminRecordsCenterModal #arcDetailDialog>section>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-20px 0 16px;padding:18px 20px 16px;border:0;border-radius:23px 23px 0 0;background:linear-gradient(112deg,var(--detail-start),var(--detail-end));color:#fff;box-shadow:inset 0 1px rgba(255,255,255,.16),0 8px 24px var(--detail-glow)}
+#adminRecordsCenterModal #arcDetailDialog>section>header h3{color:#fff!important;font-family:'Tajawal','Cairo','IBM Plex Sans Arabic',sans-serif;font-size:clamp(16px,2vw,20px);font-weight:950;line-height:1.55;text-shadow:0 2px 10px rgba(0,0,0,.2)}
+#adminRecordsCenterModal #arcDetailDialog>section>header button{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid rgba(255,255,255,.42);border-radius:14px;background:rgba(4,17,28,.30);color:#fff;font-size:19px;box-shadow:inset 0 1px rgba(255,255,255,.15)}
+#adminRecordsCenterModal #arcDetailDialog [data-detail-body]{padding:0 20px 22px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 15px;padding:13px;border:1px solid #d9e5e9;border-radius:17px;background:linear-gradient(135deg,#fff,#edf5f4);box-shadow:0 8px 22px rgba(14,44,57,.06);color:#183653}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-source-chip,#adminRecordsCenterModal #arcDetailDialog .arc-pulse-updated-chip{display:flex;align-items:center;gap:7px;min-width:0;padding:9px 10px;border:1px solid #d6e3e6;border-radius:12px;background:#fff;color:#183653;font-size:10px;line-height:1.6}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-source-chip i,#adminRecordsCenterModal #arcDetailDialog .arc-pulse-updated-chip i{flex:0 0 auto;color:var(--detail-end);font-size:13px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-source-chip b,#adminRecordsCenterModal #arcDetailDialog .arc-pulse-updated-chip b{flex:0 0 auto;color:#64748b;font-weight:900}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-source-chip strong,#adminRecordsCenterModal #arcDetailDialog .arc-pulse-updated-chip strong{min-width:0;color:#183653;font-size:10px;font-weight:950;overflow-wrap:anywhere}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-meta>p{grid-column:1/-1;margin:2px 0 0;padding:8px 10px;border-radius:11px;background:#e5eef0;color:#526575;font-size:10px;line-height:1.8;font-weight:750}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:11px;min-width:0;padding:14px;border:1px solid rgba(255,255,255,.22);border-radius:17px;background:linear-gradient(135deg,var(--detail-start),var(--detail-end));color:#fff;box-shadow:0 10px 24px var(--detail-glow),inset 0 1px rgba(255,255,255,.16);overflow:hidden}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:#FBBF24;box-shadow:0 0 14px rgba(251,191,36,.55)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-head{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;gap:9px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-row-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(255,255,255,.3);border-radius:12px;background:rgba(255,255,255,.13);color:#FDE68A;font-size:13px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-head>strong{min-width:0;color:#fff;font-size:12px;font-weight:950;line-height:1.7;overflow-wrap:anywhere}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-head time{grid-column:2;color:#FDE68A;font-size:10px;font-weight:900;white-space:normal}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-fields{display:flex;flex-wrap:wrap;gap:6px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-fields>span{display:inline-flex;align-items:center;max-width:100%;padding:6px 8px;border:1px solid rgba(255,255,255,.17);border-radius:10px;background:rgba(3,15,25,.19);color:#fff;font-size:10px;font-weight:800;line-height:1.65;overflow-wrap:anywhere}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-row-fields>span b{color:#FDE68A}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-empty{display:grid;justify-items:center;gap:10px;padding:30px 16px;border:1px dashed #aebfc7;border-radius:18px;background:linear-gradient(145deg,#fff,#edf4f4);color:#526575;text-align:center}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-empty-icon{display:grid;place-items:center;width:50px;height:50px;border:1px solid rgba(15,118,110,.18);border-radius:16px;background:linear-gradient(145deg,var(--detail-start),var(--detail-end));color:#FDE68A;font-size:20px;box-shadow:0 8px 18px var(--detail-glow)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-empty strong{color:#183653;font-size:12px;font-weight:900;line-height:1.8}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-department-group{margin:0 0 15px;padding:12px;border:1px solid rgba(15,118,110,.16);border-radius:18px;background:linear-gradient(145deg,#fff,#eef5f4);box-shadow:0 8px 22px rgba(14,44,57,.05)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-department-group h4,#adminRecordsCenterModal #arcDetailDialog .arc-pulse-class-columns h4{background:linear-gradient(110deg,var(--detail-start),var(--detail-end));color:#fff;font-size:12px;box-shadow:0 7px 17px var(--detail-glow)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-class-columns{gap:12px}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-class-columns>section{padding:12px;border:1px solid rgba(15,118,110,.19);border-radius:17px;background:linear-gradient(145deg,#fff,#edf5f4);box-shadow:0 8px 18px rgba(14,44,57,.05)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-class-columns>section:first-child h4{background:linear-gradient(110deg,#064E3B,#047857)}
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-class-columns>section:last-child h4{background:linear-gradient(110deg,#78350F,#B45309)}
+@media(max-width:760px){#adminRecordsCenterModal #arcDetailDialog>section{width:100%;max-height:88%;border-radius:24px 24px 0 0}#adminRecordsCenterModal #arcDetailDialog [data-detail-body]{padding:0 13px 17px}#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-list{grid-template-columns:1fr}#adminRecordsCenterModal #arcDetailDialog .arc-pulse-detail-meta{grid-template-columns:1fr}#adminRecordsCenterModal #arcDetailDialog>section>header{padding:16px 14px 14px;margin-bottom:12px}}
+@media(prefers-reduced-motion:reduce){#adminRecordsCenterModal #arcDetailDialog>section{animation:none!important}}
+
 `;document.head.appendChild(s);}
 function ensureModal(){if(modal)return modal;modal=document.createElement('div');modal.id='adminRecordsCenterModal';modal.className='hidden';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.innerHTML='<div class="arc-shell" dir="rtl"><header class="arc-head"><div><div class="text-[10px] font-black text-amber-200">مركز القيادة المدرسية</div><h2 id="arcTitle" class="text-2xl font-black mt-1">القسم الإداري</h2><p id="arcSubtitle" class="text-xs text-slate-200 mt-1">متابعة المدرسة من مكان واحد</p></div><div class="flex gap-2"><button id="arcBack" class="hidden arc-btn" type="button">رجوع</button><button id="arcClose" class="arc-btn" type="button" aria-label="إغلاق">✕</button></div></header><main id="arcBody" class="arc-body"></main><div id="arcDetailDialog" class="arc-detail-dialog hidden"><section><div class="arc-pulse-sheet-grip" aria-hidden="true"></div><header><h3 data-detail-title></h3><button type="button" data-detail-close aria-label="إغلاق">✕</button></header><div data-detail-body></div></section></div></div>';document.body.appendChild(modal);modal.querySelector('#arcClose').onclick=close;modal.querySelector('#arcBack').onclick=hub;modal.querySelector('[data-detail-close]').onclick=function(){modal.querySelector('#arcDetailDialog').classList.add('hidden');};modal.addEventListener('click',function(e){if(e.target===modal)close();action(e);});modal.addEventListener('input',function(e){if(e.target&&e.target.id==='arcReportSearch')filterArcReports();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!modal.classList.contains('hidden')){var sheet=modal.querySelector('#arcDetailDialog');if(sheet&&!sheet.classList.contains('hidden')){sheet.classList.add('hidden');if(pulseLastDetailTrigger)pulseLastDetailTrigger.focus({preventScroll:true});}else close();}});return modal;}
 function sync(){var c=document.getElementById('adminRecordsDashboardCard');if(c)c.classList.toggle('hidden',!allowed());if(modal&&!modal.classList.contains('hidden')&&!allowed())close();}
@@ -17559,11 +17603,13 @@ function pulseStartClock(){
   if(document.hidden)return;
   var scroller=modal.querySelector('.arc-pulse-timeline-scroll'),scrollLeft=scroller?scroller.scrollLeft:0;
   var refreshFocused=document.activeElement?.closest?.('[data-arc-action="refresh"]');
+  var sheet=modal.querySelector('#arcDetailDialog'),detailOpen=!!(sheet&&!sheet.classList.contains('hidden')),detailKey=pulseLastDetailKey;
   pulseView();
   var nextScroller=modal.querySelector('.arc-pulse-timeline-scroll');
   if(nextScroller)nextScroller.scrollLeft=scrollLeft;
+  if(detailOpen&&detailKey)detail(detailKey,true);
   if(refreshFocused)modal.querySelector('[data-arc-action="refresh"]')?.focus({preventScroll:true});
- },60000);
+ },15000);
 }
 function pulseFormatClock(minutes){var value=Math.max(0,Number(minutes)||0),hour=Math.floor(value/60)%24,minute=Math.floor(value%60),period=hour>=12?'م':'ص',display=hour%12||12;return display+':'+String(minute).padStart(2,'0')+' '+period;}
 function pulseFormatTimestamp(value){if(!value)return 'لا يوجد تحديث مسجل';var date=new Date(value);if(!Number.isFinite(date.getTime()))return 'لا يوجد تحديث مسجل';try{return new Intl.DateTimeFormat('ar-OM',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);}catch(error){return date.toLocaleTimeString('ar-OM',{hour:'2-digit',minute:'2-digit'});}}
@@ -17709,12 +17755,13 @@ function pulseView(forceTeacherRefresh){
  '</div></section><section class="arc-pulse-route"><div class="arc-pulse-section-head"><div><span>THE SCHOOL DAY</span><h3>رحلة الحصص</h3><p>تتغير حالة الحصص وفق الساعة الحالية وأوقاتها المحفوظة.</p></div><span class="arc-pulse-section-mark"><i class="fa-solid fa-school"></i> '+(p.periods.length?p.periods.length+' حصص مرتبطة':'بانتظار الأوقات')+'</span></div><div class="arc-pulse-timeline-scroll"><div class="arc-pulse-track">'+periodMarkup+'</div></div></section><div class="arc-pulse-foot"><span><i class="fa-solid fa-shield-halved"></i> لوحة للقراءة فقط؛ لا تعدّل أي سجل</span><span>المصدر ووقت التحديث موضحان داخل كل بطاقة</span></div>';
  pulseStartClock();pulseTeacherLatenessSnapshot(p.date,!!forceTeacherRefresh);pulseTeacherAbsenceSnapshot(p.date,!!forceTeacherRefresh);
 }
-function pulseDetailMeta(source,updated,note){return '<div class="arc-pulse-detail-meta"><span><b>المصدر:</b> '+esc(source)+'</span><span><b>آخر تحديث:</b> '+esc(updated||'لا يوجد تحديث مسجل')+'</span>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>';}
-function pulseDetailEmpty(message){return '<div class="arc-pulse-detail-empty"><i class="fa-regular fa-folder-open"></i><strong>'+esc(message||'لا توجد سجلات متاحة لهذا اليوم.')+'</strong></div>';}
-function pulseDetailRow(title,lines,stamp){return '<article class="arc-pulse-detail-row"><div class="arc-pulse-detail-row-copy"><strong>'+esc(title)+'</strong><div>'+lines+'</div></div><time>'+esc(stamp||'—')+'</time></article>';}
-function detail(key){
+function pulseDetailMeta(source,updated,note){return '<div class="arc-pulse-detail-meta"><span class="arc-pulse-source-chip"><i class="fa-solid fa-database"></i><b>المصدر</b><strong>'+esc(source)+'</strong></span><span class="arc-pulse-updated-chip"><i class="fa-regular fa-clock"></i><b>آخر تحديث</b><strong>'+esc(updated||'لا يوجد تحديث مسجل')+'</strong></span>'+(note?'<p>'+esc(note)+'</p>':'')+'</div>';}
+function pulseDetailEmpty(message){return '<div class="arc-pulse-detail-empty"><span class="arc-pulse-empty-icon"><i class="fa-regular fa-folder-open"></i></span><strong>'+esc(message||'لا توجد سجلات متاحة لهذا اليوم.')+'</strong></div>';}
+function pulseDetailRow(title,lines,stamp){return '<article class="arc-pulse-detail-row"><div class="arc-pulse-detail-row-head"><span class="arc-pulse-row-mark"><i class="fa-solid fa-record-vinyl"></i></span><strong>'+esc(title)+'</strong><time><i class="fa-regular fa-clock"></i> '+esc(stamp||'—')+'</time></div><div class="arc-pulse-detail-row-fields">'+lines+'</div></article>';}
+function pulseBehaviorLabel(value){var key=String(value||'');var labels={eating:'الأكل',talking:'الكلام',tools:'الأدوات',chaos:'الفوضى',sleeping:'النوم',homework:'الواجب',other:'أخرى',normal:'منضبط'};if(labels[key])return labels[key];if(typeof SA_BEHAVIOR_TYPES!=='undefined'&&SA_BEHAVIOR_TYPES&&SA_BEHAVIOR_TYPES[key])return SA_BEHAVIOR_TYPES[key];return key||'غير محدد';}
+function detail(key,silentRefresh){
  if(!pulse)return;var dlg=modal.querySelector('#arcDetailDialog'),title=dlg?.querySelector('[data-detail-title]'),body=dlg?.querySelector('[data-detail-body]');if(!dlg||!title||!body)return;
- pulseLastDetailTrigger=modal.querySelector('[data-arc-detail="'+String(key).replace(/"/g,'')+'"]');var src='',updated='',content='',note='';
+ pulseLastDetailTrigger=modal.querySelector('[data-arc-detail="'+String(key).replace(/"/g,'')+'"]');pulseLastDetailKey=key;dlg.dataset.detailTheme=key;var src='',updated='',content='',note='';
  if(key==='absence'){
   title.textContent='تفاصيل الغياب الطلابي';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);note='أسماء الطلاب الفريدة المسجل غيابهم اليوم، مرتبة حسب الصف والشعبة.';
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
@@ -17726,7 +17773,7 @@ function detail(key){
  }else if(key==='behavior'){
   title.textContent='تفاصيل الملاحظات السلوكية';src='سجل السلوكيات اليومي';updated=pulseFormatTimestamp(pulse.behaviorLastUpdated);
   if(!pulse.behaviorAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
-  else{var rows=(pulse.behavior||[]).slice().sort(function(a,b){return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||pulsePeriodNumber(a.period)-pulsePeriodNumber(b.period);});content=rows.length?'<div class="arc-pulse-detail-list">'+rows.map(function(r,i){return pulseDetailRow((i+1)+'. '+r.name,'<span>الصف والشعبة: '+esc(r.className)+'</span><span>الحصة: '+esc(r.period)+'</span><span>نوع السلوك: '+esc(r.type)+'</span>'+(r.note?'<span>ملاحظة: '+esc(r.note)+'</span>':'')+'<span>المعلم الراصد: '+esc(r.teacher)+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لا توجد ملاحظات سلوكية مسجلة اليوم.');}
+  else{var rows=(pulse.behavior||[]).slice().sort(function(a,b){return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||pulsePeriodNumber(a.period)-pulsePeriodNumber(b.period);});content=rows.length?'<div class="arc-pulse-detail-list">'+rows.map(function(r,i){return pulseDetailRow((i+1)+'. '+r.name,'<span>الصف والشعبة: '+esc(r.className)+'</span><span>الحصة: '+esc(r.period)+'</span><span>نوع السلوك: '+esc(pulseBehaviorLabel(r.type))+'</span>'+(r.note?'<span>ملاحظة: '+esc(r.note)+'</span>':'')+'<span>المعلم الراصد: '+esc(r.teacher)+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لا توجد ملاحظات سلوكية مسجلة اليوم.');}
  }else if(key==='teacherLate'){
   title.textContent='تفاصيل المعلمين المتأخرين عن الحصص';src='سجل بلاغات المناوبة';var late=pulseTeacherLatenessCache?.date===pulse.date?pulseTeacherLatenessCache:null;updated=pulseFormatTimestamp(late?.lastUpdatedAt||late?.readAt);note='مدة التأخير بالدقائق غير محفوظة في المصدر الحالي، فلا تُقدّر هنا.';
   if(!pulse.teacherLatenessAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
@@ -17746,7 +17793,7 @@ function detail(key){
   else if(!pulse.currentAttendance?.ready)content=pulseDetailEmpty('لا توجد حصة جارية يمكن مطابقة رصد الصفوف معها.');
   else{var seen=pulse.currentAttendance.observed||[],left=pulse.currentAttendance.pending||[];content='<div class="arc-pulse-class-columns"><section><h4>الصفوف المرصودة <b>'+seen.length+'</b></h4>'+(seen.length?'<div class="arc-pulse-detail-list">'+seen.map(function(r,i){return pulseDetailRow((i+1)+'. '+r.className,'<span>المعلم الراصد: '+esc(r.teacher)+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لم يُرصد أي صف بعد.'))+'</section><section><h4>الصفوف المتبقية <b>'+left.length+'</b></h4>'+(left.length?'<div class="arc-pulse-detail-list">'+left.map(function(n,i){return pulseDetailRow((i+1)+'. '+n,'<span>لم يُحفظ رصد الحصة الحالية بعد.</span>','—');}).join('')+'</div>':pulseDetailEmpty('تم رصد جميع الصفوف.'))+'</section></div>';}
  }else return;
- body.innerHTML=pulseDetailMeta(src,updated,note)+content;dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
+ body.innerHTML=pulseDetailMeta(src,updated,note)+content;dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
 }
 
 
@@ -17924,6 +17971,13 @@ if(typeof setDefaultAdvancedAnalyticsRange==='function')setDefaultAdvancedAnalyt
 if(typeof updateAdvancedAnalytics==='function')updateAdvancedAnalytics();
 requestAnimationFrame(function(){Object.values(chartInstances||{}).forEach(function(chart){if(chart&&typeof chart.resize==='function')chart.resize();});});
 }
+window.refreshSchoolDayPulse=function(){
+ if(!modal||modal.classList.contains('hidden')||view!=='pulse')return false;
+ var sheet=modal.querySelector('#arcDetailDialog'),detailOpen=!!(sheet&&!sheet.classList.contains('hidden')),detailKey=pulseLastDetailKey;
+ pulseView();
+ if(detailOpen&&detailKey)detail(detailKey,true);
+ return true;
+};
 function action(e){
  var sheet=modal.querySelector('#arcDetailDialog');
  if(sheet&&e.target===sheet){sheet.classList.add('hidden');if(pulseLastDetailTrigger)pulseLastDetailTrigger.focus({preventScroll:true});return;}
