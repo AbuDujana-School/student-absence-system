@@ -242,3 +242,18 @@ Deno.test("polished support-department styles remain the final source for shared
       "The polished layer must preserve the effective declaration: " + selector + " / " + property);
   }
 });
+
+
+Deno.test("reserve manual overflow remains separate from ranking and candidate names are high contrast",()=>{
+  assert(reserveWorkflow.includes("additionalCandidateOptions"),"The reserve renderer must preserve overflow choices returned by the planner");
+  assert(reserveWorkflow.includes("باقي المعلمين — اختيار يدوي"),"The selector must expose a distinct manual overflow group");
+  assert(reserveWorkflow.includes("candidateOptions||[]),...(item.additionalCandidateOptions||[])"),
+    "Manual selection validation must accept only returned ranked or overflow candidates");
+  assert(reserveWorkflow.includes("color:#0f172a;font-weight:800"),"The candidate dropdown must use dark, bold, high-contrast text");
+  assert(reserveWorkflow.includes("reserveReportSubjectFromGroups(groups,await reservePrintActorSubject())"),
+    "Official PDFs must derive the subject from the actual report rows before using a fallback label");
+  assert(reserveWorkflow.includes("subjectLabels=[...new Set(visibleGroups.flatMap"),
+    "WhatsApp must use subject values from the actual timetable rows");
+  assert(reserveWorkflow.includes('departmentName:String(rows.find(row=>row.departmentName)?.departmentName||"")'),
+    "The daily share groups must retain the absent teacher's department");
+});

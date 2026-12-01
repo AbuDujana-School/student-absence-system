@@ -806,7 +806,12 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       "@media(max-width:640px){:is(#timetableSubstitutionPanel,#substitutionView) .tt-period-indicator{min-width:9.2rem;min-height:5.8rem;padding:.85rem 1.1rem}:is(#timetableSubstitutionPanel,#substitutionView) .tt-period-indicator strong{font-size:2.35rem}}",
       ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson:focus-within{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(59,130,246,.1)}",
       ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson-choice{min-width:0}",
-      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson-choice select{display:block;width:100%;min-width:0;max-width:100%;border:1px solid #cbd5e1;border-radius:.8rem;background:#fff;padding:.7rem;font-size:16px;line-height:1.4}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson-choice select{display:block;width:100%;min-width:0;max-width:100%;border:1px solid #cbd5e1;border-radius:.8rem;background:#fff;padding:.7rem;font-size:16px;line-height:1.4;color:#0f172a;font-weight:800}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson-choice select option{background:#fff;color:#0f172a;font-weight:700}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-overflow-candidates{margin-top:.65rem;border:1px solid #cbd5e1;border-radius:.85rem;background:#f8fafc;padding:.7rem}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-overflow-candidates summary{cursor:pointer;color:#0f172a;font-size:.72rem;font-weight:950}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-overflow-candidates article{border:1px solid #dbe4ed;border-radius:.7rem;background:#fff;padding:.6rem;color:#334155}",
+      ":is(#timetableSubstitutionPanel,#substitutionView) .tt-overflow-candidates article strong{color:#0f172a;font-weight:950}",
       ":is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson{min-width:0}",
       "@media(max-width:640px){:is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;padding:.85rem}:is(#timetableSubstitutionPanel,#substitutionView) .tt-lesson-actions{display:flex;flex-wrap:wrap;gap:.4rem}:is(#timetableSubstitutionPanel,#substitutionView) .tt-group-head{padding:.85rem}}",
       ":is(#timetableSubstitutionPanel,#substitutionView) .tt-group{overflow:hidden;border:1px solid #dbe4ed;border-radius:1.25rem;background:#fff;box-shadow:0 8px 24px rgba(15,23,42,.04)}",
@@ -860,9 +865,12 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       reserveDraftAssignments = (reserveBatchPreview.assignments || []).map(item => {
         const key=draftKey(item.absentTeacherName,item.period),manual=reserveManualChoices[key];
         const candidates=item.candidateOptions||[];
-        const validManual=manual&&candidates.some(candidate=>candidate.teacherName===manual);
+        const additionalCandidates=item.additionalCandidateOptions||[];
+        const validManual=manual&&[...candidates,...additionalCandidates].some(candidate=>candidate.teacherName===manual);
         if(manual&&!validManual)delete reserveManualChoices[key];
-        return {absentTeacherName:item.absentTeacherName,substituteTeacherName:validManual?manual:item.substituteTeacherName,period:Number(item.period),candidateOptions:candidates,createsThreeConsecutive:item.createsThreeConsecutive===true};
+        return {absentTeacherName:item.absentTeacherName,substituteTeacherName:validManual?manual:item.substituteTeacherName,
+          period:Number(item.period),candidateOptions:candidates,additionalCandidateOptions:additionalCandidates,
+          createsThreeConsecutive:item.createsThreeConsecutive===true};
       });
       window.timetableDailyRenderLessons(); persistStoredDraft(); return reserveBatchPreview;
     } catch (error) {
@@ -948,9 +956,20 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           action=editButton||deleteButton?'<div class="flex flex-wrap gap-1">'+editButton+deleteButton+'</div>':(item.canEdit===false&&item.canDelete!==true?'<span class="text-[10px] text-slate-400">انتهى يوم التوزيع · للقراءة فقط</span>':'<span class="text-[10px] text-slate-400">'+state+'</span>');
         } else {
           const candidates=item.candidateOptions||[];
-          const options=candidates.map(candidate=>{const occupied=(Array.isArray(candidate.occupiedPeriods)?candidate.occupiedPeriods:[]).map(Number).filter(period=>Number.isInteger(period)&&period>0).sort((a,b)=>a-b);const periodText=occupied.length?occupied.map(period=>new Intl.NumberFormat("ar").format(period)).join("، "):"—";return '<option value="'+esc(candidate.teacherName)+'" '+(draft?.substituteTeacherName===candidate.teacherName?"selected":"")+'>'+esc(candidate.teacherName)+' · أولوية '+Number(candidate.candidateScore||0).toFixed(2)+' · الرصيد '+Number(candidate.pointsBalance||0).toFixed(2)+' · الحصص '+periodText+'</option>';}).join("");
-          const transparency=candidates.length?'<details class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3"><summary class="cursor-pointer text-[10px] font-black text-slate-700">شفافية ترتيب المرشحين ('+candidates.length+')</summary><div class="mt-2 space-y-2">'+candidates.map((candidate,index)=>'<article class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex flex-wrap items-center justify-between gap-2"><strong>'+new Intl.NumberFormat("ar").format(index+1)+'. '+esc(candidate.teacherName)+'</strong><strong>درجة الترشيح: '+Number(candidate.candidateScore||0).toFixed(2)+'</strong></div><div class="mt-1 text-slate-600">الرصيد التراكمي: '+Number(candidate.pointsBalance||0).toFixed(2)+' · نصاب اليوم: '+Number(candidate.dailyTeachingCount||0)+' · احتياط اليوم: '+Number(candidate.dailySubstitutionCount||0)+'</div><div class="mt-1 font-bold text-slate-700">'+esc(candidate.streakStatus||"متاح بسلاسة")+' · جهد الحصة: '+Number(candidate.effortPoints||0).toFixed(2)+'</div><div class="mt-1 text-slate-500">'+(Array.isArray(candidate.reasons)?candidate.reasons.map(esc).join(" · "):"")+'</div></article>').join("")+'</div></details>':'';
-          choice=candidates.length?'<label class="block"><span class="mb-1 block text-[10px] font-bold text-slate-500">أفضل البدلاء المتاحين لهذه الحصة، مرتبين حسب أقل درجة ترشيح</span><select data-tt-substitute data-absent="'+esc(absentName)+'" data-period="'+Number(item.period)+'"><option value="">اختر البديل</option>'+options+'</select></label>'+transparency:(item.blockReason==="daily_limit"?'<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">يوجد '+Number(item.blockedCandidateCount||0)+' من المعلمين لديهم فراغ مؤكد، لكنهم بلغوا الحد الأعلى المسموح: حصتان احتياط في اليوم. لم يتجاوز النظام هذا الحد حفاظاً على العدالة.</div>':item.blockReason==="period_passed"?'<div class="rounded-xl border border-slate-300 bg-slate-100 p-3 text-xs text-slate-700">انتهى وقت هذه الحصة؛ لا يمكن إضافة تكليف احتياط لها بعد انتهاء موعدها.</div>':item.blockReason==="period_capacity"?'<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">المعلمون المتاحون لهذه الفترة خُصصوا لتغطية حصص غياب أخرى في الفترة نفسها؛ لا يمكن تكليف المعلم بحصتين متزامنتين.</div>':'<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">لا يوجد معلم متاح بفراغ مؤكد لهذه الحصة.</div>');
+          const additionalCandidates=item.additionalCandidateOptions||[];
+          const renderCandidateOption=candidate=>{
+            const occupied=(Array.isArray(candidate.occupiedPeriods)?candidate.occupiedPeriods:[])
+              .map(Number).filter(period=>Number.isInteger(period)&&period>0).sort((a,b)=>a-b);
+            const periodText=occupied.length?occupied.map(period=>new Intl.NumberFormat("ar").format(period)).join("، "):"";
+            return '<option value="'+esc(candidate.teacherName)+'" '+(draft?.substituteTeacherName===candidate.teacherName?"selected":"")+'>'+
+              esc(candidate.teacherName)+(periodText?' · شغال '+periodText:'')+'</option>';
+          };
+          const options=candidates.map(renderCandidateOption).join("")+
+            (additionalCandidates.length?'<optgroup label="باقي المعلمين — اختيار يدوي">'+additionalCandidates.map(renderCandidateOption).join("")+'</optgroup>':"");
+          const transparency=candidates.length?'<details class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3"><summary class="cursor-pointer text-[10px] font-black text-slate-800">شفافية ترتيب المرشحين ('+candidates.length+')</summary><div class="mt-2 space-y-2">'+candidates.map((candidate,index)=>'<article class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex flex-wrap items-center justify-between gap-2"><strong>'+new Intl.NumberFormat("ar").format(index+1)+'. '+esc(candidate.teacherName)+'</strong><strong>درجة الترشيح: '+Number(candidate.candidateScore||0).toFixed(2)+'</strong></div><div class="mt-1 text-slate-700">الرصيد التراكمي: '+Number(candidate.pointsBalance||0).toFixed(2)+' · نصاب اليوم: '+Number(candidate.dailyTeachingCount||0)+' · احتياط اليوم: '+Number(candidate.dailySubstitutionCount||0)+'</div><div class="mt-1 font-bold text-slate-800">'+esc(candidate.streakStatus||"متاح بسلاسة")+' · جهد الحصة: '+Number(candidate.effortPoints||0).toFixed(2)+'</div><div class="mt-1 text-slate-700">'+(Array.isArray(candidate.reasons)?candidate.reasons.map(esc).join(" · "):"")+'</div></article>').join("")+'</div></details>':'';
+          const overflowDetails=additionalCandidates.length?'<details class="tt-overflow-candidates"><summary>باقي المعلمين المتاحين لهذه الحصة ('+additionalCandidates.length+') — اختيار يدوي</summary><p class="mt-2 text-xs leading-6 text-slate-700">هذه قائمة إضافية لا تغيّر ترتيب الترشيح الآلي. لا تظهر فيها إلا الأسماء المتفرغة للحصة وغير المتعارضة، مع بقاء الحد اليومي المعتمد.</p><div class="mt-2 space-y-2">'+additionalCandidates.map((candidate,index)=>'<article><strong>'+new Intl.NumberFormat("ar").format(index+1)+'. '+esc(candidate.teacherName)+'</strong><div class="mt-1 text-xs text-slate-700">'+esc(candidate.streakStatus||candidate.loadLabel||"استثناء من مرشحات الأفضلية")+'</div><div class="mt-1 text-xs text-slate-700">'+(Array.isArray(candidate.reasons)?candidate.reasons.map(esc).join(" · "):"")+'</div></article>').join("")+'</div></details>':'';
+          const hasSelectableCandidates=candidates.length+additionalCandidates.length>0;
+          choice=hasSelectableCandidates?'<label class="block"><span class="mb-1 block text-[10px] font-bold text-slate-700">'+(candidates.length?'أفضل البدلاء المتاحين لهذه الحصة، مرتبين حسب الترشيح':'المعلمون المتاحون لهذه الحصة')+'</span><select data-tt-substitute data-absent="'+esc(absentName)+'" data-period="'+Number(item.period)+'"><option value="">اختر البديل</option>'+options+'</select></label>'+transparency+overflowDetails:(item.blockReason==="daily_limit"?'<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">يوجد '+Number(item.blockedCandidateCount||0)+' من المعلمين لديهم فراغ مؤكد، لكنهم بلغوا الحد الأعلى المسموح: حصتان احتياط في اليوم. لم يتجاوز النظام هذا الحد حفاظاً على العدالة.</div>':item.blockReason==="period_passed"?'<div class="rounded-xl border border-slate-300 bg-slate-100 p-3 text-xs text-slate-700">انتهى وقت هذه الحصة؛ لا يمكن إضافة تكليف احتياط لها بعد انتهاء موعدها.</div>':item.blockReason==="period_capacity"?'<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">المعلمون المتاحون لهذه الفترة خُصصوا لتغطية حصص غياب أخرى في الفترة نفسها؛ لا يمكن تكليف المعلم بحصتين متزامنتين.</div>':'<div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">لا يوجد معلم متاح بفراغ مؤكد لهذه الحصة.</div>');
           if(draft?.createsThreeConsecutive||item.createsThreeConsecutive)choice+='<div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-800">تنبيه: هذا الاختيار يكوّن ثلاث حصص متتالية أو أكثر.</div>';
           action='<span class="text-[10px] text-slate-500">'+(draft?"مقترح قابل للتعديل":"لا يوجد اقتراح")+"</span>";
         }
@@ -966,7 +985,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       if(!item)return;
       const chosen=select.value;
       if(chosen){
-        const candidate=(item.candidateOptions||[]).find(row=>row.teacherName===chosen);
+        const candidate=[...(item.candidateOptions||[]),...(item.additionalCandidateOptions||[])].find(row=>row.teacherName===chosen);
         const samePeriod=reserveDraftAssignments.some(row=>row!==item&&row.substituteTeacherName===chosen&&Number(row.period)===Number(item.period));
         const alreadyChosen=reserveDraftAssignments.filter(row=>row!==item&&row.substituteTeacherName===chosen).length;
         const dailyCount=Number(candidate?.dailySubstitutionCount||0)+alreadyChosen;
@@ -1030,7 +1049,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       reserveBatchPreview=await fetchBatchPreview();
       if(reserveBatchPreview.active===false)throw new Error("لا يوجد جدول أسبوعي نشط لتوزيع الاحتياط.");
       reserveDraftScope=currentDraftScope();
-      reserveDraftAssignments=(reserveBatchPreview.assignments||[]).map(item=>({absentTeacherName:item.absentTeacherName,substituteTeacherName:item.substituteTeacherName,period:Number(item.period),candidateOptions:item.candidateOptions||[]}));
+      reserveDraftAssignments=(reserveBatchPreview.assignments||[]).map(item=>({
+        absentTeacherName:item.absentTeacherName,substituteTeacherName:item.substituteTeacherName,period:Number(item.period),
+        candidateOptions:item.candidateOptions||[],additionalCandidateOptions:item.additionalCandidateOptions||[]
+      }));
       timetableDailyRenderLessons();
       persistStoredDraft();
       status("قرأ النظام جميع حصص الغياب معاً وأعد أفضل توزيع شامل. راجع البدلاء والأسباب ثم اضغط حفظ التوزيع.","success");
@@ -1142,7 +1164,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           const rawAbsenceReason=String(item.absenceReason||"").trim(),rawReserveReason=String(item.reason||"").trim();
           byAbsent.set(key,{absentName:name,departmentName,absenceReason:rawAbsenceReason==="-"||rawAbsenceReason==="—"?"":rawAbsenceReason,reserveReason:rawReserveReason==="-"||rawReserveReason==="—"?"":rawReserveReason,rows:[]});
         }
-        byAbsent.get(key).rows.push({period:item.period,className:item.className,substitute:item.substituteTeacherName||"",reserveReason:String(item.reason||"")});
+        byAbsent.get(key).rows.push({period:item.period,className:item.className,subject:item.subject,substitute:item.substituteTeacherName||"",reserveReason:String(item.reason||"")});
       });
       const dayGroups=[...byAbsent.values()].sort((a,b)=>a.absentName.localeCompare(b.absentName,"ar"));
       const options={singlePage:true,title:pageTitle,showDepartment:includeDepartment};
@@ -1357,9 +1379,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         }
         if(button.hasAttribute("data-share")){
           const grouped=new Map();items.forEach(x=>{const n=String(x.absentTeacherName||"غير محدد");if(!grouped.has(n))grouped.set(n,[]);grouped.get(n).push(x);});
-          const groups=[...grouped.entries()].map(([name,rows])=>({absentName:name,rows:rows.map(x=>({
-            period:x.period,className:x.className,substitute:state.get(String(x.id))?.sub||x.substituteTeacherName||"لم يحدد"
-          }))}));
+          const groups=[...grouped.entries()].map(([name,rows])=>({
+            absentName:name,
+            departmentName:String(rows.find(row=>row.departmentName)?.departmentName||""),
+            rows:rows.map(x=>({
+              period:x.period,className:x.className,subject:x.subject,
+              substitute:state.get(String(x.id))?.sub||x.substituteTeacherName||"لم يحدد"
+            }))
+          }));
           const subject=await reservePrintActorSubject();
           const message=buildReserveWhatsAppMessage(groups,date,weekday,subject);
           window.open("https://wa.me/?text="+encodeURIComponent(message),"_blank","noopener,noreferrer");return;
@@ -1568,9 +1595,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       rows:(Array.isArray(group?.rows)?group.rows:[]).slice().sort((a,b)=>Number(a.period)-Number(b.period))
     })).filter(group=>group.rows.length);
     const dateLabel=[formatReserveWeekdayArabic(date,weekday),formatReserveDateArabic(date)].filter(Boolean).join("، ");
+    const departmentLabels=[...new Set(visibleGroups.map(group=>String(group?.departmentName||"").trim()).filter(Boolean))];
+    if(!departmentLabels.length&&String(subject||"").trim())departmentLabels.push(String(subject).trim().replace(/^قسم\s+/u,""));
+    const subjectLabels=[...new Set(visibleGroups.flatMap(group=>(group.rows||[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)))];
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
-    message+="📚 *المادة:* "+tick+String(subject||"غير محددة").trim()+tick+"\n";
+    if(departmentLabels.length)message+="🏷️ *القسم:* "+tick+departmentLabels.join("، ")+tick+"\n";
+    if(subjectLabels.length)message+="📚 *المادة:* "+tick+subjectLabels.join("، ")+tick+"\n";
+    else if(!departmentLabels.length)message+="📚 *المادة:* "+tick+"غير محددة"+tick+"\n";
     message+="🗓️ *التاريخ:* *"+dateLabel+"*\n\n";
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     visibleGroups.forEach((group,index)=>{
@@ -1651,7 +1683,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     let used=0;
     const rowsMarkup=(groups||[]).map(group=>{
       const rows=(group.rows||[]).slice().sort((a,b)=>Number(a.period)-Number(b.period));if(!rows.length)return "";used+=rows.length;
-      const absent=esc(group.absentName||""),departmentLabel=options?.showDepartment?String(group.departmentName||"").trim():"",absenceMarkup=absent+(departmentLabel?'<div style="font-size:75%;font-weight:600;line-height:1.1;margin-top:.4mm">القسم: '+esc(departmentLabel)+'</div>':""),rawAbsenceReason=String(group.absenceReason||group.reason||"").trim(),printAbsenceReason=formatReserveAbsenceReasonForPrint(rawAbsenceReason),absenceReason=esc(printAbsenceReason==="-"||printAbsenceReason==="—"?"":printAbsenceReason);
+      const absent=esc(group.absentName||""),departmentLabel=String(group.departmentName||"").trim(),absenceMarkup=absent+(departmentLabel?'<div style="font-size:75%;font-weight:700;line-height:1.1;margin-top:.4mm;color:#334155">القسم: '+esc(departmentLabel)+'</div>':""),rawAbsenceReason=String(group.absenceReason||group.reason||"").trim(),printAbsenceReason=formatReserveAbsenceReasonForPrint(rawAbsenceReason),absenceReason=esc(printAbsenceReason==="-"||printAbsenceReason==="—"?"":printAbsenceReason);
       return rows.map((row,rowIndex)=>{
         const merged=rowIndex===0?'<td class="tt-official-merged tt-official-absent" rowspan="'+rows.length+'">'+absenceMarkup+'</td><td class="tt-official-merged tt-official-reason" rowspan="'+rows.length+'">'+(absenceReason||"—")+'</td>':"";
         return '<tr class="'+(rowIndex===0?'tt-official-group-start':'')+'">'+merged+'<td>'+esc(formatReservePrintPeriod(row.period))+'</td><td class="tt-official-class">'+esc(row.className||"") +'</td><td class="tt-official-substitute">'+esc(row.substitute||"") +'</td><td class="tt-official-blank"></td><td class="tt-official-blank"></td></tr>';
@@ -1665,8 +1697,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     const safeDate=String(date||"");let resolvedWeekday=String(weekday||"").trim();
     if(!resolvedWeekday&&safeDate){const d=new Date(safeDate+"T12:00:00+04:00");if(Number.isFinite(d.getTime()))resolvedWeekday=new Intl.DateTimeFormat("ar-OM",{weekday:"long",timeZone:"Asia/Muscat"}).format(d);}
     const detectedSubjects=[...new Set((groups||[]).flatMap(group=>(group.rows||[]).map(row=>String(row.subject||"").trim()).filter(Boolean)))];
-    const subjectLabel=String(subject||"").trim()||detectedSubjects.join("، ");
-    const subjectTitle=String(options?.title||"").trim()||(subjectLabel?(detectedSubjects.length>1&&!subject?"توزيع احتياط مواد: "+subjectLabel:"توزيع احتياط مادة "+subjectLabel):"كشف توزيع حصص الاحتياط");
+    const detectedDepartments=[...new Set((groups||[]).map(group=>String(group.departmentName||"").trim()).filter(Boolean))];
+    const subjectLabel=detectedSubjects.join("، ")||String(subject||"").trim();
+    const subjectTitle=String(options?.title||"").trim()||(detectedSubjects.length
+      ?(detectedSubjects.length>1?"توزيع احتياط مواد: "+subjectLabel:"توزيع احتياط مادة "+subjectLabel)
+      :detectedDepartments.length>1?"توزيع احتياط الأقسام: "+detectedDepartments.join("، ")
+      :detectedDepartments.length===1?"توزيع احتياط قسم "+detectedDepartments[0]
+      :subjectLabel?(/^قسم\s+/u.test(subjectLabel)?"توزيع احتياط "+subjectLabel:"توزيع احتياط مادة "+subjectLabel)
+      :"كشف توزيع حصص الاحتياط");
     return '<main class="tt-official-page"'+(options?.singlePage?' data-single-page="1"':'')+'><header class="tt-official-heading"><div>سلطنة عُمان</div><div>وزارة التعليم</div><div>المديرية العامة لمحافظة شمال الباطنة</div><div>إدارة التعليم بالسويق</div><div class="tt-official-school">مدرسة أبو دجانة</div></header>'+
       '<div class="tt-official-meta"><div><strong>اليوم:</strong> '+esc(resolvedWeekday)+'</div><div><strong>التاريخ:</strong> '+esc(formatReservePrintFullDate(safeDate))+'</div></div>'+
       '<div class="tt-official-subject"><span>'+esc(subjectTitle)+'</span></div>'+
@@ -1675,7 +1713,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
   }
   function reservePrintDocumentTitle(subject){
     const label=String(subject||"").trim().replace(/^مادة\s+/,"");
-    return label?"احتياط مادة "+label:"كشف توزيع حصص الاحتياط";
+    return label?(/^قسم\s+/u.test(label)?"توزيع احتياط "+label:"احتياط مادة "+label):"كشف توزيع حصص الاحتياط";
   }
   function printOfficialReservePages(pages,subject,options={}){
     const previousTitle=document.title;
@@ -1741,8 +1779,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
   // Shared official A4 print entry point for every reserve workflow.
   // Keeps the legacy planner and the daily timetable on one canonical template.
   window.printOfficialReserveReport=async function(groups,date,weekday){
-    const subject=await reservePrintActorSubject();
-    const pages=reserveOfficialPrintPages(Array.isArray(groups)?groups:[],date||"",weekday||"",subject);
+    const reportGroups=Array.isArray(groups)?groups:[];
+    const subject=reserveReportSubjectFromGroups(reportGroups,await reservePrintActorSubject());
+    const pages=reserveOfficialPrintPages(reportGroups,date||"",weekday||"",subject);
     printOfficialReservePages(pages,subject);
   };
   window.printSchoolwideReserveDistributionReport=function(dayReports){
@@ -1752,15 +1791,21 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     );
     if(pages.length)printOfficialReservePages(pages,"",options);
   };
+  function reserveReportSubjectFromGroups(groups,fallback=""){
+    const subjects=[...new Set((Array.isArray(groups)?groups:[]).flatMap(group=>
+      (Array.isArray(group?.rows)?group.rows:[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)
+    ))];
+    return subjects.length?subjects.join("، "):String(fallback||"").trim();
+  }
   function buildReserveReportGroups(response){
     const current=currentPlanRows(response||{}),saved=current.saved||[],planned=current.planned||[],missing=current.missing||[];
     return timetableDailyAbsentTeachers.map(absentName=>{
       const rows=[
-        ...saved.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,substitute:x.substituteTeacherName,reason:x.reason||x.reserveReason||x.reserve_reason||"",absenceReason:x.absenceReason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||x.reason||x.reserveReason||x.reserve_reason||"")})),
-        ...planned.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,substitute:x.substituteTeacherName,reason:x.reason||x.reserveReason||x.reserve_reason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||reserveReasons[absentName]||"")})),
-        ...missing.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,substitute:"",reason:x.reason||x.reserveReason||x.reserve_reason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||reserveReasons[absentName]||"")}))
+        ...saved.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,departmentName:x.departmentName,substitute:x.substituteTeacherName,reason:x.reason||x.reserveReason||x.reserve_reason||"",absenceReason:x.absenceReason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||x.reason||x.reserveReason||x.reserve_reason||"")})),
+        ...planned.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,departmentName:x.departmentName,substitute:x.substituteTeacherName,reason:x.reason||x.reserveReason||x.reserve_reason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||reserveReasons[absentName]||"")})),
+        ...missing.filter(x=>x.absentTeacherName===absentName).map(x=>({period:x.period,className:x.className,subject:x.subject,departmentName:x.departmentName,substitute:"",reason:x.reason||x.reserveReason||x.reserve_reason||"",reserveReason:String(reserveReasons[reserveReasonKey(absentName,x.period)]||reserveReasons[absentName]||"")}))
       ].sort((a,b)=>Number(a.period)-Number(b.period));
-      return {absentName,absenceReason:String(reserveAbsenceReasons[absentName]||rows.find(row=>row.absenceReason&&row.absenceReason!=="-")?.absenceReason||""),rows};
+      return {absentName,departmentName:String(rows.find(row=>row.departmentName)?.departmentName||""),absenceReason:String(reserveAbsenceReasons[absentName]||rows.find(row=>row.absenceReason&&row.absenceReason!=="-")?.absenceReason||""),rows};
     }).filter(group=>group.rows.length);
   }
   window.timetableDailyPrintReport = async function () {
@@ -1769,7 +1814,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     const groups=buildReserveReportGroups(reserveBatchPreview||{});
     if(!groups.length){status("لا توجد حصص متاحة للطباعة.","error");return;}
     const date=$("timetableSubstitutionDate")?.value||"",weekday=$("timetableSubstitutionWeekday")?.value||"";
-    const subject=await reservePrintActorSubject();
+    const subject=reserveReportSubjectFromGroups(groups,await reservePrintActorSubject());
     printOfficialReservePages(reserveOfficialPrintPages(groups,date,weekday,subject),subject);
   };
   window.timetableDailyShareWhatsApp = async function () {

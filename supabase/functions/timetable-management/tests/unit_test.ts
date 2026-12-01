@@ -713,3 +713,41 @@ Deno.test("four or more consecutive periods carry a fifty-point ranking penalty"
   equal(ranked[0].streakPenalty,50,"Four or more consecutive periods add fifty ranking points");
   equal(ranked[0].effortPoints,4.8,"Actual effort remains period weight 3 multiplied by the four-period load factor 1.6; the streak penalty is ranking-only");
 });
+
+
+Deno.test("manual overflow exposes soft-filtered candidates without changing automatic ranking or hard availability",()=>{
+  const teachers:SubstitutionTeacher[]=[
+    {id:"absent",name:"المعلم الغائب",departmentId:"science"},
+    {id:"streak",name:"صاحب أربع حصص متتالية",departmentId:"science"},
+    {id:"safe",name:"المعلم المتفرغ",departmentId:"science"},
+    {id:"busy",name:"المعلم المشغول",departmentId:"science"},
+    {id:"capped",name:"بلغ الحد اليومي",departmentId:"science"},
+  ];
+  const timetable:TimetableEntry[]=[
+    {teacherId:"absent",weekday:"الأحد",period:5,className:"1/1",status:"teaching"},
+    ...[1,2,3,4].map(period=>({teacherId:"streak",weekday:"الأحد",period,className:"1/1",status:"teaching" as const})),
+    {teacherId:"streak",weekday:"الأحد",period:5,className:"",status:"free"},
+    {teacherId:"safe",weekday:"الأحد",period:1,className:"1/1",status:"teaching"},
+    {teacherId:"safe",weekday:"الأحد",period:5,className:"",status:"free"},
+    {teacherId:"busy",weekday:"الأحد",period:5,className:"1/2",status:"teaching"},
+    {teacherId:"capped",weekday:"الأحد",period:5,className:"",status:"free"},
+  ];
+  const assignments:SubstitutionAssignment[]=[
+    {substituteTeacherId:"capped",weekday:"الأحد",period:2,assignmentDate:"2026-11-15",versionId:"active",assignmentType:"substitution",status:"assigned"},
+    {substituteTeacherId:"capped",weekday:"الأحد",period:3,assignmentDate:"2026-11-15",versionId:"active",assignmentType:"substitution",status:"assigned"},
+  ];
+  const common={teachers,timetable,assignments,absentTeachers:[{id:"absent",name:"المعلم الغائب",departmentId:"science"}],
+    weekday:"الأحد",assignmentDate:"2026-11-15",versionId:"active"};
+  const automatic=buildBatchSubstitutionPlan(common);
+  equal(automatic.assignments[0].substituteTeacherName,"المعلم المتفرغ","Automatic allocation must keep its original best candidate");
+  assert(!automatic.assignments[0].candidateOptions.some(option=>option.teacherName==="صاحب أربع حصص متتالية"),
+    "The original ranked dropdown must not be widened by soft-excluded candidates");
+  assert(automatic.assignments[0].additionalCandidateOptions.some(option=>option.teacherName==="صاحب أربع حصص متتالية"),
+    "A four-period teacher must appear in the separate manual overflow list");
+  assert(!automatic.assignments[0].additionalCandidateOptions.some(option=>option.teacherName==="المعلم المشغول"),
+    "A teacher teaching the target period must remain excluded");
+  assert(!automatic.assignments[0].additionalCandidateOptions.some(option=>option.teacherName==="بلغ الحد اليومي"),
+    "A teacher with two reserve assignments that day must remain excluded");
+  const manual=buildBatchSubstitutionPlan({...common,manualAssignments:{"المعلم الغائب\u00005":"صاحب أربع حصص متتالية"}});
+  equal(manual.assignments[0].substituteTeacherName,"صاحب أربع حصص متتالية","A valid manual overflow choice must be accepted");
+});
