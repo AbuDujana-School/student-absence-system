@@ -17629,7 +17629,11 @@ function pulseMetricCard(key,detailKey,title,value,secondary,comparison,status,d
  '<span class="arc-pulse-card-source"><span id="'+id+'Source">المصدر: '+source+'</span><span id="'+id+'Updated">آخر تحديث: '+updated+'</span></span></button>';
 }
 function pulseTeacherLatenessSnapshot(date,force){
- if(!pulse||!pulse.teacherLatenessAccess||!window.DutyTeacherLatenessReport)return;
+ if(!pulse||!pulse.teacherLatenessAccess)return;
+ if(!window.DutyTeacherLatenessReport||typeof window.DutyTeacherLatenessReport.api!=='function'){
+  var unavailable={date:date,state:'error',message:'وحدة قراءة سجل المناوبة غير محمّلة.',readAt:new Date().toISOString()};
+  pulseTeacherLatenessCache=unavailable;pulseApplyTeacherLatenessCard(unavailable);return;
+ }
  if(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache.date===date){pulseApplyTeacherLatenessCard(pulseTeacherLatenessCache);return;}
  if(!force&&pulseTeacherLatenessRequest&&pulseTeacherLatenessRequest.date===date)return;
  var request={date:date,state:'loading',readAt:new Date().toISOString()};pulseTeacherLatenessRequest=request;pulseApplyTeacherLatenessCard(request);
