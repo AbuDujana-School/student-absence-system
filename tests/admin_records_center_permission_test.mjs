@@ -35,7 +35,7 @@ test("daily pulse keeps live indicators permission-gated and independent from an
   assert.ok(start >= 0 && end > start, "Could not locate the pulse data adapter integration");
   const source = centerScript.slice(start, end);
   assert.match(source, /var attendanceAccess=tab\('studstats'\)/);
-  assert.match(source, /var behaviorAccess=tab\('behaviorstats'\)/);
+  assert.match(source, /behaviorAccess=tab\('behaviorstats'\)/);
   assert.match(source, /adapters\.collectAttendance\(db,date\)/);
   assert.match(source, /adapters\.collectAttendance\(db,yesterday\)/);
   assert.match(source, /adapters\.collectBehavior\(db,date,normalizeBehaviorRecord\)/);
@@ -88,81 +88,6 @@ test("daily pulse keeps live indicators permission-gated and independent from an
   assert.ok(centerScript.includes("function pulseOpenDetail(kind)"));
   assert.ok(centerScript.includes("data-pulse-detail"));
   assert.ok(centerScript.includes("pulseDetailSource(source,updated)"));
-});
-
-test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
-  const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
-  assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
-  const source = centerScript.slice(start, end);
-
-  const periods = [
-    ["07:00", "07:40"], ["07:50", "08:30"], ["08:40", "09:20"],
-    ["09:30", "10:10"], ["10:20", "11:00"], ["11:10", "11:50"],
-    ["12:00", "12:40"]
-  ].map(([start, end]) => ({ start, end }));
-  const run = (minutes, weekday = "Sunday", configured = periods) => {
-    const sandbox = {
-      omanNowParts: () => ({ weekday, minutes }),
-      getOmanLocalDate: () => "2026-11-30",
-      getTrustedDate: () => new Date("2026-11-30T06:00:00Z"),
-      dutyData: () => ({ periods: configured }),
-      toMinutes: value => {
-        if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
-        const [hour, minute] = value.split(":").map(Number);
-        return hour < 24 && minute < 60 ? hour * 60 + minute : null;
-      },
-      periodNamesMap: {},
-      SCHOOL_DAYS: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
-      tab: () => false,
-      rep: () => false,
-      db: { attendance: {}, behaviors: {}, students: {} },
-      dateKey: () => "",
-      parseAttendanceKey: () => ({}),
-      normalizeBehaviorRecord: () => ({ types: [] }),
-      Intl, Map, Set, Object, Array, Math, String, Number
-    };
-    return vm.runInNewContext(source + "\npulseData();", sandbox);
-  };
-
-  const before = run(419);
-  assert.equal(before.state.kind, "before");
-  assert.equal(before.periods.length, 7);
-  assert.equal(before.periods[0].status, "upcoming");
-
-  const atStart = run(420);
-  assert.equal(atStart.state.kind, "current");
-  assert.equal(atStart.state.period.number, 1);
-  assert.equal(atStart.periods[0].status, "current");
-
-  const atEnd = run(460);
-  assert.equal(atEnd.state.kind, "between");
-  assert.equal(atEnd.periods[0].status, "done");
-  assert.equal(atEnd.periods[1].status, "upcoming");
-
-  const nextStart = run(470);
-  assert.equal(nextStart.state.kind, "current");
-  assert.equal(nextStart.state.period.number, 2);
-
-  const afterLast = run(761);
-  assert.equal(afterLast.state.kind, "finished");
-  assert.ok(afterLast.periods.every(period => period.status === "done"));
-
-  const weekend = run(470, "Friday");
-  assert.equal(weekend.state.kind, "closed");
-  assert.ok(weekend.periods.every(period => period.status === "scheduled"));
-
-  const noSchedule = run(470, "Sunday", []);
-  assert.equal(noSchedule.state.kind, "pending");
-  assert.equal(noSchedule.periods.length, 0);
-
-  const overlapping = run(465, "Sunday", [
-    { start: "07:00", end: "07:50" },
-    { start: "07:40", end: "08:20" }
-  ]);
-  assert.equal(overlapping.state.kind, "warning");
-  assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
-  assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
 
 test("school-day pulse timeline delegates to the real schedule adapter without issuing remote reads", () => {
