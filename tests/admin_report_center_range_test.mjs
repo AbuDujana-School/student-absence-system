@@ -363,7 +363,7 @@ test("comprehensive absence report class filter uses the exact requested labels 
 });
 test("shared class sorting handles both stored section/grade and rendered grade/section formats", () => {
   const start = html.indexOf("function getSchoolClassOrderParts(value)");
-  const end = html.indexOf("\\nconst SA_ATTENDANCE_STATUS", start);
+  const end = html.indexOf("\nconst SA_ATTENDANCE_STATUS", start);
   assert.ok(start >= 0 && end > start, "shared class-order helper must exist");
   const context = {};
   vm.runInNewContext(html.slice(start, end), context);
@@ -380,18 +380,18 @@ test("shared class sorting handles both stored section/grade and rendered grade/
 
 test("PDF class-based reports apply numeric class order without changing their print templates", () => {
   const lateStart = html.indexOf("function printLateFollowupReport()");
-  const lateEnd = html.indexOf("\\nfunction initSubstitutionDistributionReport()", lateStart);
+  const lateEnd = html.indexOf("\nfunction initSubstitutionDistributionReport()", lateStart);
   const morningStart = html.indexOf("function printMorningAssemblyLatenessReport()");
-  const morningEnd = html.indexOf("\\nfunction renderBehaviorClassesGrid()", morningStart);
+  const morningEnd = html.indexOf("\nfunction renderBehaviorClassesGrid()", morningStart);
   const behaviorStart = html.indexOf("function printHorizontalBehaviorReport()");
-  const behaviorEnd = html.indexOf("\\nasync function openAdminModal()", behaviorStart);
+  const behaviorEnd = html.indexOf("\nasync function openAdminModal()", behaviorStart);
   assert.ok(lateStart >= 0 && lateEnd > lateStart);
   assert.ok(morningStart >= 0 && morningEnd > morningStart);
   assert.ok(behaviorStart >= 0 && behaviorEnd > behaviorStart);
-  assert.match(html.slice(lateStart, lateEnd), /const classOrder=new Map\\(sortClassesList/);
-  assert.match(html.slice(morningStart, morningEnd), /const orderedRows=filtered\\.slice\\(\\)\\.sort/);
-  assert.match(html.slice(morningStart, morningEnd), /classOrder\.get\\(a\.className\\)/);
-  assert.match(html.slice(behaviorStart, behaviorEnd), /sortClassesList\\(cf==='all'\\?db\.classes:\\[cf\\]\\)/);
+  assert.match(html.slice(lateStart, lateEnd), /const classOrder=new Map\(sortClassesList/);
+  assert.match(html.slice(morningStart, morningEnd), /const orderedRows=filtered\.slice\(\)\.sort/);
+  assert.match(html.slice(morningStart, morningEnd), /classOrder\.get\(a\.className\)/);
+  assert.match(html.slice(behaviorStart, behaviorEnd), /sortClassesList\(cf==='all'\?db\.classes:\[cf\]\)/);
 });
 
 test("comprehensive absence preview, PDF and Excel share the selected class scope", () => {
