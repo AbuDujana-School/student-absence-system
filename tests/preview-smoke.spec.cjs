@@ -39,5 +39,22 @@ test("PR branch preview serves the actual school app without touching production
   await page.screenshot({ path: "test-results/reserve-pr-preview.png", fullPage: true, animations: "disabled" });
   expect(productionRequests, "The PR preview must not call the production Supabase project").toEqual([]);
   expect(errors, "The PR preview must not throw uncaught page errors on initial load").toEqual([]);
-  console.log(`Preview: ${previewUrl}; login gate, PIN input, and login button rendered; page errors: ${JSON.stringify(errors)}`);
+
+  const previewDataRequestsBeforeEntry = productionRequests.length;
+  await expect(page.getByRole("button", { name: "دخول تجريبي إلى لوحة توزيع الاحتياط" })).toBeVisible();
+  await page.getByRole("button", { name: "دخول تجريبي إلى لوحة توزيع الاحتياط" }).click();
+  await expect(page.locator("#substitutionView")).toBeVisible();
+  await expect(page.locator(".reserve-preview-banner")).toContainText("وضع المعاينة التجريبي");
+  await expect(page.locator("[data-reserve-preview-teacher]")).toHaveCount(3);
+  await page.locator("[data-reserve-preview-teacher]").first().check();
+  await expect(page.locator("#substitutionSelectedCount")).toHaveText("1 محدد");
+  await expect(page.locator("#substitutionGenerateButton")).toBeDisabled();
+  await expect(page.locator("#substitutionSaveButton")).toBeDisabled();
+  await expect(page.locator("#substitutionWhatsappButton")).toBeDisabled();
+  await expect(page.locator("#substitutionPdfButton")).toBeDisabled();
+  await page.waitForTimeout(750);
+  expect(productionRequests.slice(previewDataRequestsBeforeEntry), "Demo entry must not call production Supabase").toEqual([]);
+  await page.screenshot({ path: "test-results/reserve-preview-demo-entry.png", fullPage: true, animations: "disabled" });
+  expect(errors, "The preview demo entry must not throw uncaught page errors").toEqual([]);
+  console.log(`Preview: ${previewUrl}; demo entry opened, three local-only teacher fixtures rendered, save actions disabled; page errors: ${JSON.stringify(errors)}`);
 });
