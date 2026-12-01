@@ -3,6 +3,12 @@ const { readFileSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const loginInitializerStart = source.indexOf("function initSchoolLoginPad()");
+const loginInitializerEnd = source.indexOf("async function handleUserLogin(e)", loginInitializerStart);
+if (loginInitializerStart < 0 || loginInitializerEnd <= loginInitializerStart) {
+  throw new Error("The production PIN login initializer is missing.");
+}
+const loginInitializer = source.slice(loginInitializerStart, loginInitializerEnd);
 
 function styleBlock(id) {
   const marker = '<style id="' + id + '">';
@@ -88,6 +94,14 @@ for (const viewport of viewports) {
       await page.setContent(loginFixture, { waitUntil: "domcontentloaded" });
       await expect.poll(() => page.locator(".sl-background-art").evaluate(img => img.naturalWidth)).toBe(768);
       await page.addScriptTag({ content:
+        "window.schoolLoginInputBound=false;" +
+        "window.schoolLoginPinCode='';" +
+        "window.SCHOOL_LOGIN_PIN_MAX_LENGTH=20;" +
+        "window.normalizeAppPinDigits=value=>String(value||'');" +
+        "window.setSchoolLoginPin=value=>{document.getElementById('schoolLoginPinInput').value=String(value||'');};" +
+        "window.initSchoolLoginLogoFallbacks=function(){};" +
+        loginInitializer +
+        "window.initSchoolLoginPad();" +
         "window.__submittedPin=null;" +
         "window.handleUserLogin=function(event){event.preventDefault();window.__submittedPin=document.getElementById('schoolLoginPinInput').value;};"
       });
@@ -157,8 +171,22 @@ for (const viewport of viewports) {
 
       await input.tap();
       await expect(input).toBeFocused();
+      await expect(page.locator("#loginView")).toHaveClass(/login-keyboard-open/);
       await page.keyboard.type("01234");
       await expect(input).toHaveValue("01234");
+
+      const raisedLayout = await page.locator("#schoolLoginForm").evaluate(form => {
+        const button = document.getElementById("loginSubmitBtn");
+        const formRect = form.getBoundingClientRect();
+        const buttonRect = button.getBoundingClientRect();
+        return {
+          formTop: formRect.top,
+          buttonBottom: buttonRect.bottom,
+          viewportHeight: window.innerHeight
+        };
+      });
+      expect(raisedLayout.formTop).toBeLessThan(raisedLayout.viewportHeight * 0.44);
+      expect(raisedLayout.buttonBottom).toBeLessThan(raisedLayout.viewportHeight * 0.62);
 
       const hitTarget = await page.locator("#loginSubmitBtn").evaluate(button => {
         const rect = button.getBoundingClientRect();
