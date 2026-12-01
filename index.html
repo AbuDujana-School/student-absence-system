@@ -16607,8 +16607,6 @@ async function timetableSaveOwner() {
         const isExpanded=expandedPlanRows.has(index);
         const periodNumber=Number(item.period)||0;
         const periodTone=([1,4,7].includes(periodNumber)?'blue':([2,5,8].includes(periodNumber)?'emerald':'amber'));
-        const periodNumber=Number(item.period)||0;
-        const periodTone=([1,4,7].includes(periodNumber)?'blue':([2,5,8].includes(periodNumber)?'emerald':'amber'));
         const slotHead='<div class="subx-review-slot-head subx-period-head">'+
           '<div class="subx-period-center-pill">'+
             '<span class="subx-period-title">الحصة '+periodNumber+'</span>'+
