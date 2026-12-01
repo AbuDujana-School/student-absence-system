@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v75';
+const CACHE_NAME = 'abudujana-app-v76';
 const APP_SHELL = [
   './',
   './index.html',
