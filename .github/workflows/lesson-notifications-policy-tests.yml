@@ -7,6 +7,9 @@ on:
     paths:
       - "supabase/functions/lesson-notifications/**"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
+      - "teacher-lesson-notifications.js"
+      - "sw.js"
+      - "index.html"
   pull_request:
     paths:
       - "supabase/functions/lesson-notifications/**"
@@ -25,6 +28,10 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Check notification browser scripts
+        run: |
+          node --check teacher-lesson-notifications.js
+          node --check sw.js
       - name: Type check policy and tests
         run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
       - name: Run isolated policy tests
