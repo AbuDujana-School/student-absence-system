@@ -71,8 +71,8 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.doesNotMatch(card, /عرض التفاصيل/);
   assert.match(view, /عدد أمس:/);
   assert.match(view, /pulseRateComparison/);
-  assert.match(view, /نسبة اليوم:/);
-  assert.match(view, /نسبة أمس:/);
+  assert.match(centerScript, /نسبة اليوم:/);
+  assert.match(centerScript, /نسبة أمس:/);
   assert.match(centerScript, /function pulseUniqueStudentCount\(rows\)/);
   assert.match(centerScript, /function pulseRateComparison\(/);
   assert.match(centerScript, /arc-pulse-card-number-ring/);
