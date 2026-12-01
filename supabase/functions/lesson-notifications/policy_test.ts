@@ -59,3 +59,12 @@ Deno.test("invalid date, weekday, or missing end time never creates a guessed en
   });
   assert(validWithoutEnd.length === 1 && validWithoutEnd[0].kind === "start", "end time was guessed");
 });
+
+
+Deno.test("weekday must match the actual Muscat calendar date", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الاثنين", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  assert(events.length === 0, "a mismatched weekday was accepted");
+});
