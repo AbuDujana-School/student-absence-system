@@ -17,6 +17,7 @@ on:
       - ".github/workflows/admin-report-center-range-tests.yml"
   push:
     branches:
+      - main
       - feature/admin-report-center-range-ui-20261126
       - fix/admin-reports-independent-data-20261129
     paths:
