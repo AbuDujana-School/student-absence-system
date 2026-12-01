@@ -66,6 +66,18 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   const cardEnd = centerScript.indexOf("\nfunction pulseTeacherLatenessSnapshot", cardStart);
   const card = centerScript.slice(cardStart, cardEnd);
   assert.match(card, /pulseMetricIcon\(detailKey\)/);
+  assert.match(card, /arc-pulse-card-number-ring/);
+  assert.match(card, /data-arc-detail=/);
+  assert.doesNotMatch(card, /عرض التفاصيل/);
+  assert.match(view, /عدد أمس:/);
+  assert.match(view, /pulseRateComparison/);
+  assert.match(view, /نسبة اليوم:/);
+  assert.match(view, /نسبة أمس:/);
+  assert.match(centerScript, /function pulseUniqueStudentCount\(rows\)/);
+  assert.match(centerScript, /function pulseRateComparison\(/);
+  assert.match(centerScript, /arc-pulse-card-number-ring/);
+  assert.match(html, /font-variant-numeric:tabular-nums!important/);
+
   assert.match(card, /--pulse-start:/);
   assert.match(card, /arc-pulse-card-comparison/);
   assert.doesNotMatch(centerScript, /\.arc-pulse-card-comparison\s*,[\s\S]{0,400}display:none/);
