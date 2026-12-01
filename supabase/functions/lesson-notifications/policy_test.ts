@@ -1,0 +1,61 @@
+import {
+  buildLessonNotificationEvents,
+  muscatWallTimeToIso,
+  type LessonCell,
+} from "./policy.ts";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+const cells: LessonCell[] = [
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["8/2"], subject: "الرياضيات" },
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 6, cell_status: "teaching", class_sections: ["9/1"], subject: "الرياضيات" },
+  { matched_teacher_name: "أحمد", weekday: "الاثنين", period: 1, cell_status: "teaching", class_sections: ["7/1"], subject: "الرياضيات" },
+  { matched_teacher_name: "سالم", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["10/1"], subject: "العلوم" },
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 5, cell_status: "free", class_sections: [], subject: "" },
+];
+
+Deno.test("only the authenticated teacher's teaching periods for the selected weekday are included", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells,
+    periodTimings: {
+      "4": { start: "09:45", end: "10:30" },
+      "5": { start: "10:35", end: "11:20" },
+      "6": { start: "11:25", end: "12:10" },
+    },
+  });
+  assert(events.length === 4, "expected two alerts for periods 4 and 6 only");
+  assert(events.every(event => event.teacherName === "أحمد"), "foreign teacher leaked into results");
+  assert(events.every(event => event.weekday === "الأحد"), "another weekday leaked into results");
+  assert(new Set(events.map(event => event.period)).size === 2, "unexpected period was included");
+  assert(events.some(event => event.period === 4 && event.kind === "start"), "period 4 start missing");
+  assert(events.some(event => event.period === 6 && event.kind === "ending_soon"), "period 6 reminder missing");
+});
+
+Deno.test("event IDs are deterministic and duplicate timetable rows do not duplicate alerts", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد",
+    cells: [cells[0], cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  assert(events.length === 2, "duplicate source rows created duplicate notifications");
+  assert(events[0].id.includes("أحمد:2026-12-06:4:"), "event identity is not stable");
+});
+
+Deno.test("Muscat wall-clock conversion uses UTC+4", () => {
+  assert(muscatWallTimeToIso("2026-12-06", "09:45") === "2026-12-06T05:45:00.000Z", "incorrect Muscat conversion");
+});
+
+Deno.test("invalid date, weekday, or missing end time never creates a guessed ending reminder", () => {
+  const invalid = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-02-30", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45" } },
+  });
+  assert(invalid.length === 0, "invalid date was accepted");
+  const validWithoutEnd = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45" } },
+  });
+  assert(validWithoutEnd.length === 1 && validWithoutEnd[0].kind === "start", "end time was guessed");
+});
