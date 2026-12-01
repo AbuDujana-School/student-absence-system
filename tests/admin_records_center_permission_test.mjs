@@ -85,7 +85,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.ok(centerScript.includes("المعلم المكلف بالاحتياط:"), "teacher absence detail must name the assigned substitute teacher");
   assert.match(centerScript, /pulseLastDetailKey=key;dlg\.dataset\.detailTheme=key/);
   assert.match(centerScript, /window\.refreshSchoolDayPulse=function\(\)/);
-  assert.match(centerScript, /if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\)/);
+  assert.match(html, /if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\)/);
   for (const color of ["#1E3A8A", "#881337", "#78350F", "#9A3412", "#064E3B", "#134E4A"]) {
     assert.ok(centerScript.includes(color), "detail surfaces must retain the matching requested palette: " + color);
   }
@@ -169,7 +169,7 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
 });
 test("current-class absence coverage follows the active lesson and updates when a class attendance snapshot appears", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start);
   const source = centerScript.slice(start, end);
   const baseDb = {
