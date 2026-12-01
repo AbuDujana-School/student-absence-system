@@ -114,33 +114,28 @@ test("class coverage is scoped to the currently running period only", () => {
   assert.deepEqual(Array.from(coverage.remaining.map(row => row.className)), ["9/2", "9/3"]);
 });
 
-test("teacher absence details combine saved reserve assignments with confirmed duty absence reports only", () => {
+test("teacher absence details include reserve-archive entries only and never infer absence from duty observations", () => {
   const archive = [
     { assignmentDate: "2026-12-01", absentTeacherName: "معلم أ", absentTeacherDepartment: "العلوم", period: 2, className: "9/1", substituteTeacherName: "بديل أ", status: "confirmed", subject: "الفيزياء" },
     { assignmentDate: "2026-12-01", absentTeacherName: "معلم أ", absentTeacherDepartment: "العلوم", period: 3, className: "9/2", substituteTeacherName: "بديل ب", status: "assigned", subject: "الكيمياء" },
     { assignmentDate: "2026-12-01", absentTeacherName: "ملغى", period: 1, className: "9/3", status: "cancelled" },
     { assignmentDate: "2026-11-30", absentTeacherName: "أمس", period: 1, className: "9/4", status: "assigned" }
   ];
-  const duty = [
+  const dutyObservations = [
     { date: "2026-12-01", teacherName: "معلم ب", className: "10/1", period: 1, status: "absence", reportedBy: "المناوب" },
     { date: "2026-12-01", teacherName: "معلم ج", className: "10/2", period: 2, status: "late", reportedBy: "المناوب" }
   ];
   const teachers = [
     { name: "معلم ب", permissions: { category: "الرياضيات" } }
   ];
-  const result = pulse.collectTeacherAbsences(archive, duty, teachers, "2026-12-01");
-  assert.equal(result.length, 2);
+  const result = pulse.collectTeacherAbsences(archive, dutyObservations, teachers, "2026-12-01");
+  assert.equal(result.length, 1);
   const science = result.find(row => row.name === "معلم أ");
   assert.equal(science.department, "العلوم");
   assert.equal(science.assignments.length, 2);
   assert.equal(science.hasReserve, true);
-  const math = result.find(row => row.name === "معلم ب");
-  assert.equal(math.department, "الرياضيات");
-  assert.equal(math.reports.length, 1);
-  assert.equal(math.hasReserve, false);
-  assert.equal(result.some(row => row.name === "ملغى" || row.name === "معلم ج"), false);
+  assert.equal(result.some(row => row.name === "ملغى" || row.name === "معلم ب" || row.name === "معلم ج"), false);
 });
-
 test("teacher late metric counts unique teachers rather than the number of reports", () => {
   assert.equal(pulse.countUniqueLateTeachers([
     { teacher_name: "معلم أ" }, { teacher_name: "معلم أ" }, { teacher_name: "معلم ب" }

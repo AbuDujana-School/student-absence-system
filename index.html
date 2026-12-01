@@ -17568,7 +17568,7 @@ function pulseReserveSnapshot(date,force){
   pulseReserveRequest=null;
   if(pulse&&pulse.date===date){
    pulse.absentTeachers=window.AdminSchoolDayPulseData.collectTeacherAbsences(
-    pulseReserveCache.rows,pulse.dutyAccess?dutyData().records:[],db.teachers||[],date
+    pulseReserveCache.rows,[],db.teachers||[],date
    );
   }
   pulseApplyAsyncCards();
@@ -17611,7 +17611,7 @@ function pulseApplyAsyncCards(){
  if(absentValue&&absentMeta&&absentStatus&&absentUpdated){
   if(!pulse.reserveAccess){absentValue.textContent='—';absentMeta.textContent='غير متاح حسب الصلاحية';absentStatus.textContent='مقيّد بالصلاحية';absentUpdated.textContent='';if(absentAssignments)absentAssignments.textContent='—';}
   else if(reserve?.state==='loaded'){
-   var absentList=window.AdminSchoolDayPulseData.collectTeacherAbsences(reserve.rows,pulse.dutyAccess?dutyData().records:[],db.teachers||[],pulse.date);
+   var absentList=window.AdminSchoolDayPulseData.collectTeacherAbsences(reserve.rows,[],db.teachers||[],pulse.date);
    pulse.absentTeachers=absentList;
    var assignmentCount=absentList.reduce(function(total,item){return total+item.assignments.length;},0);
    var uncovered=absentList.filter(function(item){return !item.hasReserve;}).length;
@@ -17725,9 +17725,9 @@ function pulseOpenDetail(kind){
   else if(reserve?.state==='error')html=pulseDetailEmpty(reserve.message||'تعذر تحميل أرشيف الاحتياط.');
   else if(reserve?.state!=='loaded')html=pulseDetailEmpty('جارٍ قراءة أرشيف الاحتياط؛ افتح التفاصيل بعد اكتمال القراءة.');
   else{
-   var absentList=window.AdminSchoolDayPulseData.collectTeacherAbsences(reserve.rows,pulse.dutyAccess?dutyData().records:[],db.teachers||[],pulse.date);
+   var absentList=window.AdminSchoolDayPulseData.collectTeacherAbsences(reserve.rows,[],db.teachers||[],pulse.date);
    pulse.absentTeachers=absentList;
-   html=pulse.dutyAccess?'':'<div class="arc-pulse-detail-empty mb-3">يعرض هذا الملخص المعلمين الذين ظهرت لهم تكليفات احتياط محفوظة فقط، ولا يستنتج الحالات التي لم تسجل في الأرشيف.</div>';
+   html='<div class="arc-pulse-detail-empty mb-3">يعرض هذا الملخص المعلمين المسجل غيابهم في أرشيف توزيع الاحتياط فقط. لا يمثل إجمالي الغياب إذا لم يظهر للمعلم تكليف محفوظ في الأرشيف.</div>';
    if(!absentList.length)html+=pulseDetailEmpty('لا توجد حالات غياب أو تكليفات محفوظة لهذا اليوم.');
    var departments=new Map();
    absentList.forEach(function(item){if(!departments.has(item.department))departments.set(item.department,[]);departments.get(item.department).push(item);});
@@ -17836,14 +17836,14 @@ function pulseView(forceRefresh){
  var lateBody='<div><strong class="arc-pulse-card-number" id="arcPulseTeacherLateValue">'+esc(lateValue)+'</strong><span class="arc-pulse-card-number-label">معلماً متأخراً اليوم</span></div>'+
   '<div class="arc-pulse-card-secondary"><span>بلاغات المناوبة</span><strong id="arcPulseTeacherLateReports">'+esc(lateReports)+'</strong></div>';
  var absentTeacherValue=reserveCache?.state==='loaded'&&Array.isArray(p.absentTeachers)?p.absentTeachers.length.toLocaleString('ar-OM'):'—';
- var absentTeacherMain='<div><strong class="arc-pulse-card-number" id="arcPulseAbsentTeachersValue">'+esc(absentTeacherValue)+'</strong><span class="arc-pulse-card-number-label">معلماً غائباً مسجلاً</span></div>'+
+ var absentTeacherMain='<div><strong class="arc-pulse-card-number" id="arcPulseAbsentTeachersValue">'+esc(absentTeacherValue)+'</strong><span class="arc-pulse-card-number-label">معلماً مسجلاً في أرشيف الغياب</span></div>'+
   '<div class="arc-pulse-card-secondary"><span>حصص الاحتياط</span><strong id="arcPulseAbsentTeachersAssignments">—</strong></div>';
- var absentTeacherMeta=reserveCache?.state==='error'?(reserveCache.message||'تعذر قراءة الأرشيف'):reserveCache?.state==='loaded'?'من الأرشيف المحفوظ وسجل المناوبة المتاح':'جارٍ قراءة أرشيف الاحتياط';
- var absentTeacherStatus=!p.reserveAccess?'غير متاح حسب الصلاحية':reserveCache?.state==='loaded'?(p.absentTeachers.length?'حالات الغياب والتغطية المحفوظة':'لا توجد حالات مسجلة'):reserveCache?.state==='error'?'البيانات غير متاحة':'جارٍ التحقق';
+ var absentTeacherMeta=reserveCache?.state==='error'?(reserveCache.message||'تعذر قراءة الأرشيف'):reserveCache?.state==='loaded'?'من أرشيف توزيع الاحتياط المعتمد فقط':'جارٍ قراءة أرشيف الاحتياط';
+ var absentTeacherStatus=!p.reserveAccess?'غير متاح حسب الصلاحية':reserveCache?.state==='loaded'?(p.absentTeachers.length?'معلمون ظاهرون في سجل الاحتياط':'لا توجد حالات ظاهرة في الأرشيف'):reserveCache?.state==='error'?'البيانات غير متاحة':'جارٍ التحقق';
  var sourceAttendance='سجل الحضور اليومي';
  var sourceBehavior='سجل السلوكيات المحفوظ';
  var sourceLate='سجل بلاغات المناوبة';
- var sourceAbsence='أرشيف الاحتياط المحفوظ';
+ var sourceAbsence='أرشيف توزيع الاحتياط المعتمد';
  var sourceClass='جدول الصفوف وسجل الحضور للحصة الحالية';
  var phaseTime=state.startLabel&&state.endLabel?state.startLabel+' – '+state.endLabel:'';
  var phaseProgress=(state.kind==='current'||state.kind==='break'||state.kind==='finished')?Number(state.progress||0):0;

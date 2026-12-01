@@ -348,7 +348,10 @@
     };
   }
 
-  function collectTeacherAbsences(archiveRows, dutyRows, teachers, date) {
+  function collectTeacherAbsences(archiveRows, _dutyRows, teachers, date) {
+    // Duty records are observations (not a confirmed teacher-absence ledger).
+    // Only teachers explicitly named as absent in the saved reserve archive
+    // contribute to this indicator; do not infer absences from duty observations.
     const byName = new Map();
     const directory = new Map((Array.isArray(teachers) ? teachers : []).map(teacher =>
       [String(teacher && teacher.name || '').trim(), teacher]
@@ -363,8 +366,7 @@
           name: key,
           department: String(teacher.departmentName || teacher.department || permissions.department || permissions.category || 'غير محدد'),
           reason: '',
-          assignments: [],
-          reports: []
+          assignments: []
         });
       }
       return byName.get(key);
@@ -373,8 +375,7 @@
     (Array.isArray(archiveRows) ? archiveRows : []).forEach(row => {
       if (String(row && row.assignmentDate || '') !== String(date || '') ||
           String(row && row.status || 'assigned') === 'cancelled') return;
-      const teacherName = String(row && row.absentTeacherName || '').trim();
-      const teacher = ensure(teacherName);
+      const teacher = ensure(row && row.absentTeacherName);
       if (!teacher) return;
       teacher.department = String(row.absentTeacherDepartment || row.departmentName || row.department || teacher.department || 'غير محدد');
       teacher.reason = teacher.reason || String(row.absenceReason || row.reason || '');
@@ -391,26 +392,9 @@
       }
     });
 
-    (Array.isArray(dutyRows) ? dutyRows : []).forEach(row => {
-      if (String(row && row.date || '') !== String(date || '') ||
-          String(row && row.status || '') !== 'absence' ||
-          String(row && row.className || '') === '__CLEAN__') return;
-      const teacher = ensure(row && row.teacherName);
-      if (!teacher) return;
-      teacher.reports.push({
-        className: String(row.className || ''),
-        period: Number(row.period) || 0,
-        subject: String(row.subject || ''),
-        reportedBy: String(row.reportedBy || ''),
-        createdAt: String(row.createdAt || ''),
-        reviewedBy: String(row.reviewedBy || '')
-      });
-    });
-
     return Array.from(byName.values()).map(teacher => ({
       ...teacher,
       assignments: teacher.assignments.sort((a, b) => a.period - b.period),
-      reports: teacher.reports.sort((a, b) => a.period - b.period),
       hasReserve: teacher.assignments.length > 0
     })).sort((a, b) =>
       a.department.localeCompare(b.department, 'ar') || a.name.localeCompare(b.name, 'ar')
