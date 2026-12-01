@@ -77,7 +77,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
   assert.match(detail, /مدة التأخير: غير مسجلة/);
-  assert.match(detail, /function pulseDetailMeta\(source,updated,note\)/);
+  assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
   assert.match(centerScript, /data-detail-theme/);
   assert.match(centerScript, /background:#f8fafc!important/);
   assert.match(centerScript, /height:5px/);
