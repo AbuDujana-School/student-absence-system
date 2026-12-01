@@ -1,0 +1,31 @@
+name: Lesson notification policy tests
+
+on:
+  push:
+    branches:
+      - feature/teacher-lesson-notifications-20261202
+    paths:
+      - "supabase/functions/lesson-notifications/**"
+      - ".github/workflows/lesson-notifications-policy-tests.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/lesson-notifications/**"
+      - ".github/workflows/lesson-notifications-policy-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check policy and tests
+        run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
+      - name: Run isolated policy tests
+        run: deno test supabase/functions/lesson-notifications/policy_test.ts
