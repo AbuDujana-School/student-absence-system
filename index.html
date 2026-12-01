@@ -17614,10 +17614,11 @@ function pulseCollectDay(date){
     var row={name:name,className:className,period:period,teacher:String(session.teacher||'—'),timestamp:timestamp,time:String(value?.time||value?.reportedAt||value?.created_at||''),reason:String(value?.reason||value?.note||value?.details||'')};
     if(status==='absent'){
      var absentKey=className+'|'+name,absentRow=absent.get(absentKey);
-     if(!absentRow){absentRow={name:name,className:className,periods:[],teachers:[],timestamps:[],time:row.time,reason:row.reason};absent.set(absentKey,absentRow);}
+     if(!absentRow){absentRow={name:name,className:className,periods:[],teachers:[],timestamps:[],timestamp:'',time:row.time,reason:row.reason};absent.set(absentKey,absentRow);}
      if(period!=='—'&&!absentRow.periods.includes(period))absentRow.periods.push(period);
      if(row.teacher&&row.teacher!=='—'&&!absentRow.teachers.includes(row.teacher))absentRow.teachers.push(row.teacher);
      if(timestamp&&!absentRow.timestamps.includes(timestamp))absentRow.timestamps.push(timestamp);
+     if(timestamp&&(!absentRow.timestamp||String(timestamp)>String(absentRow.timestamp)))absentRow.timestamp=timestamp;
      if(row.time)absentRow.time=row.time;if(row.reason)absentRow.reason=row.reason;
     }
     if(status==='escape')escape.set(className+'|'+period+'|'+name,row);
@@ -17776,7 +17777,7 @@ function detail(key,silentRefresh){
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
   else if(!pulse.currentAttendance?.ready)content=pulseDetailEmpty('قائمة الصفوف غير متاحة حالياً.');
   else{var seen=pulse.currentAttendance.observed||[],left=pulse.currentAttendance.pending||[];content='<div class="arc-pulse-class-columns"><section><h4>الصفوف المرصودة <b>'+seen.length+'</b></h4>'+(seen.length?'<div class="arc-pulse-detail-list">'+seen.map(function(r,i){var periods=(r.periods||[]).map(function(n){return periodNamesMap[n]||('الحصة '+n);}).join('، ')||'—';return pulseDetailRow((i+1)+'. '+r.className,'<span>الحصص التي تم الرصد فيها: '+esc(periods)+'</span><span>المعلمون الراصدون: '+esc(r.teacher||'—')+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لم يُرصد أي صف بعد.'))+'</section><section><h4>الصفوف التي لم ترصد <b>'+left.length+'</b></h4>'+(left.length?'<div class="arc-pulse-detail-list">'+left.map(function(name,i){return '<details class="arc-pulse-unrecorded"><summary><strong>'+(i+1)+'. '+esc(name)+'</strong><span>عرض تفاصيل عدم الرصد</span></summary><p>لم يُحفظ رصد الغياب لهذا الصف في أي حصة من حصص اليوم.</p></details>';}).join('')+'</div>':pulseDetailEmpty('تم رصد جميع الصفوف.'))+'</section></div>';}}else return;
- body.innerHTML=pulseDetailMeta(src,updated,note)+content;dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
+ body.innerHTML=content+pulseDetailMeta(src,updated,note);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
 }
 
 
