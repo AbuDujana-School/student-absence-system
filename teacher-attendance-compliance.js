@@ -150,7 +150,15 @@
     const rows = [];
     for (const item of expected.values()) {
       const complete = [], pending = [];
-      for (const [key, slot] of item.slots) {
+      const slotEntries = Array.from(item.slots.entries());
+      const classOrder = new Map((typeof window.sortClassesList === "function"
+        ? window.sortClassesList([...new Set(slotEntries.map(entry => entry[1].className))])
+        : [...new Set(slotEntries.map(entry => entry[1].className))])
+        .map((className, index) => [className, index]));
+      slotEntries.sort((a,b) =>
+        (classOrder.get(a[1].className) ?? 999) - (classOrder.get(b[1].className) ?? 999) ||
+        a[1].date.localeCompare(b[1].date) || a[1].period - b[1].period);
+      for (const [key, slot] of slotEntries) {
         const savedTeacher = saved.get(key);
         const label = slot.className + " — الحصة " + slot.period;
         if (savedTeacher && savedTeacher === normalize(item.name)) complete.push(label);
