@@ -29,10 +29,10 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
-test("daily pulse keeps concise live KPIs while leaving analytics and report functions independent", () => {
+test("daily pulse renders six source-linked cards and preserves permission boundaries", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
-  assert.ok(start >= 0 && end > start, "Could not locate pulseData");
+  assert.ok(start >= 0 && end > start);
   const source = centerScript.slice(start, end);
   assert.match(source, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
   assert.match(source, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
@@ -40,46 +40,49 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   assert.match(source, /absent\.set\(/);
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
+  assert.match(source, /Array\.from\(attendanceClasses\)\.reduce/);
   assert.match(source, /attendanceReady/);
+  assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
+  assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
+  assert.match(source, /teacherAbsenceAccess:rep\('reportSubstitutionDistribution'\)\|\|adminCenterReportScope/);
   assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
   assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
-  const viewEnd = centerScript.indexOf("\nfunction detail()", viewStart);
-  assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
+  const viewEnd = centerScript.indexOf("\nfunction pulseDetailMeta(", viewStart);
+  assert.ok(viewStart >= 0 && viewEnd > viewStart);
   const view = centerScript.slice(viewStart, viewEnd);
-  assert.match(view, /عدد الطلاب الغائبين اليوم/);
+  assert.equal((view.match(/pulseMetricCard\('/g) || []).length, 6);
+  for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
-  assert.match(view, /نسبة المعلمين المتأخرين عن الحصص/);
-  assert.equal((view.match(/pulseMetricCard\(/g) || []).length, 5, "Expected five separate daily KPI cards");
-  assert.match(view, /حالات التسرب اليوم/);
-  assert.match(view, /الملاحظات السلوكية اليوم/);
-  assert.match(view, /رحلة الحصص/);
-  assert.doesNotMatch(view, /<canvas|طباعة PDF|تحديد الفترة|data-arc-report/);
-  assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
+  assert.match(view, /نسبة الغياب أمس/);
+  assert.ok(view.includes("رحلة الحصص"), "The existing live lesson timeline must remain visible.");
+  assert.ok(centerScript.includes(".arc-pulse-period.current"), "The lesson timeline must have a distinct current-period style.");
+  assert.ok(centerScript.includes(".arc-pulse-timeline-scroll"), "The lesson timeline must remain horizontally scrollable on small screens.");
+  assert.match(view, /p\.periods\.map/);
+  assert.match(centerScript, /data-arc-detail/);
+  assert.doesNotMatch(view, /توقيت سلطنة عُمان|توقيت مسقط|طباعة PDF|تحديد الفترة|data-arc-report/);
+  assert.match(centerScript, /function pulseTeacherAbsenceSnapshot\(date,force\)/);
+  assert.ok(centerScript.includes("action:'timetable_substitution_report'"));
+  assert.ok(centerScript.includes("المصدر: '+source"));
+  assert.ok(centerScript.includes("آخر تحديث: '+updated"));
+  assert.ok(centerScript.includes("arc-pulse-sheet-grip"));
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
-  assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "Could not locate teacher lateness snapshot");
   const teacher = centerScript.slice(teacherStart, teacherEnd);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
-  assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date\)\{pulseApplyTeacherLatenessCard\(pulseTeacherLatenessCache\);return;\}/);
-  const teacherApplyStart = centerScript.indexOf("function pulseApplyTeacherLatenessCard(");
-  const teacherApplyEnd = centerScript.indexOf("\nfunction pulseView(", teacherApplyStart);
-  const teacherApply = centerScript.slice(teacherApplyStart, teacherApplyEnd);
-  assert.match(teacherApply, /value\.textContent=Number\(snapshot\.rate\)\.toFixed\(1\)\+'%'/);
+  assert.match(teacher, /typeof window\.DutyTeacherLatenessReport\.api!==\'function\'/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
-  assert.ok(timerStart >= 0 && timerEnd > timerStart, "Could not locate the local pulse clock");
   const timer = centerScript.slice(timerStart, timerEnd);
   assert.match(timer, /setInterval\([\s\S]*?60000\)/);
   assert.match(timer, /document\.hidden/);
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
-  assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
 });

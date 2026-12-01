@@ -6,6 +6,7 @@ on:
     paths:
       - "index.html"
       - "tests/admin-panel-scroll.browser.spec.cjs"
+      - "tests/admin_records_center_permission_test.mjs"
       - ".github/workflows/admin-panel-scroll-tests.yml"
 
 permissions:
@@ -36,3 +37,6 @@ jobs:
 
       - name: Test every admin dashboard section on phone and desktop
         run: npx playwright test tests/admin-panel-scroll.browser.spec.cjs --reporter=line
+
+      - name: Run administrative records center and School Day Pulse regression tests
+        run: node --test tests/admin_records_center_permission_test.mjs
