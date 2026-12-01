@@ -29,29 +29,26 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
-test("daily pulse renders six source-linked cards and preserves permission boundaries", () => {
-  const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
-  assert.ok(start >= 0 && end > start);
-  const source = centerScript.slice(start, end);
-  assert.match(source, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
-  assert.match(source, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
-  assert.match(source, /normalizeBehaviorRecord/);
-  assert.match(source, /absent\.set\(/);
-  assert.match(source, /escape\.set\(/);
+test("School Day Pulse and reserve report match the exact mobile-first brief", () => {
+  const fullHtml = html;
+  const pulseStart = centerScript.indexOf("function pulseData()");
+  const pulseEnd = centerScript.indexOf("\nfunction pulseMetricIcon", pulseStart);
+  assert.ok(pulseStart >= 0 && pulseEnd > pulseStart);
+  const source = centerScript.slice(pulseStart, pulseEnd);
+  assert.match(centerScript, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
+  assert.match(centerScript, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
+  assert.match(centerScript, /normalizeBehaviorRecord/);
   assert.match(source, /attendanceDenominator/);
-  assert.match(source, /Object\.values\(db\.students\|\|\{\}\)\.reduce/);
   assert.match(source, /attendanceComplete/);
   assert.match(source, /yesterdayAttendanceComplete/);
-  assert.match(source, /attendanceExpectedClasses/);
-  assert.match(source, /attendanceReady/);
-  assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
   assert.match(source, /teacherAbsenceAccess:rep\('reportSubstitutionDistribution'\)\|\|adminCenterReportScope/);
-  assert.match(centerScript, /locked\?' disabled aria-disabled="true"'/);
-  assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
-  assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
-  assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
+  assert.match(source, /todayData\.attendanceSessions\.forEach\(function\(session\)/);
+  assert.doesNotMatch(source, /pulsePeriodNumber\(session\.period\)!==periodNo/);
+  assert.match(source, /ready:classNames\.length>0/);
+  assert.match(source, /title:'نهاية اليوم الدراسي'/);
+  assert.match(source, /تستمر هذه الحالة حتى بداية الحصة الأولى غداً/);
+  assert.doesNotMatch(source, /توجد أوقات متداخلة أو غير مرتبة/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
   const viewEnd = centerScript.indexOf("\nfunction pulseDetailMeta(", viewStart);
@@ -61,47 +58,41 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
-  assert.match(view, /رصد جزئي/);
-  assert.match(view, /المقارنة تنتظر اكتمال رصد الصفوف في اليومين/);
-  assert.match(view, /#1E3A8A/);
-  assert.match(view, /#881337/);
-  assert.match(view, /#78350F/);
-  assert.match(view, /#9A3412/);
-  assert.match(view, /#064E3B/);
-  assert.match(view, /#134E4A/);
-  assert.ok(view.includes("رحلة الحصص"), "The existing live lesson timeline must remain visible.");
-  assert.ok(centerScript.includes(".arc-pulse-period.current"), "The lesson timeline must have a distinct current-period style.");
-  assert.ok(centerScript.includes(".arc-pulse-timeline-scroll"), "The lesson timeline must remain horizontally scrollable on small screens.");
-  assert.match(view, /p\.periods\.map/);
-  assert.match(centerScript, /data-arc-detail/);
-  assert.doesNotMatch(view, /توقيت سلطنة عُمان|توقيت مسقط|طباعة PDF|تحديد الفترة|data-arc-report/);
-  assert.match(centerScript, /function pulseTeacherAbsenceSnapshot\(date,force\)/);
-  assert.ok(centerScript.includes("action:'timetable_substitution_report'"));
-  assert.ok(centerScript.includes("المصدر: '+source"));
-  assert.ok(centerScript.includes("آخر تحديث: '+updated"));
-  assert.ok(centerScript.includes("arc-pulse-sheet-grip"));
-  assert.match(centerScript, /@keyframes arcPulseSheetUp/);
-  assert.match(centerScript, /pulseBehaviorLabel\(r\.type\)/);
-  assert.ok(centerScript.includes("المعلم المكلف بالاحتياط:"), "teacher absence detail must name the assigned substitute teacher");
-  assert.match(centerScript, /pulseLastDetailKey=key;dlg\.dataset\.detailTheme=key/);
-  assert.match(centerScript, /window\.refreshSchoolDayPulse=function\(\)/);
-  assert.match(centerScript, /if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\)/);
-  for (const color of ["#1E3A8A", "#881337", "#78350F", "#9A3412", "#064E3B", "#134E4A"]) {
-    assert.ok(centerScript.includes(color), "detail surfaces must retain the matching requested palette: " + color);
-  }
-  assert.match(centerScript, /#arcDetailDialog>section>header h3\{color:#fff!important/);
-  assert.match(centerScript, /\.arc-pulse-detail-row\{[\s\S]*?background:linear-gradient\(135deg,var\(--detail-start\),var\(--detail-end\)\)/);
-  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card,[\\s\\S]*?background:linear-gradient\\(135deg,var\\(--pulse-start\\),var\\(--pulse-end\\)\\)!important/);
-  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card-title\\{[\\s\\S]*?color:#fff!important/);
-  assert.ok(fullHtml.lastIndexOf("FINAL CASCADE OVERRIDES") > fullHtml.indexOf("function injectStyle"), "Final palette overrides must appear after legacy white rules.");
+  assert.doesNotMatch(view, /رحلة الحصص|THE SCHOOL DAY|arc-pulse-timeline|المصدر:/);
+  assert.match(view, /نهاية اليوم الدراسي/);
+  assert.match(view, /يكفي حفظ رصد الغياب في أي حصة/);
+  assert.match(centerScript, /function pulseMetricIcon\(key\)/);
+  const cardStart = centerScript.indexOf("function pulseMetricCard(");
+  const cardEnd = centerScript.indexOf("\nfunction pulseTeacherLatenessSnapshot", cardStart);
+  const card = centerScript.slice(cardStart, cardEnd);
+  assert.match(card, /pulseMetricIcon\(detailKey\)/);
+  assert.match(card, /--pulse-start:/);
+  assert.match(card, /arc-pulse-card-comparison/);
+  assert.doesNotMatch(centerScript, /\.arc-pulse-card-comparison\s*,[\s\S]{0,400}display:none/);
+  assert.doesNotMatch(centerScript, /arc-pulse-card:nth-child\(1\)/);
+  assert.doesNotMatch(card, /المصدر:|arc-pulse-card-source/);
+  assert.doesNotMatch(card, /disabled aria-disabled/);
+  assert.match(card, /aria-label="التفاصيل غير متاحة ضمن الصلاحية"/);
 
-  const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
-  const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
-  const teacher = centerScript.slice(teacherStart, teacherEnd);
-  assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
-  assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
-  assert.match(teacher, /pulseTeacherLatenessRequest/);
-  assert.match(teacher, /typeof window\.DutyTeacherLatenessReport\.api!==\'function\'/);
+  const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
+  const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
+  const detail = centerScript.slice(detailStart, detailEnd);
+  assert.match(detail, /الصفوف التي لم ترصد/);
+  assert.match(detail, /الحصص التي تم الرصد فيها/);
+  assert.match(detail, /لم يُحفظ رصد الغياب لهذا الصف في أي حصة/);
+  assert.match(detail, /المعلم المكلف بالاحتياط:/);
+  assert.match(detail, /المعلم المناوب المبلّغ:/);
+  assert.match(detail, /مدة التأخير: غير مسجلة/);
+  assert.match(detail, /body\.innerHTML=content\+pulseDetailMeta\(src,updated,note\)/);
+  assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
+  assert.match(centerScript, /data-detail-theme/);
+  assert.match(centerScript, /background:#f8fafc!important/);
+  assert.match(centerScript, /section>header\{margin:0 0 14px!important[\s\S]*?background:#f8fafc!important;color:#0f172a!important/);
+  assert.match(centerScript, /arc-pulse-detail-row\{background:#fff!important;color:#0f172a!important/);
+  assert.match(centerScript, /height:5px/);
+  assert.match(centerScript, /#FBBF24/);
+  assert.match(centerScript, /#0B192C/);
+  assert.match(centerScript, /#064E3B/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
@@ -111,8 +102,24 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
-});
 
+  const reserveRenderStart = fullHtml.indexOf("function renderSubstitutionDistributionReport()");
+  const reserveRenderEnd = fullHtml.indexOf("async function loadSubstitutionDistributionReport", reserveRenderStart);
+  assert.ok(reserveRenderStart >= 0 && reserveRenderEnd > reserveRenderStart);
+  const reserveRender = fullHtml.slice(reserveRenderStart, reserveRenderEnd);
+  assert.match(reserveRender, /reserveDistributionSpecialty/);
+  assert.match(reserveRender, /sort\(\(a,b\)=>b\.localeCompare\(a\)\)/);
+  assert.match(reserveRender, /arc-reserve-mobile-lesson/);
+  assert.match(reserveRender, /سبب الغياب:/);
+  assert.doesNotMatch(reserveRender, /row\.absenceReason\|\|row\.reason/);
+  assert.match(reserveRender, /المعلم الغائب:/);
+  assert.match(reserveRender, /arc-reserve-day-group/);
+  assert.match(fullHtml, /color-scheme:light!important/);
+  assert.match(fullHtml, /border-bottom:5px dotted/);
+  assert.match(fullHtml, /window\.printSchoolwideReserveDistributionReport\(pages\)/);
+  assert.match(fullHtml, /function adminReportHostElement\(id\)[\s\S]*?activeCopy/);
+  assert.match(fullHtml, /printRows=reserveDistributionReportRows\.filter/);
+});
 test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
@@ -167,9 +174,9 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
   assert.equal(complete.attendanceClasses, 2);
   assert.equal(complete.absenceRate, 33.3);
 });
-test("current-class absence coverage follows the active lesson and updates when a class attendance snapshot appears", () => {
+test("all-day class coverage counts a saved attendance snapshot from any period", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  const end = centerScript.indexOf("\nfunction pulseMetricIcon", start);
   assert.ok(start >= 0 && end > start);
   const source = centerScript.slice(start, end);
   const baseDb = {
@@ -188,14 +195,14 @@ test("current-class absence coverage follows the active lesson and updates when 
     behaviors: {}
   };
   const periods = [{ start: "07:00", end: "07:40" }, { start: "07:50", end: "08:30" }];
-  const run = db => vm.runInNewContext(source + "\\npulseData();", {
+  const run = db => vm.runInNewContext(source + "\npulseData();", {
     db,
     omanNowParts: () => ({ weekday: "Tuesday", minutes: 430 }),
     getOmanLocalDate: () => "2026-12-01",
     getTrustedDate: () => new Date("2026-12-01T06:00:00.000Z"),
     dutyData: () => ({ periods }),
     toMinutes: value => {
-      if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+      if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
       const [hour, minute] = value.split(":").map(Number);
       return hour < 24 && minute < 60 ? hour * 60 + minute : null;
     },
@@ -214,9 +221,10 @@ test("current-class absence coverage follows the active lesson and updates when 
   const firstSnapshot = run(baseDb);
   assert.equal(firstSnapshot.state.kind, "current");
   assert.equal(firstSnapshot.currentAttendance.periodNumber, 1);
-  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.observed, row => row.className), ["9/2"]);
-  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.pending), ["9/1"]);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.observed, row => row.className), ["9/1", "9/2"]);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.pending), []);
   assert.equal(firstSnapshot.currentAttendance.total, 2);
+  assert.equal(firstSnapshot.currentAttendance.lastUpdated, "2026-12-01T04:00:00.000Z");
 
   const updatedDb = structuredClone(baseDb);
   updatedDb.attendance["today_9_1_p1"] = {
@@ -224,15 +232,11 @@ test("current-class absence coverage follows the active lesson and updates when 
     timestamp: "2026-12-01T06:12:00.000Z", records: { "طالب 1": { status: "absent" } }
   };
   const secondSnapshot = run(updatedDb);
-  assert.deepEqual(
-    Array.from(secondSnapshot.currentAttendance.observed, row => row.className),
-    ["9/1", "9/2"]
-  );
+  assert.deepEqual(Array.from(secondSnapshot.currentAttendance.observed, row => row.className), ["9/1", "9/2"]);
   assert.deepEqual(Array.from(secondSnapshot.currentAttendance.pending), []);
   assert.equal(secondSnapshot.currentAttendance.lastUpdated, "2026-12-01T06:12:00.000Z");
 });
-
-test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
+test("school-day pulse schedule state handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
@@ -302,7 +306,8 @@ test("school-day pulse timeline handles configured period boundaries without rem
     { start: "07:00", end: "07:50" },
     { start: "07:40", end: "08:20" }
   ]);
-  assert.equal(overlapping.state.kind, "warning");
+  assert.equal(overlapping.state.kind, "pending");
+  assert.equal(overlapping.state.title, "الحصة الحالية غير محددة");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
   assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
