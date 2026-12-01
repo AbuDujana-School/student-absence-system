@@ -148,8 +148,27 @@ test('traditional login remains scrollable and keeps input and submit controls u
   assert.ok(style.includes('height:58px;min-height:58px'));
   assert.ok(style.includes('min-height:56px'));
   assert.ok(style.includes('inputmode') === false, 'keyboard hints belong to the native input, not CSS');
-  assert.ok(html.includes('2026-11-30-iphone16-pwa-update-1'));
-  assert.ok(html.includes('sw.js?v=20261130-iphone16-pwa-update-1'));
+  assert.ok(html.includes('2026-12-01-ios-login-keyboard-fix-1'));
+  assert.ok(html.includes('sw.js?v=20261201-ios-login-keyboard-fix-1'));
+});
+
+test('iOS login form moves above the software keyboard while the PIN field is focused', () => {
+  const initializerStart = html.indexOf('function initSchoolLoginPad()');
+  const initializerEnd = html.indexOf('async function handleUserLogin(e)', initializerStart);
+  assert.ok(initializerStart >= 0 && initializerEnd > initializerStart);
+  const initializer = html.slice(initializerStart, initializerEnd);
+  assert.ok(initializer.includes('input.addEventListener("focus"'));
+  assert.ok(initializer.includes('view.classList.add("login-keyboard-open")'));
+  assert.ok(initializer.includes('input.addEventListener("blur"'));
+  assert.ok(initializer.includes('},700);'));
+
+  const mobileStyleStart = html.indexOf('<style id="school-login-fullscreen-mobile">');
+  const mobileStyleEnd = html.indexOf('</style>', mobileStyleStart);
+  assert.ok(mobileStyleStart >= 0 && mobileStyleEnd > mobileStyleStart);
+  const mobileStyle = html.slice(mobileStyleStart, mobileStyleEnd);
+  assert.ok(mobileStyle.includes('#loginView.school-login.login-keyboard-open .sl-form'));
+  assert.ok(mobileStyle.includes('top:max(18px,calc(49.5% - 112px))!important;'));
+  assert.ok(mobileStyle.includes('top:12px!important;'));
 });
 
 test('login screen has no animated canvas or decorative motion controller', () => {
@@ -221,7 +240,7 @@ test('native PIN input does not alter lazy chart loading or application script d
 test('PWA update releases use a new worker URL, fresh app-shell cache, and bounded activation sequence', () => {
   const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
   const workerRegistration = html.match(/workerContainer\.register\("([^"]+)",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/);
-  assert.ok(appBuildVersion?.includes('2026-11-30-iphone16-pwa-update-1'));
+  assert.ok(appBuildVersion?.includes('2026-12-01-ios-login-keyboard-fix-1'));
   assert.ok(workerRegistration);
   const expectedWorkerVersion = appBuildVersion.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(new URL(workerRegistration[1], "https://school.example/").searchParams.get("v"), expectedWorkerVersion);
