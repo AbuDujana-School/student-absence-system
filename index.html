@@ -16425,10 +16425,20 @@ async function timetableSaveOwner() {
       ?periods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ')
       :'لا يوجد';
   }
+  function allSubstitutionCandidateOptions(item){
+    const primary=Array.isArray(item?.candidateOptions)?item.candidateOptions:[];
+    const additional=Array.isArray(item?.additionalCandidateOptions)?item.additionalCandidateOptions:[];
+    const seen=new Set();
+    return [...primary,...additional].filter(option=>{
+      const name=String(option?.teacherName||'').trim();
+      if(!name||seen.has(name))return false;
+      seen.add(name);return true;
+    });
+  }
   function selectSubstitutionPlanCandidate(rowIndex,teacherName){
     const item=currentPlan?.assignments?.[rowIndex];
     if(!item)return;
-    const selected=(item.candidateOptions||[]).find(option=>String(option.teacherName||'')===String(teacherName||''));
+    const selected=allSubstitutionCandidateOptions(item).find(option=>String(option.teacherName||'')===String(teacherName||''));
     if(!selected){showToast('هذا المعلم ليس ضمن البدلاء المتاحين لهذه الحصة.','error');return;}
     item.substituteTeacherName=selected.teacherName;
     item.substituteDailyTeachingCount=Number(selected.dailyTeachingCount)||0;
@@ -16456,7 +16466,7 @@ async function timetableSaveOwner() {
     const item=currentPlan?.assignments?.[candidateSearchRowIndex];
     if(!host||!item)return;
     const query=String(document.getElementById('substitutionCandidateSearchInput')?.value||'').trim().toLocaleLowerCase('ar');
-    const remaining=(item.candidateOptions||[]).slice(5);
+    const remaining=allSubstitutionCandidateOptions(item).slice(5);
     const filtered=remaining.filter(option=>String(option.teacherName||'').toLocaleLowerCase('ar').includes(query));
     if(!filtered.length){
       host.innerHTML='<div class="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs font-bold text-slate-500 dark:border-slate-700 dark:text-slate-400">'+(remaining.length?'لا توجد أسماء مطابقة للبحث.':'لا توجد خيارات إضافية متاحة لهذه الحصة.')+'</div>';
@@ -16479,7 +16489,7 @@ async function timetableSaveOwner() {
   }
   function openSubstitutionCandidateSearch(rowIndex){
     const item=currentPlan?.assignments?.[rowIndex];
-    const remaining=(item?.candidateOptions||[]).slice(5);
+    const remaining=allSubstitutionCandidateOptions(item).slice(5);
     if(!item||!remaining.length){showToast('لا توجد بدلاء إضافيون متاحون لهذه الحصة.','info');return;}
     candidateSearchRowIndex=rowIndex;
     const subtitle=document.getElementById('substitutionCandidateSearchSubtitle');
@@ -16541,7 +16551,7 @@ async function timetableSaveOwner() {
         if(!Object.prototype.hasOwnProperty.call(item,'systemSuggestedSubstituteTeacherName')){
           item.systemSuggestedSubstituteTeacherName=item.substituteTeacherName||'';
         }
-        const candidates=Array.isArray(item.candidateOptions)?item.candidateOptions:[];
+        const candidates=allSubstitutionCandidateOptions(item);
         const visibleOptions=candidates;
         const selectedOption=candidates.find(option=>option.teacherName===item.substituteTeacherName)||null;
         const isExpanded=expandedPlanRows.has(index);
