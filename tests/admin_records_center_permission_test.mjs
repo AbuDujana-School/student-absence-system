@@ -68,8 +68,8 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(card, /pulseMetricIcon\(detailKey\)/);
   assert.match(card, /--pulse-start:/);
   assert.match(card, /arc-pulse-card-comparison/);
-  assert.doesNotMatch(centerScript, /arc-pulse-card-comparison[\\s\\S]*?display:none/);
-  assert.doesNotMatch(centerScript, /arc-pulse-card:nth-child\\(1\\)/);
+  assert.doesNotMatch(centerScript, /arc-pulse-card-comparison[\s\S]*?display:none/);
+  assert.doesNotMatch(centerScript, /arc-pulse-card:nth-child\(1\)/);
   assert.doesNotMatch(card, /المصدر:|arc-pulse-card-source/);
   assert.doesNotMatch(card, /disabled aria-disabled/);
   assert.match(card, /aria-label="التفاصيل غير متاحة ضمن الصلاحية"/);
