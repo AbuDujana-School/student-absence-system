@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/smart-substitution-system
+      - feature/school-day-pulse-glass-20261201
       - fix/revision-sync-optimization-20261119
       - fix/integrated-school-sync-hardening-final-20261120
     paths:
