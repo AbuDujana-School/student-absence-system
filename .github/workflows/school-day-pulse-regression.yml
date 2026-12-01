@@ -30,7 +30,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Parse the complete HTML and run administrative center regression tests
-        run: |
-          node --check --input-type=commonjs < <(sed -n '/<script>/,/<\/script>/p' index.html | sed '1d;$d') || true
-          node --test tests/admin_records_center_permission_test.mjs
+      - name: Run administrative center and pulse regression tests
+        run: node --test tests/admin_records_center_permission_test.mjs
