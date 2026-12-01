@@ -53,6 +53,8 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
+  assert.ok(view.includes("رحلة الحصص"), "The existing live lesson timeline must remain visible.");
+  assert.match(view, /p\.periods\.map/);
   assert.match(centerScript, /data-arc-detail/);
   assert.doesNotMatch(view, /توقيت سلطنة عُمان|توقيت مسقط|طباعة PDF|تحديد الفترة|data-arc-report/);
   assert.match(centerScript, /function pulseTeacherAbsenceSnapshot\(date,force\)/);
