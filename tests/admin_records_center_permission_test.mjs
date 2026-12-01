@@ -102,7 +102,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
 
 test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start);
   const source = centerScript.slice(start, end);
   const baseDb = {
@@ -116,7 +116,7 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
     },
     behaviors: {}
   };
-  const run = db => vm.runInNewContext(source + "\\npulseData();", {
+  const run = db => vm.runInNewContext(source + "\npulseData();", {
     db,
     omanNowParts: () => ({ weekday: "Tuesday", minutes: 600 }),
     getOmanLocalDate: () => "2026-12-01",
