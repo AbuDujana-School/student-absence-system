@@ -82,6 +82,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.ok(centerScript.includes("arc-pulse-sheet-grip"));
   assert.match(centerScript, /@keyframes arcPulseSheetUp/);
   assert.match(centerScript, /pulseBehaviorLabel\(r\.type\)/);
+  assert.ok(centerScript.includes("المعلم المكلف بالاحتياط:"), "teacher absence detail must name the assigned substitute teacher");
   assert.match(centerScript, /pulseLastDetailKey=key;dlg\.dataset\.detailTheme=key/);
   assert.match(centerScript, /window\.refreshSchoolDayPulse=function\(\)/);
   assert.match(centerScript, /if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\)/);
