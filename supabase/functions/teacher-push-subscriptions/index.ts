@@ -77,6 +77,14 @@ Deno.serve(async (request: Request) => {
     if (action === "subscribe") {
       if (!validSubscription(body?.subscription)) return reply(400, { error: "بيانات اشتراك الإشعارات غير صالحة." });
       const subscription = body.subscription;
+      // A Push endpoint is a capability URL. Never let another teacher claim
+      // an endpoint already bound to a different authenticated teacher.
+      const { data: existingOwner, error: ownerError } = await db.from("teacher_push_subscriptions")
+        .select("teacher_name").eq("endpoint", subscription.endpoint).maybeSingle();
+      if (ownerError) return reply(500, { error: "تعذر التحقق من اشتراك الإشعارات." });
+      if (existingOwner && existingOwner.teacher_name !== teacherName) {
+        return reply(409, { error: "هذا الجهاز مرتبط بحساب آخر. ألغِ الاشتراك السابق أولاً." });
+      }
       const { error } = await db.from("teacher_push_subscriptions").upsert({
         teacher_name: teacherName,
         endpoint: subscription.endpoint,
