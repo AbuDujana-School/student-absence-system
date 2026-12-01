@@ -40,6 +40,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(source, /absent\.set\(/);
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
+  assert.match(source, /Array\.from\(attendanceClasses\)\.reduce/);
   assert.match(source, /attendanceReady/);
   assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
   assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
