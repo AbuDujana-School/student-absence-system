@@ -3739,3 +3739,209 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
   }
   
 })();
+
+/* Isolated, read-only entry for the reserve-theme branch preview only. */
+(function installReservePreviewEntry() {
+  "use strict";
+  const PREVIEW_HOST = "feature-reserve-warm-linen-t.student-absence-system.pages.dev";
+  if (String(window.location.hostname || "").toLowerCase() !== PREVIEW_HOST) return;
+
+  function installButton() {
+    const loginView = document.getElementById("loginView");
+    const loginForm = document.getElementById("schoolLoginForm");
+    if (!loginView || !loginForm || document.getElementById("reservePreviewEntryButton")) return;
+
+    const style = document.createElement("style");
+    style.id = "reserve-preview-entry-styles";
+    style.textContent = [
+      "#reservePreviewEntryNote{margin:12px 0 8px;color:#6f6257;text-align:center;font-size:12px;line-height:1.8}",
+      "#reservePreviewEntryButton{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:49px;margin-top:8px;padding:12px 16px;border:1px solid rgba(180,83,9,.36);border-radius:15px;background:linear-gradient(135deg,#5a2a0a,#9a4c13 58%,#b87333);color:#fff;font:900 14px Tajawal,sans-serif;box-shadow:0 9px 24px rgba(111,55,17,.2),inset 0 1px 0 rgba(255,255,255,.24);cursor:pointer;transition:transform .18s,box-shadow .18s}",
+      "#reservePreviewEntryButton:hover{transform:translateY(-1px);box-shadow:0 13px 28px rgba(111,55,17,.26)}",
+      "#reservePreviewEntryButton:focus-visible{outline:3px solid rgba(180,83,9,.35);outline-offset:3px}",
+      "#substitutionView.reserve-preview-fullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:max(12px,env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))!important;overflow-x:hidden!important;overflow-y:auto!important;border-radius:0!important;background:#faf7f2!important;color:#451a03!important}",
+      ".reserve-preview-banner{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:13px 15px;border:1px solid rgba(180,83,9,.25);border-radius:18px;background:linear-gradient(115deg,rgba(255,250,242,.98),rgba(239,222,201,.96));color:#451a03;box-shadow:0 8px 22px rgba(69,26,3,.08)}",
+      ".reserve-preview-banner strong{display:block;font-size:13px;font-weight:1000}.reserve-preview-banner small{display:block;margin-top:3px;font-size:10px;line-height:1.7;color:#755b45}",
+      ".reserve-preview-banner button{flex:0 0 auto;padding:8px 12px;border:1px solid rgba(120,63,25,.22);border-radius:11px;background:#fffaf2;color:#6d3511;font:900 11px Tajawal,sans-serif}",
+      ".subx-demo-absentee-card{display:flex;min-width:0;flex-direction:column;gap:8px;padding:13px;border:1px solid rgba(180,83,9,.22);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(239,226,210,.72));box-shadow:0 7px 18px rgba(69,26,3,.07);color:#451a03;cursor:pointer}",
+      ".subx-demo-absentee-card:has(input:checked){border-color:#b45309;background:linear-gradient(145deg,#fff8ec,#ead2b4);box-shadow:0 0 0 2px rgba(180,83,9,.12),0 9px 22px rgba(69,26,3,.1)}",
+      ".subx-demo-absentee-head{display:flex;align-items:center;gap:10px}.subx-demo-absentee-head input{width:21px;height:21px;accent-color:#9a4c13}",
+      ".subx-demo-absentee-name{display:block;font-size:13px;font-weight:1000}.subx-demo-absentee-meta{display:block;margin-top:3px;color:#80664e;font-size:10px;font-weight:700}",
+      ".subx-demo-absentee-pills{display:flex;flex-wrap:wrap;gap:5px}.subx-demo-absentee-pills span{padding:4px 7px;border:1px solid rgba(180,83,9,.13);border-radius:8px;background:rgba(255,255,255,.72);color:#784019;font-size:9px;font-weight:900}",
+      "#substitutionView.reserve-preview-fullscreen button:disabled{cursor:not-allowed!important;opacity:.42!important;filter:grayscale(.25)}",
+      "@media(max-width:560px){.reserve-preview-banner{align-items:flex-start}.reserve-preview-banner button{padding:7px 9px;font-size:10px}.subx-demo-absentee-card{padding:11px}}"
+    ].join("\n");
+    document.head.appendChild(style);
+
+    const note = document.createElement("p");
+    note.id = "reservePreviewEntryNote";
+    note.textContent = "دخول آمن لمعاينة واجهة توزيع الاحتياط — دون رقم سري أو اتصال ببيانات المدرسة.";
+    const button = document.createElement("button");
+    button.id = "reservePreviewEntryButton";
+    button.type = "button";
+    button.innerHTML = '<i class="fa-solid fa-eye" aria-hidden="true"></i><span>دخول تجريبي إلى لوحة توزيع الاحتياط</span>';
+    loginForm.insertAdjacentElement("afterend", note);
+    note.insertAdjacentElement("afterend", button);
+
+    button.addEventListener("click", function () {
+      const root = document.getElementById("substitutionView");
+      if (!root) {
+        note.textContent = "تعذر العثور على لوحة توزيع الاحتياط في هذه النسخة.";
+        return;
+      }
+
+      window.__RESERVE_PREVIEW_READ_ONLY__ = true;
+      window.__RESERVE_PREVIEW_BLOCKED_REQUESTS__ = [];
+
+      /* Block the app gateway while this preview-only view is active. */
+      if (typeof window.appAuthRequest === "function") {
+        const blockedRequest = async function (body) {
+          const action = String(body && body.action || "unknown");
+          window.__RESERVE_PREVIEW_BLOCKED_REQUESTS__.push(action);
+          return {
+            ok: true,
+            teachers: [],
+            absentTeachers: [],
+            departments: [],
+            assignments: [],
+            unassigned: [],
+            existingAssignments: [],
+            records: [],
+            stats: [],
+            canView: false
+          };
+        };
+        blockedRequest.__reservePreviewReadOnly = true;
+        window.appAuthRequest = blockedRequest;
+      }
+
+      /* Also prevent any direct Supabase SDK request, including writes. */
+      if (!window.__reservePreviewFetchGuard && typeof window.fetch === "function") {
+        const nativeFetch = window.fetch.bind(window);
+        window.__reservePreviewFetchGuard = true;
+        window.fetch = function (input) {
+          let url = "";
+          try { url = typeof input === "string" ? input : String(input && input.url || input || ""); } catch (_) {}
+          if (/\.supabase\.co(?:\/|$)/i.test(url)) {
+            window.__RESERVE_PREVIEW_BLOCKED_REQUESTS__.push("blocked-supabase-fetch");
+            return Promise.resolve(new Response(
+              JSON.stringify({ error: "قراءة وكتابة البيانات معطلتان في وضع المعاينة." }),
+              { status: 403, headers: { "Content-Type": "application/json" } }
+            ));
+          }
+          return nativeFetch.apply(this, arguments);
+        };
+      }
+
+      /* Use a local sample identity only for presentation; no auth token is created. */
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(new Date());
+      const dateInput = root.querySelector("#substitutionDate");
+      if (dateInput && !dateInput.value) dateInput.value = today;
+      const weekday = root.querySelector("#substitutionWeekdayLabel");
+      if (weekday) weekday.textContent = new Intl.DateTimeFormat("ar-OM", {
+        timeZone: "Asia/Muscat", weekday: "long"
+      }).format(new Date());
+
+      const banner = document.createElement("div");
+      banner.className = "reserve-preview-banner";
+      banner.innerHTML =
+        '<div><strong><i class="fa-solid fa-shield-halved"></i> وضع المعاينة التجريبي — للعرض فقط</strong>' +
+        '<small>الأسماء والحصص التالية افتراضية. لا توجد جلسة دخول، ولا اتصال بقاعدة المدرسة، ولا حفظ أو تعديل حقيقي.</small></div>' +
+        '<button type="button" id="reservePreviewReloadButton">العودة للدخول</button>';
+      root.insertBefore(banner, root.firstChild);
+      banner.querySelector("#reservePreviewReloadButton").addEventListener("click", function () {
+        window.location.reload();
+      });
+
+      const demoTeachers = [
+        { name: "معلم تجريبي ١", department: "اللغة العربية", periods: ["الحصة ١", "الحصة ٤", "الحصة ٦"] },
+        { name: "معلم تجريبي ٢", department: "الرياضيات", periods: ["الحصة ٢", "الحصة ٣", "الحصة ٧"] },
+        { name: "معلم تجريبي ٣", department: "العلوم", periods: ["الحصة ١", "الحصة ٥"] }
+      ];
+      const teacherList = root.querySelector("#substitutionAbsenteeList");
+      if (teacherList) {
+        teacherList.innerHTML = demoTeachers.map(function (teacher, index) {
+          return '<label class="subx-demo-absentee-card">' +
+            '<span class="subx-demo-absentee-head">' +
+              '<input type="checkbox" data-reserve-preview-teacher="' + index + '" aria-label="اختيار ' + teacher.name + '">' +
+              '<span><strong class="subx-demo-absentee-name">' + teacher.name + '</strong>' +
+              '<small class="subx-demo-absentee-meta">' + teacher.department + ' · اسم افتراضي للعرض</small></span>' +
+            '</span>' +
+            '<span class="subx-demo-absentee-pills">' + teacher.periods.map(function (period) {
+              return '<span>' + period + '</span>';
+            }).join("") + '</span>' +
+          '</label>';
+        }).join("");
+      }
+
+      const selectedCount = root.querySelector("#substitutionSelectedCount");
+      const statusText = root.querySelector("#substitutionAbsenteeStatus");
+      const selectedSummary = root.querySelector("#subxSelectedSummary");
+      const updateDemoSelection = function () {
+        const selected = teacherList ? teacherList.querySelectorAll("[data-reserve-preview-teacher]:checked").length : 0;
+        if (selectedCount) selectedCount.textContent = selected + " محدد";
+        if (selectedSummary) selectedSummary.textContent = selected ? selected + " معلم تجريبي محدد" : "لم يتم تحديد أي معلم بعد";
+        if (statusText) statusText.textContent = selected
+          ? "تم تحديد " + selected + " من الأسماء الافتراضية. إنشاء التوزيع الفعلي معطل في وضع العرض."
+          : "اختر اسماً تجريبياً لمعاينة شكل بطاقات الغياب فقط.";
+      };
+      teacherList && teacherList.addEventListener("change", updateDemoSelection);
+      updateDemoSelection();
+
+      const stats = root.querySelector("#substitutionStatsContent");
+      if (stats) stats.textContent = "الإحصائيات غير متصلة في وضع المعاينة. لا تُعرض أرصدة أو نقاط مدرسية.";
+      const generate = root.querySelector("#substitutionGenerateButton");
+      if (generate) {
+        generate.disabled = true;
+        generate.title = "إنشاء التوزيع الفعلي غير متاح في نسخة العرض.";
+      }
+      ["substitutionSaveButton", "substitutionWhatsappButton", "substitutionPdfButton"].forEach(function (id) {
+        const control = root.querySelector("#" + id);
+        if (control) {
+          control.disabled = true;
+          control.title = "الحفظ والمشاركة والطباعة الرسمية معطلة في وضع المعاينة.";
+        }
+      });
+      root.querySelectorAll('.subx-tab[data-subx-tab="edit"],.subx-tab[data-subx-tab="archive"],.subx-tab[data-subx-tab="stats"]').forEach(function (tab) {
+        tab.disabled = true;
+        tab.title = "هذه اللوحة غير متصلة في وضع المعاينة.";
+      });
+
+      /* Catch dynamically-created mutation/print controls as well. */
+      if (!root.dataset.reservePreviewGuard) {
+        root.dataset.reservePreviewGuard = "1";
+        root.addEventListener("click", function (event) {
+          const control = event.target && event.target.closest ? event.target.closest("button") : null;
+          if (!control) return;
+          const actionText = [
+            control.id || "",
+            control.getAttribute("onclick") || "",
+            control.textContent || ""
+          ].join(" ");
+          if (/(save|delete|cancel|update|print|whatsapp|batch_save|substitutionGeneratePlan|substitutionSavePlan|substitutionShareWhatsapp|substitutionPrintPdf|حفظ|اعتماد|طباعة|مشاركة|واتساب|حذف|إلغاء|تعديل|إنشاء التوزيع|عرض الأرشيف)/i.test(actionText)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+            if (statusText) statusText.textContent = "هذا الإجراء متوقف عمداً؛ نسخة المعاينة لا تحفظ أو تعدّل أي بيانات.";
+          }
+        }, true);
+      }
+
+      root.classList.remove("hidden");
+      root.classList.add("reserve-preview-fullscreen");
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      loginView.classList.add("hidden");
+      root.scrollTop = 0;
+      button.disabled = true;
+      button.textContent = "تم فتح المعاينة";
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installButton, { once: true });
+  } else {
+    installButton();
+  }
+})();
