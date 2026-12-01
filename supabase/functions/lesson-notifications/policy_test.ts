@@ -68,3 +68,12 @@ Deno.test("weekday must match the actual Muscat calendar date", () => {
   });
   assert(events.length === 0, "a mismatched weekday was accepted");
 });
+
+
+Deno.test("invalid or reversed period end times never create ending reminders", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "10:30", end: "09:45" } },
+  });
+  assert(events.length === 1 && events[0].kind === "start", "invalid period end created a reminder");
+});
