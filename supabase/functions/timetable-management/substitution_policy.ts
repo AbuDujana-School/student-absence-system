@@ -18,7 +18,7 @@ export interface SubstitutionLesson { weekday:string; period:number; className:s
 export interface CandidateQuery {
   teachers:SubstitutionTeacher[]; timetable:TimetableEntry[]; assignments:SubstitutionAssignment[];
   absentTeacherId:string; weekday:string; period:number; departmentId:string; includeOtherDepartments?:boolean; otherDepartmentTeacherIds?:string[];
-  assignmentDate?:string; versionId?:string; excludedTeacherIds?:string[]; maxDailySubstitutions?:number; scoringTimetable?:TimetableEntry[];
+  assignmentDate?:string; versionId?:string; excludedTeacherIds?:string[]; maxDailySubstitutions?:number; scoringTimetable?:TimetableEntry[]; includeSoftExcludedCandidates?:boolean;
 }
 function sameCell(a:{weekday:string;period:number},b:{weekday:string;period:number}):boolean {
   return a.weekday===b.weekday && a.period===b.period;
@@ -99,7 +99,7 @@ export function countTeacherTeachingPeriods(entries:TimetableEntry[]):Map<string
 export function getAvailableSubstitutionCandidates(query:CandidateQuery):SubstitutionTeacher[] {
   const {teachers,timetable,assignments,absentTeacherId,weekday,period,departmentId,
     includeOtherDepartments=false,otherDepartmentTeacherIds=[],assignmentDate,versionId,
-    excludedTeacherIds=[],maxDailySubstitutions=2}=query;
+    excludedTeacherIds=[],maxDailySubstitutions=2,includeSoftExcludedCandidates=false}=query;
   const scoringTimetable=query.scoringTimetable??timetable;
   const cells=new Map<string,{count:number;isFree:boolean}>();
   for(const entry of timetable.filter(e=>sameCell(e,{weekday,period}))){
@@ -167,17 +167,22 @@ export function getAvailableSubstitutionCandidates(query:CandidateQuery):Substit
     })
     .filter(t=>(t.dailySubstitutionCount??0)<maxDailySubstitutions);
 
+  const compareCandidates=(x:SubstitutionTeacher,y:SubstitutionTeacher)=>
+    (Number(x.candidateScore)||0)-(Number(y.candidateScore)||0)||
+    (Number(x.dailySubstitutionCount)||0)-(Number(y.dailySubstitutionCount)||0)||
+    (Number(x.dailyTeachingCount)||0)-(Number(y.dailyTeachingCount)||0)||
+    x.name.localeCompare(y.name,"ar");
+  // The manual overflow list bypasses preference-only exclusions while retaining
+  // every hard availability rule above, including period freedom and the daily cap.
+  if(includeSoftExcludedCandidates) return raw.sort(compareCandidates);
+
   // Five or more teaching periods are considered only when no lighter-load candidate exists.
   const normalLoad=raw.filter(t=>!getSubstitutionDailyLoadFactor(t.dailyTeachingCount||0).overloaded);
   const loadPool=normalLoad.length?normalLoad:raw;
   // Four or more consecutive periods stay below every non-exhausting option.
   const nonExhausting=loadPool.filter(t=>(Number(t.streakPenalty)||0)<STREAK_PENALTY_4_PLUS);
   const streakPool=nonExhausting.length?nonExhausting:loadPool;
-  return streakPool.sort((x,y)=>
-    (Number(x.candidateScore)||0)-(Number(y.candidateScore)||0)||
-    (Number(x.dailySubstitutionCount)||0)-(Number(y.dailySubstitutionCount)||0)||
-    (Number(x.dailyTeachingCount)||0)-(Number(y.dailyTeachingCount)||0)||
-    x.name.localeCompare(y.name,"ar"));
+  return streakPool.sort(compareCandidates);
 }
 
 /**
@@ -233,7 +238,12 @@ export function getVisibleAbsentTeachers(
 }
 
 
-export interface BatchAbsentTeacher { id:string; name:string; departmentId:string; }
+export interface BatchSubstitutionCandidateOption {
+  teacherName:string; pointsBalance:number; compensationBalance:number; candidateScore:number; effortPoints:number;
+  streakPenalty:number; sameDayPenalty:number; weeklyQuota:number; dailyTeachingCount:number; dailySubstitutionCount:number;
+  occupiedPeriods:number[]; adjacent:boolean; createsThreeConsecutive:boolean; streakStatus:string; loadLabel:string; reasons:string[];
+}
+export interface BatchAbsentTeacher { id:string; name:string; departmentId:string; departmentName?:string; }
 export interface BatchSubstitutionPlanQuery {
   teachers:SubstitutionTeacher[]; timetable:TimetableEntry[]; assignments:SubstitutionAssignment[];
   absentTeachers:BatchAbsentTeacher[]; weekday:string; assignmentDate:string; versionId:string;
@@ -242,11 +252,12 @@ export interface BatchSubstitutionPlanQuery {
 export interface BatchSubstitutionPlan {
   assignments:Array<{
     absentTeacherName:string; substituteTeacherName:string; weekday:string; period:number;
-    className:string; subject?:string; points:number; pointsBalanceAfter:number; absentPointsBalanceAfter:number;
+    className:string; subject?:string; departmentName?:string; points:number; pointsBalanceAfter:number; absentPointsBalanceAfter:number;
     substituteDailyTeachingCount:number; createsThreeConsecutive:boolean;
-    candidateOptions:Array<{teacherName:string;pointsBalance:number;compensationBalance:number;candidateScore:number;effortPoints:number;streakPenalty:number;sameDayPenalty:number;weeklyQuota:number;dailyTeachingCount:number;dailySubstitutionCount:number;occupiedPeriods:number[];adjacent:boolean;createsThreeConsecutive:boolean;streakStatus:string;loadLabel:string;reasons:string[]}>;
+    candidateOptions:BatchSubstitutionCandidateOption[];
+    additionalCandidateOptions:BatchSubstitutionCandidateOption[];
   }>;
-  unassigned:Array<{absentTeacherName:string;weekday:string;period:number;className:string;subject?:string}>;
+  unassigned:Array<{absentTeacherName:string;weekday:string;period:number;className:string;subject?:string;departmentName?:string}>;
   assignedCount:number; unassignedCount:number;
 }
 
@@ -271,17 +282,18 @@ export function buildBatchSubstitutionPlan(query:BatchSubstitutionPlanQuery):Bat
       a.status!=="cancelled"&&assignmentBelongsToDate(a,query.weekday,query.assignmentDate,query.versionId)
     );
     if(alreadyAssigned) continue;
-    const candidatesFor=(limit:number)=>getAvailableSubstitutionCandidates({
+    const candidatesFor=(limit:number,includeSoftExcludedCandidates=false)=>getAvailableSubstitutionCandidates({
       teachers:mutableTeachers,timetable:query.timetable,assignments:simulatedAssignments,
       absentTeacherId:absent.id,weekday:query.weekday,period:lesson.period,
       departmentId:absent.departmentId,
       includeOtherDepartments:query.includeOtherDepartments===true,
       otherDepartmentTeacherIds:query.otherDepartmentTeacherIds??[],
       assignmentDate:query.assignmentDate,versionId:query.versionId,
-      excludedTeacherIds,maxDailySubstitutions:limit,scoringTimetable:query.scoringTimetable,
+      excludedTeacherIds,maxDailySubstitutions:limit,scoringTimetable:query.scoringTimetable,includeSoftExcludedCandidates,
     });
     const firstPass=candidatesFor(1);
     const allCandidates=candidatesFor(2);
+    const selectableCandidates=candidatesFor(2,true);
     // Subject/department teachers always take priority. Cross-department
     // support is a fallback only when no eligible same-department teacher
     // can take the lesson within the one-per-day first pass.
@@ -304,30 +316,37 @@ export function buildBatchSubstitutionPlan(query:BatchSubstitutionPlanQuery):Bat
     ];
     const manualKey=absent.name+"\u0000"+lesson.period;
     const manualName=query.manualAssignments?.[manualKey];
-    const manualCandidate=manualName?rankedOptions.find(option=>option.name===manualName):undefined;
+    // Explicit manual picks may use the overflow list; automatic choice still uses
+    // rankedCandidates unchanged.
+    const manualCandidate=manualName?selectableCandidates.find(option=>option.name===manualName):undefined;
     const candidate=manualCandidate||rankedCandidates[0];
     if(!candidate){
-      unassigned.push({absentTeacherName:absent.name,weekday:lesson.weekday,period:lesson.period,className:lesson.className,...(lesson.subject?{subject:lesson.subject}:{})});
+      unassigned.push({absentTeacherName:absent.name,weekday:lesson.weekday,period:lesson.period,className:lesson.className,
+        ...(lesson.subject?{subject:lesson.subject}:{}),...(absent.departmentName?{departmentName:absent.departmentName}:{})});
       continue;
     }
     const points=Number(candidate.effortPoints??(getSubstitutionPeriodPoints(lesson.period)*getSubstitutionDailyLoadFactor(candidate.dailyTeachingCount||0).factor));
     const teacher=mutableTeachers.find(t=>t.id===candidate.id)!;
     teacher.pointsBalance=Number(((teacher.pointsBalance??0)+points).toFixed(2));
+    const toCandidateOption=(option:SubstitutionTeacher):BatchSubstitutionCandidateOption=>({
+      teacherName:option.name,pointsBalance:option.pointsBalance??0,compensationBalance:option.compensationBalance??0,
+      candidateScore:option.candidateScore??0,effortPoints:option.effortPoints??0,
+      streakPenalty:option.streakPenalty??0,sameDayPenalty:option.sameDayPenalty??0,weeklyQuota:option.weeklyQuota??0,
+      dailyTeachingCount:option.dailyTeachingCount??0,dailySubstitutionCount:option.dailySubstitutionCount??0,
+      occupiedPeriods:option.occupiedPeriods??[],adjacent:option.proximityScore===1,
+      createsThreeConsecutive:option.wouldCreateTriple===true,streakStatus:option.streakStatus||"متاح بسلاسة",
+      loadLabel:option.loadLabel||"",reasons:option.reasons||[],
+    });
+    const rankedNames=new Set(rankedOptions.map(option=>option.name));
     assignments.push({
       absentTeacherName:absent.name,substituteTeacherName:candidate.name,weekday:lesson.weekday,
       period:lesson.period,className:lesson.className,...(lesson.subject?{subject:lesson.subject}:{}),
+      ...(absent.departmentName?{departmentName:absent.departmentName}:{}),
       points,pointsBalanceAfter:teacher.pointsBalance??0,absentPointsBalanceAfter:Number(mutableTeachers.find(t=>t.id===absent.id)?.pointsBalance)||0,
       substituteDailyTeachingCount:candidate.dailyTeachingCount??0,
       createsThreeConsecutive:candidate.wouldCreateTriple===true,
-      candidateOptions:rankedOptions.map(option=>({
-        teacherName:option.name,pointsBalance:option.pointsBalance??0,compensationBalance:option.compensationBalance??0,
-        candidateScore:option.candidateScore??0,effortPoints:option.effortPoints??0,
-        streakPenalty:option.streakPenalty??0,sameDayPenalty:option.sameDayPenalty??0,weeklyQuota:option.weeklyQuota??0,
-        dailyTeachingCount:option.dailyTeachingCount??0,dailySubstitutionCount:option.dailySubstitutionCount??0,
-        occupiedPeriods:option.occupiedPeriods??[],adjacent:option.proximityScore===1,
-        createsThreeConsecutive:option.wouldCreateTriple===true,streakStatus:option.streakStatus||"متاح بسلاسة",
-        loadLabel:option.loadLabel||"",reasons:option.reasons||[],
-      })),
+      candidateOptions:rankedOptions.map(toCandidateOption),
+      additionalCandidateOptions:selectableCandidates.filter(option=>!rankedNames.has(option.name)).map(toCandidateOption),
     });
     simulatedAssignments.push({
       substituteTeacherId:candidate.id,absentTeacherId:absent.id,weekday:query.weekday,

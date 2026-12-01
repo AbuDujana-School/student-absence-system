@@ -1872,6 +1872,8 @@ async function handle(req: Request) {
               (principal.type==="admin"?isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed","completed"].includes(String(row.status||"")):
                 hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
             absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+            departmentName:String(directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.departmentName||
+              directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.department||""),
             period:Number(row.period),className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
             subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),
             status:String(row.status||"assigned"),versionId:String(row.version_id||""),
@@ -2054,7 +2056,10 @@ async function handle(req: Request) {
           return reply(403,{error:"تتضمن القائمة معلماً خارج نطاق صلاحيتك أو لا توجد له حصة تدريس في هذا اليوم."});
         }
         const selectedAbsent=selectedNames.map((name:string)=>directory.find((teacher:any)=>teacher.name===name&&teacher.role==="teacher"))
-          .filter(Boolean).map((teacher:any)=>({id:teacher.name,name:teacher.name,departmentId:teacher.departmentId}));
+          .filter(Boolean).map((teacher:any)=>({
+            id:teacher.name,name:teacher.name,departmentId:teacher.departmentId,
+            departmentName:String(teacher.departmentName||teacher.department||teacher.departmentId||""),
+          }));
         const selectedAbsentDepartmentIds=new Set(selectedAbsent.map((teacher:any)=>teacher.departmentId));
         const scopedCandidates=candidates.filter((teacher:any)=>selectedAbsentDepartmentIds.has(teacher.departmentId)||
           (includeOtherDepartments&&otherDepartmentIds.includes(String(teacher.departmentId||""))&&otherTeacherNames.includes(teacher.name)));
@@ -2084,9 +2089,11 @@ async function handle(req: Request) {
               ? isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed","completed"].includes(String(row.status||""))
               : hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
           absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+          departmentName:String(directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.departmentName||
+            directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.department||""),
           weekday:String(row.weekday),period:Number(row.period),
           className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
-          reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),status:String(row.status||"assigned"),
+          subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),status:String(row.status||"assigned"),
         }));
         return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,...plan});
       }
