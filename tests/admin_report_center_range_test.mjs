@@ -345,6 +345,7 @@ test("comprehensive absence report class filter uses the exact requested labels 
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("all")), [
     "1/9", "2/9", "1/10", "2/10", "1/11", "1/12", "7/12",
   ], "legacy section/grade keys must produce the same visible grade/section order");
+  context.db.classes = ["12/7", "9/3", "10/2", "9/1", "11/1", "9/2", "12/1", "10/1", "غير مصنف", "9/1", "9/4", "9/5", "9/6", "9/7", "10/7", "10/6", "11/7"];
 
   const options = context.buildComprehensiveAbsenceReportClassOptions();
   const optionPairs = Array.from(options.matchAll(/<option value="([^"]+)">([^<]*)<\/option>/g), match => [match[1], match[2]]);
