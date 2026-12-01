@@ -42,6 +42,9 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /Array\.from\(attendanceClasses\)\.reduce/);
   assert.match(source, /attendanceReady/);
+  assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
+  assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
+  assert.match(source, /teacherAbsenceAccess:rep\('reportSubstitutionDistribution'\)\|\|adminCenterReportScope/);
   assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
   assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
