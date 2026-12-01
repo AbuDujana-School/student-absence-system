@@ -41,6 +41,9 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /Object\.values\(db\.students\|\|\{\}\)\.reduce/);
+  assert.match(source, /attendanceComplete/);
+  assert.match(source, /yesterdayAttendanceComplete/);
+  assert.match(source, /attendanceExpectedClasses/);
   assert.match(source, /attendanceReady/);
   assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
@@ -58,6 +61,8 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
+  assert.match(view, /رصد جزئي/);
+  assert.match(view, /المقارنة تنتظر اكتمال رصد الصفوف في اليومين/);
   assert.match(view, /#1E3A8A/);
   assert.match(view, /#881337/);
   assert.match(view, /#78350F/);
