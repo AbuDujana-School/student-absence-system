@@ -60,13 +60,22 @@ Deno.test("renderPlan initializes unassigned rows before composing the empty-pla
 });
 
 
-Deno.test("reserve review renders isolated absent-teacher and period cards with the top five ranked candidates", () => {
+Deno.test("reserve review renders every server-ranked eligible candidate in one ranked glass grid", () => {
   const render = section("  function renderPlan(){", "\n  window.substitutionSavePlan");
-  assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct dark summary header");
+  const busy = section("function reserveCandidateBusyText(", "\n  function selectSubstitutionPlanCandidate(");
+  assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct summary header");
   assert(render.includes("subx-review-period-pill"), "Each lesson must have its own clearly visible period card");
-  assert(render.includes("const visibleOptions=candidates.slice(0,5);"), "Only the first five server-ranked eligible candidates should appear in the initial card");
-  assert(render.includes("reserveCandidateBusyText(option)"), "Candidate cards must display occupied periods supplied by the server");
-  assert(render.includes("new Intl.NumberFormat('en-US')"), "Displayed period numbers must use English digits");
+  assert(render.includes("const visibleOptions=candidates;"), "Every candidate returned in the server-ranked candidateOptions array must be rendered");
+  assert(!render.includes("const visibleOptions=candidates.slice(0,5);"), "The review grid must not truncate the visible candidates to five");
+  assert(!render.includes("subx-review-more"), "The initial card must not hide eligible teachers behind a secondary modal");
+  assert(render.includes("candidateIndex+1"), "Every visible candidate must have its original sequential rank");
+  assert(render.includes("candidateIndex===0?' · الأنسب'"), "The first server-ranked candidate must be marked as most suitable");
+  assert(render.includes("subx-candidate-rank"), "Candidate ranking must be visible on each card");
+  assert(render.includes("شغال:"), "Candidate cards must label the teacher's actual teaching periods");
+  assert(render.includes("item.subject"), "The period heading must include the timetable subject when available");
+  assert(render.includes('data-subx-period="'), "Each period card must expose its period number for the visual color system");
+  assert(busy.includes("option?.occupiedPeriods"), "Displayed periods must come from the server's existing occupiedPeriods data");
+  assert(busy.includes("فاضي طوال اليوم"), "Candidates with no teaching periods must be labeled as free all day");
   assert(render.includes("currentPlan.existingAssignments"), "The absent-teacher period summary must account for saved assignments");
   assert(render.includes("unassignedRows"), "The absent-teacher period summary must account for uncovered lessons");
   assert(!render.includes("السبب:"), "Absence reasons must not crowd the review card header or existing-assignment summary");
