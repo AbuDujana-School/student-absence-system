@@ -42,7 +42,7 @@
 
   const status = (message) => { const node = document.getElementById("tlnStatus"); if (node) node.textContent = message; };
   const showToast = (message) => { toast.textContent = message; toast.style.display = "block"; setTimeout(() => { toast.style.display = "none"; }, 3600); };
-  const apiUrl = () => String(window.SA_API_URL || "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
+  const apiUrl = () => String(typeof SA_API_URL !== "undefined" ? SA_API_URL : "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
   const token = () => typeof readAppAuthToken === "function" ? readAppAuthToken() : "";
   const request = async (body) => {
     const authToken = token();
@@ -51,7 +51,7 @@
     if (!endpoint || endpoint === window.SA_API_URL) throw new Error("خدمة اشتراكات الإشعارات غير متاحة في هذه النسخة.");
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "apikey": window.SA_API_KEY || "", "Authorization": "Bearer " + authToken },
+      headers: { "Content-Type": "application/json", "apikey": (typeof SA_API_KEY !== "undefined" ? SA_API_KEY : ""), "Authorization": "Bearer " + authToken },
       body: JSON.stringify(body), cache: "no-store"
     });
     const data = await response.json().catch(() => ({}));
@@ -70,7 +70,7 @@
   const currentUser = () => window.activeUser || (typeof activeUser !== "undefined" ? activeUser : null);
   const canShow = () => {
     const user = currentUser();
-    return !window.IS_UI_REVIEW_PREVIEW && user && user.type === "teacher" &&
+    return !(typeof IS_UI_REVIEW_PREVIEW !== "undefined" && IS_UI_REVIEW_PREVIEW) && user && user.type === "teacher" &&
       typeof hasUnexpiredAppAuthSession === "function" && hasUnexpiredAppAuthSession();
   };
 
