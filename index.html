@@ -2,6 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -67,7 +70,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-01-school-day-pulse-rich-gradients-3">
+<meta name="app-build" content="2026-12-01-reserve-glass-journey-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -3225,6 +3228,66 @@ body.login-mode > main{
 
 
 
+
+<style id="subx-premium-glass-journey">
+#substitutionView,#substitutionView *{font-family:'Cairo',sans-serif}
+#substitutionView .subx-absentee-card{position:relative;min-width:0;min-height:82px;overflow:hidden;padding:12px;border:1px solid rgba(255,255,255,.42);border-radius:19px;background:linear-gradient(145deg,rgba(30,58,138,.14),rgba(59,130,246,.08));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(15,23,42,.10);transition:all .25s cubic-bezier(.22,1,.36,1)}
+#substitutionView .subx-absentee-card:nth-child(4n+2){background:linear-gradient(145deg,rgba(6,78,59,.15),rgba(16,185,129,.07))}
+#substitutionView .subx-absentee-card:nth-child(4n+3){background:linear-gradient(145deg,rgba(49,46,129,.15),rgba(99,102,241,.07))}
+#substitutionView .subx-absentee-card:nth-child(4n){background:linear-gradient(145deg,rgba(19,78,74,.15),rgba(20,184,166,.07))}
+#substitutionView .subx-absentee-card input{width:18px;height:18px;flex:0 0 18px;accent-color:#be123c}
+#substitutionView .subx-absentee-card:has(input:checked){border:1px solid rgba(251,191,36,.82);color:#fff;background:linear-gradient(125deg,rgba(136,19,55,.96),rgba(190,18,60,.92));box-shadow:0 0 0 2px rgba(244,63,94,.15),0 12px 28px rgba(136,19,55,.24)}
+#substitutionView .subx-absentee-card:has(input:checked) [data-subx-absence-reason]{color:#fff;background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28)}
+#substitutionView .subx-absentee-card:has(input:checked) span.block.text-xs{color:#fff}
+#substitutionView .subx-absentee-card [data-subx-absence-reason]{display:inline-flex;width:max-content;max-width:100%;padding:4px 7px;border:1px solid rgba(148,163,184,.22);border-radius:8px;background:rgba(255,255,255,.42);font-size:9px;line-height:1.5}
+#substitutionView .subx-review-absent{border:1px solid rgba(148,163,184,.24);background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(226,238,247,.66));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#substitutionView .subx-review-slots{gap:16px}
+#substitutionView .subx-review-slot{border-width:2px;border-radius:21px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(15,23,42,.09)}
+#substitutionView .subx-period-tone-blue{border-color:rgba(29,78,216,.35);background:linear-gradient(145deg,rgba(30,58,138,.08),rgba(59,130,246,.035))}
+#substitutionView .subx-period-tone-emerald{border-color:rgba(4,120,87,.35);background:linear-gradient(145deg,rgba(6,78,59,.08),rgba(16,185,129,.035))}
+#substitutionView .subx-period-tone-amber{border-color:rgba(180,83,9,.35);background:linear-gradient(145deg,rgba(146,64,14,.08),rgba(245,158,11,.035))}
+#substitutionView .subx-period-head{position:relative;display:flex;justify-content:center;min-height:82px;padding:12px 14px;background:transparent;border-bottom:1px solid rgba(148,163,184,.20)}
+#substitutionView .subx-period-center-pill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;max-width:100%;padding:9px 20px;border:1px solid rgba(255,255,255,.23);border-radius:15px;background:linear-gradient(120deg,#0b192c,#183653);color:#fff;text-align:center;box-shadow:0 8px 20px rgba(11,25,44,.20)}
+#substitutionView .subx-period-title{font-size:14px;font-weight:900;color:#fff}
+#substitutionView .subx-period-meta{font-size:10px;font-weight:800;color:#f4d58a;overflow-wrap:anywhere}
+#substitutionView .subx-period-tone-blue .subx-period-center-pill{background:linear-gradient(120deg,#102b62,#1d4ed8)}
+#substitutionView .subx-period-tone-emerald .subx-period-center-pill{background:linear-gradient(120deg,#064e3b,#047857)}
+#substitutionView .subx-period-tone-amber .subx-period-center-pill{background:linear-gradient(120deg,#78350f,#b45309)}
+#substitutionView .subx-review-slot-head>.subx-review-slot-ident{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);opacity:.82}
+#substitutionView .subx-review-slot-head>.subx-review-slot-ident .subx-review-period-pill{display:none}
+#substitutionView .subx-review-candidates{grid-template-columns:repeat(1,minmax(0,1fr));gap:11px}
+#substitutionView .subx-candidate-card{position:relative;min-height:132px;padding:13px;border:1px solid rgba(255,255,255,.62);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(226,238,247,.55));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 7px 20px rgba(15,23,42,.08);transition:all .25s cubic-bezier(.22,1,.36,1)}
+#substitutionView .subx-candidate-card:nth-child(4n+2){background:linear-gradient(145deg,rgba(6,78,59,.10),rgba(16,185,129,.045))}
+#substitutionView .subx-candidate-card:nth-child(4n+3){background:linear-gradient(145deg,rgba(49,46,129,.10),rgba(99,102,241,.045))}
+#substitutionView .subx-candidate-card:nth-child(4n){background:linear-gradient(145deg,rgba(19,78,74,.10),rgba(20,184,166,.045))}
+#substitutionView .subx-candidate-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(15,23,42,.12)}
+#substitutionView .subx-candidate-card.is-current{border:1px solid rgba(251,191,36,.9);color:#fff;background:linear-gradient(125deg,#064e3b,#047857);box-shadow:0 0 0 2px rgba(245,158,11,.20),0 12px 28px rgba(6,78,59,.25)}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-name,#substitutionView .subx-candidate-card.is-current .subx-candidate-busy,#substitutionView .subx-candidate-card.is-current .subx-candidate-busy b{color:#fff}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-action{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.24)}
+#substitutionView .subx-candidate-top{align-items:center;justify-content:flex-start;flex-wrap:wrap}
+#substitutionView .subx-candidate-rank{display:inline-flex;align-items:center;justify-content:center;min-width:29px;min-height:27px;padding:3px 8px;border-radius:9px;background:rgba(30,58,138,.12);color:#183653;font-size:10px;font-weight:900;white-space:nowrap}
+#substitutionView .subx-candidate-rank.is-best{background:linear-gradient(120deg,#b68b36,#e8c96e);color:#352408}
+#substitutionView .subx-candidate-name{flex:1 1 100px;font-size:14px}
+#substitutionView .subx-candidate-tag{max-width:100%;white-space:normal}
+#substitutionView .subx-selected-tag{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25)}
+#substitutionView .subx-candidate-schedule{color:#36546c;font-size:11px;font-weight:900}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-schedule{color:#fff}
+#substitutionView .subx-candidate-action{min-height:34px;border-radius:10px;font-size:10px}
+.dark #substitutionView .subx-absentee-card{border-color:rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(30,58,138,.24),rgba(30,41,59,.45))}
+.dark #substitutionView .subx-absentee-card:nth-child(4n+2){background:linear-gradient(145deg,rgba(6,78,59,.28),rgba(15,23,42,.48))}
+.dark #substitutionView .subx-absentee-card:nth-child(4n+3){background:linear-gradient(145deg,rgba(49,46,129,.28),rgba(15,23,42,.48))}
+.dark #substitutionView .subx-absentee-card:nth-child(4n){background:linear-gradient(145deg,rgba(19,78,74,.28),rgba(15,23,42,.48))}
+.dark #substitutionView .subx-absentee-card:has(input:checked){background:linear-gradient(125deg,rgba(136,19,55,.96),rgba(190,18,60,.92))}
+.dark #substitutionView .subx-candidate-card{border-color:rgba(255,255,255,.18);background:linear-gradient(145deg,rgba(30,41,59,.78),rgba(15,23,42,.56))}
+.dark #substitutionView .subx-candidate-card:nth-child(4n+2){background:linear-gradient(145deg,rgba(6,78,59,.25),rgba(15,23,42,.58))}
+.dark #substitutionView .subx-candidate-card:nth-child(4n+3){background:linear-gradient(145deg,rgba(49,46,129,.25),rgba(15,23,42,.58))}
+.dark #substitutionView .subx-candidate-card:nth-child(4n){background:linear-gradient(145deg,rgba(19,78,74,.25),rgba(15,23,42,.58))}
+.dark #substitutionView .subx-candidate-card.is-current{background:linear-gradient(125deg,#064e3b,#047857)}
+.dark #substitutionView .subx-candidate-rank{background:rgba(96,165,250,.18);color:#dbeafe}
+@media(min-width:640px){#substitutionView .subx-review-candidates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1024px){#substitutionView .subx-review-candidates{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){#substitutionView .subx-absentee-card{min-height:92px;padding:10px;gap:8px}#substitutionView .subx-absentee-card>span.min-w-0{min-width:0}#substitutionView .subx-period-head{min-height:76px;padding:10px}#substitutionView .subx-period-center-pill{padding:8px 12px}#substitutionView .subx-period-title{font-size:12px}#substitutionView .subx-period-meta{font-size:9px}#substitutionView .subx-review-slot-head>.subx-review-slot-ident{display:none}#substitutionView .subx-candidate-card{min-height:124px;padding:11px}}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -3751,7 +3814,7 @@ body.login-mode > main{
       <div class="flex items-center gap-2"><span id="substitutionSelectedCount" class="rounded-xl bg-cyan-50 px-3 py-2 text-[10px] font-black text-cyan-800 dark:bg-cyan-950/50 dark:text-cyan-200">0 محدد</span><button type="button" onclick="substitutionToggleAllAbsentees()" class="rounded-xl border border-slate-200 px-3 py-2 text-[10px] font-black text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">تحديد الكل</button></div>
     </div>
     <div class="subx-search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="subxTeacherSearch" type="search" autocomplete="off" placeholder="ابحث باسم المعلم..." aria-label="البحث في قائمة المعلمين الغائبين"><kbd>بحث</kbd></div>
-    <div id="substitutionAbsenteeList" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"><p class="col-span-full rounded-2xl bg-slate-50 p-4 text-xs text-slate-400 dark:bg-slate-800">جارٍ تحميل المعلمين...</p></div>
+    <div id="substitutionAbsenteeList" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"><p class="col-span-full rounded-2xl bg-slate-50 p-4 text-xs text-slate-400 dark:bg-slate-800">جارٍ تحميل المعلمين...</p></div>
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
       <p id="substitutionAbsenteeStatus" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">اختر المعلمين الغائبين ثم أنشئ التوزيع المقترح.</p>
       <button id="substitutionGenerateButton" type="button" onclick="substitutionGeneratePlan()" disabled class="rounded-2xl bg-gradient-to-l from-indigo-700 to-cyan-700 px-5 py-3 text-xs font-black text-white shadow-lg shadow-cyan-900/15 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"><i class="fa-solid fa-wand-magic-sparkles ml-2"></i>إنشاء التوزيع المقترح</button>
@@ -13501,7 +13564,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261201-school-day-pulse-rich-gradients-3", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261201-reserve-glass-journey-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -16209,7 +16272,7 @@ async function timetableSaveOwner() {
       updateSelectedCount();return;
     }
     root.innerHTML=names.map(function(name,index){
-      return '<label class="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 transition hover:border-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-rose-800">'+
+      return '<label class="subx-absentee-card flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition" data-subx-card-index="'+index+'">'+
         '<input type="checkbox" name="substitutionAbsentTeacher" value="'+esc(name)+'" class="h-4 w-4 accent-rose-600">'+
         '<span class="min-w-0 flex-1"><span class="block text-xs font-black text-slate-800 dark:text-slate-100">'+esc(name)+'</span><span data-subx-absence-reason class="mt-1 block break-words text-[9px] font-bold text-slate-500 dark:text-slate-400">سبب الغياب: لم يحدد</span></span>'+
         '<span class="rounded-lg bg-white px-2 py-1 text-[9px] font-black text-rose-600 dark:bg-slate-900 dark:text-rose-300">غائب</span></label>';
@@ -16430,7 +16493,6 @@ async function timetableSaveOwner() {
     item.substituteTeacherName=selected.teacherName;
     item.substituteDailyTeachingCount=Number(selected.dailyTeachingCount)||0;
     item.createsThreeConsecutive=selected.createsThreeConsecutive===true;
-    expandedPlanRows.delete(rowIndex);
     savedPlan=false;
     const save=document.getElementById('substitutionSaveButton');if(save)save.disabled=!(currentPlan.assignments||[]).length;
     const pdf=document.getElementById('substitutionPdfButton');if(pdf)pdf.disabled=true;
@@ -16539,31 +16601,36 @@ async function timetableSaveOwner() {
           item.systemSuggestedSubstituteTeacherName=item.substituteTeacherName||'';
         }
         const candidates=Array.isArray(item.candidateOptions)?item.candidateOptions:[];
-        const visibleOptions=candidates.slice(0,5);
+        const visibleOptions=candidates;
         const selectedOption=candidates.find(option=>option.teacherName===item.substituteTeacherName)||null;
         const isExpanded=expandedPlanRows.has(index);
-        const slotHead='<div class="subx-review-slot-head"><div class="subx-review-slot-ident">'+
-          '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+Number(item.period)+'</b></span>'+
-          '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
+        const periodNumber=Number(item.period)||0;
+        const periodTone=([1,4,7].includes(periodNumber)?'blue':([2,5,8].includes(periodNumber)?'emerald':'amber'));
+        const slotHead='<div class="subx-review-slot-head subx-period-head">'+
+          '<div class="subx-period-center-pill">'+
+            '<span class="subx-period-title">الحصة '+periodNumber+'</span>'+
+            '<span class="subx-period-meta">الصف '+esc(item.className||'—')+' · '+esc(item.subject||'المادة غير محددة')+'</span>'+
           '</div>'+
-          (isExpanded&&candidates.length>5
-            ?'<button type="button" class="subx-review-more" data-subx-open-candidates="'+index+'"><i class="fa-solid fa-users"></i>معلمون آخرون <span dir="ltr">+'+(candidates.length-5)+'</span></button>'
-            :'')+
+          '<div class="subx-review-slot-ident">'+
+            '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+periodNumber+'</b></span>'+
+            '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
+          '</div>'+
           '</div>';
         let body='';
         if(isExpanded){
-          const candidateCards=visibleOptions.map(function(option){
+          const candidateCards=visibleOptions.map(function(option,optionIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const dailyCount=Number(option.dailyTeachingCount);
-            const tag=isSuggested
-              ?'<span class="subx-candidate-tag">ترشيح النظام</span>'
-              :isSelected?'<span class="subx-candidate-tag">الاختيار الحالي</span>':'';
+            const busyPeriods=reserveCandidateBusyText(option);
+            const scheduleText=busyPeriods==='لا يوجد'?'فاضي طوال اليوم':'شغال: '+busyPeriods;
+            const tag=isSelected
+              ?'<span class="subx-candidate-tag subx-selected-tag">✓ تم اختياره للاحتياط</span>'
+              :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
+            const rankLabel=optionIndex===0?'1 · الأنسب':String(optionIndex+1);
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
-              '<span class="subx-candidate-top"><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
-              '<span class="subx-candidate-busy"><span class="inline-block h-2 w-2 rounded-full bg-amber-500"></span><span>مشغول:</span><b dir="ltr">'+reserveCandidateBusyText(option)+'</b></span>'+
-              '<span class="subx-candidate-daily">حصص التدريس اليوم: <b dir="ltr">'+new Intl.NumberFormat('en-US').format(Number.isFinite(dailyCount)?dailyCount:0)+'</b></span>'+
-              '<span class="subx-candidate-action">'+(isSelected?'المختار حالياً':'اختيار هذا المعلم')+'</span>'+
+              '<span class="subx-candidate-top"><span class="subx-candidate-rank '+(optionIndex===0?'is-best':'')+'">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
+              '<span class="subx-candidate-busy"><span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span><b class="subx-candidate-schedule">'+esc(scheduleText)+'</b></span>'+
+              '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
           }).join('');
           body='<div class="subx-review-slot-body">'+
@@ -16581,7 +16648,7 @@ async function timetableSaveOwner() {
             '<button type="button" class="subx-review-change" data-subx-change-slot="'+index+'">تغيير</button>'+
           '</div></div>';
         }
-        html+='<article class="subx-review-slot" data-subx-review-row="'+index+'">'+slotHead+body+'</article>';
+        html+='<article class="subx-review-slot subx-period-tone-'+periodTone+'" data-subx-review-row="'+index+'">'+slotHead+body+'</article>';
       });
       html+='</div></section>';
     });
