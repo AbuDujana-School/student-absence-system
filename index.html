@@ -17736,12 +17736,12 @@ function pulseView(forceTeacherRefresh){
  '<div class="arc-pulse-bar-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><div class="arc-pulse-bar-progress-head"><span>تقدم الفترة الحالية</span><strong>'+progress.toLocaleString('ar-OM')+'%</strong></div><div class="arc-pulse-bar-track"><i style="width:'+progress+'%"></i></div></div>'+
  '<div class="arc-pulse-bar-footer"><span><i class="fa-solid fa-calendar-check"></i> جدول الحصص المحفوظ</span><span><i class="fa-solid fa-circle-dot"></i> تحديث تلقائي للحالة والساعة</span></div></section>'+
  '<section class="arc-pulse-kpi-section"><div class="arc-pulse-section-head"><div><span>LIVE SCHOOL MONITOR</span><h3>مؤشرات المتابعة المدرسية</h3><p>ست بطاقات تفاعلية مرتبطة بمصادر النظام الفعلية.</p></div><span class="arc-pulse-section-mark"><i class="fa-solid fa-heart-pulse"></i> نبض المدرسة</span></div><div class="arc-pulse-grid">'+
- pulseMetricCard('Absence','absence','الغياب الطلابي',absenceValue,'نسبة الغياب اليوم: '+absenceRate,'نسبة الغياب أمس: '+yRate+' · '+trend,absenceStatus,'عدد الغائبين المرصودين حتى الآن؛ النسبة من إجمالي طلاب المدرسة.','fa-user-xmark','#1E3A8A','#1D4ED8','سجل الحضور اليومي',attUpdated,!p.attendanceAccess)+
- pulseMetricCard('Escape','escape','حالات التسرب',escapeValue,'حالات مسجلة خلال الحصص',escapeComparison,escapeStatus,'عدد حالات التسرب المسجلة اليوم.','fa-person-running','#881337','#BE123C','سجل الحضور اليومي',attUpdated,!p.attendanceAccess)+
- pulseMetricCard('Behavior','behavior','الملاحظات السلوكية',behaviorValue,'ملاحظات غير اعتيادية اليوم',behaviorComparison,behaviorStatus,'عدد الملاحظات السلوكية المسجلة فعلياً.','fa-scale-balanced','#78350F','#B45309','سجل السلوكيات اليومي',behUpdated,!p.behaviorAccess)+
- pulseMetricCard('TeacherLate','teacherLate','المعلمون المتأخرون عن الحصص',lateValue,lateMeta,'يُحسب المعلم مرة واحدة مهما تعددت البلاغات.',lateStatus,'سجل بلاغات المناوبة عن عدم وجود المعلم في الحصة.','fa-user-clock','#9A3412','#C2410C','سجل المناوبة',lateUpdated,!p.teacherLatenessAccess)+
+ pulseMetricCard('Absence','absence','الغياب الطلابي',absenceValue,'نسبة الغياب اليوم: '+absenceRate,'نسبة الغياب أمس: '+yRate+' · '+trend,absenceStatus,'عدد الغائبين المرصودين حتى الآن؛ النسبة من إجمالي طلاب المدرسة.','fa-user-xmark','#173B55','#276D80','سجل الحضور اليومي',attUpdated,!p.attendanceAccess)+
+ pulseMetricCard('Escape','escape','حالات التسرب',escapeValue,'حالات مسجلة خلال الحصص',escapeComparison,escapeStatus,'عدد حالات التسرب المسجلة اليوم.','fa-person-running','#713D43','#B45C65','سجل الحضور اليومي',attUpdated,!p.attendanceAccess)+
+ pulseMetricCard('Behavior','behavior','الملاحظات السلوكية',behaviorValue,'ملاحظات غير اعتيادية اليوم',behaviorComparison,behaviorStatus,'عدد الملاحظات السلوكية المسجلة فعلياً.','fa-scale-balanced','#76521F','#B38A3F','سجل السلوكيات اليومي',behUpdated,!p.behaviorAccess)+
+ pulseMetricCard('TeacherLate','teacherLate','المعلمون المتأخرون عن الحصص',lateValue,lateMeta,'يُحسب المعلم مرة واحدة مهما تعددت البلاغات.',lateStatus,'سجل بلاغات المناوبة عن عدم وجود المعلم في الحصة.','fa-user-clock','#77462C','#B87545','سجل المناوبة',lateUpdated,!p.teacherLatenessAccess)+
  pulseMetricCard('TeacherAbsence','teacherAbsence','المعلمون الغائبون',teacherAbsValue,teacherAbsMeta,'الأسماء التي تظهر ضمن تقرير الاحتياط لهذا اليوم.',teacherAbsStatus,'تفاصيل الغياب والتغطية للمعلمين ذوي الحصص المسندة.','fa-chalkboard-user','#064E3B','#047857','تقرير توزيع الاحتياط',teacherAbsUpdated,!p.teacherAbsenceAccess)+
- pulseMetricCard('ClassCoverage','classCoverage','رصد الغياب للصفوف',coverageValue,coverageMeta,'يكفي حفظ رصد الغياب في أي حصة لاحتساب الصف مرصوداً.',coverageStatus,'الصفوف التي حفظت رصد الحضور من إجمالي صفوف المدرسة.','fa-clipboard-check','#134E4A','#0F766E','سجل الحضور + جدول الحصص',coverageUpdated,!p.attendanceAccess)+
+ pulseMetricCard('ClassCoverage','classCoverage','رصد الغياب للصفوف',coverageValue,coverageMeta,'يكفي حفظ رصد الغياب في أي حصة لاحتساب الصف مرصوداً.',coverageStatus,'الصفوف التي حفظت رصد الحضور من إجمالي صفوف المدرسة.','fa-clipboard-check','#174A54','#287F87','سجل الحضور + جدول الحصص',coverageUpdated,!p.attendanceAccess)+
  '</div></section>';
  pulseStartClock();pulseTeacherLatenessSnapshot(p.date,!!forceTeacherRefresh);pulseTeacherAbsenceSnapshot(p.date,!!forceTeacherRefresh);
 }
@@ -18392,7 +18392,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card:disabled{
  position:relative!important;isolation:isolate!important;display:flex!important;flex-direction:column!important;
  align-items:stretch!important;justify-content:flex-start!important;gap:8px!important;width:100%!important;
- min-width:0!important;min-height:142px!important;padding:13px!important;overflow:hidden!important;
+ min-width:0!important;min-height:126px!important;padding:12px!important;overflow:hidden!important;
  border:1px solid rgba(255,255,255,.34)!important;border-radius:19px!important;
  background:radial-gradient(circle at 12% 0%,rgba(255,255,255,.27),transparent 42%),linear-gradient(132deg,var(--pulse-start),var(--pulse-end))!important;
  color:#fff!important;text-align:right!important;
@@ -18439,7 +18439,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-source{display:none!important}
 @media(max-width:520px){
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-grid{gap:9px!important}
- #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{min-height:132px!important;padding:11px!important;border-radius:17px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{min-height:118px!important;padding:10px!important;border-radius:17px!important}
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-title{font-size:11px!important}
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{font-size:clamp(23px,7vw,30px)!important}
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-icon{width:35px!important;height:35px!important;flex-basis:35px!important}
