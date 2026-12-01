@@ -150,23 +150,27 @@ test("teacher late metric counts unique teachers rather than the number of repor
 
 test("School Day Pulse loads the real data adapter and avoids hard-coded sample metrics", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../admin-school-day-pulse.css", import.meta.url), "utf8");
   assert.match(html, /admin-school-day-pulse-data\.js/);
   assert.match(html, /admin-school-day-pulse\.css/);
-  assert.match(html, /pulse\.attendanceToday\.absent\.length/);
-  assert.match(html, /pulse\.behaviorToday\.rows\.length/);
-  assert.match(html, /pulse\.classCoverage\.recordedCount/);
+  assert.match(html, /p\.attendanceToday\.absent\.length/);
+  assert.match(html, /p\.behaviorToday\.rows\.length/);
+  assert.match(html, /classCoverage\.recordedCount/);
   assert.match(html, /timetable_substitution_report/);
-  assert.match(html, /data-pulse-detail="lateTeachers"/);
-  assert.match(html, /data-pulse-detail="absentTeachers"/);
-  assert.match(html, /data-pulse-detail="classAttendance"/);
+  assert.match(html, /'lateTeachers'/);
+  assert.match(html, /'absentTeachers'/);
+  assert.match(html, /'classAttendance'/);
+  assert.match(html, /data-pulse-detail/);
   assert.doesNotMatch(html, /توجد أوقات متداخلة أو غير مرتبة في إعدادات الجدول/);
   assert.doesNotMatch(html, /توقيت سلطنة عُمان|THE SCHOOL DAY|توقيت مسقط/);
-  assert.match(html, /#1E3A8A/);
-  assert.match(html, /#881337/);
-  assert.match(html, /#78350F/);
-  assert.match(html, /#9A3412/);
-  assert.match(html, /#064E3B/);
-  assert.match(html, /#134E4A/);
+  assert.match(css, /#1E3A8A/);
+  assert.match(css, /#881337/);
+  assert.match(css, /#78350F/);
+  assert.match(css, /#9A3412/);
+  assert.match(css, /#064E3B/);
+  assert.match(css, /#134E4A/);
+  assert.match(css, /@media\(min-width:560px\)/);
+  assert.match(css, /@media\(min-width:1024px\)/);
 });
 
 test("School Day Pulse details close from the backdrop and Escape before closing the admin center", () => {
