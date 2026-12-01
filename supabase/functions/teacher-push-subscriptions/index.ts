@@ -34,12 +34,16 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   const { data: session, error: sessionError } = await db.from("app_sessions")
     .select("principal_type,principal_name,expires_at")
     .eq("token_hash", tokenHash).gt("expires_at", now).maybeSingle();
-  if (sessionError || !session || !["teacher", "custom"].includes(String(session.principal_type))) return null;
+  if (sessionError || !session || !["teacher", "admin"].includes(String(session.principal_type))) return null;
   const name = String(session.principal_name || "").trim();
-  if (!name || typeof session.expires_at !== "string" || Date.parse(session.expires_at) <= Date.now()) return null;
+  if (!name || name === "مدير النظام العام" ||
+      typeof session.expires_at !== "string" || Date.parse(session.expires_at) <= Date.now()) return null;
   const { data: teacher, error } = await db.from("teachers")
-    .select("name,role").eq("name", name).maybeSingle();
+    .select("name,role,permissions").eq("name", name).maybeSingle();
   if (error || !teacher || teacher.name !== name || teacher.role !== "teacher") return null;
+  // Additional administrators are still teacher accounts with a delegated
+  // admin session. The general system administrator is intentionally excluded.
+  if (session.principal_type === "admin" && teacher.permissions?.additionalAdmin !== true) return null;
   return name;
 }
 
