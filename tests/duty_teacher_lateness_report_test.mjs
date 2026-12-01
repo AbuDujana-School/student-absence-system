@@ -75,3 +75,7 @@ test("PDF output identifies the report as a duty observation rather than a confi
   assert.match(reportUi, /window\.print\(\)/);
   assert.match(reportUi, /dateLabel\(event\.late_date\)/);
 });
+
+test("duty lateness PDF orders multiple class names with the shared school class comparator", () => {
+  assert.match(reportUi, /root\.sortClassesList\(event\.class_names \|\| \[\]\)/);
+});
