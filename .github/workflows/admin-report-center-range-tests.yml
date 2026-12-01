@@ -36,4 +36,4 @@ jobs:
         with:
           node-version: 20
       - name: Test report date range boundaries
-        run: node --test tests/admin_report_center_range_test.mjs tests/admin_report_center_adapters_test.mjs tests/teacher_attendance_compliance_data_test.mjs tests/admin_login_secondary_modules_test.mjs
+        run: node --test tests/admin_report_center_range_test.mjs tests/admin_report_center_adapters_test.mjs tests/teacher_attendance_compliance_data_test.mjs tests/admin_login_secondary_modules_test.mjs tests/student_detail_record_safety_test.mjs tests/duty_teacher_lateness_report_test.mjs
