@@ -3,7 +3,7 @@ export interface SubstitutionTeacher {
   id:string; name:string; departmentId:string; weeklyQuota?:number;
   pointsBalance?:number; compensationBalance?:number; dailyTeachingCount?:number; dailySubstitutionCount?:number;
   substitutionsCount?:number; workloadScore?:number; historicalWorkloadScore?:number;
-  proximityScore?:number; wouldCreateTriple?:boolean; occupiedPeriods?:number[];
+  proximityScore?:number; wouldCreateTriple?:boolean; occupiedPeriods?:number[]; teachingPeriods?:number[];
   candidateScore?:number; effortPoints?:number; streakPenalty?:number; sameDayPenalty?:number;
   streakStatus?:string; loadLabel?:string; reasons?:string[]; emergencyFallback?:boolean;
 }
@@ -155,6 +155,7 @@ export function getAvailableSubstitutionCandidates(query:CandidateQuery):Substit
         compensationAdjustment+(load.overloaded?OVERLOAD_EMERGENCY_PENALTY:0)).toFixed(2));
       return {
         ...t,dailyTeachingCount,dailySubstitutionCount,substitutionsCount:history.length,
+        teachingPeriods:[...dailyTeachingPeriods].sort((x,y)=>x-y),
         occupiedPeriods:[...occupied].sort((x,y)=>x-y),
         proximityScore:occupied.has(period-1)||occupied.has(period+1)?1:0,
         wouldCreateTriple:streak.maxStreak>=3,workloadScore:(Number(t.weeklyQuota)||0)+history.length*2,
@@ -241,7 +242,7 @@ export function getVisibleAbsentTeachers(
 export interface BatchSubstitutionCandidateOption {
   teacherName:string; pointsBalance:number; compensationBalance:number; candidateScore:number; effortPoints:number;
   streakPenalty:number; sameDayPenalty:number; weeklyQuota:number; dailyTeachingCount:number; dailySubstitutionCount:number;
-  occupiedPeriods:number[]; adjacent:boolean; createsThreeConsecutive:boolean; streakStatus:string; loadLabel:string; reasons:string[];
+  occupiedPeriods:number[]; teachingPeriods:number[]; adjacent:boolean; createsThreeConsecutive:boolean; streakStatus:string; loadLabel:string; reasons:string[];
 }
 export interface BatchAbsentTeacher { id:string; name:string; departmentId:string; departmentName?:string; }
 export interface BatchSubstitutionPlanQuery {
@@ -333,7 +334,7 @@ export function buildBatchSubstitutionPlan(query:BatchSubstitutionPlanQuery):Bat
       candidateScore:option.candidateScore??0,effortPoints:option.effortPoints??0,
       streakPenalty:option.streakPenalty??0,sameDayPenalty:option.sameDayPenalty??0,weeklyQuota:option.weeklyQuota??0,
       dailyTeachingCount:option.dailyTeachingCount??0,dailySubstitutionCount:option.dailySubstitutionCount??0,
-      occupiedPeriods:option.occupiedPeriods??[],adjacent:option.proximityScore===1,
+      occupiedPeriods:option.occupiedPeriods??[],teachingPeriods:option.teachingPeriods??[],adjacent:option.proximityScore===1,
       createsThreeConsecutive:option.wouldCreateTriple===true,streakStatus:option.streakStatus||"متاح بسلاسة",
       loadLabel:option.loadLabel||"",reasons:option.reasons||[],
     });
