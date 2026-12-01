@@ -29,48 +29,54 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
-test("daily pulse keeps concise live KPIs while leaving analytics and report functions independent", () => {
+test("daily pulse keeps live indicators permission-gated and independent from analytics and report functions", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
-  assert.ok(start >= 0 && end > start, "Could not locate pulseData");
+  assert.ok(start >= 0 && end > start, "Could not locate the pulse data adapter integration");
   const source = centerScript.slice(start, end);
-  assert.match(source, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
-  assert.match(source, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
-  assert.match(source, /normalizeBehaviorRecord/);
-  assert.match(source, /absent\.set\(/);
-  assert.match(source, /escape\.set\(/);
-  assert.match(source, /attendanceDenominator/);
-  assert.match(source, /attendanceReady/);
-  assert.match(source, /behaviorPeriod=String\(session\.period\|\|parsed\.period\|\|'—'\)/);
-  assert.ok(source.includes("behavior.set(className+'|'+behaviorPeriod+'|'+name+'|'+type"));
+  assert.match(source, /var attendanceAccess=tab\('studstats'\)/);
+  assert.match(source, /var behaviorAccess=tab\('behaviorstats'\)/);
+  assert.match(source, /adapters\.collectAttendance\(db,date\)/);
+  assert.match(source, /adapters\.collectAttendance\(db,yesterday\)/);
+  assert.match(source, /adapters\.collectBehavior\(db,date,normalizeBehaviorRecord\)/);
+  assert.match(source, /adapters\.resolveSchedule\(dutyData\(\)\.periods/);
+  assert.match(source, /adapters\.collectClassCoverage\(db\.classes,attendanceToday,date,currentPeriod/);
+  assert.match(source, /attendanceAccess:attendanceAccess,behaviorAccess:behaviorAccess/);
   assert.doesNotMatch(source, /printHorizontalReport|renderReportsSection|updateAdvancedAnalytics|Chart\(/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
   const viewEnd = centerScript.indexOf("\nfunction detail()", viewStart);
   assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate pulseView");
   const view = centerScript.slice(viewStart, viewEnd);
-  assert.match(view, /عدد الطلاب الغائبين اليوم/);
-  assert.match(view, /نسبة الغياب اليوم/);
-  assert.match(view, /نسبة المعلمين المتأخرين عن الحصص/);
-  assert.equal((view.match(/pulseMetricCard\(/g) || []).length, 5, "Expected five separate daily KPI cards");
-  assert.match(view, /حالات التسرب اليوم/);
-  assert.match(view, /الملاحظات السلوكية اليوم/);
-  assert.match(view, /رحلة الحصص/);
+  assert.match(view, /الغياب الطلابي/);
+  assert.match(view, /نسبة الغياب أمس/);
+  assert.match(view, /حالات التسرب أمس/);
+  assert.match(view, /ملاحظات أمس/);
+  assert.match(view, /المعلمون المتأخرون عن الحصص/);
+  assert.match(view, /المعلمون الغائبون/);
+  assert.match(view, /رصد الغياب للصفوف/);
+  assert.equal((view.match(/pulseMetricCard\('/g) || []).length, 6, "Expected six interactive daily cards");
+  assert.match(view, /arc-pulse-live-grid/);
+  assert.match(view, /تسلسل حصص اليوم/);
   assert.doesNotMatch(view, /<canvas|طباعة PDF|تحديد الفترة|data-arc-report/);
-  assert.ok(centerScript.includes("رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير."));
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
-  const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
-  assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "Could not locate teacher lateness snapshot");
+  const teacherEnd = centerScript.indexOf("\nfunction pulseReserveSnapshot", teacherStart);
+  assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "Could not locate the teacher-lateness reader");
   const teacher = centerScript.slice(teacherStart, teacherEnd);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)/);
   assert.match(teacher, /DutyTeacherLatenessReport\.api\(\{dateFrom:date,dateTo:date\}\)/);
   assert.match(teacher, /pulseTeacherLatenessRequest/);
-  assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date\)\{pulseApplyTeacherLatenessCard\(pulseTeacherLatenessCache\);return;\}/);
-  const teacherApplyStart = centerScript.indexOf("function pulseApplyTeacherLatenessCard(");
-  const teacherApplyEnd = centerScript.indexOf("\nfunction pulseView(", teacherApplyStart);
-  const teacherApply = centerScript.slice(teacherApplyStart, teacherApplyEnd);
-  assert.match(teacherApply, /value\.textContent=Number\(snapshot\.rate\)\.toFixed\(1\)\+'%'/);
+  assert.match(teacher, /if\(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache\.date===date/);
+
+  const reserveStart = centerScript.indexOf("function pulseReserveSnapshot(");
+  const reserveEnd = centerScript.indexOf("\nfunction pulseApplyAsyncCards", reserveStart);
+  assert.ok(reserveStart >= 0 && reserveEnd > reserveStart, "Could not locate the reserve archive reader");
+  const reserve = centerScript.slice(reserveStart, reserveEnd);
+  assert.match(source, /reserveAccess:rep\('reportSubstitutionDistribution'\)/);
+  assert.match(reserve, /action:'timetable_substitution_report'/);
+  assert.match(reserve, /pulseReserveRequest/);
+  assert.match(reserve, /if\(!force&&pulseReserveCache&&pulseReserveCache\.date===date/);
 
   const timerStart = centerScript.indexOf("function pulseStartClock()");
   const timerEnd = centerScript.indexOf("\nfunction pulseFormatClock", timerStart);
@@ -78,11 +84,12 @@ test("daily pulse keeps concise live KPIs while leaving analytics and report fun
   const timer = centerScript.slice(timerStart, timerEnd);
   assert.match(timer, /setInterval\([\s\S]*?60000\)/);
   assert.match(timer, /document\.hidden/);
-  assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
-  assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
-  assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
-  assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
+  assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport|timetable_substitution_report/);
+  assert.ok(centerScript.includes("function pulseOpenDetail(kind)"));
+  assert.ok(centerScript.includes("data-pulse-detail"));
+  assert.ok(centerScript.includes("pulseDetailSource(source,updated)"));
 });
+
 test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
@@ -156,6 +163,77 @@ test("school-day pulse timeline handles configured period boundaries without rem
   assert.equal(overlapping.state.kind, "warning");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
   assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
+});
+
+test("school-day pulse timeline delegates to the real schedule adapter without issuing remote reads", () => {
+  const start = centerScript.indexOf("function pulseFormatClock(");
+  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
+  assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
+  const source = centerScript.slice(start, end);
+  const helperSource = fs.readFileSync(new URL("../admin-school-day-pulse-data.js", import.meta.url), "utf8");
+  const helperContext = { window: {} };
+  vm.runInNewContext(helperSource, helperContext);
+  const periods = [
+    ["07:00", "07:40"], ["07:50", "08:30"], ["08:40", "09:20"],
+    ["09:30", "10:10"], ["10:20", "11:00"], ["11:10", "11:50"],
+    ["12:00", "12:40"]
+  ].map(([start, end]) => ({ start, end }));
+  const run = (minutes, weekday = "Sunday", configured = periods) => {
+    const sandbox = {
+      window: helperContext.window,
+      omanNowParts: () => ({ weekday, minutes }),
+      getOmanLocalDate: () => "2026-11-30",
+      getTrustedDate: () => new Date("2026-11-30T06:00:00Z"),
+      dutyData: () => ({ periods: configured }),
+      periodNamesMap: {},
+      SCHOOL_DAYS: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
+      tab: () => true,
+      rep: () => false,
+      db: { attendance: {}, behaviors: {}, students: {}, classes: ["9/1", "9/2"] },
+      normalizeBehaviorRecord: () => ({ types: [] }),
+      Intl, Map, Set, Object, Array, Math, String, Number, Date
+    };
+    return vm.runInNewContext(source + "\npulseData();", sandbox);
+  };
+
+  const before = run(419);
+  assert.equal(before.schedule.state.kind, "before");
+  assert.equal(before.periods.length, 7);
+  assert.equal(before.periods[0].status, "upcoming");
+
+  const atStart = run(420);
+  assert.equal(atStart.schedule.state.kind, "current");
+  assert.equal(atStart.schedule.state.period.number, 1);
+  assert.equal(atStart.periods[0].status, "current");
+
+  const atEnd = run(460);
+  assert.equal(atEnd.schedule.state.kind, "break");
+  assert.equal(atEnd.periods[0].status, "done");
+  assert.equal(atEnd.periods[1].status, "upcoming");
+
+  const nextStart = run(470);
+  assert.equal(nextStart.schedule.state.kind, "current");
+  assert.equal(nextStart.schedule.state.period.number, 2);
+
+  const afterLast = run(761);
+  assert.equal(afterLast.schedule.state.kind, "finished");
+  assert.ok(afterLast.periods.every(period => period.status === "done"));
+
+  const weekend = run(470, "Friday");
+  assert.equal(weekend.schedule.state.kind, "closed");
+  assert.ok(weekend.periods.every(period => period.status === "scheduled"));
+
+  const noSchedule = run(470, "Sunday", []);
+  assert.equal(noSchedule.schedule.state.kind, "pending");
+  assert.equal(noSchedule.periods.length, 0);
+
+  const overlapping = run(465, "Sunday", [
+    { start: "07:00", end: "07:50" },
+    { start: "07:40", end: "08:20" }
+  ]);
+  assert.equal(overlapping.schedule.state.kind, "invalid");
+  assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
+  assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport|timetable_substitution_report/);
 });
 
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
