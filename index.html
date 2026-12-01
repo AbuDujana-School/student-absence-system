@@ -3246,18 +3246,18 @@ body.login-mode > main{
 #substitutionView #substitutionAbsenteeList>label>input:checked:after{content:'✓';color:#fff;font-size:16px;font-weight:1000;animation:reserveCheckPop .22s cubic-bezier(.22,1,.36,1)}
 #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1){grid-column:2;grid-row:1 / span 2;min-width:0}
 #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span:first-child{display:block;color:#183653;font-size:12px;font-weight:900;line-height:1.7;overflow-wrap:anywhere}
-#substitutionView #substitutionAbsenteeList>label>span[data-subx-absence-reason]{display:block;margin-top:5px;color:#607386;font-size:9px;font-weight:800;line-height:1.6}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span[data-subx-absence-reason]{display:block;margin-top:5px;color:#607386;font-size:9px;font-weight:800;line-height:1.6}
 #substitutionView #substitutionAbsenteeList>label>span:last-child{grid-column:1;grid-row:2;justify-self:start;padding:4px 7px;border:1px solid rgba(255,255,255,.5);border-radius:8px;background:rgba(255,255,255,.54);color:#8a314b;font-size:9px;font-weight:900}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked){border:1.5px solid rgba(244,114,182,.92)!important;background:linear-gradient(125deg,rgba(136,19,55,.94),rgba(190,18,60,.86))!important;box-shadow:0 0 0 3px rgba(244,114,182,.15),0 12px 28px rgba(136,19,55,.24),0 0 22px rgba(213,166,74,.16)!important;color:#fff!important}
-#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span[data-subx-absence-reason]{color:#fff!important}
-#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span[data-subx-absence-reason]{display:inline-block;width:max-content;max-width:100%;padding:3px 8px;border:1px solid rgba(255,255,255,.26);border-radius:999px;background:rgba(255,255,255,.14);color:#fff7ed!important}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason]{color:#fff!important}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason]{display:inline-block;width:max-content;max-width:100%;padding:3px 8px;border:1px solid rgba(255,255,255,.26);border-radius:999px;background:rgba(255,255,255,.14);color:#fff7ed!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.32)!important;color:#fff!important}
 html.dark #substitutionView #substitutionAbsenteeList>label{border-color:rgba(255,255,255,.18)!important;background:linear-gradient(140deg,rgba(30,58,138,.28),rgba(15,23,42,.82))!important}
 html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+2){background:linear-gradient(140deg,rgba(6,78,59,.28),rgba(15,23,42,.82))!important}
 html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+3){background:linear-gradient(140deg,rgba(49,46,129,.28),rgba(15,23,42,.82))!important}
 html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){background:linear-gradient(140deg,rgba(19,78,74,.28),rgba(15,23,42,.82))!important}
 html.dark #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span:first-child{color:#f1f5f9}
-html.dark #substitutionView #substitutionAbsenteeList>label>span[data-subx-absence-reason]{color:#cbd5e1}
+html.dark #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span[data-subx-absence-reason]{color:#cbd5e1}
 html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked){background:linear-gradient(125deg,rgba(136,19,55,.94),rgba(190,18,60,.86))!important;border-color:#f9a8d4!important}
 @media(min-width:768px){#substitutionView #substitutionAbsenteeList{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(min-width:1180px){#substitutionView #substitutionAbsenteeList{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
