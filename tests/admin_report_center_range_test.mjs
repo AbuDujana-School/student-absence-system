@@ -317,7 +317,7 @@ test("report host element resolves dashboard IDs and isolated administrative rep
 
 test("comprehensive absence report class filter uses the exact requested labels and ordered section ranges", () => {
   const orderStart = html.indexOf("function getSchoolClassOrderParts(value)");
-  const sorterEnd = html.indexOf("\\nfunction sortClassesList(classesArray)", orderStart);
+  const sorterEnd = html.indexOf("\nfunction sortClassesList(classesArray)", orderStart);
   const start = html.indexOf("const COMPREHENSIVE_REPORT_GRADE_LABELS");
   const end = html.indexOf("function adminReportHostElement(id)", start);
   assert.ok(orderStart >= 0 && sorterEnd > orderStart && start > sorterEnd && end > start, "comprehensive class filter helpers must exist");
