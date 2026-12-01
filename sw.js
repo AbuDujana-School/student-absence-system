@@ -134,3 +134,48 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+
+
+// Teacher lesson Web Push: the service worker wakes only when the browser
+// delivers a push event; it does not run a background timer.
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; }
+    catch { payload = { title: 'تنبيه الحصة', body: event.data ? event.data.text() : '' }; }
+    const title = String(payload.title || 'تنبيه الحصة').slice(0, 90);
+    const options = {
+      body: String(payload.body || '').slice(0, 180),
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: String(payload.tag || payload.eventId || 'teacher-lesson-notification').slice(0, 120),
+      renotify: false,
+      data: { url: String(payload.url || './') },
+      dir: 'rtl',
+      lang: 'ar',
+      timestamp: Number.isFinite(Number(payload.timestamp)) ? Number(payload.timestamp) : Date.now()
+    };
+    await self.registration.showNotification(title, options);
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const rawTarget = event.notification?.data?.url || './';
+    let target;
+    try { target = new URL(rawTarget, self.registration.scope); }
+    catch { target = new URL('./', self.registration.scope); }
+    // Never allow notification payloads to navigate users to an external origin.
+    if (target.origin !== self.location.origin) target = new URL('./', self.registration.scope);
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        await client.focus();
+        if ('navigate' in client && client.url !== target.href) await client.navigate(target.href);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target.href);
+  })());
+});
