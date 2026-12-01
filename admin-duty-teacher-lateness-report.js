@@ -72,7 +72,7 @@
       const events = normalized.eventsByTeacher.get(teacher.name) || [];
       const rows = events.length ? events.map((event, eventIndex) =>
         '<tr><td>' + (eventIndex + 1) + '</td><td>' + dateLabel(event.late_date) + '<small>' + dayLabel(event.late_date) + '</small></td>' +
-        '<td>الحصة ' + esc(event.period) + '</td><td>' + esc((event.class_names || []).join('، ') || '—') + '</td>' +
+        '<td>الحصة ' + esc(event.period) + '</td><td>' + esc((typeof root.sortClassesList === 'function' ? root.sortClassesList(event.class_names || []) : (event.class_names || [])).join('، ') || '—') + '</td>' +
         '<td>' + esc((event.subjects || []).join('، ') || '—') + '</td><td>' + esc(event.reported_by || '—') + '</td></tr>'
       ).join('') : '<tr><td colspan="6" class="empty">لا توجد بلاغات مسجلة لهذا المعلم خلال الفترة.</td></tr>';
       return '<section class="teacher-block"><div class="teacher-head"><div><h2>' + (index + 1) + '. ' + esc(teacher.name) +
