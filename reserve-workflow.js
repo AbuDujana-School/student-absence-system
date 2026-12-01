@@ -1292,6 +1292,37 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         :is(#timetableSubstitutionPanel,#substitutionView) .tt-premium-date-nav{gap:.4rem!important}
         :is(#timetableSubstitutionPanel,#substitutionView) .tt-premium-date-nav button{padding:.55rem .7rem!important}
       }
+      /* Clearer Arabic typography — type styling only, no component geometry changes. */
+      :is(#timetableSubstitutionPanel,#substitutionView),
+      #timetableDailyAbsenceReasonModal{
+        font-family:"Tajawal","Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+        text-rendering:optimizeLegibility;
+      }
+      :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-copy strong{
+        font-family:"Tajawal","Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+        font-weight:900!important;line-height:1.55;
+      }
+      :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-copy small{
+        font-size:.76rem!important;line-height:1.75!important;
+      }
+      :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-kicker{
+        font-size:.70rem!important;line-height:1.55!important;
+      }
+      :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-action,
+      :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-original{
+        font-family:"Tajawal","Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+        font-weight:900!important;line-height:1.55!important;
+      }
+      #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong{
+        font-size:.84rem!important;line-height:1.55!important;
+      }
+      #timetableDailyAbsenceReasonModal .tt-absence-reason-option small{
+        font-size:.70rem!important;line-height:1.6!important;
+      }
+      #timetableDailyAbsenceReasonModal .tt-absence-reason-actions button{
+        font-family:"Tajawal","Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+        font-weight:900!important;line-height:1.55!important;
+      }
       @media(prefers-reduced-motion:reduce){
         :is(#timetableSubstitutionPanel,#substitutionView) *,
         #timetableDailyAbsenceReasonModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
