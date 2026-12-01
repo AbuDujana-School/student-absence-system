@@ -16544,7 +16544,7 @@ async function timetableSaveOwner() {
         const isExpanded=expandedPlanRows.has(index);
         const slotHead='<div class="subx-review-slot-head"><div class="subx-review-slot-ident">'+
           '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+Number(item.period)+'</b></span>'+
-          '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
+          '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b> · '+esc(item.subject||'المادة غير محددة')+'</span>'+
           '</div>'+
           '</div>';
         let body='';
@@ -16560,7 +16560,7 @@ async function timetableSaveOwner() {
               '<span class="subx-candidate-busy"><span class="inline-block h-2 w-2 rounded-full bg-amber-500"></span><span>شغال:</span><b dir="ltr">'+reserveCandidateBusyText(option)+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
-          }).join('');;
+          }).join('');
           body='<div class="subx-review-slot-body">'+
             '<p class="mb-3 text-[10px] font-black text-slate-500 dark:text-slate-400">اختر أحد البدلاء المقترحين لهذه الحصة:</p>'+
             (candidateCards?'<div class="subx-review-candidates">'+candidateCards+'</div>':'<div class="rounded-xl border border-dashed border-amber-300 bg-amber-50 p-4 text-xs font-bold text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">لا تتوفر قائمة بدلاء لهذه الحصة.</div>')+
