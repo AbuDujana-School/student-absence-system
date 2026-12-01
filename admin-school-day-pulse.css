@@ -1,0 +1,123 @@
+/* School Day Pulse — high contrast, mobile-first visual layer. */
+#adminRecordsCenterModal.arc-pulse-mode .arc-shell{font-family:'Tajawal','Cairo',sans-serif}
+#adminRecordsCenterModal.arc-pulse-mode .arc-head{background:linear-gradient(110deg,#0b192c 0%,#102d3e 58%,#064e3b 100%);border-bottom:2px solid #fbbf24}
+#adminRecordsCenterModal.arc-pulse-mode .arc-body{background:radial-gradient(ellipse at 8% 0%,#d8eee9 0%,transparent 38%),linear-gradient(180deg,#f5f8fb 0%,#eaf0f4 100%);padding:clamp(10px,2.1vw,26px)}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-meta{background:#0b192c;border:1px solid #fbbf244a;border-radius:14px;padding:7px 10px}
+#adminRecordsCenterModal.arc-pulse-mode .arc-live{color:#fef3c7}
+#adminRecordsCenterModal.arc-pulse-mode .arc-live i{background:#34d399;box-shadow:0 0 0 4px #34d39928}
+#adminRecordsCenterModal.arc-pulse-mode .arc-date{color:#fff}
+#adminRecordsCenterModal .arc-pulse-live{display:grid;gap:15px;max-width:1480px;margin:0 auto}
+#adminRecordsCenterModal .arc-pulse-live-hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #b99a4d55;border-radius:25px;background:linear-gradient(118deg,#0b192c 0%,#102b40 54%,#064e3b 100%);box-shadow:0 18px 42px #0b192c25;color:#fff;padding:clamp(16px,2.5vw,26px)}
+#adminRecordsCenterModal .arc-pulse-live-hero:before,#adminRecordsCenterModal .arc-pulse-live-hero:after{content:"";position:absolute;z-index:-1;border:1px solid #fbbf2425;border-radius:50%;pointer-events:none}
+#adminRecordsCenterModal .arc-pulse-live-hero:before{width:260px;height:260px;left:-115px;top:-165px;box-shadow:0 0 0 26px #fbbf2409,0 0 0 54px #fbbf2407}
+#adminRecordsCenterModal .arc-pulse-live-hero:after{width:190px;height:190px;right:20%;bottom:-150px;border-color:#34d39930;box-shadow:0 0 0 24px #34d3990a}
+#adminRecordsCenterModal .arc-pulse-live-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#adminRecordsCenterModal .arc-pulse-live-brand{display:flex;align-items:center;gap:10px;min-width:0}
+#adminRecordsCenterModal .arc-pulse-live-mark{display:grid;place-items:center;width:43px;height:43px;flex:0 0 43px;border:1px solid #fbbf2459;border-radius:15px;background:#fbbf241c;color:#fbbf24;font-size:19px}
+#adminRecordsCenterModal .arc-pulse-live-brand strong{display:block;color:#fff;font-size:clamp(17px,2vw,22px);font-weight:950}
+#adminRecordsCenterModal .arc-pulse-live-brand small{display:block;margin-top:2px;color:#c7d7df;font-size:10px;font-weight:800}
+#adminRecordsCenterModal .arc-pulse-live-date{padding:7px 11px;border:1px solid #ffffff24;border-radius:12px;background:#ffffff12;color:#e6f1f4;font-size:11px;font-weight:850}
+#adminRecordsCenterModal .arc-pulse-live-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:18px}
+#adminRecordsCenterModal .arc-pulse-live-state{min-width:0}
+#adminRecordsCenterModal .arc-pulse-live-label{display:flex;align-items:center;gap:8px;color:#fbbf24;font-size:10px;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-live-dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 5px #34d39922}
+#adminRecordsCenterModal .arc-pulse-live-title{margin-top:5px;color:#fff;font-size:clamp(23px,4.2vw,36px);font-weight:950;line-height:1.35;letter-spacing:-.035em}
+#adminRecordsCenterModal .arc-pulse-live-description{margin-top:4px;color:#d1e0e7;font-size:11px;font-weight:700;line-height:1.8}
+#adminRecordsCenterModal .arc-pulse-live-timebox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+#adminRecordsCenterModal .arc-pulse-live-time{padding:7px 10px;border:1px solid #fbbf2442;border-radius:10px;background:#020b17a8;color:#fff1c2;font-size:12px;font-weight:950;direction:ltr}
+#adminRecordsCenterModal .arc-pulse-live-remaining{color:#a7f3d0;font-size:11px;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-live-progress{margin-top:14px}
+#adminRecordsCenterModal .arc-pulse-live-progress-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;color:#e3edf1;font-size:10px;font-weight:850}
+#adminRecordsCenterModal .arc-pulse-live-progress-head strong{color:#fbbf24;font-size:12px}
+#adminRecordsCenterModal .arc-pulse-live-track{height:9px;padding:2px;overflow:hidden;border:1px solid #ffffff20;border-radius:99px;background:#020b17a8}
+#adminRecordsCenterModal .arc-pulse-live-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#fbbf24 0%,#a7f3d0 100%);box-shadow:0 0 15px #fbbf2480;transition:width .45s ease}
+#adminRecordsCenterModal .arc-pulse-live-note{display:flex;align-items:center;gap:7px;margin-top:13px;color:#d6e5e9;font-size:10px;font-weight:800}
+#adminRecordsCenterModal .arc-pulse-live-note i{color:#fbbf24}
+#adminRecordsCenterModal .arc-pulse-live-section{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 2px 0}
+#adminRecordsCenterModal .arc-pulse-live-section h3{color:#183653;font-size:17px;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-live-section p{margin-top:2px;color:#64788a;font-size:10px;font-weight:700;line-height:1.7}
+#adminRecordsCenterModal .arc-pulse-live-hint{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #d4e0e7;border-radius:999px;background:#fff;color:#39556c;font-size:9px;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-live-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#adminRecordsCenterModal .arc-pulse-live-card{position:relative;isolation:isolate;display:flex;min-width:0;min-height:205px;width:100%;flex-direction:column;align-items:stretch;gap:10px;overflow:hidden;padding:16px;text-align:right;color:#fff!important;border:1px solid #ffffff3b;border-radius:22px;background:linear-gradient(140deg,var(--pulse-a),var(--pulse-b));box-shadow:0 12px 26px color-mix(in srgb,var(--pulse-a) 24%,transparent),inset 0 1px #ffffff38;transition:transform .22s ease,box-shadow .22s ease,filter .22s ease;cursor:pointer}
+#adminRecordsCenterModal .arc-pulse-live-card:before{content:"";position:absolute;z-index:-1;width:165px;height:165px;left:-85px;bottom:-105px;border:1px solid #ffffff27;border-radius:50%;box-shadow:0 0 0 17px #ffffff0b,0 0 0 36px #ffffff08;pointer-events:none}
+#adminRecordsCenterModal .arc-pulse-live-card:hover{transform:translateY(-3px);filter:brightness(1.06);box-shadow:0 18px 34px color-mix(in srgb,var(--pulse-a) 30%,transparent),inset 0 1px #ffffff44}
+#adminRecordsCenterModal .arc-pulse-live-card:active{transform:scale(.99)}
+#adminRecordsCenterModal .arc-pulse-live-card:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
+#adminRecordsCenterModal .arc-pulse-live-card:disabled{opacity:.7;cursor:not-allowed;transform:none;filter:none}
+#adminRecordsCenterModal .arc-pulse-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#adminRecordsCenterModal .arc-pulse-card-heading{display:flex;align-items:center;gap:10px;min-width:0}
+#adminRecordsCenterModal .arc-pulse-card-icon{display:grid;place-items:center;width:43px;height:43px;flex:0 0 43px;border:1px solid #ffffff55;border-radius:15px;background:#ffffff20;color:#fff;font-size:19px;box-shadow:inset 0 1px #ffffff30}
+#adminRecordsCenterModal .arc-pulse-card-title{min-width:0;color:#fff;font-size:clamp(13px,1.5vw,16px);font-weight:950;line-height:1.55}
+#adminRecordsCenterModal .arc-pulse-card-tag{flex:0 0 auto;padding:5px 8px;border:1px solid #ffffff42;border-radius:999px;background:#07132134;color:#fff;font-size:9px;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-card-main{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px;border:1px solid #ffffff31;border-radius:16px;background:#020b173e;backdrop-filter:blur(5px)}
+#adminRecordsCenterModal .arc-pulse-card-main>div{display:flex;min-width:0;flex-direction:column;gap:2px}
+#adminRecordsCenterModal .arc-pulse-card-number{color:#fff;font-size:clamp(30px,4vw,40px);font-weight:950;line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#adminRecordsCenterModal .arc-pulse-card-number-label{color:#f1f5f9;font-size:10px;font-weight:850}
+#adminRecordsCenterModal .arc-pulse-card-secondary{padding-inline:10px;border-inline-start:1px solid #ffffff4a;text-align:left}
+#adminRecordsCenterModal .arc-pulse-card-secondary strong{color:#fff;font-size:clamp(18px,2.6vw,25px);font-weight:950;direction:ltr}
+#adminRecordsCenterModal .arc-pulse-card-secondary span{color:#e5edf5;font-size:9px;font-weight:850}
+#adminRecordsCenterModal .arc-pulse-card-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font-size:10px;font-weight:800}
+#adminRecordsCenterModal .arc-pulse-card-trend{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f8fafc;font-size:10px;font-weight:800}
+#adminRecordsCenterModal .arc-pulse-card-trend strong{color:#fff;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-trend-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border:1px solid #ffffff3c;border-radius:999px;background:#ffffff20;color:#fff;font-size:9px;font-weight:950;white-space:nowrap}
+#adminRecordsCenterModal .arc-pulse-trend-chip.good{background:#d1fae51f;color:#d1fae5;border-color:#a7f3d055}
+#adminRecordsCenterModal .arc-pulse-trend-chip.bad{background:#fee2e21b;color:#ffe4e6;border-color:#fecdd355}
+#adminRecordsCenterModal .arc-pulse-card-source{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:9px;border-top:1px solid #ffffff3a;color:#f1f5f9;font-size:9px;font-weight:800;line-height:1.6}
+#adminRecordsCenterModal .arc-pulse-card-source i{color:#fbbf24;font-size:11px}
+#adminRecordsCenterModal .arc-pulse-card-arrow{display:grid;place-items:center;width:29px;height:29px;flex:0 0 29px;border:1px solid #ffffff42;border-radius:10px;background:#ffffff1b;color:#fff}
+#adminRecordsCenterModal .arc-pulse-card-bar{height:7px;margin-top:4px;overflow:hidden;border:1px solid #ffffff34;border-radius:99px;background:#07132155}
+#adminRecordsCenterModal .arc-pulse-card-bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#fbbf24,#fff7d6);box-shadow:0 0 12px #fbbf2480}
+#adminRecordsCenterModal .arc-pulse-live-timeline{overflow-x:auto;padding:2px 1px 9px;overscroll-behavior-inline:contain}
+#adminRecordsCenterModal .arc-pulse-live-track{display:flex;min-width:max-content;gap:8px;direction:rtl}
+#adminRecordsCenterModal .arc-pulse-live-period{display:flex;width:125px;min-height:94px;flex-direction:column;justify-content:space-between;gap:8px;padding:11px;border:1px solid #d8e2e9;border-radius:16px;background:linear-gradient(145deg,#fff,#f1f5f8);box-shadow:0 5px 14px #1836530c}
+#adminRecordsCenterModal .arc-pulse-live-period.done{border-color:#a8d7bd;background:linear-gradient(145deg,#e5f6ec,#fff)}
+#adminRecordsCenterModal .arc-pulse-live-period.current{border:2px solid #3d91c5;background:linear-gradient(145deg,#dff1fc,#fff);box-shadow:0 8px 20px #287fb522}
+#adminRecordsCenterModal .arc-pulse-live-period strong{color:#183653;font-size:12px;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-live-period small{color:#526b7d;font-size:10px;font-weight:850;direction:ltr}
+#adminRecordsCenterModal .arc-pulse-live-period span{color:#607d8d;font-size:9px;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-live-period.current span{color:#166b9a}
+#adminRecordsCenterModal .arc-pulse-live-empty{padding:18px;border:1px dashed #b9cbd4;border-radius:15px;background:#ffffffb5;color:#38556b;text-align:center;font-size:11px;font-weight:850}
+#adminRecordsCenterModal .arc-pulse-live-footer{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:11px 13px;border:1px solid #d5e0e7;border-radius:14px;background:#ffffffb8;color:#516c7e;font-size:9px;font-weight:850;line-height:1.8}
+#adminRecordsCenterModal .arc-pulse-detail-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin-bottom:13px;padding:10px 12px;border:1px solid #d6e5e8;border-radius:14px;background:#eef7f6;color:#1e5555;font-size:10px;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-detail-search{width:100%;min-height:43px;margin-bottom:13px;padding:11px 13px;border:1px solid #cbd8df;border-radius:13px;background:#fff;color:#183653;font-size:12px;font-weight:800;outline:none}
+#adminRecordsCenterModal .arc-pulse-detail-search:focus{border-color:#168c85;box-shadow:0 0 0 3px #168c851c}
+#adminRecordsCenterModal .arc-pulse-detail-grid{display:grid;grid-template-columns:1fr;gap:10px}
+#adminRecordsCenterModal .arc-pulse-detail-card{padding:13px;border:1px solid #dbe5ea;border-radius:16px;background:#fff;box-shadow:0 6px 17px #1836530a}
+#adminRecordsCenterModal .arc-pulse-detail-card h4{color:#183653;font-size:12px;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-detail-card p{margin-top:5px;color:#536b7b;font-size:10px;line-height:1.8;font-weight:750}
+#adminRecordsCenterModal .arc-pulse-detail-table{width:100%;min-width:540px;border-collapse:separate;border-spacing:0;font-size:11px}
+#adminRecordsCenterModal .arc-pulse-detail-table th{padding:10px;background:#183653;color:#fff;text-align:right;font-weight:900;white-space:nowrap}
+#adminRecordsCenterModal .arc-pulse-detail-table td{padding:10px;border-bottom:1px solid #e4ebef;color:#263f53;text-align:right;vertical-align:top;font-weight:750}
+#adminRecordsCenterModal .arc-pulse-detail-table tr:nth-child(even) td{background:#f7fafb}
+#adminRecordsCenterModal .arc-pulse-detail-empty{padding:25px 14px;border:1px dashed #c6d5dd;border-radius:15px;background:#fff;color:#607789;text-align:center;font-size:11px;font-weight:850;line-height:1.9}
+#adminRecordsCenterModal .arc-pulse-detail-dept{margin-bottom:12px;overflow:hidden;border:1px solid #d4e0e8;border-radius:16px;background:#fff}
+#adminRecordsCenterModal .arc-pulse-detail-dept>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;background:#edf4f6;color:#183653;font-size:11px;font-weight:950}
+#adminRecordsCenterModal .arc-pulse-detail-dept>div{padding:11px}
+#adminRecordsCenterModal .arc-pulse-detail-two{display:grid;grid-template-columns:1fr;gap:12px}
+#adminRecordsCenterModal .arc-pulse-detail-two h4{margin-bottom:9px;color:#183653;font-size:13px;font-weight:950}
+#adminRecordsCenterModal .arc-detail-dialog{align-items:end;place-items:end center;padding:0}
+#adminRecordsCenterModal .arc-detail-dialog>section{width:100%;max-width:760px;max-height:88%;padding:16px 14px calc(16px + env(safe-area-inset-bottom));border-radius:25px 25px 0 0;border:1px solid #d2e0e8;border-bottom:0;background:#f6f9fb}
+#adminRecordsCenterModal .arc-detail-dialog>section>header{position:sticky;top:-16px;z-index:2;padding:4px 0 11px;background:#f6f9fb;border-bottom:1px solid #dce6ec}
+#adminRecordsCenterModal .arc-detail-dialog>section>header h3{font-size:15px;line-height:1.6}
+@media(min-width:560px){
+ #adminRecordsCenterModal .arc-pulse-live-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+ #adminRecordsCenterModal .arc-pulse-live-main{grid-template-columns:minmax(0,1fr) minmax(235px,.65fr);align-items:center}
+ #adminRecordsCenterModal .arc-pulse-detail-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1024px){
+ #adminRecordsCenterModal .arc-pulse-live-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+ #adminRecordsCenterModal .arc-detail-dialog{place-items:center;padding:16px}
+ #adminRecordsCenterModal .arc-detail-dialog>section{width:min(900px,100%);max-height:86%;border:1px solid #d2e0e8;border-radius:24px;padding:20px;background:#f6f9fb}
+ #adminRecordsCenterModal .arc-detail-dialog>section>header{top:-20px;padding-bottom:12px;background:#f6f9fb}
+}
+@media(max-width:380px){
+ #adminRecordsCenterModal .arc-pulse-live-card{min-height:192px;padding:13px}
+ #adminRecordsCenterModal .arc-pulse-card-icon{width:37px;height:37px;flex-basis:37px;font-size:16px}
+ #adminRecordsCenterModal .arc-pulse-card-title{font-size:12px}
+ #adminRecordsCenterModal .arc-pulse-card-tag{font-size:8px;padding:4px 6px}
+ #adminRecordsCenterModal .arc-pulse-card-main{padding:9px}
+ #adminRecordsCenterModal .arc-pulse-card-number{font-size:27px}
+}
+@media(prefers-reduced-motion:reduce){
+ #adminRecordsCenterModal .arc-pulse-live-card,#adminRecordsCenterModal .arc-pulse-live-track span{transition:none}
+}
