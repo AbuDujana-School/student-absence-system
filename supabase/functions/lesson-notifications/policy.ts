@@ -29,6 +29,12 @@ export type LessonNotificationEvent = {
 const VALID_DAYS = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
 const MUSCAT_OFFSET_MINUTES = 4 * 60;
 
+function weekdayForDate(date: { year: number; month: number; day: number }): string {
+  return ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][
+    new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()
+  ];
+}
+
 function parseClock(value: unknown): number | null {
   const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value ?? "").trim());
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
@@ -81,7 +87,7 @@ export function buildLessonNotificationEvents(input: {
   const date = parseDate(input.date);
   const weekday = input.weekday.trim();
   const endingSoonMinutes = input.endingSoonMinutes ?? 2;
-  if (!teacherName || !date || !VALID_DAYS.has(weekday) ||
+  if (!teacherName || !date || !VALID_DAYS.has(weekday) || weekdayForDate(date) !== weekday ||
       !Number.isInteger(endingSoonMinutes) || endingSoonMinutes < 1 || endingSoonMinutes > 15) return [];
 
   const events = new Map<string, LessonNotificationEvent>();
