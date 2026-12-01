@@ -41,6 +41,9 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.match(source, /escape\.set\(/);
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /Object\.values\(db\.students\|\|\{\}\)\.reduce/);
+  assert.match(source, /attendanceComplete/);
+  assert.match(source, /yesterdayAttendanceComplete/);
+  assert.match(source, /attendanceExpectedClasses/);
   assert.match(source, /attendanceReady/);
   assert.match(source, /adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess/);
   assert.match(source, /teacherLatenessAccess:rep\('reportDutyTeacherLateness'\)\|\|adminCenterReportScope/);
@@ -58,6 +61,8 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   for (const label of ["الغياب الطلابي", "حالات التسرب", "الملاحظات السلوكية", "المعلمون المتأخرون عن الحصص", "المعلمون الغائبون", "رصد الغياب للصفوف"]) assert.ok(view.includes(label));
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
+  assert.match(view, /رصد جزئي/);
+  assert.match(view, /المقارنة تنتظر اكتمال رصد الصفوف في اليومين/);
   assert.match(view, /#1E3A8A/);
   assert.match(view, /#881337/);
   assert.match(view, /#78350F/);
@@ -93,6 +98,61 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.doesNotMatch(timer, /appAuthRequest|fetch\s*\(|DutyTeacherLatenessReport/);
   assert.match(centerScript, /function reportsView\(\)\{pulseStopClock\(\)/);
   assert.match(centerScript, /function statsView\(\)\{\s*pulseStopClock\(\)/);
+});
+
+test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
+  const start = centerScript.indexOf("function pulseFormatClock(");
+  const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
+  assert.ok(start >= 0 && end > start);
+  const source = centerScript.slice(start, end);
+  const baseDb = {
+    classes: ["9/1", "9/2"],
+    students: { "9/1": ["طالب 1", "طالب 2"], "9/2": ["طالب 3"] },
+    attendance: {
+      "today_9_1_p1": {
+        date: "2026-12-01", className: "9/1", period: 1, teacher: "المعلم أ",
+        timestamp: "2026-12-01T06:15:00.000Z", records: { "طالب 1": { status: "absent" }, "طالب 2": { status: "present" } }
+      }
+    },
+    behaviors: {}
+  };
+  const run = db => vm.runInNewContext(source + "\npulseData();", {
+    db,
+    omanNowParts: () => ({ weekday: "Tuesday", minutes: 600 }),
+    getOmanLocalDate: () => "2026-12-01",
+    getTrustedDate: () => new Date("2026-12-01T06:00:00.000Z"),
+    dutyData: () => ({ periods: [] }),
+    toMinutes: () => null,
+    periodNamesMap: {},
+    SCHOOL_DAYS: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
+    tab: key => key === "studstats",
+    rep: () => false,
+    activeUser: null,
+    isAdminRecordsCenterScopedAccess: () => false,
+    dateKey: (key, session) => session.date,
+    parseAttendanceKey: () => ({ className: "غير محدد", period: 1 }),
+    normalizeBehaviorRecord: () => ({ types: [], note: "" }),
+    sortClassesList: values => values
+  });
+
+  const partial = run(baseDb);
+  assert.equal(partial.attendanceReady, true);
+  assert.equal(partial.attendanceComplete, false);
+  assert.equal(partial.attendanceClasses, 1);
+  assert.equal(partial.attendanceExpectedClasses, 2);
+  assert.equal(partial.absent.length, 1);
+  assert.equal(partial.absenceRate, 33.3);
+  assert.equal(partial.yesterdayAttendanceComplete, false);
+
+  const completeDb = structuredClone(baseDb);
+  completeDb.attendance["today_9_2_p1"] = {
+    date: "2026-12-01", className: "9/2", period: 1, teacher: "المعلم ب",
+    timestamp: "2026-12-01T06:20:00.000Z", records: { "طالب 3": { status: "present" } }
+  };
+  const complete = run(completeDb);
+  assert.equal(complete.attendanceComplete, true);
+  assert.equal(complete.attendanceClasses, 2);
+  assert.equal(complete.absenceRate, 33.3);
 });
 test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
