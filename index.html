@@ -16418,8 +16418,9 @@ async function timetableSaveOwner() {
     if(typeof window.substitutionLoadStats==='function')await window.substitutionLoadStats();
   };
   function reserveCandidateBusyText(option){
-    const periods=Array.isArray(option?.occupiedPeriods)
-      ?Array.from(new Set(option.occupiedPeriods.map(Number).filter(period=>Number.isInteger(period)&&period>0))).sort((a,b)=>a-b)
+    const sourcePeriods=Array.isArray(option?.teachingPeriods)?option.teachingPeriods:option?.occupiedPeriods;
+    const periods=Array.isArray(sourcePeriods)
+      ?Array.from(new Set(sourcePeriods.map(Number).filter(period=>Number.isInteger(period)&&period>0))).sort((a,b)=>a-b)
       :[];
     return periods.length
       ?periods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ')
