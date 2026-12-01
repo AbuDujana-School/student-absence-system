@@ -549,4 +549,12 @@ Deno.test("reserve WhatsApp separates the real department from the actual timeta
   assert(message.includes("🏷️ *القسم:* "+tick+"العلوم"+tick),"The report must print the explicit department field");
   assert(message.includes("📚 *المادة:* "+tick+"الفيزياء"+tick),"The report must print the timetable subject, not the department");
   assert(!message.includes("📚 *المادة:* "+tick+"العلوم"+tick),"A department name must never be substituted as a subject");
+
+  const fallbackDepartmentMessage=build([{
+    absentName:"معلم غائب",rows:[{period:1,className:"8/1",substitute:"معلم بديل"}]
+  }],"2026-11-26","الخميس","قسم العلوم");
+  assert(fallbackDepartmentMessage.includes("🏷️ *القسم:* "+tick+"العلوم"+tick),
+    "A department-only fallback must be labeled as a department");
+  assert(!fallbackDepartmentMessage.includes("📚 *المادة:* "+tick+"العلوم"+tick),
+    "A department-only fallback must never be labeled as a subject");
 });

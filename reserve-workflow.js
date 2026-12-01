@@ -1595,9 +1595,12 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       rows:(Array.isArray(group?.rows)?group.rows:[]).slice().sort((a,b)=>Number(a.period)-Number(b.period))
     })).filter(group=>group.rows.length);
     const dateLabel=[formatReserveWeekdayArabic(date,weekday),formatReserveDateArabic(date)].filter(Boolean).join("، ");
+    const fallbackLabel=String(subject||"").trim();
+    const fallbackIsDepartment=/^قسم\s+/u.test(fallbackLabel);
     const departmentLabels=[...new Set(visibleGroups.map(group=>String(group?.departmentName||"").trim().replace(/^قسم\s+/u,"")).filter(Boolean))];
+    if(!departmentLabels.length&&fallbackIsDepartment)departmentLabels.push(fallbackLabel.replace(/^قسم\s+/u,""));
     const detectedSubjects=[...new Set(visibleGroups.flatMap(group=>(group.rows||[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)))];
-    const subjectLabels=detectedSubjects.length?detectedSubjects:(String(subject||"").trim()?[String(subject).trim().replace(/^قسم\s+/u,"")]:[]);
+    const subjectLabels=detectedSubjects.length?detectedSubjects:(fallbackLabel&&!fallbackIsDepartment?[fallbackLabel]:[]);
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
     if(departmentLabels.length)message+="🏷️ *القسم:* "+tick+departmentLabels.join("، ")+tick+"\n";
