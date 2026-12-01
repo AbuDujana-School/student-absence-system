@@ -35,9 +35,9 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   const pulseEnd = centerScript.indexOf("\nfunction pulseMetricIcon", pulseStart);
   assert.ok(pulseStart >= 0 && pulseEnd > pulseStart);
   const source = centerScript.slice(pulseStart, pulseEnd);
-  assert.match(source, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
-  assert.match(source, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
-  assert.match(source, /normalizeBehaviorRecord/);
+  assert.match(centerScript, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
+  assert.match(centerScript, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
+  assert.match(centerScript, /normalizeBehaviorRecord/);
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /attendanceComplete/);
   assert.match(source, /yesterdayAttendanceComplete/);
@@ -79,6 +79,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
   assert.match(detail, /مدة التأخير: غير مسجلة/);
+  assert.match(detail, /body\.innerHTML=content\+pulseDetailMeta\(src,updated,note\)/);
   assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
   assert.match(centerScript, /data-detail-theme/);
   assert.match(centerScript, /background:#f8fafc!important/);
@@ -166,9 +167,9 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
   assert.equal(complete.attendanceClasses, 2);
   assert.equal(complete.absenceRate, 33.3);
 });
-test("current-class absence coverage follows the active lesson and updates when a class attendance snapshot appears", () => {
+test("all-day class coverage counts a saved attendance snapshot from any period", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
-  const end = centerScript.indexOf("\\nfunction pulseMetricCard", start);
+  const end = centerScript.indexOf("\nfunction pulseMetricIcon", start);
   assert.ok(start >= 0 && end > start);
   const source = centerScript.slice(start, end);
   const baseDb = {
@@ -187,14 +188,14 @@ test("current-class absence coverage follows the active lesson and updates when 
     behaviors: {}
   };
   const periods = [{ start: "07:00", end: "07:40" }, { start: "07:50", end: "08:30" }];
-  const run = db => vm.runInNewContext(source + "\\npulseData();", {
+  const run = db => vm.runInNewContext(source + "\npulseData();", {
     db,
     omanNowParts: () => ({ weekday: "Tuesday", minutes: 430 }),
     getOmanLocalDate: () => "2026-12-01",
     getTrustedDate: () => new Date("2026-12-01T06:00:00.000Z"),
     dutyData: () => ({ periods }),
     toMinutes: value => {
-      if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+      if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
       const [hour, minute] = value.split(":").map(Number);
       return hour < 24 && minute < 60 ? hour * 60 + minute : null;
     },
@@ -213,9 +214,10 @@ test("current-class absence coverage follows the active lesson and updates when 
   const firstSnapshot = run(baseDb);
   assert.equal(firstSnapshot.state.kind, "current");
   assert.equal(firstSnapshot.currentAttendance.periodNumber, 1);
-  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.observed, row => row.className), ["9/2"]);
-  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.pending), ["9/1"]);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.observed, row => row.className), ["9/1", "9/2"]);
+  assert.deepEqual(Array.from(firstSnapshot.currentAttendance.pending), []);
   assert.equal(firstSnapshot.currentAttendance.total, 2);
+  assert.equal(firstSnapshot.currentAttendance.lastUpdated, "2026-12-01T04:00:00.000Z");
 
   const updatedDb = structuredClone(baseDb);
   updatedDb.attendance["today_9_1_p1"] = {
@@ -223,15 +225,11 @@ test("current-class absence coverage follows the active lesson and updates when 
     timestamp: "2026-12-01T06:12:00.000Z", records: { "طالب 1": { status: "absent" } }
   };
   const secondSnapshot = run(updatedDb);
-  assert.deepEqual(
-    Array.from(secondSnapshot.currentAttendance.observed, row => row.className),
-    ["9/1", "9/2"]
-  );
+  assert.deepEqual(Array.from(secondSnapshot.currentAttendance.observed, row => row.className), ["9/1", "9/2"]);
   assert.deepEqual(Array.from(secondSnapshot.currentAttendance.pending), []);
   assert.equal(secondSnapshot.currentAttendance.lastUpdated, "2026-12-01T06:12:00.000Z");
 });
-
-test("school-day pulse timeline handles configured period boundaries without remote reads", () => {
+test("school-day pulse schedule state handles configured period boundaries without remote reads", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
@@ -301,7 +299,8 @@ test("school-day pulse timeline handles configured period boundaries without rem
     { start: "07:00", end: "07:50" },
     { start: "07:40", end: "08:20" }
   ]);
-  assert.equal(overlapping.state.kind, "warning");
+  assert.equal(overlapping.state.kind, "pending");
+  assert.equal(overlapping.state.title, "الحصة الحالية غير محددة");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
   assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
