@@ -891,7 +891,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     ].join("\n");
     
     /* RESERVE THEME 09 — Warm Bronze & Linen. Visual layer only. */
-    style.textContent += String.raw\`
+    style.textContent += String.raw`
       :is(#timetableSubstitutionPanel,#substitutionView){
         --tt-warm-deep:#451A03;
         --tt-warm-accent:#B45309;
@@ -1295,7 +1295,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       @media(prefers-reduced-motion:reduce){
         :is(#timetableSubstitutionPanel,#substitutionView) *,
         #timetableDailyAbsenceReasonModal *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
-      }\`;
+      }`;
 
     document.head.appendChild(style);
     updateBatchSaveVisibility();
