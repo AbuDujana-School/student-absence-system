@@ -3235,7 +3235,8 @@ body.login-mode > main{
 #substitutionView .subx-absentee-card:nth-child(4n+2){background:linear-gradient(145deg,rgba(6,78,59,.15),rgba(16,185,129,.07))}
 #substitutionView .subx-absentee-card:nth-child(4n+3){background:linear-gradient(145deg,rgba(49,46,129,.15),rgba(99,102,241,.07))}
 #substitutionView .subx-absentee-card:nth-child(4n){background:linear-gradient(145deg,rgba(19,78,74,.15),rgba(20,184,166,.07))}
-#substitutionView .subx-absentee-card input{width:18px;height:18px;flex:0 0 18px;accent-color:#be123c}
+#substitutionView .subx-absentee-card input{width:18px;height:18px;flex:0 0 18px;accent-color:#be123c;transition:transform .2s cubic-bezier(.22,1,.36,1)}
+#substitutionView .subx-absentee-card input:checked{transform:scale(1.12)}
 #substitutionView .subx-absentee-card:has(input:checked){border:1px solid rgba(251,191,36,.82);color:#fff;background:linear-gradient(125deg,rgba(136,19,55,.96),rgba(190,18,60,.92));box-shadow:0 0 0 2px rgba(244,63,94,.15),0 12px 28px rgba(136,19,55,.24)}
 #substitutionView .subx-absentee-card:has(input:checked) [data-subx-absence-reason]{color:#fff;background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.28)}
 #substitutionView .subx-absentee-card:has(input:checked) span.block.text-xs{color:#fff}
@@ -16606,14 +16607,12 @@ async function timetableSaveOwner() {
         const isExpanded=expandedPlanRows.has(index);
         const periodNumber=Number(item.period)||0;
         const periodTone=([1,4,7].includes(periodNumber)?'blue':([2,5,8].includes(periodNumber)?'emerald':'amber'));
+        const periodNumber=Number(item.period)||0;
+        const periodTone=([1,4,7].includes(periodNumber)?'blue':([2,5,8].includes(periodNumber)?'emerald':'amber'));
         const slotHead='<div class="subx-review-slot-head subx-period-head">'+
           '<div class="subx-period-center-pill">'+
             '<span class="subx-period-title">الحصة '+periodNumber+'</span>'+
             '<span class="subx-period-meta">الصف '+esc(item.className||'—')+' · '+esc(item.subject||'المادة غير محددة')+'</span>'+
-          '</div>'+
-          '<div class="subx-review-slot-ident">'+
-            '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+periodNumber+'</b></span>'+
-            '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
           '</div>'+
           '</div>';
         let body='';
