@@ -112,3 +112,9 @@ test("late, reserve, and morning-lateness reports use independent administrative
   assert.match(morning, /adminReportHostElement\('morningAssemblyReportContainer'\)/);
   assert.match(morning, /adminReportHostElement\('morningAssemblyReportYear'\)/);
 });
+
+test("teacher compliance PDF keeps lesson class lists in school class order", () => {
+  assert.match(module, /const classOrder = new Map\(\(typeof window\.sortClassesList === "function"/);
+  assert.match(module, /slotEntries\.sort\(\(a,b\) =>/);
+  assert.match(module, /a\[1\]\.date\.localeCompare\(b\[1\]\.date\)/);
+});
