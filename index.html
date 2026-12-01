@@ -16419,7 +16419,7 @@ async function timetableSaveOwner() {
       ?Array.from(new Set(option.occupiedPeriods.map(Number).filter(period=>Number.isInteger(period)&&period>0))).sort((a,b)=>a-b)
       :[];
     return periods.length
-      ?periods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ')
+      ?periods.map(period=>new Intl.NumberFormat('en-US').format(period)).join('، ')
       :'فاضي طوال اليوم';
   }
   function selectSubstitutionPlanCandidate(rowIndex,teacherName){
@@ -16556,7 +16556,7 @@ async function timetableSaveOwner() {
               ?'<span class="subx-candidate-tag is-selected">✓ تم اختياره للاحتياط</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
-              '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+(candidateIndex+1)+(candidateIndex===0?' · الأنسب':'')+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
+              '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+(candidateIndex+1)+(candidateIndex===0&&isSuggested?' · الأنسب':'')+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-busy"><span class="inline-block h-2 w-2 rounded-full bg-amber-500"></span><span>شغال:</span><b dir="ltr">'+reserveCandidateBusyText(option)+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
@@ -18562,6 +18562,8 @@ html.dark #substitutionView .subx-topbar,html.dark #substitutionView .subx-glass
 #substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){background:linear-gradient(135deg,rgba(19,78,74,.14),rgba(255,255,255,.64))!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked){border:1px solid rgba(251,191,36,.86)!important;background:linear-gradient(135deg,#881337,#be123c)!important;color:#fff!important;box-shadow:0 0 0 2px rgba(251,191,36,.18),0 12px 26px rgba(136,19,55,.24)!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span.min-w-0>span:first-child,#substitutionView #substitutionAbsenteeList>label:has(input:checked) [data-subx-absence-reason]{color:#fff!important;-webkit-text-fill-color:#fff!important}
+#substitutionView #substitutionAbsenteeList [data-subx-absence-reason]{display:inline-block;width:fit-content;max-width:100%;margin-top:6px;padding:4px 8px;border:1px solid rgba(212,175,55,.38);border-radius:9px;background:rgba(212,175,55,.14);color:#765b1b!important;font-size:9px!important;font-weight:800!important;line-height:1.5}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked) [data-subx-absence-reason]{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.3)!important;color:#fff!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{color:#fff!important;background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.28)}
 html.dark #substitutionView #substitutionAbsenteeList>label{background:linear-gradient(135deg,rgba(30,58,138,.34),rgba(30,41,59,.82))!important;border-color:rgba(148,163,184,.28)!important;color:#f8fafc!important}
 html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+2){background:linear-gradient(135deg,rgba(6,78,59,.34),rgba(30,41,59,.82))!important}
