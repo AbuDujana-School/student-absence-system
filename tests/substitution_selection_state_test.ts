@@ -1,5 +1,6 @@
 const html = await Deno.readTextFile(new URL("../index.html", import.meta.url));
 const reserveWorkflow = await Deno.readTextFile(new URL("../reserve-workflow.js", import.meta.url));
+const substitutionPolicy = await Deno.readTextFile(new URL("../supabase/functions/timetable-management/substitution_policy.ts", import.meta.url));
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -75,6 +76,12 @@ Deno.test("reserve review renders all ranked and additional eligible candidates 
 });
 
 
+
+Deno.test("candidate cards display base teaching periods without mixing in reserve assignments", () => {
+  assert(substitutionPolicy.includes("teachingPeriods:Array.from(new Set("), "The planner must expose a read-only list of base timetable teaching periods");
+  assert(substitutionPolicy.includes("entry.status??\"teaching\"") && substitutionPolicy.includes("entry.teacherId===option.id"), "The display field must derive only from the teacher's teaching cells");
+  assert(html.includes("const sourcePeriods=Array.isArray(option?.teachingPeriods)?option.teachingPeriods:option?.occupiedPeriods;"), "The card must prefer base teaching periods and retain the legacy fallback for saved review rows");
+});
 Deno.test("allSubstitutionCandidateOptions merges both server candidate tiers without duplicates", () => {
   assert(html.includes("function allSubstitutionCandidateOptions(item){"), "The presentation helper must exist");
   assert(html.includes("Array.isArray(item?.candidateOptions)?item.candidateOptions:[]"), "Primary ranked candidates must be retained");
