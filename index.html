@@ -10710,7 +10710,7 @@ function adminReportHostElement(id) {
   // Prefer the active report-center copy while its modal is open; otherwise
   // retain the original dashboard report panel and its established IDs.
   const arcId = 'arc' + id.charAt(0).toUpperCase() + id.slice(1);
-  if (modal && !modal.classList.contains('hidden')) {
+  if (typeof modal !== 'undefined' && modal && !modal.classList.contains('hidden')) {
     const activeCopy = modal.querySelector('#' + arcId);
     if (activeCopy) return activeCopy;
   }
