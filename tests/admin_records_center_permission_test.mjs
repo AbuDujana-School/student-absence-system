@@ -83,6 +83,8 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
   assert.match(centerScript, /data-detail-theme/);
   assert.match(centerScript, /background:#f8fafc!important/);
+  assert.match(centerScript, /section>header\{margin:0 0 14px!important[\s\S]*?background:#f8fafc!important;color:#0f172a!important/);
+  assert.match(centerScript, /arc-pulse-detail-row\{background:#fff!important;color:#0f172a!important/);
   assert.match(centerScript, /height:5px/);
   assert.match(centerScript, /#FBBF24/);
   assert.match(centerScript, /#0B192C/);
@@ -105,6 +107,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(reserveRender, /sort\(\(a,b\)=>b\.localeCompare\(a\)\)/);
   assert.match(reserveRender, /arc-reserve-mobile-lesson/);
   assert.match(reserveRender, /سبب الغياب:/);
+  assert.doesNotMatch(reserveRender, /row\.absenceReason\|\|row\.reason/);
   assert.match(reserveRender, /المعلم الغائب:/);
   assert.match(reserveRender, /arc-reserve-day-group/);
   assert.match(fullHtml, /color-scheme:light!important/);
