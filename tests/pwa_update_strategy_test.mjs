@@ -19,7 +19,7 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
-  assert.match(sw, /abudujana-app-v75/);
+  assert.match(sw, /abudujana-app-v78/);
   assert.match(sw, /abudujana-static-v80/);
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
@@ -148,8 +148,8 @@ test('traditional login remains scrollable and keeps input and submit controls u
   assert.ok(style.includes('height:58px;min-height:58px'));
   assert.ok(style.includes('min-height:56px'));
   assert.ok(style.includes('inputmode') === false, 'keyboard hints belong to the native input, not CSS');
-  assert.ok(html.includes('2026-12-01-pdf-class-order-1'));
-  assert.ok(html.includes('sw.js?v=20261201-pdf-class-order-1'));
+  assert.ok(html.includes('2026-12-01-school-day-pulse-rich-gradients-3'));
+  assert.ok(html.includes('sw.js?v=20261201-school-day-pulse-rich-gradients-3'));
 });
 
 test('iOS login form moves above the software keyboard while the PIN field is focused', () => {
@@ -240,7 +240,7 @@ test('native PIN input does not alter lazy chart loading or application script d
 test('PWA update releases use a new worker URL, fresh app-shell cache, and bounded activation sequence', () => {
   const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
   const workerRegistration = html.match(/workerContainer\.register\("([^"]+)",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/);
-  assert.ok(appBuildVersion?.includes('2026-12-01-pdf-class-order-1'));
+  assert.ok(appBuildVersion?.includes('2026-12-01-school-day-pulse-rich-gradients-3'));
   assert.ok(workerRegistration);
   const expectedWorkerVersion = appBuildVersion.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(new URL(workerRegistration[1], "https://school.example/").searchParams.get("v"), expectedWorkerVersion);
