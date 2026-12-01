@@ -316,7 +316,7 @@ test("report host element resolves dashboard IDs and isolated administrative rep
 });
 
 test("comprehensive absence report class filter uses the exact requested labels and ordered section ranges", () => {
-  const start = html.indexOf("const COMPREHENSIVE_REPORT_GRADE_LABELS");
+  const start = html.indexOf("function getSchoolClassOrderParts(value)");
   const end = html.indexOf("function adminReportHostElement(id)", start);
   assert.ok(start >= 0 && end > start, "comprehensive class filter helpers must exist");
   const helperSource = html.slice(start, end);
@@ -339,6 +339,11 @@ test("comprehensive absence report class filter uses the exact requested labels 
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("9/99")), []);
   assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("grade:8")), []);
 
+  context.db.classes = ["7/12", "1/9", "2/10", "2/9", "1/12", "1/11", "1/10"];
+  assert.deepEqual(Array.from(context.getComprehensiveAbsenceReportClasses("all")), [
+    "1/9", "2/9", "1/10", "2/10", "1/11", "1/12", "7/12",
+  ], "legacy section/grade keys must produce the same visible grade/section order");
+
   const options = context.buildComprehensiveAbsenceReportClassOptions();
   const optionPairs = Array.from(options.matchAll(/<option value="([^"]+)">([^<]*)<\/option>/g), match => [match[1], match[2]]);
   assert.deepEqual(optionPairs.slice(0, 5), [
@@ -356,6 +361,39 @@ test("comprehensive absence report class filter uses the exact requested labels 
   assert.ok(!options.includes("جميع شعب الصف") && !options.includes("التجميع حسب الصف") && !options.includes("الشعب الفردية") && !options.includes("صف 9/"));
   assert.equal(options.split('value="9/1"').length - 1, 1, "duplicate live classes must not duplicate options");
 });
+test("shared class sorting handles both stored section/grade and rendered grade/section formats", () => {
+  const start = html.indexOf("function getSchoolClassOrderParts(value)");
+  const end = html.indexOf("\\nconst SA_ATTENDANCE_STATUS", start);
+  assert.ok(start >= 0 && end > start, "shared class-order helper must exist");
+  const context = {};
+  vm.runInNewContext(html.slice(start, end), context);
+  assert.deepEqual(Array.from(context.sortClassesList([
+    "12/7", "9/3", "10/2", "9/1", "11/1", "9/2", "12/1", "10/1",
+  ])), ["9/1", "9/2", "9/3", "10/1", "10/2", "11/1", "12/1", "12/7"]);
+  assert.deepEqual(Array.from(context.sortClassesList([
+    "7/12", "3/9", "2/10", "1/9", "1/11", "2/9", "1/12", "1/10",
+  ])), ["1/9", "2/9", "3/9", "1/10", "2/10", "1/11", "1/12", "7/12"]);
+  assert.deepEqual(Array.from(context.sortClassesList([
+    "۱۲/۷", "۹/۲", "۱۰/۱", "۹/۱",
+  ])), ["۹/۱", "۹/۲", "۱۰/۱", "۱۲/۷"]);
+});
+
+test("PDF class-based reports apply numeric class order without changing their print templates", () => {
+  const lateStart = html.indexOf("function printLateFollowupReport()");
+  const lateEnd = html.indexOf("\\nfunction initSubstitutionDistributionReport()", lateStart);
+  const morningStart = html.indexOf("function printMorningAssemblyLatenessReport()");
+  const morningEnd = html.indexOf("\\nfunction renderBehaviorClassesGrid()", morningStart);
+  const behaviorStart = html.indexOf("function printHorizontalBehaviorReport()");
+  const behaviorEnd = html.indexOf("\\nasync function openAdminModal()", behaviorStart);
+  assert.ok(lateStart >= 0 && lateEnd > lateStart);
+  assert.ok(morningStart >= 0 && morningEnd > morningStart);
+  assert.ok(behaviorStart >= 0 && behaviorEnd > behaviorStart);
+  assert.match(html.slice(lateStart, lateEnd), /const classOrder=new Map\\(sortClassesList/);
+  assert.match(html.slice(morningStart, morningEnd), /const orderedRows=filtered\\.slice\\(\\)\\.sort/);
+  assert.match(html.slice(morningStart, morningEnd), /classOrder\.get\\(a\.className\\)/);
+  assert.match(html.slice(behaviorStart, behaviorEnd), /sortClassesList\\(cf==='all'\\?db\.classes:\\[cf\\]\\)/);
+});
+
 test("comprehensive absence preview, PDF and Excel share the selected class scope", () => {
   const renderStart = html.indexOf("function renderReportsSection()");
   const renderEnd = html.indexOf("\nfunction printHorizontalReport()", renderStart);
