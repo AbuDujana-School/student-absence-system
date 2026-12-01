@@ -292,3 +292,25 @@ test('official reserve printing waits for layout and fonts and rejects empty pri
  assert.ok(workflow.includes(".tt-official-table tbody tr"));
  assert.ok(workflow.includes("body.tt-reserve-print-mode #ttReservePrintRoot,body.tt-reserve-print-mode #ttReservePrintRoot *{visibility:visible!important}"));
 });
+
+test('reserve review shows every eligible candidate in the original ranking order',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ const policy=fs.readFileSync(new URL('../supabase/functions/timetable-management/substitution_policy.ts',import.meta.url),'utf8');
+ assert.ok(html.includes('function substitutionCandidateOptions(item)'));
+ assert.ok(html.includes('item?.additionalCandidateOptions'));
+ assert.ok(!html.includes('const visibleOptions=candidates.slice(0,5)'));
+ assert.ok(html.includes('data-period-tone'));
+ assert.ok(html.includes('subx-candidate-rank'));
+ assert.ok(html.includes('reserveCandidateTeachingText(option)'));
+ assert.ok(!html.includes('expandedPlanRows.delete(rowIndex)'));
+ assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))!important'));
+ assert.ok(policy.includes('teachingPeriods:[...dailyTeachingPeriods]'));
+ assert.ok(policy.includes('teachingPeriods:option.teachingPeriods??[]'));
+});
+test('absence reason picker has the five requested glass colors and mobile bottom sheet styling',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ for(const color of ['rgba(234,88,12,.14)','rgba(2,132,199,.14)','rgba(190,18,60,.14)','rgba(5,150,105,.14)','rgba(124,58,237,.14)'])assert.ok(workflow.includes(color));
+ assert.ok(workflow.includes('align-items:flex-end!important'));
+ assert.ok(workflow.includes('background:linear-gradient(135deg,#064E3B,#047857)!important'));
+ assert.ok(workflow.includes('data-absence-reason-confirm'));
+});

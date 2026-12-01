@@ -60,31 +60,36 @@ Deno.test("renderPlan initializes unassigned rows before composing the empty-pla
 });
 
 
-Deno.test("reserve review renders isolated absent-teacher and period cards with the top five ranked candidates", () => {
+Deno.test("reserve review renders every ranked and overflow candidate in isolated color-coded period cards", () => {
   const render = section("  function renderPlan(){", "\n  window.substitutionSavePlan");
-  assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct dark summary header");
-  assert(render.includes("subx-review-period-pill"), "Each lesson must have its own clearly visible period card");
-  assert(render.includes("const visibleOptions=candidates.slice(0,5);"), "Only the first five server-ranked eligible candidates should appear in the initial card");
-  assert(render.includes("reserveCandidateBusyText(option)"), "Candidate cards must display occupied periods supplied by the server");
-  assert(render.includes("new Intl.NumberFormat('en-US')"), "Displayed period numbers must use English digits");
+  assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct summary header");
+  assert(render.includes("subx-review-period-pill"), "Each lesson must have its own clearly visible period pill");
+  assert(render.includes("const candidates=substitutionCandidateOptions(item);"), "The display must combine every server-provided candidate option");
+  assert(!render.includes("candidates.slice(0,5)"), "The initial grid must not truncate the eligible candidate list");
+  assert(render.includes("data-period-tone"), "Each lesson must receive its visual period color");
+  assert(render.includes("subx-candidate-rank"), "Every candidate must receive its sequential rank badge");
+  assert(render.includes("reserveCandidateTeachingText(option)"), "Candidate cards must show actual teaching periods separately from reserve periods");
+  assert(html.includes("item?.additionalCandidateOptions"), "Soft-excluded but hard-available candidates must also be displayed");
   assert(render.includes("currentPlan.existingAssignments"), "The absent-teacher period summary must account for saved assignments");
   assert(render.includes("unassignedRows"), "The absent-teacher period summary must account for uncovered lessons");
   assert(!render.includes("السبب:"), "Absence reasons must not crowd the review card header or existing-assignment summary");
 });
 
-Deno.test("selecting a candidate collapses only that lesson and keeps the official save actions pending", () => {
+Deno.test("selecting a candidate keeps the lesson open and marks only the new choice while save actions remain pending", () => {
   const select = section("function selectSubstitutionPlanCandidate(", "\n  function reopenSubstitutionCandidateOptions(");
-  assert(select.includes("item.candidateOptions||[]"), "A selectable substitute must come from the server-provided eligible candidates");
+  assert(select.includes("substitutionCandidateOptions(item).find("), "A selectable substitute must come from the complete server-provided eligible list");
   assert(select.includes("item.substituteTeacherName=selected.teacherName"), "The selected substitute must update the existing plan payload");
-  assert(select.includes("expandedPlanRows.delete(rowIndex)"), "Selecting a substitute must collapse that lesson");
+  assert(!select.includes("expandedPlanRows.delete(rowIndex)"), "Selecting a substitute must keep the complete candidate grid visible");
   assert(select.includes("pdf.disabled=true") && select.includes("wa.disabled=true"), "PDF and WhatsApp remain disabled until the changed plan is saved");
+  const render = section("  function renderPlan(){", "\n  window.substitutionSavePlan");
+  assert(render.includes("is-current"), "The selected card must receive the emerald selected state");
   const reopen = section("function reopenSubstitutionCandidateOptions(", "\n  function renderSubstitutionCandidateSearchResults(");
-  assert(reopen.includes("expandedPlanRows.add(rowIndex)"), "The Change action must reopen the same lesson options");
+  assert(reopen.includes("expandedPlanRows.add(rowIndex)"), "The Change action must still reopen the same lesson options");
 });
 
-Deno.test("additional teacher search stays within the remaining server-ranked eligible candidates", () => {
+Deno.test("additional teacher search reads the same complete candidate projection as the visible grid", () => {
   const search = section("function renderSubstitutionCandidateSearchResults()", "\n  function openSubstitutionCandidateSearch(");
-  assert(search.includes("(item.candidateOptions||[]).slice(5)"), "The search modal must show candidates after the first five");
+  assert(search.includes("substitutionCandidateOptions(item).slice(5)"), "The search modal must use the complete candidate projection");
   assert(search.includes("reserveCandidateBusyText(option)"), "The search results must show each candidate's occupied periods");
   assert(search.includes("toLocaleLowerCase('ar')"), "The additional-candidate list must support Arabic name search");
   const open = section("function openSubstitutionCandidateSearch(", "\n  window.subxCloseCandidateSearch=");
