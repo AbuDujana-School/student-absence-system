@@ -99,7 +99,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.ok(reserveRenderStart >= 0 && reserveRenderEnd > reserveRenderStart);
   const reserveRender = fullHtml.slice(reserveRenderStart, reserveRenderEnd);
   assert.match(reserveRender, /reserveDistributionSpecialty/);
-  assert.match(reserveRender, /sort\(\(a,b\) => b\.localeCompare\(a\)\)/);
+  assert.match(reserveRender, /sort\(\(a,b\)=>b\.localeCompare\(a\)\)/);
   assert.match(reserveRender, /arc-reserve-mobile-lesson/);
   assert.match(reserveRender, /سبب الغياب:/);
   assert.match(reserveRender, /المعلم الغائب:/);
