@@ -241,7 +241,7 @@ export function getVisibleAbsentTeachers(
 export interface BatchSubstitutionCandidateOption {
   teacherName:string; pointsBalance:number; compensationBalance:number; candidateScore:number; effortPoints:number;
   streakPenalty:number; sameDayPenalty:number; weeklyQuota:number; dailyTeachingCount:number; dailySubstitutionCount:number;
-  occupiedPeriods:number[]; adjacent:boolean; createsThreeConsecutive:boolean; streakStatus:string; loadLabel:string; reasons:string[];
+  occupiedPeriods:number[]; teachingPeriods?:number[]; adjacent:boolean; createsThreeConsecutive:boolean; streakStatus:string; loadLabel:string; reasons:string[];
 }
 export interface BatchAbsentTeacher { id:string; name:string; departmentId:string; departmentName?:string; }
 export interface BatchSubstitutionPlanQuery {
@@ -333,7 +333,12 @@ export function buildBatchSubstitutionPlan(query:BatchSubstitutionPlanQuery):Bat
       candidateScore:option.candidateScore??0,effortPoints:option.effortPoints??0,
       streakPenalty:option.streakPenalty??0,sameDayPenalty:option.sameDayPenalty??0,weeklyQuota:option.weeklyQuota??0,
       dailyTeachingCount:option.dailyTeachingCount??0,dailySubstitutionCount:option.dailySubstitutionCount??0,
-      occupiedPeriods:option.occupiedPeriods??[],adjacent:option.proximityScore===1,
+      occupiedPeriods:option.occupiedPeriods??[],
+      // Read-only base timetable periods for display; this does not affect candidate eligibility or ranking.
+      teachingPeriods:Array.from(new Set((query.scoringTimetable??query.timetable)
+        .filter(entry=>entry.teacherId===option.id&&entry.weekday===query.weekday&&(entry.status??"teaching")==="teaching")
+        .map(entry=>Number(entry.period)).filter(period=>Number.isInteger(period)&&period>0))).sort((a,b)=>a-b),
+      adjacent:option.proximityScore===1,
       createsThreeConsecutive:option.wouldCreateTriple===true,streakStatus:option.streakStatus||"متاح بسلاسة",
       loadLabel:option.loadLabel||"",reasons:option.reasons||[],
     });
