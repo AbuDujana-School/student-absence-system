@@ -123,3 +123,8 @@ test("detailed-record search results display the class as a prominent high-contr
   assert.match(feature, /<bdi dir="ltr">' \+ escapeHtml\(formatClassName\(item\.className\)\)/);
   assert.match(feature, /font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate/);
 });
+
+test("multi-student detailed-record PDF groups selected profiles in the school's numeric class order", () => {
+  assert.match(feature, /const uniqueClassNames = Array\.from\(new Set\(items\.map\(item => item\.className\)\)\)/);
+  assert.match(feature, /window\.sortClassesList\(uniqueClassNames\)/);
+});
