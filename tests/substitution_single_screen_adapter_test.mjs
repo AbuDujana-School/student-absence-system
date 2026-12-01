@@ -292,3 +292,9 @@ test('official reserve printing waits for layout and fonts and rejects empty pri
  assert.ok(workflow.includes(".tt-official-table tbody tr"));
  assert.ok(workflow.includes("body.tt-reserve-print-mode #ttReservePrintRoot,body.tt-reserve-print-mode #ttReservePrintRoot *{visibility:visible!important}"));
 });
+
+test('canonical reserve date guard binds capture listeners only once per input node',()=>{
+  const guard=adapter.match(/if\(distributionDate\.dataset\.canonicalPastDateGuard!=="1"\)\{[\s\S]*?distributionDate\.addEventListener\("input",enforceNoPastDistributionDate,true\);[\s\S]*?distributionDate\.addEventListener\("change",enforceNoPastDistributionDate,true\);[\s\S]*?\}/);
+  assert.ok(guard,'date guard must be protected against repeated reserve-view installation');
+  assert.match(guard[0],/canonicalPastDateGuard="1"/);
+});
