@@ -5,6 +5,7 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
+  './teacher-lesson-notifications.js?v=20261202-1',
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
@@ -156,6 +157,10 @@ self.addEventListener('push', event => {
       timestamp: Number.isFinite(Number(payload.timestamp)) ? Number(payload.timestamp) : Date.now()
     };
     await self.registration.showNotification(title, options);
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      client.postMessage({ type: 'TEACHER_LESSON_NOTIFICATION', title, body: options.body });
+    }
   })());
 });
 
