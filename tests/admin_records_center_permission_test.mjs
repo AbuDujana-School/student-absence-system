@@ -445,3 +445,16 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   assert.match(html, /if\(window\.substitutionArchiveOnlyMode===true\)\{if\(section\)section\.classList\.add\('hidden'\);return;\}/);
   assert.match(html, /const archiveOnly=window\.substitutionArchiveOnlyMode===true;[\s\S]*?departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!/);
 });
+
+
+test("school day pulse cards keep their live supporting details visible in the glass redesign", () => {
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-secondary{display:block!important"));
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-comparison{display:block!important"));
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-description{display:block!important"));
+  for (const tone of ["#326F91", "#98536D", "#80613A", "#A85B3F", "#397B68", "#397782"]) {
+    assert.ok(centerScript.includes(tone), `Missing pulse card palette tone ${tone}`);
+  }
+  assert.match(centerScript, /title\.style\.display=pulseHeader\?'none'/);
+  assert.match(centerScript, /function pulseLatenessDuration\(row,date\)/);
+  assert.match(centerScript, /pulseLatenessDuration\(r,pulse\.date\)/);
+});
