@@ -290,7 +290,7 @@ test("school-day pulse schedule state includes morning assembly and saved school
       getTrustedDate: () => new Date("2026-12-01T06:00:00Z"),
       dutyData: () => ({ periods: configured }),
       toMinutes: value => {
-        if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+        if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
         const [hour, minute] = value.split(":").map(Number);
         return hour < 24 && minute < 60 ? hour * 60 + minute : null;
       },
@@ -305,7 +305,7 @@ test("school-day pulse schedule state includes morning assembly and saved school
       sortClassesList: values => values,
       Intl, Map, Set, Object, Array, Math, String, Number
     };
-    return vm.runInNewContext(source + "\\npulseData();", sandbox);
+    return vm.runInNewContext(source + "\npulseData();", sandbox);
   };
 
   const before = run(419);
@@ -357,7 +357,7 @@ test("school-day pulse schedule state includes morning assembly and saved school
   assert.equal(overlapping.state.kind, "pending");
   assert.equal(overlapping.state.title, "الحصة الحالية غير محددة");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
-  assert.doesNotMatch(source, /fetch\\s*\\(|appAuthRequest|DutyTeacherLatenessReport/);
+  assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
 
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
