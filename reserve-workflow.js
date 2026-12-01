@@ -1164,7 +1164,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           const rawAbsenceReason=String(item.absenceReason||"").trim(),rawReserveReason=String(item.reason||"").trim();
           byAbsent.set(key,{absentName:name,departmentName,absenceReason:rawAbsenceReason==="-"||rawAbsenceReason==="—"?"":rawAbsenceReason,reserveReason:rawReserveReason==="-"||rawReserveReason==="—"?"":rawReserveReason,rows:[]});
         }
-        byAbsent.get(key).rows.push({period:item.period,className:item.className,subject:item.subject,substitute:item.substituteTeacherName||"",reserveReason:String(item.reason||"")});
+        byAbsent.get(key).rows.push({period:item.period,className:item.className,substitute:item.substituteTeacherName||"",reserveReason:String(item.reason||"")});
       });
       const dayGroups=[...byAbsent.values()].sort((a,b)=>a.absentName.localeCompare(b.absentName,"ar"));
       const options={singlePage:true,title:pageTitle,showDepartment:includeDepartment};
@@ -1595,14 +1595,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       rows:(Array.isArray(group?.rows)?group.rows:[]).slice().sort((a,b)=>Number(a.period)-Number(b.period))
     })).filter(group=>group.rows.length);
     const dateLabel=[formatReserveWeekdayArabic(date,weekday),formatReserveDateArabic(date)].filter(Boolean).join("، ");
-    const departmentLabels=[...new Set(visibleGroups.map(group=>String(group?.departmentName||"").trim()).filter(Boolean))];
-    if(!departmentLabels.length&&String(subject||"").trim())departmentLabels.push(String(subject).trim().replace(/^قسم\s+/u,""));
-    const subjectLabels=[...new Set(visibleGroups.flatMap(group=>(group.rows||[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)))];
+    const departmentLabels=[...new Set(visibleGroups.map(group=>String(group?.departmentName||"").trim().replace(/^قسم\s+/u,"")).filter(Boolean))];
+    const detectedSubjects=[...new Set(visibleGroups.flatMap(group=>(group.rows||[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)))];
+    const subjectLabels=detectedSubjects.length?detectedSubjects:(String(subject||"").trim()?[String(subject).trim().replace(/^قسم\s+/u,"")]:[]);
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
     if(departmentLabels.length)message+="🏷️ *القسم:* "+tick+departmentLabels.join("، ")+tick+"\n";
     if(subjectLabels.length)message+="📚 *المادة:* "+tick+subjectLabels.join("، ")+tick+"\n";
-    else if(!departmentLabels.length)message+="📚 *المادة:* "+tick+"غير محددة"+tick+"\n";
+    else message+="📚 *المادة:* "+tick+"غير محددة"+tick+"\n";
     message+="🗓️ *التاريخ:* *"+dateLabel+"*\n\n";
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     visibleGroups.forEach((group,index)=>{
