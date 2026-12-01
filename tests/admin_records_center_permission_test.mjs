@@ -75,6 +75,7 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   assert.ok(centerScript.includes("المصدر: '+source"));
   assert.ok(centerScript.includes("آخر تحديث: '+updated"));
   assert.ok(centerScript.includes("arc-pulse-sheet-grip"));
+  assert.match(centerScript, /@keyframes arcPulseSheetUp/);
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
