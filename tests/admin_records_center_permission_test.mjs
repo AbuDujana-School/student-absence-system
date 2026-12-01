@@ -91,6 +91,9 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   }
   assert.match(centerScript, /#arcDetailDialog>section>header h3\{color:#fff!important/);
   assert.match(centerScript, /\.arc-pulse-detail-row\{[\s\S]*?background:linear-gradient\(135deg,var\(--detail-start\),var\(--detail-end\)\)/);
+  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card,[\\s\\S]*?background:linear-gradient\\(135deg,var\\(--pulse-start\\),var\\(--pulse-end\\)\\)!important/);
+  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card-title\\{[\\s\\S]*?color:#fff!important/);
+  assert.ok(fullHtml.lastIndexOf("FINAL CASCADE OVERRIDES") > fullHtml.indexOf("function injectStyle"), "Final palette overrides must appear after legacy white rules.");
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
