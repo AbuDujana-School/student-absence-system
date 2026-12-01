@@ -207,11 +207,6 @@
   function reserveCurrentMuscatDate(){
     return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   }
-  // Calendar shortcuts reuse the existing date input; all original change handlers remain authoritative.
-  function reserveMuscatDateOffset(days){
-    const [year,month,day]=reserveCurrentMuscatDate().split("-").map(Number);
-    return new Date(Date.UTC(year,month-1,day+Number(days||0))).toISOString().slice(0,10);
-  }
   const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","دورة تدريبية","أخرى"];
   // One illustrated reason picker is shared by both reserve flows; «أخرى» remains valid without extra text.
   function openAbsenceReasonPicker(absentName,onConfirm,initialValue){
@@ -545,42 +540,8 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const dateWrap=date.closest("label")||date.parentElement;
       if(dateWrap&&!dateWrap.closest("#ttPremiumDateCard")){
         const card=document.createElement("section");card.id="ttPremiumDateCard";card.className="tt-premium-card tt-premium-date-card";
-        card.innerHTML='<div class="tt-premium-card-heading"><span class="tt-premium-icon tt-icon-date"><i class="fa-regular fa-calendar-check"></i></span><div><strong>الخطوة الأولى: تاريخ الاحتياط</strong><small>اختر اليوم أو غداً مباشرة، أو حدد تاريخاً آخر من التقويم</small></div><span class="tt-premium-chip">البداية</span></div>';
+        card.innerHTML='<div class="tt-premium-card-heading"><span class="tt-premium-icon tt-icon-date"><i class="fa-regular fa-calendar-check"></i></span><div><strong>الخطوة الأولى: اختر تاريخ الاحتياط</strong><small>حدد اليوم الدراسي الذي تريد إعداد التوزيع له</small></div><span class="tt-premium-chip">البداية</span></div>';
         dateWrap.parentNode?.insertBefore(card,dateWrap);card.appendChild(dateWrap);dateWrap.classList.add("tt-premium-date-control");
-        if(!card.querySelector(".tt-premium-date-nav")){
-          const quickNav=document.createElement("div");
-          quickNav.className="tt-premium-date-nav";
-          quickNav.setAttribute("role","group");
-          quickNav.setAttribute("aria-label","اختيار تاريخ الاحتياط بسرعة");
-          quickNav.innerHTML=
-            '<button type="button" data-date-offset="0" aria-pressed="false"><i class="fa-regular fa-sun"></i><span>اليوم</span></button>'+
-            '<button type="button" data-date-offset="1" aria-pressed="false"><i class="fa-regular fa-calendar-plus"></i><span>غداً</span></button>';
-          card.insertBefore(quickNav,dateWrap);
-          const pickerHint=document.createElement("div");
-          pickerHint.className="tt-premium-date-picker-hint";
-          pickerHint.innerHTML='<i class="fa-regular fa-calendar-days"></i><span>أو اختر تاريخاً آخر من التقويم</span>';
-          dateWrap.parentNode?.insertBefore(pickerHint,dateWrap.nextSibling);
-          const syncQuickDate=()=>{
-            quickNav.querySelectorAll("[data-date-offset]").forEach(button=>{
-              const offset=Number(button.dataset.dateOffset||0);
-              const active=date.value===reserveMuscatDateOffset(offset);
-              button.classList.toggle("is-selected",active);
-              button.setAttribute("aria-pressed",active?"true":"false");
-              button.disabled=!!date.disabled;
-            });
-          };
-          quickNav.addEventListener("click",event=>{
-            const button=event.target?.closest?.("[data-date-offset]");
-            if(!button||date.disabled)return;
-            date.value=reserveMuscatDateOffset(Number(button.dataset.dateOffset||0));
-            date.dispatchEvent(new Event("input",{bubbles:true}));
-            date.dispatchEvent(new Event("change",{bubbles:true}));
-            syncQuickDate();
-          });
-          date.addEventListener("input",syncQuickDate);
-          date.addEventListener("change",syncQuickDate);
-          syncQuickDate();
-        }
         if(!date.value){date.value=reserveCurrentMuscatDate();defaultDateInitialized=true;}
       }
     }
@@ -1025,9 +986,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         color:#FFF9F0!important;
         box-shadow:0 12px 27px rgba(140,63,9,.25),inset 0 1px 0 rgba(255,255,255,.19)!important;
       }
-      :is(#timetableSubstitutionPanel,#substitutionView) .tt-premium-toolbar button[onclick*="timetableDailyAutoAssign"]{
-        min-height:4rem!important;
-      }
       :is(#timetableSubstitutionPanel,#substitutionView) .tt-reserve-choice-card{
         border-color:rgba(250,232,207,.55)!important;
         box-shadow:0 18px 38px rgba(69,26,3,.16),inset 0 1px 0 rgba(255,255,255,.30)!important;
@@ -1322,6 +1280,264 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       #timetableDailyAbsenceReasonModal .tt-absence-reason-actions button{
         font-family:"Tajawal","Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
         font-weight:900!important;line-height:1.55!important;
+      }
+
+      /* Theme the existing primary reserve workflow; preserve its DOM and geometry. */
+      #substitutionView{
+        --reserve-glass-shadow:0 12px 30px rgba(69,26,3,.075);
+        color:#451A03!important;
+        background:linear-gradient(155deg,#FAF7F2 0%,#F3E9DC 56%,#FBF8F3 100%)!important;
+      }
+      #substitutionView :is(.subx-date-card,#substitutionOtherDepartmentsWrap,.subx-review-absent,.subx-review-slot,.subx-candidate-card){
+        border-color:rgba(117,67,29,.22)!important;
+        box-shadow:0 12px 30px rgba(69,26,3,.075),inset 0 1px 0 rgba(255,255,255,.78)!important;
+        backdrop-filter:blur(16px) saturate(128%)!important;
+        -webkit-backdrop-filter:blur(16px) saturate(128%)!important;
+      }
+      #substitutionView :is(.subx-main-heading,.subx-rect-title){color:#451A03!important}
+      #substitutionView .subx-date-card{
+        background:linear-gradient(145deg,rgba(255,253,249,.90),rgba(242,230,212,.78))!important;
+      }
+      #substitutionView .subx-date-card input[type="date"]{
+        border-color:rgba(117,67,29,.30)!important;
+        background:rgba(255,253,249,.94)!important;
+        color:#451A03!important;
+        accent-color:#B45309!important;
+      }
+      #substitutionView #subxCanonicalDateQuickNav{
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:.55rem!important;
+      }
+      #substitutionView #subxCanonicalDateQuickNav button{
+        border:1px solid rgba(117,67,29,.24)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.96),rgba(239,225,205,.88))!important;
+        color:#65401F!important;
+        box-shadow:0 6px 16px rgba(69,26,3,.06),inset 0 1px 0 rgba(255,255,255,.9)!important;
+      }
+      #substitutionView #subxCanonicalDateQuickNav button:hover{
+        border-color:rgba(180,83,9,.58)!important;
+        background:linear-gradient(145deg,#FFF9EF,#F1DEC3)!important;
+      }
+      #substitutionView #subxCanonicalDateQuickNav button.is-selected{
+        border-color:#B45309!important;
+        background:linear-gradient(135deg,#B45309,#7E390A)!important;
+        color:#FFF9F0!important;
+        box-shadow:0 8px 20px rgba(180,83,9,.20),inset 0 1px 0 rgba(255,255,255,.18)!important;
+      }
+      #substitutionView #subxCanonicalDateQuickNav .tt-date-nav-hint{
+        grid-column:1/-1!important;
+        color:#876D55!important;
+      }
+
+      #substitutionView #substitutionAbsenteeList>label{
+        border-color:rgba(117,67,29,.22)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.92),rgba(241,230,214,.80))!important;
+        color:#5B3218!important;
+        box-shadow:0 8px 22px rgba(69,26,3,.065),inset 0 1px 0 rgba(255,255,255,.86)!important;
+      }
+      #substitutionView #substitutionAbsenteeList>label:nth-child(4n+2),
+      #substitutionView #substitutionAbsenteeList>label:nth-child(4n+3),
+      #substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){
+        background:linear-gradient(145deg,rgba(255,253,249,.92),rgba(241,230,214,.80))!important;
+      }
+      #substitutionView #substitutionAbsenteeList>label>input{accent-color:#B45309!important}
+      #substitutionView #substitutionAbsenteeList>label:has(input:checked){
+        border-color:#B45309!important;
+        background:linear-gradient(125deg,#8D420C,#5A2608 62%,#451A03)!important;
+        box-shadow:0 0 0 3px rgba(180,83,9,.13),0 12px 28px rgba(69,26,3,.18),inset 0 1px 0 rgba(255,244,226,.18)!important;
+        color:#FFF9F0!important;
+      }
+      #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span,
+      #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span b{
+        color:#FFF9F0!important;
+      }
+      #substitutionView #substitutionAbsenteeList>label>span:last-child{
+        border-color:rgba(180,83,9,.20)!important;
+        background:rgba(233,220,203,.58)!important;
+        color:#7A4319!important;
+      }
+      #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{
+        border-color:rgba(255,246,232,.30)!important;
+        background:rgba(255,249,240,.16)!important;
+        color:#FFF9F0!important;
+      }
+
+      #substitutionView .subx-review-absent{
+        border-color:rgba(117,67,29,.22)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.88),rgba(241,230,214,.76))!important;
+        color:#451A03!important;
+      }
+      #substitutionView .subx-review-slot{
+        border-color:rgba(117,67,29,.24)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.94),rgba(242,232,217,.82))!important;
+      }
+      #substitutionView .subx-review-slot[data-period-tone="blue"],
+      #substitutionView .subx-review-slot[data-period-tone="emerald"],
+      #substitutionView .subx-review-slot[data-period-tone="amber"]{
+        border-color:rgba(117,67,29,.24)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.94),rgba(242,232,217,.82))!important;
+      }
+      #substitutionView .subx-review-period-pill{
+        border-color:rgba(234,190,137,.42)!important;
+        background:linear-gradient(135deg,#451A03,#7B3C0D)!important;
+        color:#FFF9F0!important;
+        box-shadow:0 8px 18px rgba(69,26,3,.16),inset 0 1px 0 rgba(255,255,255,.15)!important;
+      }
+      #substitutionView .subx-review-period-pill b{color:#F4D4A9!important}
+      #substitutionView .subx-review-class-pill,
+      #substitutionView .subx-review-subject-pill{
+        border-color:rgba(117,67,29,.18)!important;
+        background:rgba(233,220,203,.58)!important;
+        color:#765E4B!important;
+      }
+      #substitutionView .subx-review-class-pill b,
+      #substitutionView .subx-review-subject-pill b{color:#451A03!important}
+
+      #substitutionView .subx-candidate-card{
+        border-color:rgba(117,67,29,.22)!important;
+        background:linear-gradient(145deg,rgba(255,253,249,.96),rgba(239,228,212,.82))!important;
+        color:#5B3218!important;
+        box-shadow:0 8px 22px rgba(69,26,3,.065),inset 0 1px 0 rgba(255,255,255,.88)!important;
+      }
+      #substitutionView .subx-candidate-card:nth-child(4n+2),
+      #substitutionView .subx-candidate-card:nth-child(4n+3),
+      #substitutionView .subx-candidate-card:nth-child(4n+4){
+        background:linear-gradient(145deg,rgba(255,253,249,.96),rgba(239,228,212,.82))!important;
+      }
+      #substitutionView .subx-candidate-card:hover{
+        border-color:rgba(180,83,9,.55)!important;
+        box-shadow:0 12px 26px rgba(69,26,3,.12),inset 0 1px 0 rgba(255,255,255,.88)!important;
+      }
+      #substitutionView .subx-candidate-name{color:#451A03!important}
+      #substitutionView .subx-candidate-schedule{color:#876D55!important}
+      #substitutionView .subx-candidate-schedule b{color:#5B3218!important}
+      #substitutionView .subx-candidate-rank{
+        border-color:rgba(180,83,9,.26)!important;
+        background:linear-gradient(145deg,#F3E2CA,#E8CCAA)!important;
+        color:#714016!important;
+      }
+      #substitutionView .subx-candidate-card:first-child .subx-candidate-rank{
+        border-color:rgba(255,255,255,.70)!important;
+        background:linear-gradient(135deg,#B45309,#E6B877)!important;
+        color:#FFF9F0!important;
+      }
+      #substitutionView .subx-candidate-card.is-current{
+        border-color:rgba(246,208,163,.92)!important;
+        background:linear-gradient(135deg,#8D420C,#5A2608 62%,#451A03)!important;
+        color:#FFF9F0!important;
+        box-shadow:0 0 0 3px rgba(180,83,9,.14),0 12px 28px rgba(69,26,3,.20),inset 0 1px 0 rgba(255,244,226,.16)!important;
+      }
+      #substitutionView .subx-candidate-card.is-current .subx-candidate-name,
+      #substitutionView .subx-candidate-card.is-current .subx-candidate-schedule,
+      #substitutionView .subx-candidate-card.is-current .subx-candidate-schedule b,
+      #substitutionView .subx-candidate-card.is-current .subx-candidate-rank{color:#FFF9F0!important}
+      #substitutionView .subx-candidate-card.is-current .subx-candidate-action{
+        border-color:rgba(255,246,232,.30)!important;
+        background:rgba(255,249,240,.14)!important;
+        color:#FFF9F0!important;
+      }
+
+      html.dark #substitutionView{
+        color:#FAF7F2!important;
+        background:linear-gradient(155deg,#1D1009 0%,#24140D 58%,#2C190E 100%)!important;
+      }
+      html.dark #substitutionView :is(.subx-date-card,#substitutionOtherDepartmentsWrap,.subx-review-absent,.subx-review-slot,.subx-candidate-card){
+        border-color:rgba(214,154,92,.23)!important;
+        box-shadow:0 12px 30px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,242,224,.08)!important;
+      }
+      html.dark #substitutionView .subx-date-card,
+      html.dark #substitutionView .subx-review-absent{
+        background:linear-gradient(145deg,rgba(53,31,19,.94),rgba(35,21,14,.90))!important;
+        color:#FAF7F2!important;
+      }
+      html.dark #substitutionView .subx-date-card input[type="date"]{
+        border-color:rgba(214,154,92,.28)!important;
+        background:rgba(29,16,9,.88)!important;
+        color:#FAF7F2!important;
+      }
+      html.dark #substitutionView #subxCanonicalDateQuickNav button{
+        border-color:rgba(214,154,92,.24)!important;
+        background:linear-gradient(145deg,rgba(68,40,24,.94),rgba(42,25,16,.94))!important;
+        color:#F4E7D6!important;
+      }
+      html.dark #substitutionView #subxCanonicalDateQuickNav button.is-selected{
+        border-color:#C46B18!important;
+        background:linear-gradient(135deg,#B45309,#7E390A)!important;
+        color:#FFF9F0!important;
+      }
+      html.dark #substitutionView #subxCanonicalDateQuickNav .tt-date-nav-hint{color:#D5B999!important}
+      html.dark #substitutionView #substitutionAbsenteeList>label{
+        border-color:rgba(214,154,92,.22)!important;
+        background:linear-gradient(145deg,rgba(53,31,19,.92),rgba(35,21,14,.90))!important;
+        color:#F4E7D6!important;
+      }
+      html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+2),
+      html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+3),
+      html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){
+        background:linear-gradient(145deg,rgba(53,31,19,.92),rgba(35,21,14,.90))!important;
+      }
+      html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked){
+        border-color:#C46B18!important;
+        background:linear-gradient(135deg,rgba(115,55,13,.96),rgba(69,26,3,.98))!important;
+        color:#FFF9F0!important;
+      }
+      html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span,
+      html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span b{color:#FFF9F0!important}
+      html.dark #substitutionView .subx-review-slot{
+        border-color:rgba(214,154,92,.23)!important;
+        background:linear-gradient(145deg,rgba(55,33,21,.96),rgba(36,22,15,.96))!important;
+      }
+      html.dark #substitutionView .subx-review-slot[data-period-tone="blue"],
+      html.dark #substitutionView .subx-review-slot[data-period-tone="emerald"],
+      html.dark #substitutionView .subx-review-slot[data-period-tone="amber"]{
+        border-color:rgba(214,154,92,.23)!important;
+        background:linear-gradient(145deg,rgba(55,33,21,.96),rgba(36,22,15,.96))!important;
+      }
+      html.dark #substitutionView .subx-review-period-pill{
+        border-color:rgba(214,154,92,.28)!important;
+        background:linear-gradient(135deg,#68401F,#3D2415)!important;
+        color:#FAF7F2!important;
+      }
+      html.dark #substitutionView .subx-review-period-pill b{color:#F4D4A9!important}
+      html.dark #substitutionView .subx-review-class-pill,
+      html.dark #substitutionView .subx-review-subject-pill{
+        border-color:rgba(214,154,92,.20)!important;
+        background:rgba(64,39,24,.88)!important;
+        color:#D5C0A8!important;
+      }
+      html.dark #substitutionView .subx-review-class-pill b,
+      html.dark #substitutionView .subx-review-subject-pill b{color:#FAF7F2!important}
+      html.dark #substitutionView .subx-candidate-card{
+        border-color:rgba(214,154,92,.22)!important;
+        background:linear-gradient(145deg,rgba(53,31,19,.94),rgba(35,21,14,.90))!important;
+        color:#F4E7D6!important;
+      }
+      html.dark #substitutionView .subx-candidate-card:nth-child(4n+2),
+      html.dark #substitutionView .subx-candidate-card:nth-child(4n+3),
+      html.dark #substitutionView .subx-candidate-card:nth-child(4n+4){
+        background:linear-gradient(145deg,rgba(53,31,19,.94),rgba(35,21,14,.90))!important;
+      }
+      html.dark #substitutionView .subx-candidate-name{color:#FAF7F2!important}
+      html.dark #substitutionView .subx-candidate-schedule{color:#D5C0A8!important}
+      html.dark #substitutionView .subx-candidate-schedule b{color:#F4E7D6!important}
+      html.dark #substitutionView .subx-candidate-rank{
+        border-color:rgba(214,154,92,.24)!important;
+        background:rgba(180,83,9,.22)!important;
+        color:#F4D4A9!important;
+      }
+      html.dark #substitutionView .subx-candidate-card.is-current{
+        border-color:#C46B18!important;
+        background:linear-gradient(135deg,#73370D,#451A03)!important;
+        color:#FFF9F0!important;
+      }
+      html.dark #substitutionView .subx-candidate-card.is-current :is(.subx-candidate-name,.subx-candidate-schedule,.subx-candidate-schedule b,.subx-candidate-rank){
+        color:#FFF9F0!important;
+      }
+      html.dark #substitutionView #substitutionOtherDepartmentsWrap{
+        border-color:rgba(214,154,92,.22)!important;
+        background:linear-gradient(145deg,rgba(53,31,19,.94),rgba(35,21,14,.90))!important;
+        color:#FAF7F2!important;
       }
       @media(prefers-reduced-motion:reduce){
         :is(#timetableSubstitutionPanel,#substitutionView) *,
