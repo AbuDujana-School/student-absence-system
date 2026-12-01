@@ -69,7 +69,7 @@ Deno.test("reserve review renders every server-ranked eligible candidate in one 
   assert(!render.includes("const visibleOptions=candidates.slice(0,5);"), "The review grid must not truncate the visible candidates to five");
   assert(!render.includes("subx-review-more"), "The initial card must not hide eligible teachers behind a secondary modal");
   assert(render.includes("candidateIndex+1"), "Every visible candidate must have its original sequential rank");
-  assert(render.includes("candidateIndex===0?' · الأنسب'"), "The first server-ranked candidate must be marked as most suitable");
+  assert(render.includes("candidateIndex===0&&isSuggested?' · الأنسب'"), "The first server-ranked candidate must be marked as most suitable");
   assert(render.includes("subx-candidate-rank"), "Candidate ranking must be visible on each card");
   assert(render.includes("شغال:"), "Candidate cards must label the teacher's actual teaching periods");
   assert(render.includes("item.subject"), "The period heading must include the timetable subject when available");
