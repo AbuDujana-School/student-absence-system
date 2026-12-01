@@ -2787,10 +2787,16 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         if(!distributionDate.value||distributionDate.value<today)distributionDate.value=today;
       };
       enforceNoPastDistributionDate();
-      // Capture before the inline onchange handler so an invalid past date is
-      // corrected before substitutionDateChanged reads it. No synthetic events.
-      distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
-      distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
+      // This installer can run again whenever the reserve view is shown.
+      // Bind the capture-phase date guard once per actual input node, not once
+      // per visibility transition; a replaced input receives its own guard.
+      if(distributionDate.dataset.canonicalPastDateGuard!=="1"){
+        distributionDate.dataset.canonicalPastDateGuard="1";
+        // Capture before the inline onchange handler so an invalid past date is
+        // corrected before substitutionDateChanged reads it. No synthetic events.
+        distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
+        distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
+      }
       const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
       if(dateCard&&!dateCard.querySelector("#subxCanonicalDateQuickNav")){
         const nav=document.createElement("div");
