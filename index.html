@@ -18584,6 +18584,10 @@ html.dark #subxArchiveDepartmentSelect,
 #substitutionView #substitutionAbsenteeList>label:has(input:checked) [data-subx-absence-reason]{background:rgba(255,255,255,.16)!important;border-color:rgba(255,255,255,.32)!important;color:#fff!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{background:rgba(255,255,255,.18)!important;border:1px solid rgba(255,255,255,.3)!important;color:#fff!important}
 #substitutionView #substitutionAbsenteeList>label:has(input:checked)>input{accent-color:#fff!important}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{display:grid!important;place-items:center!important;min-width:30px!important;min-height:30px!important;padding:0!important;font-size:0!important;line-height:1!important}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child::after{content:'✓';font-size:17px!important;font-weight:900!important;color:#fff!important;animation:subx-selected-check .34s cubic-bezier(.22,1,.36,1) both}
+@keyframes subx-selected-check{0%{opacity:0;transform:scale(.35) rotate(-24deg)}65%{opacity:1;transform:scale(1.18) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+
 @media(min-width:640px){#substitutionView #substitutionAbsenteeList{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(min-width:1100px){#substitutionView #substitutionAbsenteeList{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(max-width:380px){#substitutionView #substitutionAbsenteeList{gap:7px!important}#substitutionView #substitutionAbsenteeList>label{padding:9px!important;min-height:70px!important;gap:7px!important}#substitutionView #substitutionAbsenteeList>label>span.min-w-0.flex-1>span:first-child{font-size:11px!important}}
