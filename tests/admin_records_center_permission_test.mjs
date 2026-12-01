@@ -46,8 +46,8 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(source, /todayData\.attendanceSessions\.forEach\(function\(session\)/);
   assert.doesNotMatch(source, /pulsePeriodNumber\(session\.period\)!==periodNo/);
   assert.match(source, /ready:classNames\.length>0/);
-  assert.match(source, /title:'نهاية اليوم الدراسي'/);
-  assert.match(source, /تستمر هذه الحالة حتى بداية الحصة الأولى غداً/);
+  assert.match(source, /title:'انتهى اليوم الدراسي'/);
+  assert.match(source, /انتهى اليوم الدراسي عند/);
   assert.doesNotMatch(source, /توجد أوقات متداخلة أو غير مرتبة/);
 
   const viewStart = centerScript.indexOf("function pulseView(");
@@ -59,7 +59,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(view, /نسبة الغياب اليوم/);
   assert.match(view, /نسبة الغياب أمس/);
   assert.doesNotMatch(view, /رحلة الحصص|THE SCHOOL DAY|arc-pulse-timeline|المصدر:/);
-  assert.match(view, /نهاية اليوم الدراسي/);
+  assert.match(view, /انتهى اليوم الدراسي/);
   assert.match(view, /يكفي حفظ رصد الغياب في أي حصة/);
   assert.match(centerScript, /function pulseMetricIcon\(key\)/);
   const cardStart = centerScript.indexOf("function pulseMetricCard(");
@@ -230,7 +230,7 @@ test("all-day class coverage counts a saved attendance snapshot from any period"
     },
     behaviors: {}
   };
-  const periods = [{ start: "07:00", end: "07:40" }, { start: "07:50", end: "08:30" }];
+  const periods = [{ start: "07:10", end: "07:50" }, { start: "07:50", end: "08:30" }];
   const run = db => vm.runInNewContext(source + "\npulseData();", {
     db,
     omanNowParts: () => ({ weekday: "Tuesday", minutes: 430 }),
@@ -272,25 +272,25 @@ test("all-day class coverage counts a saved attendance snapshot from any period"
   assert.deepEqual(Array.from(secondSnapshot.currentAttendance.pending), []);
   assert.equal(secondSnapshot.currentAttendance.lastUpdated, "2026-12-01T06:12:00.000Z");
 });
-test("school-day pulse schedule state handles configured period boundaries without remote reads", () => {
+test("school-day pulse schedule state includes morning assembly and saved school periods", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start, "Could not isolate pulseData");
   const source = centerScript.slice(start, end);
 
   const periods = [
-    ["07:00", "07:40"], ["07:50", "08:30"], ["08:40", "09:20"],
-    ["09:30", "10:10"], ["10:20", "11:00"], ["11:10", "11:50"],
-    ["12:00", "12:40"]
+    ["07:10", "07:45"], ["07:45", "08:25"], ["08:25", "09:05"],
+    ["09:05", "09:45"], ["10:05", "10:40"], ["10:40", "11:25"],
+    ["11:25", "12:00"], ["11:25", "12:00"]
   ].map(([start, end]) => ({ start, end }));
-  const run = (minutes, weekday = "Sunday", configured = periods) => {
+  const run = (minutes, weekday = "Tuesday", configured = periods) => {
     const sandbox = {
       omanNowParts: () => ({ weekday, minutes }),
-      getOmanLocalDate: () => "2026-11-30",
-      getTrustedDate: () => new Date("2026-11-30T06:00:00Z"),
+      getOmanLocalDate: () => "2026-12-01",
+      getTrustedDate: () => new Date("2026-12-01T06:00:00Z"),
       dutyData: () => ({ periods: configured }),
       toMinutes: value => {
-        if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
+        if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
         const [hour, minute] = value.split(":").map(Number);
         return hour < 24 && minute < 60 ? hour * 60 + minute : null;
       },
@@ -302,50 +302,62 @@ test("school-day pulse schedule state handles configured period boundaries witho
       dateKey: () => "",
       parseAttendanceKey: () => ({}),
       normalizeBehaviorRecord: () => ({ types: [] }),
+      sortClassesList: values => values,
       Intl, Map, Set, Object, Array, Math, String, Number
     };
-    return vm.runInNewContext(source + "\npulseData();", sandbox);
+    return vm.runInNewContext(source + "\\npulseData();", sandbox);
   };
 
   const before = run(419);
   assert.equal(before.state.kind, "before");
-  assert.equal(before.periods.length, 7);
+  assert.equal(before.state.next.label, "الطابور الصباحي");
+  assert.equal(before.state.next.startLabel, "7:00 ص");
+  assert.equal(before.periods.length, 8);
   assert.equal(before.periods[0].status, "upcoming");
 
-  const atStart = run(420);
-  assert.equal(atStart.state.kind, "current");
-  assert.equal(atStart.state.period.number, 1);
-  assert.equal(atStart.periods[0].status, "current");
+  const assembly = run(420);
+  assert.equal(assembly.state.kind, "current");
+  assert.equal(assembly.state.period.number, 0);
+  assert.equal(assembly.state.period.label, "الطابور الصباحي");
+  assert.equal(assembly.periods[0].status, "current");
 
-  const atEnd = run(460);
-  assert.equal(atEnd.state.kind, "between");
-  assert.equal(atEnd.periods[0].status, "done");
-  assert.equal(atEnd.periods[1].status, "upcoming");
+  const firstPeriod = run(430);
+  assert.equal(firstPeriod.state.kind, "current");
+  assert.equal(firstPeriod.state.period.number, 1);
+  assert.equal(firstPeriod.state.period.startLabel, "7:10 ص");
+  assert.equal(firstPeriod.periods[1].status, "current");
 
-  const nextStart = run(470);
-  assert.equal(nextStart.state.kind, "current");
-  assert.equal(nextStart.state.period.number, 2);
+  const recess = run(585);
+  assert.equal(recess.state.kind, "break");
+  assert.equal(recess.periods[4].status, "done");
+  assert.equal(recess.periods[5].status, "upcoming");
 
-  const afterLast = run(761);
+  const fifthPeriod = run(605);
+  assert.equal(fifthPeriod.state.kind, "current");
+  assert.equal(fifthPeriod.state.period.number, 5);
+
+  const afterLast = run(721);
   assert.equal(afterLast.state.kind, "finished");
+  assert.equal(afterLast.state.title, "انتهى اليوم الدراسي");
   assert.ok(afterLast.periods.every(period => period.status === "done"));
+  assert.equal(afterLast.periods.filter(period => period.number === 7).length, 1);
 
-  const weekend = run(470, "Friday");
+  const weekend = run(605, "Friday");
   assert.equal(weekend.state.kind, "closed");
   assert.ok(weekend.periods.every(period => period.status === "scheduled"));
 
-  const noSchedule = run(470, "Sunday", []);
+  const noSchedule = run(605, "Tuesday", []);
   assert.equal(noSchedule.state.kind, "pending");
   assert.equal(noSchedule.periods.length, 0);
 
-  const overlapping = run(465, "Sunday", [
+  const overlapping = run(465, "Tuesday", [
     { start: "07:00", end: "07:50" },
     { start: "07:40", end: "08:20" }
   ]);
   assert.equal(overlapping.state.kind, "pending");
   assert.equal(overlapping.state.title, "الحصة الحالية غير محددة");
   assert.ok(overlapping.periods.every(period => period.status === "scheduled"));
-  assert.doesNotMatch(source, /fetch\s*\(|appAuthRequest|DutyTeacherLatenessReport/);
+  assert.doesNotMatch(source, /fetch\\s*\\(|appAuthRequest|DutyTeacherLatenessReport/);
 });
 
 test("trend aggregation is gated independently by attendance and behavior permissions", () => {
