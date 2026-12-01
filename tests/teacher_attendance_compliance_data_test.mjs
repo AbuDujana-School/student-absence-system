@@ -4,6 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../teacher-attendance-compliance-data.js", import.meta.url), "utf8");
+const module = fs.readFileSync(new URL("../teacher-attendance-compliance.js", import.meta.url), "utf8");
 function load() { const window = {}; vm.runInNewContext(source, { window }); return window.TeacherAttendanceComplianceData; }
 
 test("server attendance rows are indexed by date, period and normalized class", () => {
