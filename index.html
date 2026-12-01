@@ -3222,7 +3222,7 @@ body.login-mode > main{
   display:none!important;
 }
 </style>
-<link rel="stylesheet" href="admin-school-day-pulse.css"><script src="admin-school-day-pulse-data.js" defer></script>
+<link rel="stylesheet" href="admin-school-day-pulse.css">
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -6417,7 +6417,8 @@ function saBuildPrintHtml(data){
   '<div class="footer"><span>مُعد الكشف / معلم شؤون الطلبة: .......................................</span><span>اعتماد إدارة المدرسة: .......................................</span></div>'+
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
-  '</body></html>';
+  '<script src="admin-school-day-pulse-data.js" defer></script>
+</body></html>';
 }
 async function saPrint(){
   const p=saReportPermissions||{};
