@@ -17779,7 +17779,7 @@ function pulseData(){
  // Ignore exact duplicate period rows (the current school setting contains a duplicated eighth row).
  var periods=configuredPeriods.filter(function(item,index,list){return !list.slice(0,index).some(function(previous){return previous.start===item.start&&previous.end===item.end;});});
  var assembly={number:0,label:'الطابور الصباحي',start:420,end:430,startLabel:pulseFormatClock(420),endLabel:pulseFormatClock(430)};
- var schedule=[assembly].concat(periods);
+ var schedule=periods.length?[assembly].concat(periods):[];
  var overlap=schedule.some(function(item,index){return index>0&&(item.start<schedule[index-1].start||item.start<schedule[index-1].end);});
  var current=schedule.find(function(item){return now.minutes>=item.start&&now.minutes<item.end;})||null,next=schedule.find(function(item){return item.start>now.minutes;})||null,previous=schedule.filter(function(item){return item.end<=now.minutes;}).slice(-1)[0]||null;
  var dateLabel=date;try{dateLabel=new Intl.DateTimeFormat('ar-OM',{timeZone:'Asia/Muscat',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(getTrustedDate());}catch(error){}
