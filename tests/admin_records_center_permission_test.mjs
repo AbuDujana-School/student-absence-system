@@ -82,7 +82,17 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /لم يُحفظ رصد الغياب لهذا الصف في أي حصة/);
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
-  assert.match(detail, /مدة التأخير: غير مسجلة/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المرصودة'/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','المعلم الراصد','وقت الرصد','السبب'/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','نوع السلوك'/);
+  assert.match(detail, /مدة التأخير حتى توثيق البلاغ/);
+  assert.match(detail, /pulseLatenessDuration\(r,pulse\.date\)/);
+  assert.match(detail, /تُحسب المدة من بداية الحصة المحفوظة/);
+  assert.match(centerScript, /function pulseLatenessDuration\(row,date\)/);
+  assert.match(centerScript, /إجمالي السجلات المعروضة:/);
+  assert.match(centerScript, /teacherLate.*arc-pulse-detail-row/);
+  assert.doesNotMatch(centerScript, /tools\.id='arcPulseMeta'/);
+  assert.match(centerScript, /title\.style\.display=pulseHeader\?'none'/);
   assert.match(detail, /body\.innerHTML=content\+pulseDetailMeta\(src,updated,note\)/);
   assert.match(centerScript, /function pulseDetailMeta\(source,updated,note\)/);
   assert.match(centerScript, /data-detail-theme/);
@@ -120,6 +130,30 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(fullHtml, /function adminReportHostElement\(id\)[\s\S]*?activeCopy/);
   assert.match(fullHtml, /printRows=reserveDistributionReportRows\.filter/);
 });
+test("teacher lateness duration uses the saved period start and Muscat-local ledger timestamp", () => {
+  const start = centerScript.indexOf("function pulseLatenessDuration(row,date)");
+  const end = centerScript.indexOf("\nfunction detail(key,silentRefresh)", start);
+  assert.ok(start >= 0 && end > start, "Could not isolate the lateness duration helper");
+  const helper = centerScript.slice(start, end);
+  const run = (row, date, periods) => vm.runInNewContext(
+    helper + "\npulseLatenessDuration(row,date);",
+    {
+      row, date,
+      dutyData: () => ({ periods }),
+      toMinutes: value => {
+        if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+        const [hour, minute] = value.split(":").map(Number);
+        return hour * 60 + minute;
+      },
+      pulsePeriodNumber: value => Number(String(value || "").match(/\d+/)?.[0] || 0)
+    }
+  );
+  const periods = [{ start: "08:10" }, { start: "09:05" }];
+  assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", periods), "6 دقائق");
+  assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", []), "غير متاح لعدم اكتمال التوقيت");
+  assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-02", periods), "غير متاح لاختلاف تاريخ التوثيق");
+});
+
 test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
@@ -410,4 +444,17 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   assert.match(html, /window\.substitutionArchiveOnlyMode===true\|\|current==='hub'/);
   assert.match(html, /if\(window\.substitutionArchiveOnlyMode===true\)\{if\(section\)section\.classList\.add\('hidden'\);return;\}/);
   assert.match(html, /const archiveOnly=window\.substitutionArchiveOnlyMode===true;[\s\S]*?departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!/);
+});
+
+
+test("school day pulse cards keep their live supporting details visible in the glass redesign", () => {
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-secondary{display:block!important"));
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-comparison{display:block!important"));
+  assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-description{display:block!important"));
+  for (const tone of ["#326F91", "#98536D", "#80613A", "#A85B3F", "#397B68", "#397782"]) {
+    assert.ok(centerScript.includes(tone), `Missing pulse card palette tone ${tone}`);
+  }
+  assert.match(centerScript, /title\.style\.display=pulseHeader\?'none'/);
+  assert.match(centerScript, /function pulseLatenessDuration\(row,date\)/);
+  assert.match(centerScript, /pulseLatenessDuration\(r,pulse\.date\)/);
 });
