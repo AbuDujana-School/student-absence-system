@@ -67,6 +67,8 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   const card = centerScript.slice(cardStart, cardEnd);
   assert.match(card, /pulseMetricIcon\(detailKey\)/);
   assert.doesNotMatch(card, /المصدر:|arc-pulse-card-source/);
+  assert.doesNotMatch(card, /disabled aria-disabled/);
+  assert.match(card, /aria-label="التفاصيل غير متاحة ضمن الصلاحية"/);
 
   const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
   const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
