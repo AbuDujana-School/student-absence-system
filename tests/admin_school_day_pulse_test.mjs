@@ -163,12 +163,12 @@ test("School Day Pulse loads the real data adapter and avoids hard-coded sample 
   assert.match(html, /data-pulse-detail/);
   assert.doesNotMatch(html, /توجد أوقات متداخلة أو غير مرتبة في إعدادات الجدول/);
   assert.doesNotMatch(html, /توقيت سلطنة عُمان|THE SCHOOL DAY|توقيت مسقط/);
-  assert.match(css, /#1E3A8A/);
-  assert.match(css, /#881337/);
-  assert.match(css, /#78350F/);
-  assert.match(css, /#9A3412/);
-  assert.match(css, /#064E3B/);
-  assert.match(css, /#134E4A/);
+  assert.match(html, /'#1E3A8A'/);
+  assert.match(html, /'#881337'/);
+  assert.match(html, /'#78350F'/);
+  assert.match(html, /'#9A3412'/);
+  assert.match(html, /'#064E3B'/);
+  assert.match(html, /'#134E4A'/);
   assert.match(css, /@media\(min-width:560px\)/);
   assert.match(css, /@media\(min-width:1024px\)/);
 });
