@@ -132,20 +132,20 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
 });
 test("teacher lateness duration uses the saved period start and Muscat-local ledger timestamp", () => {
   const start = centerScript.indexOf("function pulseLatenessDuration(row,date)");
-  const end = centerScript.indexOf("\\nfunction detail(key,silentRefresh)", start);
+  const end = centerScript.indexOf("\nfunction detail(key,silentRefresh)", start);
   assert.ok(start >= 0 && end > start, "Could not isolate the lateness duration helper");
   const helper = centerScript.slice(start, end);
   const run = (row, date, periods) => vm.runInNewContext(
-    helper + "\\npulseLatenessDuration(row,date);",
+    helper + "\npulseLatenessDuration(row,date);",
     {
       row, date,
       dutyData: () => ({ periods }),
       toMinutes: value => {
-        if (typeof value !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return null;
+        if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
         const [hour, minute] = value.split(":").map(Number);
         return hour * 60 + minute;
       },
-      pulsePeriodNumber: value => Number(String(value || "").match(/\\d+/)?.[0] || 0)
+      pulsePeriodNumber: value => Number(String(value || "").match(/\d+/)?.[0] || 0)
     }
   );
   const periods = [{ start: "08:10" }, { start: "09:05" }];
