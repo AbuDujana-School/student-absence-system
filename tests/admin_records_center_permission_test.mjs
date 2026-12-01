@@ -91,9 +91,9 @@ test("daily pulse renders six source-linked cards and preserves permission bound
   }
   assert.match(centerScript, /#arcDetailDialog>section>header h3\{color:#fff!important/);
   assert.match(centerScript, /\.arc-pulse-detail-row\{[\s\S]*?background:linear-gradient\(135deg,var\(--detail-start\),var\(--detail-end\)\)/);
-  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card,[\\s\\S]*?background:linear-gradient\\(135deg,var\\(--pulse-start\\),var\\(--pulse-end\\)\\)!important/);
-  assert.match(fullHtml, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card-title\\{[\\s\\S]*?color:#fff!important/);
-  assert.ok(fullHtml.lastIndexOf("FINAL CASCADE OVERRIDES") > fullHtml.indexOf("function injectStyle"), "Final palette overrides must appear after legacy white rules.");
+  assert.match(html, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card,[\\s\\S]*?background:linear-gradient\\(135deg,var\\(--pulse-start\\),var\\(--pulse-end\\)\\)!important/);
+  assert.match(html, /#adminRecordsCenterModal\\.arc-pulse-mode \\.arc-pulse-card-title\\{[\\s\\S]*?color:#fff!important/);
+  assert.ok(html.lastIndexOf("FINAL CASCADE OVERRIDES") > html.indexOf("function injectStyle"), "Final palette overrides must appear after legacy white rules.");
 
   const teacherStart = centerScript.indexOf("function pulseTeacherLatenessSnapshot(");
   const teacherEnd = centerScript.indexOf("\nfunction pulseApplyTeacherLatenessCard", teacherStart);
@@ -188,14 +188,14 @@ test("current-class absence coverage follows the active lesson and updates when 
     behaviors: {}
   };
   const periods = [{ start: "07:00", end: "07:40" }, { start: "07:50", end: "08:30" }];
-  const run = db => vm.runInNewContext(source + "\\npulseData();", {
+  const run = db => vm.runInNewContext(source + "\npulseData();", {
     db,
     omanNowParts: () => ({ weekday: "Tuesday", minutes: 430 }),
     getOmanLocalDate: () => "2026-12-01",
     getTrustedDate: () => new Date("2026-12-01T06:00:00.000Z"),
     dutyData: () => ({ periods }),
     toMinutes: value => {
-      if (typeof value !== "string" || !/^\\d{2}:\\d{2}$/.test(value)) return null;
+      if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return null;
       const [hour, minute] = value.split(":").map(Number);
       return hour < 24 && minute < 60 ? hour * 60 + minute : null;
     },
