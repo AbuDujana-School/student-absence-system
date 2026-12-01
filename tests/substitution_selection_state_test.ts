@@ -60,11 +60,16 @@ Deno.test("renderPlan initializes unassigned rows before composing the empty-pla
 });
 
 
-Deno.test("reserve review renders isolated absent-teacher and period cards with the top five ranked candidates", () => {
+Deno.test("reserve review renders isolated period cards and every server-ranked eligible candidate", () => {
   const render = section("  function renderPlan(){", "\n  window.substitutionSavePlan");
   assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct dark summary header");
   assert(render.includes("subx-review-period-pill"), "Each lesson must have its own clearly visible period card");
-  assert(render.includes("const visibleOptions=candidates.slice(0,5);"), "Only the first five server-ranked eligible candidates should appear in the initial card");
+  assert(render.includes("const visibleOptions=candidates;"), "Every server-ranked eligible candidate must appear in the lesson card");
+  assert(render.includes("visibleOptions.map(function(option,optionIndex)"), "Candidate cards must retain the exact server-provided order and show sequential ranks");
+  assert(render.includes("1 · الأنسب"), "The first server-ranked candidate must be labeled as the most suitable");
+  assert(render.includes("شغال: '+busyPeriods"), "Each candidate must show the occupied lesson periods in the requested format");
+  assert(render.includes("فاضي طوال اليوم"), "Candidates without occupied periods must be labeled free all day");
+  assert(render.includes("subx-period-tone-"), "Each period card must receive its visual color identity");
   assert(render.includes("reserveCandidateBusyText(option)"), "Candidate cards must display occupied periods supplied by the server");
   assert(render.includes("new Intl.NumberFormat('en-US')"), "Displayed period numbers must use English digits");
   assert(render.includes("currentPlan.existingAssignments"), "The absent-teacher period summary must account for saved assignments");
@@ -72,11 +77,12 @@ Deno.test("reserve review renders isolated absent-teacher and period cards with 
   assert(!render.includes("السبب:"), "Absence reasons must not crowd the review card header or existing-assignment summary");
 });
 
-Deno.test("selecting a candidate collapses only that lesson and keeps the official save actions pending", () => {
+Deno.test("selecting a candidate keeps its lesson options visible and keeps the official save actions pending", () => {
   const select = section("function selectSubstitutionPlanCandidate(", "\n  function reopenSubstitutionCandidateOptions(");
   assert(select.includes("item.candidateOptions||[]"), "A selectable substitute must come from the server-provided eligible candidates");
   assert(select.includes("item.substituteTeacherName=selected.teacherName"), "The selected substitute must update the existing plan payload");
-  assert(select.includes("expandedPlanRows.delete(rowIndex)"), "Selecting a substitute must collapse that lesson");
+  assert(!select.includes("expandedPlanRows.delete(rowIndex)"), "Selecting a substitute must keep its candidate cards visible for the selected-state feedback");
+  assert(select.includes("renderPlan()"), "The selected state must be redrawn immediately");
   assert(select.includes("pdf.disabled=true") && select.includes("wa.disabled=true"), "PDF and WhatsApp remain disabled until the changed plan is saved");
   const reopen = section("function reopenSubstitutionCandidateOptions(", "\n  function renderSubstitutionCandidateSearchResults(");
   assert(reopen.includes("expandedPlanRows.add(rowIndex)"), "The Change action must reopen the same lesson options");
