@@ -6,6 +6,9 @@ on:
       - feature/teacher-lesson-notifications-20261202
     paths:
       - "supabase/functions/lesson-notifications/**"
+      - "supabase/functions/teacher-push-subscriptions/**"
+      - "supabase/migrations/*teacher_push_subscriptions*"
+      - "supabase/config.toml"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
       - "teacher-lesson-notifications.js"
       - "sw.js"
@@ -34,5 +37,7 @@ jobs:
           node --check sw.js
       - name: Type check policy and tests
         run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
+      - name: Type check authenticated push subscription endpoint
+        run: deno check supabase/functions/teacher-push-subscriptions/index.ts
       - name: Run isolated policy tests
         run: deno test supabase/functions/lesson-notifications/policy_test.ts
