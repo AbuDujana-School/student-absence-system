@@ -5422,15 +5422,23 @@ const SA_API_KEY=SUPABASE_ANON_KEY;
 let saSession=null,saAdminData=null,saLastReport=null,saCompetitionChart=null,saCompetitionData=null,saCompetitionPeriod="weekly",saCompetitionLoadSequence=0,saCompetitionSelectedTermId="",saCompetitionTerms=[],saCompetitionCurrentTermId="",saCompetitionShowBothTerms=false,saCompetitionSettingsLoaded=false,saSupervisionTrendChart=null,saSupervisionBehaviorChart=null,saSupervisionTeamData=null,saSupervisionScope="own";
 try{const saved=localStorage.getItem("abuDujana_studentAffairsSession")||sessionStorage.getItem("abuDujana_studentAffairsSession");if(saved){const parsed=JSON.parse(saved);if(parsed?.token&&parsed?.expires_at&&Date.parse(parsed.expires_at)>Date.now())saSession=parsed;else{saSession=null;localStorage.removeItem("abuDujana_studentAffairsSession");sessionStorage.removeItem("abuDujana_studentAffairsSession");}}}catch(e){saSession=null;}
 const SA_FLAGS=[["can_read_attendance","عرض تقارير الغياب"],["can_read_behavior","عرض تقارير السلوك"],["can_view_analytics","عرض التحليلات"],["can_view_competition","مشاهدة لوحة سباق التميز"],["can_print_attendance","طباعة الغياب"],["can_print_behavior","طباعة السلوك"],["can_print_combined","طباعة التقرير الموحّد"]];
+function getSchoolClassOrderParts(value){
+  const normalized=String(value??"").trim()
+    .replace(/[٠-٩]/g,digit=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g,digit=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  const match=normalized.match(/^(\d+)\s*[\/／-]\s*(\d+)$/);
+  if(!match)return null;
+  const first=Number(match[1]),second=Number(match[2]);
+  // Current class keys use section/grade (1/9); some report payloads
+  // use the visually rendered grade/section form (9/1). Normalize both
+  // to the same grade-first numeric order without changing stored keys.
+  if(first>=9&&first<=12&&second>=1&&second<=8)return {grade:first,section:second};
+  if(second>=9&&second<=12&&first>=1&&first<=8)return {grade:second,section:first};
+  return null;
+}
 function sortClassesList(classesArray){
   const source=Array.isArray(classesArray)?classesArray:[];
-  const parseClass=value=>{
-    const raw=String(value??"").trim();
-    const match=raw.match(/^(\d+)\s*[\/-]\s*(\d+)$/);
-    if(!match)return null;
-    return {section:Number(match[1]),grade:Number(match[2])};
-  };
-  return source.map((value,index)=>({value,index,parsed:parseClass(value)})).sort((a,b)=>{
+  return source.map((value,index)=>({value,index,parsed:getSchoolClassOrderParts(value)})).sort((a,b)=>{
     if(a.parsed&&b.parsed){
       return a.parsed.grade-b.parsed.grade||a.parsed.section-b.parsed.section||a.index-b.index;
     }
@@ -5439,6 +5447,7 @@ function sortClassesList(classesArray){
     return String(a.value).localeCompare(String(b.value),"ar",{numeric:true})||a.index-b.index;
   }).map(item=>item.value);
 }
+
 const SA_ATTENDANCE_STATUS=[["absent","غياب","bg-slate-900 text-white"],["late","تأخر","bg-amber-500 text-white"],["outside","خروج","bg-violet-600 text-white"],["escape","تسرب","bg-rose-600 text-white"]];
 const SA_BEHAVIOR_TYPES={eating:"الأكل",talking:"الكلام",tools:"الأدوات",chaos:"الفوضى",sleeping:"النوم",homework:"الواجب",other:"أخرى"};
 let saDomain="attendance",saReportPermissions={},saOwnReportPermissions={},saSelectedSupervisionTeacher="";
@@ -10264,7 +10273,9 @@ function printMorningAssemblyLatenessReport() {
   const source=Array.isArray(morningAssemblyReportRows)?morningAssemblyReportRows:[];
   const filtered=source.filter(function(item){return Number(item.count)>0;});
   if(!filtered.length){showToast('لا توجد حالات تأخر مسجلة في الفترة المحددة.','info');return;}
-  const rows=filtered.map(function(item,index){const tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';return '<tr class="'+tier+'"><td>'+(index+1)+'</td><td><strong>'+escapeHtml(item.name)+'</strong><small>الصف '+escapeHtml(formatClassName(item.className))+'</small></td><td>'+item.count+'</td><td>'+item.absenceDays+'</td><td>'+item.events.map(function(e){return escapeHtml(e.late_date)+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(e.recorded_at))+' · '+escapeHtml(e.recorder_name||'—');}).join('<br>')+'</td></tr>';}).join('');
+  const classOrder=new Map(sortClassesList([...new Set(filtered.map(item=>item.className))]).map((name,index)=>[name,index]));
+  const orderedRows=filtered.slice().sort((a,b)=>(classOrder.get(a.className)??999)-(classOrder.get(b.className)??999)||b.count-a.count||String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  const rows=orderedRows.map(function(item,index){const tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';return '<tr class="'+tier+'"><td>'+(index+1)+'</td><td><strong>'+escapeHtml(item.name)+'</strong><small>الصف '+escapeHtml(formatClassName(item.className))+'</small></td><td>'+item.count+'</td><td>'+item.absenceDays+'</td><td>'+item.events.map(function(e){return escapeHtml(e.late_date)+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(e.recorded_at))+' · '+escapeHtml(e.recorder_name||'—');}).join('<br>')+'</td></tr>';}).join('');
   const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}
   w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
@@ -10495,7 +10506,10 @@ function printLateFollowupReport(){
  if(!canAccessReport('reportClassLatenessFollowup')){showToast('لا تملك صلاحية طباعة كشف متابعة التأخر عن الحصص.','error');return;}
  const from=adminReportHostElement('lateReportFrom')?.value||'',to=adminReportHostElement('lateReportTo')?.value||'',cf=adminReportHostElement('lateReportClassFilter')?.value||'all';
  if(from>to){showToast('تحقق من الفترة الزمنية قبل الطباعة.','error');return;}
- const rows=getLateFollowupRows().sort((a,b)=>sortClassesList([a.className,b.className]).indexOf(a.className)-sortClassesList([a.className,b.className]).indexOf(b.className)||b.date.localeCompare(a.date)||a.period-b.period||a.student.localeCompare(b.student,'ar'));if(!rows.length){showToast('لا توجد حالات تأخر للطباعة في الفترة المحددة.','info');return;}
+ const rows=getLateFollowupRows();
+ const classOrder=new Map(sortClassesList([...new Set(rows.map(row=>row.className))]).map((name,index)=>[name,index]));
+ rows.sort((a,b)=>(classOrder.get(a.className)??999)-(classOrder.get(b.className)??999)||b.date.localeCompare(a.date)||a.period-b.period||a.student.localeCompare(b.student,'ar'));
+ if(!rows.length){showToast('لا توجد حالات تأخر للطباعة في الفترة المحددة.','info');return;}
  const esc=escapeHtml,label=cf==='all'?'جميع الصفوف':'الصف '+formatClassName(cf);
  const html='<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف متابعة التأخر عن الحصص</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box}body{font-family:Tajawal,Arial,sans-serif;color:#1e293b;direction:rtl}.head{text-align:center;border-bottom:2px solid #006699;padding-bottom:12px;margin-bottom:16px}.school{font-size:23px;font-weight:800;color:#006699}.title{font-size:18px;font-weight:700;margin-top:5px}.sub{font-size:11px;color:#64748b;margin-top:5px}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px;margin-bottom:15px;font-size:11px}.meta b{display:block;color:#64748b;margin-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th{background:#f1f5f9;color:#004466}th,td{border:1px solid #94a3b8;padding:7px 6px;text-align:center}td.name{text-align:right;font-weight:700}tbody tr:nth-child(even){background:#f8fafc}.sign{display:flex;justify-content:space-between;gap:20px;margin-top:35px;font-size:11px}@page{size:A4 portrait;margin:13mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}</style></head><body><header class="head"><div class="school">'+esc(typeof SCHOOL_NAME!=='undefined'?SCHOOL_NAME:'مدرسة أبو دجانة الأنصاري')+'</div><div class="title">كشف تفريغ ومتابعة حالات التأخر عن الحصص</div><div class="sub">نظام حصر الغياب والسلوك الذكي · تاريخ الاستخراج: '+esc(getOmanLocalDate())+'</div></header><section class="meta"><div><b>الصفوف المشمولة</b>'+esc(label)+'</div><div><b>الفترة الزمنية</b>من '+esc(from||'—')+' إلى '+esc(to||'—')+'</div><div><b>إجمالي السجلات</b>'+rows.length+'</div></section><table><thead><tr><th>م</th><th>اسم الطالب</th><th>الصف</th><th>الحصة</th><th>تاريخ التأخر</th><th>المعلم الراصد</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td class="name">'+esc(r.student)+'</td><td dir="ltr">'+esc(formatClassName(r.className))+'</td><td>'+r.period+'</td><td dir="ltr">'+esc(r.date)+'</td><td>'+esc(r.teacher)+'</td></tr>').join('')+'</tbody></table><div class="sign"><span>مُعد الكشف: .......................................</span><span>اعتماد إدارة المدرسة: .......................................</span></div><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),350));<\/script></body></html>';
  const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}w.document.open();w.document.write(html);w.document.close();
@@ -10660,12 +10674,9 @@ const COMPREHENSIVE_REPORT_GRADE_LABELS = {
   12: 'الثاني عشر'
 };
 function getComprehensiveReportClassParts(value) {
-  const normalized = String(value ?? '').trim()
-    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-    .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
-  const match = normalized.match(/^(\d+)\s*[\/／-]\s*(\d+)$/);
-  return match ? { grade: Number(match[1]), section: Number(match[2]) } : null;
+  return getSchoolClassOrderParts(value);
 }
+
 function isComprehensiveReportClassInConfiguredRange(className) {
   const parts = getComprehensiveReportClassParts(className);
   if (!parts || parts.grade < 9 || parts.grade > 12 || parts.section < 1) return false;
