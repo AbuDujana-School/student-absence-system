@@ -319,7 +319,9 @@
     const attendanceScope = p.can_read_attendance === true && (p.attendance_statuses || []).length
       ? saGetAllowedReportClasses('attendance') : [];
     const behaviorScope = p.can_read_behavior === true ? saGetAllowedReportClasses('behavior') : [];
-    const classNames = Array.from(new Set(items.map(item => item.className)));
+    const uniqueClassNames = Array.from(new Set(items.map(item => item.className)));
+    const classNames = typeof window.sortClassesList === 'function'
+      ? window.sortClassesList(uniqueClassNames) : uniqueClassNames;
     const access = new Map();
     loading = true;
     setLoadingState(true);
