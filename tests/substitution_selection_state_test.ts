@@ -63,7 +63,7 @@ Deno.test("renderPlan initializes unassigned rows before composing the empty-pla
 Deno.test("reserve review renders isolated period cards and every server-ranked eligible candidate", () => {
   const render = section("  function renderPlan(){", "\n  window.substitutionSavePlan");
   assert(render.includes("subx-review-absent-head"), "Each absent teacher must have a distinct dark summary header");
-  assert(render.includes("subx-review-period-pill"), "Each lesson must have its own clearly visible period card");
+  assert(render.includes("subx-period-center-pill") && render.includes("subx-period-meta"), "Each lesson must have a centered glass header showing period, class, and subject");
   assert(render.includes("const visibleOptions=candidates;"), "Every server-ranked eligible candidate must appear in the lesson card");
   assert(render.includes("visibleOptions.map(function(option,optionIndex)"), "Candidate cards must retain the exact server-provided order and show sequential ranks");
   assert(render.includes("1 · الأنسب"), "The first server-ranked candidate must be labeled as the most suitable");
