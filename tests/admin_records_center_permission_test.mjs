@@ -617,10 +617,32 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-02-pwa-update-1");
+  assert.equal(appBuild, "2026-12-02-school-pulse-cascade-fix-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v86';/);
   assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v82';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
+});
+
+
+test("School Day Pulse final cascade keeps KPI context visible and the three requested detail windows light", () => {
+  const styleStart = html.lastIndexOf('<style id="school-pulse-light-schoolday-20261130">');
+  const styleEnd = html.indexOf("</style>", styleStart);
+  assert.ok(styleStart >= 0 && styleEnd > styleStart, "Could not locate the final School Day Pulse stylesheet");
+  const style = html.slice(styleStart, styleEnd);
+  const marker = style.indexOf("Final School Day Pulse cascade repair — 2026-12-02");
+  assert.ok(marker >= 0, "Missing the last-in-document cascade repair");
+  const finalRules = style.slice(marker);
+
+  assert.match(finalRules, /\.arc-pulse-card-secondary\{[\s\S]*?display:flex!important/);
+  assert.match(finalRules, /\.arc-pulse-card-comparison\{[\s\S]*?display:grid!important/);
+  assert.doesNotMatch(finalRules, /\.arc-pulse-card-secondary[\s\S]*?display:none!important/);
+  assert.doesNotMatch(finalRules, /\.arc-pulse-card-comparison[\s\S]*?display:none!important/);
+  assert.match(finalRules, /\.arc-pulse-card-value\{[\s\S]*?border:2px solid #c5d5df!important[\s\S]*?background:#ffffff!important/);
+
+  assert.match(finalRules, /data-detail-theme="teacherLate"]>section\{[\s\S]*?background:#f7fafc!important[\s\S]*?color:#203648!important/);
+  assert.match(finalRules, /data-detail-theme="teacherAbsence"]>section\{[\s\S]*?background:#f7faf8!important[\s\S]*?color:#203b30!important/);
+  assert.match(finalRules, /data-detail-theme="classCoverage"]>section\{[\s\S]*?background:#f7fafb!important[\s\S]*?color:#203a4b!important/);
+  assert.match(finalRules, /data-detail-theme="classCoverage"\] \.arc-pulse-class-columns\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
 });

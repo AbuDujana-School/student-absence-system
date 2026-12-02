@@ -67,7 +67,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-02-pwa-update-1">
+<meta name="app-build" content="2026-12-02-school-pulse-cascade-fix-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -13629,7 +13629,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261202-pwa-update-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261202-school-pulse-cascade-fix-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -18762,6 +18762,292 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 }
 @media(prefers-reduced-motion:reduce){#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{transition:none!important}}
 
+
+/* Final School Day Pulse cascade repair — 2026-12-02 */
+/* Restore the useful KPI context that the older compact rule hid. */
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{
+  min-height:248px!important;
+  gap:7px!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
+  display:flex!important;
+  flex:0 0 auto!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  align-self:center!important;
+  box-sizing:border-box!important;
+  width:fit-content!important;
+  min-width:116px!important;
+  max-width:100%!important;
+  min-height:70px!important;
+  height:auto!important;
+  margin:5px auto 3px!important;
+  padding:6px 14px!important;
+  border:2px solid #c5d5df!important;
+  border-radius:14px!important;
+  background:#ffffff!important;
+  box-shadow:0 4px 12px rgba(20,55,73,.12),inset 0 1px #ffffff!important;
+  color:#173f56!important;
+  text-shadow:none!important;
+  direction:ltr!important;
+  overflow:visible!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number{
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  color:#173f56!important;
+  font-family:Arial,'Tajawal',sans-serif!important;
+  font-size:clamp(36px,4.3vw,46px)!important;
+  font-weight:1000!important;
+  line-height:1.02!important;
+  letter-spacing:-.02em!important;
+  font-variant-numeric:lining-nums tabular-nums!important;
+  font-feature-settings:'lnum' 1,'tnum' 1!important;
+  text-shadow:none!important;
+  direction:ltr!important;
+  unicode-bidi:isolate!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number-compact{
+  font-size:clamp(27px,3.5vw,35px)!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-unit{
+  display:block!important;
+  margin-top:1px!important;
+  color:#52697a!important;
+  font-size:10px!important;
+  font-weight:900!important;
+  line-height:1.4!important;
+  text-align:center!important;
+}
+/* The rate and comparison strips use light surfaces so their dark text stays legible on every card colour. */
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-secondary{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  flex:0 0 auto!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:3px!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:6px 9px!important;
+  border:1px solid rgba(255,255,255,.88)!important;
+  border-radius:11px!important;
+  background:rgba(255,255,255,.94)!important;
+  color:#203c50!important;
+  font-size:11px!important;
+  font-weight:850!important;
+  line-height:1.55!important;
+  text-align:center!important;
+  text-shadow:none!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-rate-label{
+  display:block!important;
+  color:#405a6c!important;
+  font-size:10px!important;
+  font-weight:900!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-rate-value{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-width:66px!important;
+  padding:2px 9px!important;
+  border:1px solid #c3d5df!important;
+  border-radius:8px!important;
+  background:#eaf2f6!important;
+  color:#183f56!important;
+  font-family:Arial,'Tajawal',sans-serif!important;
+  font-size:16px!important;
+  font-weight:1000!important;
+  line-height:1.35!important;
+  font-variant-numeric:tabular-nums!important;
+  text-shadow:none!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-rate-base{
+  display:block!important;
+  color:#52697a!important;
+  font-size:9px!important;
+  font-weight:800!important;
+  opacity:1!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-comparison{
+  display:grid!important;
+  visibility:visible!important;
+  opacity:1!important;
+  flex:0 0 auto!important;
+  justify-items:center!important;
+  gap:4px!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:5px 8px!important;
+  border:1px solid rgba(255,255,255,.86)!important;
+  border-radius:10px!important;
+  background:rgba(255,255,255,.91)!important;
+  color:#344f61!important;
+  font-size:10px!important;
+  font-weight:850!important;
+  line-height:1.55!important;
+  text-align:center!important;
+  text-shadow:none!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-yesterday-line{
+  display:block!important;
+  color:#405a6c!important;
+  font-size:10px!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-yesterday-line strong{
+  color:#1d3a50!important;
+  font-size:11px!important;
+  font-weight:950!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-trend{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  max-width:100%!important;
+  padding:3px 8px!important;
+  border:1px solid #d4e0e7!important;
+  border-radius:8px!important;
+  background:#f1f5f7!important;
+  color:#344e60!important;
+  font-size:9px!important;
+  font-weight:950!important;
+  line-height:1.55!important;
+  text-shadow:none!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-trend.is-up{
+  border-color:#e7c2c0!important;background:#fff1f0!important;color:#963b38!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-trend.is-down{
+  border-color:#b9dcca!important;background:#edf8f1!important;color:#176543!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-trend.is-steady{
+  border-color:#cbd9e1!important;background:#f0f5f7!important;color:#425d70!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-trend.is-unavailable{
+  border-style:dashed!important;background:#f7f9fa!important;color:#607382!important;
+}
+@media(max-width:560px){
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{min-height:238px!important;padding:10px!important;gap:6px!important}
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{min-width:104px!important;min-height:64px!important;padding:5px 9px!important}
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number{font-size:35px!important}
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number-compact{font-size:26px!important}
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-secondary{font-size:10px!important;padding:5px 7px!important}
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-comparison{font-size:9px!important;padding:4px 6px!important}
+}
+/* Teacher lateness: pale neutral sheet and white rows. */
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section{
+  background:#f7fafc!important;color:#203648!important;border-color:#dbe5eb!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section:before{background:#e3c6bd!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section>header{
+  background:#eef3f6!important;border-color:#dbe5eb!important;color:#203648!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section>header h3{color:#203648!important;text-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section>header button{
+  background:#ffffff!important;border:1px solid #cbd8e0!important;color:#29475a!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row{
+  background:#ffffff!important;border:1px solid #d9e3e9!important;box-shadow:0 4px 13px rgba(34,58,74,.055)!important;color:#243e50!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row:before{background:#d8b9aa!important;box-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row-head>strong{color:#20394c!important;font-size:14px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row-head time{color:#607687!important;font-size:11px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-row-mark{background:#f0e8e3!important;color:#8a5e4d!important;border:1px solid #e2d2c9!important;box-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row-fields>span{
+  background:#f1f5f7!important;border:1px solid #dce5eb!important;color:#385365!important;font-size:11px!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-row-fields>span b{color:#234d65!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"] .arc-pulse-detail-meta{
+  background:#f1f5f7!important;border-color:#dce5eb!important;color:#344f62!important;
+}
+/* Teacher absence and reserve coverage: soft sage sheet and white detail cards. */
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section{
+  background:#f7faf8!important;color:#203b30!important;border-color:#dce8df!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section:before{background:#c7ddcf!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section>header{
+  background:#edf5ef!important;border-color:#dce8df!important;color:#284b37!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section>header h3{color:#284b37!important;text-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section>header button{
+  background:#ffffff!important;border:1px solid #d5e3d9!important;color:#315b40!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-department-group{
+  background:#f1f7f2!important;border:1px solid #dbe8de!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-department-group h4{
+  background:#e7f0e9!important;border:1px solid #d4e4d8!important;color:#315b40!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-department-group h4 small{color:#52745e!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row{
+  background:#ffffff!important;border:1px solid #dbe7df!important;box-shadow:0 4px 13px rgba(47,83,58,.05)!important;color:#233e2d!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row:before{background:#c7ddcf!important;box-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row-head>strong{color:#244632!important;font-size:14px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row-head time{color:#617968!important;font-size:11px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-row-mark{background:#eaf2ec!important;color:#4d765a!important;border:1px solid #d7e5da!important;box-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row-fields>span{
+  background:#f0f6f1!important;border:1px solid #dce8df!important;color:#3d5b47!important;font-size:11px!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-row-fields>span b{color:#315b40!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"] .arc-pulse-detail-meta{
+  background:#f0f6f1!important;border-color:#dce8df!important;color:#3d5b47!important;
+}
+/* Class attendance coverage: light headings, readable counts and vertically ordered sections. */
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"]>section{
+  background:#f7fafb!important;color:#203a4b!important;border-color:#d9e5e9!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"]>section:before{background:#bfd9df!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"]>section>header{
+  background:#edf4f6!important;border-color:#d9e5e9!important;color:#244c60!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"]>section>header h3{color:#244c60!important;text-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-class-columns{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-class-columns>section{
+  background:#f2f7f8!important;border:1px solid #d9e5e9!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-class-columns h4{
+  background:#e6f0f3!important;border:1px solid #d5e3e8!important;color:#244c60!important;box-shadow:none!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-class-columns h4 b{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:30px!important;height:27px!important;
+  padding:0 7px!important;border:1px solid #c7d9e0!important;border-radius:8px!important;background:#ffffff!important;
+  color:#183f56!important;font-family:Arial,sans-serif!important;font-size:14px!important;font-weight:1000!important;direction:ltr!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-unrecorded{
+  background:#fffaf0!important;border:1px solid #ead7aa!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-unrecorded summary{color:#60491f!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-unrecorded summary span{color:#806336!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-unrecorded p{
+  color:#70552c!important;border-color:#e7d3a3!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-row{
+  background:#ffffff!important;border:1px solid #dbe5e9!important;box-shadow:0 4px 13px rgba(30,68,82,.05)!important;color:#244357!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-row:before{background:#bfd9df!important;box-shadow:none!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-row-head>strong{color:#244357!important;font-size:14px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-row-head time{color:#607887!important;font-size:11px!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-row-mark{background:#eaf1f3!important;color:#3f7480!important;border:1px solid #d7e4e8!important}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-row-fields>span{
+  background:#edf4f6!important;border:1px solid #d7e4e9!important;color:#3e5a69!important;font-size:11px!important;
+}
+#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="classCoverage"] .arc-pulse-detail-meta{
+  background:#edf4f6!important;border-color:#d7e4e9!important;color:#3e5a69!important;
+}
+@media(prefers-reduced-motion:reduce){
+  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{transition:none!important}
+  #adminRecordsCenterModal #arcDetailDialog>section{animation:none!important}
+}
 </style>
 
 <!-- The executive observatory is hosted outside the control-panel tabs and mounted only inside the administrative center. -->
