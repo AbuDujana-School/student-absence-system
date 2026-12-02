@@ -1,0 +1,234 @@
+import {
+  buildLessonNotificationEvents,
+  dueLessonNotificationPeriods,
+  isLessonNotificationEventWithinWindow,
+  isEligibleLessonNotificationPrincipal,
+  isAllowedPushEndpoint,
+  isLessonNotificationDeliveryForTeacher,
+  obsoleteLessonNotificationRetryIds,
+  muscatWallTimeToIso,
+  type LessonCell,
+} from "./policy.ts";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+const cells: LessonCell[] = [
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["8/2"], subject: "الرياضيات" },
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 6, cell_status: "teaching", class_sections: ["9/1"], subject: "الرياضيات" },
+  { matched_teacher_name: "أحمد", weekday: "الاثنين", period: 1, cell_status: "teaching", class_sections: ["7/1"], subject: "الرياضيات" },
+  { matched_teacher_name: "سالم", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["10/1"], subject: "العلوم" },
+  { matched_teacher_name: "أحمد", weekday: "الأحد", period: 5, cell_status: "free", class_sections: [], subject: "" },
+];
+
+Deno.test("only the authenticated teacher's teaching periods for the selected weekday are included", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells,
+    periodTimings: {
+      "4": { start: "09:45", end: "10:30" },
+      "5": { start: "10:35", end: "11:20" },
+      "6": { start: "11:25", end: "12:10" },
+    },
+  });
+  assert(events.length === 4, "expected two alerts for periods 4 and 6 only");
+  assert(events.every(event => event.teacherName === "أحمد"), "foreign teacher leaked into results");
+  assert(events.every(event => event.weekday === "الأحد"), "another weekday leaked into results");
+  assert(new Set(events.map(event => event.period)).size === 2, "unexpected period was included");
+  assert(events.some(event => event.period === 4 && event.kind === "start"), "period 4 start missing");
+  assert(events.some(event => event.period === 6 && event.kind === "ending_soon"), "period 6 reminder missing");
+});
+
+Deno.test("duplicate timetable rows merge class sections without duplicating alerts", () => {
+  const secondClass: LessonCell = {
+    matched_teacher_name: "أحمد", weekday: "الأحد", period: 4,
+    cell_status: "teaching", class_sections: ["8/3"], subject: "الرياضيات",
+  };
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد",
+    cells: [cells[0], secondClass, cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  assert(events.length === 2, "duplicate source rows created duplicate notifications");
+  assert(events[0].id.includes("active:أحمد:2026-12-06:4:"), "event identity is not stable");
+  assert(events.every(event => event.classSections.includes("8/2") && event.classSections.includes("8/3")),
+    "class sections from duplicate teacher-period rows were lost");
+  assert(events.every(event => event.subject === "الرياضيات"), "duplicate subjects were not normalized");
+});
+
+Deno.test("Muscat wall-clock conversion uses UTC+4", () => {
+  assert(muscatWallTimeToIso("2026-12-06", "09:45") === "2026-12-06T05:45:00.000Z", "incorrect Muscat conversion");
+});
+
+Deno.test("invalid date, weekday, or missing end time never creates a guessed ending reminder", () => {
+  const invalid = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-02-30", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45" } },
+  });
+  assert(invalid.length === 0, "invalid date was accepted");
+  const validWithoutEnd = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45" } },
+  });
+  assert(validWithoutEnd.length === 1 && validWithoutEnd[0].kind === "start", "end time was guessed");
+});
+
+
+Deno.test("weekday must match the actual Muscat calendar date", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الاثنين", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  assert(events.length === 0, "a mismatched weekday was accepted");
+});
+
+
+Deno.test("invalid or reversed period end times never create ending reminders", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "10:30", end: "09:45" } },
+  });
+  assert(events.length === 1 && events[0].kind === "start", "invalid period end created a reminder");
+});
+
+
+Deno.test("ending reminder is exactly two minutes before the configured lesson end", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  const reminder = events.find((event) => event.kind === "ending_soon");
+  assert(reminder?.scheduledAt === "2026-12-06T06:28:00.000Z", "reminder was not scheduled exactly two minutes before the end");
+});
+
+Deno.test("eighth-period alerts are supported only when the active timetable provides its timing", () => {
+  const eighth: LessonCell = {
+    matched_teacher_name: "أحمد", weekday: "الأحد", period: 8,
+    cell_status: "teaching", class_sections: ["10/1"], subject: "الفيزياء",
+  };
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [eighth],
+    periodTimings: { "8": { start: "13:00", end: "13:45" } },
+  });
+  assert(events.length === 2 && events.every((event) => event.period === 8), "period eight was not handled");
+});
+
+
+Deno.test("event identity changes when the active timetable version changes", () => {
+  const input = {
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد",
+    cells: [cells[0]], periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  };
+  const first = buildLessonNotificationEvents({ ...input, scheduleVersionId: "version-a" });
+  const second = buildLessonNotificationEvents({ ...input, scheduleVersionId: "version-b" });
+  assert(first.length === 2 && second.length === 2, "expected two events per timetable version");
+  assert(first[0].id !== second[0].id, "a changed timetable reused an old event identity");
+});
+
+Deno.test("retry eligibility is bounded, excludes future events, and accepts the exact grace boundary", () => {
+  const now = new Date("2026-12-06T06:00:00.000Z");
+  assert(
+    isLessonNotificationEventWithinWindow("2026-12-06T05:56:00.000Z", now, 10 * 60_000),
+    "a retryable event just outside the initial 3-minute window was rejected",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T05:56:00.000Z", now, 3 * 60_000),
+    "the initial alert window unexpectedly expanded",
+  );
+  assert(
+    isLessonNotificationEventWithinWindow("2026-12-06T05:50:00.000Z", now, 10 * 60_000),
+    "the exact 10-minute retry boundary was rejected",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T05:49:59.999Z", now, 10 * 60_000),
+    "an expired retry event remained eligible",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T06:00:01.000Z", now, 10 * 60_000),
+    "a future event was treated as due",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("not-a-date", now, 10 * 60_000),
+    "an invalid event timestamp was accepted",
+  );
+});
+
+Deno.test("due-period discovery supports explicit ends and configured durations", () => {
+  const now = new Date("2026-12-06T06:28:00.000Z");
+  const after = new Date(now.getTime() - 180_000);
+  const periods = dueLessonNotificationPeriods("2026-12-06", {
+    "4": { start: "09:45", end: "10:30" },
+    "5": { start: "09:45", durationMinutes: 45 },
+    "6": { start: "09:45", duration_minutes: 45 },
+  }, now, after);
+  assert(periods.includes(4), "explicit end time was not discovered");
+  assert(periods.includes(5), "camelCase duration was not discovered");
+  assert(periods.includes(6), "snake_case duration was not discovered");
+  assert(periods.length === 3, "unexpected periods were included");
+});
+
+
+Deno.test("retry IDs are obsolete when their event is absent from the current timetable", () => {
+  const obsolete = obsoleteLessonNotificationRetryIds(
+    ["old-teacher-event", "moved-period-event", "still-current-event", "old-teacher-event"],
+    [{ id: "still-current-event" }, { id: "new-teacher-event" }],
+  );
+  assert(obsolete.length === 2, "obsolete retry IDs were not deduplicated");
+  assert(obsolete.includes("old-teacher-event"), "changed teacher retry was not closed");
+  assert(obsolete.includes("moved-period-event"), "changed period retry was not closed");
+});
+
+
+Deno.test("pending retries cannot cross teacher ownership after a shared endpoint is reassigned", () => {
+  assert(
+    isLessonNotificationDeliveryForTeacher("أحمد", "أحمد"),
+    "the event owner should receive a delivery registered to the same teacher",
+  );
+  assert(
+    !isLessonNotificationDeliveryForTeacher("أحمد", "سالم"),
+    "a pending event must not be delivered to a different teacher who reclaimed the endpoint",
+  );
+  assert(
+    !isLessonNotificationDeliveryForTeacher("", "أحمد"),
+    "an event without a resolved teacher must never be delivered",
+  );
+});
+
+
+Deno.test("only teacher principals and explicitly delegated teacher-backed administrators are eligible", () => {
+  assert(isEligibleLessonNotificationPrincipal("teacher", "teacher", false), "ordinary teacher was rejected");
+  assert(isEligibleLessonNotificationPrincipal("admin", "teacher", true), "delegated administrator with teacher record was rejected");
+  assert(!isEligibleLessonNotificationPrincipal("admin", "teacher", false), "non-delegated administrator was accepted");
+  assert(!isEligibleLessonNotificationPrincipal("custom", "custom", false), "custom account was accepted as a timetable teacher");
+  assert(!isEligibleLessonNotificationPrincipal("custom", "teacher", false), "custom principal was accepted despite a teacher record");
+  assert(!isEligibleLessonNotificationPrincipal("teacher", "custom", false), "custom teacher record was accepted");
+});
+
+
+Deno.test("push endpoints accept trusted HTTPS providers and reject SSRF/lookalike URLs", () => {
+  const accepted = [
+    "https://fcm.googleapis.com/fcm/send/browser-token",
+    "https://region.fcm.googleapis.com/fcm/send/browser-token",
+    "https://updates.push.services.mozilla.com/wpush/v2/browser-token",
+    "https://web.push.apple.com/3/device/browser-token",
+    "https://wns.notify.windows.com/w/?token=browser-token",
+  ];
+  for (const endpoint of accepted) {
+    assert(isAllowedPushEndpoint(endpoint), `trusted provider endpoint was rejected: ${endpoint}`);
+  }
+
+  const rejected = [
+    "http://fcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com.attacker.invalid/fcm/send/token",
+    "https://evilfcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com.attacker.invalid/",
+    "https://user:password@fcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com:8443/fcm/send/token",
+    "https://attacker.invalid/fcm/send/token",
+    "not-a-url",
+    "https://fcm.googleapis.com/" + "x".repeat(2050),
+  ];
+  for (const endpoint of rejected) {
+    assert(!isAllowedPushEndpoint(endpoint), `untrusted push endpoint was accepted: ${endpoint.slice(0, 100)}`);
+  }
+});

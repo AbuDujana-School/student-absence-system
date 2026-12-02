@@ -1,0 +1,266 @@
+/** Accept only actual teacher accounts and explicitly delegated administrators backed by teacher records. */
+export function isEligibleLessonNotificationPrincipal(
+  principalType: string,
+  teacherRole: string,
+  isAdditionalAdmin: boolean,
+): boolean {
+  if (teacherRole !== "teacher") return false;
+  if (principalType === "teacher") return true;
+  return principalType === "admin" && isAdditionalAdmin;
+}
+
+/** Allow only HTTPS Web Push service endpoints; reject lookalike hosts and URL credentials. */
+export function isAllowedPushEndpoint(value: unknown): value is string {
+  if (typeof value !== "string" || value.length < 16 || value.length > 2048) return false;
+  try {
+    const endpoint = new URL(value);
+    const host = endpoint.hostname.toLowerCase();
+    const trustedHost = host === "fcm.googleapis.com" ||
+      host.endsWith(".fcm.googleapis.com") ||
+      host === "updates.push.services.mozilla.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host === "web.push.apple.com" ||
+      host.endsWith(".notify.windows.com");
+    return endpoint.protocol === "https:" &&
+      endpoint.username === "" &&
+      endpoint.password === "" &&
+      endpoint.port === "" &&
+      trustedHost;
+  } catch {
+    return false;
+  }
+}
+
+export type LessonCell = {
+  matched_teacher_name?: unknown;
+  weekday?: unknown;
+  period?: unknown;
+  cell_status?: unknown;
+  class_sections?: unknown;
+  subject?: unknown;
+};
+
+export type PeriodTiming = string | {
+  start?: unknown;
+  end?: unknown;
+  durationMinutes?: unknown;
+  duration_minutes?: unknown;
+};
+
+export type LessonNotificationEvent = {
+  id: string;
+  teacherName: string;
+  scheduleVersionId?: string;
+  date: string;
+  weekday: string;
+  period: number;
+  kind: "start" | "ending_soon";
+  scheduledAt: string;
+  classSections: string[];
+  subject: string;
+};
+
+const VALID_DAYS = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
+const MUSCAT_OFFSET_MINUTES = 4 * 60;
+
+function weekdayForDate(date: { year: number; month: number; day: number }): string {
+  return ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][
+    new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()
+  ];
+}
+
+function parseClock(value: unknown): number | null {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value ?? "").trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function parseDate(value: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, y, m, d] = match;
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(m) - 1 || date.getUTCDate() !== Number(d)) return null;
+  return { year: Number(y), month: Number(m), day: Number(d) };
+}
+
+/** Convert an Asia/Muscat wall-clock time to an absolute instant (UTC+4). */
+export function muscatWallTimeToIso(dateValue: string, clockValue: unknown): string | null {
+  const date = parseDate(dateValue);
+  const minutes = parseClock(clockValue);
+  if (!date || minutes === null) return null;
+  const timestamp = Date.UTC(date.year, date.month - 1, date.day, 0, minutes) - MUSCAT_OFFSET_MINUTES * 60_000;
+  return new Date(timestamp).toISOString();
+}
+
+/** Identify retry event IDs that no longer exist in the reconstructed active timetable. */
+export function obsoleteLessonNotificationRetryIds(
+  retryEventIds: string[],
+  currentEvents: Array<{ id: string }>,
+): string[] {
+  const currentIds = new Set(currentEvents.map((event) => event.id));
+  return [...new Set(retryEventIds)].filter((eventId) => !currentIds.has(eventId));
+}
+
+/** Confirm a pending delivery still belongs to the teacher who owns the event. */
+export function isLessonNotificationDeliveryForTeacher(
+  eventTeacherName: string,
+  subscriptionTeacherName: string,
+): boolean {
+  return eventTeacherName.length > 0 && eventTeacherName === subscriptionTeacherName;
+}
+
+/**
+ * Find periods with a start or ending-soon event inside the initial catch-up
+ * window. Supports both explicit end clocks and the duration formats accepted
+ * by buildLessonNotificationEvents, keeping dispatcher discovery in sync with
+ * event construction.
+ */
+export function dueLessonNotificationPeriods(
+  date: string,
+  timings: Record<string, PeriodTiming>,
+  now: Date,
+  dueAfter: Date,
+  endingSoonMinutes = 2,
+): number[] {
+  const due = new Set<number>();
+  const nowMs = now.getTime();
+  const afterMs = dueAfter.getTime();
+  if (!Number.isFinite(nowMs) || !Number.isFinite(afterMs) ||
+      !Number.isInteger(endingSoonMinutes) || endingSoonMinutes < 1 || endingSoonMinutes > 15) return [];
+
+  for (const [periodText, rawTiming] of Object.entries(timings)) {
+    const period = Number(periodText);
+    if (!Number.isInteger(period) || period < 1 || period > 8) continue;
+    const timing = typeof rawTiming === "string" ? { start: rawTiming } : rawTiming;
+    const startMinutes = parseClock(timing?.start);
+    if (startMinutes === null) continue;
+
+    const startIso = muscatWallTimeToIso(date, timing?.start);
+    if (startIso) {
+      const startMs = Date.parse(startIso);
+      if (startMs <= nowMs && startMs >= afterMs) due.add(period);
+    }
+
+    let endMinutes = parseClock(timing?.end);
+    if (endMinutes === null) {
+      const duration = Number(timing?.durationMinutes ?? timing?.duration_minutes);
+      if (Number.isFinite(duration) && duration > 0 && duration <= 180) {
+        endMinutes = startMinutes + duration;
+      }
+    }
+    if (endMinutes === null || endMinutes <= startMinutes) continue;
+    const reminderMinutes = endMinutes - endingSoonMinutes;
+    if (reminderMinutes < 0 || reminderMinutes >= 24 * 60) continue;
+    const reminderClock = String(Math.floor(reminderMinutes / 60)).padStart(2, "0") + ":" +
+      String(reminderMinutes % 60).padStart(2, "0");
+    const reminderIso = muscatWallTimeToIso(date, reminderClock);
+    if (!reminderIso) continue;
+    const reminderMs = Date.parse(reminderIso);
+    if (reminderMs <= nowMs && reminderMs >= afterMs) due.add(period);
+  }
+  return [...due].sort((a, b) => a - b);
+}
+
+/** Return true only for a valid event scheduled at or before now and within the supplied age window. */
+export function isLessonNotificationEventWithinWindow(
+  scheduledAt: string,
+  now: Date,
+  windowMs: number,
+): boolean {
+  const scheduled = Date.parse(scheduledAt);
+  const current = now.getTime();
+  return Number.isFinite(scheduled) && Number.isFinite(current) &&
+    Number.isFinite(windowMs) && windowMs >= 0 &&
+    scheduled <= current && scheduled >= current - windowMs;
+}
+
+function classLabels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry) => {
+    if (typeof entry === "string") return entry.trim();
+    if (entry && typeof entry === "object") {
+      const item = entry as Record<string, unknown>;
+      return String(item.label ?? item.name ?? item.className ?? "").trim();
+    }
+    return "";
+  }).filter(Boolean);
+}
+
+/**
+ * Build only the notifications belonging to the authenticated teacher, on the
+ * requested school day. Free/meeting/activity/unclear cells never produce alerts.
+ * Duplicate source rows collapse to the same deterministic event ID.
+ */
+export function buildLessonNotificationEvents(input: {
+  teacherName: string;
+  date: string;
+  weekday: string;
+  scheduleVersionId?: string;
+  cells: LessonCell[];
+  periodTimings: Record<string, PeriodTiming>;
+  endingSoonMinutes?: number;
+}): LessonNotificationEvent[] {
+  const teacherName = input.teacherName.trim();
+  const date = parseDate(input.date);
+  const weekday = input.weekday.trim();
+  const endingSoonMinutes = input.endingSoonMinutes ?? 2;
+  if (!teacherName || !date || !VALID_DAYS.has(weekday) || weekdayForDate(date) !== weekday ||
+      !Number.isInteger(endingSoonMinutes) || endingSoonMinutes < 1 || endingSoonMinutes > 15) return [];
+
+  const events = new Map<string, LessonNotificationEvent>();
+  const addEvent = (event: LessonNotificationEvent) => {
+    const existing = events.get(event.id);
+    if (!existing) {
+      events.set(event.id, { ...event, classSections: [...new Set(event.classSections)] });
+      return;
+    }
+    // Merge multiple class-section rows for the same teacher and period.
+    existing.classSections = [...new Set([...existing.classSections, ...event.classSections])];
+    const subjects = [...new Set([existing.subject, event.subject].map(value => value.trim()).filter(Boolean))];
+    existing.subject = subjects.join("، ");
+  };
+  for (const cell of input.cells) {
+    if (String(cell.matched_teacher_name ?? "").trim() !== teacherName ||
+        String(cell.weekday ?? "").trim() !== weekday ||
+        cell.cell_status !== "teaching") continue;
+
+    const period = Number(cell.period);
+    if (!Number.isInteger(period) || period < 1 || period > 8) continue;
+    const timing = input.periodTimings[String(period)];
+    const timingObject = typeof timing === "string" ? { start: timing } : timing;
+    const startMinutes = parseClock(timingObject?.start);
+    let endMinutes = parseClock(timingObject?.end);
+    if (startMinutes === null) continue;
+    if (endMinutes === null) {
+      const duration = Number(timingObject?.durationMinutes ?? timingObject?.duration_minutes);
+      if (Number.isFinite(duration) && duration > 0 && duration <= 180) endMinutes = startMinutes + duration;
+    }
+    // Never guess a lesson end: the -2 minute reminder requires an explicit or valid duration.
+    const startIso = muscatWallTimeToIso(input.date, timingObject?.start);
+    if (startIso) {
+      const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
+      addEvent({
+        id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "start",
+        scheduledAt: startIso, classSections: classLabels(cell.class_sections),
+        subject: String(cell.subject ?? "").trim(),
+      });
+    }
+    if (endMinutes !== null && endMinutes > startMinutes) {
+      const reminderMinutes = endMinutes - endingSoonMinutes;
+      const reminderClock = String(Math.floor(reminderMinutes / 60)).padStart(2, "0") + ":" +
+        String(reminderMinutes % 60).padStart(2, "0");
+      const reminderIso = muscatWallTimeToIso(input.date, reminderClock);
+      if (reminderIso) {
+        const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "ending_soon"].join(":");
+        addEvent({
+          id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "ending_soon",
+          scheduledAt: reminderIso, classSections: classLabels(cell.class_sections),
+          subject: String(cell.subject ?? "").trim(),
+        });
+      }
+    }
+  }
+  return [...events.values()].sort((a, b) =>
+    a.scheduledAt.localeCompare(b.scheduledAt) || a.period - b.period || a.kind.localeCompare(b.kind)
+  );
+}

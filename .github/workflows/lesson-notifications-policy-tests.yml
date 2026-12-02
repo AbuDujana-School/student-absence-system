@@ -1,0 +1,109 @@
+name: Lesson notification policy tests
+
+on:
+  push:
+    branches:
+      - feature/teacher-lesson-notifications-20261202
+    paths:
+      - "supabase/functions/lesson-notifications/**"
+      - "supabase/functions/teacher-push-subscriptions/**"
+      - "supabase/functions/send-teacher-lesson-notifications/**"
+      - "supabase/migrations/*teacher_push_subscriptions*"
+      - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/operations/teacher-lesson-notifications-cron.sql"
+      - "supabase/config.toml"
+      - "teacher-lesson-notifications.js"
+      - "sw.js"
+      - "index.html"
+      - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-ui.test.mjs"
+      - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notifications-migrations.sql"
+      - ".github/workflows/lesson-notifications-policy-tests.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/lesson-notifications/**"
+      - "supabase/functions/teacher-push-subscriptions/**"
+      - "supabase/functions/send-teacher-lesson-notifications/**"
+      - "supabase/migrations/*teacher_push_subscriptions*"
+      - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/config.toml"
+      - "supabase/operations/teacher-lesson-notifications-cron.sql"
+      - "teacher-lesson-notifications.js"
+      - "sw.js"
+      - "index.html"
+      - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-ui.test.mjs"
+      - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notifications-migrations.sql"
+      - ".github/workflows/lesson-notifications-policy-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check notification browser scripts
+        run: |
+          node --check teacher-lesson-notifications.js
+          node --check sw.js
+      - name: Test Service Worker push and notification click handling
+        run: node --test tests/teacher-lesson-notifications-sw.test.mjs tests/teacher-lesson-notifications-ui.test.mjs
+      - name: Verify cron setup fails closed before scheduling
+        run: node --test tests/teacher-lesson-notifications-cron.test.mjs
+      - name: Verify notification asset cache version
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const indexHtml = readFileSync("index.html", "utf8");
+          const serviceWorker = readFileSync("sw.js", "utf8");
+          const match = indexHtml.match(/<script defer src="(\.\/teacher-lesson-notifications\.js\?v=[^"]+)"><\/script>/);
+          if (!match) throw new Error("Teacher notification script reference was not found in index.html");
+          if (!serviceWorker.includes(`'${match[1]}'`)) {
+            throw new Error("index.html and the Service Worker precache use different notification script versions");
+          }
+          NODE
+      - name: Type check policy and tests
+        run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
+      - name: Type check authenticated push subscription endpoint
+        run: deno check supabase/functions/teacher-push-subscriptions/index.ts
+      - name: Type check scheduled Web Push dispatcher
+        run: deno check supabase/functions/send-teacher-lesson-notifications/index.ts
+      - name: Run isolated policy tests
+        run: deno test supabase/functions/lesson-notifications/policy_test.ts
+
+  migration-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply notification migrations twice and verify isolation, RLS, grants and constraints
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notifications-migrations.sql
+

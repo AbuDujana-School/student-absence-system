@@ -1,10 +1,11 @@
-const CACHE_NAME = 'abudujana-app-v78';
+const CACHE_NAME = 'abudujana-app-v83';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
+  './teacher-lesson-notifications.js?v=20261202-6',
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
@@ -12,7 +13,7 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v80';
+const RUNTIME_CACHE = 'abudujana-static-v81';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -132,5 +133,74 @@ self.addEventListener('fetch', event => {
     catch (error) {
       return new Response('', { status: 504, statusText: 'Offline resource unavailable' });
     }
+  })());
+});
+
+
+// Teacher lesson Web Push: the service worker wakes only when the browser
+// delivers a push event; it does not run a background timer.
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      const decoded = event.data ? event.data.json() : {};
+      if (decoded && typeof decoded === 'object' && !Array.isArray(decoded)) payload = decoded;
+    } catch {
+      payload = { title: 'تنبيه الحصة', body: event.data ? event.data.text() : '' };
+    }
+    const title = String(payload.title || 'تنبيه الحصة').slice(0, 90);
+    const teacherName = String(payload.teacherName || '').trim().slice(0, 120);
+    const payloadTimestamp = Number(payload.timestamp);
+    const options = {
+      body: String(payload.body || '').slice(0, 180),
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      tag: String(payload.tag || payload.eventId || 'teacher-lesson-notification').slice(0, 120),
+      renotify: false,
+      data: { url: String(payload.url || './') },
+      dir: 'rtl',
+      lang: 'ar',
+      timestamp: Number.isFinite(payloadTimestamp) && payloadTimestamp > 0 ? payloadTimestamp : Date.now()
+    };
+    await self.registration.showNotification(title, options);
+    // A push endpoint belongs to one teacher, but several app tabs may be
+    // open in the same browser profile. Only forward an in-page message when
+    // the payload carries its authenticated recipient identity; the app page
+    // performs a second check against its current signed-in principal.
+    if (!teacherName) return;
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      client.postMessage({
+        type: 'TEACHER_LESSON_NOTIFICATION',
+        teacherName,
+        title,
+        body: options.body
+      });
+    }
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const rawTarget = event.notification?.data?.url || './';
+    let target;
+    try { target = new URL(rawTarget, self.registration.scope); }
+    catch { target = new URL('./', self.registration.scope); }
+    // Never allow notification payloads to navigate users to an external origin.
+    if (target.origin !== self.location.origin) target = new URL('./', self.registration.scope);
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      let clientOrigin = '';
+      try { clientOrigin = new URL(client.url).origin; } catch { /* Ignore malformed client URLs. */ }
+      if (clientOrigin === self.location.origin && typeof client.focus === 'function') {
+        await client.focus();
+        if (typeof client.navigate === 'function' && client.url !== target.href) {
+          await client.navigate(target.href);
+        }
+        return;
+      }
+    }
+    if (typeof self.clients.openWindow === 'function') await self.clients.openWindow(target.href);
   })());
 });
