@@ -57,6 +57,16 @@ test("Edge Function requires a verified administrator session and calls the rest
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
 
+test("teacher accounts with the explicit teachers capability can manage ordinary teachers only", () => {
+  const start = edge.indexOf('body?.action === "admin_update_beneficiary"');
+  const end = edge.indexOf('body?.action === "app_session"', start);
+  const handler = edge.slice(start, end);
+  assert.match(handler, /principal\.type === "teacher" && principal\.permissions\?\.teachers === true && role === "teacher"/);
+  assert.match(handler, /const isDelegatedBeneficiaryManager = !hasFullAdministrativeAccess\(principal\)/);
+  assert.match(handler, /permissions\.admin === true \|\| permissions\.additionalAdmin === true/);
+  assert.match(handler, /target\.permissions\?\.admin === true \|\| target\.permissions\?\.additionalAdmin === true/);
+});
+
 test("database mutation is service-role-only and leaves historical school records untouched", () => {
   assert.match(migration, /security definer/i);
   assert.match(migration, /revoke all on function[\s\S]*from public, anon, authenticated/i);

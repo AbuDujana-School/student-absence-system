@@ -1228,17 +1228,25 @@ async function handle(req: Request) {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
       if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
       const principal = session.principal;
-      const canManageBeneficiaries = hasFullAdministrativeAccess(principal) ||
-        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
-      if (!canManageBeneficiaries) {
-        return reply(403, { error: "لا تملك صلاحية إدارة حسابات المستفيدين." });
-      }
-
       const name = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
       const role = body.principal_role;
       if (!name || name.length > 200 || !["teacher", "custom"].includes(role)) {
         return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
       }
+
+      // Match the existing admin-panel gate: a teacher explicitly granted the
+      // teachers capability may manage ordinary teacher beneficiaries. This
+      // does not grant access to custom users or administrative accounts.
+      const canManageBeneficiaries = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true) ||
+        (principal.type === "teacher" && principal.permissions?.teachers === true && role === "teacher");
+      if (!canManageBeneficiaries) {
+        return reply(403, { error: "لا تملك صلاحية إدارة حسابات المستفيدين." });
+      }
+
+      const isDelegatedBeneficiaryManager = !hasFullAdministrativeAccess(principal) &&
+        ((principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true) ||
+         (principal.type === "teacher" && principal.permissions?.teachers === true && role === "teacher"));
       const isDelete = body.action === "admin_delete_beneficiary";
       if (isDelete && name === principal.name) {
         return reply(400, { error: "لا يمكن حذف الحساب المستخدم حالياً." });
@@ -1260,11 +1268,11 @@ async function handle(req: Request) {
           pinHash = body.pin_hash.toLowerCase();
           pinSalt = body.pin_salt.toLowerCase();
         }
-        // An additional administrator may manage ordinary teacher permissions,
-        // but cannot grant administrative elevation or edit another admin profile.
-        if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
+        // Delegated beneficiary managers may edit ordinary teacher accounts,
+        // but cannot grant elevation or modify another administrative profile.
+        if (isDelegatedBeneficiaryManager) {
           if (permissions.admin === true || permissions.additionalAdmin === true) {
-            return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
+            return reply(403, { error: "لا يمكن للحساب المفوض منح صلاحيات إدارية أعلى." });
           }
           const { data: target, error: targetError } = await db.from("teachers")
             .select("permissions").eq("name", name).eq("role", role).maybeSingle();
