@@ -89,11 +89,36 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." });
   try {
-    const teacherName = await resolveTeacher(request.headers.get("x-app-session"));
-    if (!teacherName) return reply(401, { error: "جلسة المعلم غير صالحة أو انتهت." });
-
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     const action = String(body?.action || "");
+
+    if (action === "admin_get_notification_control" || action === "admin_set_notification_control") {
+      const adminSession = await readAppSession(appSessionStore, request.headers.get("x-app-session"));
+      const isGeneralAdmin = adminSession?.principal?.type === "admin" &&
+        adminSession.principal.name === "مدير النظام العام";
+      if (!isGeneralAdmin) return reply(403, { error: "هذه العملية متاحة لمدير النظام العام فقط." });
+
+      if (action === "admin_set_notification_control") {
+        if (typeof body?.enabled !== "boolean") return reply(400, { error: "حالة التشغيل غير صالحة." });
+        const { error: saveError } = await db.from("school_settings").upsert({
+          key: "teacher_lesson_notifications",
+          value: { enabled: body.enabled, updated_at: new Date().toISOString() },
+        }, { onConflict: "key" });
+        if (saveError) return reply(500, { error: "تعذر حفظ إعداد التنبيهات المركزي." });
+        return reply(200, { ok: true, enabled: body.enabled });
+      }
+
+      const { data: setting, error: settingError } = await db.from("school_settings")
+        .select("value").eq("key", "teacher_lesson_notifications").maybeSingle();
+      if (settingError) return reply(500, { error: "تعذر قراءة إعداد التنبيهات المركزي." });
+      const value = setting?.value && typeof setting.value === "object"
+        ? setting.value as Record<string, unknown>
+        : {};
+      return reply(200, { ok: true, enabled: value.enabled !== false });
+    }
+
+    const teacherName = await resolveTeacher(request.headers.get("x-app-session"));
+    if (!teacherName) return reply(401, { error: "جلسة المعلم غير صالحة أو انتهت." });
     if (action === "history") {
       const todayParts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
