@@ -409,7 +409,8 @@
       return;
     }
     if (!("Notification" in window) || Notification.permission !== "granted") {
-      setPushState(false, Notification.permission === "denied"
+      const permissionDenied = typeof Notification !== "undefined" && Notification.permission === "denied";
+      setPushState(false, permissionDenied
         ? "إذن الإشعارات محظور من إعدادات Android أو المتصفح. افتح إعدادات إشعارات التطبيق واسمح بالتنبيهات."
         : "لم يُمنح إذن إشعارات الهاتف بعد. فعّل الإشعارات من زر التفعيل.");
       return;
