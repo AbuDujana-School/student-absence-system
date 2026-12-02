@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 import { readAppSession } from "../student-affairs/app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 import { isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
@@ -16,11 +17,23 @@ const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
 
 const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
 
-async function loadVapidPublicKey(): Promise<string> {
+type LessonPushConfig = {
+  vapid_public_key: string;
+  vapid_private_key: string;
+  vapid_subject: string;
+};
+
+async function loadLessonPushConfig(): Promise<LessonPushConfig | null> {
   const { data, error } = await db.rpc("get_teacher_lesson_notification_config");
-  if (error || !data || typeof data !== "object") return "";
-  const value = (data as Record<string, unknown>).vapid_public_key;
-  return typeof value === "string" ? value.trim() : "";
+  if (error || !data || typeof data !== "object") return null;
+  const config = data as Record<string, unknown>;
+  const value = (key: string) => typeof config[key] === "string" ? String(config[key]).trim() : "";
+  const result = {
+    vapid_public_key: value("vapid_public_key"),
+    vapid_private_key: value("vapid_private_key"),
+    vapid_subject: value("vapid_subject"),
+  };
+  return Object.values(result).every(Boolean) ? result : null;
 }
 
 const headers = {
@@ -116,9 +129,49 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "public_key") {
-      const publicKey = await loadVapidPublicKey();
-      if (!publicKey) return reply(503, { error: "إعداد مفتاح الإشعارات غير مكتمل." });
-      return reply(200, { publicKey });
+      const config = await loadLessonPushConfig();
+      if (!config) return reply(503, { error: "إعداد مفتاح الإشعارات غير مكتمل." });
+      return reply(200, { publicKey: config.vapid_public_key });
+    }
+
+    // A teacher can send a one-off test only to a Push endpoint already
+    // registered to their own authenticated account. No schedule or ledger
+    // rows are created by this diagnostic action.
+    if (action === "test_push") {
+      const endpoint = body?.endpoint;
+      if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان اشتراك هذا الجهاز غير صالح." });
+      const { data: subscription, error: subscriptionError } = await db.from("teacher_push_subscriptions")
+        .select("endpoint,p256dh,auth").eq("teacher_name", teacherName).eq("endpoint", endpoint).maybeSingle();
+      if (subscriptionError) return reply(500, { error: "تعذر التحقق من اشتراك هذا الجهاز." });
+      if (!subscription) return reply(404, { error: "هذا الجهاز غير مسجل لحسابك. فعّل الإشعارات أولاً." });
+      const config = await loadLessonPushConfig();
+      if (!config) return reply(503, { error: "إعداد مفاتيح Push غير مكتمل على الخادم." });
+      webpush.setVapidDetails(config.vapid_subject, config.vapid_public_key, config.vapid_private_key);
+      try {
+        const result = await webpush.sendNotification({
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+        }, JSON.stringify({
+          title: "اختبار إشعارات الحصص",
+          body: "إذا ظهر هذا التنبيه، فقد وصل إشعار Push إلى هاتفك بنجاح.",
+          tag: "teacher-lesson-push-test-" + Date.now(),
+          teacherName,
+          timestamp: Date.now(),
+          url: "./",
+        }));
+        return reply(200, { ok: true, accepted: true, pushServiceStatus: result.statusCode });
+      } catch (error) {
+        const statusCode = error && typeof error === "object"
+          ? Number((error as Record<string, unknown>).statusCode) || 0
+          : 0;
+        console.error("Teacher Push diagnostic failed:", statusCode || "unknown");
+        return reply(502, {
+          error: statusCode === 404 || statusCode === 410
+            ? "اشتراك هذا الجهاز انتهت صلاحيته. أوقف الإشعارات ثم فعّلها من جديد."
+            : "تعذر تسليم اختبار Push إلى خدمة الإشعارات.",
+          pushServiceStatus: statusCode || undefined,
+        });
+      }
     }
 
     if (action === "subscribe") {

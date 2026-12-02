@@ -79,6 +79,7 @@
         <label class="tln-tone-wrap" for="tlnToneSelect"><span>النغمة</span><select id="tlnToneSelect" class="tln-tone-select" aria-label="اختيار نغمة التنبيه"><option value="soft">هادئة</option><option value="double">مزدوجة</option><option value="alert">تنبيه</option></select></label>
       </div>
       <button type="button" id="tlnTestSound" class="tln-test-sound">♪ تجربة النغمة المختارة</button>
+      <button type="button" id="tlnTestPush" class="tln-test-sound">🔔 إرسال إشعار تجريبي للهاتف</button>
     </div>
   `;
 
@@ -262,6 +263,25 @@
     const played = await playAlertTone();
     showToast(played ? "تم تشغيل النغمة المختارة." : "تعذر تشغيل الصوت في هذا المتصفح.");
   });
+
+  document.getElementById("tlnTestPush").addEventListener("click", async () => {
+    try {
+      if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
+      if (!("Notification" in window) || Notification.permission !== "granted") {
+        throw new Error("إذن إشعارات الهاتف غير مسموح. اسمح بالإشعارات من إعدادات Android ثم أعد المحاولة.");
+      }
+      const registration = await getRegistration();
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) throw new Error("هذا الجهاز غير مشترك في Push. فعّل إشعارات الهاتف أولاً.");
+      const result = await request({ action: "test_push", endpoint: subscription.endpoint });
+      if (!result.accepted) throw new Error("لم يؤكد خادم Push قبول الإشعار التجريبي.");
+      status("قبلت خدمة Push الإشعار التجريبي. تحقق من ظهور إشعار Android.");
+      showToast("أُرسل اختبار Push إلى هاتفك. تحقق من شريط الإشعارات.");
+    } catch (error) {
+      status(error.message || "تعذر إرسال الاختبار.");
+      showToast(error.message || "تعذر إرسال الاختبار.");
+    }
+  });
   document.getElementById("tlnSoundToggle").addEventListener("click", async () => {
     soundEnabled = !soundEnabled;
     try { localStorage.setItem(SOUND_PREF_KEY, String(soundEnabled)); } catch {}
@@ -279,7 +299,19 @@
   });
   updateSoundButton();
   updateToneSelect();
+  function unlockAlertAudio() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    try {
+      if (!audioContext || audioContext.state === "closed") audioContext = new AudioContextClass();
+      if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    } catch {}
+  }
+
   async function enableDeviceNotifications() {
+    // Unlock in-page sound during the explicit teacher tap. This affects only
+    // alerts while the app page is open; background sound remains OS-managed.
+    unlockAlertAudio();
     if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
     const expectedTeacherName = String(currentUser()?.name || "").trim();
     if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
@@ -374,6 +406,13 @@
     const refreshId = ++visibilityRefreshId;
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
       setPushState(false, "هذا المتصفح لا يدعم إشعارات الهاتف.");
+      return;
+    }
+    if (!("Notification" in window) || Notification.permission !== "granted") {
+      const permissionDenied = typeof Notification !== "undefined" && Notification.permission === "denied";
+      setPushState(false, permissionDenied
+        ? "إذن الإشعارات محظور من إعدادات Android أو المتصفح. افتح إعدادات إشعارات التطبيق واسمح بالتنبيهات."
+        : "لم يُمنح إذن إشعارات الهاتف بعد. فعّل الإشعارات من زر التفعيل.");
       return;
     }
     if (pushBusy) return;
