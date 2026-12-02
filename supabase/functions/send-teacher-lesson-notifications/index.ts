@@ -395,9 +395,18 @@ Deno.serve(async (request: Request) => {
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
         }, JSON.stringify(payload), { TTL: 300, urgency: "high" });
-        await db.from("teacher_lesson_notification_deliveries")
+        const { error: markSentError } = await db.from("teacher_lesson_notification_deliveries")
           .update({ status: "sent", sent_at: new Date().toISOString(), locked_until: null, last_error: null, updated_at: new Date().toISOString() })
-          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint);
+          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
+          .eq("status", "sending");
+        if (markSentError) {
+          // The push provider accepted the message, but the ledger did not
+          // confirm it. Keep the lease for recovery; do not report a confirmed
+          // delivery. A later retry may duplicate this push (at-least-once).
+          console.error("Push accepted but delivery ledger update failed:", markSentError.message);
+          failed++;
+          return;
+        }
         sent++;
       } catch (error) {
         const statusCode = pushErrorStatus(error);
