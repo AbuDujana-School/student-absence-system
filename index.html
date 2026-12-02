@@ -10026,22 +10026,30 @@ let morningAssemblyLatenessTodayLoaded = false;
 let morningAssemblyLatenessTodayDate = '';
 let morningAssemblyReportRows = [];
 let morningAssemblyRefreshTimer = null;
-function canUseMorningAssemblyLateness() {
+function canAccessMorningAssemblyLateness() {
   if (!activeUser) return false;
   if (isGeneralAdminUser(activeUser)) return true;
-  const now = omanNowParts();
-  if (!['Sunday','Monday','Tuesday','Wednesday','Thursday'].includes(now.weekday)) return false;
   if (activeUser.type === 'custom') return activeUser.permissions?.morningAssemblyLateness === true;
   if (activeUser.type !== 'teacher') return false;
   const isDutyToday = activeUser.permissions?.dutyToday !== false && isTeacherOnDutyToday(activeUser.name);
   const hasNonDutyPermission = activeUser.permissions?.morningAssemblyLatenessNonDuty === true;
-  return (isDutyToday || hasNonDutyPermission) && now.minutes >= 420 && now.minutes <= 510;
+  return isDutyToday || hasNonDutyPermission;
+}
+function isMorningAssemblyRegistrationOpen() {
+  const now = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const parts = Object.fromEntries(now.map(part => [part.type,part.value]));
+  return ['Sunday','Monday','Tuesday','Wednesday','Thursday'].includes(parts.weekday)
+    && (Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second)) >= 7*3600
+    && (Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second)) <= 8*3600+30*60;
+}
+function canUseMorningAssemblyLateness() {
+  return canAccessMorningAssemblyLateness() && isMorningAssemblyRegistrationOpen();
 }
 function canViewMorningAssemblyLatenessCard() {
   if (!activeUser) return false;
   // A report-only user must still be able to open the module in read-only mode.
   if (canViewMorningAssemblyLatenessReport(activeUser)) return true;
-  if (isGeneralAdminUser(activeUser) || activeUser.type === 'custom') return canUseMorningAssemblyLateness();
+  if (isGeneralAdminUser(activeUser) || activeUser.type === 'custom') return canAccessMorningAssemblyLateness();
   if (activeUser.type !== 'teacher') return false;
   return (activeUser.permissions?.dutyToday !== false && isTeacherOnDutyToday(activeUser.name))
     || activeUser.permissions?.morningAssemblyLatenessNonDuty === true;
@@ -10051,7 +10059,7 @@ function refreshMorningAssemblyLatenessCard() {
   if (!card) return;
   const latenessView = document.getElementById('morningAssemblyLatenessView');
   const currentOmanDate = getOmanLocalDate();
-  if (latenessView && !latenessView.classList.contains('hidden') && canUseMorningAssemblyLateness()
+  if (latenessView && !latenessView.classList.contains('hidden') && canAccessMorningAssemblyLateness()
       && morningAssemblyLatenessTodayLoaded && morningAssemblyLatenessTodayDate
       && morningAssemblyLatenessTodayDate !== currentOmanDate) {
     morningAssemblyLatenessToday = new Set();
@@ -10078,22 +10086,26 @@ function refreshMorningAssemblyLatenessCard() {
 function openMorningAssemblyLateness() {
   morningAssemblyBulkMode = false; morningAssemblyBulkSelection.clear();
   document.getElementById('morningAssemblyBulkBar')?.classList.add('hidden');
+  const canLookup = canAccessMorningAssemblyLateness();
   const canRecord = canUseMorningAssemblyLateness();
   const canViewReport = canViewMorningAssemblyLatenessReport();
-  if (!canRecord && !canViewReport) { showToast('لا تملك صلاحية دخول قسم الطابور الصباحي.', 'error'); refreshMorningAssemblyLatenessCard(); return; }
-  document.getElementById('morningAssemblyClassesGrid')?.closest('section')?.classList.toggle('hidden', !canRecord);
-  document.getElementById('morningAssemblyStudentsList')?.closest('section')?.classList.toggle('hidden', !canRecord);
+  if (!canLookup && !canViewReport) { showToast('لا تملك صلاحية دخول قسم الطابور الصباحي.', 'error'); refreshMorningAssemblyLatenessCard(); return; }
+  document.getElementById('maGlobalStudentSearchCard')?.classList.toggle('hidden', !canLookup);
+  document.getElementById('morningAssemblyClassesGrid')?.closest('section')?.classList.toggle('hidden', !canLookup);
+  document.getElementById('morningAssemblyStudentsList')?.closest('section')?.classList.toggle('hidden', !canLookup);
   document.getElementById('morningAssemblyLatenessReportPanel')?.classList.toggle('hidden', !canViewReport);
   ['dashboardSelectionView','classesView','attendanceView','behaviorClassesView','behaviorSessionView','dutyView','dutyClassesView','teacherTimetableView'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   document.getElementById('morningAssemblyLatenessView')?.classList.remove('hidden');
   morningAssemblyLatenessToday = new Set();
   morningAssemblyLatenessTodayLoaded = false;
   morningAssemblyLatenessTodayDate = '';
-  if (canRecord) {
-    document.getElementById('morningAssemblyTodayStatus').textContent = 'اليوم: ' + getOmanLocalDate() + ' · جارٍ تحميل حالة تسجيل الطلاب...';
+  if (canLookup) {
+    document.getElementById('morningAssemblyTodayStatus').textContent = canRecord
+      ? 'اليوم: ' + getOmanLocalDate() + ' · التسجيل متاح حتى 8:30 صباحاً'
+      : 'انتهى وقت تسجيل تأخر الطابور. يمكنك البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.';
     renderMorningAssemblyClasses(); renderMorningAssemblySearch(); void loadMorningAssemblyLatenessToday();
   } else {
-    document.getElementById('morningAssemblyTodayStatus').textContent = 'وضع الاطلاع على التقرير — لا تتوفر صلاحية التسجيل حالياً';
+    document.getElementById('morningAssemblyTodayStatus').textContent = 'وضع الاطلاع على التقرير — لا تتوفر صلاحية البحث أو التسجيل';
   }
   if (canViewReport) void loadMorningAssemblyLatenessReport();
 }
@@ -10183,7 +10195,8 @@ function setMorningAssemblyStudentButtonState(button,name,className) {
   button.classList.toggle('border-emerald-200', recorded);
   button.classList.toggle('bg-emerald-50', recorded);
   button.classList.toggle('dark:bg-emerald-950/30', recorded);
-  const actionText = recorded ? 'إلغاء التأخر' : 'تسجيل متأخر';
+  const registrationOpen = canUseMorningAssemblyLateness();
+  const actionText = recorded ? (registrationOpen ? 'إلغاء التأخر' : 'تم تسجيله اليوم') : (registrationOpen ? 'تسجيل متأخر' : 'انتهى وقت التسجيل');
   const actionClass = recorded
     ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-200'
     : 'bg-fuchsia-100 dark:bg-fuchsia-950 text-fuchsia-700 dark:text-fuchsia-200';
@@ -10204,6 +10217,10 @@ function createMorningAssemblyStudentButton(name,className) {
   return btn;
 }
 function toggleMorningAssemblyBulkMode() {
+  if (!canUseMorningAssemblyLateness()) {
+    showToast('انتهى وقت تسجيل تأخر الطابور. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.', 'error');
+    return;
+  }
   morningAssemblyBulkMode = !morningAssemblyBulkMode;
   const button = document.getElementById('morningAssemblyMultiSelectToggle');
   const bar = document.getElementById('morningAssemblyBulkBar');
@@ -10240,7 +10257,7 @@ function clearMorningAssemblyBulkSelection() {
   renderMorningAssemblySearch();
 }
 async function commitMorningAssemblyBulkSelection() {
-  if (!canUseMorningAssemblyLateness()) { showToast('لا تملك صلاحية التسجيل حالياً.','error'); return; }
+  if (!canUseMorningAssemblyLateness()) { showToast('انتهى وقت تسجيل تأخر الطابور. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.','error'); return; }
   if (!morningAssemblyLatenessTodayLoaded) { showToast('انتظر حتى يكتمل تحميل تسجيلات اليوم.','info'); return; }
   const pending = [...morningAssemblyBulkSelection.values()].filter(item =>
     !morningAssemblyLatenessToday.has(morningAssemblyStudentKey(item.className,item.name)));
@@ -10333,7 +10350,12 @@ async function loadMorningAssemblyLatenessToday() {
   }
 }
 async function recordMorningAssemblyLateness(className,studentName,button) {
-  if (!canUseMorningAssemblyLateness()) { showToast('انتهت فترة التسجيل أو لم تعد المناوبة مفعلة.', 'error'); refreshMorningAssemblyLatenessCard(); return; }
+  if (!canUseMorningAssemblyLateness()) {
+    showToast(isMorningAssemblyRegistrationOpen()
+      ? 'لا تملك صلاحية التسجيل حالياً.'
+      : 'انتهى وقت تسجيل تأخر الطابور. لا يمكن إضافة طالب متأخراً عن الطابور بعد الساعة 8:30 صباحاً. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.', 'error');
+    refreshMorningAssemblyLatenessCard(); return;
+  }
   if (!morningAssemblyLatenessTodayLoaded) {
     showToast('انتظر حتى يتم تحميل حالة تسجيل الطلاب.', 'info');
     return;

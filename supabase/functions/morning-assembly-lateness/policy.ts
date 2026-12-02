@@ -26,6 +26,21 @@ export function latenessAbsenceDays(count:number):number {
   return Math.floor(Math.max(0,Math.trunc(Number(count)||0))/4);
 }
 
+export function canAccessMorningLateness(input: {
+  principalType: "admin" | "teacher" | "custom";
+  permission: boolean;
+  nonDutyPermission?: boolean;
+  dutyToday: boolean;
+  weekday: string;
+  assignedDutyDay: string;
+}): boolean {
+  if (input.principalType === "admin") return true;
+  if (input.principalType === "custom") return input.permission === true;
+  if (input.principalType !== "teacher" || !SCHOOL_DAYS.includes(input.weekday as typeof SCHOOL_DAYS[number])) return false;
+  return (input.dutyToday !== false && input.assignedDutyDay === input.weekday)
+    || input.nonDutyPermission === true;
+}
+
 export function canUseMorningLateness(input: {
   principalType: "admin" | "teacher" | "custom";
   permission: boolean;
