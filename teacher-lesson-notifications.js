@@ -157,7 +157,14 @@
   const currentUser = () => window.activeUser || (typeof activeUser !== "undefined" ? activeUser : null);
   const canShow = () => {
     const user = currentUser();
-    return !(typeof IS_UI_REVIEW_PREVIEW !== "undefined" && IS_UI_REVIEW_PREVIEW) && user && user.type === "teacher" &&
+    // Ordinary teachers and delegated admins backed by a teacher record can
+    // use this UI. The general administrator is intentionally excluded;
+    // the Edge Function independently verifies delegated-admin eligibility.
+    const eligiblePrincipal = user && (
+      user.type === "teacher" ||
+      (user.type === "admin" && user.name !== "مدير النظام العام")
+    );
+    return !(typeof IS_UI_REVIEW_PREVIEW !== "undefined" && IS_UI_REVIEW_PREVIEW) && eligiblePrincipal &&
       typeof hasUnexpiredAppAuthSession === "function" && hasUnexpiredAppAuthSession();
   };
 
