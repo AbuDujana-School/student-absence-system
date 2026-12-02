@@ -241,7 +241,7 @@ Deno.test("one saved attendance sheet suppresses the whole teacher-period remind
     { date_str: "2026-12-06", teacher_name: "أحمد", period: 4, class_name: "8/2" },
     { date_str: "2026-12-06", teacher_name: "سالم", period: 4, class_name: "9/1" },
     { date_str: "2026-12-06", teacher_name: "أحمد", period: 5, class_name: "8/3" },
-    { date_str: "2026-12-07", teacher_name: "أحمد", period: 4, class_name: "8/2" },
+    { date_str: "2026-12-07", teacher_name: "أحمد", period: 6, class_name: "8/2" },
   ];
   assert(
     hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "أحمد", 4),
@@ -256,7 +256,7 @@ Deno.test("one saved attendance sheet suppresses the whole teacher-period remind
     "another teacher's sheet must not suppress this teacher's reminder",
   );
   assert(
-    !hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-07", "أحمد", 4),
+    !hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "أحمد", 6),
     "a sheet from another date must not suppress today's reminder",
   );
 });
