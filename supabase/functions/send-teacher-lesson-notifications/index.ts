@@ -173,6 +173,16 @@ Deno.serve(async (request: Request) => {
   }
 
   try {
+    const { data: globalNotificationSetting, error: globalNotificationSettingError } = await db.from("school_settings")
+      .select("value").eq("key", "teacher_lesson_notifications").maybeSingle();
+    if (globalNotificationSettingError) throw globalNotificationSettingError;
+    const globalNotificationValue = globalNotificationSetting?.value && typeof globalNotificationSetting.value === "object"
+      ? globalNotificationSetting.value as Record<string, unknown>
+      : {};
+    if (globalNotificationValue.enabled === false) {
+      return reply(200, { ok: true, skipped: "disabled_by_general_admin" });
+    }
+
     webpush.setVapidDetails(notificationConfig.vapid_subject, notificationConfig.vapid_public_key, notificationConfig.vapid_private_key);
     const now = new Date();
     const { date, weekday } = muscatDateAndWeekday(now);
@@ -514,6 +524,25 @@ Deno.serve(async (request: Request) => {
             skipped++;
             return;
           }
+        }
+        const { data: latestGlobalSetting, error: latestGlobalSettingError } = await db.from("school_settings")
+          .select("value").eq("key", "teacher_lesson_notifications").maybeSingle();
+        if (latestGlobalSettingError) throw latestGlobalSettingError;
+        const latestGlobalValue = latestGlobalSetting?.value && typeof latestGlobalSetting.value === "object"
+          ? latestGlobalSetting.value as Record<string, unknown>
+          : {};
+        if (latestGlobalValue.enabled === false) {
+          const { error: disabledUpdateError } = await db.from("teacher_lesson_notification_deliveries")
+            .update({
+              status: "failed", locked_until: null,
+              last_error: "أوقف المدير العام التنبيهات قبل الإرسال.",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
+            .eq("status", "sending").eq("attempts", nextAttempt);
+          if (disabledUpdateError) throw disabledUpdateError;
+          skipped++;
+          return;
         }
         const payload = notificationPayload(event);
         await webpush.sendNotification({
