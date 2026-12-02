@@ -68,6 +68,14 @@ export function obsoleteLessonNotificationRetryIds(
   return [...new Set(retryEventIds)].filter((eventId) => !currentIds.has(eventId));
 }
 
+/** Confirm a pending delivery still belongs to the teacher who owns the event. */
+export function isLessonNotificationDeliveryForTeacher(
+  eventTeacherName: string,
+  subscriptionTeacherName: string,
+): boolean {
+  return eventTeacherName.length > 0 && eventTeacherName === subscriptionTeacherName;
+}
+
 /**
  * Find periods with a start or ending-soon event inside the initial catch-up
  * window. Supports both explicit end clocks and the duration formats accepted
