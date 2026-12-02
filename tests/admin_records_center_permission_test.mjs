@@ -614,11 +614,12 @@ test("School Day Pulse stacks unrecorded classes above recorded classes on every
 test("PWA release identifier updates the worker URL and rotates only school app caches", () => {
   const serviceWorker = fs.readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const appBuild = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
-  const workerBuild = html.match(/workerContainer\\.register\\("\\.\\/sw\\.js\\?v=([^"]+)"/)?.[1];
+  const workerMarker = 'workerContainer.register("./sw.js?v=';
+  const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
   assert.equal(appBuild, "2026-12-02-pwa-update-1");
   assert.equal(workerBuild, appBuild, "The service-worker URL must change whenever the app build identifier changes");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v86';/);
   assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v82';/);
-  assert.match(serviceWorker, /const isSchoolAppCache = key => key\\.startsWith\\('abudujana-app-'\\) \\|\\| key\\.startsWith\\('abudujana-static-'\\)/);
+  assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });
