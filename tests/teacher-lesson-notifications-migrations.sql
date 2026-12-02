@@ -67,7 +67,7 @@ BEGIN
   IF sentinel_note IS DISTINCT FROM 'school data must remain unchanged' THEN
     RAISE EXCEPTION 'The unrelated school-data sentinel was modified';
   END IF;
-END $;
+END $$;
 
 INSERT INTO vault.decrypted_secrets(name,decrypted_secret) VALUES
   ('teacher_lesson_cron_secret','dummy-cron-secret'),
@@ -77,7 +77,7 @@ INSERT INTO vault.decrypted_secrets(name,decrypted_secret) VALUES
   ('project_url','https://project.example.test'),
   ('publishable_key','dummy-publishable-key');
 
-DO $
+DO $$
 DECLARE
   config jsonb;
 BEGIN
@@ -88,10 +88,10 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role must execute the Vault config function';
   END IF;
-END $;
+END $$;
 
 SET ROLE service_role;
-DO $
+DO $$
 DECLARE
   config jsonb;
 BEGIN
@@ -102,7 +102,7 @@ BEGIN
      OR config->>'vapid_subject' IS DISTINCT FROM 'https://school.example.test' THEN
     RAISE EXCEPTION 'Vault config RPC did not return the expected server-side test settings';
   END IF;
-END $;
+END $$;
 RESET ROLE;
 
 INSERT INTO public.teacher_lesson_notification_events (
