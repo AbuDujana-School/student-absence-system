@@ -48,7 +48,7 @@
   const launcher = document.createElement("button");
   launcher.id = "teacherLessonNoticeLauncher";
   launcher.type = "button";
-  launcher.innerHTML = '<span class="tln-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span>تنبيهات حصصي</span>';
+  launcher.innerHTML = '<span class="tln-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span>تسجيل الهاتف للتنبيهات</span>';
   launcher.setAttribute("aria-expanded", "false");
   const panel = document.createElement("section");
   panel.id = "teacherLessonNoticePanel";
@@ -58,7 +58,7 @@
     <div class="tln-header">
       <div class="tln-brand">
         <span class="tln-brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span>
-        <div><div class="tln-title">تنبيهات حصصي</div><div id="tlnTeacher" class="tln-muted">مرتبطة بحساب المعلم الحالي</div></div>
+        <div><div class="tln-title">تسجيل الهاتف لاستقبال التنبيهات</div><div id="tlnTeacher" class="tln-muted">مرتبطة بحساب المعلم الحالي</div></div>
       </div>
       <button type="button" id="tlnClose" class="tln-close" aria-label="إغلاق">✕</button>
     </div>
@@ -66,7 +66,7 @@
     <div class="tln-card">
       <div class="tln-toggle-row">
         <div>
-          <div class="tln-card-title">إشعارات هذا الجهاز</div>
+          <div class="tln-card-title">تسجيل هذا الجهاز مرة واحدة</div>
           <div id="tlnStatus" class="tln-status" role="status" aria-live="polite">جارٍ التحقق من الحالة…</div>
         </div>
         <button type="button" id="tlnPushToggle" class="tln-push-toggle" aria-pressed="false" disabled>جارٍ التحقق</button>
@@ -95,10 +95,10 @@
   const updatePushToggle = () => {
     const button = document.getElementById("tlnPushToggle");
     if (!button) return;
-    button.textContent = pushBusy ? "جارٍ التحديث" : (pushEnabled ? "مفعّل" : "معطّل");
+    button.textContent = pushBusy ? "جارٍ التسجيل" : (pushEnabled ? "تم التسجيل" : "تسجيل الجهاز");
     button.setAttribute("aria-pressed", String(pushEnabled));
     button.classList.toggle("is-enabled", pushEnabled);
-    button.disabled = pushBusy || !pushStateKnown;
+    button.disabled = pushBusy || !pushStateKnown || pushEnabled;
   };
   const setPushState = (enabled, message) => {
     pushEnabled = Boolean(enabled);
@@ -184,6 +184,69 @@
     if (!response.ok) throw new Error(data.error || "تعذر تنفيذ طلب الإشعارات.");
     return data;
   };
+
+  const isGeneralAdminUser = () => {
+    const user = currentUser();
+    return user?.type === "admin" && user?.name === "مدير النظام العام";
+  };
+  function mountGeneralAdminNotificationControl() {
+    const section = document.getElementById("sec-security");
+    const existing = document.getElementById("globalTeacherLessonNotificationControl");
+    if (!isGeneralAdminUser()) {
+      existing?.remove();
+      return;
+    }
+    if (!section || existing) return;
+    const card = document.createElement("section");
+    card.id = "globalTeacherLessonNotificationControl";
+    card.dir = "rtl";
+    card.className = "rounded-3xl border-2 border-emerald-300 dark:border-emerald-800 bg-gradient-to-br from-emerald-50 via-white to-teal-50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/30 p-5 sm:p-6 space-y-4 shadow-sm";
+    card.innerHTML = '<div class="flex items-start gap-3"><span class="w-12 h-12 shrink-0 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200 flex items-center justify-center text-xl"><i class="fa-solid fa-bell-concierge"></i></span><div class="min-w-0"><h5 class="font-black text-sm text-slate-900 dark:text-white">التحكم المركزي في تنبيهات الحصص</h5><p class="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">هذا المفتاح يوقف أو يشغّل جميع تنبيهات بداية الحصص وتذكير رصد الغياب لجميع المعلمين، وفق جداولهم.</p></div></div><div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-slate-950/40 p-4"><div><div id="globalTeacherLessonNotificationStatus" class="text-sm font-black text-emerald-800 dark:text-emerald-200">جارٍ قراءة الحالة…</div><div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">التحكم متاح لمدير النظام العام فقط</div></div><button type="button" id="globalTeacherLessonNotificationToggle" class="min-w-32 rounded-xl bg-emerald-700 px-5 py-3 text-xs font-black text-white shadow-md disabled:opacity-60" disabled>جارٍ التحميل</button></div><div id="globalTeacherLessonNotificationFeedback" class="text-xs font-bold text-slate-600 dark:text-slate-300" role="status" aria-live="polite"></div>';
+    section.prepend(card);
+    const statusNode = card.querySelector("#globalTeacherLessonNotificationStatus");
+    const button = card.querySelector("#globalTeacherLessonNotificationToggle");
+    const feedback = card.querySelector("#globalTeacherLessonNotificationFeedback");
+    let enabled = true;
+    let busy = false;
+    const render = () => {
+      statusNode.textContent = enabled ? "التنبيهات مفعّلة لجميع المعلمين" : "التنبيهات متوقفة لجميع المعلمين";
+      statusNode.className = enabled
+        ? "text-sm font-black text-emerald-800 dark:text-emerald-200"
+        : "text-sm font-black text-red-700 dark:text-red-300";
+      button.textContent = busy ? "جارٍ الحفظ…" : (enabled ? "إيقاف جميع التنبيهات" : "تشغيل جميع التنبيهات");
+      button.className = "min-w-32 rounded-xl px-5 py-3 text-xs font-black text-white shadow-md disabled:opacity-60 " + (enabled ? "bg-red-700" : "bg-emerald-700");
+      button.disabled = busy;
+    };
+    const load = async () => {
+      try {
+        const result = await request({ action: "admin_get_notification_control" });
+        enabled = result.enabled !== false;
+        feedback.textContent = "تم تحميل حالة التحكم المركزي.";
+      } catch (error) {
+        feedback.textContent = error.message || "تعذر قراءة الحالة.";
+        button.disabled = true;
+      }
+      render();
+    };
+    button.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true;
+      render();
+      try {
+        const result = await request({ action: "admin_set_notification_control", enabled: !enabled });
+        enabled = result.enabled === true;
+        feedback.textContent = enabled
+          ? "تم تشغيل جميع التنبيهات وفق جداول المعلمين."
+          : "تم إيقاف جميع تنبيهات الحصص لجميع المعلمين.";
+      } catch (error) {
+        feedback.textContent = error.message || "تعذر حفظ الإعداد.";
+      } finally {
+        busy = false;
+        render();
+      }
+    });
+    load();
+  }
 
   let cachedVapidPublicKey = "";
   let vapidPublicKeyPromise = null;
@@ -379,8 +442,7 @@
     pushBusy = true;
     updatePushToggle();
     try {
-      if (pushEnabled) await disableDeviceNotifications();
-      else await enableDeviceNotifications();
+      if (!pushEnabled) await enableDeviceNotifications();
     } catch (error) {
       status(error.message || "تعذر تحديث حالة الإشعارات.");
       showToast(error.message || "تعذر تحديث حالة الإشعارات.");
@@ -392,6 +454,7 @@
 
   let visibilityRefreshId = 0;
   const refreshVisibility = () => {
+    mountGeneralAdminNotificationControl();
     const allowed = canShow() && !document.body.classList.contains("login-mode");
     launcher.style.display = allowed ? "flex" : "none";
     if (!allowed) {
@@ -434,11 +497,12 @@
         const state = await request({ action: "status", endpoint: subscription.endpoint });
         if (refreshId !== visibilityRefreshId || pushBusy) return;
         if (state.registeredForCurrentTeacher) {
-          setPushState(true, "إشعارات هذا الجهاز مفعّلة.");
+          setPushState(true, "هذا الجهاز مسجل بالفعل لاستقبال التنبيهات.");
+          launcher.style.display = "none";
         } else if (state.registeredToAnotherTeacher) {
           setPushState(false, "هذا الجهاز مرتبط بحساب معلم آخر.");
         } else {
-          setPushState(false, "الإشعارات غير مفعّلة لهذا الحساب.");
+          setPushState(false, "سجّل هذا الجهاز مرة واحدة لاستقبال تنبيهات الجدول.");
         }
       } catch {
         if (refreshId === visibilityRefreshId && !pushBusy) {
