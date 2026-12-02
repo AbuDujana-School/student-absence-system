@@ -283,6 +283,14 @@
   if (navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener("message", (event) => {
       if (event.data?.type === "TEACHER_LESSON_NOTIFICATION") {
+        const recipientName = String(event.data.teacherName || "").trim();
+        const user = currentUser();
+        // Service Worker messages are delivered to every same-origin app tab.
+        // Do not display another teacher's class details in a tab signed into
+        // a different account, or in a logged-out/login screen.
+        if (!recipientName || !user?.name ||
+            String(user.name).trim() !== recipientName ||
+            !canShow() || document.body.classList.contains("login-mode")) return;
         showToast(String(event.data.title || "تنبيه الحصة") + (event.data.body ? " — " + event.data.body : ""));
         playAlertTone();
         if (panel.dataset.open === "true") loadTodayHistory();
