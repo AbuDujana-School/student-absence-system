@@ -6,6 +6,7 @@ import {
   buildLessonNotificationEvents,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
+  obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
   type LessonCell,
   type PeriodTiming,
@@ -28,6 +29,18 @@ const jsonHeaders = {
 
 function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: jsonHeaders });
+}
+
+async function closeObsoleteRetryDeliveries(eventIds: string[], now: Date): Promise<void> {
+  if (!eventIds.length) return;
+  const { error } = await db.from("teacher_lesson_notification_deliveries")
+    .update({
+      status: "failed", locked_until: null,
+      last_error: "لم يعد الحدث مطابقاً لخلايا الجدول النشطة الحالية.",
+      updated_at: now.toISOString(),
+    })
+    .eq("status", "pending").in("event_id", eventIds);
+  if (error) throw error;
 }
 
 function constantTimeEqual(left: string, right: string): boolean {
@@ -239,7 +252,10 @@ Deno.serve(async (request: Request) => {
       .eq("version_id", version.id).eq("weekday", weekday)
       .eq("cell_status", "teaching").in("period", [...candidatePeriods]);
     if (cellsError) throw cellsError;
-    if (!cells?.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
+    if (!cells?.length) {
+      await closeObsoleteRetryDeliveries([...retryEventIds], now);
+      return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
+    }
 
     // Use the same reviewed Arabic-name resolution rules as timetable-management.
     // Ambiguous or unresolved source names are deliberately excluded.
@@ -257,7 +273,10 @@ Deno.serve(async (request: Request) => {
       group.push(cell as LessonCell);
       cellsByTeacher.set(name, group);
     }
-    if (!cellsByTeacher.size) return reply(200, { ok: true, skipped: "no_resolved_teachers", date, weekday });
+    if (!cellsByTeacher.size) {
+      await closeObsoleteRetryDeliveries([...retryEventIds], now);
+      return reply(200, { ok: true, skipped: "no_resolved_teachers", date, weekday });
+    }
 
     const currentEvents = [];
     for (const [teacherName, teacherCells] of cellsByTeacher) {
@@ -265,6 +284,14 @@ Deno.serve(async (request: Request) => {
         teacherName, scheduleVersionId: String(version.id), date, weekday, cells: teacherCells, periodTimings: timings,
       }));
     }
+    // If a teacher, period, or teaching status changed within the same
+    // schedule version, the old event ID is no longer reconstructed. Close
+    // its pending deliveries instead of scanning the stale row every minute.
+    const obsoleteRetryIds = obsoleteLessonNotificationRetryIds(
+      [...retryEventIds], currentEvents,
+    );
+    await closeObsoleteRetryDeliveries(obsoleteRetryIds, now);
+
     const dueEvents = currentEvents.filter((event) => {
       return duePeriods.has(event.period) &&
         isLessonNotificationEventWithinWindow(event.scheduledAt, now, 180_000);
