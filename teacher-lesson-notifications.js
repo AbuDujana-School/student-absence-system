@@ -147,7 +147,7 @@
     const pinButton = document.getElementById("changeTeacherPinBtn");
     pinButton.insertAdjacentElement("afterend", launcher);
   } else {
-    document.body.appendChild(launcher);
+    document.body.append(launcher);
   }
   document.body.append(panel, toast);
 
