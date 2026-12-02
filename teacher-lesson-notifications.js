@@ -40,7 +40,7 @@
     <div id="tlnStatus" class="tln-muted" role="status" style="margin-top:7px">جارٍ التحقق من الجاهزية…</div>
     <div style="height:1px;background:#dce8ec;margin:13px 0"></div>
     <div class="tln-row"><strong style="font-size:13px">سجل إشعارات اليوم</strong><button type="button" id="tlnRefreshHistory" class="tln-secondary">تحديث</button></div>
-    <div id="tlnHistory" class="tln-history" aria-live="polite"><div class="tln-muted">سيظهر هنا سجل الإشعارات التي وصلت إلى أجهزتك اليوم.</div></div>
+    <div id="tlnHistory" class="tln-history" aria-live="polite"><div class="tln-muted">سيظهر هنا سجل الإشعارات التي تم تسليمها إلى أحد الأجهزة المرتبطة بحسابك اليوم.</div></div>
     <div class="tln-muted" style="margin-top:12px">ملاحظة: صوت الإشعار الخارجي يخضع لإعدادات الهاتف ووضع الصامت والتركيز.</div>
   `;
   const toast = document.createElement("div");
@@ -111,7 +111,7 @@
       if (!Array.isArray(result.items) || !result.items.length) {
         const empty = document.createElement("div");
         empty.className = "tln-muted";
-        empty.textContent = "لا توجد إشعارات وصلت إلى أجهزتك اليوم.";
+        empty.textContent = "لا توجد إشعارات تم تسليمها إلى أحد الأجهزة المرتبطة بحسابك اليوم.";
         host.appendChild(empty);
         return;
       }
