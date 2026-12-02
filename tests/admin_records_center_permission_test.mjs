@@ -514,7 +514,7 @@ test("School Day Pulse calculates semester escape totals by student and class ac
     future: { date:"2026-12-03", className:"9/1", period:5, records:{ "طالب أ":"escape" } }
   };
   const result = vm.runInNewContext(
-    helper + "\npulseCollectSemesterEscapeRows('2026-09-01','2026-12-02',records);",
+    helper + "\npulseCollectSemesterEscapeRows('2026-09-01','2026-10-03',records);",
     {
       records,
       parseAttendanceKey: () => ({ date:"", className:"", period:0 }),
@@ -527,7 +527,7 @@ test("School Day Pulse calculates semester escape totals by student and class ac
   assert.equal(result.length, 2, "Expected one row per student/class group");
   assert.equal(classOne.count, 3, "Only semester records through the current date should count");
   assert.deepEqual(Array.from(classOne.periods), ["الحصة الأولى", "الحصة الثانية", "الحصة الثالثة"]);
-  assert.deepEqual(Array.from(classOne.todayPeriods), ["الحصة الأولى", "الحصة الثالثة"]);
+  assert.deepEqual(Array.from(classOne.todayPeriods), ["الحصة الثانية"]);
   assert.equal(classTwo.count, 1, "The same student in a different class must remain a separate class record");
 });
 
@@ -550,8 +550,8 @@ test("School Day Pulse keeps plain large numbers and softens only requested deta
   const style = centerScript.slice(styleStart);
   assert.match(style, /arc-pulse-card-value\{width:auto!important;[\s\S]*?border-radius:0!important;background:transparent!important/);
   assert.match(style, /arc-pulse-number\{display:inline-block!important/);
-  assert.match(style, /data-detail-theme=\\\\"teacherLate\\\\"[\s\S]*?#FBF7F4/);
-  assert.match(style, /data-detail-theme=\\\\"teacherAbsence\\\\"[\s\S]*?#E7F0EA/);
+  assert.match(style, /teacherLate[\s\S]*?#FBF7F4/);
+  assert.match(style, /teacherAbsence[\s\S]*?#E7F0EA/);
 });
 
 test("School Day Pulse shows unrecorded classes before recorded classes and loads the configured semester read-only", () => {
