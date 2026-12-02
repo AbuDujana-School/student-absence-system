@@ -15,6 +15,38 @@
 -- This job invokes the dispatcher once per minute. All lesson time decisions
 -- are made by the function in Asia/Muscat, not by the database server timezone.
 -- Make re-application safe: remove only this feature's prior named job.
+-- Refuse to schedule if the required extensions or Vault entries are missing.
+-- This preflight intentionally runs before unscheduling/replacing the feature job.
+do $preflight$
+declare
+  missing_secrets text;
+begin
+  if to_regnamespace('cron') is null then
+    raise exception 'pg_cron is not enabled; enable it before scheduling lesson notifications.';
+  end if;
+  if to_regnamespace('net') is null then
+    raise exception 'pg_net is not enabled; enable it before scheduling lesson notifications.';
+  end if;
+  if to_regnamespace('vault') is null or to_regclass('vault.decrypted_secrets') is null then
+    raise exception 'Supabase Vault is not available in this project.';
+  end if;
+
+  select string_agg(required.name, ', ' order by required.name)
+    into missing_secrets
+  from unnest(array['project_url', 'publishable_key', 'teacher_lesson_cron_secret']) as required(name)
+  where not exists (
+    select 1
+    from vault.decrypted_secrets as stored
+    where stored.name = required.name
+      and length(btrim(coalesce(stored.decrypted_secret, ''))) > 0
+  );
+
+  if missing_secrets is not null then
+    raise exception 'Missing non-empty Vault secrets: %', missing_secrets;
+  end if;
+end
+$preflight$;
+
 select cron.unschedule(jobid)
 from cron.job
 where jobname = 'teacher-lesson-notifications-every-minute';
