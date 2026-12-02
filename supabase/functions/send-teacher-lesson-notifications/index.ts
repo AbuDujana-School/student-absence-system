@@ -4,6 +4,8 @@ import webpush from "npm:web-push@3.6.7";
 import { matchSystemTeacherName, type SystemTeacher } from "../timetable-management/timetable_import.ts";
 import {
   buildLessonNotificationEvents,
+  buildLessonNotificationCopy,
+  hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
   isLessonNotificationDeliveryForTeacher,
   isLessonNotificationEventWithinWindow,
@@ -121,18 +123,6 @@ function periodTimingMap(value: unknown, periodCount: number): Record<string, Pe
   return result;
 }
 
-function formatMuscatClock(iso: string): string {
-  const date = new Date(iso);
-  const clock = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(date);
-  const [hourText, minute] = clock.split(":");
-  const hour = Number(hourText);
-  const suffix = hour < 12 ? "ص" : "م";
-  const hour12 = hour % 12 || 12;
-  return `${String(hour12).padStart(2, "0")}:${minute} ${suffix}`;
-}
-
 function notificationPayload(event: {
   event_id: string;
   teacher_name: string;
@@ -142,28 +132,16 @@ function notificationPayload(event: {
   class_sections: unknown;
   subject?: string;
 }) {
-  const classes = Array.isArray(event.class_sections)
-    ? event.class_sections.map((item) => {
-      if (typeof item === "string") return item.trim();
-      if (item && typeof item === "object") {
-        const row = item as Record<string, unknown>;
-        return String(row.label ?? row.name ?? row.className ?? "").trim();
-      }
-      return "";
-    }).filter(Boolean)
-    : [];
-  const classText = classes.length ? classes.join("، ") : "راجع جدولك";
-  const subjectText = String(event.subject || "").trim();
-  const subjectSuffix = subjectText ? ` • ${subjectText}` : "";
-  const title = event.kind === "start"
-    ? `بدأت الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][event.period - 1] || event.period}`
-    : `ينتهي وقت الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][event.period - 1] || event.period} بعد دقيقتين`;
-  const body = event.kind === "start"
-    ? `الصف ${classText}${subjectSuffix} • ${formatMuscatClock(event.scheduled_at)}`
-    : `تبقّت دقيقتان على نهاية الحصة • الصف ${classText}${subjectSuffix}`;
+  const copy = buildLessonNotificationCopy({
+    period: event.period,
+    kind: event.kind,
+    scheduledAt: event.scheduled_at,
+    classSections: event.class_sections,
+    subject: event.subject,
+  });
   return {
-    title,
-    body,
+    title: copy.title,
+    body: copy.body,
     tag: event.event_id.slice(0, 120),
     eventId: event.event_id,
     teacherName: event.teacher_name,
@@ -323,17 +301,57 @@ Deno.serve(async (request: Request) => {
     );
     await closeObsoleteRetryDeliveries(obsoleteRetryIds, now);
 
-    const dueEvents = currentEvents.filter((event) => {
-      return duePeriods.has(event.period) &&
-        isLessonNotificationEventWithinWindow(event.scheduledAt, now, 180_000);
-    });
+    const dueEventCandidates = currentEvents.filter((event) =>
+      duePeriods.has(event.period) &&
+      isLessonNotificationEventWithinWindow(event.scheduledAt, now, 180_000)
+    );
     // A retry can outlive the initial 3-minute window, but only for 10 minutes
     // after its scheduled time and only while the same event exists in the
     // current active timetable reconstructed above.
-    const dispatchEvents = currentEvents.filter((event) => {
-      return isLessonNotificationEventWithinWindow(event.scheduledAt, now, 10 * 60_000) &&
-        (duePeriods.has(event.period) || retryEventIds.has(event.id));
-    });
+    const dispatchEventCandidates = currentEvents.filter((event) =>
+      isLessonNotificationEventWithinWindow(event.scheduledAt, now, 10 * 60_000) &&
+      (duePeriods.has(event.period) || retryEventIds.has(event.id))
+    );
+
+    // The ending reminder is unnecessary once this teacher has saved even one
+    // class attendance sheet in the same Muscat school day and lesson period.
+    // The lookup intentionally does not filter by class_name: one class is enough.
+    const reminderCandidates = dispatchEventCandidates.filter((event) => event.kind === "ending_soon");
+    const recordedAttendanceRows: Array<{ date_str: string; teacher_name: string; period: number | string }> = [];
+    if (reminderCandidates.length) {
+      const reminderTeachers = [...new Set(reminderCandidates.map((event) => event.teacherName))];
+      const reminderPeriods = [...new Set(reminderCandidates.map((event) => event.period))];
+      const { data, error } = await db.from("attendance")
+        .select("date_str,teacher_name,period")
+        .eq("date_str", date)
+        .in("teacher_name", reminderTeachers)
+        .in("period", reminderPeriods);
+      if (error) throw error;
+      recordedAttendanceRows.push(...(data || []));
+    }
+    const suppressedReminderIds = new Set(reminderCandidates
+      .filter((event) => hasTeacherRecordedAttendanceForPeriod(
+        recordedAttendanceRows, date, event.teacherName, event.period,
+      ))
+      .map((event) => event.id));
+
+    // Close older pending retries too, so a saved attendance sheet cannot leave
+    // a reminder queued for another attempt later in the retry window.
+    if (suppressedReminderIds.size) {
+      const { error } = await db.from("teacher_lesson_notification_deliveries")
+        .update({
+          status: "failed",
+          locked_until: null,
+          last_error: "تم حفظ رصد الغياب للحصة؛ أُلغي تذكير نهاية الحصة.",
+          updated_at: now.toISOString(),
+        })
+        .eq("status", "pending")
+        .in("event_id", [...suppressedReminderIds]);
+      if (error) throw error;
+    }
+
+    const dueEvents = dueEventCandidates.filter((event) => !suppressedReminderIds.has(event.id));
+    const dispatchEvents = dispatchEventCandidates.filter((event) => !suppressedReminderIds.has(event.id));
 
     if (dispatchEvents.length) {
       // Refresh persisted event details from the current timetable for both
@@ -470,6 +488,33 @@ Deno.serve(async (request: Request) => {
       }
 
       try {
+        // Recheck immediately before the external Push call. This closes the
+        // race where the teacher saves attendance after the bulk lookup above.
+        if (event.kind === "ending_soon") {
+          const { data: savedSheets, error: attendanceError } = await db.from("attendance")
+            .select("record_key")
+            .eq("date_str", date)
+            .eq("teacher_name", event.teacher_name)
+            .eq("period", event.period)
+            .limit(1);
+          if (attendanceError) throw attendanceError;
+          if (savedSheets?.length) {
+            const { error: suppressedUpdateError } = await db.from("teacher_lesson_notification_deliveries")
+              .update({
+                status: "failed",
+                locked_until: null,
+                last_error: "تم حفظ رصد الغياب للحصة قبل الإرسال؛ أُلغي التذكير.",
+                updated_at: new Date().toISOString(),
+              })
+              .eq("event_id", delivery.event_id)
+              .eq("endpoint", delivery.endpoint)
+              .eq("status", "sending")
+              .eq("attempts", nextAttempt);
+            if (suppressedUpdateError) throw suppressedUpdateError;
+            skipped++;
+            return;
+          }
+        }
         const payload = notificationPayload(event);
         await webpush.sendNotification({
           endpoint: subscription.endpoint,
