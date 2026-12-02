@@ -73,6 +73,7 @@ test("push event displays a valid lesson notification and forwards it to open pa
       tag: "event-4-start",
       timestamp: 1_797_000_000_000,
       url: "./",
+      teacherName: "أحمد",
     }) },
   });
 
@@ -83,6 +84,23 @@ test("push event displays a valid lesson notification and forwards it to open pa
   assert.equal(harness.shown[0].options.timestamp, 1_797_000_000_000);
   assert.equal(messages.length, 1);
   assert.equal(messages[0].type, "TEACHER_LESSON_NOTIFICATION");
+  assert.equal(messages[0].teacherName, "أحمد");
+});
+
+
+test("push without a recipient identity is not broadcast into arbitrary app tabs", async () => {
+  const messages = [];
+  const client = { postMessage: (message) => messages.push(message) };
+  const harness = createWorkerHarness([client]);
+  await runWaitUntil(harness.handlers.get("push"), {
+    data: { json: () => ({
+      title: "تنبيه الحصة",
+      body: "تفاصيل صف",
+      tag: "missing-recipient",
+    }) },
+  });
+  assert.equal(harness.shown.length, 1, "native push should still be displayed to the subscribed endpoint");
+  assert.equal(messages.length, 0, "recipient-less content must not be broadcast to open app tabs");
 });
 
 test("push event safely handles valid JSON that is not an object", async () => {
