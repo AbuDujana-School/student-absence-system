@@ -154,8 +154,8 @@ Deno.test("due-period discovery supports explicit ends and configured durations"
   const after = new Date(now.getTime() - 180_000);
   const periods = dueLessonNotificationPeriods("2026-12-06", {
     "4": { start: "09:45", end: "10:30" },
-    "5": { start: "10:45", durationMinutes: 45 },
-    "6": { start: "11:45", duration_minutes: 45 },
+    "5": { start: "09:45", durationMinutes: 45 },
+    "6": { start: "09:45", duration_minutes: 45 },
   }, now, after);
   assert(periods.includes(4), "explicit end time was not discovered");
   assert(periods.includes(5), "camelCase duration was not discovered");
