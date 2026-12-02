@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import {
   buildLessonNotificationEvents,
+  muscatWallTimeToIso,
   type LessonCell,
   type PeriodTiming,
 } from "../lesson-notifications/policy.ts";
@@ -56,6 +57,43 @@ function periodTimingMap(value: unknown, periodCount: number): Record<string, Pe
     result[String(index + 1)] = { start: item.start, end: item.end };
   }
   return result;
+}
+
+function clockMinutes(value: unknown): number | null {
+  const match = /^([01]?\\d|2[0-3]):([0-5]\\d)$/.exec(String(value ?? "").trim());
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function duePeriodNumbers(
+  date: string,
+  timings: Record<string, PeriodTiming>,
+  now: Date,
+  dueAfter: Date,
+): number[] {
+  const due = new Set<number>();
+  for (const [periodText, rawTiming] of Object.entries(timings)) {
+    const period = Number(periodText);
+    const timing = typeof rawTiming === "string" ? { start: rawTiming } : rawTiming;
+    const start = muscatWallTimeToIso(date, timing?.start);
+    if (start) {
+      const instant = Date.parse(start);
+      if (instant <= now.getTime() && instant >= dueAfter.getTime()) due.add(period);
+    }
+    const end = clockMinutes(timing?.end);
+    if (end !== null) {
+      const reminder = end - 2;
+      if (reminder >= 0) {
+        const clock = String(Math.floor(reminder / 60)).padStart(2, "0") + ":" +
+          String(reminder % 60).padStart(2, "0");
+        const reminderIso = muscatWallTimeToIso(date, clock);
+        if (reminderIso) {
+          const instant = Date.parse(reminderIso);
+          if (instant <= now.getTime() && instant >= dueAfter.getTime()) due.add(period);
+        }
+      }
+    }
+  }
+  return [...due];
 }
 
 function formatMuscatClock(iso: string): string {
@@ -130,12 +168,11 @@ Deno.serve(async (request: Request) => {
       return reply(200, { ok: true, skipped: "weekend", date, weekday });
     }
 
-    const [{ data: version, error: versionError }, { data: settings, error: settingsError }, { data: teachers, error: teachersError }] = await Promise.all([
+    const [{ data: version, error: versionError }, { data: settings, error: settingsError }] = await Promise.all([
       db.from("timetable_weekly_versions").select("id,period_count").eq("status", "active").maybeSingle(),
       db.from("school_settings").select("value").eq("key", "duty_module").maybeSingle(),
-      db.from("teachers").select("name").eq("role", "teacher"),
     ]);
-    if (versionError || settingsError || teachersError) throw versionError || settingsError || teachersError;
+    if (versionError || settingsError) throw versionError || settingsError;
     if (!version) return reply(200, { ok: true, skipped: "no_active_timetable", date, weekday });
 
     const dutyModule = settings?.value && typeof settings.value === "object"
@@ -146,13 +183,27 @@ Deno.serve(async (request: Request) => {
       return reply(503, { error: "لم يتم العثور على أوقات حصص صالحة في إعدادات duty_module." });
     }
 
+    // Most minutes have no lesson boundary. Check the eight configured times
+    // first so we avoid scanning timetable and teacher rows on idle minutes.
+    const dueAfter = new Date(now.getTime() - 180_000);
+    const duePeriods = duePeriodNumbers(date, timings, now, dueAfter);
+    if (!duePeriods.length) {
+      return reply(200, { ok: true, skipped: "no_lesson_alert_due", date, weekday });
+    }
+
     const { data: cells, error: cellsError } = await db.from("timetable_weekly_cells")
       .select("matched_teacher_name,weekday,period,cell_status,class_sections,subject")
       .eq("version_id", version.id)
       .eq("weekday", weekday)
-      .eq("cell_status", "teaching");
+      .eq("cell_status", "teaching")
+      .in("period", duePeriods);
     if (cellsError) throw cellsError;
+    const candidateNames = [...new Set((cells || []).map((cell) => String(cell.matched_teacher_name || "").trim()).filter(Boolean))];
+    if (!candidateNames.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
 
+    const { data: teachers, error: teachersError } = await db.from("teachers")
+      .select("name").eq("role", "teacher").in("name", candidateNames);
+    if (teachersError) throw teachersError;
     const teacherNames = new Set((teachers || []).map((row) => String(row.name || "").trim()).filter(Boolean));
     const cellsByTeacher = new Map<string, LessonCell[]>();
     for (const cell of (cells || [])) {
@@ -163,9 +214,6 @@ Deno.serve(async (request: Request) => {
       cellsByTeacher.set(name, group);
     }
 
-    // A three-minute catch-up window tolerates a missed minute tick without
-    // sending stale reminders much later in the lesson.
-    const dueAfter = new Date(now.getTime() - 180_000);
     const dueEvents = [];
     for (const [teacherName, teacherCells] of cellsByTeacher) {
       const events = buildLessonNotificationEvents({
