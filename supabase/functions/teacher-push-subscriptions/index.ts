@@ -46,19 +46,22 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   return name;
 }
 
+function validPushKeys(value: unknown): value is { p256dh: string; auth: string } {
+  if (!value || typeof value !== "object") return false;
+  const keys = value as Record<string, unknown>;
+  const validKey = (key: unknown, minimum: number): key is string =>
+    typeof key === "string" &&
+    key.length >= minimum && key.length <= 256 &&
+    /^[A-Za-z0-9_-]+={0,2}$/.test(key);
+  return validKey(keys.p256dh, 20) && validKey(keys.auth, 8);
+}
+
 function validSubscription(value: unknown): value is {
   endpoint: string; keys: { p256dh: string; auth: string };
 } {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
-  const keys = item.keys && typeof item.keys === "object" ? item.keys as Record<string, unknown> : {};
-  const validKey = (key: unknown, minimum: number): key is string =>
-    typeof key === "string" &&
-    key.length >= minimum && key.length <= 256 &&
-    /^[A-Za-z0-9_-]+={0,2}$/.test(key);
-  return isAllowedPushEndpoint(item.endpoint) &&
-    validKey(keys.p256dh, 20) &&
-    validKey(keys.auth, 8);
+  return isAllowedPushEndpoint(item.endpoint) && validPushKeys(item.keys);
 }
 
 Deno.serve(async (request: Request) => {
@@ -137,19 +140,25 @@ Deno.serve(async (request: Request) => {
     if (action === "unsubscribe") {
       const endpoint = body?.endpoint;
       if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
+      if (!validPushKeys(body?.keys)) return reply(400, { error: "مفاتيح الاشتراك غير صالحة." });
+      const keys = body.keys;
       const { data: removed, error } = await db.from("teacher_push_subscriptions")
         .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint)
+        .eq("p256dh", keys.p256dh).eq("auth", keys.auth)
         .select("endpoint").maybeSingle();
       if (error) return reply(500, { error: "تعذر إلغاء اشتراك الإشعارات." });
       if (!removed) {
-        // Ownership may have changed after the client checked status. In that
-        // case, fail closed so the browser does not unsubscribe another
-        // teacher's newly claimed endpoint.
+        // Fail closed if ownership OR key material changed after the client
+        // checked status. A stale tab must not unsubscribe a newer registration.
         const { data: currentRegistration, error: statusError } = await db.from("teacher_push_subscriptions")
-          .select("teacher_name").eq("endpoint", endpoint).maybeSingle();
+          .select("teacher_name,p256dh,auth").eq("endpoint", endpoint).maybeSingle();
         if (statusError) return reply(500, { error: "تعذر التحقق من ملكية الاشتراك أثناء الإلغاء." });
-        if (currentRegistration && currentRegistration.teacher_name !== teacherName) {
-          return reply(409, { error: "انتقلت ملكية هذا الجهاز إلى حساب معلم آخر؛ لم يتم إيقاف اشتراكه." });
+        if (currentRegistration && (
+          currentRegistration.teacher_name !== teacherName ||
+          currentRegistration.p256dh !== keys.p256dh ||
+          currentRegistration.auth !== keys.auth
+        )) {
+          return reply(409, { error: "تغيّرت ملكية الجهاز أو بيانات اشتراكه؛ حدّث الحالة ثم أعد المحاولة." });
         }
       }
       return reply(200, { ok: true, unsubscribed: !!removed });
