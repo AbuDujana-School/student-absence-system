@@ -156,7 +156,7 @@ test("teacher lateness duration uses the saved period start and Muscat-local led
   assert.equal(run({ period: 2, created_at: "2026-12-01T05:11:00.000Z" }, "2026-12-01", []), "غير متاح لعدم اكتمال التوقيت");
 });
 
-test("daily absence rate exposes incomplete class coverage and unlocks comparison only after all classes are recorded", () => {
+test("daily absence rate uses the full school roster while clearly exposing incomplete class coverage", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
   const end = centerScript.indexOf("\nfunction pulseMetricCard", start);
   assert.ok(start >= 0 && end > start);
@@ -209,6 +209,45 @@ test("daily absence rate exposes incomplete class coverage and unlocks compariso
   assert.equal(complete.attendanceComplete, true);
   assert.equal(complete.attendanceClasses, 2);
   assert.equal(complete.absenceRate, 33.3);
+});
+test("School Day Pulse percentages count affected students once and show an explicit daily trend", () => {
+  const start = centerScript.indexOf("function pulseUniqueStudentCount(");
+  const end = centerScript.indexOf("\\nfunction pulseMetricIcon", start);
+  assert.ok(start >= 0 && end > start, "Could not isolate School Day Pulse metric helpers");
+  const helpers = centerScript.slice(start, end);
+  const uniqueCount = vm.runInNewContext(
+    helpers + "\\npulseUniqueStudentCount(rows);",
+    { rows: [
+      { className: "9/1", name: "طالب أ" },
+      { className: "9/1", name: "طالب أ" },
+      { className: "9/1", name: "طالب ب" },
+      { className: "9/2", name: "طالب أ" }
+    ] }
+  );
+  assert.equal(uniqueCount, 3, "A student with several records in the same class counts once");
+  const rate = vm.runInNewContext(helpers + "\\npulseMetricRate(24,1000,true);");
+  assert.equal(rate, 2.4, "The percentage must use the entire school roster");
+  const unavailableRate = vm.runInNewContext(helpers + "\\npulseMetricRate(24,0,true);");
+  assert.equal(unavailableRate, null, "A missing denominator must not fabricate a percentage");
+  const down = vm.runInNewContext(helpers + "\\npulseMetricComparisonMarkup(24,30,2.4,3.0,'طالباً',true,true,true);");
+  assert.match(down, /is-down/);
+  assert.match(down, /نسبة أمس 3.0%/);
+  assert.match(down, /انخفاض/);
+  const up = vm.runInNewContext(helpers + "\\npulseMetricComparisonMarkup(35,30,3.5,3.0,'طالباً',true,true,false);");
+  assert.match(up, /is-up/);
+  assert.match(up, /ارتفاع/);
+  assert.match(up, /مقارنة أولية/);
+  const steady = vm.runInNewContext(helpers + "\\npulseMetricComparisonMarkup(30,30,3.0,3.0,'طالباً',true,true,true);");
+  assert.match(steady, /is-steady/);
+});
+test("School Day Pulse uses framed large numbers and soft teacher detail windows", () => {
+  assert.match(centerScript, /clear framed metrics and light detail sheets/);
+  assert.match(centerScript, /arc-pulse-card-value\\{display:flex!important[\\s\\S]*?border-radius:14px!important/);
+  assert.match(centerScript, /arc-pulse-card-value:before[^}]*display:none!important/);
+  assert.match(centerScript, /data-detail-theme=\\"teacherLate\\"\\]\\>section\\>header[^}]*linear-gradient\\(112deg,#315d71,#54858a\\)/);
+  assert.match(centerScript, /data-detail-theme=\\"teacherAbsence\\"/);
+  assert.match(centerScript, /arc-pulse-trend\.is-up/);
+  assert.match(centerScript, /arc-pulse-trend\.is-down/);
 });
 test("all-day class coverage counts a saved attendance snapshot from any period", () => {
   const start = centerScript.indexOf("function pulseFormatClock(");
