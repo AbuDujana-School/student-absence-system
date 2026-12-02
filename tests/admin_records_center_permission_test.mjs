@@ -592,3 +592,21 @@ test("School Day Pulse converts Arabic and Eastern Arabic numerals to English in
   assert.ok(centerScript.includes("population.toLocaleString('en-US')"));
   assert.ok(centerScript.includes("Number(yesterdayCount).toLocaleString('en-US')"));
 });
+
+test("School Day Pulse stacks unrecorded classes above recorded classes on every viewport", () => {
+  const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
+  const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
+  assert.ok(detailStart >= 0 && detailEnd > detailStart, "Could not isolate the Pulse detail renderer");
+  const detail = centerScript.slice(detailStart, detailEnd);
+  const unrecorded = detail.indexOf("الصفوف التي لم ترصد");
+  const recorded = detail.indexOf("الصفوف المرصودة");
+  assert.ok(unrecorded >= 0 && recorded > unrecorded, "Unrecorded classes must be rendered before recorded classes");
+
+  const marker = "[data-detail-theme=classCoverage] .arc-pulse-class-columns";
+  const ruleIndex = centerScript.lastIndexOf(marker);
+  const styleStart = centerScript.indexOf("School Day Pulse legibility on narrow cards and detail rows.");
+  assert.ok(styleStart >= 0 && ruleIndex > styleStart, "The vertical-order rule must be in the final Pulse style overrides");
+  const rule = centerScript.slice(ruleIndex, ruleIndex + 240);
+  assert.match(rule, /display:grid!important/);
+  assert.match(rule, /grid-template-columns:minmax\(0,1fr\)!important/);
+});
