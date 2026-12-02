@@ -109,6 +109,31 @@ export function isLessonNotificationDeliveryForTeacher(
   return eventTeacherName.length > 0 && eventTeacherName === subscriptionTeacherName;
 }
 
+
+export type AttendanceLessonRecord = {
+  date_str?: unknown;
+  teacher_name?: unknown;
+  period?: unknown;
+};
+
+/**
+ * One successfully saved attendance sheet is enough to suppress the ending
+ * reminder for this teacher/date/period, regardless of which class it covers.
+ */
+export function hasTeacherRecordedAttendanceForPeriod(
+  records: AttendanceLessonRecord[],
+  date: string,
+  teacherName: string,
+  period: number,
+): boolean {
+  const owner = teacherName.trim();
+  if (!date || !owner || !Number.isInteger(period) || period < 1 || period > 8) return false;
+  return records.some((record) =>
+    String(record.date_str ?? "").slice(0, 10) === date &&
+    String(record.teacher_name ?? "").trim() === owner &&
+    Number(record.period) === period
+  );
+}
 /**
  * Find periods with a start or ending-soon event inside the initial catch-up
  * window. Supports both explicit end clocks and the duration formats accepted
@@ -184,6 +209,42 @@ function classLabels(value: unknown): string[] {
     }
     return "";
   }).filter(Boolean);
+}
+
+
+/**
+ * Produce concise Arabic copy for the phone's native notification surface.
+ * The operating system controls font rendering; the title/body are optimized
+ * for clear RTL display and remain separate from any in-app toast.
+ */
+export function buildLessonNotificationCopy(input: {
+  period: number;
+  kind: "start" | "ending_soon";
+  scheduledAt: string;
+  classSections: unknown;
+  subject?: unknown;
+}): { title: string; body: string } {
+  const classes = classLabels(input.classSections);
+  const classText = classes.length ? classes.join("، ") : "راجع جدولك";
+  const classLabel = classes.length > 1 ? "الصفوف" : "الصف";
+  const subject = String(input.subject ?? "").trim();
+  const subjectSuffix = subject ? ` — ${subject}` : "";
+  const periodName = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"][
+    input.period - 1
+  ] || String(input.period);
+  if (input.kind === "start") {
+    const time = new Intl.DateTimeFormat("ar-OM", {
+      timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h12",
+    }).format(new Date(input.scheduledAt));
+    return {
+      title: "حان وقت حصتك",
+      body: `بدأت حصتك لل${classLabel} ${classText}${subjectSuffix} • الحصة ${periodName} • ${time}`,
+    };
+  }
+  return {
+    title: "لا تنس تسجيل الغياب",
+    body: `تبقّت دقيقتان على نهاية الحصة لل${classLabel} ${classText}${subjectSuffix} • الحصة ${periodName}`,
+  };
 }
 
 /**
