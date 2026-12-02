@@ -40,6 +40,9 @@
     #teacherLessonNoticePanel .tln-test-sound{width:100%;margin-top:10px;background:#edf4f7;color:#183653}
     #teacherLessonNoticeToast{position:fixed;inset-inline:18px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:12010;margin:auto;max-width:400px;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px 16px;background:#12344d;color:white;box-shadow:0 12px 32px #0f172a33;font:700 13px Tajawal,Arial,sans-serif;display:none;text-align:center}
     @media(max-width:480px){#teacherLessonNoticeLauncher{top:calc(env(safe-area-inset-top,0px) + 10px);inset-inline-end:10px;min-height:44px;padding:7px 11px;font-size:12px;border-radius:15px}#teacherLessonNoticePanel{inset-inline:9px;top:calc(env(safe-area-inset-top,0px) + 62px);padding:14px;border-radius:21px}}
+    #teacherLessonNoticeLauncher{position:relative;inset:auto;z-index:auto;display:none;min-height:40px;padding:7px 12px;border:1px solid rgba(20,128,120,.2);border-radius:13px;background:linear-gradient(135deg,#e6f7f2,#edf5f8);color:#17665f;font-size:11px;box-shadow:none}
+    #teacherLessonNoticeLauncher .tln-launcher-icon{width:27px;height:27px;background:rgba(14,118,111,.1);color:#087b75}
+    @media(max-width:480px){#teacherLessonNoticeLauncher{position:relative;inset:auto;min-height:38px;padding:6px 9px;font-size:10px}}
     @media(prefers-reduced-motion:reduce){#teacherLessonNoticePanel[data-open="true"]{animation:none}#teacherLessonNoticeLauncher,#teacherLessonNoticePanel button{transition:none}} 
     /* Full-screen teacher onboarding: warm, polished and unmistakably actionable. */
     #teacherLessonNoticePanel{position:fixed;inset:0;z-index:11990;display:none;overflow-y:auto;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 8%,rgba(255,255,255,.98),rgba(235,248,246,.97) 45%,rgba(221,239,241,.98) 100%);color:#183653;box-shadow:none;backdrop-filter:blur(18px);font-family:Tajawal,Arial,sans-serif}
@@ -95,7 +98,7 @@
   const launcher = document.createElement("button");
   launcher.id = "teacherLessonNoticeLauncher";
   launcher.type = "button";
-  launcher.innerHTML = '<span class="tln-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span>تسجيل الهاتف للتنبيهات</span>';
+  launcher.innerHTML = '<span class="tln-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span>إعدادات التنبيهات</span>';
   launcher.setAttribute("aria-expanded", "false");
   const panel = document.createElement("section");
   panel.id = "teacherLessonNoticePanel";
@@ -139,7 +142,14 @@
   const toast = document.createElement("div");
   toast.id = "teacherLessonNoticeToast";
   toast.setAttribute("role", "status");
-  document.body.append(launcher, panel, toast);
+  const headerActionHost = document.getElementById("changeTeacherPinBtn")?.parentElement;
+  if (headerActionHost) {
+    const pinButton = document.getElementById("changeTeacherPinBtn");
+    pinButton.insertAdjacentElement("afterend", launcher);
+  } else {
+    document.body.appendChild(launcher);
+  }
+  document.body.append(panel, toast);
 
   const status = (message) => { const node = document.getElementById("tlnStatus"); if (node) node.textContent = message; };
   let pushEnabled = false;
@@ -446,6 +456,11 @@
     if (isIOS && !isStandalone) {
       throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
     }
+    // A previous denial must be corrected in the operating-system settings;
+    // browsers will not show a fresh permission prompt in this state.
+    if (Notification.permission === "denied") {
+      throw new Error("سبق أن رفضت الإشعارات. افتح إعدادات الهاتف ← التطبيقات ← مدرسة أبو دجانة ← الإشعارات، ثم فعّل السماح بالإشعارات، وارجع إلى التطبيق واضغط التفعيل.");
+    }
     // The VAPID key is preloaded when the panel opens. Permission must be
     // requested directly from this click gesture to satisfy browser policy.
     if (!cachedVapidPublicKey) {
@@ -514,7 +529,7 @@
   const refreshVisibility = () => {
     mountGeneralAdminNotificationControl();
     const allowed = canShow() && !document.body.classList.contains("login-mode");
-    launcher.style.display = allowed ? "flex" : "none";
+    launcher.style.display = allowed && !pushEnabled ? "inline-flex" : "none";
     if (!allowed) {
       panel.dataset.open = "false";
       visibilityRefreshId++;
