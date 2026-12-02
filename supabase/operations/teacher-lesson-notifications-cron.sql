@@ -14,6 +14,11 @@
 --
 -- This job invokes the dispatcher once per minute. All lesson time decisions
 -- are made by the function in Asia/Muscat, not by the database server timezone.
+-- Make re-application safe: remove only this feature's prior named job.
+select cron.unschedule(jobid)
+from cron.job
+where jobname = 'teacher-lesson-notifications-every-minute';
+
 select cron.schedule(
   'teacher-lesson-notifications-every-minute',
   '* * * * *',
