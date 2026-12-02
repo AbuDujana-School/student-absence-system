@@ -5,57 +5,144 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    #teacherLessonNoticeLauncher{position:fixed;inset-inline-end:16px;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:11980;border:1px solid rgba(45,212,191,.45);border-radius:999px;padding:10px 15px;background:linear-gradient(135deg,#12344d,#087e83);color:#fff;font:800 13px Tajawal,Arial,sans-serif;box-shadow:0 10px 28px rgba(8,47,73,.24);display:none}
-    #teacherLessonNoticePanel{position:fixed;inset-inline:14px;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:11990;max-width:440px;margin-inline:auto;border:1px solid rgba(45,212,191,.32);border-radius:22px;padding:16px;background:rgba(248,252,253,.97);color:#183653;box-shadow:0 22px 60px rgba(15,35,55,.25);backdrop-filter:blur(18px);display:none;font-family:Tajawal,Arial,sans-serif}
-    #teacherLessonNoticePanel[data-open="true"]{display:block}
-    #teacherLessonNoticePanel button{border-radius:12px;padding:9px 12px;font:800 12px Tajawal,Arial,sans-serif}
-    #teacherLessonNoticePanel .tln-primary{background:#087e83;color:#fff}
-    #teacherLessonNoticePanel .tln-secondary{background:#e8f1f4;color:#183653}
-    #teacherLessonNoticePanel .tln-muted{font-size:11px;color:#64748b;line-height:1.7}
-    #teacherLessonNoticePanel .tln-history{max-height:180px;overflow:auto;display:grid;gap:7px;margin-top:9px}
-    #teacherLessonNoticePanel .tln-history-item{padding:9px 10px;border:1px solid #e1eaee;border-radius:12px;background:#fff;font-size:12px;line-height:1.6}
-    #teacherLessonNoticePanel .tln-history-item strong{display:block;color:#12344d;font-size:12px}
-
-    #teacherLessonNoticePanel .tln-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-    #teacherLessonNoticeToast{position:fixed;inset-inline:18px;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:12010;margin:auto;max-width:400px;border-radius:14px;padding:12px 16px;background:#12344d;color:white;box-shadow:0 12px 32px #0f172a33;font:700 13px Tajawal,Arial,sans-serif;display:none}
-    @media(max-width:480px){#teacherLessonNoticeLauncher{top:calc(env(safe-area-inset-top,0px) + 10px);inset-inline-end:10px;padding:9px 12px;font-size:12px}#teacherLessonNoticePanel{inset-inline:9px;top:calc(env(safe-area-inset-top,0px) + 56px)}}
+    #teacherLessonNoticeLauncher{position:fixed;inset-inline-end:18px;top:calc(env(safe-area-inset-top,0px) + 15px);z-index:11980;display:none;align-items:center;gap:10px;min-height:50px;padding:8px 15px;border:1px solid rgba(94,234,212,.48);border-radius:17px;background:linear-gradient(135deg,#102b45 0%,#135c68 100%);color:#fff;font:900 13px Tajawal,Arial,sans-serif;box-shadow:0 12px 30px rgba(8,47,73,.25);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+    #teacherLessonNoticeLauncher:active{transform:scale(.97)}
+    #teacherLessonNoticeLauncher .tln-launcher-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:11px;background:rgba(255,255,255,.14);color:#b8fff1}
+    #teacherLessonNoticeLauncher svg{width:19px;height:19px;display:block}
+    #teacherLessonNoticePanel{position:fixed;inset-inline:14px;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:11990;max-width:430px;margin-inline:auto;border:1px solid rgba(45,212,191,.3);border-radius:24px;padding:17px;background:linear-gradient(155deg,rgba(255,255,255,.985),rgba(239,248,249,.98));color:#183653;box-shadow:0 24px 68px rgba(15,35,55,.27);backdrop-filter:blur(20px);display:none;font-family:Tajawal,Arial,sans-serif}
+    #teacherLessonNoticePanel[data-open="true"]{display:block;animation:tlnPanelIn .2s ease-out}
+    @keyframes tlnPanelIn{from{opacity:0;transform:translateY(-7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+    #teacherLessonNoticePanel button,#teacherLessonNoticePanel select{font:800 12px Tajawal,Arial,sans-serif}
+    #teacherLessonNoticePanel button{border:0;border-radius:13px;padding:10px 13px;cursor:pointer;transition:filter .15s ease,transform .15s ease}
+    #teacherLessonNoticePanel button:active{transform:scale(.98)}
+    #teacherLessonNoticePanel button:disabled{opacity:.6;cursor:wait}
+    #teacherLessonNoticePanel .tln-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    #teacherLessonNoticePanel .tln-brand{display:flex;align-items:center;gap:11px;min-width:0}
+    #teacherLessonNoticePanel .tln-brand-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#d7f7ef,#e4f1f7);color:#087e83}
+    #teacherLessonNoticePanel .tln-brand-icon svg{width:23px;height:23px}
+    #teacherLessonNoticePanel .tln-title{font-size:17px;font-weight:950;line-height:1.4;color:#12344d}
+    #teacherLessonNoticePanel .tln-muted{font-size:11px;color:#718096;line-height:1.7}
+    #teacherLessonNoticePanel .tln-close{width:36px;height:36px;padding:0;background:#edf3f5;color:#526579;font-size:16px}
+    #teacherLessonNoticePanel .tln-divider{height:1px;background:linear-gradient(90deg,transparent,#d5e5e9,transparent);margin:15px 0}
+    #teacherLessonNoticePanel .tln-card{border:1px solid #dce9eb;border-radius:17px;background:rgba(255,255,255,.82);padding:13px}
+    #teacherLessonNoticePanel .tln-card-title{font-size:13px;font-weight:900;color:#173b52}
+    #teacherLessonNoticePanel .tln-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    #teacherLessonNoticePanel .tln-status{font-size:11px;color:#64788a;line-height:1.6;margin-top:4px}
+    #teacherLessonNoticePanel .tln-push-toggle{min-width:94px;min-height:39px;border:1px solid #d7e0e5;background:#edf1f3;color:#637282;box-shadow:inset 0 1px 2px rgba(15,23,42,.04)}
+    #teacherLessonNoticePanel .tln-push-toggle[aria-pressed="true"]{border-color:#16a879;background:linear-gradient(135deg,#0e9f6e,#07885f);color:#fff;box-shadow:0 5px 14px rgba(16,160,112,.2)}
+    #teacherLessonNoticePanel .tln-sound-card{margin-top:11px}
+    #teacherLessonNoticePanel .tln-sound-controls{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;margin-top:10px}
+    #teacherLessonNoticePanel .tln-sound-toggle{min-height:39px;background:#e7f1f3;color:#183653;white-space:nowrap}
+    #teacherLessonNoticePanel .tln-sound-toggle.is-on{background:#e2f5ed;color:#087b57}
+    #teacherLessonNoticePanel .tln-tone-wrap{display:flex;align-items:center;gap:7px;min-width:0;color:#637789;font-size:11px;font-weight:800}
+    #teacherLessonNoticePanel .tln-tone-select{width:100%;min-width:0;min-height:39px;padding:7px 9px;border:1px solid #d7e4e8;border-radius:11px;background:#fff;color:#183653;outline:none}
+    #teacherLessonNoticePanel .tln-tone-select:focus{border-color:#16a6a0;box-shadow:0 0 0 3px rgba(22,166,160,.12)}
+    #teacherLessonNoticePanel .tln-test-sound{width:100%;margin-top:10px;background:#edf4f7;color:#183653}
+    #teacherLessonNoticeToast{position:fixed;inset-inline:18px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:12010;margin:auto;max-width:400px;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px 16px;background:#12344d;color:white;box-shadow:0 12px 32px #0f172a33;font:700 13px Tajawal,Arial,sans-serif;display:none;text-align:center}
+    @media(max-width:480px){#teacherLessonNoticeLauncher{top:calc(env(safe-area-inset-top,0px) + 10px);inset-inline-end:10px;min-height:44px;padding:7px 11px;font-size:12px;border-radius:15px}#teacherLessonNoticePanel{inset-inline:9px;top:calc(env(safe-area-inset-top,0px) + 62px);padding:14px;border-radius:21px}}
+    @media(prefers-reduced-motion:reduce){#teacherLessonNoticePanel[data-open="true"]{animation:none}#teacherLessonNoticeLauncher,#teacherLessonNoticePanel button{transition:none}}
   `;
+
   document.head.appendChild(style);
 
   const launcher = document.createElement("button");
   launcher.id = "teacherLessonNoticeLauncher";
   launcher.type = "button";
-  launcher.textContent = "🔔 تنبيهات الحصص";
+  launcher.innerHTML = '<span class="tln-launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span>تنبيهات حصصي</span>';
   launcher.setAttribute("aria-expanded", "false");
   const panel = document.createElement("section");
   panel.id = "teacherLessonNoticePanel";
   panel.dir = "rtl";
   panel.setAttribute("aria-label", "إعدادات تنبيهات الحصص");
   panel.innerHTML = `
-    <div class="tln-row"><div><div style="font-size:16px;font-weight:900">تنبيهات حصصي</div><div id="tlnTeacher" class="tln-muted">مرتبطة بحساب المعلم الحالي</div></div><button type="button" id="tlnClose" class="tln-secondary" aria-label="إغلاق">✕</button></div>
-    <div style="height:1px;background:#dce8ec;margin:13px 0"></div>
-    <p class="tln-muted">ستصلك تنبيهات الحصص المسندة إليك فقط بعد تفعيل إشعارات هذا الجهاز. يعمل الإرسال في الخلفية بعد اكتمال إعداد خدمة Push.</p>
-    <div class="tln-row" style="margin-top:13px"><button type="button" id="tlnEnable" class="tln-primary">تفعيل إشعارات الهاتف</button><button type="button" id="tlnDisable" class="tln-secondary">إيقاف هذا الجهاز</button></div>
-    <div class="tln-row" style="margin-top:10px"><button type="button" id="tlnTestSound" class="tln-secondary">♪ اختبار النغمة</button><button type="button" id="tlnSoundToggle" class="tln-secondary">كتم الصوت</button></div>
-    <div id="tlnStatus" class="tln-muted" role="status" style="margin-top:7px">جارٍ التحقق من الجاهزية…</div>
-    <div style="height:1px;background:#dce8ec;margin:13px 0"></div>
-    <div class="tln-row"><strong style="font-size:13px">سجل إشعارات اليوم</strong><button type="button" id="tlnRefreshHistory" class="tln-secondary">تحديث</button></div>
-    <div id="tlnHistory" class="tln-history" aria-live="polite"><div class="tln-muted">سيظهر هنا سجل الإشعارات التي تم تسليمها إلى أحد الأجهزة المرتبطة بحسابك اليوم.</div></div>
-    <div class="tln-muted" style="margin-top:12px">ملاحظة: صوت الإشعار الخارجي يخضع لإعدادات الهاتف ووضع الصامت والتركيز.</div>
+    <div class="tln-header">
+      <div class="tln-brand">
+        <span class="tln-brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span>
+        <div><div class="tln-title">تنبيهات حصصي</div><div id="tlnTeacher" class="tln-muted">مرتبطة بحساب المعلم الحالي</div></div>
+      </div>
+      <button type="button" id="tlnClose" class="tln-close" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="tln-divider"></div>
+    <div class="tln-card">
+      <div class="tln-toggle-row">
+        <div>
+          <div class="tln-card-title">إشعارات هذا الجهاز</div>
+          <div id="tlnStatus" class="tln-status" role="status" aria-live="polite">جارٍ التحقق من الحالة…</div>
+        </div>
+        <button type="button" id="tlnPushToggle" class="tln-push-toggle" aria-pressed="false" disabled>جارٍ التحقق</button>
+      </div>
+    </div>
+    <div class="tln-card tln-sound-card">
+      <div class="tln-card-title">تنبيه الصوت</div>
+      <div class="tln-sound-controls">
+        <button type="button" id="tlnSoundToggle" class="tln-sound-toggle">الصوت مفعّل</button>
+        <label class="tln-tone-wrap" for="tlnToneSelect"><span>النغمة</span><select id="tlnToneSelect" class="tln-tone-select" aria-label="اختيار نغمة التنبيه"><option value="soft">هادئة</option><option value="double">مزدوجة</option><option value="alert">تنبيه</option></select></label>
+      </div>
+      <button type="button" id="tlnTestSound" class="tln-test-sound">♪ تجربة النغمة المختارة</button>
+    </div>
   `;
+
   const toast = document.createElement("div");
   toast.id = "teacherLessonNoticeToast";
   toast.setAttribute("role", "status");
   document.body.append(launcher, panel, toast);
 
   const status = (message) => { const node = document.getElementById("tlnStatus"); if (node) node.textContent = message; };
+  let pushEnabled = false;
+  let pushStateKnown = false;
+  let pushBusy = false;
+  const updatePushToggle = () => {
+    const button = document.getElementById("tlnPushToggle");
+    if (!button) return;
+    button.textContent = pushBusy ? "جارٍ التحديث" : (pushEnabled ? "مفعّل" : "معطّل");
+    button.setAttribute("aria-pressed", String(pushEnabled));
+    button.classList.toggle("is-enabled", pushEnabled);
+    button.disabled = pushBusy || !pushStateKnown;
+  };
+  const setPushState = (enabled, message) => {
+    pushEnabled = Boolean(enabled);
+    pushStateKnown = true;
+    updatePushToggle();
+    if (message) status(message);
+  };
   const showToast = (message) => { toast.textContent = message; toast.style.display = "block"; setTimeout(() => { toast.style.display = "none"; }, 3600); };
   let audioContext = null;
+  const SOUND_PREF_KEY = "teacherLessonSoundEnabled";
+  const TONE_PREF_KEY = "teacherLessonSoundTone";
+  const toneCatalog = {
+    soft: [
+      { frequency: 587, duration: 0.20, delay: 0, gain: 0.07 },
+      { frequency: 784, duration: 0.24, delay: 0.24, gain: 0.07 }
+    ],
+    double: [
+      { frequency: 740, duration: 0.13, delay: 0, gain: 0.075 },
+      { frequency: 988, duration: 0.16, delay: 0.19, gain: 0.075 },
+      { frequency: 740, duration: 0.13, delay: 0.45, gain: 0.075 }
+    ],
+    alert: [
+      { frequency: 880, duration: 0.12, delay: 0, gain: 0.08 },
+      { frequency: 1046, duration: 0.15, delay: 0.18, gain: 0.08 },
+      { frequency: 880, duration: 0.12, delay: 0.40, gain: 0.08 },
+      { frequency: 1046, duration: 0.22, delay: 0.58, gain: 0.08 }
+    ]
+  };
   let soundEnabled = true;
-  try { soundEnabled = localStorage.getItem("teacherLessonSoundEnabled") !== "false"; } catch {}
+  let selectedTone = "double";
+  try {
+    soundEnabled = localStorage.getItem(SOUND_PREF_KEY) !== "false";
+    const savedTone = localStorage.getItem(TONE_PREF_KEY);
+    if (savedTone && toneCatalog[savedTone]) selectedTone = savedTone;
+  } catch {}
   const updateSoundButton = () => {
     const button = document.getElementById("tlnSoundToggle");
-    if (button) button.textContent = soundEnabled ? "كتم الصوت" : "تفعيل الصوت";
+    if (!button) return;
+    button.textContent = soundEnabled ? "الصوت مفعّل" : "الصوت مكتوم";
+    button.classList.toggle("is-on", soundEnabled);
+    button.setAttribute("aria-pressed", String(soundEnabled));
+  };
+  const updateToneSelect = () => {
+    const select = document.getElementById("tlnToneSelect");
+    if (select) select.value = selectedTone;
   };
   async function playAlertTone() {
     if (!soundEnabled) return false;
@@ -64,72 +151,23 @@
     try {
       if (!audioContext || audioContext.state === "closed") audioContext = new AudioContextClass();
       await audioContext.resume();
-      [660, 880].forEach((frequency, index) => {
+      for (const note of toneCatalog[selectedTone] || toneCatalog.double) {
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
-        const start = audioContext.currentTime + index * 0.16;
+        const start = audioContext.currentTime + note.delay;
         oscillator.type = "sine";
-        oscillator.frequency.value = frequency;
+        oscillator.frequency.value = note.frequency;
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.10, start + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+        gain.gain.exponentialRampToValueAtTime(note.gain, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
         oscillator.connect(gain).connect(audioContext.destination);
         oscillator.start(start);
-        oscillator.stop(start + 0.15);
-      });
+        oscillator.stop(start + note.duration + 0.01);
+      }
       return true;
     } catch { return false; }
   }
-  function historyTitle(item) {
-    const names = ["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"];
-    return item.kind === "start"
-      ? "بدأت الحصة " + (names[Number(item.period) - 1] || item.period)
-      : "تذكير نهاية الحصة " + (names[Number(item.period) - 1] || item.period);
-  }
-  function historyBody(item) {
-    const labels = Array.isArray(item.class_sections) ? item.class_sections.map(value => {
-      if (typeof value === "string") return value;
-      if (value && typeof value === "object") return String(value.label || value.name || value.className || "");
-      return "";
-    }).filter(Boolean) : [];
-    const classText = labels.length ? labels.join("، ") : "راجع جدولك";
-    const subject = String(item.subject || "").trim();
-    const subjectText = subject ? " • " + subject : "";
-    if (item.kind === "start") {
-      const time = new Intl.DateTimeFormat("ar-OM", { timeZone:"Asia/Muscat", hour:"2-digit", minute:"2-digit" }).format(new Date(item.scheduled_at));
-      return "الصف " + classText + subjectText + " • " + time;
-    }
-    return "تبقّت دقيقتان على نهاية الحصة • الصف " + classText + subjectText;
-  }
-  async function loadTodayHistory() {
-    const host = document.getElementById("tlnHistory");
-    if (!host) return;
-    host.textContent = "جارٍ تحميل سجل اليوم…";
-    try {
-      const result = await request({ action: "history" });
-      host.replaceChildren();
-      if (!Array.isArray(result.items) || !result.items.length) {
-        const empty = document.createElement("div");
-        empty.className = "tln-muted";
-        empty.textContent = "لا توجد إشعارات تم تسليمها إلى أحد الأجهزة المرتبطة بحسابك اليوم.";
-        host.appendChild(empty);
-        return;
-      }
-      for (const item of result.items) {
-        const row = document.createElement("div");
-        row.className = "tln-history-item";
-        const title = document.createElement("strong");
-        title.textContent = historyTitle(item);
-        const body = document.createElement("span");
-        body.textContent = historyBody(item);
-        row.append(title, body);
-        host.appendChild(row);
-      }
-    } catch (error) {
-      host.textContent = error.message || "تعذر تحميل سجل اليوم.";
-    }
-  }
-  const apiUrl = () => String(typeof SA_API_URL !== "undefined" ? SA_API_URL : "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
+  const apiUrl =  const apiUrl = () => String(typeof SA_API_URL !== "undefined" ? SA_API_URL : "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
   const token = () => typeof readAppAuthToken === "function" ? readAppAuthToken() : "";
   const request = async (body) => {
     const authToken = token();
@@ -209,7 +247,9 @@
     panel.dataset.open = opening ? "true" : "false";
     launcher.setAttribute("aria-expanded", String(opening));
     if (opening) {
-      loadTodayHistory();
+      updatePushToggle();
+      updateSoundButton();
+      updateToneSelect();
       preloadVapidPublicKey().catch(() => {});
     }
   });
@@ -220,129 +260,149 @@
   document.getElementById("tlnTestSound").addEventListener("click", async () => {
     if (!soundEnabled) { showToast("الصوت مكتوم حالياً. فعّله أولاً."); return; }
     const played = await playAlertTone();
-    showToast(played ? "تم تشغيل نغمة الاختبار." : "تعذر تشغيل الصوت في هذا المتصفح.");
+    showToast(played ? "تم تشغيل النغمة المختارة." : "تعذر تشغيل الصوت في هذا المتصفح.");
   });
   document.getElementById("tlnSoundToggle").addEventListener("click", async () => {
     soundEnabled = !soundEnabled;
-    try { localStorage.setItem("teacherLessonSoundEnabled", String(soundEnabled)); } catch {}
+    try { localStorage.setItem(SOUND_PREF_KEY, String(soundEnabled)); } catch {}
     updateSoundButton();
     if (soundEnabled) await playAlertTone();
     showToast(soundEnabled ? "تم تفعيل صوت التنبيهات." : "تم كتم صوت التنبيهات.");
   });
-  document.getElementById("tlnRefreshHistory").addEventListener("click", loadTodayHistory);
+  document.getElementById("tlnToneSelect").addEventListener("change", async (event) => {
+    const nextTone = String(event.target.value || "");
+    if (!toneCatalog[nextTone]) return;
+    selectedTone = nextTone;
+    try { localStorage.setItem(TONE_PREF_KEY, selectedTone); } catch {}
+    if (soundEnabled) await playAlertTone();
+    showToast("تم اختيار نغمة التنبيه.");
+  });
   updateSoundButton();
-  document.getElementById("tlnEnable").addEventListener("click", async () => {
-    try {
-      if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
-      const expectedTeacherName = String(currentUser()?.name || "").trim();
-      if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
-      if (!("Notification" in window)) throw new Error("الإشعارات غير مدعومة في هذا المتصفح.");
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      const isStandalone = navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-      if (isIOS && !isStandalone) {
-        throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
-      }
-      // The public VAPID key is preloaded when the panel opens. Do not await
-      // network work before requestPermission(): browsers require the call to
-      // happen directly within the teacher's click gesture.
-      if (!cachedVapidPublicKey) {
-        preloadVapidPublicKey().catch(() => {});
-        throw new Error(vapidPublicKeyUnavailable
-          ? "مفتاح Push العام غير مهيأ على الخادم بعد."
-          : "يجري تجهيز خدمة الإشعارات. اضغط «تفعيل» مرة أخرى بعد لحظات.");
-      }
-      const publicKey = cachedVapidPublicKey;
-      const permissionRequest = Notification.requestPermission();
-      const permission = await permissionRequest;
-      if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
-
-      // Subscribe and transfer endpoint ownership under the same cross-tab lock
-      // used by the disable path. This prevents stale tabs from cancelling a new
-      // teacher's registration while the browser subscription is being replaced.
-      await withDeviceSubscriptionLock(expectedTeacherName, async () => {
-        const registration = await getRegistration();
-        let subscription = await registration.pushManager.getSubscription();
-        if (!subscription) subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true, applicationServerKey: decodeKey(publicKey)
-        });
-        await request({ action: "subscribe", subscription: encodeSubscription(subscription) });
-        status("تم تفعيل هذا الجهاز.");
-        showToast("تم تسجيل اشتراك الإشعارات لهذا الجهاز.");
-        loadTodayHistory();
+  updateToneSelect();
+  async function enableDeviceNotifications() {
+    if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
+    const expectedTeacherName = String(currentUser()?.name || "").trim();
+    if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
+    if (!("Notification" in window)) throw new Error("الإشعارات غير مدعومة في هذا المتصفح.");
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone = navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (isIOS && !isStandalone) {
+      throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
+    }
+    // The VAPID key is preloaded when the panel opens. Permission must be
+    // requested directly from this click gesture to satisfy browser policy.
+    if (!cachedVapidPublicKey) {
+      preloadVapidPublicKey().catch(() => {});
+      throw new Error(vapidPublicKeyUnavailable
+        ? "خدمة الإشعارات غير جاهزة حالياً. أعد المحاولة لاحقاً."
+        : "يجري تجهيز الإشعارات. اضغط على «معطّل» مرة أخرى بعد لحظات.");
+    }
+    const permissionRequest = Notification.requestPermission();
+    const permission = await permissionRequest;
+    if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
+    await withDeviceSubscriptionLock(expectedTeacherName, async () => {
+      const registration = await getRegistration();
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: decodeKey(cachedVapidPublicKey)
       });
-    } catch (error) { status(error.message || "تعذر التفعيل."); showToast(error.message || "تعذر تفعيل الإشعارات."); }
-  });
-  document.getElementById("tlnDisable").addEventListener("click", async () => {
-    try {
-      if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
-      const expectedTeacherName = String(currentUser()?.name || "").trim();
-      if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
-      await withDeviceSubscriptionLock(expectedTeacherName, async () => {
-        const registration = await getRegistration();
-        const subscription = await registration.pushManager.getSubscription();
-        if (!subscription) { status("لا يوجد اشتراك نشط."); return; }
+      await request({ action: "subscribe", subscription: encodeSubscription(subscription) });
+    });
+    setPushState(true, "إشعارات هذا الجهاز مفعّلة.");
+    showToast("تم تفعيل إشعارات هذا الجهاز.");
+  }
 
-        // Recheck ownership while holding the device-wide lock, then perform
-        // the server delete and browser unsubscribe without another app tab
-        // being able to transfer the same endpoint in between.
-        const ownership = await request({ action: "status", endpoint: subscription.endpoint });
-        if (ownership.registeredToAnotherTeacher) {
-          throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك؛ فعّل الإشعارات لنقل الملكية إليك.");
-        }
-        await request({
-          action: "unsubscribe",
-          endpoint: subscription.endpoint,
-          keys: encodeSubscription(subscription).keys
-        });
-        const removedLocally = await subscription.unsubscribe();
-        if (!removedLocally && await registration.pushManager.getSubscription()) {
-          throw new Error("لم يتمكن المتصفح من إيقاف اشتراك الجهاز. أعد المحاولة.");
-        }
-        status("تم إيقاف إشعارات هذا الجهاز.");
-        showToast("تم إلغاء اشتراك هذا الجهاز.");
+  async function disableDeviceNotifications() {
+    if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
+    const expectedTeacherName = String(currentUser()?.name || "").trim();
+    if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
+    await withDeviceSubscriptionLock(expectedTeacherName, async () => {
+      const registration = await getRegistration();
+      const subscription = await registration.pushManager.getSubscription();
+      if (!subscription) return;
+      const ownership = await request({ action: "status", endpoint: subscription.endpoint });
+      if (ownership.registeredToAnotherTeacher) {
+        throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك.");
+      }
+      await request({
+        action: "unsubscribe",
+        endpoint: subscription.endpoint,
+        keys: encodeSubscription(subscription).keys
       });
-    } catch (error) { status(error.message || "تعذر الإيقاف."); showToast(error.message || "تعذر إيقاف الإشعارات."); }
+      const removedLocally = await subscription.unsubscribe();
+      if (!removedLocally && await registration.pushManager.getSubscription()) {
+        throw new Error("لم يتمكن المتصفح من إيقاف اشتراك الجهاز. أعد المحاولة.");
+      }
+    });
+    setPushState(false, "إشعارات هذا الجهاز معطّلة.");
+    showToast("تم إيقاف إشعارات هذا الجهاز.");
+  }
+
+  document.getElementById("tlnPushToggle").addEventListener("click", async () => {
+    if (!pushStateKnown || pushBusy) return;
+    pushBusy = true;
+    updatePushToggle();
+    try {
+      if (pushEnabled) await disableDeviceNotifications();
+      else await enableDeviceNotifications();
+    } catch (error) {
+      status(error.message || "تعذر تحديث حالة الإشعارات.");
+      showToast(error.message || "تعذر تحديث حالة الإشعارات.");
+    } finally {
+      pushBusy = false;
+      updatePushToggle();
+    }
   });
 
-  let visibilityRefreshId = 0;
+  let visibilityRefreshId = 0;  let visibilityRefreshId = 0;
   const refreshVisibility = () => {
     const allowed = canShow() && !document.body.classList.contains("login-mode");
-    launcher.style.display = allowed ? "block" : "none";
+    launcher.style.display = allowed ? "flex" : "none";
     if (!allowed) {
       panel.dataset.open = "false";
       visibilityRefreshId++;
+      pushStateKnown = false;
+      pushEnabled = false;
+      updatePushToggle();
       return;
     }
     const user = currentUser();
     const name = document.getElementById("tlnTeacher");
-    if (name && user?.name) name.textContent = "مرحباً " + user.name + " — التنبيهات لجدولك فقط";
+    if (name && user?.name) name.textContent = "مرحباً " + user.name;
     const refreshId = ++visibilityRefreshId;
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      status("هذا المتصفح لا يدعم إشعارات Push.");
+      setPushState(false, "هذا المتصفح لا يدعم إشعارات الهاتف.");
       return;
     }
+    if (pushBusy) return;
+    pushStateKnown = false;
+    updatePushToggle();
     (async () => {
       try {
         const registration = await getRegistration();
         const subscription = await registration.pushManager.getSubscription();
-        if (refreshId !== visibilityRefreshId) return;
+        if (refreshId !== visibilityRefreshId || pushBusy) return;
         if (!subscription) {
-          status("لم يتم تفعيل إشعارات هذا الجهاز لهذا الحساب بعد.");
+          setPushState(false, Notification.permission === "denied"
+            ? "إذن الإشعارات محظور من إعدادات المتصفح."
+            : "الإشعارات معطّلة على هذا الجهاز.");
           return;
         }
         const state = await request({ action: "status", endpoint: subscription.endpoint });
-        if (refreshId !== visibilityRefreshId) return;
+        if (refreshId !== visibilityRefreshId || pushBusy) return;
         if (state.registeredForCurrentTeacher) {
-          status("إشعارات هذا الجهاز مفعلة لهذا الحساب.");
+          setPushState(true, "إشعارات هذا الجهاز مفعّلة.");
         } else if (state.registeredToAnotherTeacher) {
-          status("هذا الجهاز مرتبط بحساب معلم آخر. اضغط «تفعيل» لنقل الاشتراك إلى حسابك.");
+          setPushState(false, "هذا الجهاز مرتبط بحساب معلم آخر.");
         } else {
-          status("يوجد اشتراك محلي غير مرتبط بحسابك. اضغط «تفعيل» لتسجيله.");
+          setPushState(false, "الإشعارات غير مفعّلة لهذا الحساب.");
         }
       } catch {
-        if (refreshId === visibilityRefreshId) status("تعذر التحقق من حالة الاشتراك. أعد المحاولة من زر التفعيل.");
+        if (refreshId === visibilityRefreshId && !pushBusy) {
+          setPushState(false, "تعذّر التحقق من الحالة. اضغط «معطّل» لإعادة المحاولة.");
+        }
       }
     })();
   };
@@ -364,7 +424,7 @@
             !canShow() || document.body.classList.contains("login-mode")) return;
         showToast(String(event.data.title || "تنبيه الحصة") + (event.data.body ? " — " + event.data.body : ""));
         playAlertTone();
-        if (panel.dataset.open === "true") loadTodayHistory();
+
       }
     });
   }
