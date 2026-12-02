@@ -229,7 +229,7 @@
     const user = currentUser();
     const name = document.getElementById("tlnTeacher");
     if (name && user?.name) name.textContent = "مرحباً " + user.name + " — التنبيهات لجدولك فقط";
-    if (allowed) status("جاهز لربط Push بعد إعداد مفاتيح الخادم.");
+    if (allowed) status("فعّل إشعارات هذا الجهاز من الزر أعلاه. يلزم إعداد خدمة Push على الخادم.");
   };
   refreshVisibility();
   document.addEventListener("visibilitychange", refreshVisibility);
