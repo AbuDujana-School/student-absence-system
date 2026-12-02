@@ -16,6 +16,7 @@ on:
       - "sw.js"
       - "index.html"
       - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
   pull_request:
@@ -31,6 +32,7 @@ on:
       - "sw.js"
       - "index.html"
       - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
 
@@ -52,7 +54,7 @@ jobs:
           node --check teacher-lesson-notifications.js
           node --check sw.js
       - name: Test Service Worker push and notification click handling
-        run: node --test tests/teacher-lesson-notifications-sw.test.mjs
+        run: node --test tests/teacher-lesson-notifications-sw.test.mjs tests/teacher-lesson-notifications-ui.test.mjs
       - name: Verify notification asset cache version
         run: |
           node --input-type=module <<'NODE'
