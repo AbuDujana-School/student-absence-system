@@ -15,7 +15,7 @@ function makeNode(id = "") {
     textContent: "",
     innerHTML: "",
     className: "",
-    classList: { contains: () => false },
+    classList: { contains: () => false, toggle: () => {} },
     addEventListener: (name, handler) => listeners.set(name, handler),
     setAttribute: (name, value) => { this?.attributes && (this.attributes[name] = value); },
     append: (...children) => { this.children = [...(this.children || []), ...children]; },
