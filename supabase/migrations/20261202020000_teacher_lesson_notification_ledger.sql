@@ -16,6 +16,9 @@ create table if not exists public.teacher_lesson_notification_events (
 create index if not exists teacher_lesson_notification_events_due_idx
   on public.teacher_lesson_notification_events (scheduled_at);
 
+create index if not exists teacher_lesson_notification_events_teacher_date_idx
+  on public.teacher_lesson_notification_events (teacher_name, lesson_date, scheduled_at desc);
+
 create table if not exists public.teacher_lesson_notification_deliveries (
   id uuid primary key default gen_random_uuid(),
   event_id text not null references public.teacher_lesson_notification_events(event_id) on delete cascade,
