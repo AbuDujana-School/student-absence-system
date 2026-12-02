@@ -16,9 +16,6 @@ on:
       - "sw.js"
       - "index.html"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
-      - "teacher-lesson-notifications.js"
-      - "sw.js"
-      - "index.html"
   pull_request:
     paths:
       - "supabase/functions/lesson-notifications/**"
@@ -27,6 +24,10 @@ on:
       - "supabase/migrations/*teacher_push_subscriptions*"
       - "supabase/migrations/*teacher_lesson_notification_ledger*"
       - "supabase/config.toml"
+      - "supabase/operations/teacher-lesson-notifications-cron.sql"
+      - "teacher-lesson-notifications.js"
+      - "sw.js"
+      - "index.html"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
 
 permissions:
