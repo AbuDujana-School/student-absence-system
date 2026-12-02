@@ -1942,7 +1942,7 @@ async function handle(req: Request) {
   let activitySessionHash: string | null = null;
   let p: { type: string; name: string };
   let adminRecordsCenterAccess = false;
-  if (body?.action === "reports_permissions" || body?.action === "reports") {
+  if (body?.action === "reports_permissions" || body?.action === "reports" || body?.action === "admin_pulse_term_settings") {
     const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
     if (appSession) {
       activitySessionHash = appSession.tokenHash;
@@ -1951,10 +1951,15 @@ async function handle(req: Request) {
         await revokeAppSession(appSessionStore, req.headers.get("authorization"));
         return reply(401, { error: "الحساب غير موجود أو لم يعد صالحاً." });
       }
-      if (hasFullAdministrativeAccess(appPrincipal) && !(await adminStudentAffairsAccessEnabled())) {
+      if ((body?.action === "reports_permissions" || body?.action === "reports") && hasFullAdministrativeAccess(appPrincipal) && !(await adminStudentAffairsAccessEnabled())) {
         return reply(403, { error: "تم تعليق دخول مدير النظام إلى تقارير شؤون الطلبة مؤقتاً للاختبار." });
       }
       adminRecordsCenterAccess = body?.admin_records_center === true && hasAdminRecordsCenterAccess(appPrincipal.type, appPrincipal.permissions, hasFullAdministrativeAccess(appPrincipal));
+      if (body?.action === "admin_pulse_term_settings") {
+        if (!adminRecordsCenterAccess) return reply(403, { error: "لا تملك صلاحية الاطلاع على السجلات الإدارية." });
+        const settings = await readCompetitionTermSettings();
+        return reply(200, { terms: settings.terms, currentTermId: settings.currentTerm.id });
+      }
       if (!canAccessReportPermission(appPrincipal.type, appPrincipal.permissions, "reportStudentAffairs", hasFullAdministrativeAccess(appPrincipal), adminRecordsCenterAccess)) {
         return reply(403, { error: "لا تملك صلاحية دخول لوحة تقارير شؤون الطلبة." });
       }

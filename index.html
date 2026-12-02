@@ -18071,7 +18071,7 @@ function pulseCurrentTermSettings(){
  else{
   var token=(typeof appAuthSession!=='undefined'&&appAuthSession?.token)||
     (typeof readAppAuthToken==='function'?readAppAuthToken():'');
-  if(token&&typeof appAuthRequest==='function')request=appAuthRequest({action:'competition_settings',mode:'read'},token);
+  if(token&&typeof appAuthRequest==='function')request=appAuthRequest({action:'admin_pulse_term_settings',admin_records_center:true},token);
   else if(typeof saSession!=='undefined'&&saSession?.token&&typeof saRequest==='function')request=saRequest({action:'competition_settings',mode:'read'});
   else request=Promise.reject(new Error('تعذر قراءة تقويم الفصل لعدم توفر جلسة دخول موثقة.'));
  }
