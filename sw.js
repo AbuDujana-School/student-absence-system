@@ -1,11 +1,11 @@
-const CACHE_NAME = 'abudujana-app-v80';
+const CACHE_NAME = 'abudujana-app-v81';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
-  './teacher-lesson-notifications.js?v=20261202-3',
+  './teacher-lesson-notifications.js?v=20261202-4',
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
@@ -13,7 +13,7 @@ const APP_SHELL = [
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v80';
+const RUNTIME_CACHE = 'abudujana-static-v81';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -149,6 +149,7 @@ self.addEventListener('push', event => {
       payload = { title: 'تنبيه الحصة', body: event.data ? event.data.text() : '' };
     }
     const title = String(payload.title || 'تنبيه الحصة').slice(0, 90);
+    const teacherName = String(payload.teacherName || '').trim().slice(0, 120);
     const payloadTimestamp = Number(payload.timestamp);
     const options = {
       body: String(payload.body || '').slice(0, 180),
@@ -162,9 +163,19 @@ self.addEventListener('push', event => {
       timestamp: Number.isFinite(payloadTimestamp) && payloadTimestamp > 0 ? payloadTimestamp : Date.now()
     };
     await self.registration.showNotification(title, options);
+    // A push endpoint belongs to one teacher, but several app tabs may be
+    // open in the same browser profile. Only forward an in-page message when
+    // the payload carries its authenticated recipient identity; the app page
+    // performs a second check against its current signed-in principal.
+    if (!teacherName) return;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
-      client.postMessage({ type: 'TEACHER_LESSON_NOTIFICATION', title, body: options.body });
+      client.postMessage({
+        type: 'TEACHER_LESSON_NOTIFICATION',
+        teacherName,
+        title,
+        body: options.body
+      });
     }
   })());
 });
