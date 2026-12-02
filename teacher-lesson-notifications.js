@@ -348,8 +348,15 @@
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) throw new Error("هذا المتصفح لا يدعم إشعارات Push.");
     return await navigator.serviceWorker.ready;
   };
-  const currentUser = () => window.activeUser || (typeof activeUser !== "undefined" ? activeUser : null);
+  // Explicitly isolated, read-only visual preview on the UI-review hostname.
+  // It never requests permission, contacts Supabase, or creates a Push subscription.
+  const isNotificationUiPreview = typeof IS_UI_REVIEW_PREVIEW !== "undefined" &&
+    IS_UI_REVIEW_PREVIEW && new URLSearchParams(location.search).get("previewLessonNotifications") === "1";
+  const currentUser = () => isNotificationUiPreview
+    ? { type: "teacher", name: "معلم تجريبي للمعاينة" }
+    : (window.activeUser || (typeof activeUser !== "undefined" ? activeUser : null));
   const canShow = () => {
+    if (isNotificationUiPreview) return true;
     const user = currentUser();
     // Ordinary teachers and delegated admins backed by a teacher record can
     // use this UI. The general administrator is intentionally excluded;
@@ -515,6 +522,11 @@
   }
 
   document.getElementById("tlnPushToggle").addEventListener("click", async () => {
+    if (isNotificationUiPreview) {
+      status("هذه معاينة للتصميم فقط؛ لن يتم طلب إذن الهاتف أو تسجيل أي جهاز.");
+      showToast("معاينة فقط — لا يتم إرسال إشعارات.");
+      return;
+    }
     if (!pushStateKnown || pushBusy) return;
     pushBusy = true;
     updatePushToggle();
@@ -537,7 +549,7 @@
   let visibilityRefreshId = 0;
   const refreshVisibility = () => {
     mountGeneralAdminNotificationControl();
-    const allowed = canShow() && !document.body.classList.contains("login-mode");
+    const allowed = canShow() && (isNotificationUiPreview || !document.body.classList.contains("login-mode"));
     launcher.style.display = allowed && !pushEnabled ? "inline-flex" : "none";
     if (!allowed) {
       panel.dataset.open = "false";
@@ -545,6 +557,11 @@
       pushStateKnown = false;
       pushEnabled = false;
       updatePushToggle();
+      return;
+    }
+    if (isNotificationUiPreview) {
+      setPushState(false, "معاينة تصميمية فقط — لا تتصل بخدمات المدرسة ولا تسجل جهازًا.");
+      showWelcomeOnce();
       return;
     }
     const user = currentUser();
@@ -604,11 +621,18 @@
     if (!canShow() || pushEnabled || panel.dataset.open === "true") return;
     const teacherKey = WELCOME_SEEN_KEY + ":" + encodeURIComponent(String(currentUser()?.name || "").trim());
     let seen = false;
-    try { seen = localStorage.getItem(teacherKey) === "true"; } catch {}
-    if (seen) return;
-    try { localStorage.setItem(teacherKey, "true"); } catch {}
+    if (!isNotificationUiPreview) {
+      try { seen = localStorage.getItem(teacherKey) === "true"; } catch {}
+      if (seen) return;
+      try { localStorage.setItem(teacherKey, "true"); } catch {}
+    }
     panel.dataset.open = "true";
     launcher.setAttribute("aria-expanded", "true");
+    if (isNotificationUiPreview) {
+      status("معاينة للتصميم فقط — لا يتم طلب إذن الإشعارات.");
+      updatePushToggle();
+      return;
+    }
     // Fetch the public VAPID key before the teacher taps the permission
     // button, so the browser permission request remains a direct user action.
     status("نجهّز تنبيهات حصصك...");
