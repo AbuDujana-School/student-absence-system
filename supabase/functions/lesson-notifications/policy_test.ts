@@ -77,3 +77,25 @@ Deno.test("invalid or reversed period end times never create ending reminders", 
   });
   assert(events.length === 1 && events[0].kind === "start", "invalid period end created a reminder");
 });
+
+
+Deno.test("ending reminder is exactly two minutes before the configured lesson end", () => {
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [cells[0]],
+    periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  });
+  const reminder = events.find((event) => event.kind === "ending_soon");
+  assert(reminder?.scheduledAt === "2026-12-06T06:28:00.000Z", "reminder was not scheduled exactly two minutes before the end");
+});
+
+Deno.test("eighth-period alerts are supported only when the active timetable provides its timing", () => {
+  const eighth: LessonCell = {
+    matched_teacher_name: "أحمد", weekday: "الأحد", period: 8,
+    cell_status: "teaching", class_sections: ["10/1"], subject: "الفيزياء",
+  };
+  const events = buildLessonNotificationEvents({
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد", cells: [eighth],
+    periodTimings: { "8": { start: "13:00", end: "13:45" } },
+  });
+  assert(events.length === 2 && events.every((event) => event.period === 8), "period eight was not handled");
+});
