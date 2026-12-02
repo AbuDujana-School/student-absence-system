@@ -162,8 +162,8 @@ export function dueLessonNotificationPeriods(
 
     const startIso = muscatWallTimeToIso(date, timing?.start);
     if (startIso) {
-      const startMs = Date.parse(startIso);
-      if (startMs <= nowMs && startMs >= afterMs) due.add(period);
+      const startReminderMs = Date.parse(startIso) - 2 * 60_000;
+      if (startReminderMs <= nowMs && startReminderMs >= afterMs) due.add(period);
     }
 
     let endMinutes = parseClock(timing?.end);
@@ -235,10 +235,10 @@ export function buildLessonNotificationCopy(input: {
   if (input.kind === "start") {
     const time = new Intl.DateTimeFormat("ar-OM", {
       timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h12",
-    }).format(new Date(input.scheduledAt));
+    }).format(new Date(Date.parse(input.scheduledAt) + 2 * 60_000));
     return {
-      title: "حان وقت حصتك",
-      body: `بدأت حصتك ${classPhrase}${subjectSuffix} • الحصة ${periodName} • ${time}`,
+      title: "ستبدأ حصتك بعد دقيقتين",
+      body: `استعد لحصتك ${classPhrase}${subjectSuffix} • الحصة ${periodName} • تبدأ ${time}`,
     };
   }
   return {
@@ -302,7 +302,8 @@ export function buildLessonNotificationEvents(input: {
       const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
       addEvent({
         id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "start",
-        scheduledAt: startIso, classSections: classLabels(cell.class_sections),
+        scheduledAt: new Date(Date.parse(startIso) - 2 * 60_000).toISOString(),
+        classSections: classLabels(cell.class_sections),
         subject: String(cell.subject ?? "").trim(),
       });
     }

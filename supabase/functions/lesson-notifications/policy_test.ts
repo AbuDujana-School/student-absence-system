@@ -38,6 +38,8 @@ Deno.test("only the authenticated teacher's teaching periods for the selected we
   assert(events.every(event => event.weekday === "الأحد"), "another weekday leaked into results");
   assert(new Set(events.map(event => event.period)).size === 2, "unexpected period was included");
   assert(events.some(event => event.period === 4 && event.kind === "start"), "period 4 start missing");
+  assert(events.find(event => event.period === 4 && event.kind === "start")?.scheduledAt === "2026-12-06T05:43:00.000Z",
+    "start alert was not scheduled two minutes before the lesson");
   assert(events.some(event => event.period === 6 && event.kind === "ending_soon"), "period 6 reminder missing");
 });
 
@@ -153,6 +155,15 @@ Deno.test("retry eligibility is bounded, excludes future events, and accepts the
     !isLessonNotificationEventWithinWindow("not-a-date", now, 10 * 60_000),
     "an invalid event timestamp was accepted",
   );
+});
+
+Deno.test("due-period discovery schedules the start alert two minutes before the lesson", () => {
+  const now = new Date("2026-12-06T05:43:00.000Z");
+  const after = new Date(now.getTime() - 180_000);
+  const periods = dueLessonNotificationPeriods("2026-12-06", {
+    "4": { start: "09:45", end: "10:30" },
+  }, now, after);
+  assert(periods.includes(4), "the two-minute early start alert was not discovered");
 });
 
 Deno.test("due-period discovery supports explicit ends and configured durations", () => {
@@ -276,8 +287,8 @@ Deno.test("phone notification copy is concise, RTL, and contains the assigned cl
     period: 3, kind: "start", scheduledAt: "2026-12-06T04:25:00.000Z",
     classSections: ["7/1"], subject: "الرياضيات",
   });
-  assert(start.title === "حان وقت حصتك", "start notification title is incorrect");
-  assert(start.body.includes("بدأت حصتك للصف 7/1"), "start notification is missing the teacher's class");
+  assert(start.title === "ستبدأ حصتك بعد دقيقتين", "start notification title is incorrect");
+  assert(start.body.includes("للصف 7/1"), "start notification is missing the teacher's class");
   assert(start.body.includes("الرياضيات"), "start notification is missing the subject");
   assert(start.body.includes("الحصة الثالثة"), "start notification is missing the period");
 
