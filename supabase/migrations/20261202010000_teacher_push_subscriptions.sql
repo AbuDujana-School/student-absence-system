@@ -19,5 +19,5 @@ alter table public.teacher_push_subscriptions enable row level security;
 
 -- All reads/writes are performed by the Edge Function with service-role access
 -- after resolving the existing app session. No browser role receives table access.
-revoke all on public.teacher_push_subscriptions from anon, authenticated;
+revoke all on public.teacher_push_subscriptions from public, anon, authenticated;
 grant all on public.teacher_push_subscriptions to service_role;
