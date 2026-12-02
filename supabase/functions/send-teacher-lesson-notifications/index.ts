@@ -15,13 +15,30 @@ import {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const CRON_SECRET = Deno.env.get("TEACHER_LESSON_CRON_SECRET") || "";
-const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
-const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") || "";
-const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") || "";
 const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+type LessonNotificationRuntimeConfig = {
+  teacher_lesson_cron_secret: string;
+  vapid_public_key: string;
+  vapid_private_key: string;
+  vapid_subject: string;
+};
+
+async function loadNotificationConfig(): Promise<LessonNotificationRuntimeConfig | null> {
+  const { data, error } = await db.rpc("get_teacher_lesson_notification_config");
+  if (error || !data || typeof data !== "object") return null;
+  const config = data as Record<string, unknown>;
+  const value = (name: string) => typeof config[name] === "string" ? String(config[name]).trim() : "";
+  const result = {
+    teacher_lesson_cron_secret: value("teacher_lesson_cron_secret"),
+    vapid_public_key: value("vapid_public_key"),
+    vapid_private_key: value("vapid_private_key"),
+    vapid_subject: value("vapid_subject"),
+  };
+  return Object.values(result).every(Boolean) ? result : null;
+}
 
 const jsonHeaders = {
   "Content-Type": "application/json; charset=utf-8",
@@ -166,15 +183,19 @@ function pushErrorStatus(error: unknown): number {
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: jsonHeaders });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." });
-  if (!CRON_SECRET || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) {
+  const notificationConfig = await loadNotificationConfig().catch(() => null);
+  if (!notificationConfig) {
     return reply(503, { error: "إعدادات إرسال إشعارات الحصص غير مكتملة." });
   }
-  if (!constantTimeEqual(request.headers.get("x-cron-secret") || "", CRON_SECRET)) {
+  if (!constantTimeEqual(
+    request.headers.get("x-cron-secret") || "",
+    notificationConfig.teacher_lesson_cron_secret,
+  )) {
     return reply(401, { error: "Unauthorized." });
   }
 
   try {
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    webpush.setVapidDetails(notificationConfig.vapid_subject, notificationConfig.vapid_public_key, notificationConfig.vapid_private_key);
     const now = new Date();
     const { date, weekday } = muscatDateAndWeekday(now);
     if (!["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].includes(weekday)) {
