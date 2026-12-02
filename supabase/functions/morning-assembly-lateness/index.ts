@@ -143,10 +143,20 @@ async function handle(req:Request) {
   if (principal.type === "teacher") {
     try { duty=await dutySettings(); } catch { return reply(503,{error:"تعذر التحقق من جدول المناوبة حالياً."}); }
   }
-  if (!canUse(principal,ctx,duty)) {
-    return reply(403,{error:"لا تملك صلاحية التسجيل الآن، أو أنك لست مناوباً اليوم، أو انتهت فترة التسجيل (7:00–8:30 صباحاً)."});
-  }
   if (action === "today") {
+    if (!canAccessMorningLateness({
+      principalType:principal.type,
+      permission:principal.permissions.morningAssemblyLateness === true,
+      nonDutyPermission:principal.permissions.morningAssemblyLatenessNonDuty === true,
+      dutyToday:principal.permissions.dutyToday !== false,
+      weekday:ctx.weekday,
+      assignedDutyDay: (() => {
+        const personal=principal.permissions.dutyDay;
+        const category=String(principal.permissions.category || "");
+        return ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس"].includes(personal)
+          ? personal : String(duty?.subjectDays?.[category] || "");
+      })(),
+    })) return reply(403,{error:"لا تملك صلاحية الاطلاع على سجلات الطابور."});
     const {data:rows,error}=await db.from("morning_assembly_lateness")
       .select("student_id,student_name_snapshot,class_name_snapshot")
       .eq("late_date",ctx.date)
@@ -156,6 +166,12 @@ async function handle(req:Request) {
       return reply(500,{error:"تعذر تحميل حالة تسجيل الطلاب لهذا اليوم."});
     }
     return reply(200,{date:ctx.date,rows:rows||[]});
+  }
+  if (ctx.time > "08:30:00") {
+    return reply(403,{error:"انتهى وقت تسجيل تأخر الطابور. لا يمكن إضافة طالب متأخراً عن الطابور بعد الساعة 8:30 صباحاً. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم."});
+  }
+  if (!canUse(principal,ctx,duty)) {
+    return reply(403,{error:"لا تملك صلاحية التسجيل الآن، أو أنك لست مناوباً اليوم، أو انتهت فترة التسجيل (7:00–8:30 صباحاً)."});
   }
   const className=String(body?.class_name || "").trim();
   const studentName=String(body?.student_name || "").trim();
