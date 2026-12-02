@@ -215,7 +215,6 @@ Deno.serve(async (request: Request) => {
     // independently discovered for up to 10 minutes, then checked against
     // current timetable cells before any delivery is allowed.
     const dueAfter = new Date(now.getTime() - 180_000);
-    const retryAfter = new Date(now.getTime() - 10 * 60_000);
     const duePeriods = new Set(duePeriodNumbers(date, timings, now, dueAfter));
 
     // Recover expired leases before discovering retryable pending deliveries.
