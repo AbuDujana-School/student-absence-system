@@ -232,7 +232,8 @@ Deno.serve(async (request: Request) => {
     if (recoverLeaseError) throw recoverLeaseError;
 
     const { data: retryDeliveries, error: retryDeliveryError } = await db.from("teacher_lesson_notification_deliveries")
-      .select("event_id").eq("status", "pending").lte("retry_after", now.toISOString()).limit(500);
+      .select("event_id").eq("status", "pending").lte("retry_after", now.toISOString())
+      .order("retry_after", { ascending: true }).order("created_at", { ascending: true }).limit(500);
     if (retryDeliveryError) throw retryDeliveryError;
     const retryIds = [...new Set((retryDeliveries || []).map((row) => String(row.event_id)))];
     let retryEventRows: { event_id: string; period: number; scheduled_at: string }[] = [];
@@ -381,6 +382,7 @@ Deno.serve(async (request: Request) => {
       .in("event_id", eventIds)
       .eq("status", "pending")
       .lte("retry_after", now.toISOString())
+      .order("retry_after", { ascending: true }).order("created_at", { ascending: true })
       .limit(500);
     if (pendingError) throw pendingError;
 
