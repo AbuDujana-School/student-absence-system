@@ -60,7 +60,7 @@ function periodTimingMap(value: unknown, periodCount: number): Record<string, Pe
 }
 
 function clockMinutes(value: unknown): number | null {
-  const match = /^([01]?\d|2[0-3]):([0-5]\\d)$/.exec(String(value ?? "").trim());
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value ?? "").trim());
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
