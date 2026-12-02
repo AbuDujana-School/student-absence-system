@@ -239,7 +239,7 @@ Deno.serve(async (request: Request) => {
         subject: event.subject,
       }));
       const { error } = await db.from("teacher_lesson_notification_events")
-        .upsert(eventRows, { onConflict: "event_id", ignoreDuplicates: true });
+        .upsert(eventRows, { onConflict: "event_id" });
       if (error) throw error;
     }
 
