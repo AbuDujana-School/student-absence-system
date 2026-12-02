@@ -157,6 +157,15 @@ Deno.test("retry eligibility is bounded, excludes future events, and accepts the
   );
 });
 
+Deno.test("due-period discovery schedules the start alert two minutes before the lesson", () => {
+  const now = new Date("2026-12-06T05:43:00.000Z");
+  const after = new Date(now.getTime() - 180_000);
+  const periods = dueLessonNotificationPeriods("2026-12-06", {
+    "4": { start: "09:45", end: "10:30" },
+  }, now, after);
+  assert(periods.includes(4), "the two-minute early start alert was not discovered");
+});
+
 Deno.test("due-period discovery supports explicit ends and configured durations", () => {
   const now = new Date("2026-12-06T06:28:00.000Z");
   const after = new Date(now.getTime() - 180_000);
