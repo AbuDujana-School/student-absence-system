@@ -7,7 +7,10 @@ on:
     paths:
       - "supabase/functions/lesson-notifications/**"
       - "supabase/functions/teacher-push-subscriptions/**"
+      - "supabase/functions/send-teacher-lesson-notifications/**"
       - "supabase/migrations/*teacher_push_subscriptions*"
+      - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/operations/teacher-lesson-notifications-cron.sql"
       - "supabase/config.toml"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
       - "teacher-lesson-notifications.js"
@@ -16,6 +19,11 @@ on:
   pull_request:
     paths:
       - "supabase/functions/lesson-notifications/**"
+      - "supabase/functions/teacher-push-subscriptions/**"
+      - "supabase/functions/send-teacher-lesson-notifications/**"
+      - "supabase/migrations/*teacher_push_subscriptions*"
+      - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/config.toml"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
 
 permissions:
@@ -39,5 +47,7 @@ jobs:
         run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
       - name: Type check authenticated push subscription endpoint
         run: deno check supabase/functions/teacher-push-subscriptions/index.ts
+      - name: Type check scheduled Web Push dispatcher
+        run: deno check supabase/functions/send-teacher-lesson-notifications/index.ts
       - name: Run isolated policy tests
         run: deno test supabase/functions/lesson-notifications/policy_test.ts
