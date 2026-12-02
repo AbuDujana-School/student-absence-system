@@ -422,7 +422,8 @@
         if (!recipientName || !user?.name ||
             String(user.name).trim() !== recipientName ||
             !canShow() || document.body.classList.contains("login-mode")) return;
-        showToast(String(event.data.title || "تنبيه الحصة") + (event.data.body ? " — " + event.data.body : ""));
+        // Keep optional in-page audio while open, but never duplicate the
+        // operating-system notification with a toast inside the application.
         playAlertTone();
 
       }

@@ -62,7 +62,7 @@ function runWaitUntil(handler, event) {
   return pending;
 }
 
-test("push event displays a valid lesson notification and forwards it to open pages", async () => {
+test("push event displays the lesson notification through the operating system", async () => {
   const messages = [];
   const client = { postMessage: (message) => messages.push(message) };
   const harness = createWorkerHarness([client]);
@@ -82,6 +82,8 @@ test("push event displays a valid lesson notification and forwards it to open pa
   assert.equal(harness.shown[0].options.body, "الصف 8/2 • الرياضيات");
   assert.equal(harness.shown[0].options.tag, "event-4-start");
   assert.equal(harness.shown[0].options.timestamp, 1_797_000_000_000);
+  // The visible notification is shown by the operating system. A scoped
+  // message may be forwarded only for optional in-page sound while open.
   assert.equal(messages.length, 1);
   assert.equal(messages[0].type, "TEACHER_LESSON_NOTIFICATION");
   assert.equal(messages[0].teacherName, "أحمد");

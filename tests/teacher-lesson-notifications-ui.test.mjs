@@ -15,7 +15,7 @@ function makeNode(id = "") {
     textContent: "",
     innerHTML: "",
     className: "",
-    classList: { contains: () => false },
+    classList: { contains: () => false, toggle: () => {} },
     addEventListener: (name, handler) => listeners.set(name, handler),
     setAttribute: (name, value) => { this?.attributes && (this.attributes[name] = value); },
     append: (...children) => { this.children = [...(this.children || []), ...children]; },
@@ -86,11 +86,12 @@ function dispatchLessonMessage(harness, teacherName = "أحمد") {
   return harness.nodes.get("teacherLessonNoticeToast");
 }
 
-test("the intended teacher tab displays its own lesson notification", () => {
+test("the teacher receives no duplicate visual toast inside the app", () => {
   const harness = loadNoticeUi({ type: "teacher", name: "أحمد" });
   const toast = dispatchLessonMessage(harness);
-  assert.equal(toast.style.display, "block");
-  assert.match(toast.textContent, /الصف 8\/2/);
+  assert.notEqual(toast.style.display, "block");
+  assert.equal(toast.textContent, "");
+  assert.match(uiSource, /playAlertTone\(\)/, "optional in-page audio preview remains available");
 });
 
 test("a different teacher tab never displays another teacher's class details", () => {
@@ -124,10 +125,12 @@ test("messages without a recipient identity are ignored by the page", () => {
 });
 
 
-test("subscribe and unsubscribe paths use the same exclusive device lock", () => {
+test("the single device toggle preserves exclusive subscription ownership protection", () => {
   assert.match(uiSource, /navigator\.locks\.request\(PUSH_SUBSCRIPTION_LOCK, \{ mode: "exclusive" \}/);
-  const enableAt = uiSource.indexOf('document.getElementById("tlnEnable")');
-  const disableAt = uiSource.indexOf('document.getElementById("tlnDisable")');
+  assert.match(uiSource, /id="tlnPushToggle"/);
+  assert.doesNotMatch(uiSource, /id="tlnEnable"|id="tlnDisable"/);
+  const enableAt = uiSource.indexOf("async function enableDeviceNotifications()");
+  const disableAt = uiSource.indexOf("async function disableDeviceNotifications()");
   assert.ok(enableAt >= 0 && disableAt > enableAt);
   assert.ok(uiSource.indexOf("withDeviceSubscriptionLock(expectedTeacherName", enableAt) < disableAt,
     "enable must run under the shared device lock");
@@ -138,16 +141,16 @@ test("subscribe and unsubscribe paths use the same exclusive device lock", () =>
 });
 
 
-test("VAPID key is preloaded before the permission click so the OS prompt keeps user activation", () => {
-  const enableAt = uiSource.indexOf('document.getElementById("tlnEnable")');
-  const disableAt = uiSource.indexOf('document.getElementById("tlnDisable")');
-  const enableHandler = uiSource.slice(enableAt, disableAt);
-  const executableHandler = enableHandler.replace(/\/\/.*$/gm, "");
+test("VAPID key is preloaded before the permission request inside the single-toggle enable path", () => {
+  const enableAt = uiSource.indexOf("async function enableDeviceNotifications()");
+  const disableAt = uiSource.indexOf("async function disableDeviceNotifications()");
+  const enableFunction = uiSource.slice(enableAt, disableAt);
+  const executableHandler = enableFunction.replace(/\/\/.*$/gm, "");
   const permissionCall = executableHandler.indexOf("Notification.requestPermission()");
   const firstAwait = executableHandler.indexOf("await ");
   assert.ok(permissionCall >= 0);
   assert.ok(firstAwait > permissionCall,
-    "the permission API must be called before any awaited operation in the click handler");
+    "the permission API must be called before any awaited operation in the enable path");
   assert.match(uiSource, /preloadVapidPublicKey\(\)\.catch\(\(\) => \{\}\)/,
-    "the public VAPID key should be fetched ahead of the user's click");
+    "the public VAPID key should be fetched before the user toggles the device on");
 });

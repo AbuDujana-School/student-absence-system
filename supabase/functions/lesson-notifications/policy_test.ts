@@ -1,5 +1,7 @@
 import {
   buildLessonNotificationEvents,
+  buildLessonNotificationCopy,
+  hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
   isEligibleLessonNotificationPrincipal,
@@ -231,4 +233,60 @@ Deno.test("push endpoints accept trusted HTTPS providers and reject SSRF/lookali
   for (const endpoint of rejected) {
     assert(!isAllowedPushEndpoint(endpoint), `untrusted push endpoint was accepted: ${endpoint.slice(0, 100)}`);
   }
+});
+
+
+Deno.test("one saved attendance sheet suppresses the whole teacher-period reminder, regardless of class", () => {
+  const savedSheets = [
+    { date_str: "2026-12-06", teacher_name: "أحمد", period: 4, class_name: "8/2" },
+    { date_str: "2026-12-06", teacher_name: "سالم", period: 4, class_name: "9/1" },
+    { date_str: "2026-12-06", teacher_name: "أحمد", period: 5, class_name: "8/3" },
+    { date_str: "2026-12-07", teacher_name: "أحمد", period: 6, class_name: "8/2" },
+  ];
+  assert(
+    hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "أحمد", 4),
+    "one saved class sheet should suppress the ending reminder for the teacher's whole period",
+  );
+  assert(
+    !hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "أحمد", 6),
+    "a different period should not suppress the reminder",
+  );
+  assert(
+    !hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "سالم", 5),
+    "another teacher's sheet must not suppress this teacher's reminder",
+  );
+  assert(
+    !hasTeacherRecordedAttendanceForPeriod(savedSheets, "2026-12-06", "أحمد", 6),
+    "a sheet from another date must not suppress today's reminder",
+  );
+});
+
+Deno.test("period attendance lookup accepts numeric period values and ignores extra name whitespace", () => {
+  assert(
+    hasTeacherRecordedAttendanceForPeriod(
+      [{ date_str: "2026-12-06", teacher_name: " أحمد ", period: "4" }],
+      "2026-12-06", "أحمد", 4,
+    ),
+    "saved attendance row was not normalized safely",
+  );
+});
+
+Deno.test("phone notification copy is concise, RTL, and contains the assigned class and subject", () => {
+  const start = buildLessonNotificationCopy({
+    period: 3, kind: "start", scheduledAt: "2026-12-06T04:25:00.000Z",
+    classSections: ["7/1"], subject: "الرياضيات",
+  });
+  assert(start.title === "حان وقت حصتك", "start notification title is incorrect");
+  assert(start.body.includes("بدأت حصتك للصف 7/1"), "start notification is missing the teacher's class");
+  assert(start.body.includes("الرياضيات"), "start notification is missing the subject");
+  assert(start.body.includes("الحصة الثالثة"), "start notification is missing the period");
+
+  const ending = buildLessonNotificationCopy({
+    period: 3, kind: "ending_soon", scheduledAt: "2026-12-06T04:58:00.000Z",
+    classSections: ["7/1", "7/2"], subject: "الرياضيات",
+  });
+  assert(ending.title === "لا تنس تسجيل الغياب", "ending notification title is incorrect");
+  assert(ending.body.includes("تبقّت دقيقتان"), "ending notification is missing the two-minute reminder");
+  assert(ending.body.includes("للصفوف 7/1، 7/2"), "multiple assigned classes were not shown");
+  assert(ending.body.includes("الرياضيات"), "ending notification is missing the subject");
 });
