@@ -114,6 +114,7 @@ function notificationPayload(event: {
   kind: "start" | "ending_soon";
   scheduled_at: string;
   class_sections: unknown;
+  subject?: string;
 }) {
   const classes = Array.isArray(event.class_sections)
     ? event.class_sections.map((item) => {
@@ -126,12 +127,14 @@ function notificationPayload(event: {
     }).filter(Boolean)
     : [];
   const classText = classes.length ? classes.join("، ") : "راجع جدولك";
+  const subjectText = String(event.subject || "").trim();
+  const subjectSuffix = subjectText ? ` • ${subjectText}` : "";
   const title = event.kind === "start"
     ? `بدأت الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][event.period - 1] || event.period}`
     : `ينتهي وقت الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][event.period - 1] || event.period} بعد دقيقتين`;
   const body = event.kind === "start"
-    ? `الصف ${classText} • ${formatMuscatClock(event.scheduled_at)}`
-    : `الرجاء تسجيل الغياب • الصف ${classText}`;
+    ? `الصف ${classText}${subjectSuffix} • ${formatMuscatClock(event.scheduled_at)}`
+    : `الرجاء تسجيل الغياب • الصف ${classText}${subjectSuffix}`;
   return {
     title,
     body,
@@ -251,7 +254,7 @@ Deno.serve(async (request: Request) => {
     }
     const currentEventIds = dueEvents.map((event) => event.id);
     const { data: dueRows, error: dueError } = await db.from("teacher_lesson_notification_events")
-      .select("event_id,teacher_name,period,kind,scheduled_at,class_sections")
+      .select("event_id,teacher_name,period,kind,scheduled_at,class_sections,subject")
       .eq("lesson_date", date)
       .eq("schedule_version_id", String(version.id))
       .in("event_id", currentEventIds)
