@@ -232,31 +232,6 @@ Deno.serve(async (request: Request) => {
 
     if (action === "unsubscribe") {
       return reply(403, { error: "إيقاف اشتراك التنبيهات من حساب المعلم غير متاح؛ يتحكم مدير النظام العام في التنبيهات مركزياً." });
-      const endpoint = body?.endpoint;
-      if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
-      const suppliedKeys = body?.keys;
-      if (!validPushKeys(suppliedKeys)) return reply(400, { error: "مفاتيح الاشتراك غير صالحة." });
-      const keys = suppliedKeys;
-      const { data: removed, error } = await db.from("teacher_push_subscriptions")
-        .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint)
-        .eq("p256dh", keys.p256dh).eq("auth", keys.auth)
-        .select("endpoint").maybeSingle();
-      if (error) return reply(500, { error: "تعذر إلغاء اشتراك الإشعارات." });
-      if (!removed) {
-        // Fail closed if ownership OR key material changed after the client
-        // checked status. A stale tab must not unsubscribe a newer registration.
-        const { data: currentRegistration, error: statusError } = await db.from("teacher_push_subscriptions")
-          .select("teacher_name,p256dh,auth").eq("endpoint", endpoint).maybeSingle();
-        if (statusError) return reply(500, { error: "تعذر التحقق من ملكية الاشتراك أثناء الإلغاء." });
-        if (currentRegistration && (
-          currentRegistration.teacher_name !== teacherName ||
-          currentRegistration.p256dh !== keys.p256dh ||
-          currentRegistration.auth !== keys.auth
-        )) {
-          return reply(409, { error: "تغيّرت ملكية الجهاز أو بيانات اشتراكه؛ حدّث الحالة ثم أعد المحاولة." });
-        }
-      }
-      return reply(200, { ok: true, unsubscribed: !!removed });
     }
 
     return reply(400, { error: "Unsupported action." });
