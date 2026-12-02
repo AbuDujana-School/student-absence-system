@@ -75,15 +75,9 @@ Deno.serve(async (request: Request) => {
     if (action === "subscribe") {
       if (!validSubscription(body?.subscription)) return reply(400, { error: "بيانات اشتراك الإشعارات غير صالحة." });
       const subscription = body.subscription;
-      // A Push endpoint is a capability URL. Never let another teacher claim
-      // an endpoint already bound to a different authenticated teacher.
-      const { data: existingOwner, error: ownerError } = await db.from("teacher_push_subscriptions")
-        .select("teacher_name").eq("endpoint", subscription.endpoint).maybeSingle();
-      if (ownerError) return reply(500, { error: "تعذر التحقق من اشتراك الإشعارات." });
-      if (existingOwner && existingOwner.teacher_name !== teacherName) {
-        return reply(409, { error: "هذا الجهاز مرتبط بحساب آخر. ألغِ الاشتراك السابق أولاً." });
-      }
-      const { error } = await db.from("teacher_push_subscriptions").upsert({
+      // A Push endpoint is a capability URL. Use INSERT, never an upsert
+      // that could reassign ownership in a race between two teachers.
+      const subscriptionRow = {
         teacher_name: teacherName,
         endpoint: subscription.endpoint,
         p256dh: subscription.keys.p256dh,
@@ -91,10 +85,27 @@ Deno.serve(async (request: Request) => {
         user_agent: String(request.headers.get("user-agent") || "").slice(0, 500),
         updated_at: new Date().toISOString(),
         last_seen_at: new Date().toISOString(),
-      }, { onConflict: "endpoint" });
-      if (error) {
-        console.error("Push subscription save failed:", error.message);
-        return reply(500, { error: "تعذر حفظ اشتراك الإشعارات." });
+      };
+      const { error: insertError } = await db.from("teacher_push_subscriptions").insert(subscriptionRow);
+      if (insertError) {
+        // A duplicate endpoint is acceptable only if it already belongs to this
+        // same teacher. The unique index serializes competing first registrations.
+        const { data: existingOwner, error: ownerError } = await db.from("teacher_push_subscriptions")
+          .select("teacher_name").eq("endpoint", subscription.endpoint).maybeSingle();
+        if (ownerError) return reply(500, { error: "تعذر التحقق من اشتراك الإشعارات." });
+        if (!existingOwner || existingOwner.teacher_name !== teacherName) {
+          return reply(409, { error: "هذا الجهاز مرتبط بحساب آخر. ألغِ الاشتراك السابق أولاً." });
+        }
+        const { error: updateError } = await db.from("teacher_push_subscriptions")
+          .update({
+            p256dh: subscription.keys.p256dh,
+            auth: subscription.keys.auth,
+            user_agent: subscriptionRow.user_agent,
+            updated_at: subscriptionRow.updated_at,
+            last_seen_at: subscriptionRow.last_seen_at,
+          })
+          .eq("endpoint", subscription.endpoint).eq("teacher_name", teacherName);
+        if (updateError) return reply(500, { error: "تعذر تحديث اشتراك الإشعارات." });
       }
       return reply(200, { ok: true });
     }
