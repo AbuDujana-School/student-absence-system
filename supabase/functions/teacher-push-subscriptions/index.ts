@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { readAppSession } from "../student-affairs/app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 import { isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
+import { isEligibleLessonNotificationPrincipal } from "../lesson-notifications/policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -36,10 +37,9 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   if (type === "admin" && name === "مدير النظام العام") return null;
   const { data: teacher, error } = await db.from("teachers")
     .select("name,role,permissions").eq("name", name).maybeSingle();
-  if (error || !teacher || teacher.name !== name || !["teacher", "custom"].includes(String(teacher.role))) return null;
-  if (type === "admin" && (teacher.role !== "teacher" || !isAdditionalAdminTeacher(teacher))) return null;
-  if (type === "teacher" && teacher.role !== "teacher") return null;
-  if (type === "custom" && teacher.role !== "custom") return null;
+  if (error || !teacher || teacher.name !== name) return null;
+  const delegatedAdmin = type === "admin" && isAdditionalAdminTeacher(teacher);
+  if (!isEligibleLessonNotificationPrincipal(type, String(teacher.role), delegatedAdmin)) return null;
   return name;
 }
 
