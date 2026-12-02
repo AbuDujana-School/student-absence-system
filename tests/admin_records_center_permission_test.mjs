@@ -575,6 +575,9 @@ test("School Day Pulse shows unrecorded classes before recorded classes and load
   assert.match(detail, /حصص التسرب اليوم/);
   assert.match(detail, /مرات التسرب خلال الفصل/);
   assert.match(centerScript, /appAuthRequest\(\{action:'admin_pulse_term_settings',admin_records_center:true\}/);
+  assert.ok(edge.includes('if (body?.action === "admin_pulse_term_settings") {'), "The scoped semester-settings action must remain available in the authenticated Student Affairs gateway");
+  assert.ok(edge.includes("if (!adminRecordsCenterAccess) return reply(403"), "Semester settings must require administrative-records access");
+  assert.ok(edge.includes("const settings = await readCompetitionTermSettings();"), "Semester settings must use the existing read-only settings reader");
   assert.match(detail, /localStorageFallbackSnapshot/);
   assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
 });
