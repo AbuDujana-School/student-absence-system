@@ -1,5 +1,6 @@
 import {
   buildLessonNotificationEvents,
+  isLessonNotificationEventWithinWindow,
   muscatWallTimeToIso,
   type LessonCell,
 } from "./policy.ts";
@@ -117,4 +118,32 @@ Deno.test("event identity changes when the active timetable version changes", ()
   const second = buildLessonNotificationEvents({ ...input, scheduleVersionId: "version-b" });
   assert(first.length === 2 && second.length === 2, "expected two events per timetable version");
   assert(first[0].id !== second[0].id, "a changed timetable reused an old event identity");
+});
+
+Deno.test("retry eligibility is bounded, excludes future events, and accepts the exact grace boundary", () => {
+  const now = new Date("2026-12-06T06:00:00.000Z");
+  assert(
+    isLessonNotificationEventWithinWindow("2026-12-06T05:56:00.000Z", now, 10 * 60_000),
+    "a retryable event just outside the initial 3-minute window was rejected",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T05:56:00.000Z", now, 3 * 60_000),
+    "the initial alert window unexpectedly expanded",
+  );
+  assert(
+    isLessonNotificationEventWithinWindow("2026-12-06T05:50:00.000Z", now, 10 * 60_000),
+    "the exact 10-minute retry boundary was rejected",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T05:49:59.999Z", now, 10 * 60_000),
+    "an expired retry event remained eligible",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("2026-12-06T06:00:01.000Z", now, 10 * 60_000),
+    "a future event was treated as due",
+  );
+  assert(
+    !isLessonNotificationEventWithinWindow("not-a-date", now, 10 * 60_000),
+    "an invalid event timestamp was accepted",
+  );
 });
