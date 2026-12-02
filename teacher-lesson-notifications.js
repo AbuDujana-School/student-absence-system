@@ -158,7 +158,11 @@
   const updatePushToggle = () => {
     const button = document.getElementById("tlnPushToggle");
     if (!button) return;
-    button.textContent = pushBusy ? "جارٍ التفعيل…" : (pushEnabled ? "تم تفعيل التنبيهات" : "تفعيل تنبيهات الحصص");
+    button.innerHTML = pushBusy
+      ? '<span>جارٍ التفعيل…</span>'
+      : (pushEnabled
+        ? '<span class="tln-primary-icon">✓</span><span>تم تفعيل التنبيهات</span>'
+        : '<span class="tln-primary-icon">🔔</span><span>تفعيل تنبيهات الحصص</span><span class="tln-primary-arrow">←</span>');
     button.setAttribute("aria-pressed", String(pushEnabled));
     button.classList.toggle("is-enabled", pushEnabled);
     button.disabled = pushBusy || !pushStateKnown || pushEnabled;
@@ -471,7 +475,11 @@
     }
     const permissionRequest = Notification.requestPermission();
     const permission = await permissionRequest;
-    if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
+    if (permission !== "granted") {
+      throw new Error(permission === "denied"
+        ? "لم تسمح بالإشعارات. افتح إعدادات الهاتف ← التطبيقات ← مدرسة أبو دجانة ← الإشعارات، وفعّل السماح، ثم ارجع إلى التطبيق."
+        : "لم تمنح إذن الإشعارات بعد. يمكنك المحاولة مرة أخرى من إعدادات التنبيهات.");
+    }
     await withDeviceSubscriptionLock(expectedTeacherName, async () => {
       const registration = await getRegistration();
       let subscription = await registration.pushManager.getSubscription();
