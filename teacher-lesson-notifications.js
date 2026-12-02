@@ -125,17 +125,7 @@
       </button>
       <button type="button" id="tlnClose" class="tln-later-button">لاحقًا</button>
       <div class="tln-welcome-foot"><span>✦</span> تنبيهات مخصصة حسب جدولك الدراسي</div>
-      <details class="tln-extra-settings">
-        <summary>إعدادات الصوت والإشعار التجريبي</summary>
-        <div class="tln-extra-body">
-          <div class="tln-sound-controls">
-            <button type="button" id="tlnSoundToggle" class="tln-sound-toggle">الصوت مفعّل</button>
-            <label class="tln-tone-wrap" for="tlnToneSelect"><span>النغمة</span><select id="tlnToneSelect" class="tln-tone-select" aria-label="اختيار نغمة التنبيه"><option value="soft">هادئة</option><option value="double">مزدوجة</option><option value="alert">تنبيه</option></select></label>
-          </div>
-          <button type="button" id="tlnTestSound" class="tln-test-sound">♪ تجربة النغمة المختارة</button>
-          <button type="button" id="tlnTestPush" class="tln-test-sound">🔔 إرسال إشعار تجريبي للهاتف</button>
-        </div>
-      </details>
+
     </div>
   `;
 
@@ -389,8 +379,6 @@
     launcher.setAttribute("aria-expanded", String(opening));
     if (opening) {
       updatePushToggle();
-      updateSoundButton();
-      updateToneSelect();
       preloadVapidPublicKey().catch(() => {});
     }
   });
@@ -398,49 +386,6 @@
     panel.dataset.open = "false";
     launcher.setAttribute("aria-expanded", "false");
   });
-  document.getElementById("tlnTestSound").addEventListener("click", async () => {
-    if (!soundEnabled) { showToast("الصوت مكتوم حالياً. فعّله أولاً."); return; }
-    const played = await playAlertTone();
-    showToast(played ? "تم تشغيل النغمة المختارة." : "تعذر تشغيل الصوت في هذا المتصفح.");
-  });
-
-  document.getElementById("tlnTestPush").addEventListener("click", async () => {
-    try {
-      if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
-      if (!("Notification" in window) || Notification.permission !== "granted") {
-        throw new Error("إذن إشعارات الهاتف غير مسموح. اسمح بالإشعارات من إعدادات Android ثم أعد المحاولة.");
-      }
-      const registration = await getRegistration();
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) throw new Error("هذا الجهاز غير مشترك في Push. فعّل إشعارات الهاتف أولاً.");
-      const result = await request({ action: "test_push", endpoint: subscription.endpoint });
-      if (!result.scheduled || Number(result.delaySeconds) < 60) {
-        throw new Error("لم يؤكد الخادم جدولة الإشعار التجريبي.");
-      }
-      status("تمت جدولة إشعار الاختبار من الخادم. أغلق التطبيق الآن؛ سيصل خلال دقيقة ونصف تقريباً.");
-      showToast("تمت جدولة الإشعار. أغلق التطبيق وانتظر نحو 90 ثانية.");
-    } catch (error) {
-      status(error.message || "تعذر إرسال الاختبار.");
-      showToast(error.message || "تعذر إرسال الاختبار.");
-    }
-  });
-  document.getElementById("tlnSoundToggle").addEventListener("click", async () => {
-    soundEnabled = !soundEnabled;
-    try { localStorage.setItem(SOUND_PREF_KEY, String(soundEnabled)); } catch {}
-    updateSoundButton();
-    if (soundEnabled) await playAlertTone();
-    showToast(soundEnabled ? "تم تفعيل صوت التنبيهات." : "تم كتم صوت التنبيهات.");
-  });
-  document.getElementById("tlnToneSelect").addEventListener("change", async (event) => {
-    const nextTone = String(event.target.value || "");
-    if (!toneCatalog[nextTone]) return;
-    selectedTone = nextTone;
-    try { localStorage.setItem(TONE_PREF_KEY, selectedTone); } catch {}
-    if (soundEnabled) await playAlertTone();
-    showToast("تم اختيار نغمة التنبيه.");
-  });
-  updateSoundButton();
-  updateToneSelect();
   function unlockAlertAudio() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
