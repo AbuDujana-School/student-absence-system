@@ -140,8 +140,9 @@ Deno.serve(async (request: Request) => {
     if (action === "unsubscribe") {
       const endpoint = body?.endpoint;
       if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
-      if (!validPushKeys(body?.keys)) return reply(400, { error: "مفاتيح الاشتراك غير صالحة." });
-      const keys = body.keys;
+      const suppliedKeys = body?.keys;
+      if (!validPushKeys(suppliedKeys)) return reply(400, { error: "مفاتيح الاشتراك غير صالحة." });
+      const keys = suppliedKeys;
       const { data: removed, error } = await db.from("teacher_push_subscriptions")
         .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint)
         .eq("p256dh", keys.p256dh).eq("auth", keys.auth)
