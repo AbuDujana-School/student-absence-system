@@ -93,6 +93,17 @@ export function buildLessonNotificationEvents(input: {
       !Number.isInteger(endingSoonMinutes) || endingSoonMinutes < 1 || endingSoonMinutes > 15) return [];
 
   const events = new Map<string, LessonNotificationEvent>();
+  const addEvent = (event: LessonNotificationEvent) => {
+    const existing = events.get(event.id);
+    if (!existing) {
+      events.set(event.id, { ...event, classSections: [...new Set(event.classSections)] });
+      return;
+    }
+    // Merge multiple class-section rows for the same teacher and period.
+    existing.classSections = [...new Set([...existing.classSections, ...event.classSections])];
+    const subjects = [...new Set([existing.subject, event.subject].map(value => value.trim()).filter(Boolean))];
+    existing.subject = subjects.join("، ");
+  };
   for (const cell of input.cells) {
     if (String(cell.matched_teacher_name ?? "").trim() !== teacherName ||
         String(cell.weekday ?? "").trim() !== weekday ||
@@ -113,7 +124,7 @@ export function buildLessonNotificationEvents(input: {
     const startIso = muscatWallTimeToIso(input.date, timingObject?.start);
     if (startIso) {
       const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
-      events.set(id, {
+      addEvent({
         id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "start",
         scheduledAt: startIso, classSections: classLabels(cell.class_sections),
         subject: String(cell.subject ?? "").trim(),
@@ -126,7 +137,7 @@ export function buildLessonNotificationEvents(input: {
       const reminderIso = muscatWallTimeToIso(input.date, reminderClock);
       if (reminderIso) {
         const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "ending_soon"].join(":");
-        events.set(id, {
+        addEvent({
           id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "ending_soon",
           scheduledAt: reminderIso, classSections: classLabels(cell.class_sections),
           subject: String(cell.subject ?? "").trim(),
