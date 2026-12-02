@@ -386,18 +386,6 @@
     panel.dataset.open = "false";
     launcher.setAttribute("aria-expanded", "false");
   });
-
-    if (soundEnabled) await playAlertTone();
-    showToast(soundEnabled ? "تم تفعيل صوت التنبيهات." : "تم كتم صوت التنبيهات.");
-  });
-  document.getElementById("tlnToneSelect").addEventListener("change", async (event) => {
-    const nextTone = String(event.target.value || "");
-    if (!toneCatalog[nextTone]) return;
-    selectedTone = nextTone;
-    try { localStorage.setItem(TONE_PREF_KEY, selectedTone); } catch {}
-    if (soundEnabled) await playAlertTone();
-    showToast("تم اختيار نغمة التنبيه.");
-  });
   function unlockAlertAudio() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
