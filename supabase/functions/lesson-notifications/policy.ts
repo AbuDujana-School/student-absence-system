@@ -59,6 +59,15 @@ export function muscatWallTimeToIso(dateValue: string, clockValue: unknown): str
   return new Date(timestamp).toISOString();
 }
 
+/** Identify retry event IDs that no longer exist in the reconstructed active timetable. */
+export function obsoleteLessonNotificationRetryIds(
+  retryEventIds: string[],
+  currentEvents: Array<{ id: string }>,
+): string[] {
+  const currentIds = new Set(currentEvents.map((event) => event.id));
+  return [...new Set(retryEventIds)].filter((eventId) => !currentIds.has(eventId));
+}
+
 /**
  * Find periods with a start or ending-soon event inside the initial catch-up
  * window. Supports both explicit end clocks and the duration formats accepted
