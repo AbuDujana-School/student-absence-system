@@ -19,7 +19,7 @@ create index if not exists teacher_lesson_notification_events_due_idx
 create table if not exists public.teacher_lesson_notification_deliveries (
   id uuid primary key default gen_random_uuid(),
   event_id text not null references public.teacher_lesson_notification_events(event_id) on delete cascade,
-  endpoint text not null references public.teacher_push_subscriptions(endpoint) on delete cascade,
+  endpoint text not null,
   status text not null default 'pending' check (status in ('pending','sending','sent','failed')),
   attempts smallint not null default 0 check (attempts between 0 and 5),
   retry_after timestamptz not null default now(),
