@@ -644,5 +644,5 @@ test("School Day Pulse final cascade keeps KPI context visible and the three req
   assert.match(finalRules, /data-detail-theme="teacherLate"]>section\{[\s\S]*?background:#f7fafc!important[\s\S]*?color:#203648!important/);
   assert.match(finalRules, /data-detail-theme="teacherAbsence"]>section\{[\s\S]*?background:#f7faf8!important[\s\S]*?color:#203b30!important/);
   assert.match(finalRules, /data-detail-theme="classCoverage"]>section\{[\s\S]*?background:#f7fafb!important[\s\S]*?color:#203a4b!important/);
-  assert.match(finalRules, /data-detail-theme="classCoverage" \.arc-pulse-class-columns\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(finalRules, /data-detail-theme="classCoverage"\] \.arc-pulse-class-columns\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
 });
