@@ -314,7 +314,8 @@ Deno.serve(async (request: Request) => {
     let sent = 0;
     let failed = 0;
     let skipped = 0;
-    for (const delivery of (pending || [])) {
+    for (let offset = 0; offset < (pending || []).length; offset += 10) {
+      await Promise.all((pending || []).slice(offset, offset + 10).map(async (delivery) => {
       const nextAttempt = Number(delivery.attempts || 0) + 1;
       const { data: claimed, error: claimError } = await db.from("teacher_lesson_notification_deliveries")
         .update({
@@ -370,6 +371,7 @@ Deno.serve(async (request: Request) => {
           .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint);
         failed++;
       }
+      }));
     }
 
     // Prune the operational ledger once per Muscat day, not on every minute tick.
