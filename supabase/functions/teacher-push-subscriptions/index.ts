@@ -3,7 +3,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { readAppSession } from "../student-affairs/app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 import { isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
-import { isEligibleLessonNotificationPrincipal } from "../lesson-notifications/policy.ts";
+import {
+  isAllowedPushEndpoint,
+  isEligibleLessonNotificationPrincipal,
+} from "../lesson-notifications/policy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -43,35 +46,19 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   return name;
 }
 
-function isTrustedPushEndpoint(endpoint: URL): boolean {
-  const host = endpoint.hostname.toLowerCase();
-  return host === "fcm.googleapis.com" ||
-    host.endsWith(".fcm.googleapis.com") ||
-    host === "updates.push.services.mozilla.com" ||
-    host.endsWith(".push.services.mozilla.com") ||
-    host === "web.push.apple.com" ||
-    host.endsWith(".notify.windows.com");
-}
-
-function validPushEndpoint(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 2048) return false;
-  try {
-    const endpoint = new URL(value);
-    return endpoint.protocol === "https:" && isTrustedPushEndpoint(endpoint);
-  } catch {
-    return false;
-  }
-}
-
 function validSubscription(value: unknown): value is {
   endpoint: string; keys: { p256dh: string; auth: string };
 } {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   const keys = item.keys && typeof item.keys === "object" ? item.keys as Record<string, unknown> : {};
-  return validPushEndpoint(item.endpoint) &&
-    typeof keys.p256dh === "string" && keys.p256dh.length >= 20 &&
-    typeof keys.auth === "string" && keys.auth.length >= 8;
+  const validKey = (key: unknown, minimum: number): key is string =>
+    typeof key === "string" &&
+    key.length >= minimum && key.length <= 256 &&
+    /^[A-Za-z0-9_-]+={0,2}$/.test(key);
+  return isAllowedPushEndpoint(item.endpoint) &&
+    validKey(keys.p256dh, 20) &&
+    validKey(keys.auth, 8);
 }
 
 Deno.serve(async (request: Request) => {
@@ -108,7 +95,7 @@ Deno.serve(async (request: Request) => {
 
     if (action === "status") {
       const endpoint = body?.endpoint;
-      if (!validPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
+      if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
       const { data: registration, error } = await db.from("teacher_push_subscriptions")
         .select("teacher_name").eq("endpoint", endpoint).maybeSingle();
       if (error) return reply(500, { error: "تعذر التحقق من حالة الاشتراك." });
@@ -149,7 +136,7 @@ Deno.serve(async (request: Request) => {
 
     if (action === "unsubscribe") {
       const endpoint = body?.endpoint;
-      if (!validPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
+      if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
       const { data: removed, error } = await db.from("teacher_push_subscriptions")
         .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint)
         .select("endpoint").maybeSingle();
