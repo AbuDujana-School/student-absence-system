@@ -574,7 +574,7 @@ test("School Day Pulse shows unrecorded classes before recorded classes and load
   assert.match(detail, /pulseCollectSemesterEscapeRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
   assert.match(detail, /حصص التسرب اليوم/);
   assert.match(detail, /مرات التسرب خلال الفصل/);
-  assert.match(centerScript, /appAuthRequest\(\{action:'competition_settings',mode:'read'\}/);
+  assert.match(centerScript, /appAuthRequest\(\{action:'admin_pulse_term_settings',admin_records_center:true\}/);
   assert.match(detail, /localStorageFallbackSnapshot/);
   assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
 });
