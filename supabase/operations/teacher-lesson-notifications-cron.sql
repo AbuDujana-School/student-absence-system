@@ -1,16 +1,11 @@
 -- Run only after reviewing the migration and deploying the Edge Functions.
 -- Enable pg_cron and pg_net from Supabase Dashboard > Database > Extensions first.
--- Store these values in Supabase Vault (run once; never commit real values):
---
--- select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co', 'project_url');
--- select vault.create_secret('YOUR_SUPABASE_PUBLISHABLE_KEY', 'publishable_key');
--- select vault.create_secret('GENERATE_A_LONG_RANDOM_SECRET', 'teacher_lesson_cron_secret');
---
--- Also set the identical random secret as the Edge Function secret:
--- TEACHER_LESSON_CRON_SECRET
---
--- VAPID secrets required by the dispatcher:
--- VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+-- Store the following runtime configuration values in Supabase Vault:
+-- project_url, publishable_key, teacher_lesson_cron_secret,
+-- VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT.
+-- Edge Functions read VAPID and cron credentials through the
+-- service_role-only RPC public.get_teacher_lesson_notification_config().
+-- Never commit real secret values to the repository.
 --
 -- This job invokes the dispatcher once per minute. All lesson time decisions
 -- are made by the function in Asia/Muscat, not by the database server timezone.
@@ -33,7 +28,7 @@ begin
 
   select string_agg(required.name, ', ' order by required.name)
     into missing_secrets
-  from unnest(array['project_url', 'publishable_key', 'teacher_lesson_cron_secret']) as required(name)
+  from unnest(array['project_url', 'publishable_key', 'teacher_lesson_cron_secret', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']) as required(name)
   where not exists (
     select 1
     from vault.decrypted_secrets as stored
