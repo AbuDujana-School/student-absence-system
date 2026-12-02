@@ -226,7 +226,7 @@ export function buildLessonNotificationCopy(input: {
 }): { title: string; body: string } {
   const classes = classLabels(input.classSections);
   const classText = classes.length ? classes.join("، ") : "راجع جدولك";
-  const classLabel = classes.length > 1 ? "الصفوف" : "الصف";
+  const classPhrase = classes.length > 1 ? `للصفوف ${classText}` : `للصف ${classText}`;
   const subject = String(input.subject ?? "").trim();
   const subjectSuffix = subject ? ` — ${subject}` : "";
   const periodName = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"][
@@ -238,12 +238,12 @@ export function buildLessonNotificationCopy(input: {
     }).format(new Date(input.scheduledAt));
     return {
       title: "حان وقت حصتك",
-      body: `بدأت حصتك لل${classLabel} ${classText}${subjectSuffix} • الحصة ${periodName} • ${time}`,
+      body: `بدأت حصتك ${classPhrase}${subjectSuffix} • الحصة ${periodName} • ${time}`,
     };
   }
   return {
     title: "لا تنس تسجيل الغياب",
-    body: `تبقّت دقيقتان على نهاية الحصة لل${classLabel} ${classText}${subjectSuffix} • الحصة ${periodName}`,
+    body: `تبقّت دقيقتان على نهاية الحصة ${classPhrase}${subjectSuffix} • الحصة ${periodName}`,
   };
 }
 
