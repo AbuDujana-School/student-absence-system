@@ -67,6 +67,30 @@ Deno.serve(async (request: Request) => {
 
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     const action = String(body?.action || "");
+    if (action === "history") {
+      const todayParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+      }).formatToParts(new Date());
+      const dateParts = Object.fromEntries(todayParts.map((part) => [part.type, part.value]));
+      const today = `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+      const { data: devices, error: devicesError } = await db.from("teacher_push_subscriptions")
+        .select("endpoint").eq("teacher_name", teacherName);
+      if (devicesError) return reply(500, { error: "تعذر تحميل سجل الإشعارات." });
+      const endpoints = (devices || []).map((item) => item.endpoint).filter(Boolean);
+      if (!endpoints.length) return reply(200, { ok: true, date: today, items: [] });
+      const { data: deliveries, error: deliveryError } = await db.from("teacher_lesson_notification_deliveries")
+        .select("event_id").in("endpoint", endpoints).eq("status", "sent").limit(100);
+      if (deliveryError) return reply(500, { error: "تعذر تحميل سجل الإشعارات." });
+      const eventIds = [...new Set((deliveries || []).map((item) => item.event_id))];
+      if (!eventIds.length) return reply(200, { ok: true, date: today, items: [] });
+      const { data: events, error: eventsError } = await db.from("teacher_lesson_notification_events")
+        .select("event_id,period,kind,scheduled_at,class_sections,subject")
+        .eq("teacher_name", teacherName).eq("lesson_date", today)
+        .in("event_id", eventIds).order("scheduled_at", { ascending: false }).limit(30);
+      if (eventsError) return reply(500, { error: "تعذر تحميل سجل الإشعارات." });
+      return reply(200, { ok: true, date: today, items: events || [] });
+    }
+
     if (action === "public_key") {
       if (!VAPID_PUBLIC_KEY) return reply(503, { error: "إعداد مفتاح الإشعارات غير مكتمل." });
       return reply(200, { publicKey: VAPID_PUBLIC_KEY });
