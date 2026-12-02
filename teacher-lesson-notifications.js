@@ -529,6 +529,7 @@
     const refreshId = ++visibilityRefreshId;
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
       setPushState(false, "هذا المتصفح لا يدعم إشعارات الهاتف.");
+      showWelcomeOnce();
       return;
     }
     if (!("Notification" in window) || Notification.permission !== "granted") {
@@ -564,6 +565,7 @@
           showWelcomeOnce();
         } else {
           setPushState(false, "سجّل هذا الجهاز مرة واحدة لاستقبال تنبيهات الجدول.");
+          showWelcomeOnce();
         }
       } catch {
         if (refreshId === visibilityRefreshId && !pushBusy) {
@@ -576,15 +578,15 @@
   const WELCOME_SEEN_KEY = "teacherLessonNotificationsWelcomeV1";
   const showWelcomeOnce = () => {
     if (!canShow() || pushEnabled || panel.dataset.open === "true") return;
+    const teacherKey = WELCOME_SEEN_KEY + ":" + encodeURIComponent(String(currentUser()?.name || "").trim());
     let seen = false;
-    try { seen = localStorage.getItem(WELCOME_SEEN_KEY) === "true"; } catch {}
+    try { seen = localStorage.getItem(teacherKey) === "true"; } catch {}
     if (seen) return;
-    try { localStorage.setItem(WELCOME_SEEN_KEY, "true"); } catch {}
+    try { localStorage.setItem(teacherKey, "true"); } catch {}
     panel.dataset.open = "true";
     launcher.setAttribute("aria-expanded", "true");
   };
   refreshVisibility();
-  showWelcomeOnce();
   document.addEventListener("visibilitychange", refreshVisibility);
   window.addEventListener("focus", refreshVisibility);
   const observer = new MutationObserver(refreshVisibility);
