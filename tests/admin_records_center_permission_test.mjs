@@ -617,7 +617,7 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-02-pwa-update-1");
+  assert.equal(appBuild, "20261202-pwa-update-1");
   assert.equal(workerBuild, appBuild, "The service-worker URL must change whenever the app build identifier changes");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v86';/);
   assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v82';/);
