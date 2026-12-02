@@ -231,6 +231,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "unsubscribe") {
+      return reply(403, { error: "إيقاف اشتراك التنبيهات من حساب المعلم غير متاح؛ يتحكم مدير النظام العام في التنبيهات مركزياً." });
       const endpoint = body?.endpoint;
       if (!isAllowedPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
       const suppliedKeys = body?.keys;
