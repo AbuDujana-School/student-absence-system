@@ -67,7 +67,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-02-teacher-lesson-notifications-2">
+<meta name="app-build" content="2026-12-02-teacher-lesson-notifications-3">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -13629,7 +13629,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261202-teacher-lesson-notifications-2", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261202-teacher-lesson-notifications-3", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -18708,7 +18708,7 @@ html.dark #subxArchiveDepartmentSelect,
   -webkit-text-fill-color:#132238!important;
   color-scheme:light!important;
 }
-</style><script defer src="./teacher-lesson-notifications.js?v=20261202-4"></script>
+</style><script defer src="./teacher-lesson-notifications.js?v=20261202-5"></script>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 </body>
 </html>
