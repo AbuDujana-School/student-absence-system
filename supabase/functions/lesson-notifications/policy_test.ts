@@ -40,7 +40,7 @@ Deno.test("event IDs are deterministic and duplicate timetable rows do not dupli
     periodTimings: { "4": { start: "09:45", end: "10:30" } },
   });
   assert(events.length === 2, "duplicate source rows created duplicate notifications");
-  assert(events[0].id.includes("أحمد:2026-12-06:4:"), "event identity is not stable");
+  assert(events[0].id.includes("active:أحمد:2026-12-06:4:"), "event identity is not stable");
 });
 
 Deno.test("Muscat wall-clock conversion uses UTC+4", () => {
@@ -98,4 +98,16 @@ Deno.test("eighth-period alerts are supported only when the active timetable pro
     periodTimings: { "8": { start: "13:00", end: "13:45" } },
   });
   assert(events.length === 2 && events.every((event) => event.period === 8), "period eight was not handled");
+});
+
+
+Deno.test("event identity changes when the active timetable version changes", () => {
+  const input = {
+    teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد",
+    cells: [cells[0]], periodTimings: { "4": { start: "09:45", end: "10:30" } },
+  };
+  const first = buildLessonNotificationEvents({ ...input, scheduleVersionId: "version-a" });
+  const second = buildLessonNotificationEvents({ ...input, scheduleVersionId: "version-b" });
+  assert(first.length === 2 && second.length === 2, "expected two events per timetable version");
+  assert(first[0].id !== second[0].id, "a changed timetable reused an old event identity");
 });
