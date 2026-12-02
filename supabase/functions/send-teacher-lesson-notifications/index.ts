@@ -296,11 +296,26 @@ Deno.serve(async (request: Request) => {
       if (error) throw error;
     }
 
-    // Recover deliveries whose previous worker died after acquiring its lease.
-    await db.from("teacher_lesson_notification_deliveries")
+    // Recover expired leases. Exhausted deliveries are closed instead of
+    // being re-queued indefinitely after repeated worker crashes.
+    const { error: exhaustedLeaseError } = await db.from("teacher_lesson_notification_deliveries")
+      .update({
+        status: "failed",
+        locked_until: null,
+        last_error: "انتهت مهلة العامل بعد استنفاد محاولات الإرسال.",
+        updated_at: now.toISOString(),
+      })
+      .eq("status", "sending")
+      .gte("attempts", 3)
+      .lt("locked_until", now.toISOString());
+    if (exhaustedLeaseError) throw exhaustedLeaseError;
+
+    const { error: recoverLeaseError } = await db.from("teacher_lesson_notification_deliveries")
       .update({ status: "pending", locked_until: null, updated_at: now.toISOString() })
       .eq("status", "sending")
+      .lt("attempts", 3)
       .lt("locked_until", now.toISOString());
+    if (recoverLeaseError) throw recoverLeaseError;
 
     const eventIds = dueRows.map((event) => event.event_id);
     const { data: pending, error: pendingError } = await db.from("teacher_lesson_notification_deliveries")
