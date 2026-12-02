@@ -118,6 +118,7 @@ function formatMuscatClock(iso: string): string {
 
 function notificationPayload(event: {
   event_id: string;
+  teacher_name: string;
   period: number;
   kind: "start" | "ending_soon";
   scheduled_at: string;
@@ -148,6 +149,7 @@ function notificationPayload(event: {
     body,
     tag: event.event_id.slice(0, 120),
     eventId: event.event_id,
+    teacherName: event.teacher_name,
     timestamp: Date.parse(event.scheduled_at),
     url: "./",
   };
