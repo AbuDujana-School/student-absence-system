@@ -136,7 +136,7 @@
     if (!endpoint || endpoint === window.SA_API_URL) throw new Error("خدمة اشتراكات الإشعارات غير متاحة في هذه النسخة.");
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "apikey": (typeof SA_API_KEY !== "undefined" ? SA_API_KEY : ""), "Authorization": "Bearer " + authToken },
+      headers: { "Content-Type": "application/json", "apikey": (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : ""), "Authorization": "Bearer " + authToken },
       body: JSON.stringify(body), cache: "no-store"
     });
     const data = await response.json().catch(() => ({}));
