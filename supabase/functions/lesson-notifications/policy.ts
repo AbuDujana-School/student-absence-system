@@ -59,6 +59,58 @@ export function muscatWallTimeToIso(dateValue: string, clockValue: unknown): str
   return new Date(timestamp).toISOString();
 }
 
+/**
+ * Find periods with a start or ending-soon event inside the initial catch-up
+ * window. Supports both explicit end clocks and the duration formats accepted
+ * by buildLessonNotificationEvents, keeping dispatcher discovery in sync with
+ * event construction.
+ */
+export function dueLessonNotificationPeriods(
+  date: string,
+  timings: Record<string, PeriodTiming>,
+  now: Date,
+  dueAfter: Date,
+  endingSoonMinutes = 2,
+): number[] {
+  const due = new Set<number>();
+  const nowMs = now.getTime();
+  const afterMs = dueAfter.getTime();
+  if (!Number.isFinite(nowMs) || !Number.isFinite(afterMs) ||
+      !Number.isInteger(endingSoonMinutes) || endingSoonMinutes < 1 || endingSoonMinutes > 15) return [];
+
+  for (const [periodText, rawTiming] of Object.entries(timings)) {
+    const period = Number(periodText);
+    if (!Number.isInteger(period) || period < 1 || period > 8) continue;
+    const timing = typeof rawTiming === "string" ? { start: rawTiming } : rawTiming;
+    const startMinutes = parseClock(timing?.start);
+    if (startMinutes === null) continue;
+
+    const startIso = muscatWallTimeToIso(date, timing?.start);
+    if (startIso) {
+      const startMs = Date.parse(startIso);
+      if (startMs <= nowMs && startMs >= afterMs) due.add(period);
+    }
+
+    let endMinutes = parseClock(timing?.end);
+    if (endMinutes === null) {
+      const duration = Number(timing?.durationMinutes ?? timing?.duration_minutes);
+      if (Number.isFinite(duration) && duration > 0 && duration <= 180) {
+        endMinutes = startMinutes + duration;
+      }
+    }
+    if (endMinutes === null || endMinutes <= startMinutes) continue;
+    const reminderMinutes = endMinutes - endingSoonMinutes;
+    if (reminderMinutes < 0 || reminderMinutes >= 24 * 60) continue;
+    const reminderClock = String(Math.floor(reminderMinutes / 60)).padStart(2, "0") + ":" +
+      String(reminderMinutes % 60).padStart(2, "0");
+    const reminderIso = muscatWallTimeToIso(date, reminderClock);
+    if (!reminderIso) continue;
+    const reminderMs = Date.parse(reminderIso);
+    if (reminderMs <= nowMs && reminderMs >= afterMs) due.add(period);
+  }
+  return [...due].sort((a, b) => a - b);
+}
+
 /** Return true only for a valid event scheduled at or before now and within the supplied age window. */
 export function isLessonNotificationEventWithinWindow(
   scheduledAt: string,
