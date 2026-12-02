@@ -235,7 +235,7 @@ export function buildLessonNotificationCopy(input: {
   if (input.kind === "start") {
     const time = new Intl.DateTimeFormat("ar-OM", {
       timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h12",
-    }).format(new Date(input.scheduledAt));
+    }).format(new Date(Date.parse(input.scheduledAt) + 2 * 60_000));
     return {
       title: "ستبدأ حصتك بعد دقيقتين",
       body: `استعد لحصتك ${classPhrase}${subjectSuffix} • الحصة ${periodName} • تبدأ ${time}`,
