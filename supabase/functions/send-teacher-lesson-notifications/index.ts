@@ -49,9 +49,9 @@ function muscatDateAndWeekday(now: Date): { date: string; weekday: string } {
 }
 
 function teacherIdentityKey(value: unknown): string {
-  return String(value ?? "").normalize("NFKC").replace(/[\\u064b-\\u065f\\u0670\\u0640]/g, "")
+  return String(value ?? "").normalize("NFKC").replace(/[\u064b-\u065f\u0670\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه")
-    .replace(/\\s+/g, "").trim();
+    .replace(/\s+/g, "").trim();
 }
 
 function resolveLessonTeacherName(
