@@ -391,6 +391,30 @@ Deno.serve(async (request: Request) => {
         return;
       }
 
+      // The subscription can be reassigned when a shared browser signs in
+      // as another teacher. Revalidate its current owner and key pair immediately
+      // before sending so a stale batch cannot notify the previous account.
+      const { data: currentSubscription, error: currentSubscriptionError } = await db.from("teacher_push_subscriptions")
+        .select("teacher_name,p256dh,auth").eq("endpoint", delivery.endpoint).maybeSingle();
+      if (currentSubscriptionError) throw currentSubscriptionError;
+      if (!currentSubscription ||
+        currentSubscription.teacher_name !== subscription.teacher_name ||
+        currentSubscription.p256dh !== subscription.p256dh ||
+        currentSubscription.auth !== subscription.auth) {
+        const { error: ownershipUpdateError } = await db.from("teacher_lesson_notification_deliveries")
+          .update({
+            status: "failed",
+            locked_until: null,
+            last_error: "Push endpoint ownership changed before delivery.",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
+          .eq("status", "sending").eq("attempts", nextAttempt);
+        if (ownershipUpdateError) console.error("Could not close reassigned endpoint delivery:", ownershipUpdateError.message);
+        skipped++;
+        return;
+      }
+
       try {
         const payload = notificationPayload(event);
         await webpush.sendNotification({
