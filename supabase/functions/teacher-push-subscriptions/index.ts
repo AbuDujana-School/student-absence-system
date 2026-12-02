@@ -27,7 +27,7 @@ async function hashToken(token: string): Promise<string> {
 }
 
 async function resolveTeacher(authorization: string | null): Promise<string | null> {
-  const match = /^Bearer\\s+([a-f0-9]{64})$/i.exec(String(authorization || "").trim());
+  const match = /^Bearer\s+([a-f0-9]{64})$/i.exec(String(authorization || "").trim());
   if (!match) return null;
   const tokenHash = await hashToken(match[1].toLowerCase());
   const now = new Date().toISOString();
