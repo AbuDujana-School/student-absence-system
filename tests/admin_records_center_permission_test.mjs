@@ -244,8 +244,8 @@ test("School Day Pulse uses framed large numbers and soft teacher detail windows
   assert.ok(centerScript.includes("clear framed metrics and light detail sheets"));
   assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{display:flex!important"));
   assert.ok(centerScript.includes("#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value:before,#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value:after{display:none!important"));
-  assert.ok(centerScript.includes("#adminRecordsCenterModal #arcDetailDialog[data-detail-theme=\\"teacherLate\\"]>section>header"));
-  assert.ok(centerScript.includes("#adminRecordsCenterModal #arcDetailDialog[data-detail-theme=\\"teacherAbsence\\"]>section>header"));
+  assert.ok(centerScript.includes('#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherLate"]>section>header'));
+  assert.ok(centerScript.includes('#adminRecordsCenterModal #arcDetailDialog[data-detail-theme="teacherAbsence"]>section>header'));
   assert.ok(centerScript.includes(".arc-pulse-trend.is-up"));
   assert.ok(centerScript.includes(".arc-pulse-trend.is-down"));
 });
