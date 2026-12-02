@@ -53,21 +53,25 @@ function isTrustedPushEndpoint(endpoint: URL): boolean {
     host.endsWith(".notify.windows.com");
 }
 
+function validPushEndpoint(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const endpoint = new URL(value);
+    return endpoint.protocol === "https:" && isTrustedPushEndpoint(endpoint);
+  } catch {
+    return false;
+  }
+}
+
 function validSubscription(value: unknown): value is {
   endpoint: string; keys: { p256dh: string; auth: string };
 } {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   const keys = item.keys && typeof item.keys === "object" ? item.keys as Record<string, unknown> : {};
-  try {
-    const endpoint = new URL(String(item.endpoint || ""));
-    return endpoint.protocol === "https:" && isTrustedPushEndpoint(endpoint) &&
-      typeof keys.p256dh === "string" && keys.p256dh.length >= 20 &&
-      typeof keys.auth === "string" && keys.auth.length >= 8 &&
-      String(item.endpoint).length <= 2048;
-  } catch {
-    return false;
-  }
+  return validPushEndpoint(item.endpoint) &&
+    typeof keys.p256dh === "string" && keys.p256dh.length >= 20 &&
+    typeof keys.auth === "string" && keys.auth.length >= 8;
 }
 
 Deno.serve(async (request: Request) => {
@@ -99,6 +103,19 @@ Deno.serve(async (request: Request) => {
         ok: true,
         date: today,
         items: events.filter((item) => sentIds.has(item.event_id)),
+      });
+    }
+
+    if (action === "status") {
+      const endpoint = body?.endpoint;
+      if (!validPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
+      const { data: registration, error } = await db.from("teacher_push_subscriptions")
+        .select("teacher_name").eq("endpoint", endpoint).maybeSingle();
+      if (error) return reply(500, { error: "تعذر التحقق من حالة الاشتراك." });
+      return reply(200, {
+        ok: true,
+        registeredForCurrentTeacher: registration?.teacher_name === teacherName,
+        registeredToAnotherTeacher: !!registration && registration.teacher_name !== teacherName,
       });
     }
 
