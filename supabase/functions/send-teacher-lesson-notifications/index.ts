@@ -331,7 +331,7 @@ Deno.serve(async (request: Request) => {
         .select("event_id,endpoint")
         .maybeSingle();
       if (claimError) throw claimError;
-      if (!claimed) { skipped++; continue; }
+      if (!claimed) { skipped++; return; }
 
       const event = eventById.get(delivery.event_id);
       const subscription = subscriptions.find((item) => item.endpoint === delivery.endpoint);
@@ -340,7 +340,7 @@ Deno.serve(async (request: Request) => {
           .update({ status: "failed", last_error: "Missing event or subscription", locked_until: null, updated_at: new Date().toISOString() })
           .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint);
         failed++;
-        continue;
+        return;
       }
 
       try {
