@@ -22,6 +22,9 @@ test("cron setup checks extensions and Vault secrets before touching the named j
   assert.match(sql, /project_url/);
   assert.match(sql, /publishable_key/);
   assert.match(sql, /teacher_lesson_cron_secret/);
+  assert.match(sql, /VAPID_PUBLIC_KEY/);
+  assert.match(sql, /VAPID_PRIVATE_KEY/);
+  assert.match(sql, /VAPID_SUBJECT/);
   assert.match(sql, /length\(btrim\(coalesce\(stored\.decrypted_secret, ''\)\)\) > 0/,
     "empty Vault values must not pass preflight");
   assert.match(sql, /raise exception 'Missing non-empty Vault secrets: %'/,
