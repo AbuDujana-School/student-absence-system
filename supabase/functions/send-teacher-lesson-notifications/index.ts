@@ -210,17 +210,54 @@ Deno.serve(async (request: Request) => {
       return reply(503, { error: "لم يتم العثور على أوقات حصص صالحة في إعدادات duty_module." });
     }
 
-    // New alerts use a 3-minute catch-up window. Retries have a separate
-    // 10-minute grace window and are rebuilt from all current teaching cells.
+    // New alerts use a 3-minute catch-up window. Retry candidates are
+    // independently discovered for up to 10 minutes, then checked against
+    // current timetable cells before any delivery is allowed.
     const dueAfter = new Date(now.getTime() - 180_000);
     const retryAfter = new Date(now.getTime() - 10 * 60_000);
     const duePeriods = new Set(duePeriodNumbers(date, timings, now, dueAfter));
 
+    // Recover expired leases before discovering retryable pending deliveries.
+    const { error: exhaustedLeaseError } = await db.from("teacher_lesson_notification_deliveries")
+      .update({
+        status: "failed", locked_until: null,
+        last_error: "انتهت مهلة العامل بعد استنفاد محاولات الإرسال.",
+        updated_at: now.toISOString(),
+      })
+      .eq("status", "sending").gte("attempts", 3).lt("locked_until", now.toISOString());
+    if (exhaustedLeaseError) throw exhaustedLeaseError;
+    const { error: recoverLeaseError } = await db.from("teacher_lesson_notification_deliveries")
+      .update({ status: "pending", locked_until: null, updated_at: now.toISOString() })
+      .eq("status", "sending").lt("attempts", 3).lt("locked_until", now.toISOString());
+    if (recoverLeaseError) throw recoverLeaseError;
+
+    const { data: retryDeliveries, error: retryDeliveryError } = await db.from("teacher_lesson_notification_deliveries")
+      .select("event_id").eq("status", "pending").lte("retry_after", now.toISOString()).limit(500);
+    if (retryDeliveryError) throw retryDeliveryError;
+    const retryIds = [...new Set((retryDeliveries || []).map((row) => String(row.event_id)))];
+    let retryEventRows: { event_id: string; period: number; scheduled_at: string }[] = [];
+    if (retryIds.length) {
+      const { data, error } = await db.from("teacher_lesson_notification_events")
+        .select("event_id,period,scheduled_at")
+        .in("event_id", retryIds).eq("lesson_date", date)
+        .eq("schedule_version_id", String(version.id))
+        .gte("scheduled_at", retryAfter.toISOString()).lte("scheduled_at", now.toISOString());
+      if (error) throw error;
+      retryEventRows = (data || []) as typeof retryEventRows;
+    }
+    const retryEventIds = new Set(retryEventRows.map((row) => row.event_id));
+    const candidatePeriods = new Set<number>([
+      ...duePeriods,
+      ...retryEventRows.map((row) => Number(row.period)).filter((period) => Number.isInteger(period) && period >= 1 && period <= 8),
+    ]);
+    if (!candidatePeriods.size) {
+      return reply(200, { ok: true, skipped: "no_lesson_alert_or_retry_due", date, weekday });
+    }
+
     const { data: cells, error: cellsError } = await db.from("timetable_weekly_cells")
       .select("matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
-      .eq("version_id", version.id)
-      .eq("weekday", weekday)
-      .eq("cell_status", "teaching");
+      .eq("version_id", version.id).eq("weekday", weekday)
+      .eq("cell_status", "teaching").in("period", [...candidatePeriods]);
     if (cellsError) throw cellsError;
     if (!cells?.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
 
@@ -257,7 +294,8 @@ Deno.serve(async (request: Request) => {
     // current active timetable reconstructed above.
     const dispatchEvents = currentEvents.filter((event) => {
       const scheduled = Date.parse(event.scheduledAt);
-      return scheduled <= now.getTime() && scheduled >= retryAfter.getTime();
+      return scheduled <= now.getTime() && scheduled >= retryAfter.getTime() &&
+        (duePeriods.has(event.period) || retryEventIds.has(event.id));
     });
 
     if (dueEvents.length) {
@@ -296,7 +334,10 @@ Deno.serve(async (request: Request) => {
     if (subscriptionsError) throw subscriptionsError;
     if (!subscriptions?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
 
-    const eventById = new Map(dispatchEvents.map((event) => [event.id, event]));
+    const eventById = new Map(dispatchEvents.map((event) => [event.id, {
+      event_id: event.id, period: event.period, kind: event.kind,
+      scheduled_at: event.scheduledAt, class_sections: event.classSections, subject: event.subject,
+    }]));
     const subscriptionByTeacher = new Map<string, typeof subscriptions>();
     for (const subscription of subscriptions) {
       const list = subscriptionByTeacher.get(subscription.teacher_name) || [];
@@ -317,27 +358,6 @@ Deno.serve(async (request: Request) => {
         .upsert(deliveryRows, { onConflict: "event_id,endpoint", ignoreDuplicates: true });
       if (error) throw error;
     }
-
-    // Recover expired leases. Exhausted deliveries are closed instead of
-    // being re-queued indefinitely after repeated worker crashes.
-    const { error: exhaustedLeaseError } = await db.from("teacher_lesson_notification_deliveries")
-      .update({
-        status: "failed",
-        locked_until: null,
-        last_error: "انتهت مهلة العامل بعد استنفاد محاولات الإرسال.",
-        updated_at: now.toISOString(),
-      })
-      .eq("status", "sending")
-      .gte("attempts", 3)
-      .lt("locked_until", now.toISOString());
-    if (exhaustedLeaseError) throw exhaustedLeaseError;
-
-    const { error: recoverLeaseError } = await db.from("teacher_lesson_notification_deliveries")
-      .update({ status: "pending", locked_until: null, updated_at: now.toISOString() })
-      .eq("status", "sending")
-      .lt("attempts", 3)
-      .lt("locked_until", now.toISOString());
-    if (recoverLeaseError) throw recoverLeaseError;
 
     const eventIds = dispatchEvents.map((event) => event.id);
     const { data: pending, error: pendingError } = await db.from("teacher_lesson_notification_deliveries")
