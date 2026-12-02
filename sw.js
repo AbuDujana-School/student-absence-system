@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v79';
+const CACHE_NAME = 'abudujana-app-v80';
 const APP_SHELL = [
   './',
   './index.html',
@@ -142,9 +142,14 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   event.waitUntil((async () => {
     let payload = {};
-    try { payload = event.data ? event.data.json() : {}; }
-    catch { payload = { title: 'تنبيه الحصة', body: event.data ? event.data.text() : '' }; }
+    try {
+      const decoded = event.data ? event.data.json() : {};
+      if (decoded && typeof decoded === 'object' && !Array.isArray(decoded)) payload = decoded;
+    } catch {
+      payload = { title: 'تنبيه الحصة', body: event.data ? event.data.text() : '' };
+    }
     const title = String(payload.title || 'تنبيه الحصة').slice(0, 90);
+    const payloadTimestamp = Number(payload.timestamp);
     const options = {
       body: String(payload.body || '').slice(0, 180),
       icon: './icons/icon-192.png',
@@ -154,7 +159,7 @@ self.addEventListener('push', event => {
       data: { url: String(payload.url || './') },
       dir: 'rtl',
       lang: 'ar',
-      timestamp: Number.isFinite(Number(payload.timestamp)) ? Number(payload.timestamp) : Date.now()
+      timestamp: Number.isFinite(payloadTimestamp) && payloadTimestamp > 0 ? payloadTimestamp : Date.now()
     };
     await self.registration.showNotification(title, options);
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -175,12 +180,16 @@ self.addEventListener('notificationclick', event => {
     if (target.origin !== self.location.origin) target = new URL('./', self.registration.scope);
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+      let clientOrigin = '';
+      try { clientOrigin = new URL(client.url).origin; } catch { /* Ignore malformed client URLs. */ }
+      if (clientOrigin === self.location.origin && typeof client.focus === 'function') {
         await client.focus();
-        if ('navigate' in client && client.url !== target.href) await client.navigate(target.href);
+        if (typeof client.navigate === 'function' && client.url !== target.href) {
+          await client.navigate(target.href);
+        }
         return;
       }
     }
-    if (self.clients.openWindow) await self.clients.openWindow(target.href);
+    if (typeof self.clients.openWindow === 'function') await self.clients.openWindow(target.href);
   })());
 });
