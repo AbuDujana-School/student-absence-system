@@ -4,6 +4,13 @@ CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 
+-- Minimal Vault-shaped fixture for the server-only notification config migration.
+CREATE SCHEMA vault;
+CREATE TABLE vault.decrypted_secrets (
+  name text PRIMARY KEY,
+  decrypted_secret text NOT NULL
+);
+
 CREATE TABLE public.school_data_sentinel (
   id integer PRIMARY KEY,
   note text NOT NULL
@@ -13,10 +20,12 @@ VALUES (1, 'school data must remain unchanged');
 
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
+\i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
 
 -- Reapplying must be safe and must not create duplicate objects or fail.
 \i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
 \i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
+\i supabase/migrations/20261202050000_teacher_lesson_notification_vault_config.sql
 
 DO $$
 DECLARE
@@ -58,7 +67,43 @@ BEGIN
   IF sentinel_note IS DISTINCT FROM 'school data must remain unchanged' THEN
     RAISE EXCEPTION 'The unrelated school-data sentinel was modified';
   END IF;
-END $$;
+END $;
+
+INSERT INTO vault.decrypted_secrets(name,decrypted_secret) VALUES
+  ('teacher_lesson_cron_secret','dummy-cron-secret'),
+  ('VAPID_PUBLIC_KEY','dummy-public-key'),
+  ('VAPID_PRIVATE_KEY','dummy-private-key'),
+  ('VAPID_SUBJECT','https://school.example.test'),
+  ('project_url','https://project.example.test'),
+  ('publishable_key','dummy-publishable-key');
+
+DO $
+DECLARE
+  config jsonb;
+BEGIN
+  IF has_function_privilege('anon', 'public.get_teacher_lesson_notification_config()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Browser roles must not execute the Vault config function';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.get_teacher_lesson_notification_config()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role must execute the Vault config function';
+  END IF;
+END $;
+
+SET ROLE service_role;
+DO $
+DECLARE
+  config jsonb;
+BEGIN
+  config := public.get_teacher_lesson_notification_config();
+  IF config->>'teacher_lesson_cron_secret' IS DISTINCT FROM 'dummy-cron-secret'
+     OR config->>'vapid_public_key' IS DISTINCT FROM 'dummy-public-key'
+     OR config->>'vapid_private_key' IS DISTINCT FROM 'dummy-private-key'
+     OR config->>'vapid_subject' IS DISTINCT FROM 'https://school.example.test' THEN
+    RAISE EXCEPTION 'Vault config RPC did not return the expected server-side test settings';
+  END IF;
+END $;
+RESET ROLE;
 
 INSERT INTO public.teacher_lesson_notification_events (
   event_id, schedule_version_id, teacher_name, lesson_date, weekday,
