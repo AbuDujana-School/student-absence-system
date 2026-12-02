@@ -208,6 +208,7 @@
     const feedback = card.querySelector("#globalTeacherLessonNotificationFeedback");
     let enabled = true;
     let busy = false;
+    let loadFailed = false;
     const render = () => {
       statusNode.textContent = enabled ? "التنبيهات مفعّلة لجميع المعلمين" : "التنبيهات متوقفة لجميع المعلمين";
       statusNode.className = enabled
@@ -215,16 +216,17 @@
         : "text-sm font-black text-red-700 dark:text-red-300";
       button.textContent = busy ? "جارٍ الحفظ…" : (enabled ? "إيقاف جميع التنبيهات" : "تشغيل جميع التنبيهات");
       button.className = "min-w-32 rounded-xl px-5 py-3 text-xs font-black text-white shadow-md disabled:opacity-60 " + (enabled ? "bg-red-700" : "bg-emerald-700");
-      button.disabled = busy;
+      button.disabled = busy || loadFailed;
     };
     const load = async () => {
       try {
         const result = await request({ action: "admin_get_notification_control" });
         enabled = result.enabled !== false;
+        loadFailed = false;
         feedback.textContent = "تم تحميل حالة التحكم المركزي.";
       } catch (error) {
         feedback.textContent = error.message || "تعذر قراءة الحالة.";
-        button.disabled = true;
+        loadFailed = true;
       }
       render();
     };
@@ -506,7 +508,7 @@
         }
       } catch {
         if (refreshId === visibilityRefreshId && !pushBusy) {
-          setPushState(false, "تعذّر التحقق من الحالة. اضغط «معطّل» لإعادة المحاولة.");
+          setPushState(false, "تعذّر التحقق من الحالة. أعد فتح التطبيق للمحاولة.");
         }
       }
     })();
