@@ -304,9 +304,14 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    // Keep a bounded operational ledger; recent event IDs remain unique for retries.
-    await db.from("teacher_lesson_notification_events")
-      .delete().lt("scheduled_at", new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString());
+    // Prune the operational ledger once per Muscat day, not on every minute tick.
+    const localClock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).format(now);
+    if (localClock === "03:00") {
+      await db.from("teacher_lesson_notification_events")
+        .delete().lt("scheduled_at", new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString());
+    }
 
     return reply(200, {
       ok: true, date, weekday, dueEvents: dueRows.length,
