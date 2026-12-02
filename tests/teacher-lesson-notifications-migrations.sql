@@ -1,0 +1,153 @@
+-- Isolated PostgreSQL integration test for the two additive teacher-notification migrations.
+-- This script is run only against a disposable PostgreSQL 16 service in GitHub Actions.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+
+CREATE TABLE public.school_data_sentinel (
+  id integer PRIMARY KEY,
+  note text NOT NULL
+);
+INSERT INTO public.school_data_sentinel (id, note)
+VALUES (1, 'school data must remain unchanged');
+
+\i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
+\i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
+
+-- Reapplying must be safe and must not create duplicate objects or fail.
+\i supabase/migrations/20261202010000_teacher_push_subscriptions.sql
+\i supabase/migrations/20261202020000_teacher_lesson_notification_ledger.sql
+
+DO $$
+DECLARE
+  sentinel_note text;
+BEGIN
+  IF to_regclass('public.teacher_push_subscriptions') IS NULL
+     OR to_regclass('public.teacher_lesson_notification_events') IS NULL
+     OR to_regclass('public.teacher_lesson_notification_deliveries') IS NULL THEN
+    RAISE EXCEPTION 'A notification migration table is missing';
+  END IF;
+
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.teacher_push_subscriptions'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.teacher_lesson_notification_events'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.teacher_lesson_notification_deliveries'::regclass) THEN
+    RAISE EXCEPTION 'RLS is not enabled on every notification table';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.teacher_push_subscriptions', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.teacher_push_subscriptions', 'SELECT')
+     OR has_table_privilege('anon', 'public.teacher_lesson_notification_events', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.teacher_lesson_notification_events', 'SELECT')
+     OR has_table_privilege('anon', 'public.teacher_lesson_notification_deliveries', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.teacher_lesson_notification_deliveries', 'SELECT') THEN
+    RAISE EXCEPTION 'Browser roles unexpectedly have direct read access';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.teacher_push_subscriptions', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.teacher_push_subscriptions', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.teacher_push_subscriptions', 'DELETE')
+     OR NOT has_table_privilege('service_role', 'public.teacher_lesson_notification_events', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.teacher_lesson_notification_events', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.teacher_lesson_notification_events', 'DELETE')
+     OR NOT has_table_privilege('service_role', 'public.teacher_lesson_notification_deliveries', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'public.teacher_lesson_notification_deliveries', 'UPDATE') THEN
+    RAISE EXCEPTION 'Service role is missing required ledger permissions';
+  END IF;
+
+  SELECT note INTO sentinel_note FROM public.school_data_sentinel WHERE id = 1;
+  IF sentinel_note IS DISTINCT FROM 'school data must remain unchanged' THEN
+    RAISE EXCEPTION 'The unrelated school-data sentinel was modified';
+  END IF;
+END $$;
+
+INSERT INTO public.teacher_lesson_notification_events (
+  event_id, schedule_version_id, teacher_name, lesson_date, weekday,
+  period, kind, scheduled_at, class_sections, subject
+) VALUES (
+  'integration-test-event', 'test-version', 'معلم اختباري', DATE '2026-12-06',
+  'الأحد', 4, 'start', TIMESTAMPTZ '2026-12-06 05:45:00+00',
+  '["8/1"]'::jsonb, 'الرياضيات'
+);
+
+INSERT INTO public.teacher_lesson_notification_deliveries (
+  event_id, endpoint, status, attempts
+) VALUES (
+  'integration-test-event', 'https://fcm.googleapis.com/fcm/send/test-endpoint', 'pending', 0
+);
+
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.teacher_lesson_notification_events (
+      event_id, schedule_version_id, teacher_name, lesson_date, weekday,
+      period, kind, scheduled_at
+    ) VALUES (
+      'invalid-period-event', 'test-version', 'معلم اختباري', DATE '2026-12-06',
+      'الأحد', 9, 'start', TIMESTAMPTZ '2026-12-06 05:45:00+00'
+    );
+    RAISE EXCEPTION 'Out-of-range period was accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.teacher_lesson_notification_events (
+      event_id, schedule_version_id, teacher_name, lesson_date, weekday,
+      period, kind, scheduled_at
+    ) VALUES (
+      'invalid-kind-event', 'test-version', 'معلم اختباري', DATE '2026-12-06',
+      'الأحد', 4, 'unknown', TIMESTAMPTZ '2026-12-06 05:45:00+00'
+    );
+    RAISE EXCEPTION 'Unknown notification kind was accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.teacher_lesson_notification_events (
+      event_id, schedule_version_id, teacher_name, lesson_date, weekday,
+      period, kind, scheduled_at, class_sections
+    ) VALUES (
+      'invalid-sections-event', 'test-version', 'معلم اختباري', DATE '2026-12-06',
+      'الأحد', 4, 'start', TIMESTAMPTZ '2026-12-06 05:45:00+00', '{}'::jsonb
+    );
+    RAISE EXCEPTION 'Non-array class sections were accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.teacher_lesson_notification_deliveries (
+      event_id, endpoint, status, attempts
+    ) VALUES (
+      'integration-test-event', 'https://fcm.googleapis.com/fcm/send/invalid', 'pending', 6
+    );
+    RAISE EXCEPTION 'Out-of-range delivery attempts were accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END $$;
+
+DELETE FROM public.teacher_lesson_notification_events
+WHERE event_id = 'integration-test-event';
+
+DO $$
+DECLARE
+  remaining_deliveries integer;
+  sentinel_count integer;
+BEGIN
+  SELECT count(*) INTO remaining_deliveries
+  FROM public.teacher_lesson_notification_deliveries
+  WHERE event_id = 'integration-test-event';
+  IF remaining_deliveries <> 0 THEN
+    RAISE EXCEPTION 'Deleting an event did not cascade to its delivery rows';
+  END IF;
+
+  SELECT count(*) INTO sentinel_count FROM public.school_data_sentinel
+  WHERE id = 1 AND note = 'school data must remain unchanged';
+  IF sentinel_count <> 1 THEN
+    RAISE EXCEPTION 'Unrelated school data did not remain intact';
+  END IF;
+END $$;
+
+SELECT 'teacher lesson notification migrations: PASS' AS result;
