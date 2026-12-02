@@ -3,6 +3,7 @@ import {
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
   isEligibleLessonNotificationPrincipal,
+  isAllowedPushEndpoint,
   isLessonNotificationDeliveryForTeacher,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
@@ -201,4 +202,33 @@ Deno.test("only teacher principals and explicitly delegated teacher-backed admin
   assert(!isEligibleLessonNotificationPrincipal("custom", "custom", false), "custom account was accepted as a timetable teacher");
   assert(!isEligibleLessonNotificationPrincipal("custom", "teacher", false), "custom principal was accepted despite a teacher record");
   assert(!isEligibleLessonNotificationPrincipal("teacher", "custom", false), "custom teacher record was accepted");
+});
+
+
+Deno.test("push endpoints accept trusted HTTPS providers and reject SSRF/lookalike URLs", () => {
+  const accepted = [
+    "https://fcm.googleapis.com/fcm/send/browser-token",
+    "https://region.fcm.googleapis.com/fcm/send/browser-token",
+    "https://updates.push.services.mozilla.com/wpush/v2/browser-token",
+    "https://web.push.apple.com/3/device/browser-token",
+    "https://wns.notify.windows.com/w/?token=browser-token",
+  ];
+  for (const endpoint of accepted) {
+    assert(isAllowedPushEndpoint(endpoint), `trusted provider endpoint was rejected: ${endpoint}`);
+  }
+
+  const rejected = [
+    "http://fcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com.attacker.invalid/fcm/send/token",
+    "https://evilfcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com.attacker.invalid/",
+    "https://user:password@fcm.googleapis.com/fcm/send/token",
+    "https://fcm.googleapis.com:8443/fcm/send/token",
+    "https://attacker.invalid/fcm/send/token",
+    "not-a-url",
+    "https://fcm.googleapis.com/" + "x".repeat(2050),
+  ];
+  for (const endpoint of rejected) {
+    assert(!isAllowedPushEndpoint(endpoint), `untrusted push endpoint was accepted: ${endpoint.slice(0, 100)}`);
+  }
 });
