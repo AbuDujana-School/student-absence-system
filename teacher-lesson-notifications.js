@@ -145,6 +145,28 @@
     if (!response.ok) throw new Error(data.error || "تعذر تنفيذ طلب الإشعارات.");
     return data;
   };
+
+  let cachedVapidPublicKey = "";
+  let vapidPublicKeyPromise = null;
+  let vapidPublicKeyUnavailable = false;
+  const preloadVapidPublicKey = () => {
+    if (cachedVapidPublicKey) return Promise.resolve(cachedVapidPublicKey);
+    if (vapidPublicKeyUnavailable) return Promise.reject(new Error("مفتاح Push العام غير مهيأ على الخادم بعد."));
+    if (!vapidPublicKeyPromise) {
+      vapidPublicKeyPromise = request({ action: "public_key" })
+        .then(({ publicKey }) => {
+          if (!publicKey) throw new Error("مفتاح Push العام غير مهيأ على الخادم بعد.");
+          cachedVapidPublicKey = String(publicKey);
+          return cachedVapidPublicKey;
+        })
+        .catch((error) => {
+          vapidPublicKeyUnavailable = true;
+          throw error;
+        })
+        .finally(() => { vapidPublicKeyPromise = null; });
+    }
+    return vapidPublicKeyPromise;
+  };
   const decodeKey = (base64) => {
     const padded = String(base64).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(base64).length + 3) % 4);
     return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
@@ -186,7 +208,10 @@
     const opening = panel.dataset.open !== "true";
     panel.dataset.open = opening ? "true" : "false";
     launcher.setAttribute("aria-expanded", String(opening));
-    if (opening) loadTodayHistory();
+    if (opening) {
+      loadTodayHistory();
+      preloadVapidPublicKey().catch(() => {});
+    }
   });
   document.getElementById("tlnClose").addEventListener("click", () => {
     panel.dataset.open = "false";
@@ -219,10 +244,18 @@
       if (isIOS && !isStandalone) {
         throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
       }
-      // Check server readiness and request OS permission in the direct user gesture.
-      const { publicKey } = await request({ action: "public_key" });
-      if (!publicKey) throw new Error("مفتاح Push العام غير مهيأ على الخادم بعد.");
-      const permission = await Notification.requestPermission();
+      // The public VAPID key is preloaded when the panel opens. Do not await
+      // network work before requestPermission(): browsers require the call to
+      // happen directly within the teacher's click gesture.
+      if (!cachedVapidPublicKey) {
+        preloadVapidPublicKey().catch(() => {});
+        throw new Error(vapidPublicKeyUnavailable
+          ? "مفتاح Push العام غير مهيأ على الخادم بعد."
+          : "يجري تجهيز خدمة الإشعارات. اضغط «تفعيل» مرة أخرى بعد لحظات.");
+      }
+      const publicKey = cachedVapidPublicKey;
+      const permissionRequest = Notification.requestPermission();
+      const permission = await permissionRequest;
       if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
 
       // Subscribe and transfer endpoint ownership under the same cross-tab lock
