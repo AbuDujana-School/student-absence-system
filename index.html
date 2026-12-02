@@ -17884,53 +17884,6 @@ function pulseCollectSemesterEscapeRows(termStart,today,source){
     String(a.name).localeCompare(String(b.name),'ar');
  });
 }
-function pulseCurrentTermSettings(){
- var today=getOmanLocalDate();
- if(pulseTermSettingsCache&&pulseTermSettingsCache.today===today){
-  return pulseTermSettingsCache.error?Promise.reject(new Error(pulseTermSettingsCache.error)):Promise.resolve(pulseTermSettingsCache);
- }
- if(pulseTermSettingsRequest&&pulseTermSettingsRequest.today===today)return pulseTermSettingsRequest.promise;
- var cachedSettings=null;
- try{
-  if(typeof saCompetitionSettingsLoaded!=='undefined'&&saCompetitionSettingsLoaded&&Array.isArray(saCompetitionTerms)){
-   cachedSettings={terms:saCompetitionTerms,currentTermId:saCompetitionCurrentTermId};
-  }
- }catch(error){}
- var request;
- if(cachedSettings)request=Promise.resolve(cachedSettings);
- else{
-  var token=(typeof appAuthSession!=='undefined'&&appAuthSession?.token)||
-    (typeof readAppAuthToken==='function'?readAppAuthToken():'');
-  if(token&&typeof appAuthRequest==='function')request=appAuthRequest({action:'competition_settings',mode:'read'},token);
-  else if(typeof saSession!=='undefined'&&saSession?.token&&typeof saRequest==='function')request=saRequest({action:'competition_settings',mode:'read'});
-  else request=Promise.reject(new Error('تعذر قراءة تقويم الفصل لعدم توفر جلسة دخول موثقة.'));
- }
- var promise=Promise.resolve(request).then(function(data){
-  var terms=Array.isArray(data?.terms)?data.terms:[];
-  var term=terms.find(function(item){return String(item.id||'')===String(data?.currentTermId||'');})||
-    terms.find(function(item){return String(item.start||'')<=today&&String(item.end||'')>=today;})||
-    terms.filter(function(item){return String(item.start||'')<=today;}).sort(function(a,b){return String(b.start).localeCompare(String(a.start));})[0];
-  var start=String(term?.start||'');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>today)throw new Error('لم يتم العثور على بداية الفصل الدراسي المعتمدة في إعدادات المدرسة.');
-  pulseTermSettingsCache={today:today,start:start,end:String(term.end||''),label:String(term.label||'الفصل الدراسي')};
-  return pulseTermSettingsCache;
- }).catch(function(error){
-  var message=String(error?.message||'تعذر تحميل تقويم الفصل الدراسي.');
-  pulseTermSettingsCache={today:today,error:message};
-  throw error;
- });
- pulseTermSettingsRequest={today:today,promise:promise};
- return promise;
-}
-function pulseEnsureEscapeTermSettings(dialog){
- if(!pulse||!pulse.attendanceAccess||typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)return;
- if(pulseTermSettingsCache&&pulseTermSettingsCache.today===pulse.date)return;
- pulseCurrentTermSettings().then(function(){
-  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
- }).catch(function(){
-  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
- });
-}
 function pulseMetricRate(count,denominator,ready){
  var n=Number(count),d=Number(denominator);
  return ready&&Number.isFinite(n)&&Number.isFinite(d)&&d>0?Number((n/d*100).toFixed(1)):null;
@@ -18085,6 +18038,54 @@ function detail(key,silentRefresh){
  body.innerHTML=content+pulseDetailMeta(src,updated,note);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(key==='escape')pulseEnsureEscapeTermSettings(dlg);if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
 }
 
+
+function pulseCurrentTermSettings(){
+ var today=getOmanLocalDate();
+ if(pulseTermSettingsCache&&pulseTermSettingsCache.today===today){
+  return pulseTermSettingsCache.error?Promise.reject(new Error(pulseTermSettingsCache.error)):Promise.resolve(pulseTermSettingsCache);
+ }
+ if(pulseTermSettingsRequest&&pulseTermSettingsRequest.today===today)return pulseTermSettingsRequest.promise;
+ var cachedSettings=null;
+ try{
+  if(typeof saCompetitionSettingsLoaded!=='undefined'&&saCompetitionSettingsLoaded&&Array.isArray(saCompetitionTerms)){
+   cachedSettings={terms:saCompetitionTerms,currentTermId:saCompetitionCurrentTermId};
+  }
+ }catch(error){}
+ var request;
+ if(cachedSettings)request=Promise.resolve(cachedSettings);
+ else{
+  var token=(typeof appAuthSession!=='undefined'&&appAuthSession?.token)||
+    (typeof readAppAuthToken==='function'?readAppAuthToken():'');
+  if(token&&typeof appAuthRequest==='function')request=appAuthRequest({action:'competition_settings',mode:'read'},token);
+  else if(typeof saSession!=='undefined'&&saSession?.token&&typeof saRequest==='function')request=saRequest({action:'competition_settings',mode:'read'});
+  else request=Promise.reject(new Error('تعذر قراءة تقويم الفصل لعدم توفر جلسة دخول موثقة.'));
+ }
+ var promise=Promise.resolve(request).then(function(data){
+  var terms=Array.isArray(data?.terms)?data.terms:[];
+  var term=terms.find(function(item){return String(item.id||'')===String(data?.currentTermId||'');})||
+    terms.find(function(item){return String(item.start||'')<=today&&String(item.end||'')>=today;})||
+    terms.filter(function(item){return String(item.start||'')<=today;}).sort(function(a,b){return String(b.start).localeCompare(String(a.start));})[0];
+  var start=String(term?.start||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>today)throw new Error('لم يتم العثور على بداية الفصل الدراسي المعتمدة في إعدادات المدرسة.');
+  pulseTermSettingsCache={today:today,start:start,end:String(term.end||''),label:String(term.label||'الفصل الدراسي')};
+  return pulseTermSettingsCache;
+ }).catch(function(error){
+  var message=String(error?.message||'تعذر تحميل تقويم الفصل الدراسي.');
+  pulseTermSettingsCache={today:today,error:message};
+  throw error;
+ });
+ pulseTermSettingsRequest={today:today,promise:promise};
+ return promise;
+}
+function pulseEnsureEscapeTermSettings(dialog){
+ if(!pulse||!pulse.attendanceAccess||typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)return;
+ if(pulseTermSettingsCache&&pulseTermSettingsCache.today===pulse.date)return;
+ pulseCurrentTermSettings().then(function(){
+  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
+ }).catch(function(){
+  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
+ });
+}
 
 function reportDateDefaults(){var today=getOmanLocalDate(),parts=today.split('-'),year=Number(parts[0]),month=Number(parts[1]);return {from:(month>=9?year:year-1)+'-09-01',to:today};}
 function reportDateRangeDays(from,to){var out=[],d=new Date(from+'T12:00:00Z'),last=new Date(to+'T12:00:00Z');if(!Number.isFinite(d.getTime())||!Number.isFinite(last.getTime())||last<d)throw new RangeError('الفترة الزمنية غير صحيحة.');var totalDays=Math.floor((last.getTime()-d.getTime())/86400000)+1;if(totalDays>370)throw new RangeError('الفترة المحددة تتجاوز الحد الآمن وهو 370 يوماً. قلّص الفترة حتى لا يصدر الكشف ناقصاً.');while(d<=last){out.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1);}return out;}
