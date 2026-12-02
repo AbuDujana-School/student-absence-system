@@ -243,14 +243,30 @@ Deno.serve(async (request: Request) => {
       if (error) throw error;
     }
 
+    // Only dispatch event IDs reconstructed from the currently active timetable
+    // rows in this run. This suppresses pending events if a cell was edited or
+    // removed after an earlier cron tick, even when the version ID stayed the same.
+    if (!dueEvents.length) {
+      return reply(200, { ok: true, date, weekday, dueEvents: 0, deliveries: 0 });
+    }
+    const currentEventIds = dueEvents.map((event) => `${version.id}:${event.id}`);
     const { data: dueRows, error: dueError } = await db.from("teacher_lesson_notification_events")
       .select("event_id,teacher_name,period,kind,scheduled_at,class_sections")
       .eq("lesson_date", date)
       .eq("schedule_version_id", String(version.id))
+      .in("event_id", currentEventIds)
       .gte("scheduled_at", dueAfter.toISOString())
       .lte("scheduled_at", now.toISOString());
     if (dueError) throw dueError;
     if (!dueRows?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
+
+    // Recheck the active version immediately before constructing the delivery batch.
+    const { data: latestVersion, error: latestVersionError } = await db.from("timetable_weekly_versions")
+      .select("id").eq("status", "active").maybeSingle();
+    if (latestVersionError) throw latestVersionError;
+    if (!latestVersion || String(latestVersion.id) !== String(version.id)) {
+      return reply(200, { ok: true, skipped: "timetable_version_changed", date, weekday });
+    }
 
     const names = [...new Set(dueRows.map((row) => row.teacher_name))];
     const { data: subscriptions, error: subscriptionsError } = await db.from("teacher_push_subscriptions")
