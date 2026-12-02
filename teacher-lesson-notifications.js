@@ -228,7 +228,11 @@
       if (ownership.registeredToAnotherTeacher) {
         throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك؛ فعّل الإشعارات لنقل الملكية إليك.");
       }
-      await request({ action: "unsubscribe", endpoint: subscription.endpoint });
+      await request({
+        action: "unsubscribe",
+        endpoint: subscription.endpoint,
+        keys: encodeSubscription(subscription).keys
+      });
       await subscription.unsubscribe();
       status("تم إيقاف إشعارات هذا الجهاز.");
       showToast("تم إلغاء اشتراك هذا الجهاز.");
