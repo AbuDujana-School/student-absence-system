@@ -17872,10 +17872,10 @@ function pulseTeacherLatenessSnapshot(date,force){
 }
 function pulseApplyTeacherLatenessCard(s){
  if(!modal||modal.classList.contains('hidden')||view!=='pulse'||!pulse||pulse.date!==s.date)return;
- var v=document.getElementById('arcPulseTeacherLateValue'),m=document.getElementById('arcPulseTeacherLateMeta'),st=document.getElementById('arcPulseTeacherLateStatus'),u=document.getElementById('arcPulseTeacherLateUpdated');if(!v||!m||!st)return;
- if(s.state==='loading'){v.textContent='—';m.textContent='جارٍ قراءة سجل المناوبة';st.textContent='جارٍ التحقق';}
- else if(s.state==='loaded'){v.textContent=Number(s.lateTeachers).toLocaleString('ar-OM');m.textContent=s.events+' بلاغ · من '+s.totalTeachers+' معلماً';st.textContent=s.lateTeachers?'تحتاج متابعة':'لا توجد بلاغات اليوم';if(u)u.textContent='آخر تحديث: '+pulseFormatTimestamp(s.lastUpdatedAt||s.readAt);}
- else{v.textContent='—';m.textContent=s.message||'تعذر تحميل سجل المناوبة';st.textContent='البيانات غير متاحة';if(u)u.textContent='آخر قراءة: '+pulseFormatTimestamp(s.readAt);}
+ var v=document.getElementById('arcPulseTeacherLateValue'),m=document.getElementById('arcPulseTeacherLateMeta'),st=document.getElementById('arcPulseTeacherLateStatus'),u=document.getElementById('arcPulseTeacherLateUpdated');if(!v||!m||!st)return;var number=v.querySelector('.arc-pulse-number')||v;
+ if(s.state==='loading'){number.textContent='—';m.textContent='جارٍ قراءة سجل المناوبة';st.textContent='جارٍ التحقق';}
+ else if(s.state==='loaded'){number.textContent=Number(s.lateTeachers).toLocaleString('ar-OM');m.textContent=s.events+' بلاغ · من '+s.totalTeachers+' معلماً';st.textContent=s.lateTeachers?'تحتاج متابعة':'لا توجد بلاغات اليوم';if(u)u.textContent='آخر تحديث: '+pulseFormatTimestamp(s.lastUpdatedAt||s.readAt);}
+ else{number.textContent='—';m.textContent=s.message||'تعذر تحميل سجل المناوبة';st.textContent='البيانات غير متاحة';if(u)u.textContent='آخر قراءة: '+pulseFormatTimestamp(s.readAt);}
 }
 function pulseTeacherAbsenceSnapshot(date,force){
  if(!pulse||!pulse.teacherAbsenceAccess)return;
@@ -17893,10 +17893,10 @@ function pulseTeacherAbsenceSnapshot(date,force){
 }
 function pulseApplyTeacherAbsenceCard(s){
  if(!modal||modal.classList.contains('hidden')||view!=='pulse'||!pulse||pulse.date!==s.date)return;
- var v=document.getElementById('arcPulseTeacherAbsenceValue'),m=document.getElementById('arcPulseTeacherAbsenceMeta'),st=document.getElementById('arcPulseTeacherAbsenceStatus'),u=document.getElementById('arcPulseTeacherAbsenceUpdated');if(!v||!m||!st)return;
- if(s.state==='loading'){v.textContent='—';m.textContent='جارٍ قراءة تقرير الاحتياط';st.textContent='جارٍ التحقق';}
- else if(s.state==='loaded'){v.textContent=Number(s.absentTeachers.length).toLocaleString('ar-OM');m.textContent='تغطية الاحتياط: '+s.coveredAssignments+' من '+s.totalAssignments+' حصص مسندة';st.textContent=s.absentTeachers.length?'تغطية محفوظة':'لا توجد تكليفات اليوم';if(u)u.textContent='آخر تحديث: '+pulseFormatTimestamp(s.lastUpdatedAt||s.readAt);}
- else{v.textContent='—';m.textContent=s.message||'تعذر تحميل تقرير الاحتياط';st.textContent='البيانات غير متاحة';if(u)u.textContent='آخر قراءة: '+pulseFormatTimestamp(s.readAt);}
+ var v=document.getElementById('arcPulseTeacherAbsenceValue'),m=document.getElementById('arcPulseTeacherAbsenceMeta'),st=document.getElementById('arcPulseTeacherAbsenceStatus'),u=document.getElementById('arcPulseTeacherAbsenceUpdated');if(!v||!m||!st)return;var number=v.querySelector('.arc-pulse-number')||v;
+ if(s.state==='loading'){number.textContent='—';m.textContent='جارٍ قراءة تقرير الاحتياط';st.textContent='جارٍ التحقق';}
+ else if(s.state==='loaded'){number.textContent=Number(s.absentTeachers.length).toLocaleString('ar-OM');m.textContent='تغطية الاحتياط: '+s.coveredAssignments+' من '+s.totalAssignments+' حصص مسندة';st.textContent=s.absentTeachers.length?'تغطية محفوظة':'لا توجد تكليفات اليوم';if(u)u.textContent='آخر تحديث: '+pulseFormatTimestamp(s.lastUpdatedAt||s.readAt);}
+ else{number.textContent='—';m.textContent=s.message||'تعذر تحميل تقرير الاحتياط';st.textContent='البيانات غير متاحة';if(u)u.textContent='آخر قراءة: '+pulseFormatTimestamp(s.readAt);}
 }
 function pulseView(forceTeacherRefresh){
  restoreRepPanel();view='pulse';head('نبض اليوم الدراسي','لوحة متابعة حية • الحصة الجارية ومؤشرات المدرسة',true,true);pulse=pulseData();
@@ -17910,7 +17910,7 @@ function pulseView(forceTeacherRefresh){
  var absenceValue=p.attendanceAccess&&p.attendanceReady?Number(p.absent.length).toLocaleString('ar-OM'):'—',escapeValue=p.attendanceAccess&&p.attendanceReady?Number(escapeCount).toLocaleString('ar-OM'):'—',behaviorValue=p.behaviorAccess&&p.behaviorReady?Number(behaviorCount).toLocaleString('ar-OM'):'—';
  var absenceComparison=pulseMetricComparisonMarkup(p.absent.length,p.yesterdayAbsentCount,absenceRate,yesterdayAbsenceRate,'طالباً غائباً',p.attendanceReady&&p.attendanceAccess,p.yesterdayAttendanceReady&&p.attendanceAccess,p.attendanceComplete&&p.yesterdayAttendanceComplete);
  var escapeComparison=pulseMetricComparisonMarkup(escapeCount,escapeYesterdayCount,escapeRate,escapeYRate,'طالباً لديه حالة تسرب',p.attendanceReady&&p.attendanceAccess,p.yesterdayAttendanceReady&&p.attendanceAccess,p.attendanceComplete&&p.yesterdayAttendanceComplete);
- var behaviorComparison=pulseMetricComparisonMarkup(behaviorCount,behaviorYesterdayCount,behaviorRate,behaviorYRate,'طالباً لديه ملاحظة',p.behaviorReady&&p.behaviorAccess,p.yesterdayBehaviorReady&&p.behaviorAccess,false);
+ var behaviorComparison=pulseMetricComparisonMarkup(behaviorCount,behaviorYesterdayCount,behaviorRate,behaviorYRate,'طالباً لديه ملاحظة',p.behaviorReady&&p.behaviorAccess,p.yesterdayBehaviorReady&&p.behaviorAccess,p.behaviorReady&&p.yesterdayBehaviorReady);
  var absenceStatus=!p.attendanceAccess?'غير متاح حسب الصلاحية':!p.attendanceReady?'بانتظار أول رصد اليوم':p.attendanceComplete?'اكتمل رصد صفوف المدرسة':'الرصد مستمر: '+p.attendanceClasses+' / '+p.attendanceExpectedClasses+' صف';
  var escapeStatus=!p.attendanceAccess?'غير متاح حسب الصلاحية':!p.attendanceReady?'بانتظار أول رصد اليوم':p.attendanceComplete?'اكتمل رصد صفوف المدرسة':'الرصد مستمر: '+p.attendanceClasses+' / '+p.attendanceExpectedClasses+' صف';
  var behaviorStatus=!p.behaviorAccess?'غير متاح حسب الصلاحية':!p.behaviorReady?'بانتظار رصد السلوكيات':'عدد الطلاب الفريدين المسجل لهم سلوك';
