@@ -99,7 +99,7 @@
       const time = new Intl.DateTimeFormat("ar-OM", { timeZone:"Asia/Muscat", hour:"2-digit", minute:"2-digit" }).format(new Date(item.scheduled_at));
       return "الصف " + classText + subjectText + " • " + time;
     }
-    return "الرجاء تسجيل الغياب • الصف " + classText + subjectText;
+    return "تبقّت دقيقتان على نهاية الحصة • الصف " + classText + subjectText;
   }
   async function loadTodayHistory() {
     const host = document.getElementById("tlnHistory");
