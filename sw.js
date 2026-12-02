@@ -5,7 +5,7 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
-  './teacher-lesson-notifications.js?v=20261202-1',
+  './teacher-lesson-notifications.js?v=20261202-2',
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
