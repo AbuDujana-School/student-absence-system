@@ -15,6 +15,8 @@ on:
       - "teacher-lesson-notifications.js"
       - "sw.js"
       - "index.html"
+      - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
   pull_request:
     paths:
@@ -28,6 +30,8 @@ on:
       - "teacher-lesson-notifications.js"
       - "sw.js"
       - "index.html"
+      - "tests/teacher-lesson-notifications-sw.test.mjs"
+      - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
 
 permissions:
