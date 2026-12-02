@@ -519,6 +519,7 @@ test("School Day Pulse calculates semester escape totals by student and class ac
       records,
       parseAttendanceKey: () => ({ date:"", className:"", period:0 }),
       dateKey: (key, session) => session.date || "",
+      pulsePeriodNumber: value => Number(String(value ?? "").match(/\d+/)?.[0] || 0),
       periodNamesMap: { 1:"الحصة الأولى", 2:"الحصة الثانية", 3:"الحصة الثالثة", 4:"الحصة الرابعة" }
     }
   );
