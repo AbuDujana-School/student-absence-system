@@ -536,7 +536,7 @@ test("School Day Pulse exposes all three daily ratios against total school popul
   assert.match(centerScript, /pulseMetricRateMarkup\(absenceRate,'نسبة الغياب اليوم',p\.attendanceDenominator\)/);
   assert.match(centerScript, /pulseMetricRateMarkup\(escapeRate,'نسبة التسرب اليوم',p\.attendanceDenominator\)/);
   assert.match(centerScript, /pulseMetricRateMarkup\(behaviorRate,'نسبة الملاحظات السلوكية اليوم',p\.attendanceDenominator\)/);
-  assert.ok(centerScript.includes("من أصل '+population.toLocaleString('ar-OM')+' طالباً"));
+  assert.ok(centerScript.includes("من أصل '+population.toLocaleString('en-US')+' طالباً"));
   assert.match(centerScript, /نسبة الغياب أمس/);
   assert.match(centerScript, /نسبة التسرب أمس/);
   assert.match(centerScript, /نسبة الملاحظات السلوكية أمس/);
@@ -545,14 +545,17 @@ test("School Day Pulse exposes all three daily ratios against total school popul
   assert.match(centerScript, /أقل من أمس/);
 });
 
-test("School Day Pulse keeps plain large numbers and softens only requested detail sheets", () => {
-  const styleStart = centerScript.indexOf("User-approved pulse refinements");
-  assert.ok(styleStart >= 0, "Missing the targeted pulse style overrides");
+test("School Day Pulse restores a high-contrast framed metric number and readable detail palettes", () => {
+  const styleStart = centerScript.indexOf("School Day Pulse visual contrast correction 2026-12-02");
+  assert.ok(styleStart >= 0, "Missing the final contrast correction that overrides the legacy unframed-number rules");
   const style = centerScript.slice(styleStart);
-  assert.match(style, /arc-pulse-card-value\{width:auto!important;[\s\S]*?border-radius:0!important;background:transparent!important/);
-  assert.match(style, /arc-pulse-number\{display:inline-block!important/);
-  assert.match(style, /teacherLate[\s\S]*?#FBF7F4/);
-  assert.match(style, /teacherAbsence[\s\S]*?#E7F0EA/);
+  assert.match(style, /arc-pulse-card-value[\s\S]*?border:2px solid #c5d5df!important[\s\S]*?background:linear-gradient\(180deg,#ffffff 0%,#f4f8fa 100%\)!important/);
+  assert.match(style, /arc-pulse-number[\s\S]*?color:#173f56!important[\s\S]*?font-size:clamp\(37px,4\.4vw,48px\)!important/);
+  assert.match(style, /arc-pulse-rate-value[\s\S]*?background:#eaf2f6!important;color:#183f56!important/);
+  assert.match(style, /teacherLate[\s\S]*?background:#f5f8fa!important[\s\S]*?color:#203648!important/);
+  assert.match(style, /teacherAbsence[\s\S]*?background:#eaf3ed!important[\s\S]*?color:#315b40!important/);
+  assert.match(style, /classCoverage[\s\S]*?background:#e6f0f3!important[\s\S]*?color:#244c60!important/);
+  assert.doesNotMatch(style, /arc-pulse-card-value\{[^}]*background:transparent!important/);
 });
 
 test("School Day Pulse shows unrecorded classes before recorded classes and loads the configured semester read-only", () => {
@@ -571,4 +574,18 @@ test("School Day Pulse shows unrecorded classes before recorded classes and load
   assert.match(centerScript, /appAuthRequest\(\{action:'competition_settings',mode:'read'\}/);
   assert.match(detail, /localStorageFallbackSnapshot/);
   assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
+});
+
+test("School Day Pulse converts Arabic and Eastern Arabic numerals to English in visible KPI and detail text", () => {
+  const helperStart = centerScript.indexOf("function pulseEnglishDigits(");
+  const helperEnd = centerScript.indexOf("\nfunction pulseLatinizeTextNodes", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Missing the isolated English-digit formatter");
+  const helper = centerScript.slice(helperStart, centerScript.indexOf("\nfunction pulseMetricRate", helperEnd));
+  const converted = vm.runInNewContext(helper + "\npulseEnglishDigits('١٢٨ طالباً · ٧٫٥% · ۱۲۳');");
+  assert.equal(converted, "128 طالباً · ٧٫٥% · 123");
+  assert.match(centerScript, /pulseLatinizeTextNodes\(b\.querySelector\('\.arc-pulse-kpi-section'\)\)/);
+  assert.match(centerScript, /pulseLatinizeTextNodes\(body\)/);
+  assert.match(centerScript, /pulseLatinizeTextNodes\(v\.closest\('\.arc-pulse-card'\)\|\|v\)/);
+  assert.ok(centerScript.includes("population.toLocaleString('en-US')"));
+  assert.ok(centerScript.includes("Number(yesterdayCount).toLocaleString('en-US')"));
 });
