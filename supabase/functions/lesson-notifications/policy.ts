@@ -80,6 +80,7 @@ export function buildLessonNotificationEvents(input: {
   teacherName: string;
   date: string;
   weekday: string;
+  scheduleVersionId?: string;
   cells: LessonCell[];
   periodTimings: Record<string, PeriodTiming>;
   endingSoonMinutes?: number;
@@ -113,7 +114,7 @@ export function buildLessonNotificationEvents(input: {
     if (startIso) {
       const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
       events.set(id, {
-        id, teacherName, date: input.date, weekday, period, kind: "start",
+        id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "start",
         scheduledAt: startIso, classSections: classLabels(cell.class_sections),
         subject: String(cell.subject ?? "").trim(),
       });
@@ -126,7 +127,7 @@ export function buildLessonNotificationEvents(input: {
       if (reminderIso) {
         const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "ending_soon"].join(":");
         events.set(id, {
-          id, teacherName, date: input.date, weekday, period, kind: "ending_soon",
+          id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "ending_soon",
           scheduledAt: reminderIso, classSections: classLabels(cell.class_sections),
           subject: String(cell.subject ?? "").trim(),
         });
