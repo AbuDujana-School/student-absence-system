@@ -592,7 +592,7 @@ test("School Day Pulse converts Arabic and Eastern Arabic numerals to English in
   assert.ok(centerScript.includes("population.toLocaleString('en-US')"));
   assert.ok(centerScript.includes("Number(yesterdayCount).toLocaleString('en-US')"));
 });
-\n
+
 test("School Day Pulse stacks unrecorded classes above recorded classes on every viewport", () => {
   const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
   const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
