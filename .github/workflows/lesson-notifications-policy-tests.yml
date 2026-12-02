@@ -47,6 +47,8 @@ jobs:
         run: |
           node --check teacher-lesson-notifications.js
           node --check sw.js
+      - name: Test Service Worker push and notification click handling
+        run: node --test tests/teacher-lesson-notifications-sw.test.mjs
       - name: Verify notification asset cache version
         run: |
           node --input-type=module <<'NODE'
