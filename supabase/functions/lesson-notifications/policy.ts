@@ -59,6 +59,19 @@ export function muscatWallTimeToIso(dateValue: string, clockValue: unknown): str
   return new Date(timestamp).toISOString();
 }
 
+/** Return true only for a valid event scheduled at or before now and within the supplied age window. */
+export function isLessonNotificationEventWithinWindow(
+  scheduledAt: string,
+  now: Date,
+  windowMs: number,
+): boolean {
+  const scheduled = Date.parse(scheduledAt);
+  const current = now.getTime();
+  return Number.isFinite(scheduled) && Number.isFinite(current) &&
+    Number.isFinite(windowMs) && windowMs >= 0 &&
+    scheduled <= current && scheduled >= current - windowMs;
+}
+
 function classLabels(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.map((entry) => {
