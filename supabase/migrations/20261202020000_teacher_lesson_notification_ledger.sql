@@ -3,7 +3,6 @@
 create table if not exists public.teacher_lesson_notification_events (
   event_id text primary key check (length(event_id) between 1 and 512),
   schedule_version_id text not null,
-  schedule_version_id text not null,
   teacher_name text not null check (length(btrim(teacher_name)) > 0),
   lesson_date date not null,
   weekday text not null check (weekday in ('الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس')),
