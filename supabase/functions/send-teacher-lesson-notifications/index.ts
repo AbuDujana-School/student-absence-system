@@ -115,11 +115,11 @@ function pushErrorStatus(error: unknown): number {
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: jsonHeaders });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." });
-  if (!constantTimeEqual(request.headers.get("x-cron-secret") || "", CRON_SECRET)) {
-    return reply(401, { error: "Unauthorized." });
-  }
   if (!CRON_SECRET || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) {
     return reply(503, { error: "إعدادات إرسال إشعارات الحصص غير مكتملة." });
+  }
+  if (!constantTimeEqual(request.headers.get("x-cron-secret") || "", CRON_SECRET)) {
+    return reply(401, { error: "Unauthorized." });
   }
 
   try {
@@ -240,7 +240,7 @@ Deno.serve(async (request: Request) => {
       .in("event_id", eventIds)
       .eq("status", "pending")
       .lte("retry_after", now.toISOString())
-      .limit(100);
+      .limit(500);
     if (pendingError) throw pendingError;
 
     let sent = 0;
