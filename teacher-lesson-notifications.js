@@ -274,9 +274,11 @@
       const subscription = await registration.pushManager.getSubscription();
       if (!subscription) throw new Error("هذا الجهاز غير مشترك في Push. فعّل إشعارات الهاتف أولاً.");
       const result = await request({ action: "test_push", endpoint: subscription.endpoint });
-      if (!result.accepted) throw new Error("لم يؤكد خادم Push قبول الإشعار التجريبي.");
-      status("قبلت خدمة Push الإشعار التجريبي. تحقق من ظهور إشعار Android.");
-      showToast("أُرسل اختبار Push إلى هاتفك. تحقق من شريط الإشعارات.");
+      if (!result.scheduled || Number(result.delaySeconds) < 60) {
+        throw new Error("لم يؤكد الخادم جدولة الإشعار التجريبي.");
+      }
+      status("تمت جدولة إشعار الاختبار من الخادم. أغلق التطبيق الآن؛ سيصل خلال دقيقة ونصف تقريباً.");
+      showToast("تمت جدولة الإشعار. أغلق التطبيق وانتظر نحو 90 ثانية.");
     } catch (error) {
       status(error.message || "تعذر إرسال الاختبار.");
       showToast(error.message || "تعذر إرسال الاختبار.");
