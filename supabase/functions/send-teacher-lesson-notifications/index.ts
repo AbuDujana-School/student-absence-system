@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { matchSystemTeacherName, type SystemTeacher } from "../timetable-management/timetable_import.ts";
 import {
   buildLessonNotificationEvents,
   muscatWallTimeToIso,
@@ -47,6 +48,26 @@ function muscatDateAndWeekday(now: Date): { date: string; weekday: string } {
   return { date: `${values.year}-${values.month}-${values.day}`, weekday };
 }
 
+function teacherIdentityKey(value: unknown): string {
+  return String(value ?? "").normalize("NFKC").replace(/[\\u064b-\\u065f\\u0670\\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/ة/g, "ه")
+    .replace(/\\s+/g, "").trim();
+}
+
+function resolveLessonTeacherName(
+  matchedName: unknown,
+  sourceName: unknown,
+  systemTeachers: SystemTeacher[],
+): string | null {
+  const storedKey = teacherIdentityKey(matchedName);
+  if (storedKey) {
+    const indexed = systemTeachers.find((teacher) => teacherIdentityKey(teacher.name) === storedKey);
+    if (indexed) return indexed.name;
+  }
+  const source = String(sourceName || "").trim();
+  if (!source) return null;
+  return matchSystemTeacherName(source, systemTeachers).teacherName;
+}
 function periodTimingMap(value: unknown, periodCount: number): Record<string, PeriodTiming> {
   if (!Array.isArray(value) || ![7, 8].includes(periodCount)) return {};
   const result: Record<string, PeriodTiming> = {};
@@ -195,27 +216,31 @@ Deno.serve(async (request: Request) => {
     }
 
     const { data: cells, error: cellsError } = await db.from("timetable_weekly_cells")
-      .select("matched_teacher_name,weekday,period,cell_status,class_sections,subject")
+      .select("matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
       .eq("version_id", version.id)
       .eq("weekday", weekday)
       .eq("cell_status", "teaching")
       .in("period", duePeriods);
     if (cellsError) throw cellsError;
-    const candidateNames = [...new Set((cells || []).map((cell) => String(cell.matched_teacher_name || "").trim()).filter(Boolean))];
-    if (!candidateNames.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
+    if (!cells?.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
 
+    // Use the same reviewed Arabic-name resolution rules as timetable-management.
+    // Ambiguous or unresolved source names are deliberately excluded.
     const { data: teachers, error: teachersError } = await db.from("teachers")
-      .select("name").eq("role", "teacher").in("name", candidateNames);
+      .select("name").eq("role", "teacher");
     if (teachersError) throw teachersError;
-    const teacherNames = new Set((teachers || []).map((row) => String(row.name || "").trim()).filter(Boolean));
+    const systemTeachers: SystemTeacher[] = (teachers || [])
+      .map((row) => ({ name: String(row.name || "").trim() }))
+      .filter((row) => row.name);
     const cellsByTeacher = new Map<string, LessonCell[]>();
-    for (const cell of (cells || [])) {
-      const name = String(cell.matched_teacher_name || "").trim();
-      if (!name || !teacherNames.has(name)) continue;
+    for (const cell of cells) {
+      const name = resolveLessonTeacherName(cell.matched_teacher_name, cell.teacher_source_name, systemTeachers);
+      if (!name) continue;
       const group = cellsByTeacher.get(name) || [];
       group.push(cell as LessonCell);
       cellsByTeacher.set(name, group);
     }
+    if (!cellsByTeacher.size) return reply(200, { ok: true, skipped: "no_resolved_teachers", date, weekday });
 
     const dueEvents = [];
     for (const [teacherName, teacherCells] of cellsByTeacher) {
