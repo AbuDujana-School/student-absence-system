@@ -382,9 +382,11 @@ Deno.serve(async (request: Request) => {
       const event = eventById.get(delivery.event_id);
       const subscription = subscriptions.find((item) => item.endpoint === delivery.endpoint);
       if (!event || !subscription) {
-        await db.from("teacher_lesson_notification_deliveries")
+        const { error: missingUpdateError } = await db.from("teacher_lesson_notification_deliveries")
           .update({ status: "failed", last_error: "Missing event or subscription", locked_until: null, updated_at: new Date().toISOString() })
-          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint);
+          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
+          .eq("status", "sending").eq("attempts", nextAttempt);
+        if (missingUpdateError) console.error("Could not close missing delivery:", missingUpdateError.message);
         failed++;
         return;
       }
@@ -414,10 +416,16 @@ Deno.serve(async (request: Request) => {
         const statusCode = pushErrorStatus(error);
         const message = error instanceof Error ? error.message.slice(0, 500) : "Push delivery failed";
         if (statusCode === 404 || statusCode === 410) {
-          await db.from("teacher_push_subscriptions").delete().eq("endpoint", delivery.endpoint);
+          // Do not delete a newer registration that reclaimed the same endpoint
+          // while this worker was sending with an older key pair.
+          const { error: pruneError } = await db.from("teacher_push_subscriptions").delete()
+            .eq("endpoint", delivery.endpoint)
+            .eq("teacher_name", subscription.teacher_name)
+            .eq("p256dh", subscription.p256dh).eq("auth", subscription.auth);
+          if (pruneError) console.error("Could not prune expired push endpoint:", pruneError.message);
         }
         const exhausted = nextAttempt >= 3 || statusCode === 404 || statusCode === 410;
-        await db.from("teacher_lesson_notification_deliveries")
+        const { error: retryUpdateError } = await db.from("teacher_lesson_notification_deliveries")
           .update({
             status: exhausted ? "failed" : "pending",
             retry_after: new Date(Date.now() + 60_000).toISOString(),
@@ -425,7 +433,9 @@ Deno.serve(async (request: Request) => {
             last_error: message,
             updated_at: new Date().toISOString(),
           })
-          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint);
+          .eq("event_id", delivery.event_id).eq("endpoint", delivery.endpoint)
+          .eq("status", "sending").eq("attempts", nextAttempt);
+        if (retryUpdateError) console.error("Could not record push failure:", retryUpdateError.message);
         failed++;
       }
       }));
