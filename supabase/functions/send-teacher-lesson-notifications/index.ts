@@ -158,7 +158,7 @@ function notificationPayload(event: {
     : `ينتهي وقت الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][event.period - 1] || event.period} بعد دقيقتين`;
   const body = event.kind === "start"
     ? `الصف ${classText}${subjectSuffix} • ${formatMuscatClock(event.scheduled_at)}`
-    : `الرجاء تسجيل الغياب • الصف ${classText}${subjectSuffix}`;
+    : `تبقّت دقيقتان على نهاية الحصة • الصف ${classText}${subjectSuffix}`;
   return {
     title,
     body,
