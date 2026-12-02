@@ -193,7 +193,7 @@
     const section = document.getElementById("sec-security");
     const existing = document.getElementById("globalTeacherLessonNotificationControl");
     if (!isGeneralAdminUser()) {
-      existing?.remove();
+      existing?.remove?.();
       return;
     }
     if (!section || existing) return;
