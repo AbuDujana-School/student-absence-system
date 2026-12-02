@@ -88,7 +88,7 @@
     @media(max-height:700px){#teacherLessonNoticePanel .tln-welcome-art{height:130px;margin:8px auto 0}#teacherLessonNoticePanel .tln-bell-wrap{width:88px;height:88px;border-radius:29px}#teacherLessonNoticePanel .tln-bell-wrap svg{width:58px;height:58px}#teacherLessonNoticePanel .tln-orbit-one{width:125px;height:125px}#teacherLessonNoticePanel .tln-orbit-two{width:145px;height:145px}#teacherLessonNoticePanel .tln-welcome-content{margin:10px auto;padding-bottom:14px}#teacherLessonNoticePanel .tln-welcome-title{margin-top:10px;font-size:25px}}
     @media(max-width:480px){#teacherLessonNoticeLauncher{top:calc(env(safe-area-inset-top,0px) + 10px);inset-inline-end:10px;min-height:44px;padding:7px 11px;font-size:12px;border-radius:15px}#teacherLessonNoticePanel .tln-welcome-content{width:100%;padding-inline:22px}#teacherLessonNoticePanel .tln-welcome-art{margin-top:18px}}
     @media(prefers-reduced-motion:reduce){#teacherLessonNoticePanel[data-open="true"]{animation:none}#teacherLessonNoticeLauncher,#teacherLessonNoticePanel button{transition:none}}
-;
+  `;
 
   document.head.appendChild(style);
 
