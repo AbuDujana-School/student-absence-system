@@ -239,12 +239,27 @@ Deno.serve(async (request: Request) => {
     let retryEventRows: { event_id: string; period: number; scheduled_at: string }[] = [];
     if (retryIds.length) {
       const { data, error } = await db.from("teacher_lesson_notification_events")
-        .select("event_id,period,scheduled_at")
-        .in("event_id", retryIds).eq("lesson_date", date)
-        .eq("schedule_version_id", String(version.id))
-        .gte("scheduled_at", retryAfter.toISOString()).lte("scheduled_at", now.toISOString());
+        .select("event_id,period,scheduled_at,lesson_date,schedule_version_id")
+        .in("event_id", retryIds);
       if (error) throw error;
-      retryEventRows = (data || []) as typeof retryEventRows;
+      const ledgerRows = data || [];
+      retryEventRows = ledgerRows.filter((row) =>
+        row.lesson_date === date &&
+        String(row.schedule_version_id) === String(version.id) &&
+        isLessonNotificationEventWithinWindow(row.scheduled_at, now, 10 * 60_000)
+      ) as typeof retryEventRows;
+      const validRetryIds = new Set(retryEventRows.map((row) => row.event_id));
+      const expiredRetryIds = retryIds.filter((eventId) => !validRetryIds.has(eventId));
+      if (expiredRetryIds.length) {
+        const { error: expireError } = await db.from("teacher_lesson_notification_deliveries")
+          .update({
+            status: "failed", locked_until: null,
+            last_error: "انتهت صلاحية الحدث أو لم يعد تابعاً لنسخة الجدول النشطة.",
+            updated_at: now.toISOString(),
+          })
+          .eq("status", "pending").in("event_id", expiredRetryIds);
+        if (expireError) throw expireError;
+      }
     }
     const retryEventIds = new Set(retryEventRows.map((row) => row.event_id));
     const candidatePeriods = new Set<number>([
