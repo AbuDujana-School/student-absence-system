@@ -167,7 +167,7 @@
       return true;
     } catch { return false; }
   }
-  const apiUrl =  const apiUrl = () => String(typeof SA_API_URL !== "undefined" ? SA_API_URL : "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
+  const apiUrl = () => String(typeof SA_API_URL !== "undefined" ? SA_API_URL : "").replace(/\/student-affairs(?:\?.*)?$/, "/teacher-push-subscriptions");
   const token = () => typeof readAppAuthToken === "function" ? readAppAuthToken() : "";
   const request = async (body) => {
     const authToken = token();
@@ -356,7 +356,7 @@
     }
   });
 
-  let visibilityRefreshId = 0;  let visibilityRefreshId = 0;
+  let visibilityRefreshId = 0;
   const refreshVisibility = () => {
     const allowed = canShow() && !document.body.classList.contains("login-mode");
     launcher.style.display = allowed ? "flex" : "none";
