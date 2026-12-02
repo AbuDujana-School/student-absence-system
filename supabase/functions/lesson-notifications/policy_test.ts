@@ -2,6 +2,7 @@ import {
   buildLessonNotificationEvents,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
+  obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
   type LessonCell,
 } from "./policy.ts";
@@ -163,3 +164,13 @@ Deno.test("due-period discovery supports explicit ends and configured durations"
   assert(periods.length === 3, "unexpected periods were included");
 });
 
+
+Deno.test("retry IDs are obsolete when their event is absent from the current timetable", () => {
+  const obsolete = obsoleteLessonNotificationRetryIds(
+    ["old-teacher-event", "moved-period-event", "still-current-event", "old-teacher-event"],
+    [{ id: "still-current-event" }, { id: "new-teacher-event" }],
+  );
+  assert(obsolete.length === 2, "obsolete retry IDs were not deduplicated");
+  assert(obsolete.includes("old-teacher-event"), "changed teacher retry was not closed");
+  assert(obsolete.includes("moved-period-event"), "changed period retry was not closed");
+});
