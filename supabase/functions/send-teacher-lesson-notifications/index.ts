@@ -93,7 +93,12 @@ function periodTimingMap(value: unknown, periodCount: number): Record<string, Pe
     const item = value[index] && typeof value[index] === "object"
       ? value[index] as Record<string, unknown>
       : {};
-    result[String(index + 1)] = { start: item.start, end: item.end };
+    result[String(index + 1)] = {
+      start: item.start,
+      end: item.end,
+      durationMinutes: item.durationMinutes,
+      duration_minutes: item.duration_minutes,
+    };
   }
   return result;
 }
