@@ -217,7 +217,7 @@ Deno.serve(async (request: Request) => {
     const dueEvents = [];
     for (const [teacherName, teacherCells] of cellsByTeacher) {
       const events = buildLessonNotificationEvents({
-        teacherName, date, weekday, cells: teacherCells, periodTimings: timings,
+        teacherName, scheduleVersionId: String(version.id), date, weekday, cells: teacherCells, periodTimings: timings,
       });
       for (const event of events) {
         const scheduled = Date.parse(event.scheduledAt);
@@ -255,6 +255,7 @@ Deno.serve(async (request: Request) => {
       .eq("lesson_date", date)
       .eq("schedule_version_id", String(version.id))
       .in("event_id", currentEventIds)
+      .eq("schedule_version_id", String(version.id))
       .gte("scheduled_at", dueAfter.toISOString())
       .lte("scheduled_at", now.toISOString());
     if (dueError) throw dueError;
