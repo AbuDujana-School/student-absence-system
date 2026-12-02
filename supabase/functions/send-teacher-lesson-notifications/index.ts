@@ -5,6 +5,7 @@ import { matchSystemTeacherName, type SystemTeacher } from "../timetable-managem
 import {
   buildLessonNotificationEvents,
   dueLessonNotificationPeriods,
+  isLessonNotificationDeliveryForTeacher,
   isLessonNotificationEventWithinWindow,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
@@ -347,14 +348,14 @@ Deno.serve(async (request: Request) => {
       .select("teacher_name,endpoint,p256dh,auth")
       .in("teacher_name", names);
     if (subscriptionsError) throw subscriptionsError;
-    if (!subscriptions?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
+    const activeSubscriptions = subscriptions || [];
 
     const eventById = new Map(dispatchEvents.map((event) => [event.id, {
-      event_id: event.id, period: event.period, kind: event.kind,
+      event_id: event.id, teacher_name: event.teacherName, period: event.period, kind: event.kind,
       scheduled_at: event.scheduledAt, class_sections: event.classSections, subject: event.subject,
     }]));
     const subscriptionByTeacher = new Map<string, typeof subscriptions>();
-    for (const subscription of subscriptions) {
+    for (const subscription of activeSubscriptions) {
       const list = subscriptionByTeacher.get(subscription.teacher_name) || [];
       list.push(subscription);
       subscriptionByTeacher.set(subscription.teacher_name, list);
@@ -407,7 +408,10 @@ Deno.serve(async (request: Request) => {
       if (!claimed) { skipped++; return; }
 
       const event = eventById.get(delivery.event_id);
-      const subscription = subscriptions.find((item) => item.endpoint === delivery.endpoint);
+      const subscription = activeSubscriptions.find((item) =>
+        item.endpoint === delivery.endpoint && !!event &&
+        isLessonNotificationDeliveryForTeacher(event.teacher_name, item.teacher_name)
+      );
       if (!event || !subscription) {
         const { error: missingUpdateError } = await db.from("teacher_lesson_notification_deliveries")
           .update({ status: "failed", last_error: "Missing event or subscription", locked_until: null, updated_at: new Date().toISOString() })
