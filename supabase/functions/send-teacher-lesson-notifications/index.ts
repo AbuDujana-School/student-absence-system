@@ -270,7 +270,9 @@ Deno.serve(async (request: Request) => {
       const name = resolveLessonTeacherName(cell.matched_teacher_name, cell.teacher_source_name, systemTeachers);
       if (!name) continue;
       const group = cellsByTeacher.get(name) || [];
-      group.push(cell as LessonCell);
+      // Canonicalize the matched field after the shared resolver has verified
+      // the directory identity; policy construction then uses the exact name.
+      group.push({ ...cell, matched_teacher_name: name } as LessonCell);
       cellsByTeacher.set(name, group);
     }
     if (!cellsByTeacher.size) {
