@@ -582,7 +582,7 @@ test("School Day Pulse converts Arabic and Eastern Arabic numerals to English in
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "Missing the isolated English-digit formatter");
   const helper = centerScript.slice(helperStart, centerScript.indexOf("\nfunction pulseMetricRate", helperEnd));
   const converted = vm.runInNewContext(helper + "\npulseEnglishDigits('١٢٨ طالباً · ٧٫٥% · ۱۲۳');");
-  assert.equal(converted, "128 طالباً · ٧٫٥% · 123");
+  assert.equal(converted, "128 طالباً · 7.5% · 123");
   assert.match(centerScript, /pulseLatinizeTextNodes\(b\.querySelector\('\.arc-pulse-kpi-section'\)\)/);
   assert.match(centerScript, /pulseLatinizeTextNodes\(body\)/);
   assert.match(centerScript, /pulseLatinizeTextNodes\(v\.closest\('\.arc-pulse-card'\)\|\|v\)/);
