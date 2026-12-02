@@ -37,7 +37,8 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   const { data: teacher, error } = await db.from("teachers")
     .select("name,role,permissions").eq("name", name).maybeSingle();
   if (error || !teacher || teacher.name !== name || !["teacher", "custom"].includes(String(teacher.role))) return null;
-  if (type === "admin" && !isAdditionalAdminTeacher(teacher)) return null;
+  if (type === "admin" && (teacher.role !== "teacher" || !isAdditionalAdminTeacher(teacher))) return null;
+  if (type === "teacher" && teacher.role !== "teacher") return null;
   if (type === "custom" && teacher.role !== "custom") return null;
   return name;
 }
