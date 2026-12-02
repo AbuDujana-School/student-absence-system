@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import { matchSystemTeacherName, type SystemTeacher } from "../timetable-management/timetable_import.ts";
 import {
   buildLessonNotificationEvents,
+  isLessonNotificationEventWithinWindow,
   muscatWallTimeToIso,
   type LessonCell,
   type PeriodTiming,
@@ -286,15 +287,14 @@ Deno.serve(async (request: Request) => {
       }));
     }
     const dueEvents = currentEvents.filter((event) => {
-      const scheduled = Date.parse(event.scheduledAt);
-      return duePeriods.has(event.period) && scheduled <= now.getTime() && scheduled >= dueAfter.getTime();
+      return duePeriods.has(event.period) &&
+        isLessonNotificationEventWithinWindow(event.scheduledAt, now, 180_000);
     });
     // A retry can outlive the initial 3-minute window, but only for 10 minutes
     // after its scheduled time and only while the same event exists in the
     // current active timetable reconstructed above.
     const dispatchEvents = currentEvents.filter((event) => {
-      const scheduled = Date.parse(event.scheduledAt);
-      return scheduled <= now.getTime() && scheduled >= retryAfter.getTime() &&
+      return isLessonNotificationEventWithinWindow(event.scheduledAt, now, 10 * 60_000) &&
         (duePeriods.has(event.period) || retryEventIds.has(event.id));
     });
 
