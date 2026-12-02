@@ -331,7 +331,8 @@
           return cachedVapidPublicKey;
         })
         .catch((error) => {
-          vapidPublicKeyUnavailable = true;
+          // Allow a later retry after transient network or edge-function errors.
+          vapidPublicKeyUnavailable = false;
           throw error;
         })
         .finally(() => { vapidPublicKeyPromise = null; });
@@ -611,6 +612,8 @@
     // Fetch the public VAPID key before the teacher taps the permission
     // button, so the browser permission request remains a direct user action.
     status("نجهّز تنبيهات حصصك...");
+    pushBusy = true;
+    updatePushToggle();
     preloadVapidPublicKey()
       .then(() => {
         if (panel.dataset.open === "true" && !pushEnabled) {
@@ -619,8 +622,12 @@
       })
       .catch(() => {
         if (panel.dataset.open === "true") {
-          status("تعذر تجهيز التنبيهات الآن. أغلق الشاشة وافتح إعدادات التنبيهات للمحاولة مجددًا.");
+          status("تعذر تجهيز التنبيهات الآن. يمكنك إعادة المحاولة بالضغط على زر التفعيل.");
         }
+      })
+      .finally(() => {
+        pushBusy = false;
+        updatePushToggle();
       });
   };
   refreshVisibility();
