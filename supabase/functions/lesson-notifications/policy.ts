@@ -1,3 +1,14 @@
+/** Accept only actual teacher accounts and explicitly delegated administrators backed by teacher records. */
+export function isEligibleLessonNotificationPrincipal(
+  principalType: string,
+  teacherRole: string,
+  isAdditionalAdmin: boolean,
+): boolean {
+  if (teacherRole !== "teacher") return false;
+  if (principalType === "teacher") return true;
+  return principalType === "admin" && isAdditionalAdmin;
+}
+
 export type LessonCell = {
   matched_teacher_name?: unknown;
   weekday?: unknown;
