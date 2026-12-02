@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 import { matchSystemTeacherName, type SystemTeacher } from "../timetable-management/timetable_import.ts";
 import {
   buildLessonNotificationEvents,
+  dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
   muscatWallTimeToIso,
   type LessonCell,
@@ -82,43 +83,6 @@ function periodTimingMap(value: unknown, periodCount: number): Record<string, Pe
     result[String(index + 1)] = { start: item.start, end: item.end };
   }
   return result;
-}
-
-function clockMinutes(value: unknown): number | null {
-  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value ?? "").trim());
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-}
-
-function duePeriodNumbers(
-  date: string,
-  timings: Record<string, PeriodTiming>,
-  now: Date,
-  dueAfter: Date,
-): number[] {
-  const due = new Set<number>();
-  for (const [periodText, rawTiming] of Object.entries(timings)) {
-    const period = Number(periodText);
-    const timing = typeof rawTiming === "string" ? { start: rawTiming } : rawTiming;
-    const start = muscatWallTimeToIso(date, timing?.start);
-    if (start) {
-      const instant = Date.parse(start);
-      if (instant <= now.getTime() && instant >= dueAfter.getTime()) due.add(period);
-    }
-    const end = clockMinutes(timing?.end);
-    if (end !== null) {
-      const reminder = end - 2;
-      if (reminder >= 0) {
-        const clock = String(Math.floor(reminder / 60)).padStart(2, "0") + ":" +
-          String(reminder % 60).padStart(2, "0");
-        const reminderIso = muscatWallTimeToIso(date, clock);
-        if (reminderIso) {
-          const instant = Date.parse(reminderIso);
-          if (instant <= now.getTime() && instant >= dueAfter.getTime()) due.add(period);
-        }
-      }
-    }
-  }
-  return [...due];
 }
 
 function formatMuscatClock(iso: string): string {
@@ -215,7 +179,7 @@ Deno.serve(async (request: Request) => {
     // independently discovered for up to 10 minutes, then checked against
     // current timetable cells before any delivery is allowed.
     const dueAfter = new Date(now.getTime() - 180_000);
-    const duePeriods = new Set(duePeriodNumbers(date, timings, now, dueAfter));
+    const duePeriods = new Set(dueLessonNotificationPeriods(date, timings, now, dueAfter));
 
     // Recover expired leases before discovering retryable pending deliveries.
     const { error: exhaustedLeaseError } = await db.from("teacher_lesson_notification_deliveries")
