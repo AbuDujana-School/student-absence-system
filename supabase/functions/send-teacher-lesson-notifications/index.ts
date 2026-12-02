@@ -298,8 +298,10 @@ Deno.serve(async (request: Request) => {
         (duePeriods.has(event.period) || retryEventIds.has(event.id));
     });
 
-    if (dueEvents.length) {
-      const eventRows = dueEvents.map((event) => ({
+    if (dispatchEvents.length) {
+      // Refresh persisted event details from the current timetable for both
+      // first deliveries and retries; this prevents stale class/subject text.
+      const eventRows = dispatchEvents.map((event) => ({
         event_id: event.id,
         schedule_version_id: String(version.id),
         teacher_name: event.teacherName,
