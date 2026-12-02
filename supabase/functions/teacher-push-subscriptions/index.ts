@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readAppSession } from "../student-affairs/app_auth_policy.ts";
+import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -7,6 +9,8 @@ const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
 const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -21,29 +25,19 @@ function reply(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 async function resolveTeacher(authorization: string | null): Promise<string | null> {
-  const match = /^Bearer\s+([a-f0-9]{64})$/i.exec(String(authorization || "").trim());
-  if (!match) return null;
-  const tokenHash = await hashToken(match[1].toLowerCase());
-  const now = new Date().toISOString();
-  const { data: session, error: sessionError } = await db.from("app_sessions")
-    .select("principal_type,principal_name,expires_at")
-    .eq("token_hash", tokenHash).gt("expires_at", now).maybeSingle();
-  if (sessionError || !session || !["teacher", "admin"].includes(String(session.principal_type))) return null;
-  const name = String(session.principal_name || "").trim();
-  if (!name || name === "مدير النظام العام" ||
-      typeof session.expires_at !== "string" || Date.parse(session.expires_at) <= Date.now()) return null;
+  const session = await readAppSession(appSessionStore, authorization);
+  if (!session) return null;
+  const { type, name } = session.principal;
+  // General administrator and non-teacher custom accounts do not receive
+  // teacher lesson notifications. Delegated admins are allowed only when
+  // their underlying teacher record explicitly carries additionalAdmin.
+  if (type === "admin" && name === "مدير النظام العام") return null;
   const { data: teacher, error } = await db.from("teachers")
     .select("name,role,permissions").eq("name", name).maybeSingle();
-  if (error || !teacher || teacher.name !== name || teacher.role !== "teacher") return null;
-  // Additional administrators are still teacher accounts with a delegated
-  // admin session. The general system administrator is intentionally excluded.
-  if (session.principal_type === "admin" && teacher.permissions?.additionalAdmin !== true) return null;
+  if (error || !teacher || teacher.name !== name || !["teacher", "custom"].includes(String(teacher.role))) return null;
+  if (type === "admin" && teacher.permissions?.additionalAdmin !== true) return null;
+  if (type === "custom" && teacher.role !== "custom") return null;
   return name;
 }
 
