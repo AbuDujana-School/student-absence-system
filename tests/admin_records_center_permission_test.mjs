@@ -498,3 +498,76 @@ test("schoolwide reserve archive is independently granted and remains read-only"
   assert.match(html, /if\(window\.substitutionArchiveOnlyMode===true\)\{if\(section\)section\.classList\.add\('hidden'\);return;\}/);
   assert.match(html, /const archiveOnly=window\.substitutionArchiveOnlyMode===true;[\s\S]*?departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!/);
 });
+
+
+test("School Day Pulse calculates semester escape totals by student and class across saved dates", () => {
+  const helperStart = centerScript.indexOf("function pulsePeriodNumber(");
+  const helperEnd = centerScript.indexOf("\nfunction pulseCollectDay", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate the semester escape aggregation helpers");
+  const helper = centerScript.slice(helperStart, helperEnd);
+  const records = {
+    first: { date:"2026-09-02", className:"9/1", period:1, records:{ "طالب أ":"escape" } },
+    second: { date:"2026-09-02", className:"9/1", period:3, records:{ "طالب أ":{status:"escape"} } },
+    third: { date:"2026-10-03", className:"9/1", period:2, records:{ "طالب أ":"escape" } },
+    otherClass: { date:"2026-09-12", className:"9/2", period:1, records:{ "طالب أ":"escape" } },
+    beforeTerm: { date:"2026-08-31", className:"9/1", period:4, records:{ "طالب أ":"escape" } },
+    future: { date:"2026-12-03", className:"9/1", period:5, records:{ "طالب أ":"escape" } }
+  };
+  const result = vm.runInNewContext(
+    helper + "\npulseCollectSemesterEscapeRows('2026-09-01','2026-12-02',records);",
+    {
+      records,
+      parseAttendanceKey: () => ({ date:"", className:"", period:0 }),
+      dateKey: (key, session) => session.date || "",
+      periodNamesMap: { 1:"الحصة الأولى", 2:"الحصة الثانية", 3:"الحصة الثالثة", 4:"الحصة الرابعة" }
+    }
+  );
+  const classOne = result.find(row => row.className === "9/1");
+  const classTwo = result.find(row => row.className === "9/2");
+  assert.equal(result.length, 2, "Expected one row per student/class group");
+  assert.equal(classOne.count, 3, "Only semester records through the current date should count");
+  assert.deepEqual(Array.from(classOne.periods), ["الحصة الأولى", "الحصة الثانية", "الحصة الثالثة"]);
+  assert.deepEqual(Array.from(classOne.todayPeriods), ["الحصة الأولى", "الحصة الثالثة"]);
+  assert.equal(classTwo.count, 1, "The same student in a different class must remain a separate class record");
+});
+
+test("School Day Pulse exposes all three daily ratios against total school population and gives a relative comparison", () => {
+  assert.match(centerScript, /pulseMetricRateMarkup\(absenceRate,'نسبة الغياب اليوم',p\.attendanceDenominator\)/);
+  assert.match(centerScript, /pulseMetricRateMarkup\(escapeRate,'نسبة التسرب اليوم',p\.attendanceDenominator\)/);
+  assert.match(centerScript, /pulseMetricRateMarkup\(behaviorRate,'نسبة الملاحظات السلوكية اليوم',p\.attendanceDenominator\)/);
+  assert.match(centerScript, /من أصل '\+population\.toLocaleString\('ar-OM'\)\+' طالباً'/);
+  assert.match(centerScript, /نسبة الغياب أمس/);
+  assert.match(centerScript, /نسبة التسرب أمس/);
+  assert.match(centerScript, /نسبة الملاحظات السلوكية أمس/);
+  assert.match(centerScript, /relativePart=Number\(yesterdayCount\)>0/);
+  assert.match(centerScript, /أعلى من أمس/);
+  assert.match(centerScript, /أقل من أمس/);
+});
+
+test("School Day Pulse keeps plain large numbers and softens only requested detail sheets", () => {
+  const styleStart = centerScript.indexOf("User-approved pulse refinements");
+  assert.ok(styleStart >= 0, "Missing the targeted pulse style overrides");
+  const style = centerScript.slice(styleStart);
+  assert.match(style, /arc-pulse-card-value\{width:auto!important;[\s\S]*?border-radius:0!important;background:transparent!important/);
+  assert.match(style, /arc-pulse-number\{display:inline-block!important/);
+  assert.match(style, /data-detail-theme=\\\\"teacherLate\\\\"[\s\S]*?#FBF7F4/);
+  assert.match(style, /data-detail-theme=\\\\"teacherAbsence\\\\"[\s\S]*?#E7F0EA/);
+});
+
+test("School Day Pulse shows unrecorded classes before recorded classes and loads the configured semester read-only", () => {
+  const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
+  const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
+  assert.ok(detailStart >= 0 && detailEnd > detailStart);
+  const detail = centerScript.slice(detailStart, detailEnd);
+  const coverageStart = detail.indexOf("}else if(key==='classCoverage')");
+  const coverageEnd = detail.indexOf("body.innerHTML=content", coverageStart);
+  const coverage = detail.slice(coverageStart, coverageEnd);
+  assert.ok(coverage.indexOf("الصفوف التي لم ترصد") < coverage.indexOf("الصفوف المرصودة"));
+  assert.match(detail, /تفاصيل التسرب خلال الفصل الدراسي/);
+  assert.match(detail, /pulseCollectSemesterEscapeRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
+  assert.match(detail, /حصص التسرب اليوم/);
+  assert.match(detail, /مرات التسرب خلال الفصل/);
+  assert.match(detail, /appAuthRequest\(\{action:'competition_settings',mode:'read'\}/);
+  assert.match(detail, /localStorageFallbackSnapshot/);
+  assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
+});
