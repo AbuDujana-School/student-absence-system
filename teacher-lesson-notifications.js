@@ -187,11 +187,19 @@
     try {
       if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
       if (!("Notification" in window)) throw new Error("الإشعارات غير مدعومة في هذا المتصفح.");
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isStandalone = navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      if (isIOS && !isStandalone) {
+        throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
+      }
+      // Check server readiness before asking the teacher to grant OS permission.
+      const { publicKey } = await request({ action: "public_key" });
+      if (!publicKey) throw new Error("مفتاح Push العام غير مهيأ على الخادم بعد.");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
       const registration = await getRegistration();
-      const { publicKey } = await request({ action: "public_key" });
-      if (!publicKey) throw new Error("مفتاح Push العام غير مهيأ على الخادم بعد.");
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true, applicationServerKey: decodeKey(publicKey)
