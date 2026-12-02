@@ -90,6 +90,7 @@ test("four main sections are presentation-only and retain the original report co
   for(const id of ["saAttendanceTab","saBehaviorTab","saDatePreset","saFrom","saTo","saReportClass","saReportClassPicker","saStatusFilterWrap","saStatusCheckboxesContainer","saSummary","saResults"]) assert.ok(first.includes('id="' + id + '"'), "#" + id + " remains in reports");
   assert.ok(first.includes("saSetDomain('attendance')"));
   assert.ok(first.includes("saSetDomain('behavior')"));
+  assert.ok(!first.includes('id="saSupervisionTeacherWrap"'), "#saSupervisionTeacherWrap must not remain in reports");
   const second = getElementById(content,"saSec2");
   for(const id of ["saSupervisionPanel","saSupervisionTeamBtn","saSupervisionTeacherWrap","saSupervisionStatus","saSupervisionTrendChart","saSupervisionBehaviorChart","saCompetitionPanel","saCompetitionStatus","saCompetitionPodium","saCompetitionOtherRanksSection","saCompetitionOtherRanksList"]) assert.ok(second.includes('id="' + id + '"'), "#" + id + " remains in indicators");
   const third = getElementById(content,"saSec3");
