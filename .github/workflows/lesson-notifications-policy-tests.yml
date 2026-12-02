@@ -73,3 +73,31 @@ jobs:
         run: deno check supabase/functions/send-teacher-lesson-notifications/index.ts
       - name: Run isolated policy tests
         run: deno test supabase/functions/lesson-notifications/policy_test.ts
+
+  migration-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Apply notification migrations twice and verify isolation, RLS, grants and constraints
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/teacher-lesson-notifications-migrations.sql
+
