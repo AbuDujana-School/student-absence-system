@@ -93,11 +93,13 @@
       return "";
     }).filter(Boolean) : [];
     const classText = labels.length ? labels.join("، ") : "راجع جدولك";
+    const subject = String(item.subject || "").trim();
+    const subjectText = subject ? " • " + subject : "";
     if (item.kind === "start") {
       const time = new Intl.DateTimeFormat("ar-OM", { timeZone:"Asia/Muscat", hour:"2-digit", minute:"2-digit" }).format(new Date(item.scheduled_at));
-      return "الصف " + classText + " • " + time;
+      return "الصف " + classText + subjectText + " • " + time;
     }
-    return "الرجاء تسجيل الغياب • الصف " + classText;
+    return "الرجاء تسجيل الغياب • الصف " + classText + subjectText;
   }
   async function loadTodayHistory() {
     const host = document.getElementById("tlnHistory");
