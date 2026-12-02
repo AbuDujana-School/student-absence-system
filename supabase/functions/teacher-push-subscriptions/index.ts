@@ -4,6 +4,8 @@ import webpush from "npm:web-push@3.6.7";
 import { readAppSession } from "../student-affairs/app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 import { isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 import {
   isAllowedPushEndpoint,
   isEligibleLessonNotificationPrincipal,
@@ -38,7 +40,7 @@ async function loadLessonPushConfig(): Promise<LessonPushConfig | null> {
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-app-session",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "600",
   "Content-Type": "application/json; charset=utf-8",
@@ -87,7 +89,7 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers });
   if (request.method !== "POST") return reply(405, { error: "Method not allowed." });
   try {
-    const teacherName = await resolveTeacher(request.headers.get("authorization"));
+    const teacherName = await resolveTeacher(request.headers.get("x-app-session"));
     if (!teacherName) return reply(401, { error: "جلسة المعلم غير صالحة أو انتهت." });
 
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
@@ -147,31 +149,37 @@ Deno.serve(async (request: Request) => {
       const config = await loadLessonPushConfig();
       if (!config) return reply(503, { error: "إعداد مفاتيح Push غير مكتمل على الخادم." });
       webpush.setVapidDetails(config.vapid_subject, config.vapid_public_key, config.vapid_private_key);
-      try {
-        const result = await webpush.sendNotification({
-          endpoint: subscription.endpoint,
-          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-        }, JSON.stringify({
-          title: "اختبار إشعارات الحصص",
-          body: "إذا ظهر هذا التنبيه، فقد وصل إشعار Push إلى هاتفك بنجاح.",
-          tag: "teacher-lesson-push-test-" + Date.now(),
-          teacherName,
-          timestamp: Date.now(),
-          url: "./",
-        }));
-        return reply(200, { ok: true, accepted: true, pushServiceStatus: result.statusCode });
-      } catch (error) {
-        const statusCode = error && typeof error === "object"
-          ? Number((error as Record<string, unknown>).statusCode) || 0
-          : 0;
-        console.error("Teacher Push diagnostic failed:", statusCode || "unknown");
-        return reply(502, {
-          error: statusCode === 404 || statusCode === 410
-            ? "اشتراك هذا الجهاز انتهت صلاحيته. أوقف الإشعارات ثم فعّلها من جديد."
-            : "تعذر تسليم اختبار Push إلى خدمة الإشعارات.",
-          pushServiceStatus: statusCode || undefined,
-        });
-      }
+      const delaySeconds = 90;
+      const endpointSnapshot = {
+        endpoint: subscription.endpoint,
+        keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+      };
+      const payload = JSON.stringify({
+        title: "اختبار إشعارات الحصص",
+        body: "هذا إشعار تجريبي مؤجل. إذا ظهر بعد إغلاق التطبيق، فإن إشعارات الخلفية تعمل على هاتفك.",
+        tag: "teacher-lesson-push-test-" + crypto.randomUUID(),
+        teacherName,
+        timestamp: Date.now() + delaySeconds * 1000,
+        url: "./",
+      });
+      // Keep the delayed send on the server runtime, independent of the app page.
+      // waitUntil allows the client to close the PWA after receiving this acknowledgement.
+      EdgeRuntime.waitUntil((async () => {
+        await new Promise((resolve) => setTimeout(resolve, delaySeconds * 1000));
+        try {
+          await webpush.sendNotification(endpointSnapshot, payload, { TTL: 300, urgency: "high" });
+        } catch (error) {
+          const statusCode = error && typeof error === "object"
+            ? Number((error as Record<string, unknown>).statusCode) || 0
+            : 0;
+          console.error("Delayed teacher Push diagnostic failed:", statusCode || "unknown");
+          if (statusCode === 404 || statusCode === 410) {
+            await db.from("teacher_push_subscriptions").delete()
+              .eq("teacher_name", teacherName).eq("endpoint", endpointSnapshot.endpoint);
+          }
+        }
+      })());
+      return reply(202, { ok: true, accepted: true, scheduled: true, delaySeconds });
     }
 
     if (action === "subscribe") {
