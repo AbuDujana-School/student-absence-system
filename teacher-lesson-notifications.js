@@ -460,11 +460,6 @@
     if (isIOS && !isStandalone) {
       throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
     }
-    // A previous denial must be corrected in the operating-system settings;
-    // browsers will not show a fresh permission prompt in this state.
-    if (Notification.permission === "denied") {
-      throw new Error("سبق أن رفضت الإشعارات. افتح إعدادات الهاتف ← التطبيقات ← مدرسة أبو دجانة ← الإشعارات، ثم فعّل السماح بالإشعارات، وارجع إلى التطبيق واضغط التفعيل.");
-    }
     // The VAPID key is preloaded when the panel opens. Permission must be
     // requested directly from this click gesture to satisfy browser policy.
     if (!cachedVapidPublicKey) {
@@ -523,6 +518,11 @@
     pushBusy = true;
     updatePushToggle();
     try {
+      if (!pushEnabled && !cachedVapidPublicKey) {
+        await preloadVapidPublicKey();
+        status("تم تجهيز خدمة التنبيهات. اضغط زر التفعيل مرة أخرى لإكمال السماح من الهاتف.");
+        return;
+      }
       if (!pushEnabled) await enableDeviceNotifications();
     } catch (error) {
       status(error.message || "تعذر تحديث حالة الإشعارات.");
@@ -608,6 +608,20 @@
     try { localStorage.setItem(teacherKey, "true"); } catch {}
     panel.dataset.open = "true";
     launcher.setAttribute("aria-expanded", "true");
+    // Fetch the public VAPID key before the teacher taps the permission
+    // button, so the browser permission request remains a direct user action.
+    status("نجهّز تنبيهات حصصك...");
+    preloadVapidPublicKey()
+      .then(() => {
+        if (panel.dataset.open === "true" && !pushEnabled) {
+          status("أصبحت التنبيهات جاهزة للتفعيل على هاتفك.");
+        }
+      })
+      .catch(() => {
+        if (panel.dataset.open === "true") {
+          status("تعذر تجهيز التنبيهات الآن. أغلق الشاشة وافتح إعدادات التنبيهات للمحاولة مجددًا.");
+        }
+      });
   };
   refreshVisibility();
   document.addEventListener("visibilitychange", refreshVisibility);
