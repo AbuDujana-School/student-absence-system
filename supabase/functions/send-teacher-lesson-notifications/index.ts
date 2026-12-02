@@ -227,7 +227,8 @@ Deno.serve(async (request: Request) => {
 
     if (dueEvents.length) {
       const eventRows = dueEvents.map((event) => ({
-        event_id: event.id,
+        event_id: `${version.id}:${event.id}`,
+        schedule_version_id: String(version.id),
         teacher_name: event.teacherName,
         lesson_date: event.date,
         weekday: event.weekday,
@@ -244,6 +245,8 @@ Deno.serve(async (request: Request) => {
 
     const { data: dueRows, error: dueError } = await db.from("teacher_lesson_notification_events")
       .select("event_id,teacher_name,period,kind,scheduled_at,class_sections")
+      .eq("lesson_date", date)
+      .eq("schedule_version_id", String(version.id))
       .gte("scheduled_at", dueAfter.toISOString())
       .lte("scheduled_at", now.toISOString());
     if (dueError) throw dueError;
