@@ -168,6 +168,20 @@
       typeof hasUnexpiredAppAuthSession === "function" && hasUnexpiredAppAuthSession();
   };
 
+  const PUSH_SUBSCRIPTION_LOCK = "abudujana-teacher-push-subscription";
+  const withDeviceSubscriptionLock = async (expectedTeacherName, operation) => {
+    if (!navigator.locks || typeof navigator.locks.request !== "function") {
+      throw new Error("هذا المتصفح لا يوفّر قفلاً آمناً لتبديل اشتراك الجهاز بين التبويبات. حدّث المتصفح ثم أعد المحاولة.");
+    }
+    return navigator.locks.request(PUSH_SUBSCRIPTION_LOCK, { mode: "exclusive" }, async () => {
+      const user = currentUser();
+      if (!canShow() || !user?.name || String(user.name).trim() !== expectedTeacherName) {
+        throw new Error("تغيّر حساب المعلم قبل إكمال العملية. حدّث الصفحة ثم أعد المحاولة.");
+      }
+      return operation();
+    });
+  };
+
   launcher.addEventListener("click", () => {
     const opening = panel.dataset.open !== "true";
     panel.dataset.open = opening ? "true" : "false";
@@ -195,6 +209,8 @@
   document.getElementById("tlnEnable").addEventListener("click", async () => {
     try {
       if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
+      const expectedTeacherName = String(currentUser()?.name || "").trim();
+      if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
       if (!("Notification" in window)) throw new Error("الإشعارات غير مدعومة في هذا المتصفح.");
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -203,39 +219,57 @@
       if (isIOS && !isStandalone) {
         throw new Error("على iPhone أو iPad: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.");
       }
-      // Check server readiness before asking the teacher to grant OS permission.
+      // Check server readiness and request OS permission in the direct user gesture.
       const { publicKey } = await request({ action: "public_key" });
       if (!publicKey) throw new Error("مفتاح Push العام غير مهيأ على الخادم بعد.");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. تحقق من إعدادات المتصفح.");
-      const registration = await getRegistration();
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true, applicationServerKey: decodeKey(publicKey)
+
+      // Subscribe and transfer endpoint ownership under the same cross-tab lock
+      // used by the disable path. This prevents stale tabs from cancelling a new
+      // teacher's registration while the browser subscription is being replaced.
+      await withDeviceSubscriptionLock(expectedTeacherName, async () => {
+        const registration = await getRegistration();
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: decodeKey(publicKey)
+        });
+        await request({ action: "subscribe", subscription: encodeSubscription(subscription) });
+        status("تم تفعيل هذا الجهاز.");
+        showToast("تم تسجيل اشتراك الإشعارات لهذا الجهاز.");
+        loadTodayHistory();
       });
-      await request({ action: "subscribe", subscription: encodeSubscription(subscription) });
-      status("تم تفعيل هذا الجهاز.");
-      showToast("تم تسجيل اشتراك الإشعارات لهذا الجهاز.");
-      loadTodayHistory();
     } catch (error) { status(error.message || "تعذر التفعيل."); showToast(error.message || "تعذر تفعيل الإشعارات."); }
   });
   document.getElementById("tlnDisable").addEventListener("click", async () => {
     try {
-      const registration = await getRegistration();
-      const subscription = await registration.pushManager.getSubscription();
-      if (!subscription) { status("لا يوجد اشتراك نشط."); return; }
-      const ownership = await request({ action: "status", endpoint: subscription.endpoint });
-      if (ownership.registeredToAnotherTeacher) {
-        throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك؛ فعّل الإشعارات لنقل الملكية إليك.");
-      }
-      await request({
-        action: "unsubscribe",
-        endpoint: subscription.endpoint,
-        keys: encodeSubscription(subscription).keys
+      if (!canShow()) throw new Error("سجّل الدخول بحساب المعلم أولاً.");
+      const expectedTeacherName = String(currentUser()?.name || "").trim();
+      if (!expectedTeacherName) throw new Error("تعذر تحديد حساب المعلم الحالي.");
+      await withDeviceSubscriptionLock(expectedTeacherName, async () => {
+        const registration = await getRegistration();
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) { status("لا يوجد اشتراك نشط."); return; }
+
+        // Recheck ownership while holding the device-wide lock, then perform
+        // the server delete and browser unsubscribe without another app tab
+        // being able to transfer the same endpoint in between.
+        const ownership = await request({ action: "status", endpoint: subscription.endpoint });
+        if (ownership.registeredToAnotherTeacher) {
+          throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك؛ فعّل الإشعارات لنقل الملكية إليك.");
+        }
+        await request({
+          action: "unsubscribe",
+          endpoint: subscription.endpoint,
+          keys: encodeSubscription(subscription).keys
+        });
+        const removedLocally = await subscription.unsubscribe();
+        if (!removedLocally && await registration.pushManager.getSubscription()) {
+          throw new Error("لم يتمكن المتصفح من إيقاف اشتراك الجهاز. أعد المحاولة.");
+        }
+        status("تم إيقاف إشعارات هذا الجهاز.");
+        showToast("تم إلغاء اشتراك هذا الجهاز.");
       });
-      await subscription.unsubscribe();
-      status("تم إيقاف إشعارات هذا الجهاز.");
-      showToast("تم إلغاء اشتراك هذا الجهاز.");
     } catch (error) { status(error.message || "تعذر الإيقاف."); showToast(error.message || "تعذر إيقاف الإشعارات."); }
   });
 
