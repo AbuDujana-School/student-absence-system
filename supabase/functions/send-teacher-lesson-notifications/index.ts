@@ -61,8 +61,11 @@ function resolveLessonTeacherName(
 ): string | null {
   const storedKey = teacherIdentityKey(matchedName);
   if (storedKey) {
-    const indexed = systemTeachers.find((teacher) => teacherIdentityKey(teacher.name) === storedKey);
-    if (indexed) return indexed.name;
+    const indexed = systemTeachers.filter((teacher) => teacherIdentityKey(teacher.name) === storedKey);
+    // Normalization can collapse distinct Arabic spellings (for example ة/ه).
+    // Never choose the first directory row when the normalized identity is not unique.
+    if (indexed.length === 1) return indexed[0].name;
+    if (indexed.length > 1) return null;
   }
   const source = String(sourceName || "").trim();
   if (!source) return null;
