@@ -142,8 +142,9 @@ test("VAPID key is preloaded before the permission click so the OS prompt keeps 
   const enableAt = uiSource.indexOf('document.getElementById("tlnEnable")');
   const disableAt = uiSource.indexOf('document.getElementById("tlnDisable")');
   const enableHandler = uiSource.slice(enableAt, disableAt);
-  const permissionCall = enableHandler.indexOf("Notification.requestPermission()");
-  const firstAwait = enableHandler.indexOf("await ");
+  const executableHandler = enableHandler.replace(/\/\/.*$/gm, "");
+  const permissionCall = executableHandler.indexOf("Notification.requestPermission()");
+  const firstAwait = executableHandler.indexOf("await ");
   assert.ok(permissionCall >= 0);
   assert.ok(firstAwait > permissionCall,
     "the permission API must be called before any awaited operation in the click handler");
