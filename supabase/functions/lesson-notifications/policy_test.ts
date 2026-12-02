@@ -2,6 +2,7 @@ import {
   buildLessonNotificationEvents,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
+  isLessonNotificationDeliveryForTeacher,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
   type LessonCell,
@@ -173,4 +174,20 @@ Deno.test("retry IDs are obsolete when their event is absent from the current ti
   assert(obsolete.length === 2, "obsolete retry IDs were not deduplicated");
   assert(obsolete.includes("old-teacher-event"), "changed teacher retry was not closed");
   assert(obsolete.includes("moved-period-event"), "changed period retry was not closed");
+});
+
+
+Deno.test("pending retries cannot cross teacher ownership after a shared endpoint is reassigned", () => {
+  assert(
+    isLessonNotificationDeliveryForTeacher("أحمد", "أحمد"),
+    "the event owner should receive a delivery registered to the same teacher",
+  );
+  assert(
+    !isLessonNotificationDeliveryForTeacher("أحمد", "سالم"),
+    "a pending event must not be delivered to a different teacher who reclaimed the endpoint",
+  );
+  assert(
+    !isLessonNotificationDeliveryForTeacher("", "أحمد"),
+    "an event without a resolved teacher must never be delivered",
+  );
 });
