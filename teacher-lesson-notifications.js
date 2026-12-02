@@ -231,14 +231,45 @@
     } catch (error) { status(error.message || "تعذر الإيقاف."); showToast(error.message || "تعذر إيقاف الإشعارات."); }
   });
 
+  let visibilityRefreshId = 0;
   const refreshVisibility = () => {
     const allowed = canShow() && !document.body.classList.contains("login-mode");
     launcher.style.display = allowed ? "block" : "none";
-    if (!allowed) panel.dataset.open = "false";
+    if (!allowed) {
+      panel.dataset.open = "false";
+      visibilityRefreshId++;
+      return;
+    }
     const user = currentUser();
     const name = document.getElementById("tlnTeacher");
     if (name && user?.name) name.textContent = "مرحباً " + user.name + " — التنبيهات لجدولك فقط";
-    if (allowed) status("فعّل إشعارات هذا الجهاز من الزر أعلاه. يلزم إعداد خدمة Push على الخادم.");
+    const refreshId = ++visibilityRefreshId;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      status("هذا المتصفح لا يدعم إشعارات Push.");
+      return;
+    }
+    (async () => {
+      try {
+        const registration = await getRegistration();
+        const subscription = await registration.pushManager.getSubscription();
+        if (refreshId !== visibilityRefreshId) return;
+        if (!subscription) {
+          status("لم يتم تفعيل إشعارات هذا الجهاز لهذا الحساب بعد.");
+          return;
+        }
+        const state = await request({ action: "status", endpoint: subscription.endpoint });
+        if (refreshId !== visibilityRefreshId) return;
+        if (state.registeredForCurrentTeacher) {
+          status("إشعارات هذا الجهاز مفعلة لهذا الحساب.");
+        } else if (state.registeredToAnotherTeacher) {
+          status("هذا الجهاز مرتبط بحساب معلم آخر. اضغط «تفعيل» لنقل الاشتراك إلى حسابك.");
+        } else {
+          status("يوجد اشتراك محلي غير مرتبط بحسابك. اضغط «تفعيل» لتسجيله.");
+        }
+      } catch {
+        if (refreshId === visibilityRefreshId) status("تعذر التحقق من حالة الاشتراك. أعد المحاولة من زر التفعيل.");
+      }
+    })();
   };
   refreshVisibility();
   document.addEventListener("visibilitychange", refreshVisibility);
