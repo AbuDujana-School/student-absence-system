@@ -492,6 +492,9 @@
       await request({ action: "subscribe", subscription: encodeSubscription(subscription) });
     });
     setPushState(true, "إشعارات هذا الجهاز مفعّلة.");
+    // Close the welcome panel only after permission and server subscription succeed.
+    panel.dataset.open = "false";
+    launcher.setAttribute("aria-expanded", "false");
     showToast("تم تفعيل إشعارات هذا الجهاز.");
   }
 
