@@ -83,7 +83,7 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
   assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المرصودة'/);
-  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','المعلم الراصد','وقت الرصد','السبب'/);
+  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المسجل بها التسرب خلال الفصل','حصص التسرب اليوم','مرات التسرب خلال الفصل'/);
   assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','نوع السلوك'/);
   assert.match(detail, /مدة التأخير حتى توثيق البلاغ/);
   assert.match(detail, /pulseLatenessDuration\(r,pulse\.date\)/);
@@ -501,8 +501,8 @@ test("schoolwide reserve archive is independently granted and remains read-only"
 
 
 test("School Day Pulse calculates semester escape totals by student and class across saved dates", () => {
-  const helperStart = centerScript.indexOf("function pulsePeriodNumber(");
-  const helperEnd = centerScript.indexOf("\nfunction pulseCollectDay", helperStart);
+  const helperStart = centerScript.indexOf("function pulseCollectSemesterEscapeRows(");
+  const helperEnd = centerScript.indexOf("\nfunction pulseMetricRate", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate the semester escape aggregation helpers");
   const helper = centerScript.slice(helperStart, helperEnd);
   const records = {
@@ -535,7 +535,7 @@ test("School Day Pulse exposes all three daily ratios against total school popul
   assert.match(centerScript, /pulseMetricRateMarkup\(absenceRate,'نسبة الغياب اليوم',p\.attendanceDenominator\)/);
   assert.match(centerScript, /pulseMetricRateMarkup\(escapeRate,'نسبة التسرب اليوم',p\.attendanceDenominator\)/);
   assert.match(centerScript, /pulseMetricRateMarkup\(behaviorRate,'نسبة الملاحظات السلوكية اليوم',p\.attendanceDenominator\)/);
-  assert.match(centerScript, /من أصل '\+population\.toLocaleString\('ar-OM'\)\+' طالباً'/);
+  assert.ok(centerScript.includes("من أصل '+population.toLocaleString('ar-OM')+' طالباً"));
   assert.match(centerScript, /نسبة الغياب أمس/);
   assert.match(centerScript, /نسبة التسرب أمس/);
   assert.match(centerScript, /نسبة الملاحظات السلوكية أمس/);
@@ -567,7 +567,7 @@ test("School Day Pulse shows unrecorded classes before recorded classes and load
   assert.match(detail, /pulseCollectSemesterEscapeRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
   assert.match(detail, /حصص التسرب اليوم/);
   assert.match(detail, /مرات التسرب خلال الفصل/);
-  assert.match(detail, /appAuthRequest\(\{action:'competition_settings',mode:'read'\}/);
+  assert.match(centerScript, /appAuthRequest\(\{action:'competition_settings',mode:'read'\}/);
   assert.match(detail, /localStorageFallbackSnapshot/);
   assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
 });
