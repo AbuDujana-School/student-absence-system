@@ -556,8 +556,8 @@ test("School Day Pulse restores a high-contrast framed metric number and readabl
   assert.match(style, /teacherAbsence[\s\S]*?background:#eaf3ed!important[\s\S]*?color:#315b40!important/);
   assert.match(style, /classCoverage[\s\S]*?background:#e6f0f3!important[\s\S]*?color:#244c60!important/);
   assert.match(style, /arc-pulse-card-value\{flex-direction:column!important/);
-  assert.match(style, /arc-pulse-detail-row-head>strong[\\s\\S]*?font-size:14px!important/);
-  assert.match(style, /arc-pulse-detail-row-fields>span[\\s\\S]*?font-size:11px!important/);
+  assert.match(style, /arc-pulse-detail-row-head>strong[\s\S]*?font-size:14px!important/);
+  assert.match(style, /arc-pulse-detail-row-fields>span[\s\S]*?font-size:11px!important/);
   assert.doesNotMatch(style, /arc-pulse-card-value\{[^}]*background:transparent!important/);
 });
 
