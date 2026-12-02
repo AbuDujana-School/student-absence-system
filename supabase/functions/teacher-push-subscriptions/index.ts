@@ -4,6 +4,8 @@ import webpush from "npm:web-push@3.6.7";
 import { readAppSession } from "../student-affairs/app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "../student-affairs/app_session_store.ts";
 import { isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 import {
   isAllowedPushEndpoint,
   isEligibleLessonNotificationPrincipal,
