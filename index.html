@@ -17889,7 +17889,7 @@ function pulseEnglishDigits(value){
  return String(value??'').replace(/[٠-٩۰-۹]/g,function(digit){
   var index=arabic.indexOf(digit);if(index<0)index=eastern.indexOf(digit);
   return index<0?digit:String(index);
- });
+ }).replace(/\u066B/g,'.').replace(/\u066C/g,',');
 }
 function pulseLatinizeTextNodes(root){
  if(!root||!root.ownerDocument||typeof root.ownerDocument.createTreeWalker!=='function')return root;
