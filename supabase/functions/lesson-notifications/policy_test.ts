@@ -33,14 +33,21 @@ Deno.test("only the authenticated teacher's teaching periods for the selected we
   assert(events.some(event => event.period === 6 && event.kind === "ending_soon"), "period 6 reminder missing");
 });
 
-Deno.test("event IDs are deterministic and duplicate timetable rows do not duplicate alerts", () => {
+Deno.test("duplicate timetable rows merge class sections without duplicating alerts", () => {
+  const secondClass: LessonCell = {
+    matched_teacher_name: "أحمد", weekday: "الأحد", period: 4,
+    cell_status: "teaching", class_sections: ["8/3"], subject: "الرياضيات",
+  };
   const events = buildLessonNotificationEvents({
     teacherName: "أحمد", date: "2026-12-06", weekday: "الأحد",
-    cells: [cells[0], cells[0]],
+    cells: [cells[0], secondClass, cells[0]],
     periodTimings: { "4": { start: "09:45", end: "10:30" } },
   });
   assert(events.length === 2, "duplicate source rows created duplicate notifications");
   assert(events[0].id.includes("active:أحمد:2026-12-06:4:"), "event identity is not stable");
+  assert(events.every(event => event.classSections.includes("8/2") && event.classSections.includes("8/3")),
+    "class sections from duplicate teacher-period rows were lost");
+  assert(events.every(event => event.subject === "الرياضيات"), "duplicate subjects were not normalized");
 });
 
 Deno.test("Muscat wall-clock conversion uses UTC+4", () => {
