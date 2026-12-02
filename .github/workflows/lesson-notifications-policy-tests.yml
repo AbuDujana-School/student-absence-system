@@ -10,6 +10,8 @@ on:
       - "supabase/functions/send-teacher-lesson-notifications/**"
       - "supabase/migrations/*teacher_push_subscriptions*"
       - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/migrations/*teacher_lesson_notification_vault_config*"
+      - "supabase/migrations/*teacher_lesson_notification_vault_config*"
       - "supabase/operations/teacher-lesson-notifications-cron.sql"
       - "supabase/config.toml"
       - "teacher-lesson-notifications.js"
@@ -18,6 +20,8 @@ on:
       - "tests/teacher-lesson-notifications-sw.test.mjs"
       - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notification-vault-config.test.mjs"
+      - "tests/teacher-lesson-notification-vault-config.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
   pull_request:
@@ -27,6 +31,7 @@ on:
       - "supabase/functions/send-teacher-lesson-notifications/**"
       - "supabase/migrations/*teacher_push_subscriptions*"
       - "supabase/migrations/*teacher_lesson_notification_ledger*"
+      - "supabase/migrations/*teacher_lesson_notification_vault_config*"
       - "supabase/config.toml"
       - "supabase/operations/teacher-lesson-notifications-cron.sql"
       - "teacher-lesson-notifications.js"
@@ -35,6 +40,7 @@ on:
       - "tests/teacher-lesson-notifications-sw.test.mjs"
       - "tests/teacher-lesson-notifications-ui.test.mjs"
       - "tests/teacher-lesson-notifications-cron.test.mjs"
+      - "tests/teacher-lesson-notification-vault-config.test.mjs"
       - "tests/teacher-lesson-notifications-migrations.sql"
       - ".github/workflows/lesson-notifications-policy-tests.yml"
 
@@ -58,7 +64,7 @@ jobs:
       - name: Test Service Worker push and notification click handling
         run: node --test tests/teacher-lesson-notifications-sw.test.mjs tests/teacher-lesson-notifications-ui.test.mjs
       - name: Verify cron setup fails closed before scheduling
-        run: node --test tests/teacher-lesson-notifications-cron.test.mjs
+        run: node --test tests/teacher-lesson-notifications-cron.test.mjs tests/teacher-lesson-notification-vault-config.test.mjs
       - name: Verify notification asset cache version
         run: |
           node --input-type=module <<'NODE'
