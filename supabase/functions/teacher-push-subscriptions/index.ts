@@ -43,6 +43,16 @@ async function resolveTeacher(authorization: string | null): Promise<string | nu
   return name;
 }
 
+function isTrustedPushEndpoint(endpoint: URL): boolean {
+  const host = endpoint.hostname.toLowerCase();
+  return host === "fcm.googleapis.com" ||
+    host.endsWith(".fcm.googleapis.com") ||
+    host === "updates.push.services.mozilla.com" ||
+    host.endsWith(".push.services.mozilla.com") ||
+    host === "web.push.apple.com" ||
+    host.endsWith(".notify.windows.com");
+}
+
 function validSubscription(value: unknown): value is {
   endpoint: string; keys: { p256dh: string; auth: string };
 } {
@@ -51,7 +61,7 @@ function validSubscription(value: unknown): value is {
   const keys = item.keys && typeof item.keys === "object" ? item.keys as Record<string, unknown> : {};
   try {
     const endpoint = new URL(String(item.endpoint || ""));
-    return endpoint.protocol === "https:" &&
+    return endpoint.protocol === "https:" && isTrustedPushEndpoint(endpoint) &&
       typeof keys.p256dh === "string" && keys.p256dh.length >= 20 &&
       typeof keys.auth === "string" && keys.auth.length >= 8 &&
       String(item.endpoint).length <= 2048;
