@@ -47,6 +47,18 @@ jobs:
         run: |
           node --check teacher-lesson-notifications.js
           node --check sw.js
+      - name: Verify notification asset cache version
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const indexHtml = readFileSync("index.html", "utf8");
+          const serviceWorker = readFileSync("sw.js", "utf8");
+          const match = indexHtml.match(/<script defer src="(\.\/teacher-lesson-notifications\.js\?v=[^"]+)"><\/script>/);
+          if (!match) throw new Error("Teacher notification script reference was not found in index.html");
+          if (!serviceWorker.includes(`'${match[1]}'`)) {
+            throw new Error("index.html and the Service Worker precache use different notification script versions");
+          }
+          NODE
       - name: Type check policy and tests
         run: deno check supabase/functions/lesson-notifications/policy.ts supabase/functions/lesson-notifications/policy_test.ts
       - name: Type check authenticated push subscription endpoint
