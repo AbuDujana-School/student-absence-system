@@ -17,6 +17,7 @@ export type PeriodTiming = string | {
 export type LessonNotificationEvent = {
   id: string;
   teacherName: string;
+  scheduleVersionId?: string;
   date: string;
   weekday: string;
   period: number;
@@ -110,7 +111,7 @@ export function buildLessonNotificationEvents(input: {
     // Never guess a lesson end: the -2 minute reminder requires an explicit or valid duration.
     const startIso = muscatWallTimeToIso(input.date, timingObject?.start);
     if (startIso) {
-      const id = [teacherName, input.date, period, "start"].join(":");
+      const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
       events.set(id, {
         id, teacherName, date: input.date, weekday, period, kind: "start",
         scheduledAt: startIso, classSections: classLabels(cell.class_sections),
@@ -123,7 +124,7 @@ export function buildLessonNotificationEvents(input: {
         String(reminderMinutes % 60).padStart(2, "0");
       const reminderIso = muscatWallTimeToIso(input.date, reminderClock);
       if (reminderIso) {
-        const id = [teacherName, input.date, period, "ending_soon"].join(":");
+        const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "ending_soon"].join(":");
         events.set(id, {
           id, teacherName, date: input.date, weekday, period, kind: "ending_soon",
           scheduledAt: reminderIso, classSections: classLabels(cell.class_sections),
