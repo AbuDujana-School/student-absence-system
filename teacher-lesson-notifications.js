@@ -224,6 +224,10 @@
       const registration = await getRegistration();
       const subscription = await registration.pushManager.getSubscription();
       if (!subscription) { status("لا يوجد اشتراك نشط."); return; }
+      const ownership = await request({ action: "status", endpoint: subscription.endpoint });
+      if (ownership.registeredToAnotherTeacher) {
+        throw new Error("هذا الجهاز مرتبط بحساب معلم آخر. لن نوقف اشتراكه من حسابك؛ فعّل الإشعارات لنقل الملكية إليك.");
+      }
       await request({ action: "unsubscribe", endpoint: subscription.endpoint });
       await subscription.unsubscribe();
       status("تم إيقاف إشعارات هذا الجهاز.");
