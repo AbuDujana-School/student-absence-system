@@ -122,3 +122,17 @@ test("messages without a recipient identity are ignored by the page", () => {
   assert.notEqual(toast.style.display, "block");
   assert.equal(toast.textContent, "");
 });
+
+
+test("subscribe and unsubscribe paths use the same exclusive device lock", () => {
+  assert.match(uiSource, /navigator\.locks\.request\(PUSH_SUBSCRIPTION_LOCK, \{ mode: "exclusive" \}/);
+  const enableAt = uiSource.indexOf('document.getElementById("tlnEnable")');
+  const disableAt = uiSource.indexOf('document.getElementById("tlnDisable")');
+  assert.ok(enableAt >= 0 && disableAt > enableAt);
+  assert.ok(uiSource.indexOf("withDeviceSubscriptionLock(expectedTeacherName", enableAt) < disableAt,
+    "enable must run under the shared device lock");
+  assert.ok(uiSource.indexOf("withDeviceSubscriptionLock(expectedTeacherName", disableAt) > disableAt,
+    "disable must run under the same shared device lock");
+  assert.match(uiSource, /هذا المتصفح لا يوفّر قفلاً آمناً/,
+    "unsupported browsers must fail closed instead of risking a stale-tab unsubscribe");
+});
