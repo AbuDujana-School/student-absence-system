@@ -148,12 +148,24 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "unsubscribe") {
-      const endpoint = String(body?.endpoint || "");
-      if (!endpoint || endpoint.length > 2048) return reply(400, { error: "عنوان الاشتراك غير صالح." });
-      const { error } = await db.from("teacher_push_subscriptions")
-        .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint);
+      const endpoint = body?.endpoint;
+      if (!validPushEndpoint(endpoint)) return reply(400, { error: "عنوان الاشتراك غير صالح." });
+      const { data: removed, error } = await db.from("teacher_push_subscriptions")
+        .delete().eq("teacher_name", teacherName).eq("endpoint", endpoint)
+        .select("endpoint").maybeSingle();
       if (error) return reply(500, { error: "تعذر إلغاء اشتراك الإشعارات." });
-      return reply(200, { ok: true });
+      if (!removed) {
+        // Ownership may have changed after the client checked status. In that
+        // case, fail closed so the browser does not unsubscribe another
+        // teacher's newly claimed endpoint.
+        const { data: currentRegistration, error: statusError } = await db.from("teacher_push_subscriptions")
+          .select("teacher_name").eq("endpoint", endpoint).maybeSingle();
+        if (statusError) return reply(500, { error: "تعذر التحقق من ملكية الاشتراك أثناء الإلغاء." });
+        if (currentRegistration && currentRegistration.teacher_name !== teacherName) {
+          return reply(409, { error: "انتقلت ملكية هذا الجهاز إلى حساب معلم آخر؛ لم يتم إيقاف اشتراكه." });
+        }
+      }
+      return reply(200, { ok: true, unsubscribed: !!removed });
     }
 
     return reply(400, { error: "Unsupported action." });
