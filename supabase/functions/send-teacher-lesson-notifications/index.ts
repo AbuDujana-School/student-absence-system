@@ -210,20 +210,17 @@ Deno.serve(async (request: Request) => {
       return reply(503, { error: "لم يتم العثور على أوقات حصص صالحة في إعدادات duty_module." });
     }
 
-    // Most minutes have no lesson boundary. Check the eight configured times
-    // first so we avoid scanning timetable and teacher rows on idle minutes.
+    // New alerts use a 3-minute catch-up window. Retries have a separate
+    // 10-minute grace window and are rebuilt from all current teaching cells.
     const dueAfter = new Date(now.getTime() - 180_000);
-    const duePeriods = duePeriodNumbers(date, timings, now, dueAfter);
-    if (!duePeriods.length) {
-      return reply(200, { ok: true, skipped: "no_lesson_alert_due", date, weekday });
-    }
+    const retryAfter = new Date(now.getTime() - 10 * 60_000);
+    const duePeriods = new Set(duePeriodNumbers(date, timings, now, dueAfter));
 
     const { data: cells, error: cellsError } = await db.from("timetable_weekly_cells")
       .select("matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
       .eq("version_id", version.id)
       .eq("weekday", weekday)
-      .eq("cell_status", "teaching")
-      .in("period", duePeriods);
+      .eq("cell_status", "teaching");
     if (cellsError) throw cellsError;
     if (!cells?.length) return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
 
@@ -245,16 +242,23 @@ Deno.serve(async (request: Request) => {
     }
     if (!cellsByTeacher.size) return reply(200, { ok: true, skipped: "no_resolved_teachers", date, weekday });
 
-    const dueEvents = [];
+    const currentEvents = [];
     for (const [teacherName, teacherCells] of cellsByTeacher) {
-      const events = buildLessonNotificationEvents({
+      currentEvents.push(...buildLessonNotificationEvents({
         teacherName, scheduleVersionId: String(version.id), date, weekday, cells: teacherCells, periodTimings: timings,
-      });
-      for (const event of events) {
-        const scheduled = Date.parse(event.scheduledAt);
-        if (scheduled <= now.getTime() && scheduled >= dueAfter.getTime()) dueEvents.push(event);
-      }
+      }));
     }
+    const dueEvents = currentEvents.filter((event) => {
+      const scheduled = Date.parse(event.scheduledAt);
+      return duePeriods.has(event.period) && scheduled <= now.getTime() && scheduled >= dueAfter.getTime();
+    });
+    // A retry can outlive the initial 3-minute window, but only for 10 minutes
+    // after its scheduled time and only while the same event exists in the
+    // current active timetable reconstructed above.
+    const dispatchEvents = currentEvents.filter((event) => {
+      const scheduled = Date.parse(event.scheduledAt);
+      return scheduled <= now.getTime() && scheduled >= retryAfter.getTime();
+    });
 
     if (dueEvents.length) {
       const eventRows = dueEvents.map((event) => ({
@@ -273,24 +277,9 @@ Deno.serve(async (request: Request) => {
         .upsert(eventRows, { onConflict: "event_id" });
       if (error) throw error;
     }
-
-    // Only dispatch event IDs reconstructed from the currently active timetable
-    // rows in this run. This suppresses pending events if a cell was edited or
-    // removed after an earlier cron tick, even when the version ID stayed the same.
-    if (!dueEvents.length) {
-      return reply(200, { ok: true, date, weekday, dueEvents: 0, deliveries: 0 });
+    if (!dispatchEvents.length) {
+      return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
     }
-    const currentEventIds = dueEvents.map((event) => event.id);
-    const { data: dueRows, error: dueError } = await db.from("teacher_lesson_notification_events")
-      .select("event_id,teacher_name,period,kind,scheduled_at,class_sections,subject")
-      .eq("lesson_date", date)
-      .eq("schedule_version_id", String(version.id))
-      .in("event_id", currentEventIds)
-      .eq("schedule_version_id", String(version.id))
-      .gte("scheduled_at", dueAfter.toISOString())
-      .lte("scheduled_at", now.toISOString());
-    if (dueError) throw dueError;
-    if (!dueRows?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
 
     // Recheck the active version immediately before constructing the delivery batch.
     const { data: latestVersion, error: latestVersionError } = await db.from("timetable_weekly_versions")
@@ -300,14 +289,14 @@ Deno.serve(async (request: Request) => {
       return reply(200, { ok: true, skipped: "timetable_version_changed", date, weekday });
     }
 
-    const names = [...new Set(dueRows.map((row) => row.teacher_name))];
+    const names = [...new Set(dispatchEvents.map((event) => event.teacherName))];
     const { data: subscriptions, error: subscriptionsError } = await db.from("teacher_push_subscriptions")
       .select("teacher_name,endpoint,p256dh,auth")
       .in("teacher_name", names);
     if (subscriptionsError) throw subscriptionsError;
-    if (!subscriptions?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueRows.length, deliveries: 0 });
+    if (!subscriptions?.length) return reply(200, { ok: true, date, weekday, dueEvents: dueEvents.length, deliveries: 0 });
 
-    const eventById = new Map(dueRows.map((event) => [event.event_id, event]));
+    const eventById = new Map(dispatchEvents.map((event) => [event.id, event]));
     const subscriptionByTeacher = new Map<string, typeof subscriptions>();
     for (const subscription of subscriptions) {
       const list = subscriptionByTeacher.get(subscription.teacher_name) || [];
@@ -316,9 +305,11 @@ Deno.serve(async (request: Request) => {
     }
 
     const deliveryRows = [];
-    for (const event of dueRows) {
-      for (const subscription of subscriptionByTeacher.get(event.teacher_name) || []) {
-        deliveryRows.push({ event_id: event.event_id, endpoint: subscription.endpoint });
+    // Create rows only for new due events. Older dispatchEvents can only be
+    // retried when a pending delivery row already exists in the ledger.
+    for (const event of dueEvents) {
+      for (const subscription of subscriptionByTeacher.get(event.teacherName) || []) {
+        deliveryRows.push({ event_id: event.id, endpoint: subscription.endpoint });
       }
     }
     if (deliveryRows.length) {
@@ -348,7 +339,7 @@ Deno.serve(async (request: Request) => {
       .lt("locked_until", now.toISOString());
     if (recoverLeaseError) throw recoverLeaseError;
 
-    const eventIds = dueRows.map((event) => event.event_id);
+    const eventIds = dispatchEvents.map((event) => event.id);
     const { data: pending, error: pendingError } = await db.from("teacher_lesson_notification_deliveries")
       .select("event_id,endpoint,status,attempts,retry_after")
       .in("event_id", eventIds)
@@ -475,7 +466,7 @@ Deno.serve(async (request: Request) => {
     }
 
     return reply(200, {
-      ok: true, date, weekday, dueEvents: dueRows.length,
+      ok: true, date, weekday, dueEvents: dueEvents.length, retryEligibleEvents: dispatchEvents.length,
       deliveriesAttempted: (pending || []).length, sent, failed, skipped,
     });
   } catch (error) {
