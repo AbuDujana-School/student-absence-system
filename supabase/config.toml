@@ -7,3 +7,6 @@ verify_jwt = false
 [functions.teacher-push-subscriptions]
 verify_jwt = false
 
+
+[functions.send-teacher-lesson-notifications]
+verify_jwt = false
