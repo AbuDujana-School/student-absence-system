@@ -10,12 +10,18 @@ import {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") || "";
 const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
 const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
+
+async function loadVapidPublicKey(): Promise<string> {
+  const { data, error } = await db.rpc("get_teacher_lesson_notification_config");
+  if (error || !data || typeof data !== "object") return "";
+  const value = (data as Record<string, unknown>).vapid_public_key;
+  return typeof value === "string" ? value.trim() : "";
+}
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -110,8 +116,9 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "public_key") {
-      if (!VAPID_PUBLIC_KEY) return reply(503, { error: "إعداد مفتاح الإشعارات غير مكتمل." });
-      return reply(200, { publicKey: VAPID_PUBLIC_KEY });
+      const publicKey = await loadVapidPublicKey();
+      if (!publicKey) return reply(503, { error: "إعداد مفتاح الإشعارات غير مكتمل." });
+      return reply(200, { publicKey });
     }
 
     if (action === "subscribe") {
