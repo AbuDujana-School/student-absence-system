@@ -27,7 +27,7 @@ select cron.schedule(
         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'teacher_lesson_cron_secret')
       ),
       body := '{}'::jsonb,
-      timeout_milliseconds := 10000
+      timeout_milliseconds := 55000
     ) as request_id;
   $job$
 );
