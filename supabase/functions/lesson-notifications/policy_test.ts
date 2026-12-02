@@ -2,6 +2,7 @@ import {
   buildLessonNotificationEvents,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
+  isEligibleLessonNotificationPrincipal,
   isLessonNotificationDeliveryForTeacher,
   obsoleteLessonNotificationRetryIds,
   muscatWallTimeToIso,
@@ -190,4 +191,14 @@ Deno.test("pending retries cannot cross teacher ownership after a shared endpoin
     !isLessonNotificationDeliveryForTeacher("", "أحمد"),
     "an event without a resolved teacher must never be delivered",
   );
+});
+
+
+Deno.test("only teacher principals and explicitly delegated teacher-backed administrators are eligible", () => {
+  assert(isEligibleLessonNotificationPrincipal("teacher", "teacher", false), "ordinary teacher was rejected");
+  assert(isEligibleLessonNotificationPrincipal("admin", "teacher", true), "delegated administrator with teacher record was rejected");
+  assert(!isEligibleLessonNotificationPrincipal("admin", "teacher", false), "non-delegated administrator was accepted");
+  assert(!isEligibleLessonNotificationPrincipal("custom", "custom", false), "custom account was accepted as a timetable teacher");
+  assert(!isEligibleLessonNotificationPrincipal("custom", "teacher", false), "custom principal was accepted despite a teacher record");
+  assert(!isEligibleLessonNotificationPrincipal("teacher", "custom", false), "custom teacher record was accepted");
 });
