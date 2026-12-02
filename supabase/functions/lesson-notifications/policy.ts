@@ -9,6 +9,28 @@ export function isEligibleLessonNotificationPrincipal(
   return principalType === "admin" && isAdditionalAdmin;
 }
 
+/** Allow only HTTPS Web Push service endpoints; reject lookalike hosts and URL credentials. */
+export function isAllowedPushEndpoint(value: unknown): value is string {
+  if (typeof value !== "string" || value.length < 16 || value.length > 2048) return false;
+  try {
+    const endpoint = new URL(value);
+    const host = endpoint.hostname.toLowerCase();
+    const trustedHost = host === "fcm.googleapis.com" ||
+      host.endsWith(".fcm.googleapis.com") ||
+      host === "updates.push.services.mozilla.com" ||
+      host.endsWith(".push.services.mozilla.com") ||
+      host === "web.push.apple.com" ||
+      host.endsWith(".notify.windows.com");
+    return endpoint.protocol === "https:" &&
+      endpoint.username === "" &&
+      endpoint.password === "" &&
+      endpoint.port === "" &&
+      trustedHost;
+  } catch {
+    return false;
+  }
+}
+
 export type LessonCell = {
   matched_teacher_name?: unknown;
   weekday?: unknown;
