@@ -139,7 +139,8 @@ async function handleDutyReportUpsert(
     return gatewayWriteReply(500, { error: "تعذر التحقق من بلاغات المناوبة الحالية." }, deps.headers);
   }
 
-  const existingById = new Map(existingRows.map(row => [String(row.id), row]));
+  const existingById = new Map<string, Record<string, unknown>>();
+  for (const existing of existingRows) existingById.set(String(existing.id), existing);
   if (isDutyManager) {
     // Managers may only review existing reports. They cannot fabricate or
     // rewrite the source facts of a duty report through the generic sync path.
@@ -230,7 +231,8 @@ async function handleDutyReportUpsert(
 /**
  * Session-protected batch upsert. The complete batch is validated and authorized
  * before any database write, preventing partially applied mixed-scope payloads.
- * Deletes and duty-report status transitions remain on their dedicated workflows.
+ * Deletes remain on a separate reviewed workflow; duty reports use a stricter
+ * specialized branch that only permits own pending submissions or manager review.
  */
 export async function handleAppDataGatewayWrite(
   req: Request,
