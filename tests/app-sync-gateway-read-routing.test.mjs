@@ -84,7 +84,7 @@ test("student and classroom record reads use the authenticated app-session gatew
     assert.deepEqual(rows, [{ table }]);
   }
 
-  assert.equal(reader.gatewayCalls.length, 3);
+  assert.equal(reader.gatewayCalls.length, 4);
   assert.equal(reader.directCalls.length, 0);
   for (const call of reader.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_read");
@@ -158,6 +158,6 @@ test("class labels, credential and settings reads retain their dedicated legacy 
   }
 
   assert.equal(reader.gatewayCalls.length, 0);
-  assert.deepEqual(reader.directCalls.map(call => call.table), ["classes", "teachers", "school_settings", "duty_reports"]);
+  assert.deepEqual(reader.directCalls.map(call => call.table), ["classes", "teachers", "school_settings"]);
   assert.ok(reader.directCalls.every(call => call.method === "GET"));
 });
