@@ -12545,14 +12545,30 @@ async function createBeneficiaryOnServer(name, role, permissions, pinRecord) {
   if (!token || localOnlySession) {
     throw new Error('إنشاء الحسابات الجديدة يتطلب اتصالاً بالإنترنت وجلسة دخول آمنة. يمكنك مواصلة العمل بالحسابات الموجودة دون اتصال.');
   }
-  const response = await appAuthRequest({
+  const requestBody = {
     action: 'admin_create_beneficiary',
     principal_name: name,
     principal_role: role,
     permissions,
     pin_hash: pinRecord?.hash,
     pin_salt: pinRecord?.salt
-  }, token);
+  };
+  let response;
+  try {
+    response = await appAuthRequest(requestBody, token);
+  } catch (firstError) {
+    // A lost response can happen after the database commits. Retry the exact
+    // same credentials once; the server recognizes that identical retry safely.
+    const mayHaveCommitted = firstError?.status === 0 || Number(firstError?.status) >= 500;
+    if (!mayHaveCommitted) throw firstError;
+    try {
+      response = await appAuthRequest(requestBody, token);
+    } catch (retryError) {
+      retryError.creationOutcomeUncertain =
+        retryError?.status === 0 || Number(retryError?.status) >= 500;
+      throw retryError;
+    }
+  }
   const created = response?.result;
   if (response?.ok !== true || created?.ok !== true ||
       created.principal_name !== name || created.principal_role !== role) {
@@ -12603,7 +12619,10 @@ async function addNewTeacher() {
     localSaved ? 'success' : 'info');
   } catch(e) {
     console.warn('Teacher account creation failed:', e?.status || 'unknown');
-    showToast(e?.message || 'تعذر إنشاء حساب المعلم. لم يتم عرض رمز الدخول.', 'error');
+    showToast(e?.creationOutcomeUncertain
+      ? 'انقطع الاتصال ولم نتمكن من تأكيد نتيجة إنشاء الحساب. لا تعاود إنشاء الاسم الآن؛ تحقق من قائمة المعلمين، وإذا ظهر الاسم فاستخدم إدارة PIN لتعيين رمز جديد.'
+      : (e?.message || 'تعذر إنشاء حساب المعلم. لم يتم عرض رمز الدخول.'),
+    'error');
   }
 }
 async function bulkAddTeachers(evt) {
@@ -12623,6 +12642,7 @@ async function bulkAddTeachers(evt) {
   if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإنشاء الآمن (${newNames.length})...`; }
   const created = [];
   const failed = [];
+  const uncertain = [];
   let localSnapshotSaved = true;
   try {
     for (let i = 0; i < newNames.length; i++) {
@@ -12656,19 +12676,23 @@ async function bulkAddTeachers(evt) {
           continue;
         }
         failed.push(...newNames.slice(i));
+        if (error?.creationOutcomeUncertain) uncertain.push(name);
         break;
       }
     }
 
     if (created.length > 0) {
       // Keep every server-confirmed PIN visible even if refreshing the list fails.
-      showBulkPinModal(created, skipped, failed);
+      showBulkPinModal(created, skipped, failed, uncertain);
       renderTeachersList();
       if (failed.length === 0 && localSnapshotSaved) {
         document.getElementById('bulkTeacherNames').value = '';
         document.getElementById('bulkTeacherDutyDay').value = '';
       }
-      if (failed.length > 0) {
+      if (uncertain.length > 0) {
+        showToast('تعذر تأكيد نتيجة إنشاء الاسم: ' + uncertain.join('، ') +
+          '. لا تعاود إنشاءه الآن؛ تحقق من القائمة، وإذا ظهر الحساب فاستخدم إدارة PIN لتعيين رمز جديد.', 'error');
+      } else if (failed.length > 0) {
         showToast(localSnapshotSaved
           ? `تم إنشاء ${created.length} حساب، وتعذر إنشاء ${failed.length}. بقيت الأسماء غير المكتملة في القائمة لإعادة المحاولة.`
           : `تم إنشاء ${created.length} حساب، لكن تعذر تأمين النسخة المحلية. احفظ رموز الدخول المعروضة قبل إغلاق الصفحة.`,
@@ -12679,14 +12703,17 @@ async function bulkAddTeachers(evt) {
         showToast('تم إنشاء جميع الحسابات الجديدة وحفظها محلياً.', 'success');
       }
     } else if (failed.length > 0) {
-      showToast('تعذر إنشاء الحسابات. لم يتم اعتماد أي رمز دخول؛ تحقق من الاتصال والجلسة الآمنة ثم أعد المحاولة.', 'error');
+      showToast(uncertain.length > 0
+        ? 'تعذر تأكيد نتيجة إنشاء بعض الأسماء. لا تعاود إنشاءها الآن؛ تحقق من قائمة الحسابات أولاً.'
+        : 'تعذر إنشاء الحسابات. لم يتم اعتماد أي رمز دخول؛ تحقق من الاتصال والجلسة الآمنة ثم أعد المحاولة.',
+      'error');
     } else {
       showToast(`لم يُنشأ حساب جديد؛ الأسماء الموجودة أو المتكررة تم تخطيها (${skipped.length}).`, 'info');
     }
   } catch(error) {
     console.warn('Bulk teacher account creation interrupted:', error?.status || 'unknown');
     if (created.length > 0) {
-      try { showBulkPinModal(created, skipped, failed); } catch (_) {}
+      try { showBulkPinModal(created, skipped, failed, uncertain); } catch (_) {}
     }
     showToast(error?.message || 'توقفت عملية إنشاء الحسابات. تحقق من القائمة وحاول مجدداً.', 'error');
   } finally {
@@ -12705,7 +12732,7 @@ function showPinModal(name, pin) {
   promoteModalToTop(m);
   m.classList.remove('hidden');
 }
-function showBulkPinModal(created, skipped, failed = []) {
+function showBulkPinModal(created, skipped, failed = [], uncertain = []) {
   const m = document.getElementById('pinDisplayModal');
   delete m.dataset.pin; delete m.dataset.name;
   m.querySelector('h3').textContent = `تم إنشاء ${created.length} حساب`;
@@ -12714,7 +12741,8 @@ function showBulkPinModal(created, skipped, failed = []) {
   v.className = 'space-y-2 max-h-64 overflow-y-auto custom-scrollbar';
   v.innerHTML = created.map(c => `<div class="bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-amber-200 flex justify-between items-center gap-2 text-right"><div class="min-w-0 flex-grow"><div class="font-extrabold text-xs text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</div><div class="text-[10px] text-slate-500 truncate">${escapeHtml(c.category)}</div></div><div class="font-mono font-black text-lg text-amber-700 dark:text-amber-300 tracking-widest shrink-0">${escapeHtml(c.pin)}</div></div>`).join('');
   if (skipped.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-slate-100 rounded-xl text-[11px] text-slate-600 font-bold">تم تخطي ${skipped.length}: ${escapeHtml(skipped.slice(0, 5).join(', '))}${skipped.length > 5 ? '...' : ''}</div>`;
-  if (failed.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-red-50 dark:bg-red-950/40 rounded-xl text-[11px] text-red-700 dark:text-red-300 font-bold">لم يكتمل إنشاء ${failed.length} اسمًا: ${escapeHtml(failed.slice(0, 5).join(', '))}${failed.length > 5 ? '...' : ''}. بقيت في قائمة الإدخال لإعادة المحاولة.</div>`;
+  if (failed.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-red-50 dark:bg-red-950/40 rounded-xl text-[11px] text-red-700 dark:text-red-300 font-bold">لم تكتمل معالجة ${failed.length} اسمًا: ${escapeHtml(failed.slice(0, 5).join(', '))}${failed.length > 5 ? '...' : ''}. راجع النتيجة قبل إعادة المحاولة.</div>`;
+  if (uncertain.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-200 font-bold">لم يمكن تأكيد نتيجة ${uncertain.length} اسمًا: ${escapeHtml(uncertain.slice(0, 5).join(', '))}${uncertain.length > 5 ? '...' : ''}. تحقق من القائمة أولاً، ولا تعاود الإنشاء قبل التأكد.</div>`;
   promoteModalToTop(m);
   m.classList.remove('hidden');
   m.dataset.bulkPins = JSON.stringify(created);
@@ -13043,7 +13071,10 @@ async function addCustomUser() {
     localSaved ? 'success' : 'info');
   } catch(e) {
     console.warn('Custom user creation failed:', e?.status || 'unknown');
-    showToast(e?.message || 'تعذر إنشاء المستخدم المخصص. لم يتم عرض رمز الدخول.', 'error');
+    showToast(e?.creationOutcomeUncertain
+      ? 'انقطع الاتصال ولم نتمكن من تأكيد نتيجة إنشاء المستخدم. لا تعاود إنشاء الاسم الآن؛ تحقق من قائمة المستخدمين، وإذا ظهر الاسم فاستخدم إدارة PIN لتعيين رمز جديد.'
+      : (e?.message || 'تعذر إنشاء المستخدم المخصص. لم يتم عرض رمز الدخول.'),
+    'error');
   }
 }
 function renderCustomUsersList() {
