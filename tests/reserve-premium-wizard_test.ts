@@ -122,7 +122,7 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
 
   assert(builder.includes('let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\\n";'), "The WhatsApp message must use the approved report title");
   assert(builder.includes('message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n\\n";'), "The school heading must be included");
-  assert(builder.includes('message+="📚 *المادة:* "+tick+department+tick+"\\n";'), "The selected department must appear as the subject in backticks");
+  assert(builder.includes('message+="🏷️ *قسم التوزيع:* "+tick+department+tick+"\\n";'), "The authenticated distributor department must appear as a separate label in backticks");
   assert(builder.includes('message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";'), "The Arabic weekday and formatted date must be bold");
   assert(builder.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";'), "Absent teachers must be numbered with Arabic digits and wrapped in backticks");
   assert(builder.includes('message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||\'غير محدد\')+tick+"\\n";'), "Lessons and classes must use the requested bullet and class formatting");

@@ -534,7 +534,7 @@ Deno.test("canonical reserve archive excludes the legacy extra reserve managemen
 });
 
 
-Deno.test("reserve WhatsApp separates the real department from the actual timetable subject",()=>{
+Deno.test("reserve WhatsApp separates the distributor department, absent-teacher department, and timetable subject",()=>{
   const helperStart=source.indexOf("function formatReserveWhatsAppDigits(");
   const helperEnd=source.indexOf("function formatReservePrintPeriod(",helperStart);
   assert(helperStart>=0&&helperEnd>helperStart,"The shared WhatsApp builder must exist");
@@ -543,18 +543,21 @@ Deno.test("reserve WhatsApp separates the real department from the actual timeta
   );
   const tick=String.fromCharCode(96);
   const message=build([{
-    absentName:"المعلم الغائب",departmentName:"قسم العلوم",
+    absentName:"المعلم الغائب",departmentName:"قسم العلوم",distributorDepartmentName:"اللغة العربية",
     rows:[{period:2,className:"8/1",subject:"الفيزياء",substitute:"المعلم البديل"}]
   }],"2026-11-26","الخميس","");
-  assert(message.includes("🏷️ *القسم:* "+tick+"العلوم"+tick),"The report must print the explicit department field");
+  assert(message.includes("🏷️ *قسم التوزيع:* "+tick+"اللغة العربية"+tick),"The report must print the authenticated distributor department");
+  assert(message.includes("القسم المرتبط بالمعلم الغائب: "+tick+"العلوم"+tick),"The absent teacher department must remain separately identified");
   assert(message.includes("📚 *المادة:* "+tick+"الفيزياء"+tick),"The report must print the timetable subject, not the department");
   assert(!message.includes("📚 *المادة:* "+tick+"العلوم"+tick),"A department name must never be substituted as a subject");
 
   const fallbackDepartmentMessage=build([{
     absentName:"معلم غائب",rows:[{period:1,className:"8/1",substitute:"معلم بديل"}]
   }],"2026-11-26","الخميس","قسم العلوم");
-  assert(fallbackDepartmentMessage.includes("🏷️ *القسم:* "+tick+"العلوم"+tick),
-    "A department-only fallback must be labeled as a department");
+  assert(fallbackDepartmentMessage.includes("القسم المرتبط بالمعلم الغائب: "+tick+"العلوم"+tick),
+    "A department-only fallback must remain an absent-teacher department, never a distributor department");
+  assert(!fallbackDepartmentMessage.includes("🏷️ *قسم التوزيع:* "+tick+"العلوم"+tick),
+    "The absent teacher department must never be guessed as the distributor department");
   assert(!fallbackDepartmentMessage.includes("📚 *المادة:* "+tick+"العلوم"+tick),
     "A department-only fallback must never be labeled as a subject");
 });
