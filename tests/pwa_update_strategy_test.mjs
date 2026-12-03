@@ -27,6 +27,22 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
 });
 
+test('installed PWA serves cached PIN login immediately and revalidates in the background', () => {
+  const start = sw.indexOf("  if (request.mode === 'navigate') {");
+  const end = sw.indexOf("\n\n  event.respondWith((async () => {", start);
+  assert.ok(start >= 0 && end > start, "navigation handler must exist");
+  const navigation = sw.slice(start, end);
+  const responsePath = navigation.slice(navigation.indexOf("event.respondWith("));
+  assert.ok(navigation.includes("const cachedPagePromise = caches.match('./index.html')"));
+  assert.match(navigation, /event\.waitUntil\(cachedPagePromise\.then\(async cached => \{/);
+  assert.match(responsePath, /const cached = await cachedPagePromise;\s*if \(cached\) return cached;/);
+  assert.ok(
+    responsePath.indexOf("if (cached) return cached;") < responsePath.indexOf("fetchWithTimeout(request, 7000)"),
+    "cached login must be returned before the network fallback"
+  );
+  assert.match(navigation, /await cache\.put\('\.\/index\.html', response\.clone\(\)\)/);
+});
+
 test('installed pages refresh after a new worker controls the login page', () => {
   assert.match(html, /hadControllerAtStartup = Boolean\(navigator\.serviceWorker\.controller\)/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\("controllerchange"/);
