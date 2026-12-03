@@ -19,6 +19,7 @@ begin
     or length(btrim(p_principal_name)) = 0
     or length(p_principal_name) > 200
     or p_principal_name <> btrim(p_principal_name)
+    or p_principal_role is null
     or p_principal_role not in ('teacher', 'custom') then
     raise exception 'Invalid beneficiary identity' using errcode = '22023';
   end if;
@@ -37,8 +38,13 @@ begin
     raise exception 'Invalid PIN credential material' using errcode = '22023';
   end if;
 
-  -- A newly created beneficiary must change the generated PIN at first login.
-  v_permissions := jsonb_set(p_permissions, '{mustChangePin}', 'true'::jsonb, true);
+  -- Teacher accounts retain the existing forced-PIN-change flow. Custom users
+  -- keep their established login behavior and do not receive this teacher-only flag.
+  if p_principal_role = 'teacher' then
+    v_permissions := jsonb_set(p_permissions, '{mustChangePin}', 'true'::jsonb, true);
+  else
+    v_permissions := p_permissions - 'mustChangePin';
+  end if;
 
   insert into public.teachers(name, role, pin_hash, pin_salt, permissions)
   values (p_principal_name, p_principal_role, lower(p_pin_hash), lower(p_pin_salt), v_permissions);
@@ -48,7 +54,7 @@ begin
     'action', 'created',
     'principal_name', p_principal_name,
     'principal_role', p_principal_role,
-    'must_change_pin', true
+    'must_change_pin', p_principal_role = 'teacher'
   );
 end;
 $$;
