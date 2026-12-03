@@ -1241,6 +1241,77 @@ async function handle(req: Request) {
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
     }
   }
+  if (body?.action === "admin_create_beneficiary") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      const canManageBeneficiaries = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManageBeneficiaries) {
+        return reply(403, { error: "لا تملك صلاحية إدارة حسابات المستفيدين." });
+      }
+
+      const name = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
+      const role = body.principal_role;
+      if (!name || name.length > 200 || !["teacher", "custom"].includes(role)) {
+        return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
+      }
+      if (!body.permissions || typeof body.permissions !== "object" || Array.isArray(body.permissions)) {
+        return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
+      }
+      const permissions = { ...(body.permissions as Record<string, unknown>) };
+      if (permissions.admin === true || permissions.additionalAdmin === true) {
+        return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
+      }
+      const studentAffairsOwnedKeys = [
+        "studentAffairs", "can_view_competition", "competition_participant",
+        "competition_team_name", "competition_team_classes", "student_affairs_role",
+        "student_affairs_team_name", "supervisor_team_leader_name",
+      ];
+      if (studentAffairsOwnedKeys.some((key) => Object.prototype.hasOwnProperty.call(permissions, key))) {
+        return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
+      }
+      const hasSecretField = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(hasSecretField);
+        if (!value || typeof value !== "object") return false;
+        return Object.entries(value as Record<string, unknown>).some(([key, nested]) =>
+          (!/^must_?change_?pin$/i.test(key) && !/^mustChangePin$/i.test(key) &&
+            /(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i.test(key)) ||
+          hasSecretField(nested)
+        );
+      };
+      if (hasSecretField(permissions)) {
+        return reply(400, { error: "الصلاحيات تحتوي حقولاً سرية غير مسموح بها." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      }
+      permissions.mustChangePin = true;
+
+      const { data: result, error } = await db.rpc("admin_create_beneficiary", {
+        p_principal_name: name,
+        p_principal_role: role,
+        p_permissions: permissions,
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+      });
+      if (error) {
+        if (error.code === "23505") return reply(409, { error: "اسم المستفيد مستخدم بالفعل." });
+        if (error.code === "42501") return reply(403, { error: "لا يمكن إنشاء حساب بصلاحيات إدارية مرتفعة عبر هذا المسار." });
+        if (error.code === "22023") return reply(400, { error: "بيانات إنشاء الحساب غير صالحة." });
+        throw error;
+      }
+      if (result?.ok !== true) throw new Error("Beneficiary creation was not confirmed by the database.");
+      return reply(200, { ok: true, result });
+    } catch (error) {
+      console.error("Secure beneficiary creation failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر إنشاء حساب المستفيد. لم يتم تأكيد الحفظ." });
+    }
+  }
+
   if (body?.action === "admin_update_beneficiary" || body?.action === "admin_delete_beneficiary") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
