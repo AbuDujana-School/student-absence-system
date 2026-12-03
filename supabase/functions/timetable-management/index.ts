@@ -2082,7 +2082,6 @@ async function handle(req: Request) {
           (row.assignment_date?String(row.assignment_date)===assignmentDate:String(row.version_id)===String(activeVersion.id))
         ).map((row:any)=>({
           id:String(row.id),assignmentDate:row.assignment_date||assignmentDate,
-          distributorDepartmentName:resolveSubstitutionDistributorDepartmentName(row.created_by,directory)||"غير محدد",
           canEdit:String(row.version_id)===String(activeVersion.id)&&["assigned","confirmed"].includes(String(row.status||""))&&
             (principal.type==="admin"
               ? isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)
