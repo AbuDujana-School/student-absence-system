@@ -19,7 +19,6 @@ type GatewayWriteDependencies = {
 const WRITE_CONFLICT_COLUMNS: Partial<Record<AppDataTable, string>> = {
   classes: "name",
   students: "class_name,student_name",
-  teachers: "name",
   attendance: "record_key",
   behaviors: "record_key",
   school_settings: "key",
@@ -28,7 +27,6 @@ const WRITE_CONFLICT_COLUMNS: Partial<Record<AppDataTable, string>> = {
 const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
   "classes",
   "students",
-  "teachers",
   "attendance",
   "behaviors",
   "school_settings",
