@@ -153,6 +153,25 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(settingsCalls.some(([name]) => name === "from"), false);
 });
 
+Deno.test("general administrator reads all duty reports without a reporter or class restriction", async () => {
+  const admin: AppDataPrincipal = {
+    type: "admin",
+    adminScope: "general",
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    rows: [{ id: "qa-duty", class_name: "9/1", reported_by: "Teacher A" }],
+  });
+  const response = await request({ table: "duty_reports" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals((await body(response)).rows[0].id, "qa-duty");
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
+  assertEquals(calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+});
+
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
   const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: false } };
   const own = fixture({ principal: reporter, rows: [{ id: "own", class_name: "9/1", reported_by: "Teacher A" }] });
