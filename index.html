@@ -7613,7 +7613,6 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
 }
 
 const APP_DATA_GATEWAY_READ_TABLES = new Set([
-  "classes",
   "students",
   "attendance",
   "behaviors",
@@ -7638,12 +7637,23 @@ async function fetchAppDataGatewayPaginated(tableName, pageSize = 1000) {
 
   while (true) {
     console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-start`, { offset, limit });
-    const result = await appAuthRequest({
-      action: "app_data_gateway_read",
-      table: tableName,
-      offset,
-      limit,
-    }, token);
+    let result;
+    try {
+      result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset,
+        limit,
+      }, token);
+    } catch (error) {
+      // A valid session without class/record scope receives no rows. Do not
+      // turn that expected 403 into a public REST fallback or a failed sign-in.
+      if (offset === 0 && Number(error?.status) === 403) {
+        console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-no-scope`);
+        return [];
+      }
+      throw error;
+    }
 
     if (!result || !Array.isArray(result.rows) || result.rows.length > limit) {
       throw new Error(`استجابة بوابة القراءة غير صالحة للجدول "${tableName}".`);
