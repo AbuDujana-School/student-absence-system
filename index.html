@@ -7554,13 +7554,55 @@ async function queueCloudDelete(table, filters) {
 }
 // Fail-closed protection: queued deletions are retained for review and are never auto-executed.
 async function flushPendingDeletes() { return false; }
+const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
+  "classes",
+  "students",
+  "attendance",
+  "behaviors",
+]);
+const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
+  classes: "name",
+  students: "class_name,student_name",
+  attendance: "record_key",
+  behaviors: "record_key",
+};
+
+/**
+ * Send only non-credential school records through the authenticated app-session gateway.
+ * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
+ * their existing dedicated paths until their server-side replacements are complete.
+ */
+async function appDataGatewayUpsert(table, rows, onConflictCols) {
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+    throw new Error("هذا الجدول غير مفعّل حالياً عبر بوابة المزامنة الآمنة.");
+  }
+  if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
+    throw new Error("مفتاح حفظ جدول المدرسة غير مطابق للإعداد المعتمد.");
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل المزامنة.");
+  const result = await appAuthRequest({
+    action: "app_data_gateway_write",
+    table,
+    rows,
+  }, token);
+  if (result?.ok !== true || result.table !== table || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم اكتمال حفظ بيانات المدرسة.");
+  }
+  return result;
+}
+
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // All callers use conflict targets verified against production UNIQUE/PRIMARY KEY indexes.
-  // A failed batch must fail closed instead of multiplying a gateway or permission error
-  // into per-row SELECT/UPDATE/INSERT requests. Dirty keys are cleared only after success.
+  // The four allowlisted roster/record tables use the authenticated app-session gateway.
+  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
+    if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+      await appDataGatewayUpsert(table, chunk, onConflictCols);
+      continue;
+    }
     const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
     if (error) {
       const code = String(error?.code || error?.status || 'unknown');
@@ -7569,6 +7611,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
     }
   }
 }
+
 async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   // Use asynchronous XHR for school-table reads. The verified app_login/app_session
   // flow is separate from Supabase Auth; the Supabase JS query thenable and the
