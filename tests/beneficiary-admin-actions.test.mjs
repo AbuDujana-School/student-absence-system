@@ -136,6 +136,7 @@ test("single teacher creation confirms the server before changing local state or
   const body = functionBody(html, "async function addNewTeacher()", "async function bulkAddTeachers(evt)");
   assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("db.teachers.push"));
   assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("showPinModal(name, pin)"));
+  assert.ok(body.indexOf("showPinModal(name, pin)") < body.indexOf("renderTeachersList()"));
   assert.match(body, /dirtySets\.teachers\.delete\(name\)/);
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
@@ -151,6 +152,7 @@ test("bulk teacher creation uses one server confirmation per account and never f
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.match(body, /error\?\.status === 409/);
   assert.match(body, /showBulkPinModal\(created, skipped, failed\)/);
+  assert.ok(body.indexOf("showBulkPinModal(created, skipped, failed)") < body.indexOf("renderTeachersList()"));
   assert.match(body, /else if \(!localSnapshotSaved\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
 });
@@ -160,6 +162,7 @@ test("custom user creation preserves selected permissions and requires server co
   assert.match(body, /morningAssemblyLateness:\s*document\.getElementById\('perm_morningAssemblyLateness'\)\.checked/);
   assert.ok(body.indexOf("await createBeneficiaryOnServer(name, 'custom', permissions, rec)") < body.indexOf("db.customUsers.push"));
   assert.ok(body.indexOf("await createBeneficiaryOnServer(name, 'custom', permissions, rec)") < body.indexOf("showPinModal(name, pin)"));
+  assert.ok(body.indexOf("showPinModal(name, pin)") < body.indexOf("renderCustomUsersList()"));
   assert.match(body, /dirtySets\.teachers\.delete\(name\)/);
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
