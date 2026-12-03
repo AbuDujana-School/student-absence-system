@@ -121,6 +121,16 @@ Deno.test("additional administrators use explicit data permissions and never inh
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
+Deno.test("Additional Admin marker cannot be combined with a generic admin flag to elevate a teacher session", () => {
+  const additional = {
+    type: "teacher" as const,
+    name: "Additional Admin",
+    permissions: { admin: true, additionalAdmin: true, students: true, teachers: true },
+  };
+  assertEquals(authorizeAppDataOperation(additional, "students", "write", { class_name: "5/1" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "write", { name: "Teacher B" }), false);
+});
+
 Deno.test("admin marker alone never grants additional-admin data access", () => {
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { admin: true, additionalAdmin: true } };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { allowedClasses: ["5/1"] }), false);
