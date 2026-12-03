@@ -7612,7 +7612,79 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "students",
+  "attendance",
+  "behaviors",
+]);
+
+/**
+ * Read student rosters and classroom records only through the authenticated
+ * application-session gateway. The public REST read path remains temporarily
+ * reserved for credential/settings workflows until their offline-safe
+ * replacements are completed.
+ */
+async function fetchAppDataGatewayPaginated(tableName, pageSize = 1000) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) {
+    throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل تحميل سجلات المدرسة.");
+  }
+
+  // The gateway validates a maximum page size of 500 rows.
+  const limit = Math.min(500, Math.max(1, Math.floor(Number(pageSize) || 200)));
+  const all = [];
+  let offset = 0;
+
+  while (true) {
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-start`, { offset, limit });
+    let result;
+    try {
+      result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset,
+        limit,
+      }, token);
+    } catch (error) {
+      // A valid session without class/record scope receives no rows. Do not
+      // turn that expected 403 into a public REST fallback or a failed sign-in.
+      if (offset === 0 && Number(error?.status) === 403) {
+        console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-no-scope`);
+        return [];
+      }
+      throw error;
+    }
+
+    if (!result || !Array.isArray(result.rows) || result.rows.length > limit) {
+      throw new Error(`استجابة بوابة القراءة غير صالحة للجدول "${tableName}".`);
+    }
+
+    all.push(...result.rows);
+    const nextOffset = result.next_offset;
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-page`, {
+      offset,
+      rowCount: result.rows.length,
+      nextOffset: Number.isInteger(nextOffset) ? nextOffset : null,
+    });
+
+    if (nextOffset === null || nextOffset === undefined) break;
+    if (!Number.isInteger(nextOffset) ||
+        result.rows.length !== limit ||
+        nextOffset !== offset + result.rows.length ||
+        nextOffset > 100000) {
+      throw new Error(`تعذر التحقق من ترقيم صفحات الجدول "${tableName}".`);
+    }
+    offset = nextOffset;
+  }
+
+  return all;
+}
+
 async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
+  // Never fall back to public REST when the session gateway denies a protected read.
+  if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
+    return await fetchAppDataGatewayPaginated(tableName, pageSize);
+  }
   // Use asynchronous XHR for school-table reads. The verified app_login/app_session
   // flow is separate from Supabase Auth; the Supabase JS query thenable and the
   // native fetch path both stalled during the isolated bootstrap before issuing

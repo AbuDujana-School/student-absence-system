@@ -781,6 +781,8 @@ jobs:
         run: node --test tests/student-affairs-trend-regression.test.mjs
       - name: Test authenticated school-data sync write routing
         run: node --test tests/app-sync-gateway-write-routing.test.mjs
+      - name: Test authenticated school-data sync read routing
+        run: node --test tests/app-sync-gateway-read-routing.test.mjs
       - name: Run combined report PDF layout regression tests
         run: node --test tests/combined-report-print-layout.test.mjs
       - name: Test beneficiary permissions, PIN rotation and deletion safety
