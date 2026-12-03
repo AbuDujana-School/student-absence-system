@@ -99,7 +99,7 @@ test("beneficiary action dialogs are promoted above the admin panel", () => {
   assert.ok(helper.includes("modal.style.zIndex = '2147483647'"));
   const permissions = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
   assert.ok(permissions.includes("promoteModalToTop(modal)"));
-  const pin = functionBody(html, "function showPinModal(name, pin)", "function showBulkPinModal(created, skipped, failed = [])");
+  const pin = functionBody(html, "function showPinModal(name, pin)", "function showBulkPinModal(created, skipped, failed = [], uncertain = [])");
   assert.ok(pin.includes("promoteModalToTop(m)"));
   const confirm = functionBody(html, "function showConfirm(message, options = {})", "function showPrompt(message, options = {})");
   assert.ok(confirm.includes("modal.style.zIndex = '2147483647'"));
@@ -129,6 +129,9 @@ test("new beneficiary creation uses the authenticated server action and sends on
   assert.match(helper, /appAuthRequest\([\s\S]*token/);
   assert.match(helper, /created\.principal_name !== name/);
   assert.match(helper, /created\.principal_role !== role/);
+  assert.match(helper, /mayHaveCommitted/);
+  assert.match(helper, /await appAuthRequest\(requestBody, token\)/);
+  assert.match(helper, /creationOutcomeUncertain/);
   assert.doesNotMatch(helper, /\bpin\s*:/i);
 });
 
@@ -151,8 +154,10 @@ test("bulk teacher creation uses one server confirmation per account and never f
   assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("created.push"));
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.match(body, /error\?\.status === 409/);
-  assert.match(body, /showBulkPinModal\(created, skipped, failed\)/);
-  assert.ok(body.indexOf("showBulkPinModal(created, skipped, failed)") < body.indexOf("renderTeachersList()"));
+  assert.match(body, /showBulkPinModal\(created, skipped, failed, uncertain\)/);
+  assert.ok(body.indexOf("showBulkPinModal(created, skipped, failed, uncertain)") < body.indexOf("renderTeachersList()"));
+  assert.match(body, /uncertain\.push\(name\)/);
+  assert.match(body, /لا تعاود إنشاءه الآن/);
   assert.match(body, /else if \(!localSnapshotSaved\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
 });
@@ -166,6 +171,7 @@ test("custom user creation preserves selected permissions and requires server co
   assert.match(body, /dirtySets\.teachers\.delete\(name\)/);
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
+  assert.match(body, /creationOutcomeUncertain/);
 });
 
 test("confirmed accounts are written to the existing offline snapshots without marking generic cloud writes dirty", () => {
@@ -186,6 +192,9 @@ test("secure creation Edge Function validates the admin session and invokes the 
   assert.match(handler, /pin_hash/);
   assert.match(handler, /pin_salt/);
   assert.match(handler, /result\?\.ok !== true/);
+  assert.match(handler, /error\.code === "23505"/);
+  assert.match(handler, /existing\.pin_hash[\s\S]*existing\.pin_salt/);
+  assert.match(handler, /idempotent_retry: true/);
 });
 
 test("new creation RPC is service-role-only, rejects elevated roles, and forces first PIN change only for teachers", () => {
