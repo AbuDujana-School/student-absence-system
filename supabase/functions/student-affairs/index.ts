@@ -2038,7 +2038,7 @@ async function handle(req: Request) {
   let activitySessionHash: string | null = null;
   let p: { type: string; name: string };
   let adminRecordsCenterAccess = false;
-  if (body?.action === "reports_permissions" || body?.action === "reports" || body?.action === "admin_pulse_term_settings") {
+  if (body?.action === "reports_permissions" || body?.action === "reports" || body?.action === "admin_pulse_term_settings" || body?.action === "admin_comprehensive_absence_data") {
     const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
     if (appSession) {
       activitySessionHash = appSession.tokenHash;
@@ -2056,7 +2056,18 @@ async function handle(req: Request) {
         const settings = await readCompetitionTermSettings();
         return reply(200, { terms: settings.terms, currentTermId: settings.currentTerm.id });
       }
-      if (!canAccessReportPermission(appPrincipal.type, appPrincipal.permissions, "reportStudentAffairs", hasFullAdministrativeAccess(appPrincipal), adminRecordsCenterAccess)) {
+      if (body?.action === "admin_comprehensive_absence_data") {
+        const explicitReportAccess = canAccessReportPermission(
+          appPrincipal.type,
+          appPrincipal.permissions,
+          "reportComprehensiveAbsence",
+          hasFullAdministrativeAccess(appPrincipal),
+          adminRecordsCenterAccess
+        );
+        if (!hasFullAdministrativeAccess(appPrincipal) && !adminRecordsCenterAccess && !explicitReportAccess) {
+          return reply(403, { error: "لا تملك صلاحية الاطلاع على تقرير الغياب الشامل." });
+        }
+      } else if (!canAccessReportPermission(appPrincipal.type, appPrincipal.permissions, "reportStudentAffairs", hasFullAdministrativeAccess(appPrincipal), adminRecordsCenterAccess)) {
         return reply(403, { error: "لا تملك صلاحية دخول لوحة تقارير شؤون الطلبة." });
       }
       p = appPrincipal;
@@ -2090,6 +2101,65 @@ async function handle(req: Request) {
     if (!session) return reply(400, { error: "جلسة شؤون الطلبة غير صالحة." });
     await db.from("student_affairs_sessions").delete().eq("token_hash", session.tokenHash);
     return reply(200, { ok: true });
+  }
+  if (body?.action === "admin_comprehensive_absence_data") {
+    const from = body.from;
+    const to = body.to;
+    if (!isValidIsoDate(from) || !isValidIsoDate(to) || from > to) {
+      return reply(400, { error: "نطاق تاريخ تقرير الغياب غير صالح." });
+    }
+    const spanDays = (Date.parse(to + "T00:00:00.000Z") - Date.parse(from + "T00:00:00.000Z")) / 86400000 + 1;
+    if (!Number.isFinite(spanDays) || spanDays < 1 || spanDays > 370) {
+      return reply(400, { error: "الفترة المحددة تتجاوز الحد الآمن وهو 370 يوماً." });
+    }
+    const offset = body.offset === undefined ? 0 : body.offset;
+    const limit = body.limit === undefined ? 500 : body.limit;
+    if (!Number.isInteger(offset) || offset < 0 || offset > 100000 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 500) {
+      return reply(400, { error: "إعدادات صفحات تقرير الغياب غير صالحة." });
+    }
+
+    const reportPermissions = await permissionsFor(p, false, adminRecordsCenterAccess);
+    const allowedClasses = Array.isArray(reportPermissions.allowed_attendance_classes)
+      ? reportPermissions.allowed_attendance_classes.map(String)
+      : Array.isArray(reportPermissions.own_allowed_attendance_classes)
+        ? reportPermissions.own_allowed_attendance_classes.map(String)
+        : [];
+    let requestedClasses: string[];
+    if (body.class_names === undefined) {
+      requestedClasses = [...new Set(allowedClasses)];
+    } else if (Array.isArray(body.class_names) && body.class_names.length <= 250 &&
+      body.class_names.every((value: unknown) => typeof value === "string" && String(value).trim().length > 0 && String(value).trim().length <= 120)) {
+      requestedClasses = [...new Set((body.class_names as string[]).map(value => value.trim()))];
+    } else {
+      return reply(400, { error: "قائمة الصفوف المطلوبة لتقرير الغياب غير صالحة." });
+    }
+    if (!areClassesAllowed(requestedClasses, allowedClasses)) {
+      return reply(403, { error: "توجد صفوف خارج نطاق صلاحيات تقرير الغياب." });
+    }
+    if (!requestedClasses.length) return reply(200, { rows: [], next_offset: null, from, to });
+
+    try {
+      const { data, error } = await db.from("attendance")
+        .select("record_key,date_str,class_name,teacher_name,period,records,updated_at")
+        .in("class_name", requestedClasses)
+        .gte("date_str", from)
+        .lte("date_str", to)
+        .order("date_str", { ascending: true })
+        .order("record_key", { ascending: true })
+        .range(offset, offset + limit - 1);
+      if (error) throw error;
+      const rows = Array.isArray(data) ? data : [];
+      return reply(200, {
+        rows,
+        next_offset: rows.length === limit ? offset + rows.length : null,
+        from,
+        to
+      });
+    } catch (error) {
+      console.error("Comprehensive absence report data query failed:", error);
+      return reply(500, { error: "تعذر تحميل سجلات الغياب المحفوظة للفترة المحددة." });
+    }
   }
   if (body?.action === "get_my_permissions") {
     return reply(200, { permissions: await permissionsFor(p) });
