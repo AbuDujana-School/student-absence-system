@@ -18,9 +18,9 @@ Deno.test("saved reserve distributor resolves to the creator's department, not t
 
 Deno.test("distributor department resolver uses directory fallbacks and never guesses", () => {
   assertEqual(
-    resolveSubstitutionDistributorDepartmentName("منسق آخر", [{ name: "منسق آخر", departmentId: "رياضيات" }]),
-    "رياضيات",
-    "Department id fallback",
+    resolveSubstitutionDistributorDepartmentName("منسق آخر", [{ name: "منسق آخر", departmentId: "internal-uuid" }]),
+    "",
+    "An internal department id must never be displayed as a department name",
   );
   assertEqual(resolveSubstitutionDistributorDepartmentName("غير موجود", []), "", "Unknown creator");
   assertEqual(resolveSubstitutionDistributorDepartmentName("", [{ name: "اسم", departmentName: "قسم" }]), "", "Missing creator");

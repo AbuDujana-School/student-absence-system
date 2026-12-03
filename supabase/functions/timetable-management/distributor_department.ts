@@ -1,8 +1,6 @@
 export interface SubstitutionDistributorDirectoryEntry {
   name?: unknown;
   departmentName?: unknown;
-  department?: unknown;
-  departmentId?: unknown;
 }
 
 /**
@@ -18,7 +16,5 @@ export function resolveSubstitutionDistributorDepartmentName(
   const normalizedCreator = String(creatorName ?? "").trim();
   if (!normalizedCreator) return "";
   const creator = directory.find((entry) => String(entry?.name ?? "").trim() === normalizedCreator);
-  return String(creator?.departmentName ?? "").trim()
-    || String(creator?.department ?? "").trim()
-    || String(creator?.departmentId ?? "").trim();
+  return String(creator?.departmentName ?? "").trim();
 }
