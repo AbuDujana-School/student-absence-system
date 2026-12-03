@@ -110,12 +110,12 @@ Deno.test("teacher attendance and behavior reads ignore legacy per-teacher deny 
   const attendance = fixture({ principal: restricted });
   const attendanceResponse = await request({ table: "attendance" }, attendance.deps);
   assertEquals(attendanceResponse.status, 200);
-  assert(attendance.calls.some(([name]) => name === "from" && name === "attendance"));
+  assert(attendance.calls.some(([kind, table]) => kind === "from" && table === "attendance"));
 
   const behavior = fixture({ principal: restricted });
   const behaviorResponse = await request({ table: "behaviors" }, behavior.deps);
   assertEquals(behaviorResponse.status, 200);
-  assert(behavior.calls.some(([name]) => name === "from" && name === "behaviors"));
+  assert(behavior.calls.some(([kind, table]) => kind === "from" && table === "behaviors"));
 });
 
 Deno.test("valid date bounds are applied server-side before the result page is read", async () => {
