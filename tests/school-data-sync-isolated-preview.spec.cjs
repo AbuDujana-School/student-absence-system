@@ -77,6 +77,8 @@ test("school sync projections and timetable access reads stay isolated and minim
   let manifestCalls = 0;
   const reads = new Map();
   const projections = new Map();
+  const gatewayReads = new Map();
+  const gatewayRequests = [];
   const functionActions = [];
   const blockedWrites = [];
   const unexpectedSupabaseTraffic = [];
@@ -269,6 +271,38 @@ test("school sync projections and timetable access reads stay isolated and minim
       return;
     }
 
+    if (url.pathname === "/functions/v1/student-affairs" && method === "POST") {
+      let body = {};
+      try { body = JSON.parse(request.postData() || "{}"); } catch (_) {}
+      const action = body.action || "";
+      functionActions.push(action);
+      if (action === "app_data_gateway_read") {
+        const table = String(body.table || "");
+        const offset = Number(body.offset || 0);
+        const limit = Number(body.limit || 0);
+        const authorized = /^Bearer [a-f0-9]{64}$/i.test(request.headers().authorization || "");
+        gatewayRequests.push({ table, offset, limit, authorized });
+        if (!authorized || !["classes", "students", "attendance", "behaviors"].includes(table) ||
+            !Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 500) {
+          await route.fulfill({ status: 403, headers, body: JSON.stringify({ error: "Synthetic gateway denial" }) });
+          return;
+        }
+        gatewayReads.set(table, (gatewayReads.get(table) || 0) + 1);
+        const rows = fixtures[table] || [];
+        const page = rows.slice(offset, offset + limit);
+        const nextOffset = page.length === limit ? offset + page.length : null;
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ rows: page, next_offset: nextOffset }),
+        });
+        return;
+      }
+      unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+      await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected Student Affairs preview action" }) });
+      return;
+    }
+
     if (url.pathname === "/functions/v1/timetable-management" && method === "POST") {
       let action = "";
       try { action = JSON.parse(request.postData() || "{}").action || ""; } catch (_) {}
@@ -361,6 +395,8 @@ test("school sync projections and timetable access reads stay isolated and minim
 
   reads.clear();
   projections.clear();
+  gatewayReads.clear();
+  gatewayRequests.length = 0;
 
   // The manifest's native transport is tested above. Do not run an extra
   // supabase-js RPC probe on this page before the table sync: that SDK call is
@@ -424,6 +460,17 @@ test("school sync projections and timetable access reads stay isolated and minim
   expect(directTableHelperProbe.behaviors.rowCount).toBe(1);
   expect(directTableHelperProbe.school_settings.rowCount).toBe(1);
   expect(directTableHelperProbe.duty_reports.rowCount).toBe(1);
+
+  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+    expect(gatewayReads.get(table) || 0, "Authenticated gateway read for " + table).toBe(1);
+    expect(reads.get(table) || 0, "Protected table must not use public REST: " + table).toBe(0);
+  }
+  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+    expect(reads.get(table) || 0, "Dedicated legacy read remains for " + table).toBe(1);
+    expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedLegacySelects[table]);
+  }
+  expect(gatewayRequests.length).toBe(4);
+  expect(gatewayRequests.every(request => request.authorized && request.limit <= 500)).toBe(true);
   const idbWriteProbe = await page.evaluate(async () => {
     const database = await openOfflineDatabase();
     const result = await Promise.race([
@@ -633,14 +680,17 @@ test("school sync projections and timetable access reads stay isolated and minim
   // activity here can perturb the very lock/sync path this regression measures.
   requestPhase = "sync-load";
 
+  const expectedLegacySelects = {
+    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
+    school_settings: "key,value",
+    duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
+  };
   const expectedSelects = {
     classes: "name",
     students: "class_name,student_name",
-    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
+    ...expectedLegacySelects,
     attendance: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
     behaviors: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
-    school_settings: "key,value",
-    duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
   };
 
   const initialLoad = await Promise.race([
