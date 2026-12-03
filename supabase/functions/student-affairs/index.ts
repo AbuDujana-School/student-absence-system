@@ -1269,7 +1269,13 @@ async function handle(req: Request) {
         "competition_team_name", "competition_team_classes", "student_affairs_role",
         "student_affairs_team_name", "supervisor_team_leader_name",
       ];
-      if (studentAffairsOwnedKeys.some((key) => Object.prototype.hasOwnProperty.call(permissions, key))) {
+      const hasStudentAffairsOwnedValue = (value: unknown): boolean => {
+        if (value === true) return true;
+        if (typeof value === "string") return value.trim().length > 0;
+        if (Array.isArray(value)) return value.length > 0;
+        return !!value && typeof value === "object" && Object.keys(value as Record<string, unknown>).length > 0;
+      };
+      if (studentAffairsOwnedKeys.some((key) => hasStudentAffairsOwnedValue(permissions[key]))) {
         return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
       }
       const hasSecretField = (value: unknown): boolean => {
