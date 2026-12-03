@@ -2119,12 +2119,17 @@ async function handle(req: Request) {
       return reply(400, { error: "إعدادات صفحات تقرير الغياب غير صالحة." });
     }
 
-    const reportPermissions = await permissionsFor(p, false, adminRecordsCenterAccess);
-    const allowedClasses: string[] = Array.isArray(reportPermissions.allowed_attendance_classes)
-      ? reportPermissions.allowed_attendance_classes.map((value: unknown) => String(value))
-      : Array.isArray(reportPermissions.own_allowed_attendance_classes)
-        ? reportPermissions.own_allowed_attendance_classes.map((value: unknown) => String(value))
-        : [];
+    // This is a school-wide administrative report, not the Student Affairs
+    // personal/team trend view. A specific report grant or Admin Records Center
+    // grant authorizes the report across the currently registered school classes.
+    const { data: schoolClassRows, error: schoolClassError } = await db.from("classes").select("name");
+    if (schoolClassError) {
+      console.error("Comprehensive absence report class scope lookup failed:", schoolClassError);
+      return reply(500, { error: "تعذر التحقق من صفوف المدرسة المصرح بها للتقرير." });
+    }
+    const allowedClasses: string[] = [...new Set((schoolClassRows || [])
+      .map((row: any) => String(row.name || "").trim())
+      .filter(Boolean))];
     let requestedClasses: string[];
     if (body.class_names === undefined) {
       requestedClasses = [...new Set(allowedClasses)];
