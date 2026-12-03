@@ -210,6 +210,7 @@ async function handleDutyReportUpsert(
     for (const row of rows) {
       const reportDay = String(row.day_num);
       if (row.reported_by !== principal.name || row.status !== "pending" ||
+          (row.subject !== null && row.subject !== undefined && String(row.subject).trim() !== "") ||
           (row.teacher_name !== null && row.teacher_name !== undefined && String(row.teacher_name).trim() !== "") ||
           (row.reviewed_by !== null && row.reviewed_by !== undefined) ||
           (row.reviewed_at !== null && row.reviewed_at !== undefined) ||
