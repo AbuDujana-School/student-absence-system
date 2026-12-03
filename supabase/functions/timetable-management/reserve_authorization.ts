@@ -31,3 +31,19 @@ export function canCustomCoordinatorManageDepartment(input: {
 export function canViewSchoolwideReserveArchive(principalType: string, hasArchivePermission = false): boolean {
   return principalType === "admin" || hasArchivePermission === true;
 }
+
+
+/**
+ * Reserve statistics are department-scoped for every non-admin principal.
+ * A separate schoolwide statistics grant must not widen a coordinator's view.
+ */
+export function canViewReserveStatsForDepartment(
+  principalType: string,
+  actorDepartmentId: unknown,
+  targetDepartmentId: unknown,
+): boolean {
+  if (principalType === "admin") return true;
+  const actorDepartment = String(actorDepartmentId || "").trim();
+  const targetDepartment = String(targetDepartmentId || "").trim();
+  return Boolean(actorDepartment && targetDepartment && actorDepartment === targetDepartment);
+}

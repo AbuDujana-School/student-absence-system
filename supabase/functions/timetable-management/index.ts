@@ -10,7 +10,7 @@ import { fetchAllTimetablePages } from "./timetable_pagination.ts";
 import { selectTeacherTimetableCells, TEACHER_TIMETABLE_FALLBACK_FILTER } from "./teacher_timetable_cells.ts";
 import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeacherLessons, getAvailableSubstitutionCandidates, getVisibleAbsentTeachers, isValidSubstitutionDate, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
-import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive } from "./reserve_authorization.ts";
+import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
 import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
@@ -2098,7 +2098,11 @@ async function handle(req: Request) {
         return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,...plan});
       }
       if(body.action==="timetable_substitution_stats"){
-        const visible=directory.filter((teacher:any)=>teacher.role==="teacher"&&(principal.type==="admin"||principal.schoolwideReserveStats===true||teacher.departmentId===actorDepartmentId));
+        if(principal.type!=="admin"&&!String(actorDepartmentId||"").trim()){
+          return reply(403,{error:"لا يمكن عرض إحصائيات الاحتياط قبل ربط حساب المنسق بقسمه في دليل المعلمين."});
+        }
+        const visible=directory.filter((teacher:any)=>teacher.role==="teacher"&&
+          canViewReserveStatsForDepartment(principal.type,actorDepartmentId,teacher.departmentId));
         const activeRows=(assignmentRows||[]).filter((row:any)=>row.assignment_type==="substitution"&&row.status!=="cancelled");
         const stats=visible.map((teacher:any)=>{
           const own=activeRows.filter((row:any)=>String(row.teacher_name)===teacher.name);
