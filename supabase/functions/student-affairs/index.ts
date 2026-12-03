@@ -1295,7 +1295,8 @@ async function handle(req: Request) {
       if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
         return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
       }
-      permissions.mustChangePin = true;
+      if (role === "teacher") permissions.mustChangePin = true;
+      else delete permissions.mustChangePin;
 
       const { data: result, error } = await db.rpc("admin_create_beneficiary", {
         p_principal_name: name,
