@@ -1200,6 +1200,6 @@ jobs:
             VALUES ('write-lockdown-behavior','2026-12-03','10/1',1,'test-teacher','{"test":"positive"}');
           SQL
       - name: Apply public school-data write lockdown migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203043000_secure_public_school_data_writes.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
       - name: Verify read access, denied browser writes, service-role access, and row preservation
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
