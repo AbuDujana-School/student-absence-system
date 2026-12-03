@@ -169,7 +169,12 @@ Deno.test("teacher cannot create a report for another reporter, another assigned
     }
   }
   assert(futureSchoolDate && futureSchoolDay, "must find a future Oman school day");
-  const future = fixture();
+  const permanentDutyTeacher: AppDataPrincipal = {
+    type: "teacher",
+    name: "Teacher A",
+    permissions: { duty: true },
+  };
+  const future = fixture({ principal: permanentDutyTeacher });
   const futureDate = await request([report({ date_str: futureSchoolDate, day_num: futureSchoolDay })], future.deps);
   assertEquals(futureDate.status, 403);
 });
