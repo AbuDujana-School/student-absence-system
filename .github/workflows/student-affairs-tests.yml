@@ -1123,4 +1123,10 @@ jobs:
       - name: Apply secure beneficiary creation migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203100000_admin_create_beneficiary.sql
       - name: Verify atomic permission updates, PIN rotation, scoped deletion and data preservation
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_management.sql -f supabase/functions/student-affairs/tests/sql/admin_beneficiary_creation.sql
+      - name: Set up Node.js for beneficiary action policy tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify authenticated beneficiary creation route policy
+        run: node --test tests/beneficiary_creation_action_safety_test.mjs
