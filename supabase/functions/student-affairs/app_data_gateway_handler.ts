@@ -3,7 +3,6 @@ import {
   allowedAppDataFields,
   authorizeAppDataOperation,
   projectAppDataRow,
-  validateAppDataWriteRows,
   type AppDataPrincipal,
   type AppDataScope,
   type AppDataTable,
