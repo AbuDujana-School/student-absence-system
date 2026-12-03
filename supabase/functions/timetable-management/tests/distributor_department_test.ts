@@ -6,8 +6,8 @@ function assertEqual(actual: string, expected: string, message: string) {
 
 Deno.test("saved reserve distributor resolves to the creator's department, not the absent teacher", () => {
   const directory = [
-    { name: "منسق تجريبي", departmentName: "اللغة العربية", departmentId: "arabic" },
-    { name: "معلم غائب تجريبي", departmentName: "العلوم", departmentId: "science" },
+    { name: "منسق تجريبي", departmentName: "اللغة العربية" },
+    { name: "معلم غائب تجريبي", departmentName: "العلوم" },
   ];
   assertEqual(
     resolveSubstitutionDistributorDepartmentName("منسق تجريبي", directory),
