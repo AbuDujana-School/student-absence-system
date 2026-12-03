@@ -221,7 +221,23 @@ Deno.test("daily permanent duty grants apply only on Sunday through Thursday", a
     name: "Teacher A",
     permissions: { duty: true, dutyToday: false },
   };
-  const { deps } = fixture({ principal: permanent });
-  const weekend = await request([report({ date_str: "2026-11-28", day_num: "السبت" })], deps);
-  assertEquals(weekend.status, 400);
+  const weekend = fixture({ principal: permanent });
+  const weekendResponse = await request([report({ date_str: "2026-11-28", day_num: "السبت" })], weekend.deps);
+  assertEquals(weekendResponse.status, 400);
+
+  const schoolDay = fixture({ principal: permanent });
+  const validResponse = await request([report()], schoolDay.deps);
+  assertEquals(validResponse.status, 200);
+});
+
+Deno.test("teacher without an active duty assignment cannot create duty reports", async () => {
+  const unassigned: AppDataPrincipal = {
+    type: "teacher",
+    name: "Teacher A",
+    permissions: { dutyToday: false },
+  };
+  const { deps, calls } = fixture({ principal: unassigned });
+  const response = await request([report()], deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([kind]) => kind === "upsert"), false);
 });
