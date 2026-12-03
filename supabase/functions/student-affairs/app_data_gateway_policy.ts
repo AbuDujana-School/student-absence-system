@@ -116,8 +116,9 @@ export function authorizeAppDataOperation(
 
   if (table === "attendance" || table === "behaviors") {
     const permissionKey = table === "attendance" ? "attendance" : "behavior";
-    // Permissions must be explicitly granted by the current server-loaded teacher profile.
-    const enabled = permissions[permissionKey] === true;
+    // Every authenticated school teacher may record/read both domains schoolwide.
+    // Custom accounts and Additional Admin principals remain subject to explicit grants.
+    const enabled = principal.type === "teacher" || permissions[permissionKey] === true;
     const tableClasses = table === "attendance" ? attendanceClasses : behaviorClasses;
     if (!enabled || !isRecord(row) || !tableClasses.has(className)) return false;
     if (operation === "read") return true;
