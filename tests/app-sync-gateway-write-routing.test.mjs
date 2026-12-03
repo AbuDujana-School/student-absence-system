@@ -63,29 +63,29 @@ test("all allowlisted school-data writes use the authenticated app session and p
     ["classes", "name", [{ name: "5/1" }, { name: "5/2" }]],
     ["students", "class_name,student_name", [{ class_name: "5/1", student_name: "Student A" }, { class_name: "5/1", student_name: "Student B" }]],
     ["attendance", "record_key", [{ record_key: "a1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "a2", class_name: "5/1", teacher_name: "Teacher A" }]],
-    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]]
+    ["behaviors", "record_key", [{ record_key: "b1", class_name: "5/1", teacher_name: "Teacher A" }, { record_key: "b2", class_name: "5/1", teacher_name: "Teacher A" }]],
+    ["duty_reports", "id", [{ id: "d1", reported_by: "Teacher A" }, { id: "d2", reported_by: "Teacher A" }]]
   ];
   for (const [table, conflict, rows] of cases) {
     await writer.robustUpsert(table, rows, conflict, 1);
   }
-  assert.equal(writer.gatewayCalls.length, 8);
+  assert.equal(writer.gatewayCalls.length, 10);
   assert.equal(writer.directCalls.length, 0);
   for (const call of writer.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_write");
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.ok(["classes", "students", "attendance", "behaviors"].includes(call.body.table));
+    assert.ok(["classes", "students", "attendance", "behaviors", "duty_reports"].includes(call.body.table));
   }
 });
 
-test("specialized credential, settings, and duty-report writes remain on their existing paths", async () => {
+test("teacher credentials and administrator PIN settings retain their dedicated legacy path", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
   await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
-  await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
   assert.equal(writer.gatewayCalls.length, 0);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
+  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings"]);
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
