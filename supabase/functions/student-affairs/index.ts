@@ -2120,10 +2120,10 @@ async function handle(req: Request) {
     }
 
     const reportPermissions = await permissionsFor(p, false, adminRecordsCenterAccess);
-    const allowedClasses = Array.isArray(reportPermissions.allowed_attendance_classes)
-      ? reportPermissions.allowed_attendance_classes.map(String)
+    const allowedClasses: string[] = Array.isArray(reportPermissions.allowed_attendance_classes)
+      ? reportPermissions.allowed_attendance_classes.map((value: unknown) => String(value))
       : Array.isArray(reportPermissions.own_allowed_attendance_classes)
-        ? reportPermissions.own_allowed_attendance_classes.map(String)
+        ? reportPermissions.own_allowed_attendance_classes.map((value: unknown) => String(value))
         : [];
     let requestedClasses: string[];
     if (body.class_names === undefined) {
