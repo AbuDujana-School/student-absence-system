@@ -10350,7 +10350,7 @@ function renderMorningAssemblySearch() {
   matches.slice(0,30).forEach(item => target.appendChild(createMorningAssemblyStudentButton(item.name,item.className)));
 }
 async function callMorningAssemblyLatenessApi(body) {
-  const token = appAuthSession?.token || readAppAuthToken();
+  const token = readAppAuthToken();
   if (!token) {
     const message = localOnlySession
       ? 'التطبيق يعمل حالياً بجلسة محلية فقط؛ لم تكتمل المصادقة الآمنة مع الخادم. تحقق من الاتصال ثم سجّل الخروج والدخول مجدداً برمزك المعتاد.'
