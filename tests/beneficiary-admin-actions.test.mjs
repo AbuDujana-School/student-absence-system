@@ -131,7 +131,7 @@ test("new beneficiary creation uses the authenticated server action and sends on
   assert.match(helper, /created\.principal_role !== role/);
   assert.match(helper, /mayHaveCommitted/);
   assert.match(helper, /await appAuthRequest\(requestBody, token\)/);
-  assert.match(helper, /creationOutcomeUncertain/);
+  assert.match(helper, /creationOutcomeUncertain = true/);
   assert.doesNotMatch(helper, /\bpin\s*:/i);
 });
 
@@ -154,6 +154,7 @@ test("bulk teacher creation uses one server confirmation per account and never f
   assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("created.push"));
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.match(body, /error\?\.status === 409/);
+  assert.ok(body.indexOf("if (error?.creationOutcomeUncertain)") < body.indexOf("if (error?.status === 409)"));
   assert.match(body, /showBulkPinModal\(created, skipped, failed, uncertain\)/);
   assert.ok(body.indexOf("showBulkPinModal(created, skipped, failed, uncertain)") < body.indexOf("renderTeachersList()"));
   assert.match(body, /uncertain\.push\(name\)/);
