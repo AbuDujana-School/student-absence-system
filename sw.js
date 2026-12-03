@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v89';
+const CACHE_NAME = 'abudujana-app-v90';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,10 @@ const APP_SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
+];
+const STARTUP_ASSETS = [
+  './assets/1796025364571.jpeg',
+  './logo.png'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v84';
 function fetchWithTimeout(request, timeoutMs = 7000) {
@@ -27,14 +31,23 @@ self.addEventListener('install', event => {
     // skipWaiting belongs to the install lifetime; calling it outside waitUntil
     // allowed activation to race the cache preparation on slower iPhones.
     try {
-      const precacheWork = (async () => {
+      const appShellPrecache = (async () => {
         const cache = await caches.open(CACHE_NAME);
         await cache.addAll(APP_SHELL);
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
+      const startupAssetPrecache = (async () => {
+        // The login artwork and emblem are fetched before the user can interact.
+        // Store them in the runtime cache actually read by the static fetch route.
+        const cache = await caches.open(RUNTIME_CACHE);
+        await cache.addAll(STARTUP_ASSETS);
+      })();
       await Promise.race([
-        precacheWork.catch(error => { console.error('App shell precache failed:', error); }),
+        Promise.all([
+          appShellPrecache.catch(error => { console.error('App shell precache failed:', error); }),
+          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); })
+        ]),
         new Promise(resolve => setTimeout(resolve, 12000))
       ]);
     } catch (error) {
