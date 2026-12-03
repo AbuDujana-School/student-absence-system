@@ -9286,7 +9286,8 @@ async function handleUserLogin(e) {
         if (loginTimedOut) {
           throw new Error("انتهت مهلة الاتصال بخدمة الدخول بعد 120 ثانية. أعد المحاولة؛ لم يتم تغيير بيانات الحساب.");
         }
-        if (isLegacyAuthEndpointUnavailable(serverError) || isNetworkFailureForOfflineFallback(serverError)) useLegacyLogin = true;
+        if (isLegacyAuthEndpointUnavailable(serverError) ||
+            (!navigator.onLine && isNetworkFailureForOfflineFallback(serverError))) useLegacyLogin = true;
         else throw serverError;
       } finally {
         if (loginTimeoutId !== null) clearTimeout(loginTimeoutId);
@@ -10350,7 +10351,12 @@ function renderMorningAssemblySearch() {
 }
 async function callMorningAssemblyLatenessApi(body) {
   const token = readAppAuthToken();
-  if (!token) throw new Error('جلسة الدخول الآمنة غير متاحة. سجل الخروج ثم الدخول مجدداً.');
+  if (!token) {
+    const message = localOnlySession
+      ? 'التطبيق يعمل حالياً بجلسة محلية فقط؛ لم تكتمل المصادقة الآمنة مع الخادم. تحقق من الاتصال ثم سجّل الخروج والدخول مجدداً برمزك المعتاد.'
+      : 'جلسة الدخول الآمنة غير متاحة. سجّل الخروج ثم الدخول مجدداً.';
+    throw new Error(message);
+  }
   const response = await fetch(SUPABASE_URL + '/functions/v1/morning-assembly-lateness', {
     method:'POST', headers:{'Content-Type':'application/json',apikey:SA_API_KEY,Authorization:'Bearer '+token},
     body:JSON.stringify(body?.action==='report'&&isAdminRecordsCenterScopedAccess(activeUser)?{...body,admin_records_center:true}:body),cache:'no-store'
