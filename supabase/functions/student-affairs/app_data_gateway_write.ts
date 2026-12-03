@@ -117,7 +117,7 @@ async function handleDutyReportUpsert(
         typeof row.reported_by !== "string" || !row.reported_by.trim() || row.reported_by.length > 160 ||
         typeof row.day_num !== "string" || row.day_num !== omanDutyWeekday(row.date_str) ||
         !DUTY_SCHOOL_DAYS.has(String(row.day_num)) ||
-        !Number.isInteger(Number(row.period)) || Number(row.period) < 1 || Number(row.period) > 8 ||
+        typeof row.period !== "number" || !Number.isInteger(row.period) || row.period < 1 || row.period > 8 ||
         typeof row.status !== "string" || !DUTY_REPORT_STATUSES.has(row.status) ||
         !validDutyReportInstant(row.created_at, now) ||
         (row.reviewed_at !== null && row.reviewed_at !== undefined && !validDutyReportInstant(row.reviewed_at, now)) ||
@@ -162,7 +162,8 @@ async function handleDutyReportUpsert(
     if (principal.type !== "teacher" ||
         !(principal.permissions?.duty === true ||
           (principal.permissions?.dutyToday !== false &&
-            typeof principal.permissions?.dutyDay === "string"))) {
+            (typeof principal.permissions?.dutyDay === "string" ||
+              (typeof principal.permissions?.category === "string" && principal.permissions.category.trim().length > 0))))) {
       return gatewayWriteReply(403, { error: "هذه العملية متاحة للمعلم المكلّف بالمناوبة فقط." }, deps.headers);
     }
     if (existingRows.length > 0) {
@@ -208,6 +209,7 @@ async function handleDutyReportUpsert(
     for (const row of rows) {
       const reportDay = String(row.day_num);
       if (row.reported_by !== principal.name || row.status !== "pending" ||
+          (row.teacher_name !== null && row.teacher_name !== undefined && String(row.teacher_name).trim() !== "") ||
           (row.reviewed_by !== null && row.reviewed_by !== undefined) ||
           (row.reviewed_at !== null && row.reviewed_at !== undefined) ||
           String(row.date_str) > today ||
