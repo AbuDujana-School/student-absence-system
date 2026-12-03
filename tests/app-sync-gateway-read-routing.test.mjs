@@ -76,7 +76,7 @@ function createReader(options = {}) {
 
 test("only roster and classroom record reads use the authenticated app-session gateway", async () => {
   const reader = createReader();
-  const tables = ["classes", "students", "attendance", "behaviors"];
+  const tables = ["students", "attendance", "behaviors"];
   assert.deepEqual(Array.from(reader.APP_DATA_GATEWAY_READ_TABLES).sort(), tables.slice().sort());
 
   for (const table of tables) {
@@ -122,32 +122,43 @@ test("missing secure session fails closed without a public REST fallback", async
   assert.equal(reader.directCalls.length, 0);
 });
 
-test("gateway authorization errors never fall back to unauthenticated table reads", async () => {
+test("a signed-in account without class scope gets an empty protected read without REST fallback", async () => {
   const reader = createReader({
     gatewayError: Object.assign(new Error("Forbidden"), { status: 403 })
   });
+  const rows = await reader.fetchAllPaginated("students", "class_name,student_name");
+  assert.deepEqual(rows, []);
+  assert.equal(reader.gatewayCalls.length, 1);
+  assert.equal(reader.directCalls.length, 0);
+});
+
+test("server errors never fall back to unauthenticated table reads", async () => {
+  const reader = createReader({
+    gatewayError: Object.assign(new Error("Server unavailable"), { status: 500 })
+  });
   await assert.rejects(
     reader.fetchAllPaginated("behaviors", "record_key,class_name,records"),
-    /Forbidden/
+    /Server unavailable/
   );
   assert.equal(reader.gatewayCalls.length, 1);
   assert.equal(reader.directCalls.length, 0);
 });
 
-test("credential, settings and duty-report reads retain their dedicated legacy paths for now", async () => {
+test("class labels, credential, settings and duty-report reads retain their dedicated legacy paths for now", async () => {
   const reader = createReader({
     directRows: {
+      classes: [{ name: "QA_ONLY_CLASS" }],
       teachers: [{ name: "QA_ONLY_TEACHER", pin_hash: "synthetic-hash", pin_salt: "synthetic-salt" }],
       school_settings: [{ key: "custom_categories", value: [] }],
       duty_reports: [{ id: "qa-duty" }]
     }
   });
 
-  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
     await reader.fetchAllPaginated(table, "*");
   }
 
   assert.equal(reader.gatewayCalls.length, 0);
-  assert.deepEqual(reader.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
+  assert.deepEqual(reader.directCalls.map(call => call.table), ["classes", "teachers", "school_settings", "duty_reports"]);
   assert.ok(reader.directCalls.every(call => call.method === "GET"));
 });
