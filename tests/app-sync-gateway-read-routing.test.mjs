@@ -76,7 +76,7 @@ function createReader(options = {}) {
 
 test("student and classroom record reads use the authenticated app-session gateway", async () => {
   const reader = createReader();
-  const tables = ["students", "attendance", "behaviors"];
+  const tables = ["students", "attendance", "behaviors", "duty_reports"];
   assert.deepEqual(Array.from(reader.APP_DATA_GATEWAY_READ_TABLES).sort(), tables.slice().sort());
 
   for (const table of tables) {
@@ -144,17 +144,16 @@ test("server errors never fall back to unauthenticated table reads", async () =>
   assert.equal(reader.directCalls.length, 0);
 });
 
-test("class labels, credential, settings and duty-report reads retain their dedicated legacy paths for now", async () => {
+test("class labels, credential and settings reads retain their dedicated legacy paths for now", async () => {
   const reader = createReader({
     directRows: {
       classes: [{ name: "QA_ONLY_CLASS" }],
       teachers: [{ name: "QA_ONLY_TEACHER", pin_hash: "synthetic-hash", pin_salt: "synthetic-salt" }],
       school_settings: [{ key: "custom_categories", value: [] }],
-      duty_reports: [{ id: "qa-duty" }]
     }
   });
 
-  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
+  for (const table of ["classes", "teachers", "school_settings"]) {
     await reader.fetchAllPaginated(table, "*");
   }
 
