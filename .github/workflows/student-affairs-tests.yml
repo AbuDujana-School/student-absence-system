@@ -1132,3 +1132,74 @@ jobs:
           node-version: 22
       - name: Verify authenticated beneficiary creation route policy
         run: node --test tests/beneficiary_creation_action_safety_test.mjs
+
+  public-school-data-write-lockdown-integration:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: public_school_write_lockdown_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL 16
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb public_school_write_lockdown_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d public_school_write_lockdown_test
+      - name: Prepare isolated school tables and public grants
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE TABLE public.classes (name text PRIMARY KEY);
+          CREATE TABLE public.students (
+            class_name text NOT NULL,
+            student_name text NOT NULL,
+            PRIMARY KEY (class_name, student_name)
+          );
+          CREATE TABLE public.attendance (
+            record_key text PRIMARY KEY,
+            date_str text NOT NULL,
+            class_name text NOT NULL,
+            period integer NOT NULL,
+            teacher_name text,
+            records jsonb NOT NULL DEFAULT '{}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.behaviors (
+            record_key text PRIMARY KEY,
+            date_str text NOT NULL,
+            class_name text NOT NULL,
+            period integer NOT NULL,
+            teacher_name text,
+            records jsonb NOT NULL DEFAULT '{}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.behaviors ENABLE ROW LEVEL SECURITY;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+            ON public.classes, public.students, public.attendance, public.behaviors
+            TO anon, authenticated;
+          GRANT ALL ON public.classes, public.students, public.attendance, public.behaviors TO service_role;
+          CREATE POLICY public_all_classes ON public.classes FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_students ON public.students FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_attendance ON public.attendance FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_behaviors ON public.behaviors FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          INSERT INTO public.classes VALUES ('10/1');
+          INSERT INTO public.students VALUES ('10/1', 'write-lockdown-test-student');
+          INSERT INTO public.attendance(record_key,date_str,class_name,period,teacher_name,records)
+            VALUES ('write-lockdown-attendance','2026-12-03','10/1',1,'test-teacher','{"test":"present"}');
+          INSERT INTO public.behaviors(record_key,date_str,class_name,period,teacher_name,records)
+            VALUES ('write-lockdown-behavior','2026-12-03','10/1',1,'test-teacher','{"test":"positive"}');
+          SQL
+      - name: Apply public school-data write lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261203110000_secure_public_school_data_writes.sql
+      - name: Verify read access, denied browser writes, service-role access, and row preservation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_write_lockdown.sql
