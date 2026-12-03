@@ -554,10 +554,10 @@ Deno.test("reserve WhatsApp separates the distributor department, absent-teacher
   const fallbackDepartmentMessage=build([{
     absentName:"معلم غائب",rows:[{period:1,className:"8/1",substitute:"معلم بديل"}]
   }],"2026-11-26","الخميس","قسم العلوم");
-  assert(fallbackDepartmentMessage.includes("القسم المرتبط بالمعلم الغائب: "+tick+"العلوم"+tick),
-    "A department-only fallback must remain an absent-teacher department, never a distributor department");
-  assert(!fallbackDepartmentMessage.includes("🏷️ *قسم التوزيع:* "+tick+"العلوم"+tick),
-    "The absent teacher department must never be guessed as the distributor department");
+  assert(fallbackDepartmentMessage.includes("🏷️ *قسم التوزيع:* "+tick+"العلوم"+tick),
+    "The legacy print fallback is the authenticated distributor department and must be labeled accordingly");
+  assert(!fallbackDepartmentMessage.includes("📚 *المادة:* "+tick+"العلوم"+tick),
+    "A department-only fallback must never be mislabeled as a timetable subject");
   assert(!fallbackDepartmentMessage.includes("📚 *المادة:* "+tick+"العلوم"+tick),
     "A department-only fallback must never be labeled as a subject");
 });

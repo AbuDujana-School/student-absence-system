@@ -1627,13 +1627,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     const fallbackLabel=String(subject||"").trim();
     const fallbackIsDepartment=/^قسم\s+/u.test(fallbackLabel);
     const departmentLabels=[...new Set(visibleGroups.map(group=>String(group?.departmentName||"").trim().replace(/^قسم\s+/u,"")).filter(Boolean))];
-    if(!departmentLabels.length&&fallbackIsDepartment)departmentLabels.push(fallbackLabel.replace(/^قسم\s+/u,""));
+
     const detectedSubjects=[...new Set(visibleGroups.flatMap(group=>(group.rows||[]).map(row=>String(row?.subject||"").trim()).filter(Boolean)))];
     const subjectLabels=detectedSubjects.length?detectedSubjects:(fallbackLabel&&!fallbackIsDepartment?[fallbackLabel]:[]);
     const distributorDepartmentLabels=[...new Set(visibleGroups.flatMap(group=>[
       group.distributorDepartmentName,
       ...(group.rows||[]).map(row=>row.distributorDepartmentName)
     ]).map(value=>String(value||"").trim()).filter(Boolean))];
+    if(!distributorDepartmentLabels.length&&fallbackIsDepartment)distributorDepartmentLabels.push(fallbackLabel.replace(/^قسم\s+/u,""));
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
     if(distributorDepartmentLabels.length)message+="🏷️ *قسم التوزيع:* "+tick+distributorDepartmentLabels.join("، ")+tick+"\n";
