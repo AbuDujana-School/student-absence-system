@@ -74,7 +74,7 @@ function createReader(options = {}) {
   return { ...api, gatewayCalls, directCalls };
 }
 
-test("only roster and classroom record reads use the authenticated app-session gateway", async () => {
+test("student and classroom record reads use the authenticated app-session gateway", async () => {
   const reader = createReader();
   const tables = ["students", "attendance", "behaviors"];
   assert.deepEqual(Array.from(reader.APP_DATA_GATEWAY_READ_TABLES).sort(), tables.slice().sort());
@@ -84,7 +84,7 @@ test("only roster and classroom record reads use the authenticated app-session g
     assert.deepEqual(rows, [{ table }]);
   }
 
-  assert.equal(reader.gatewayCalls.length, 4);
+  assert.equal(reader.gatewayCalls.length, 3);
   assert.equal(reader.directCalls.length, 0);
   for (const call of reader.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_read");
