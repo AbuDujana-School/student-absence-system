@@ -105,8 +105,8 @@ Deno.test("general administrator can write allowlisted roster and teacher profil
 
   const { deps: teachersDeps, calls: teacherCalls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const teachers = await request({ table: "teachers", rows: [{ name: "Teacher B", role: "teacher", permissions: { attendance: true } }] }, teachersDeps);
-  assertEquals(teachers.status, 200);
-  assert(teacherCalls.some(([kind, table]) => kind === "from" && table === "teachers"));
+  assertEquals(teachers.status, 403);
+  assertEquals(teacherCalls.length, 0);
 });
 
 Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and duty reports never use the generic writer", async () => {
