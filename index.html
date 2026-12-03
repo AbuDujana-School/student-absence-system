@@ -12564,8 +12564,10 @@ async function createBeneficiaryOnServer(name, role, permissions, pinRecord) {
     try {
       response = await appAuthRequest(requestBody, token);
     } catch (retryError) {
-      retryError.creationOutcomeUncertain =
-        retryError?.status === 0 || Number(retryError?.status) >= 500;
+      // Once the first request has an ambiguous result, any failed retry
+      // leaves the original transaction outcome unresolved (including 409
+      // from an older server that does not yet recognize idempotent retries).
+      retryError.creationOutcomeUncertain = true;
       throw retryError;
     }
   }
@@ -12671,12 +12673,16 @@ async function bulkAddTeachers(evt) {
           break;
         }
       } catch(error) {
+        if (error?.creationOutcomeUncertain) {
+          failed.push(...newNames.slice(i));
+          uncertain.push(name);
+          break;
+        }
         if (error?.status === 409) {
           skipped.push(name);
           continue;
         }
         failed.push(...newNames.slice(i));
-        if (error?.creationOutcomeUncertain) uncertain.push(name);
         break;
       }
     }
