@@ -62,4 +62,4 @@ $$;
 revoke all on function public.admin_create_beneficiary(text, text, jsonb, text, text) from public, anon, authenticated;
 grant execute on function public.admin_create_beneficiary(text, text, jsonb, text, text) to service_role;
 comment on function public.admin_create_beneficiary(text, text, jsonb, text, text) is
-  'Creates one teacher/custom beneficiary atomically. Callable only by service_role after Edge Function authorization; new accounts must change their generated PIN at first login.';
+  'Creates one teacher/custom beneficiary atomically. Callable only by service_role after Edge Function authorization; new teacher accounts must change their generated PIN at first login.';
