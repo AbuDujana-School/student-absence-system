@@ -59,8 +59,7 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
-      (table === "duty_reports" && isDutyManager)
+  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" || table === "duty_reports"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
