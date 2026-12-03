@@ -75,7 +75,7 @@ test("all allowlisted school-data writes use the authenticated app session and p
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.equal(call.body.table, call.body.rows[0].class_name ? (call.body.table) : call.body.table);
+    assert.ok(["classes", "students", "attendance", "behaviors"].includes(call.body.table));
   }
 });
 
