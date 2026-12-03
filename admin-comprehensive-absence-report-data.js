@@ -3,7 +3,7 @@
  'use strict';
  const PAGE_SIZE=500,MAX_ROWS=100000;
  function validateRange(from,to){
-  const valid=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value||''))&&(()=>{
+  const valid=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))&&(()=>{
    const d=new Date(value+'T00:00:00Z');
    return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
   })();
@@ -50,7 +50,7 @@
  }
  function normalizeRow(row){
   const date=String(row?.date_str||row?.date||''),className=String(row?.class_name||row?.className||''),period=Number(row?.period);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!className||!Number.isInteger(period)||period<1||period>8)return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!className||!Number.isInteger(period)||period<1||period>8)return null;
   const key=date+'_'+className+'_p'+period;
   return [key,{teacher:row?.teacher_name||row?.teacher||'',date:date,className:className,period:period,records:row?.records&&typeof row.records==='object'?row.records:{},timestamp:row?.updated_at||row?.timestamp||''}];
  }
