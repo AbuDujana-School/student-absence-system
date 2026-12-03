@@ -91,9 +91,10 @@ test("report range and page responses are validated before accepting rows", asyn
 });
 
 test("browser caller sends its app-session token and Edge Function authorizes report access and class scope", () => {
+  const tokenAt = indexSource.indexOf("const sessionToken=appAuthSession?.token||readAppAuthToken();");
   const callAt = indexSource.indexOf("window.AdminAttendanceReportData.fetchRange({");
-  assert.ok(callAt >= 0, "comprehensive absence report must call the protected reader");
-  const call = indexSource.slice(callAt, callAt + 900);
+  assert.ok(tokenAt >= 0 && callAt > tokenAt, "comprehensive absence report must obtain its secure app-session token before fetching");
+  const call = indexSource.slice(tokenAt, callAt + 900);
   assert.match(call, /appAuthSession\?\.token\|\|readAppAuthToken\(\)/);
   assert.match(call, /appAuthRequest\(\{\.\.\.payload,admin_records_center:recordsCenterAccess\},sessionToken\)/);
 
