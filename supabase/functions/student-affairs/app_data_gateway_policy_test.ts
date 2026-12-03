@@ -25,7 +25,7 @@ Deno.test("teacher reads are constrained to server-resolved class scope", () => 
   assertEquals(authorizeAppDataOperation(teacher, "students", "read", { class_name: "5/1" }, scope), true);
   assertEquals(authorizeAppDataOperation(teacher, "students", "read", { class_name: "6/1" }, scope), false);
   assertEquals(authorizeAppDataOperation(teacher, "attendance", "read", { class_name: "5/1" }, scope), true);
-  assertEquals(authorizeAppDataOperation(teacher, "behaviors", "read", { class_name: "5/1" }, scope), false);
+  assertEquals(authorizeAppDataOperation(teacher, "behaviors", "read", { class_name: "5/1" }, scope), true);
 });
 
 Deno.test("teacher writes are limited to own attendance or behavior rows and allowed classes", () => {
@@ -66,17 +66,26 @@ Deno.test("write validation rejects secret columns and unknown columns", () => {
 });
 
 
-Deno.test("teacher attendance and behavior access require explicit server-loaded grants", () => {
-  const scope = { allowedClasses: ["5/1"] };
-  const missing = { type: "teacher" as const, name: "Teacher A", permissions: {} };
-  const denied = { type: "teacher" as const, name: "Teacher A", permissions: { attendance: false, behavior: false } };
-  const granted = { type: "teacher" as const, name: "Teacher A", permissions: { attendance: true, behavior: true } };
-  const row = { class_name: "5/1", teacher_name: "Teacher A" };
-  assertEquals(authorizeAppDataOperation(missing, "attendance", "read", row, scope), false);
-  assertEquals(authorizeAppDataOperation(denied, "attendance", "read", row, scope), false);
-  assertEquals(authorizeAppDataOperation(granted, "attendance", "read", row, scope), true);
-  assertEquals(authorizeAppDataOperation(missing, "behaviors", "read", row, scope), false);
-  assertEquals(authorizeAppDataOperation(granted, "behaviors", "read", row, scope), true);
+Deno.test("every school teacher may read and write attendance and behavior despite legacy per-teacher flags", () => {
+  const scope = {
+    allowedClasses: ["5/1", "6/1"],
+    allowedAttendanceClasses: ["5/1", "6/1"],
+    allowedBehaviorClasses: ["5/1", "6/1"],
+  };
+  const teachers = [
+    { type: "teacher" as const, name: "Teacher A", permissions: {} },
+    { type: "teacher" as const, name: "Teacher B", permissions: { attendance: false, behavior: false } },
+  ];
+  for (const teacher of teachers) {
+    for (const table of ["attendance", "behaviors"] as const) {
+      const row = { class_name: "6/1", teacher_name: teacher.name };
+      assertEquals(authorizeAppDataOperation(teacher, table, "read", row, scope), true);
+      assertEquals(authorizeAppDataOperation(teacher, table, "write", row, scope), true);
+      assertEquals(authorizeAppDataOperation(teacher, table, "write", { ...row, teacher_name: "Someone Else" }, scope), false);
+    }
+  }
+  const outsideScope = { class_name: "9/1", teacher_name: "Teacher A" };
+  assertEquals(authorizeAppDataOperation(teachers[0], "attendance", "write", outsideScope, scope), false);
 });
 
 Deno.test("invalid principal and operation values fail closed at runtime", () => {
