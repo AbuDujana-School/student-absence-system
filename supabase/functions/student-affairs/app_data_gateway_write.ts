@@ -54,6 +54,10 @@ export async function handleAppDataGatewayWrite(
   const principal = await deps.currentPrincipal(session.principal.type, session.principal.name);
   if (!principal) return gatewayWriteReply(401, { error: "تعذر التحقق من صلاحية الحساب الحالية." }, deps.headers);
 
+  if (body?.operation !== undefined) {
+    return gatewayWriteReply(400, { error: "بوابة المزامنة تقبل عمليات upsert فقط؛ الحذف له مسار مستقل." }, deps.headers);
+  }
+
   const tableValue = body?.table;
   if (typeof tableValue !== "string" || !(APP_DATA_TABLES as readonly string[]).includes(tableValue)) {
     return gatewayWriteReply(400, { error: "نوع البيانات المطلوب غير مدعوم." }, deps.headers);
@@ -71,7 +75,7 @@ export async function handleAppDataGatewayWrite(
 
   const isFullAdmin =
     (principal.type === "admin" && principal.adminScope === "general") ||
-    (principal.type === "teacher" && principal.permissions?.admin === true);
+    (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
   const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
