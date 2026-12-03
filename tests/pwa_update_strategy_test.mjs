@@ -21,6 +21,12 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 test('service worker updates rotate both application caches', () => {
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
+  assert.ok(sw.includes("const STARTUP_ASSETS = ["));
+  assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
+  assert.ok(sw.includes("cache.addAll(STARTUP_ASSETS)"));
+  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v90';/);
+  assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
+  assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
   assert.ok(sw.includes('./teacher-attendance-compliance.js?v=20261129-independent-admin-1'));
   assert.ok(sw.includes('./admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2'));
