@@ -151,6 +151,7 @@ test("bulk teacher creation uses one server confirmation per account and never f
   assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
   assert.match(body, /error\?\.status === 409/);
   assert.match(body, /showBulkPinModal\(created, skipped, failed\)/);
+  assert.match(body, /else if \(!localSnapshotSaved\)/);
   assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
 });
 
