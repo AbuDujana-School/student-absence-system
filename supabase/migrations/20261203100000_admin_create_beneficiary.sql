@@ -28,8 +28,8 @@ begin
     raise exception 'A permissions object is required' using errcode = '22023';
   end if;
 
-  if coalesce((p_permissions ->> 'admin')::boolean, false)
-    or coalesce((p_permissions ->> 'additionalAdmin')::boolean, false) then
+  if coalesce(p_permissions -> 'admin' = 'true'::jsonb, false)
+    or coalesce(p_permissions -> 'additionalAdmin' = 'true'::jsonb, false) then
     raise exception 'Elevated administrator accounts cannot be created through ordinary beneficiary creation' using errcode = '42501';
   end if;
 
