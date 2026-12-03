@@ -7559,18 +7559,20 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  duty_reports: "id",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send roster, classroom records, and duty reports through the authenticated
+ * app-session gateway. Credential and administrator PIN workflows remain on
+ * their dedicated paths until their offline-safe replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -7616,13 +7618,14 @@ const APP_DATA_GATEWAY_READ_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "duty_reports",
 ]);
 
 /**
- * Read student rosters and classroom records only through the authenticated
- * application-session gateway. The public REST read path remains temporarily
- * reserved for credential/settings workflows until their offline-safe
- * replacements are completed.
+ * Read student rosters, classroom records, and duty reports through the
+ * authenticated application-session gateway. Credential/settings reads retain
+ * their dedicated legacy path until the offline PIN and settings migrations
+ * are completed.
  */
 async function fetchAppDataGatewayPaginated(tableName, pageSize = 1000) {
   const token = appAuthSession?.token || readAppAuthToken();
