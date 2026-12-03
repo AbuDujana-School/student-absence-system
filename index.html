@@ -12661,7 +12661,7 @@ async function bulkAddTeachers(evt) {
 
     if (created.length > 0) {
       renderTeachersList();
-      if (failed.length === 0) {
+      if (failed.length === 0 && localSnapshotSaved) {
         document.getElementById('bulkTeacherNames').value = '';
         document.getElementById('bulkTeacherDutyDay').value = '';
       }
@@ -12671,6 +12671,8 @@ async function bulkAddTeachers(evt) {
           ? `تم إنشاء ${created.length} حساب، وتعذر إنشاء ${failed.length}. بقيت الأسماء غير المكتملة في القائمة لإعادة المحاولة.`
           : `تم إنشاء ${created.length} حساب، لكن تعذر تأمين النسخة المحلية. احفظ رموز الدخول المعروضة قبل إغلاق الصفحة.`,
         'info');
+      } else if (!localSnapshotSaved) {
+        showToast('تم إنشاء الحسابات على الخادم، لكن تعذر تأمين النسخة المحلية. احفظ رموز الدخول المعروضة قبل إغلاق الصفحة.', 'info');
       } else {
         showToast('تم إنشاء جميع الحسابات الجديدة وحفظها محلياً.', 'success');
       }
