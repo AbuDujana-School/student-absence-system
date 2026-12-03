@@ -779,6 +779,8 @@ jobs:
           node-version: 22
       - name: Run Student Affairs trend and competition UI regression tests
         run: node --test tests/student-affairs-trend-regression.test.mjs
+      - name: Test authenticated school-data sync write routing
+        run: node --test tests/app-sync-gateway-write-routing.test.mjs
       - name: Run combined report PDF layout regression tests
         run: node --test tests/combined-report-print-layout.test.mjs
       - name: Test beneficiary permissions, PIN rotation and deletion safety
