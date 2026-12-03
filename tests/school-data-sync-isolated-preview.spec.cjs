@@ -641,8 +641,8 @@ test("school sync projections and timetable access reads stay isolated and minim
       behaviors: 1, school_settings: 1, duty_reports: 1,
     };
     fetchAppSyncManifest = async () => ({ ...window.__qaSyncManifest });
-    // The seven real XHR reads were just verified independently above. Use those
-    // exact synthetic rows to exercise merge, mapping, and revision orchestration.
+    // The seven table-reader helpers were just verified independently above.
+    // Use those exact synthetic rows to exercise merge, mapping, and revision orchestration.
     window.__qaOrchestrationReads = {};
     fetchAllPaginated = async (tableName, selectCols) => {
       window.__qaOrchestrationReads[tableName] = (window.__qaOrchestrationReads[tableName] || 0) + 1;
@@ -733,10 +733,15 @@ test("school sync projections and timetable access reads stay isolated and minim
     JSON.stringify({ actualPersistenceProbe, browserConsole, pageErrors })).toBeFalsy();
   expect(actualPersistenceProbe.settled && actualPersistenceProbe.saved, "Actual persistence helper must save the offline snapshot").toBe(true);
 
-  // The real transport made exactly one isolated request per allowed table.
-  for (const table of TABLES) {
-    expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
-    expect(projections.get(table), "Narrow projection for " + table).toBe(expectedSelects[table]);
+  // Protected classroom data used the session gateway; credential/settings
+  // and duty-report reads retain their dedicated legacy paths in this stage.
+  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+    expect(gatewayReads.get(table) || 0, "Authenticated gateway read for " + table).toBe(1);
+    expect(reads.get(table) || 0, "Protected table must not use public REST: " + table).toBe(0);
+  }
+  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+    expect(reads.get(table) || 0, "Dedicated legacy read for " + table).toBe(1);
+    expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedLegacySelects[table]);
   }
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {
