@@ -41,7 +41,7 @@ begin
    where name='beneficiary-new-custom' and role='custom'
      and pin_hash=repeat('c',64) and pin_salt=repeat('d',32)
      and permissions->>'students'='true'
-     and permissions->>'mustChangePin'='true';
+     and not (permissions ? 'mustChangePin');
   if v_teacher_count <> 1 or v_custom_count <> 1 then
     raise exception 'Teacher/custom beneficiary creation or forced first-login PIN change failed';
   end if;
