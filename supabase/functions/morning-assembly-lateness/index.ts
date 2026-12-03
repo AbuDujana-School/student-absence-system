@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { academicYearKey, canUseMorningLateness, canViewMorningLatenessReport } from "./policy.ts";
+import { academicYearKey, canAccessMorningLateness, canUseMorningLateness, canViewMorningLatenessReport } from "./policy.ts";
 import { buildAdditionalAdminPermissions, isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
 import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 
