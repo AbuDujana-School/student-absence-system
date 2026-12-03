@@ -119,7 +119,7 @@ Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and d
   assertEquals(credential.status, 400);
   assertEquals(adminPin.status, 403);
   assertEquals(unknown.status, 400);
-  assertEquals(deleteLike.status, 200);
+  assertEquals(deleteLike.status, 400);
   assertEquals(duty.status, 403);
   assert(calls.every(([kind]) => kind === "from" || kind === "upsert"));
 });
