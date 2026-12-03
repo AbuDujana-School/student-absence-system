@@ -11026,7 +11026,15 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   const localDirtyRows=dirtyKeys.map(function(recordKey){const row=db.attendance?.[recordKey];if(!row)return null;return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(Boolean);
   let index,meta;
   try{
-    const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
+    const sessionToken=appAuthSession?.token||readAppAuthToken();
+    if(!sessionToken)throw new Error('انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل تحميل تقرير الغياب.');
+    const recordsCenterAccess=isAdminRecordsCenterScopedAccess(activeUser)||isGeneralAdminUser(activeUser);
+    const result=await window.AdminAttendanceReportData.fetchRange({
+      from:from,
+      to:to,
+      pageSize:500,
+      gatewayRequest:payload=>appAuthRequest({...payload,admin_records_center:recordsCenterAccess},sessionToken)
+    });
     const useLocalFallback=result.rows.length===0&&localRows.length>0;
     index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
     meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
