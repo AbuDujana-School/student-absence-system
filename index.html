@@ -12591,11 +12591,12 @@ async function addNewTeacher() {
     dirtySets.teachers.delete(name);
     const localSaved = await persistCreatedBeneficiaryLocally();
 
+    // Reveal the server-confirmed PIN before optional list rendering.
+    showPinModal(name, pin);
     renderTeachersList();
     document.getElementById('newTeacherName').value = '';
     document.getElementById('newTeacherCategory').value = '';
     document.getElementById('newTeacherDutyDay').value = '';
-    showPinModal(name, pin);
     showToast(localSaved
       ? 'تم إنشاء المعلم على الخادم وحفظ نسخته المحلية.'
       : 'تم إنشاء المعلم على الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.',
@@ -12660,12 +12661,13 @@ async function bulkAddTeachers(evt) {
     }
 
     if (created.length > 0) {
+      // Keep every server-confirmed PIN visible even if refreshing the list fails.
+      showBulkPinModal(created, skipped, failed);
       renderTeachersList();
       if (failed.length === 0 && localSnapshotSaved) {
         document.getElementById('bulkTeacherNames').value = '';
         document.getElementById('bulkTeacherDutyDay').value = '';
       }
-      showBulkPinModal(created, skipped, failed);
       if (failed.length > 0) {
         showToast(localSnapshotSaved
           ? `تم إنشاء ${created.length} حساب، وتعذر إنشاء ${failed.length}. بقيت الأسماء غير المكتملة في القائمة لإعادة المحاولة.`
@@ -12681,6 +12683,12 @@ async function bulkAddTeachers(evt) {
     } else {
       showToast(`لم يُنشأ حساب جديد؛ الأسماء الموجودة أو المتكررة تم تخطيها (${skipped.length}).`, 'info');
     }
+  } catch(error) {
+    console.warn('Bulk teacher account creation interrupted:', error?.status || 'unknown');
+    if (created.length > 0) {
+      try { showBulkPinModal(created, skipped, failed); } catch (_) {}
+    }
+    showToast(error?.message || 'توقفت عملية إنشاء الحسابات. تحقق من القائمة وحاول مجدداً.', 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = old; }
   }
@@ -13026,9 +13034,9 @@ async function addCustomUser() {
     dirtySets.teachers.delete(name);
     const localSaved = await persistCreatedBeneficiaryLocally();
 
+    showPinModal(name, pin);
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
-    showPinModal(name, pin);
     showToast(localSaved
       ? 'تم إنشاء المستخدم المخصص على الخادم وحفظ نسخته المحلية.'
       : 'تم إنشاء المستخدم على الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.',
