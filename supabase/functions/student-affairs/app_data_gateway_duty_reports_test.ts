@@ -148,8 +148,29 @@ Deno.test("teacher cannot create a report for another reporter, another assigned
   const wrongAssignment = await request([report({ date_str: "2026-11-30", day_num: "الاثنين" })], wrongDay.deps);
   assertEquals(wrongAssignment.status, 403);
 
+  const schoolDayNames: Record<string, string> = {
+    Sunday: "الأحد", Monday: "الاثنين", Tuesday: "الثلاثاء", Wednesday: "الأربعاء", Thursday: "الخميس",
+  };
+  let candidate = Date.now() + 24 * 60 * 60 * 1000;
+  let futureSchoolDate = "";
+  let futureSchoolDay = "";
+  for (let attempt = 0; attempt < 8 && !futureSchoolDate; attempt++, candidate += 24 * 60 * 60 * 1000) {
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date(candidate));
+    const values: Record<string, string> = {};
+    for (const part of dateParts) if (part.type !== "literal") values[part.type] = part.value;
+    const englishDay = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Muscat", weekday: "long",
+    }).format(new Date(candidate));
+    if (schoolDayNames[englishDay]) {
+      futureSchoolDate = `${values.year}-${values.month}-${values.day}`;
+      futureSchoolDay = schoolDayNames[englishDay];
+    }
+  }
+  assert(futureSchoolDate && futureSchoolDay, "must find a future Oman school day");
   const future = fixture();
-  const futureDate = await request([report({ date_str: "2026-12-06" })], future.deps);
+  const futureDate = await request([report({ date_str: futureSchoolDate, day_num: futureSchoolDay })], future.deps);
   assertEquals(futureDate.status, 403);
 });
 
