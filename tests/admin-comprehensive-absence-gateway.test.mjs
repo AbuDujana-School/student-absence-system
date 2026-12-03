@@ -106,7 +106,7 @@ test("browser caller sends its app-session token and Edge Function authorizes re
   const handlerStart = edgeSource.lastIndexOf('if (body?.action === "admin_comprehensive_absence_data")');
   assert.ok(handlerStart > authStart, "Edge Function must implement the report data action after session authorization");
   const handler = edgeSource.slice(handlerStart, handlerStart + 9000);
-  assert.match(handler, /permissions\.allowed_attendance_classes/);
+  assert.match(handler, /reportPermissions\.allowed_attendance_classes/);
   assert.match(handler, /areClassesAllowed\(requestedClasses, allowedClasses\)/);
   assert.match(handler, /\.gte\("date_str", from\)/);
   assert.match(handler, /\.lte\("date_str", to\)/);
