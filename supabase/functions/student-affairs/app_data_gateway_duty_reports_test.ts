@@ -150,7 +150,7 @@ Deno.test("teacher cannot create a report for another reporter, another assigned
 
   const future = fixture();
   const futureDate = await request([report({ date_str: "2026-12-06" })], future.deps);
-  assertEquals(futureDate.status, 400);
+  assertEquals(futureDate.status, 403);
 });
 
 Deno.test("teacher cannot submit reviewed, non-pending, or duplicate duty reports", async () => {
