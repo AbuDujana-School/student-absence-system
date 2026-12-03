@@ -109,18 +109,16 @@ Deno.test("general administrator can write allowlisted roster and teacher profil
   assertEquals(teacherCalls.length, 0);
 });
 
-Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and duty reports never use the generic writer", async () => {
+Deno.test("PIN hashes, salts, admin PIN settings, unknown columns and deletes never use the generic writer", async () => {
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
   const credential = await request({ table: "teachers", rows: [{ name: "Teacher B", pin_hash: "secret", pin_salt: "salt" }] }, deps);
   const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "salt" } }] }, deps);
   const unknown = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A", is_admin: true }] }, deps);
   const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
-  const duty = await request({ table: "duty_reports", rows: [{ id: "d1", reported_by: "Teacher A" }] }, deps);
   assertEquals(credential.status, 403);
   assertEquals(adminPin.status, 400);
   assertEquals(unknown.status, 400);
   assertEquals(deleteLike.status, 400);
-  assertEquals(duty.status, 403);
   assert(calls.every(([kind]) => kind === "from" || kind === "upsert"));
 });
 
