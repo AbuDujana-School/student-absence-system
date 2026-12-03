@@ -12558,7 +12558,8 @@ async function createBeneficiaryOnServer(name, role, permissions, pinRecord) {
     response = await appAuthRequest(requestBody, token);
   } catch (firstError) {
     // A lost response can happen after the database commits. Retry the exact
-    // same credentials once; the server recognizes that identical retry safely.
+    // same credentials once; a server with the idempotent handler confirms the
+    // original creation, while older deployments are reported as unresolved.
     const mayHaveCommitted = firstError?.status === 0 || Number(firstError?.status) >= 500;
     if (!mayHaveCommitted) throw firstError;
     try {
