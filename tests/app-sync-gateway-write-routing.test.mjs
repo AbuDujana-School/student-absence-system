@@ -50,9 +50,9 @@ test("only non-credential roster and record tables are routed through the authen
   const writer = createWriter();
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
-    ["attendance", "behaviors", "classes", "students"]
+    ["attendance", "behaviors", "classes", "duty_reports", "students"]
   );
-  for (const excluded of ["teachers", "school_settings", "duty_reports"]) {
+  for (const excluded of ["teachers", "school_settings"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
 });
