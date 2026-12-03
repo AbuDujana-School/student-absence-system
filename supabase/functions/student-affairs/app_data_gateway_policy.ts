@@ -76,7 +76,8 @@ export function authorizeAppDataOperation(
     !ALLOWED_TABLES.has(String(tableValue))) return false;
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
-  const isDelegatedAdmin = principal.type === "teacher" && principal.permissions?.admin === true;
+  const isDelegatedAdmin = principal.type === "teacher" && principal.permissions?.admin === true &&
+    principal.permissions?.additionalAdmin !== true;
   const isFullAdmin = isGeneralAdmin || isDelegatedAdmin;
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
 
