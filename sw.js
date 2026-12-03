@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v88';
+const CACHE_NAME = 'abudujana-app-v89';
 const APP_SHELL = [
   './',
   './index.html',
@@ -99,7 +99,25 @@ self.addEventListener('fetch', event => {
   // Never inject scripts by regex/string replacement in the Service Worker:
   // an injected </script> can terminate the surrounding inline script early.
   if (request.mode === 'navigate') {
+    // Show the locally saved login page immediately. Revalidate it in the
+    // service-worker lifetime so a slow GitHub Pages response cannot hold the
+    // PWA launch screen open while the user is waiting to enter the PIN.
+    const cachedPagePromise = caches.match('./index.html');
+    event.waitUntil(cachedPagePromise.then(async cached => {
+      if (!cached) return;
+      try {
+        const response = await fetchWithTimeout(request, 7000);
+        if (response && response.ok && url.origin === self.location.origin) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put('./index.html', response.clone());
+        }
+      } catch {
+        // Keep the cached login page available when the network is slow/offline.
+      }
+    }));
     event.respondWith((async () => {
+      const cached = await cachedPagePromise;
+      if (cached) return cached;
       try {
         const response = await fetchWithTimeout(request, 7000);
         if (response && response.ok && url.origin === self.location.origin) {
@@ -108,8 +126,8 @@ self.addEventListener('fetch', event => {
         }
         return response;
       } catch (error) {
-        const cached = await caches.match('./index.html') || await caches.match('./');
-        if (cached) return cached;
+        const fallback = await caches.match('./') || await caches.match('./index.html');
+        if (fallback) return fallback;
         return new Response('التطبيق غير متاح حالياً. افتحه مرة واحدة مع اتصال بالإنترنت.', {
           status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
