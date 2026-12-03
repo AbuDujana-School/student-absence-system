@@ -126,8 +126,9 @@ export function authorizeAppDataOperation(
 
   if (table === "duty_reports") {
     if (operation !== "read" || !isRecord(row)) return false;
-    if (permissions.dutyManagement === true) return true;
-    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+    if (isFullAdmin || permissions.dutyManagement === true) return true;
+    // Daily-duty reporters may read only their own submissions. The handler
+    // repeats this rule as a server-side query filter before pagination.
     return principal.type === "teacher" &&
       (permissions.duty === true || permissions.dutyToday !== false) &&
       String(row.reported_by || "") === principal.name;
