@@ -23,7 +23,7 @@ test("ordinary beneficiary creation cannot elevate accounts or overwrite Student
   assert.ok(handler.includes("permissions.admin === true || permissions.additionalAdmin === true"));
   assert.ok(handler.includes("studentAffairsOwnedKeys"));
   assert.ok(handler.includes("hasStudentAffairsOwnedValue(permissions[key])"));
-  assert.ok(handler.includes("permissions.mustChangePin = true"));
+  assert.ok(handler.includes('if (role === "teacher") permissions.mustChangePin = true;'));
   assert.ok(handler.includes("hasSecretField(permissions)"));
 });
 
