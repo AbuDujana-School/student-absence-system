@@ -69,3 +69,14 @@ test("Student Affairs remains lazy-loaded after primary login and keeps its orig
   assert.match(entry, /return; \/\/ saLogin initializes the module screen/);
   assert.match(entry, /activeUser\?\.permissions\?\.studentAffairs === true/);
 });
+
+test("all school teachers can record absence and behavior in any class", () => {
+  const access = section(html, "function canAccessAttendance()", "async function checkAndEnforcePinChange()");
+  assert.match(access, /if \(activeUser\.type === 'teacher'\) return true;/);
+  assert.match(access, /if \(activeUser\.type === 'custom'\) return !!activeUser\.permissions\?\.attendance;/);
+  assert.match(access, /if \(activeUser\.type === 'custom'\) return !!activeUser\.permissions\?\.behavior;/);
+  assert.match(html, /id="perm_p_attendance"[^>]*checked disabled/);
+  assert.match(html, /id="perm_p_behavior"[^>]*checked disabled/);
+  assert.match(html, /nextPermissions\.attendance = true;/);
+  assert.match(html, /nextPermissions\.behavior = true;/);
+});

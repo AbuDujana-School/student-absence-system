@@ -29,6 +29,17 @@ export async function resolveAppDataScope(
     return { allowedClasses: allClasses, allowedAttendanceClasses: allClasses, allowedBehaviorClasses: allClasses };
   }
 
+  // Every authenticated school teacher may select any class and record attendance
+  // or behavior, whether or not the teacher is assigned to the weekly timetable.
+  // Resolve the class directory from the database; never trust a client-supplied class.
+  if (principal.type === "teacher") {
+    const { data: classes, error: classesError } = await db.from("classes").select("name").limit(1000) as QueryResult;
+    if (classesError) throw new Error("Unable to resolve schoolwide teacher class scope");
+    if ((classes || []).length >= 1000) throw new Error("Schoolwide teacher class scope exceeded safe result limit");
+    const allClasses: string[] = [...new Set<string>((classes || []).map((item: any) => String(item.name || "").trim()).filter(Boolean))];
+    return { allowedClasses: allClasses, allowedAttendanceClasses: allClasses, allowedBehaviorClasses: allClasses };
+  }
+
   const { data: versions, error: versionError } = await db.from("timetable_weekly_versions")
     .select("id").eq("status", "active").limit(2) as QueryResult;
   if (versionError) throw new Error("Unable to resolve active timetable version");

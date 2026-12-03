@@ -43,26 +43,28 @@ function fixture(options: FixtureOptions = {}) {
   return { db, calls };
 }
 
-Deno.test("teacher scope derives only matched teaching classes for the exact principal", async () => {
+Deno.test("every school teacher receives every class for attendance and behavior registration", async () => {
   const { db, calls } = fixture();
-  const scope = await resolveAppDataScope({ type: "teacher", name: "Teacher A", permissions: {} }, db);
+  const scope = await resolveAppDataScope({
+    type: "teacher", name: "Teacher A", permissions: { attendance: false, behavior: false },
+  }, db);
   assertEquals(scope, {
-    allowedClasses: ["5/1", "6/1"],
-    allowedAttendanceClasses: ["5/1", "6/1"],
-    allowedBehaviorClasses: ["5/1", "6/1"],
+    allowedClasses: ["5/1", "6/1", "7/1"],
+    allowedAttendanceClasses: ["5/1", "6/1", "7/1"],
+    allowedBehaviorClasses: ["5/1", "6/1", "7/1"],
   });
-  assert(calls.some(([kind, table, column, value]) =>
-    kind === "eq" && table === "timetable_weekly_cells" &&
-    column === "matched_teacher_name" && value === "Teacher A"));
+  assert(calls.some(([kind, table]) => kind === "from" && table === "classes"));
+  assert(!calls.some(([kind, table]) => kind === "from" && table === "timetable_weekly_cells"));
+  assert(!calls.some(([kind, table]) => kind === "from" && table === "student_affairs_permissions"));
 });
 
-Deno.test("Student Affairs grants expand only their explicitly enabled categories", async () => {
+Deno.test("Student Affairs report grants do not narrow school teachers' registration scope", async () => {
   const { db } = fixture({
     grants: {
       allowed_classes: ["10/1"],
       allowed_attendance_classes: ["11/1"],
       allowed_behavior_classes: ["12/1"],
-      can_read_attendance: true,
+      can_read_attendance: false,
       can_read_behavior: false,
     },
   });
@@ -70,42 +72,39 @@ Deno.test("Student Affairs grants expand only their explicitly enabled categorie
     type: "teacher", name: "Teacher A", permissions: { studentAffairs: true },
   }, db);
   assertEquals(scope, {
-    allowedClasses: ["10/1", "5/1", "6/1"],
-    allowedAttendanceClasses: ["11/1", "5/1", "6/1"],
-    allowedBehaviorClasses: ["5/1", "6/1"],
+    allowedClasses: ["5/1", "6/1", "7/1"],
+    allowedAttendanceClasses: ["5/1", "6/1", "7/1"],
+    allowedBehaviorClasses: ["5/1", "6/1", "7/1"],
   });
 });
 
-Deno.test("dedicated class grants cannot expand scope without the Student Affairs master permission", async () => {
-  const { db } = fixture({
-    grants: {
-      allowed_classes: ["10/1"],
-      allowed_attendance_classes: ["11/1"],
-      allowed_behavior_classes: ["12/1"],
-      can_read_attendance: true,
-      can_read_behavior: true,
-    },
-  });
+Deno.test("school teachers do not need a timetable placement to register any class", async () => {
+  const { db, calls } = fixture({ versions: [] });
   const scope = await resolveAppDataScope({ type: "teacher", name: "Teacher A", permissions: {} }, db);
-  assertEquals(scope.allowedClasses, ["5/1", "6/1"]);
-  assertEquals(scope.allowedAttendanceClasses, ["5/1", "6/1"]);
-  assertEquals(scope.allowedBehaviorClasses, ["5/1", "6/1"]);
+  assertEquals(scope.allowedClasses, ["5/1", "6/1", "7/1"]);
+  assertEquals(scope.allowedAttendanceClasses, ["5/1", "6/1", "7/1"]);
+  assertEquals(scope.allowedBehaviorClasses, ["5/1", "6/1", "7/1"]);
+  assert(!calls.some(([kind, table]) => kind === "from" && table === "timetable_weekly_versions"));
 });
 
-Deno.test("ambiguous active timetable versions grant no timetable-derived classes", async () => {
+Deno.test("ambiguous active timetable versions do not restrict teacher registration", async () => {
   const { db } = fixture({ versions: [{ id: "active-v1" }, { id: "active-v2" }] });
   const scope = await resolveAppDataScope({ type: "teacher", name: "Teacher A", permissions: {} }, db);
-  assertEquals(scope, { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] });
+  assertEquals(scope, {
+    allowedClasses: ["5/1", "6/1", "7/1"],
+    allowedAttendanceClasses: ["5/1", "6/1", "7/1"],
+    allowedBehaviorClasses: ["5/1", "6/1", "7/1"],
+  });
 });
 
-Deno.test("a full 500-cell timetable result is discarded rather than treated as complete", async () => {
+Deno.test("large timetable query results cannot reduce a teacher's schoolwide registration scope", async () => {
   const cells = Array.from({ length: 500 }, () => ({
     matched_teacher_name: "Teacher A", match_status: "matched",
     cell_status: "teaching", class_sections: ["5/1"],
   }));
   const { db } = fixture({ cells });
   const scope = await resolveAppDataScope({ type: "teacher", name: "Teacher A", permissions: {} }, db);
-  assertEquals(scope, { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] });
+  assertEquals(scope.allowedClasses, ["5/1", "6/1", "7/1"]);
 });
 
 Deno.test("administrators do not trigger teacher timetable or class-grant queries", async () => {
@@ -115,12 +114,12 @@ Deno.test("administrators do not trigger teacher timetable or class-grant querie
   assertEquals(calls, []);
 });
 
-Deno.test("resolver fails closed when active timetable lookup fails", async () => {
-  const { db } = fixture({ errors: { timetable_weekly_versions: new Error("synthetic failure") } });
+Deno.test("resolver fails closed when the school class directory cannot be resolved", async () => {
+  const { db } = fixture({ errors: { classes: new Error("synthetic failure") } });
   await assertRejects(
     () => resolveAppDataScope({ type: "teacher", name: "Teacher A", permissions: {} }, db),
     Error,
-    "Unable to resolve active timetable version",
+    "Unable to resolve schoolwide teacher class scope",
   );
 });
 

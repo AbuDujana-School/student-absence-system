@@ -34,7 +34,7 @@ function fixture(options: {
       return options.principal === undefined ? teacher : options.principal;
     },
     async resolveScope() {
-      return options.scope ?? { allowedClasses: ["5/1"] };
+      return options.scope ?? { allowedClasses: ["5/1", "6/1", "7/1"] };
     },
   };
   return { deps, calls };
@@ -56,7 +56,7 @@ Deno.test("write gateway rejects missing app sessions before touching the databa
   assertEquals(calls.length, 0);
 });
 
-Deno.test("teacher can upsert only own attendance in a server-assigned class", async () => {
+Deno.test("teacher can upsert attendance in any school class returned by the server", async () => {
   const { deps, calls } = fixture();
   const response = await request({
     table: "attendance",
@@ -70,28 +70,33 @@ Deno.test("teacher can upsert only own attendance in a server-assigned class", a
   assertEquals(saved[2], { onConflict: "record_key" });
 });
 
-Deno.test("teacher cannot write another teacher's row, an unassigned class, or a disabled behavior domain", async () => {
+Deno.test("teacher can write both attendance and behavior in any school class but only under their own identity", async () => {
   const otherTeacher = fixture();
   const other = await request({ table: "attendance", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher B" }] }, otherTeacher.deps);
   assertEquals(other.status, 403);
   assertEquals(otherTeacher.calls.length, 0);
 
-  const otherClass = fixture();
-  const outside = await request({ table: "attendance", rows: [{ record_key: "r2", class_name: "6/1", teacher_name: "Teacher A" }] }, otherClass.deps);
-  assertEquals(outside.status, 403);
-  assertEquals(otherClass.calls.length, 0);
+  const anyAttendanceClass = fixture();
+  const attendance = await request({ table: "attendance", rows: [{ record_key: "r2", class_name: "6/1", teacher_name: "Teacher A" }] }, anyAttendanceClass.deps);
+  assertEquals(attendance.status, 200);
+  assert(anyAttendanceClass.calls.some(([kind]) => kind === "upsert"));
 
-  const behavior = fixture();
-  const denied = await request({ table: "behaviors", rows: [{ record_key: "r3", class_name: "5/1", teacher_name: "Teacher A" }] }, behavior.deps);
-  assertEquals(denied.status, 403);
-  assertEquals(behavior.calls.length, 0);
+  const anyBehaviorClass = fixture();
+  const behavior = await request({ table: "behaviors", rows: [{ record_key: "r3", class_name: "7/1", teacher_name: "Teacher A" }] }, anyBehaviorClass.deps);
+  assertEquals(behavior.status, 200);
+  assert(anyBehaviorClass.calls.some(([kind]) => kind === "upsert"));
+
+  const outsideSchool = fixture();
+  const outside = await request({ table: "attendance", rows: [{ record_key: "r4", class_name: "10/1", teacher_name: "Teacher A" }] }, outsideSchool.deps);
+  assertEquals(outside.status, 403);
+  assertEquals(outsideSchool.calls.length, 0);
 });
 
 Deno.test("a mixed-scope batch is rejected in full before any row is saved", async () => {
   const { deps, calls } = fixture();
   const response = await request({ table: "attendance", rows: [
     { record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" },
-    { record_key: "r2", class_name: "6/1", teacher_name: "Teacher A" },
+    { record_key: "r2", class_name: "10/1", teacher_name: "Teacher A" },
   ] }, deps);
   assertEquals(response.status, 403);
   assertEquals(calls.length, 0);
