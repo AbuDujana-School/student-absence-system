@@ -79,6 +79,11 @@ test("school sync projections and timetable access reads stay isolated and minim
   const projections = new Map();
   const gatewayReads = new Map();
   const gatewayRequests = [];
+  const expectedLegacySelects = {
+    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
+    school_settings: "key,value",
+    duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
+  };
   const functionActions = [];
   const blockedWrites = [];
   const unexpectedSupabaseTraffic = [];
@@ -680,11 +685,6 @@ test("school sync projections and timetable access reads stay isolated and minim
   // activity here can perturb the very lock/sync path this regression measures.
   requestPhase = "sync-load";
 
-  const expectedLegacySelects = {
-    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
-    school_settings: "key,value",
-    duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
-  };
   const expectedSelects = {
     classes: "name",
     students: "class_name,student_name",
