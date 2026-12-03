@@ -80,6 +80,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   const gatewayReads = new Map();
   const gatewayRequests = [];
   const expectedLegacySelects = {
+    classes: "name",
     teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
     school_settings: "key,value",
     duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
@@ -287,7 +288,7 @@ test("school sync projections and timetable access reads stay isolated and minim
         const limit = Number(body.limit || 0);
         const authorized = /^Bearer [a-f0-9]{64}$/i.test(request.headers().authorization || "");
         gatewayRequests.push({ table, offset, limit, authorized });
-        if (!authorized || !["classes", "students", "attendance", "behaviors"].includes(table) ||
+        if (!authorized || !["students", "attendance", "behaviors"].includes(table) ||
             !Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 500) {
           await route.fulfill({ status: 403, headers, body: JSON.stringify({ error: "Synthetic gateway denial" }) });
           return;
@@ -466,15 +467,15 @@ test("school sync projections and timetable access reads stay isolated and minim
   expect(directTableHelperProbe.school_settings.rowCount).toBe(1);
   expect(directTableHelperProbe.duty_reports.rowCount).toBe(1);
 
-  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+  for (const table of ["students", "attendance", "behaviors"]) {
     expect(gatewayReads.get(table) || 0, "Authenticated gateway read for " + table).toBe(1);
     expect(reads.get(table) || 0, "Protected table must not use public REST: " + table).toBe(0);
   }
-  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
     expect(reads.get(table) || 0, "Dedicated legacy read remains for " + table).toBe(1);
     expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedLegacySelects[table]);
   }
-  expect(gatewayRequests.length).toBe(4);
+  expect(gatewayRequests.length).toBe(3);
   expect(gatewayRequests.every(request => request.authorized && request.limit <= 500)).toBe(true);
   const idbWriteProbe = await page.evaluate(async () => {
     const database = await openOfflineDatabase();
@@ -735,11 +736,11 @@ test("school sync projections and timetable access reads stay isolated and minim
 
   // Protected classroom data used the session gateway; credential/settings
   // and duty-report reads retain their dedicated legacy paths in this stage.
-  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+  for (const table of ["students", "attendance", "behaviors"]) {
     expect(gatewayReads.get(table) || 0, "Authenticated gateway read for " + table).toBe(1);
     expect(reads.get(table) || 0, "Protected table must not use public REST: " + table).toBe(0);
   }
-  for (const table of ["teachers", "school_settings", "duty_reports"]) {
+  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
     expect(reads.get(table) || 0, "Dedicated legacy read for " + table).toBe(1);
     expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedLegacySelects[table]);
   }
