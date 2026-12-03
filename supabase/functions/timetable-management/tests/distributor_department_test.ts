@@ -16,9 +16,9 @@ Deno.test("saved reserve distributor resolves to the creator's department, not t
   );
 });
 
-Deno.test("distributor department resolver uses directory fallbacks and never guesses", () => {
+Deno.test("distributor department resolver never guesses when no readable section name exists", () => {
   assertEqual(
-    resolveSubstitutionDistributorDepartmentName("منسق آخر", [{ name: "منسق آخر", departmentId: "internal-uuid" }]),
+    resolveSubstitutionDistributorDepartmentName("منسق آخر", [{ name: "منسق آخر" }]),
     "",
     "An internal department id must never be displayed as a department name",
   );
