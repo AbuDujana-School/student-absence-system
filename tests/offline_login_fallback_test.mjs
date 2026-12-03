@@ -11,8 +11,9 @@ test("network failures are distinguished from explicit authentication denials", 
   assert.match(html, /error\.networkFailure = networkError instanceof TypeError \|\| networkError\?\.name === "NetworkError"/);
   assert.match(html, /function isNetworkFailureForOfflineFallback\(error\) \{ return error\?\.status === 0 && error\?\.networkFailure === true; \}/);
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert.match(login, /isLegacyAuthEndpointUnavailable\(serverError\) \|\| isNetworkFailureForOfflineFallback\(serverError\)/);
+  assert.match(login, /isLegacyAuthEndpointUnavailable\(serverError\)\s*\|\|\s*\(!navigator\.onLine && isNetworkFailureForOfflineFallback\(serverError\)\)/);
   assert.match(login, /if \(useLegacyLogin && !hasUsableOfflineLoginSnapshot\(\)\)/);
+  assert.match(login, /!navigator\.onLine && isNetworkFailureForOfflineFallback\(serverError\)/, "online network/preflight failures must not silently downgrade to a local-only login");
   assert.doesNotMatch(login, /serverError\.status === (401|403|429)[\s\S]{0,120}useLegacyLogin = true/);
 });
 test("offline PIN validation requires a restored snapshot with credential hashes", () => {
