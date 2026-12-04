@@ -147,7 +147,7 @@ begin
 end $$;
 
 -- A second reviewer that read the old pending state must not overwrite the first review.
-do $
+do $stale_review$
 declare
   v_failed boolean := false;
   v_status text;
@@ -176,7 +176,7 @@ begin
   if not v_failed then raise exception 'A stale reviewer overwrote a newer review'; end if;
   select status into v_status from public.duty_reports where id='seed-review';
   if v_status <> 'absence' then raise exception 'The original review was overwritten'; end if;
-end $;
+end $stale_review$;
 
 reset role;
 rollback;
