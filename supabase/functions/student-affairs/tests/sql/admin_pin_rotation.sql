@@ -27,6 +27,14 @@ values
   (repeat('f',64), 'admin', 'Additional Admin', now() + interval '1 hour'),
   (repeat('g',64), 'teacher', 'Teacher A', now() + interval '1 hour');
 
+insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
+values
+  (repeat('i',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('c',64)),
+  (repeat('j',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('d',64)),
+  (repeat('k',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', null),
+  (repeat('l',64), 'admin', 'Additional Admin', now() + interval '1 hour', repeat('f',64)),
+  (repeat('m',64), 'teacher', 'Teacher A', now() + interval '1 hour', repeat('g',64));
+
 set local role service_role;
 
 do $$
@@ -40,6 +48,7 @@ begin
   );
   if v_result->>'ok' <> 'true'
      or (v_result->>'revoked_other_sessions')::integer <> 2
+     or (v_result->>'revoked_other_student_affairs_sessions')::integer <> 2
      or v_result->>'kept_current_session' <> 'true' then
     raise exception 'PIN update did not report the expected session handling: %', v_result;
   end if;
@@ -51,6 +60,14 @@ begin
   if not exists (select 1 from public.app_sessions where token_hash=repeat('c',64)) then
     raise exception 'The initiating administrator session was not preserved';
   end if;
+  if not exists (select 1 from public.student_affairs_sessions
+                 where token_hash=repeat('i',64) and app_session_hash=repeat('c',64)) then
+    raise exception 'The active administrator Student Affairs bridge was not preserved';
+  end if;
+  if exists (select 1 from public.student_affairs_sessions
+             where token_hash=repeat('j',64) or token_hash=repeat('k',64)) then
+    raise exception 'Other or legacy standalone administrator Student Affairs sessions were not revoked';
+  end if;
   if exists (select 1 from public.app_sessions where token_hash=repeat('d',64)
              or token_hash=repeat('e',64)) then
     raise exception 'Other general administrator sessions were not revoked';
@@ -61,6 +78,10 @@ begin
                     and principal_name='Teacher A') then
     raise exception 'PIN rotation changed a non-general-admin session';
   end if;
+  if not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('l',64))
+     or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('m',64)) then
+    raise exception 'PIN rotation changed another principal Student Affairs session';
+  end if;
   select count(*) into v_count from public.school_settings
    where key='duty_module' and value='{"enabled":true}'::jsonb;
   if v_count <> 1 then raise exception 'Unrelated school settings were changed'; end if;
@@ -70,11 +91,15 @@ begin
   -- the PIN already belongs to the same general administrator.
   insert into public.app_sessions(token_hash, principal_type, principal_name, expires_at)
   values (repeat('h',64), 'admin', 'مدير النظام العام', now() + interval '1 hour');
+  insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
+  values (repeat('n',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('h',64));
   v_result := public.app_update_general_admin_pin(
     repeat('3',64), repeat('4',16), repeat('c',64), false
   );
   if (v_result->>'revoked_other_sessions')::integer <> 0
-     or not exists (select 1 from public.app_sessions where token_hash=repeat('h',64)) then
+     or (v_result->>'revoked_other_student_affairs_sessions')::integer <> 0
+     or not exists (select 1 from public.app_sessions where token_hash=repeat('h',64))
+     or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('n',64)) then
     raise exception 'Non-destructive migration rehash unexpectedly revoked sessions';
   end if;
 
