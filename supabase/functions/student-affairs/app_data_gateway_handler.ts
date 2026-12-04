@@ -2,7 +2,7 @@ import {
   APP_DATA_TABLES,
   allowedAppDataFields,
   authorizeAppDataOperation,
-  projectAppDataRow,
+  projectAppDataRowForPrincipal,
   type AppDataPrincipal,
   type AppDataScope,
   type AppDataTable,
@@ -133,6 +133,8 @@ export async function handleAppDataGatewayRead(
 
   const { data, error } = await query.range(offset, offset + limit - 1);
   if (error) throw new Error("App data gateway read failed");
-  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row)).filter(Boolean);
+  const rows = (data || []).map((row: unknown) =>
+    projectAppDataRowForPrincipal(table, row, principal)
+  ).filter(Boolean);
   return gatewayReply(200, { rows, next_offset: rows.length === limit ? offset + rows.length : null }, deps.headers);
 }
