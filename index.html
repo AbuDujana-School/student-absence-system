@@ -8529,13 +8529,10 @@ async function migrateCredentialsIfNeeded() {
         dirtySets.admin_pin = true;
         needsSave = true;
       } catch (error) { db.adminPin = null; }
-    } else if (!db.adminPin) {
-      pendingAdminPinPlaintext = '1234';
-      pendingAdminPinForceChange = true;
-      db.adminPin = await createPinRecord('1234');
-      dirtySets.admin_pin = true;
-      needsSave = true;
     }
+    // A missing local verifier is not proof that the server has no PIN.
+    // The authenticated offline-credential endpoint hydrates the canonical
+    // server verifier; never replace an existing administrator PIN with 1234.
   }
   for (const t of (db.teachers || [])) {
     if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); needsSave = true; }
