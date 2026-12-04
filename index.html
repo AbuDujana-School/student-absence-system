@@ -7609,7 +7609,7 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // Allowlisted roster, attendance, behavior, and safe operational settings use the app-session gateway.
+  // Allowlisted roster, attendance, and behavior records use the app-session gateway.
   // Credential-bearing and specialized tables retain their dedicated paths for now.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
