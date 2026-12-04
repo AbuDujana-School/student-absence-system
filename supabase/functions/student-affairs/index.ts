@@ -15,6 +15,15 @@ import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./
 import { type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import {
+  canSubmitDutyReports,
+  canReviewDutyReports,
+  isValidDutyReportDraft,
+  isPendingSubmissionBy,
+  hasSameDutyReportSource,
+  isIdempotentPendingRetry,
+  hasValidDutyReportReview,
+} from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1304,22 +1313,14 @@ async function handle(req: Request) {
       if (ids.some(id => !id || id.length > 200) || new Set(ids).size !== ids.length) {
         return reply(400, { error: "توجد معرفات بلاغات مكررة أو غير صالحة." });
       }
-      const canManage = hasFullAdministrativeAccess(principal) || principal.permissions?.dutyManagement === true;
-      const canSubmit = principal.type === "teacher" &&
-        (principal.permissions?.duty === true || principal.permissions?.dutyToday !== false);
-      const statusValues = new Set(["pending", "absence", "late", "swap", "excused", "dismissed"]);
+      const canManage = canReviewDutyReports(principal, hasFullAdministrativeAccess(principal));
+      const canSubmit = canSubmitDutyReports(principal);
       const normalized: Array<{ row: any; operation: "insert" | "update" }> = [];
-      const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
-      const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
 
       for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         const row = rows[rowIndex];
         const id = ids[rowIndex];
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.date_str || "")) ||
-            !Number.isInteger(Number(row.day_num)) || Number(row.day_num) < 0 || Number(row.day_num) > 6 ||
-            !(typeof row.period === "string" || typeof row.period === "number") ||
-            !String(row.class_name || "").trim() || String(row.class_name).length > 120 ||
-            !statusValues.has(String(row.status || ""))) {
+        if (!isValidDutyReportDraft({ ...row, id })) {
           return reply(400, { error: "بيانات أحد بلاغات المناوبة غير مكتملة أو غير صالحة." });
         }
         const { data: existing, error: readError } = await db.from("duty_reports")
@@ -1328,8 +1329,7 @@ async function handle(req: Request) {
         if (readError) throw readError;
 
         if (!existing) {
-          if (!canSubmit || String(row.reported_by || "") !== principal.name ||
-              row.status !== "pending" || row.reviewed_by || row.reviewed_at) {
+          if (!canSubmit || !isPendingSubmissionBy(row, principal)) {
             return reply(403, { error: "يمكن للمناوب إرسال بلاغه الجديد فقط بحالة انتظار المراجعة." });
           }
           normalized.push({
@@ -1352,14 +1352,10 @@ async function handle(req: Request) {
           continue;
         }
 
-        const sameOriginal = immutableFields.every(key =>
-          normalize(row[key]) === normalize((existing as any)[key])
-        );
+        const sameOriginal = hasSameDutyReportSource(row, existing as Record<string, unknown>);
         // A retried pending submission by the original reporter is idempotent.
         // It never grants that reporter permission to edit an existing record.
-        if (sameOriginal && canSubmit && existing.reported_by === principal.name &&
-            existing.status === "pending" && row.status === "pending" &&
-            !row.reviewed_by && !row.reviewed_at && !existing.reviewed_by && !existing.reviewed_at) {
+        if (isIdempotentPendingRetry(row, existing as Record<string, unknown>, principal)) {
           continue;
         }
         if (!canManage) {
@@ -1368,8 +1364,7 @@ async function handle(req: Request) {
         if (!sameOriginal) {
           return reply(409, { error: "لا يمكن تغيير بيانات البلاغ الأصلية أثناء المراجعة." });
         }
-        if (String(row.reviewed_by || "") !== principal.name ||
-            typeof row.reviewed_at !== "string" || !Number.isFinite(Date.parse(row.reviewed_at))) {
+        if (!hasValidDutyReportReview(row, principal)) {
           return reply(400, { error: "بيانات اعتماد المراجعة غير صالحة." });
         }
         normalized.push({
