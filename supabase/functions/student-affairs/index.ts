@@ -1119,6 +1119,14 @@ async function handle(req: Request) {
       if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
         return reply(400, { error: "بيانات رمز المدير غير صالحة." });
       }
+      const forceChange = body.force_change === true;
+      if (!forceChange) {
+        if (!validPin(body.current_pin)) return reply(400, { error: "أدخل رمز المدير الحالي للتحقق قبل تغييره." });
+        const currentPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
+        if (!currentPrincipal || currentPrincipal.type !== "admin" || currentPrincipal.name !== principal.name) {
+          return reply(403, { error: "رمز المدير الحالي غير صحيح." });
+        }
+      }
       if (body.new_pin !== undefined) {
         if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN الجديد غير صالح." });
         const legacyPeppers = await getLegacyPeppers();
