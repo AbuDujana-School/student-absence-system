@@ -73,10 +73,23 @@ assert.equal(edge.includes('ip + "|" + (req.headers.get("user-agent")'), false,
   "Caller-controlled User-Agent must not create a separate PIN-attempt bucket");
 assert.ok(!edge.includes('x-forwarded-for') || edge.includes('getLoginRateLimitIdentity(req.headers)'),
   "The edge function must use the hardened client-IP identity helper");
-assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 4,
-  "Application login, Student Affairs login and both privileged PIN reset actions must share the rate limiter");
-assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 4,
+assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 5,
+  "Application login, Student Affairs login, both reset actions and system-PIN re-verification must share the rate limiter");
+assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 5,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
+
+const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pin")');
+const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
+assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
+const adminPinAction = edge.slice(adminPinStart, adminPinEnd);
+assert.ok(adminPinAction.includes("const rate = await rateLimit(req);"),
+  "System-PIN re-verification must reserve a persistent attempt before checking the current PIN");
+assert.ok(adminPinAction.includes("if (rate.unavailable)") && adminPinAction.includes("if (rate.blocked)"),
+  "System-PIN re-verification must fail closed on limiter errors and active blocks");
+assert.ok(adminPinAction.includes("await clearFailedLogin(rate.key);"),
+  "A verified current system PIN must clear its failed-attempt counter");
+assert.ok(adminPinAction.indexOf("rateLimit(req)") < adminPinAction.indexOf("findAppPrincipal(body.current_pin"),
+  "The attempt must be reserved before checking the supplied current system PIN");
 assert.equal(edge.includes("failedLogin("), false,
   "Attempts must not be counted a second time after credential verification");
 assert.ok(edge.includes('db.rpc("app_upsert_duty_report_batch"'),
