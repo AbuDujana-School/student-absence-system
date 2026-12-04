@@ -293,6 +293,29 @@ assert.ok(forcedAdminPinFlow.includes("appAdminPinUpsert(rec, newPin, '1234', fa
 assert.equal(forcedAdminPinFlow.includes("appAdminPinUpsert(rec, newPin, null, true)"), false,
   "A real administrator PIN change must never use the legacy re-hash-only force migration path");
 
+const queuedDeleteStart = html.indexOf("async function queueCloudDelete(table, filters)");
+const queuedDeleteEnd = html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES", queuedDeleteStart);
+assert.ok(queuedDeleteStart >= 0 && queuedDeleteEnd > queuedDeleteStart,
+  "Cloud delete requests must remain within a dedicated bounded queue helper");
+const queuedDeleteBlock = html.slice(queuedDeleteStart, queuedDeleteEnd);
+assert.ok(queuedDeleteBlock.includes("await persistOfflineState()"),
+  "Pending delete intents must be persisted locally before leaving the request pending");
+assert.ok(queuedDeleteBlock.includes("async function flushPendingDeletes() { return false; }"),
+  "Queued deletions must not execute automatically or bypass a reviewed server workflow");
+
+const manualStudentDeleteStart = html.indexOf("async function executePendingStudentDeleteIntents()");
+const manualStudentDeleteEnd = html.indexOf("\nasync function saveBulkStudents()", manualStudentDeleteStart);
+assert.ok(manualStudentDeleteStart >= 0 && manualStudentDeleteEnd > manualStudentDeleteStart,
+  "Manual legacy student deletion review must remain a bounded operation");
+const manualStudentDelete = html.slice(manualStudentDeleteStart, manualStudentDeleteEnd);
+assert.ok(manualStudentDelete.includes("if (!isAdminAuthorized())") &&
+  manualStudentDelete.includes("await showConfirm(") &&
+  manualStudentDelete.includes("saveStudentRoster(") &&
+  manualStudentDelete.includes("{ confirmRemovals: false"),
+  "Only the authorized administrator may explicitly confirm legacy student membership deletion through the secure roster action");
+assert.ok(manualStudentDelete.includes("attendanceDirty || behaviorDirty || hasPendingOfflineRecordChanges()"),
+  "Student deletion must wait until pending attendance, behavior and offline edits are safely settled");
+
 const pinGuardStart = html.indexOf("async function generateUniquePin()");
 const pinGuardEnd = html.indexOf("\nasync function appOwnPinUpsert(", pinGuardStart);
 assert.ok(pinGuardStart >= 0 && pinGuardEnd > pinGuardStart, "The secure PIN generator must exist as a bounded function");
