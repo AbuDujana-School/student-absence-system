@@ -7620,6 +7620,16 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
+    if (table === "duty_reports") {
+      if (onConflictCols !== "id") throw new Error("مفتاح حفظ بلاغ المناوبة غير مطابق للإعداد المعتمد.");
+      const token = appAuthSession?.token || readAppAuthToken();
+      if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل مزامنة بلاغات المناوبة.");
+      const result = await appAuthRequest({ action: "app_duty_report_sync", rows: chunk }, token);
+      if (result?.ok !== true || result.saved_count !== chunk.length) {
+        throw new Error(result?.error || "لم يؤكد الخادم اكتمال مزامنة بلاغات المناوبة.");
+      }
+      continue;
+    }
     if (table === "teachers") {
       if (onConflictCols !== "name") throw new Error("مفتاح حفظ حساب المعلم غير مطابق للإعداد المعتمد.");
       const token = appAuthSession?.token || readAppAuthToken();
