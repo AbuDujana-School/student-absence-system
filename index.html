@@ -9748,7 +9748,13 @@ async function finalizeLoginState() {
         }
       }
       const loaded = await loadSystemDataFromCloud();
-      if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
+      if (!loaded) {
+        console.warn('Authenticated session is using the available local school snapshot.');
+      } else {
+        void cacheCurrentPrincipalOfflineCredential().catch(error => {
+          console.warn("The authenticated offline PIN cache could not be refreshed.", error);
+        });
+      }
     })().catch(error => {
       console.warn('Background cloud load failed after login.', error);
       updateSyncStatus(false, 'تم تسجيل الدخول؛ تعذر تحميل البيانات الآن، أعد المحاولة من زر المزامنة');
@@ -9771,9 +9777,14 @@ async function finalizeLoginState() {
     } catch (permissionError) {
       console.warn('Permission refresh deferred after successful login.', permissionError);
     }
-    void cacheCurrentPrincipalOfflineCredential().catch(error => {
-      console.warn("The authenticated offline PIN cache could not be refreshed.", error);
-    });
+    // If this account already has a ready cloud snapshot, refresh the own-account
+    // offline verifier now. When a cloud bootstrap is still running, its success
+    // continuation performs the cache refresh after the snapshot has been applied.
+    if (navigator.onLine && cloudDataLoadState === 'ready') {
+      void cacheCurrentPrincipalOfflineCredential().catch(error => {
+        console.warn("The authenticated offline PIN cache could not be refreshed.", error);
+      });
+    }
     if (!isDistronStagedPilot()) {
       try {
         await bounded(timetableRefreshAccess({ deferAdminPortalStatus: true }), 7000, 'تعذر تحديث صلاحية الجدول الآن.');
