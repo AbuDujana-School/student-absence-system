@@ -169,6 +169,12 @@ assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN act
 const adminPinAction = edge.slice(adminPinStart, adminPinEnd);
 assert.ok(adminPinAction.includes("const rate = await rateLimit(req);"),
   "System-PIN re-verification must reserve a persistent attempt before checking the current PIN");
+assert.ok(adminPinAction.includes("if (!validPin(body.new_pin))") &&
+  adminPinAction.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
+  "System PIN changes must require and verify the supplied new PIN against its hash and salt");
+assert.ok(adminPinAction.includes("isSameGeneralAdminDuringMigration"),
+  "Only authenticated force-migration may retain the current general administrator PIN fingerprint");
+
 assert.ok(adminPinAction.includes("if (rate.unavailable)") && adminPinAction.includes("if (rate.blocked)"),
   "System-PIN re-verification must fail closed on limiter errors and active blocks");
 assert.ok(adminPinAction.includes("await releaseFailedLogin(rate);"),
