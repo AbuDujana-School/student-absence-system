@@ -1762,9 +1762,16 @@ async function handle(req: Request) {
       }
       const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
       const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
-      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
-        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt) ||
+          !validPin(body.new_pin)) {
+        return reply(400, { error: "بيانات PIN الجديدة غير مكتملة أو غير صالحة." });
       }
+      const creationLegacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, creationLegacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const creationDuplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      if (creationDuplicate) return reply(409, { error: "اختر رمز PIN جديداً غير مستخدم." });
       if (role === "teacher") permissions.mustChangePin = true;
       else delete permissions.mustChangePin;
 
@@ -1827,15 +1834,15 @@ async function handle(req: Request) {
           const verifiedPinSalt = body.pin_salt.toLowerCase();
           pinHash = verifiedPinHash;
           pinSalt = verifiedPinSalt;
-          if (body.new_pin !== undefined) {
-            if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN المقدم غير صالح." });
-            const legacyPeppers = await getLegacyPeppers();
-            if (!await verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash, legacyPeppers)) {
-              return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
-            }
-            const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
-            if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+          if (!validPin(body.new_pin)) {
+            return reply(400, { error: "يجب إرسال PIN الجديد للتحقق من مطابقته قبل تغيير بيانات الاعتماد." });
           }
+          const legacyPeppers = await getLegacyPeppers();
+          if (!await verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash, legacyPeppers)) {
+            return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+          }
+          const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+          if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
         }
         // An additional administrator may manage ordinary teacher permissions,
         // but cannot grant administrative elevation or edit another admin profile.
