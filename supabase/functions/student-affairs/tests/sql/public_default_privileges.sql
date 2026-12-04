@@ -23,16 +23,26 @@ begin
   if has_table_privilege('anon','public.default_acl_probe','SELECT')
      or has_table_privilege('anon','public.default_acl_probe','INSERT')
      or has_table_privilege('anon','public.default_acl_probe','UPDATE')
+     or has_table_privilege('anon','public.default_acl_probe','DELETE')
+     or has_table_privilege('anon','public.default_acl_probe','TRUNCATE')
+     or has_table_privilege('anon','public.default_acl_probe','REFERENCES')
+     or has_table_privilege('anon','public.default_acl_probe','TRIGGER')
      or has_table_privilege('authenticated','public.default_acl_probe','SELECT')
      or has_table_privilege('authenticated','public.default_acl_probe','INSERT')
-     or has_table_privilege('authenticated','public.default_acl_probe','UPDATE') then
-    raise exception 'New public tables must not grant browser-role access by default';
+     or has_table_privilege('authenticated','public.default_acl_probe','UPDATE')
+     or has_table_privilege('authenticated','public.default_acl_probe','DELETE')
+     or has_table_privilege('authenticated','public.default_acl_probe','TRUNCATE')
+     or has_table_privilege('authenticated','public.default_acl_probe','REFERENCES')
+     or has_table_privilege('authenticated','public.default_acl_probe','TRIGGER') then
+    raise exception 'New public tables must not grant any browser-role privilege by default';
   end if;
 
   if has_sequence_privilege('anon','public.default_acl_probe_sequence','USAGE')
      or has_sequence_privilege('anon','public.default_acl_probe_sequence','SELECT')
+     or has_sequence_privilege('anon','public.default_acl_probe_sequence','UPDATE')
      or has_sequence_privilege('authenticated','public.default_acl_probe_sequence','USAGE')
-     or has_sequence_privilege('authenticated','public.default_acl_probe_sequence','SELECT') then
+     or has_sequence_privilege('authenticated','public.default_acl_probe_sequence','SELECT')
+     or has_sequence_privilege('authenticated','public.default_acl_probe_sequence','UPDATE') then
     raise exception 'New public sequences must not grant browser-role access by default';
   end if;
 
@@ -43,12 +53,18 @@ begin
 
   if not has_table_privilege('service_role','public.default_acl_probe','SELECT')
      or not has_table_privilege('service_role','public.default_acl_probe','INSERT')
-     or not has_table_privilege('service_role','public.default_acl_probe','UPDATE') then
-    raise exception 'service_role must retain table defaults for server-side operations';
+     or not has_table_privilege('service_role','public.default_acl_probe','UPDATE')
+     or not has_table_privilege('service_role','public.default_acl_probe','DELETE')
+     or not has_table_privilege('service_role','public.default_acl_probe','TRUNCATE')
+     or not has_table_privilege('service_role','public.default_acl_probe','REFERENCES')
+     or not has_table_privilege('service_role','public.default_acl_probe','TRIGGER') then
+    raise exception 'service_role must retain the existing full table defaults for server-side operations';
   end if;
 
-  if not has_sequence_privilege('service_role','public.default_acl_probe_sequence','USAGE') then
-    raise exception 'service_role must retain sequence defaults for server-side operations';
+  if not has_sequence_privilege('service_role','public.default_acl_probe_sequence','USAGE')
+     or not has_sequence_privilege('service_role','public.default_acl_probe_sequence','SELECT')
+     or not has_sequence_privilege('service_role','public.default_acl_probe_sequence','UPDATE') then
+    raise exception 'service_role must retain the existing full sequence defaults for server-side operations';
   end if;
 
   if not has_function_privilege('service_role','public.default_acl_probe_function()','EXECUTE') then
