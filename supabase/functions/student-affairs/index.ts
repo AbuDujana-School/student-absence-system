@@ -26,7 +26,7 @@ import {
 } from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
-import { consumeLoginAttempt, clearLoginAttempts, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
+import { consumeLoginAttempt, releaseLoginAttempt, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
@@ -192,15 +192,23 @@ async function rateLimit(req: Request) {
   let key = "";
   try {
     key = await clientKey(req);
-    const { blocked } = await consumeLoginAttempt(db, key, new Date());
-    return { key, blocked, unavailable: false };
+    const reservation = await consumeLoginAttempt(db, key, new Date());
+    return {
+      key,
+      blocked: reservation.blocked,
+      reservationWindowStartedAt: reservation.blocked ? undefined : reservation.windowStartedAt,
+      unavailable: false,
+    };
   } catch (error) {
     console.error("Persistent login rate-limit check failed:", error instanceof Error ? error.message : "unknown error");
     return { key, blocked: false, unavailable: true };
   }
 }
-async function clearFailedLogin(key: string) {
-  await clearLoginAttempts(db, key);
+async function releaseFailedLogin(rate: { key: string; reservationWindowStartedAt?: string }) {
+  if (!rate.reservationWindowStartedAt) {
+    throw new Error("Missing login attempt reservation marker");
+  }
+  await releaseLoginAttempt(db, rate.key, rate.reservationWindowStartedAt, new Date());
 }
 type Principal = { type: "admin" | "teacher" | "custom"; name: string; hash: string; salt: string; adminScope?: "general" | "additional" };
 async function findPrincipal(pin: string, pepper: string): Promise<Principal | null> {
@@ -946,7 +954,7 @@ async function handle(req: Request) {
       // Clear the reserved attempt after credential verification, before a
       // session is issued, so a cleanup failure cannot leave a live session
       // behind a failed response.
-      await clearFailedLogin(rate.key);
+      await releaseFailedLogin(rate);
       const issued = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
       console.info("Application login session issued", {
         principalType: principal.type,
@@ -1008,7 +1016,7 @@ async function handle(req: Request) {
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
-      await clearFailedLogin(rate.key);
+      await releaseFailedLogin(rate);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_morning_assembly_lateness_records",
         { p_actor_name: principal.name }
@@ -1074,7 +1082,7 @@ async function handle(req: Request) {
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
-      await clearFailedLogin(rate.key);
+      await releaseFailedLogin(rate);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_timetable_substitution_records",
         { p_actor_name: principal.name }
@@ -1126,7 +1134,7 @@ async function handle(req: Request) {
         if (!currentPrincipal || currentPrincipal.type !== "admin" || currentPrincipal.name !== principal.name) {
           return reply(403, { error: "رمز المدير الحالي غير صحيح." });
         }
-        await clearFailedLogin(rate.key);
+        await releaseFailedLogin(rate);
       }
       if (body.new_pin !== undefined) {
         if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN الجديد غير صالح." });
@@ -1881,14 +1889,15 @@ async function handle(req: Request) {
     try {
       const principal = await findPrincipal(body.pin, await getPepper());
       if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
+      // A valid PIN is a successful credential check even when the account is
+      // not authorized for Student Affairs; release only this request's slot.
+      await releaseFailedLogin(rate);
       if (hasFullAdministrativeAccess(principal) && !(await adminStudentAffairsAccessEnabled())) {
-        await clearFailedLogin(rate.key);
         return reply(403, { error: "تم تعليق دخول مدير النظام إلى شؤون الطلبة مؤقتاً للاختبار؛ يمكن إعادة الصلاحية دون تغيير الحساب." });
       }
       if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) {
         return reply(403, { error: "هذا الحساب غير مخوّل لدخول شؤون الطلبة" });
       }
-      await clearFailedLogin(rate.key);
       const token = hex(crypto.getRandomValues(new Uint8Array(32)));
       const expires = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000).toISOString();
       await db.from("student_affairs_sessions").delete().lt("expires_at", new Date().toISOString());
