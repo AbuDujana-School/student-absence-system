@@ -72,7 +72,7 @@ Deno.test("analytics reader falls back to per-class attendance reads when batch 
 
   const result = await fetchAnalyticsBatch(db, classes, [], "2026-01-01", "2026-12-31");
 
-  assertEquals(result.attendanceRowsByClass.get("9/1")?.length, 1);
+  assertEquals(result.attendanceRowsByClass.get("9/1")?.length, 11);
   assertEquals(result.attendanceSessionsByClass.get("9/1"), 11);
   assertEquals(result.attendanceSessionsByClass.get("9/2"), 22);
   assertEquals(db.calls.filter((call) => call.table === "attendance").length, 3);
