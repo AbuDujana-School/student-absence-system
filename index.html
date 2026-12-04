@@ -7570,18 +7570,20 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send roster/record data and allowlisted non-secret settings through the authenticated
+ * app-session gateway. Teacher credentials, administrator PIN settings, and duty-report
+ * workflows remain on dedicated paths until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -7589,6 +7591,13 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   }
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
     throw new Error("مفتاح حفظ جدول المدرسة غير مطابق للإعداد المعتمد.");
+  }
+  if (table === "school_settings" &&
+      (!Array.isArray(rows) || !rows.every(row =>
+        row && typeof row.key === "string" &&
+        (row.key === "duty_module" || row.key === "custom_categories")
+      ))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مسموح عبر بوابة المزامنة العامة.");
   }
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل المزامنة.");
@@ -9026,10 +9035,9 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await robustUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key', 1);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9054,8 +9062,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
