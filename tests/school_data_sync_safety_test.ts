@@ -417,14 +417,14 @@ Deno.test("online cloud saves without a secure session stay local and never uplo
   assert(noUpload > durableSave && upload > noUpload, "Unauthenticated saves must return before any cloud upload snapshot is created");
 });
 
-Deno.test("verified secure sessions reuse server-returned permissions without a duplicate gateway read", () => {
-  const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
+Deno.test("verified secure sessions reuse server-returned permissions and never downgrade to public teacher REST", () => {
+  const refresh = section("async function refreshActiveUserPermissions()", "let distronDashboardStageStartedAt");
   const securePrincipal = refresh.indexOf("const securePrincipal = appAuthSession?.principal");
-  const gatewayRead = refresh.indexOf("action: 'app_data_gateway_read'");
-  assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
+  const gatewayRead = refresh.indexOf("await fetchAllPaginated('teachers'");
+  assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before any additional gateway refresh");
   assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy sessions must retain their compatibility fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "Legacy sessions must retain the existing permissions refresh path");
+  assert(!refresh.includes("sb.from('teachers')"), "Permission refresh must not call public teacher REST");
+  assert(!refresh.includes("allowLegacyFallback"), "Denied gateway reads must never downgrade to a legacy public endpoint");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
   assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"), "A restored secure session must be verified before permissions are reused");
