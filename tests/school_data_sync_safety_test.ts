@@ -355,7 +355,7 @@ Deno.test("permission refresh never reads the public teacher table and selects t
   const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
   assert(refresh.includes("if (!token) return"), "Offline-only sessions must use cached permissions without a public read");
   assert(refresh.includes('action: \'app_data_gateway_read\''), "Permission refresh must use the authenticated gateway");
-  assert(refresh.includes("result?.rows.find(row => row?.name === user.name)"), "Directory ordering must never select another teacher's permissions");
+  assert(refresh.includes("result.rows.find(row => row?.name === user.name)"), "Directory ordering must never select another teacher's permissions");
   assert(!refresh.includes("allowLegacyFallback") && !refresh.includes("sb.from('teachers')"), "Public REST fallback must be absent");
 });
 
@@ -425,7 +425,7 @@ Deno.test("verified secure sessions reuse server-returned permissions without a 
   assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
   assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
   assert(refresh.includes("if (!token) return"), "Offline-only sessions must use cached permissions without a public read");
-  assert(refresh.includes("result?.rows.find(row => row?.name === user.name)"), "Gateway refresh must select the authenticated account from the directory");
+  assert(refresh.includes("result.rows.find(row => row?.name === user.name)"), "Gateway refresh must select the authenticated account from the directory");
   assert(!refresh.includes("allowLegacyFallback") && !refresh.includes("sb.from('teachers')"), "Legacy public REST fallback must be removed");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
