@@ -1,5 +1,31 @@
+Deno.test("changing User-Agent does not create a new login attempt identity", () => {
+  const first = new Headers({
+    "cf-connecting-ip": "203.0.113.10",
+    "user-agent": "Browser One",
+    "x-forwarded-for": "198.51.100.90",
+  });
+  const second = new Headers({
+    "cf-connecting-ip": "203.0.113.10",
+    "user-agent": "Browser Two",
+    "x-forwarded-for": "198.51.100.91",
+  });
+  assertEquals(getLoginRateLimitIdentity(first), "203.0.113.10");
+  assertEquals(getLoginRateLimitIdentity(second), "203.0.113.10");
+});
+
+Deno.test("login rate-limit identity prefers the platform client IP and safely falls back", () => {
+  assertEquals(getLoginRateLimitIdentity(new Headers({
+    "x-real-ip": "203.0.113.11",
+    "x-forwarded-for": "198.51.100.20, 198.51.100.21",
+  })), "203.0.113.11");
+  assertEquals(getLoginRateLimitIdentity(new Headers({
+    "x-forwarded-for": "198.51.100.20, 198.51.100.21",
+  })), "198.51.100.20");
+  assertEquals(getLoginRateLimitIdentity(new Headers()), "unknown");
+});
+
 import { assertEquals, assertRejects } from "jsr:@std/assert";
-import { clearLoginAttempts, consumeLoginAttempt } from "./login_rate_limit.ts";
+import { clearLoginAttempts, consumeLoginAttempt, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
 
 type AttemptRow = {
   client_key: string;
