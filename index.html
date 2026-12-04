@@ -7559,21 +7559,23 @@ async function flushPendingDeletes() { return false; }
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
   "students",
+  "teachers",
   "attendance",
   "behaviors",
+  "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
+  teachers: "name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
+  duty_reports: "id",
 };
 
-/**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
- */
+/** All school-table writes use the verified app session; no public REST fallback exists. */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
     throw new Error("هذا الجدول غير مفعّل حالياً عبر بوابة المزامنة الآمنة.");
@@ -7596,102 +7598,47 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
-  // A failed gateway request is never retried through the public anon REST endpoint.
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table) || APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
+    throw new Error("تم إيقاف الحفظ المباشر لجدول غير معتمد؛ بقيت التعديلات المحلية محفوظة.");
+  }
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
-    if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
-      await appDataGatewayUpsert(table, chunk, onConflictCols);
-      continue;
-    }
-    const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
-    if (error) {
-      const code = String(error?.code || error?.status || 'unknown');
-      console.error(`Cloud upsert failed for ${table}; local dirty state retained (code ${code}).`);
-      throw new Error(`تعذر حفظ البيانات في جدول "${table}" (رمز ${code}).`);
-    }
+    await appDataGatewayUpsert(table, chunk, onConflictCols);
   }
 }
 
-async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
-  // Use asynchronous XHR for school-table reads. The verified app_login/app_session
-  // flow is separate from Supabase Auth; the Supabase JS query thenable and the
-  // native fetch path both stalled during the isolated bootstrap before issuing
-  // a table request. XHR keeps the request asynchronous and observable.
+async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 500) {
+  // School records are read through the authenticated app-session gateway only.
+  // The Edge Function applies current principal, field projection and class scope.
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل تحميل بيانات المدرسة.");
+  const limit = Math.max(1, Math.min(500, Number(pageSize) || 500));
   const all = [];
-  let from = 0;
+  let offset = 0;
   while (true) {
-    const url = new URL(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tableName)}`);
-    url.searchParams.set('select', selectCols);
-    url.searchParams.set('limit', String(pageSize));
-    url.searchParams.set('offset', String(from));
-    console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-start`, { from, pageSize });
-    try {
-      const data = await new Promise((resolve, reject) => {
-        const request = new XMLHttpRequest();
-        request.open('GET', url.toString(), true);
-        request.timeout = 60000;
-        for (const [name, value] of Object.entries(getSupabasePublicDataHeaders())) {
-          request.setRequestHeader(name, value);
-        }
-        request.setRequestHeader('Accept', 'application/json');
-        request.onreadystatechange = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-ready-state`, {
-            readyState: request.readyState,
-            status: request.status
-          });
-        };
-        request.onloadend = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-loadend`, {
-            readyState: request.readyState,
-            status: request.status
-          });
-        };
-        request.onload = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-response`, { status: request.status });
-          if (request.status < 200 || request.status >= 300) {
-            const error = new Error(request.responseText || `Cloud read failed for ${tableName}: HTTP ${request.status}`);
-            error.status = request.status;
-            reject(error);
-            return;
-          }
-          try {
-            const parsed = JSON.parse(request.responseText || 'null');
-            if (!Array.isArray(parsed)) throw new Error(`Invalid cloud response for ${tableName}.`);
-            resolve(parsed);
-          } catch (error) {
-            reject(error);
-          }
-        };
-        request.onerror = () => reject(new Error(`Network error while reading cloud table ${tableName}.`));
-        request.ontimeout = () => {
-          const error = new Error(`Cloud read timed out for ${tableName}.`);
-          error.code = 'APP_SYNC_TABLE_READ_TIMEOUT';
-          reject(error);
-        };
-        request.onabort = () => reject(new Error(`Cloud read aborted for ${tableName}.`));
-        request.send();
-        console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-sent`, { from });
-      });
-      console.info(`[AUTH_TRACE] table-read:${tableName}:response-parsed`, { rowCount: data.length });
-      if (data.length === 0) break;
-      all.push(...data);
-      if (data.length < pageSize) break;
-      from += pageSize;
-    } catch (error) {
-      console.warn(`[AUTH_TRACE] table-read:${tableName}:fetch-failed`, {
-        message: error?.message || String(error),
-        status: error?.status || null,
-        code: error?.code || null
-      });
-      throw error;
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-start`, { offset, limit });
+    const result = await appAuthRequest({
+      action: "app_data_gateway_read",
+      table: tableName,
+      offset,
+      limit,
+    }, token);
+    const page = Array.isArray(result?.rows) ? result.rows : null;
+    if (!page) throw new Error(`استجابة بوابة البيانات غير صالحة للجدول ${tableName}.`);
+    all.push(...page);
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-page`, { offset, rowCount: page.length });
+    if (all.length > 100000) throw new Error(`تجاوز عدد سجلات ${tableName} الحد الآمن للمزامنة.`);
+    if (result.next_offset === null || result.next_offset === undefined) break;
+    if (!Number.isInteger(result.next_offset) || result.next_offset <= offset || result.next_offset > 100000) {
+      throw new Error(`مؤشر متابعة بوابة البيانات غير صالح للجدول ${tableName}.`);
     }
+    offset = result.next_offset;
   }
   return all;
 }
 
+/* ============ Duty helpers ============ */
 /* ============ Duty helpers ============ */
 function normalizeDutyModule(value) {
   const d = value && typeof value === 'object' ? value : {};
@@ -8655,23 +8602,33 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
+      // Keep already-cached credential verifiers for other staff on this device.
+      // The gateway returns a teacher's own credentials (or the full directory to
+      // a full administrator); missing remote credentials never erase an existing
+      // offline snapshot or force a PIN reset.
+      const cachedTeachers = new Map((db.teachers || []).map(item => [String(item.name), item]));
+      const cachedCustomUsers = new Map((db.customUsers || []).map(item => [String(item.name), item]));
       db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
         const p = t.permissions || {};
+        const cached = cachedTeachers.get(String(t.name));
         const mustChange = p.mustChangePin === true || t.must_change_pin === true;
         return {
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
+          pin_hash: t.pin_hash || cached?.pin_hash || null,
+          pin_salt: t.pin_salt || cached?.pin_salt || null,
           mustChangePin: mustChange,
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
-        permissions: t.permissions || {}
-      }));
+      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => {
+        const cached = cachedCustomUsers.get(String(t.name));
+        return {
+          name: t.name,
+          pin_hash: t.pin_hash || cached?.pin_hash || null,
+          pin_salt: t.pin_salt || cached?.pin_salt || null,
+          permissions: t.permissions || {}
+        };
+      });
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
@@ -8909,15 +8866,7 @@ async function saveSystemDataToCloud(options = {}) {
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
       if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
+        // Student Affairs-managed permission keys are merged and protected server-side.
         await robustUpsert('teachers', rows, 'name', 100);
       }
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
@@ -8952,18 +8901,16 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.admin_pin) {
       if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
+        await robustUpsert('school_settings', [{
           key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+        }], 'key', 100);
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await robustUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key', 100);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -8988,8 +8935,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 100);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
@@ -9464,12 +9410,8 @@ async function refreshActiveUserPermissions() {
       }
     }
     if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
+      // Never fall back to anonymous REST for teacher identity or permissions.
+      throw new Error("تعذر التحقق من صلاحيات الحساب عبر جلسة التطبيق الآمنة. أعد تسجيل الدخول.");
     }
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
@@ -10956,7 +10898,20 @@ async function loadComprehensiveAbsenceReportData(from,to,options){
   const localDirtyRows=dirtyKeys.map(function(recordKey){const row=db.attendance?.[recordKey];if(!row)return null;return {record_key:recordKey,date_str:row.date,class_name:row.className,teacher_name:row.teacher,period:row.period,records:row.records,updated_at:row.timestamp};}).filter(Boolean);
   let index,meta;
   try{
-    const result=await window.AdminAttendanceReportData.fetchRange({baseUrl:SUPABASE_URL,from:from,to:to,headers:getSupabasePublicDataHeaders(),XMLHttpRequestImpl:XMLHttpRequest});
+    const reportSessionToken=appAuthSession?.token||readAppAuthToken();
+    if(!reportSessionToken)throw new Error("أعد تسجيل الدخول الآمن قبل تحميل تقرير الغياب.");
+    const result=await window.AdminAttendanceReportData.fetchRange({
+      from:from,
+      to:to,
+      fetchPage:({from_date,to_date,offset,limit})=>appAuthRequest({
+        action:"app_data_gateway_read",
+        table:"attendance",
+        from_date:from_date,
+        to_date:to_date,
+        offset:offset,
+        limit:limit
+      },reportSessionToken)
+    });
     const useLocalFallback=result.rows.length===0&&localRows.length>0;
     index=window.AdminAttendanceReportData.buildIndex(useLocalFallback?localRows:result.rows,localDirtyRows,from,to);
     meta={source:useLocalFallback?'local-cache':'cloud',rows:useLocalFallback?localRows.length:result.rows.length,localDirtyRows:localDirtyRows.length,pages:result.pages,from:from,to:to};
