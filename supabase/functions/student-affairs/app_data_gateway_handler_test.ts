@@ -25,7 +25,6 @@ function fixture(options: {
     order(...args: unknown[]) { calls.push(["order", ...args]); return this; },
     async range(...args: unknown[]) { calls.push(["range", ...args]); return { data, error: null }; },
     async maybeSingle() { calls.push(["maybeSingle"]); return { data: options.adminSetting ?? null, error: null }; },
-    async maybeSingle() { calls.push(["maybeSingle"]); return { data: options.adminSetting ?? null, error: null }; },
   };
   const deps = {
     headers,
