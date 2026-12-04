@@ -1,0 +1,176 @@
+name: Secure school data gateway regression
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "admin-comprehensive-absence-report-data.js"
+      - "supabase/functions/student-affairs/**"
+      - "supabase/migrations/20261204070000_secure_public_school_table_access.sql"
+      - "supabase/functions/student-affairs/tests/sql/public_school_data_access_lockdown.sql"
+      - "tests/admin_attendance_report_gateway_test.mjs"
+      - ".github/workflows/secure-school-data-gateway.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "admin-comprehensive-absence-report-data.js"
+      - "supabase/functions/student-affairs/**"
+      - "supabase/migrations/20261204070000_secure_public_school_table_access.sql"
+      - "supabase/functions/student-affairs/tests/sql/public_school_data_access_lockdown.sql"
+      - "tests/admin_attendance_report_gateway_test.mjs"
+      - ".github/workflows/secure-school-data-gateway.yml"
+
+jobs:
+  gateway-unit-and-report-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test date-bounded attendance report gateway reader
+        run: node --test tests/admin_attendance_report_gateway_test.mjs
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check the authenticated app-data gateway
+        run: deno check supabase/functions/student-affairs/index.ts supabase/functions/student-affairs/app_data_gateway_handler.ts supabase/functions/student-affairs/app_data_gateway_write.ts supabase/functions/student-affairs/app_data_gateway_policy.ts
+
+      - name: Test gateway authorization, field projection, reads and writes
+        run: deno test supabase/functions/student-affairs/app_data_gateway_policy_test.ts supabase/functions/student-affairs/app_data_gateway_handler_test.ts supabase/functions/student-affairs/app_data_gateway_write_test.ts
+
+  public-school-access-lockdown-integration:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: public_school_access_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d public_school_access_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: public_school_access_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare isolated school schema with intentionally public access
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+
+          CREATE TABLE public.classes (name text PRIMARY KEY);
+          CREATE TABLE public.students (
+            class_name text NOT NULL,
+            student_name text NOT NULL,
+            PRIMARY KEY (class_name, student_name)
+          );
+          CREATE TABLE public.teachers (
+            id bigserial PRIMARY KEY,
+            name text NOT NULL UNIQUE,
+            role text NOT NULL DEFAULT 'teacher',
+            permissions jsonb NOT NULL DEFAULT '{}'::jsonb,
+            pin_hash text,
+            pin_salt text,
+            must_change_pin boolean DEFAULT false
+          );
+          CREATE TABLE public.attendance (
+            record_key text PRIMARY KEY,
+            date_str text NOT NULL,
+            class_name text NOT NULL,
+            period integer NOT NULL,
+            teacher_name text,
+            records jsonb NOT NULL DEFAULT '{}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.behaviors (
+            record_key text PRIMARY KEY,
+            date_str text NOT NULL,
+            class_name text NOT NULL,
+            period integer NOT NULL,
+            teacher_name text,
+            records jsonb NOT NULL DEFAULT '{}'::jsonb,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb NOT NULL);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY,
+            date_str text NOT NULL,
+            day_num text,
+            period integer,
+            class_name text,
+            subject text,
+            teacher_name text,
+            reported_by text,
+            status text DEFAULT 'pending',
+            reviewed_by text,
+            reviewed_at timestamptz,
+            created_at timestamptz DEFAULT now()
+          );
+
+          ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.behaviors ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+            ON public.classes, public.students, public.teachers, public.attendance,
+               public.behaviors, public.school_settings, public.duty_reports
+            TO anon, authenticated;
+
+          CREATE POLICY public_all_classes ON public.classes FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_students ON public.students FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_attendance ON public.attendance FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_behaviors ON public.behaviors FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_duty_reports ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+
+          CREATE OR REPLACE FUNCTION public.get_app_sync_manifest()
+          RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT '{}'::jsonb $$;
+          GRANT EXECUTE ON FUNCTION public.get_app_sync_manifest() TO anon, authenticated, service_role;
+
+          INSERT INTO public.classes VALUES ('10/1');
+          INSERT INTO public.students VALUES ('10/1', 'gateway-lockdown-test-student');
+          INSERT INTO public.teachers(name, role, permissions, pin_hash, pin_salt)
+            VALUES ('gateway-lockdown-test-teacher', 'teacher', '{"category":"العلوم"}', 'test-hash', 'test-salt');
+          INSERT INTO public.attendance(record_key,date_str,class_name,period,teacher_name,records)
+            VALUES ('gateway-lockdown-test-attendance','2026-12-04','10/1',1,'gateway-lockdown-test-teacher','{"Student":"absent"}');
+          INSERT INTO public.behaviors(record_key,date_str,class_name,period,teacher_name,records)
+            VALUES ('gateway-lockdown-test-behavior','2026-12-04','10/1',1,'gateway-lockdown-test-teacher','{"Student":{"type":"positive"}}');
+          INSERT INTO public.school_settings VALUES ('duty_module','{"graceMinutes":5,"periods":[]}');
+          INSERT INTO public.duty_reports(id,date_str,period,class_name,reported_by,status)
+            VALUES ('gateway-lockdown-test-duty-report','2026-12-04',1,'10/1','gateway-lockdown-test-teacher','pending');
+          SQL
+
+      - name: Apply the public school table access lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204070000_secure_public_school_table_access.sql
+
+      - name: Verify grants, RLS, metadata RPC and preservation of all seeded rows
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_school_data_access_lockdown.sql
