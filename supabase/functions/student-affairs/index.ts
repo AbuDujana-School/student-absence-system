@@ -26,7 +26,7 @@ import {
 } from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
-import { consumeLoginAttempt, clearLoginAttempts } from "./login_rate_limit.ts";
+import { consumeLoginAttempt, clearLoginAttempts, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
@@ -184,8 +184,9 @@ async function readAuthorizedAppSession(authorization: unknown) {
 }
 
 async function clientKey(req: Request) {
-  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  return await sha256(ip + "|" + (req.headers.get("user-agent") || "unknown"));
+  // The proxy IP is the stable rate-limit identity. User-Agent is caller-controlled
+  // and must not create a fresh attempt bucket when changed.
+  return await sha256(getLoginRateLimitIdentity(req.headers));
 }
 async function rateLimit(req: Request) {
   let key = "";
