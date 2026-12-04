@@ -209,13 +209,14 @@ Deno.test("a teacher retains their own non-secret permission profile for the sig
     role: "teacher",
     permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
     must_change_pin: true,
-    pin_hash: "secret", must_change_pin: true,
+    pin_hash: "secret",
     pin_salt: "salt",
   };
   assertEquals(projectAppDataRowForPrincipal("teachers", own, teacher), {
     name: "Teacher A",
     role: "teacher",
     permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
+    must_change_pin: true,
   });
 });
 
