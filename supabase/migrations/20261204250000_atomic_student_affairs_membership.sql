@@ -22,7 +22,8 @@ declare
   v_saved_permissions jsonb;
   v_revoked_sessions integer := 0;
 begin
-  if p_principal_type not in ('teacher', 'custom')
+  if p_principal_type is null
+     or p_principal_type not in ('teacher', 'custom')
      or nullif(btrim(p_principal_name), '') is null
      or jsonb_typeof(p_permission_row) is distinct from 'object' then
     raise exception 'Invalid Student Affairs membership input' using errcode = '22023';
@@ -158,7 +159,7 @@ begin
   end if;
 
   select
-    coalesce((v_permissions ->> 'studentAffairs')::boolean, false)
+    coalesce(v_permissions -> 'studentAffairs' = 'true'::jsonb, false)
     or coalesce(v_permissions ->> 'student_affairs_role', '') in ('team_leader', 'supervisor', 'visitor')
     or exists (
       select 1
