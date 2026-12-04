@@ -194,20 +194,53 @@ Deno.test("empty server-derived class scope returns an empty page without queryi
 });
 
 
-Deno.test("authenticated teacher directory reads return all safe profiles without PIN hashes or salts", async () => {
+Deno.test("regular teacher directory reads retain the own profile but minimize other permission metadata", async () => {
   const { deps, calls } = fixture({
     rows: [
-      { name: "Teacher A", role: "teacher", permissions: { dutyDay: "Sunday" }, pin_hash: "never", pin_salt: "never" },
-      { name: "Teacher B", role: "teacher", permissions: { reserve: true }, pin_hash: "never", pin_salt: "never" },
+      {
+        name: "Teacher A", role: "teacher",
+        permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true },
+        pin_hash: "never", pin_salt: "never",
+      },
+      {
+        name: "Teacher B", role: "teacher",
+        permissions: {
+          category: "رياضيات", dutyDay: "Monday", admin: true, additionalAdmin: true,
+          teachers: true, users: true, studentAffairs: true, reserve: true,
+        },
+        pin_hash: "never", pin_salt: "never",
+      },
     ],
   });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
   assertEquals((await body(response)).rows, [
-    { name: "Teacher A", role: "teacher", permissions: { dutyDay: "Sunday" } },
-    { name: "Teacher B", role: "teacher", permissions: { reserve: true } },
+    { name: "Teacher A", role: "teacher", permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true } },
+    { name: "Teacher B", role: "teacher", permissions: { category: "رياضيات", dutyDay: "Monday" } },
   ]);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+});
+
+Deno.test("authorized Additional Admin teacher-directory reads retain the granted management profile", async () => {
+  const additional = {
+    type: "admin" as const, adminScope: "additional" as const,
+    name: "Additional Admin", permissions: { teachers: true },
+  };
+  const { deps } = fixture({
+    principal: additional,
+    session: { principal: { type: "admin", name: additional.name } },
+    rows: [{
+      name: "Teacher B", role: "teacher",
+      permissions: { category: "رياضيات", admin: true, additionalAdmin: true, reserve: true },
+      pin_hash: "never", pin_salt: "never",
+    }],
+  });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals((await body(response)).rows, [{
+    name: "Teacher B", role: "teacher",
+    permissions: { category: "رياضيات", admin: true, additionalAdmin: true, reserve: true },
+  }]);
 });
 
 Deno.test("regular app sessions read only duty and category settings, never administrator PIN values", async () => {
