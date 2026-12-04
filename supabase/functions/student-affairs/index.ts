@@ -1162,7 +1162,10 @@ async function handle(req: Request) {
       });
       if (error) throw error;
       if (result?.ok !== true) throw new Error("Own PIN update was not confirmed.");
-      return reply(200, { ok: true });
+      // admin_manage_beneficiary revokes sessions for this account on PIN rotation.
+      // Issue a replacement session only after the database confirms the new credential.
+      const refreshedSession = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
+      return reply(200, { ok: true, ...refreshedSession, principal });
     } catch (error) {
       console.error("Secure own PIN update failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر حفظ رمز الدخول الجديد. لم يتم تأكيد التغيير." });
@@ -1186,7 +1189,7 @@ async function handle(req: Request) {
         return reply(400, { error: "توجد أسماء مكررة أو غير صالحة في دفعة الحسابات." });
       }
       const { data: existingRows, error: existingError } = await db.from("teachers")
-        .select("name,role,permissions").in("name", names);
+        .select("name,role,permissions,pin_hash,pin_salt").in("name", names);
       if (existingError) throw existingError;
       const existingByName = new Map((existingRows || []).map(row => [row.name, row]));
       const roles = new Set(["teacher", "custom"]);
@@ -1204,7 +1207,7 @@ async function handle(req: Request) {
           containsSecret(nested)
         );
       };
-      const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; pinHash: string; pinSalt: string; existing: any }> = [];
+      const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
       for (const row of rows) {
         const name = String(row.name).trim();
         const role = row.role;
@@ -1239,7 +1242,13 @@ async function handle(req: Request) {
             (permissions.admin === true || permissions.additionalAdmin === true)) {
           return reply(403, { error: "لا يمكن منح صلاحيات إدارية مرتفعة من هذه الجلسة." });
         }
-        prepared.push({ name, role, permissions, pinHash, pinSalt, existing });
+        const rotatePin = !existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt;
+        prepared.push({
+          name, role, permissions,
+          pinHash: rotatePin ? pinHash : null,
+          pinSalt: rotatePin ? pinSalt : null,
+          existing
+        });
       }
       let savedCount = 0;
       for (const row of prepared) {
