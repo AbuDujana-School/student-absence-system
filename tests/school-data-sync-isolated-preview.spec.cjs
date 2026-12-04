@@ -78,6 +78,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   const reads = new Map();
   const projections = new Map();
   const functionActions = [];
+  const appDataGatewayReads = [];
   const blockedWrites = [];
   const unexpectedSupabaseTraffic = [];
   const pageErrors = [];
@@ -231,6 +232,42 @@ test("school sync projections and timetable access reads stay isolated and minim
       return;
     }
 
+    if (url.pathname === "/functions/v1/student-affairs" && method === "POST") {
+      let payload = {};
+      try { payload = JSON.parse(request.postData() || "{}"); } catch (_) {}
+      const action = String(payload.action || "");
+      if (action !== "app_data_gateway_read") {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
+        return;
+      }
+      const table = String(payload.table || "");
+      const authorization = request.headers().authorization || "";
+      const tokenValid = /^Bearer [a-f0-9]{64}$/i.test(authorization);
+      if (!tokenValid) {
+        await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Missing synthetic app session" }) });
+        return;
+      }
+      if (!["students", "attendance", "behaviors"].includes(table)) {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected private table" }) });
+        return;
+      }
+      const offset = Number.isInteger(payload.offset) && payload.offset >= 0 ? payload.offset : 0;
+      const limit = Number.isInteger(payload.limit) && payload.limit > 0 && payload.limit <= 500 ? payload.limit : 200;
+      const rows = (fixtures[table] || []).slice(offset, offset + limit);
+      const nextOffset = rows.length === limit ? offset + rows.length : null;
+      reads.set(table, (reads.get(table) || 0) + 1);
+      appDataGatewayReads.push({ table, offset, limit, tokenValid, authorizationPresent: true });
+      console.log("[QA_ROUTE_NODE] gateway-read " + JSON.stringify({ table, offset, limit, rowCount: rows.length, tokenValid }));
+      await route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({ rows, next_offset: nextOffset }),
+      });
+      return;
+    }
+
     if (url.pathname.startsWith("/rest/v1/")) {
       if (method !== "GET" && method !== "HEAD") {
         blockedWrites.push({ method, path: url.pathname });
@@ -372,7 +409,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   // failure from a stall elsewhere in loadSystemDataFromCloud.
   requestPhase = "synthetic-session-rpc";
   const syntheticSessionRpc = await page.evaluate(async () => {
-    activeUser = { type: "admin", name: "QA_ONLY_ADMIN", permissions: { admin: true } };
+    activeUser = { type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: { admin: true } };
     appAuthSession = {
       token: "a".repeat(64),
       expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
@@ -683,10 +720,18 @@ test("school sync projections and timetable access reads stay isolated and minim
     JSON.stringify({ actualPersistenceProbe, browserConsole, pageErrors })).toBeFalsy();
   expect(actualPersistenceProbe.settled && actualPersistenceProbe.saved, "Actual persistence helper must save the offline snapshot").toBe(true);
 
-  // The real transport made exactly one isolated request per allowed table.
+  // Sensitive records must come through the authenticated app-data gateway;
+  // other tables remain on their separately reviewed legacy read paths for now.
   for (const table of TABLES) {
     expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
-    expect(projections.get(table), "Narrow projection for " + table).toBe(expectedSelects[table]);
+  }
+  for (const table of ["students", "attendance", "behaviors"]) {
+    const gatewayReadsForTable = appDataGatewayReads.filter(item => item.table === table);
+    expect(gatewayReadsForTable.length, "Authenticated gateway reads for " + table).toBe(1);
+    expect(gatewayReadsForTable[0].tokenValid, "Gateway read must carry a verified app-session bearer token for " + table).toBe(true);
+  }
+  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
+    expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedSelects[table]);
   }
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {

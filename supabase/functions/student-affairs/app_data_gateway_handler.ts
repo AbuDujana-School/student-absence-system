@@ -65,6 +65,9 @@ export async function handleAppDataGatewayRead(
     : await deps.resolveScope(principal);
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
     table === "behaviors" ? (scope.allowedBehaviorClasses || scope.allowedClasses) : scope.allowedClasses;
+  if (["classes", "students", "attendance", "behaviors"].includes(table) && tableClasses.length === 0) {
+    return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
+  }
   const firstClass = tableClasses[0] || "";
   const probe: Record<string, unknown> | null =
     table === "classes" ? { name: firstClass } :

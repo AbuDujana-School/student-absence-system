@@ -82,7 +82,8 @@ Deno.test("attendance and behavior use separate server-side class grants", async
     scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["7/1"], allowedBehaviorClasses: [] },
   });
   const behaviorResponse = await request({ table: "behaviors" }, behaviorDeps);
-  assertEquals(behaviorResponse.status, 403);
+  assertEquals(behaviorResponse.status, 200);
+  assertEquals(await body(behaviorResponse), { rows: [], next_offset: null });
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
@@ -172,4 +173,15 @@ Deno.test("duty management reads schoolwide logs while daily-duty reporters are 
   assertEquals(allResponse.status, 200);
   assertEquals(all.calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
   assertEquals(all.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+});
+
+
+Deno.test("empty server-derived class scope returns an empty page without querying private records", async () => {
+  for (const table of ["students", "attendance", "behaviors"]) {
+    const { deps, calls } = fixture({ scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] } });
+    const response = await request({ table }, deps);
+    assertEquals(response.status, 200);
+    assertEquals(await body(response), { rows: [], next_offset: null });
+    assertEquals(calls.some(([name]) => name === "from"), false);
+  }
 });
