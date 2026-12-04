@@ -37,14 +37,16 @@ Deno.test("Student Affairs save does not enqueue a stale full teacher overwrite"
   assert(!save.includes("dirtySets.teachers.add(name)"), "Student Affairs save must not enqueue a stale full teacher upsert");
 });
 
-Deno.test("general teacher sync preserves server-managed permissions before full-row upsert", () => {
+Deno.test("general teacher sync reads canonical permissions through the secure gateway before full-row upsert", () => {
   const syncStart = html.indexOf("const teacherKeys = [...(syncDirty.teachers || [])]");
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
   assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
   const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes(".select('name,permissions')"), "Teacher sync must read canonical server permissions");
-  assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
-  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
+  const canonicalRead = sync.indexOf("await fetchAllPaginated('teachers', 'name,permissions', 500)");
+  const merge = sync.indexOf("saMergeServerManagedTeacherPermissions");
+  const upload = sync.indexOf("await robustUpsert('teachers', rows, 'name', 100)");
+  assert(canonicalRead >= 0 && merge > canonicalRead && upload > merge, "Canonical server permissions must be fetched through the authenticated gateway and merged before the upsert");
+  assert(!sync.includes("sb.from('teachers')"), "Teacher sync must never read canonical permissions through public REST");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
