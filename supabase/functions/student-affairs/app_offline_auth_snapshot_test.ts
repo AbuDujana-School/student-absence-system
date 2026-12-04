@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "jsr:@std/assert";
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert";
 import { loadAppOfflineAuthSnapshot } from "./app_offline_auth_snapshot.ts";
 
 Deno.test("offline authentication snapshot returns only approved teacher credential fields and admin PIN verifier", async () => {
