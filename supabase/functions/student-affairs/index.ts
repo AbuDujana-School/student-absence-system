@@ -1183,6 +1183,41 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "app_generate_unique_pins") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal) return reply(401, { error: "تعذر التحقق من الحساب الحالي." });
+      const canManage = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManage) return reply(403, { error: "توليد رموز حسابات المستفيدين متاح للإدارة المخوّلة فقط." });
+      const count = body.count === undefined ? 20 : Number(body.count);
+      if (!Number.isInteger(count) || count < 1 || count > 40) {
+        return reply(400, { error: "عدد رموز PIN المطلوب غير صالح." });
+      }
+      const loadPepper = createSingleFlightAsyncLoader(getPepper);
+      const pins: string[] = [];
+      const chosen = new Set<string>();
+      for (let attempt = 0; attempt < count * 50 && pins.length < count; attempt++) {
+        const entropy = new Uint16Array(1);
+        crypto.getRandomValues(entropy);
+        const pin = String(1000 + (entropy[0] % 9000));
+        if (chosen.has(pin)) continue;
+        if (await findAppPrincipal(pin, loadPepper)) continue;
+        chosen.add(pin);
+        pins.push(pin);
+      }
+      if (pins.length !== count) {
+        return reply(503, { error: "تعذر توليد مجموعة رموز فريدة حالياً. أعد المحاولة." });
+      }
+      return reply(200, { ok: true, pins });
+    } catch (error) {
+      console.error("Secure unique PIN generation failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر توليد رموز PIN فريدة حالياً." });
+    }
+  }
+
   if (body?.action === "app_sync_beneficiaries") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
