@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -1217,7 +1217,7 @@ async function handle(req: Request) {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
       if (!appSession) return reply(401, { error: "انتهت جلسة التطبيق. سجّل الدخول مجدداً." });
       const principal = appSession.principal;
-      const allowed = principal.type === "admin" || principal.permissions?.studstats === true;
+      const allowed = canReadStudentAffairsActivity(principal);
       if (!allowed) return reply(403, { error: "عرض مراقبة أداء شؤون الطلبة يتطلب صلاحية الإحصائيات أو صلاحية الإدارة." });
       const from = body.from_date == null ? omanTodayIsoDate() : String(body.from_date);
       const to = body.to_date == null ? from : String(body.to_date);
