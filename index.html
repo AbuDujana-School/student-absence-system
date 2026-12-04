@@ -7705,7 +7705,7 @@ async function appAdminPinUpsert(
   pinRecord,
   newPin = pendingAdminPinPlaintext,
   currentPin = null,
-  forceChange = false
+  forceChange = pendingAdminPinForceChange
 ) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمز المدير.");
