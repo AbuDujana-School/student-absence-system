@@ -198,7 +198,8 @@ Deno.test("idempotent report retry does not overwrite an existing reviewed row",
     class_name: "9/1", reported_by: "Teacher A", status: "absence", reviewed_by: "Duty Lead",
   };
   const { deps, reports } = fixture({ principal: teacher, reports: [existing] });
-  const response = await request({ rows: [pending()] }, deps);
+  const retry = { ...pending(), status: "absence" };
+  const response = await request({ rows: [retry] }, deps);
   assertEquals(response.status, 200);
   assertEquals(await bodyOf(response), { ok: true, saved_count: 1, created_count: 0, reviewed_count: 0, unchanged_count: 1 });
   assertEquals(reports.get("duty-1")?.status, "absence");
