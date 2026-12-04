@@ -266,6 +266,8 @@ export function projectAppDataRow(
       if (row.name === principal.name || isFullAppDataAdmin(principal)) projected[key] = value;
       continue;
     }
+    if (table === "teachers" && key === "must_change_pin" &&
+        row.name !== principal.name && !canManageAppTeacherDirectory(principal)) continue;
     if (isSecretField(key)) continue;
     if (table === "teachers" && key === "permissions") {
       projected[key] = projectTeacherPermissions(value, String(row.name || ""), principal);
