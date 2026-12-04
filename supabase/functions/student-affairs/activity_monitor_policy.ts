@@ -20,3 +20,18 @@ export function omanActivityDateRange(from: string, to: string): {
 export function omanTodayIsoDate(now: Date = new Date()): string {
   return new Date(now.getTime() + OMAN_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+
+/** Match the admin-dashboard authorization rule for the Student Affairs activity monitor. */
+export function canReadStudentAffairsActivity(principal: {
+  type?: unknown;
+  name?: unknown;
+  adminScope?: unknown;
+  permissions?: Record<string, unknown> | null;
+} | null | undefined): boolean {
+  const isGeneralAdmin = principal?.type === "admin" &&
+    (principal.adminScope === "general" || principal.name === "مدير النظام العام");
+  const isDelegatedFullAdmin = principal?.type === "teacher" && principal.permissions?.admin === true;
+  if (isGeneralAdmin || isDelegatedFullAdmin) return true;
+  return principal?.permissions?.studstats === true && principal.permissions?.attendance !== false;
+}
