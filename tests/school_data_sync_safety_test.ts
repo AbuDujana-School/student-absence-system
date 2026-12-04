@@ -618,3 +618,21 @@ Deno.test("offline credential refresh is tied to the current app session and per
   assert(cache.includes("persistOfflineStateWithTimeout()"), "Verifier cache must be durably persisted locally");
   assert(!cache.includes("dirtySets."), "Caching a verifier must not create cloud-sync writes");
 });
+
+
+Deno.test("own-account offline credential cache runs only after authenticated cloud bootstrap succeeds", () => {
+  const finalizer = section("async function finalizeLoginState()", "function hasAdminPanelAccess");
+  const loadSuccess = finalizer.indexOf("if (!loaded)");
+  const cacheCall = finalizer.indexOf("void cacheCurrentPrincipalOfflineCredential()");
+  const cloudLoad = finalizer.indexOf("const loaded = await loadSystemDataFromCloud()");
+  assert(cloudLoad >= 0 && loadSuccess > cloudLoad, "Online cloud bootstrap result must be awaited before caching local PIN material");
+  assert(cacheCall > loadSuccess, "Offline PIN cache must be refreshed only after the cloud load is confirmed successful");
+  assert(finalizer.includes("cloudDataLoadState === 'ready'"), "A previously ready snapshot may refresh only under the ready-state gate");
+});
+
+Deno.test("own-account gateway sync preserves other previously cached offline account records", () => {
+  const map = section("if (shouldLoad('teachers'))", "if (shouldLoad('school_settings'))");
+  assert(map.includes("const nextTeacherRecords = teachersData.filter"), "The visible server teacher result must be mapped separately");
+  assert(map.includes("...(db.teachers || []).filter(item => !visibleTeacherNames.has(item.name))"), "Non-visible device-local offline teacher records must not be discarded");
+  assert(map.includes("...(db.customUsers || []).filter(item => !visibleCustomNames.has(item.name))"), "Non-visible device-local offline custom-user records must not be discarded");
+});
