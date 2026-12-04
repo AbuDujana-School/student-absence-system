@@ -8860,10 +8860,10 @@ async function saveSystemDataToCloud(options = {}) {
         const t = (syncSnapshotDb.teachers || []).find(x => x.name === name);
         if (t) {
           const safePerms = { ...(t.permissions || {}), mustChangePin: !!t.mustChangePin };
-          rows.push({ name: t.name, pin_hash: t.pin_hash, pin_salt: t.pin_salt, role: 'teacher', permissions: safePerms });
+          rows.push({ name: t.name, pin_hash: t.pin_hash, pin_salt: t.pin_salt, must_change_pin: !!t.mustChangePin, role: 'teacher', permissions: safePerms });
         }
         const u = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
-        if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
+        if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, must_change_pin: u.permissions?.mustChangePin === true, role: 'custom', permissions: u.permissions || {} });
       }
       if (rows.length) {
         // Student Affairs-managed permission keys are merged and protected server-side.
