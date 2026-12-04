@@ -85,9 +85,17 @@ begin
     raise exception 'Existing duty report was lost during access lockdown';
   end if;
 
-  if to_regclass('public.teachers_id_seq') is not null and
-     not has_sequence_privilege('service_role','public.teachers_id_seq','USAGE') then
-    raise exception 'service_role lost teacher identity sequence access';
+  if to_regclass('public.teachers_id_seq') is not null then
+    if has_sequence_privilege('anon','public.teachers_id_seq','USAGE') or
+       has_sequence_privilege('anon','public.teachers_id_seq','SELECT') or
+       has_sequence_privilege('authenticated','public.teachers_id_seq','USAGE') or
+       has_sequence_privilege('authenticated','public.teachers_id_seq','SELECT') then
+      raise exception 'A browser role still has access to the teacher identity sequence';
+    end if;
+    if not has_sequence_privilege('service_role','public.teachers_id_seq','USAGE') or
+       not has_sequence_privilege('service_role','public.teachers_id_seq','SELECT') then
+      raise exception 'service_role lost teacher identity sequence access';
+    end if;
   end if;
 end;
 $test$;
