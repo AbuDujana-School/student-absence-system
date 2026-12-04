@@ -44,15 +44,15 @@ for (const action of [
 }
 assert.ok(html.includes("cached.pin_hash"), "Offline teacher PIN cache must be preserved");
 assert.ok(html.includes("refreshOwnOfflineCredential"), "The signed-in account's offline credential must be refreshed through the session gateway");
-const legacyTeacherRoleFilters = html.match(/\.or\("role\.is\.null,role\.eq\.teacher"\)/g) ?? [];
-assert.equal(legacyTeacherRoleFilters.length, 2,
-  "Self-PIN changes and own offline credential reads must accept legacy teacher rows with a null role");
 assert.ok(html.includes("app_data_gateway_write"), "Non-secret settings must use the authenticated generic writer");
 assert.ok(html.includes("app_generate_unique_pins"), "PIN generation must be server-validated, not based on downloaded PIN hashes");
 assert.ok(html.includes("pendingBeneficiaryPins.set(name, pin)"), "New beneficiary PINs must be paired with their one-time creation request");
 assert.ok(html.includes("new_pin: generatedPin"), "Creation requests must let the server recheck the unique PIN before insert");
 
 const edge = readFileSync("supabase/functions/student-affairs/index.ts", "utf8");
+const legacyTeacherRoleFilters = edge.match(/\.or\("role\.is\.null,role\.eq\.teacher"\)/g) ?? [];
+assert.equal(legacyTeacherRoleFilters.length, 2,
+  "Self-PIN changes and own offline credential reads must accept legacy teacher rows with a null role");
 for (const action of ["app_generate_unique_pins", "app_sync_beneficiaries", "app_change_own_pin", "admin_change_system_pin", "app_duty_report_upsert"]) {
   assert.ok(edge.includes(`action === "${action}"`), `Missing authenticated backend action ${action}`);
 }
