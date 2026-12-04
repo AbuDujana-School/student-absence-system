@@ -168,11 +168,13 @@ export function validateAppDataTeacherWriteRows(rows: unknown): Record<string, u
     if (!isRecord(value) || Object.keys(value).some((key) => !allowed.has(key))) return null;
     const name = typeof value.name === "string" ? value.name.trim() : "";
     if (!name || name.length > 160 || (value.role !== "teacher" && value.role !== "custom")) return null;
+    const hasHashField = Object.prototype.hasOwnProperty.call(value, "pin_hash");
+    const hasSaltField = Object.prototype.hasOwnProperty.call(value, "pin_salt");
     const hasHash = typeof value.pin_hash === "string" && /^[a-f0-9]{64}$/i.test(value.pin_hash);
     const hasSalt = typeof value.pin_salt === "string" && /^[a-f0-9]{32}$/i.test(value.pin_salt);
-    const hashIsNull = value.pin_hash === null || value.pin_hash === undefined;
-    const saltIsNull = value.pin_salt === null || value.pin_salt === undefined;
-    if (!((hasHash && hasSalt) || (hashIsNull && saltIsNull))) return null;
+    // Omit both fields for a permission-only update; explicit null/partial
+    // credentials are rejected so routine saves cannot clear an account PIN.
+    if (hasHashField !== hasSaltField || (hasHashField && !(hasHash && hasSalt))) return null;
     if (!isRecord(value.permissions)) return null;
     const row: Record<string, unknown> = {
       name,
