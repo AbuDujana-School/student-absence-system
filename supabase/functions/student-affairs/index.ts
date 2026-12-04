@@ -9,6 +9,7 @@ import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
+  projectStoredUserAppPrincipal, hasDelegatedFullAdminAccess,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
@@ -144,13 +145,8 @@ async function currentAppPrincipal(type: string, name: string): Promise<AppPrinc
     return { type: "admin", adminScope: name === "مدير النظام العام" ? "general" : "additional", name, permissions: effectivePermissions, mustChangePin: false };
   }
   const { data, error } = await db.from("teachers").select("name,role,permissions,must_change_pin").eq("name", name).maybeSingle();
-  if (error || !data || (type === "custom" ? data.role !== "custom" : data.role === "custom")) return null;
-  return {
-    type: type as "teacher" | "custom",
-    name: data.name,
-    permissions: data.permissions && typeof data.permissions === "object" ? data.permissions : {},
-    mustChangePin: data.must_change_pin === true || data.permissions?.mustChangePin === true,
-  };
+  if (error || !data) return null;
+  return projectStoredUserAppPrincipal(type, data);
 }
 
 function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminScope?: unknown } | null | undefined): boolean {
@@ -159,7 +155,7 @@ function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminS
 
 function hasFullAdministrativeAccess(value: { type?: unknown; name?: unknown; adminScope?: unknown; permissions?: Record<string, unknown> | null } | null | undefined): boolean {
   // Delegated full administrators keep their teacher identity and do not become Additional Admins.
-  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true);
+  return isGeneralAdminPrincipal(value) || hasDelegatedFullAdminAccess(value);
 }
 
 async function readAuthorizedAppSession(authorization: unknown) {
