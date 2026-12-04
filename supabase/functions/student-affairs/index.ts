@@ -1288,14 +1288,21 @@ async function handle(req: Request) {
       if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) {
         return reply(400, { error: "دفعة بلاغات المناوبة غير صالحة." });
       }
+      const ids = rows.map(row => typeof row?.id === "string" ? row.id.trim() : "");
+      if (ids.some(id => !id || id.length > 200) || new Set(ids).size !== ids.length) {
+        return reply(400, { error: "توجد معرفات بلاغات مكررة أو غير صالحة." });
+      }
       const canManage = hasFullAdministrativeAccess(principal) || principal.permissions?.dutyManagement === true;
       const canSubmit = principal.type === "teacher" &&
         (principal.permissions?.duty === true || principal.permissions?.dutyToday !== false);
       const statusValues = new Set(["pending", "absence", "late", "swap", "excused", "dismissed"]);
-      const normalized: any[] = [];
+      const normalized: Array<{ row: any; operation: "insert" | "update" }> = [];
+      const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
+      const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
+
       for (const row of rows) {
-        const id = typeof row?.id === "string" ? row.id.trim() : "";
-        if (!id || id.length > 200 || !/^d{4}-d{2}-d{2}$/.test(String(row.date_str || "")) ||
+        const id = ids[rows.indexOf(row)];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.date_str || "")) ||
             !Number.isInteger(Number(row.day_num)) || Number(row.day_num) < 0 || Number(row.day_num) > 6 ||
             !(typeof row.period === "string" || typeof row.period === "number") ||
             !String(row.class_name || "").trim() || String(row.class_name).length > 120 ||
@@ -1306,42 +1313,46 @@ async function handle(req: Request) {
           .select("id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at")
           .eq("id", id).maybeSingle();
         if (readError) throw readError;
+
         if (!existing) {
           if (!canSubmit || String(row.reported_by || "") !== principal.name ||
               row.status !== "pending" || row.reviewed_by || row.reviewed_at) {
             return reply(403, { error: "يمكن للمناوب إرسال بلاغه الجديد فقط بحالة انتظار المراجعة." });
           }
           normalized.push({
-            id,
-            date_str: row.date_str,
-            day_num: Number(row.day_num),
-            period: row.period,
-            class_name: String(row.class_name).trim(),
-            subject: row.subject || null,
-            teacher_name: row.teacher_name || null,
-            reported_by: principal.name,
-            status: "pending",
-            reviewed_by: null,
-            reviewed_at: null,
-            created_at: row.created_at || new Date().toISOString(),
+            operation: "insert",
+            row: {
+              id,
+              date_str: row.date_str,
+              day_num: Number(row.day_num),
+              period: row.period,
+              class_name: String(row.class_name).trim(),
+              subject: row.subject || null,
+              teacher_name: row.teacher_name || null,
+              reported_by: principal.name,
+              status: "pending",
+              reviewed_by: null,
+              reviewed_at: null,
+              created_at: row.created_at || new Date().toISOString(),
+            },
           });
           continue;
         }
-        // Idempotent retry after a partially completed batch: the original
-        // reporter may re-send an identical pending submission, but cannot
-        // alter it or its review state.
-        const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
-        const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
-        const sameOriginal = immutableFields.every(key => normalize(row[key]) === normalize((existing as any)[key]));
+
+        const sameOriginal = immutableFields.every(key =>
+          normalize(row[key]) === normalize((existing as any)[key])
+        );
+        // A retried pending submission by the original reporter is idempotent.
+        // It never grants that reporter permission to edit an existing record.
         if (sameOriginal && canSubmit && existing.reported_by === principal.name &&
             existing.status === "pending" && row.status === "pending" &&
             !row.reviewed_by && !row.reviewed_at && !existing.reviewed_by && !existing.reviewed_at) {
           continue;
         }
-        if (!canManage) return reply(403, { error: "مراجعة بلاغات المناوبة تحتاج إلى صلاحية إدارة المناوبة." });
-        const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
-        const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
-        if (immutableFields.some(key => normalize(row[key]) !== normalize((existing as any)[key]))) {
+        if (!canManage) {
+          return reply(403, { error: "مراجعة بلاغات المناوبة تحتاج إلى صلاحية إدارة المناوبة." });
+        }
+        if (!sameOriginal) {
           return reply(409, { error: "لا يمكن تغيير بيانات البلاغ الأصلية أثناء المراجعة." });
         }
         if (String(row.reviewed_by || "") !== principal.name ||
@@ -1349,17 +1360,21 @@ async function handle(req: Request) {
           return reply(400, { error: "بيانات اعتماد المراجعة غير صالحة." });
         }
         normalized.push({
-          id,
-          status: row.status,
-          reviewed_by: principal.name,
-          reviewed_at: row.reviewed_at,
+          operation: "update",
+          row: {
+            id,
+            status: row.status,
+            reviewed_by: principal.name,
+            reviewed_at: row.reviewed_at,
+          },
         });
       }
-      for (const row of normalized) {
-        const isNew = row.reviewed_by === null;
-        const query = isNew
-          ? db.from("duty_reports").insert(row)
-          : db.from("duty_reports").update(row).eq("id", row.id);
+
+      // All rows are validated and authorized before the first write.
+      for (const item of normalized) {
+        const query = item.operation === "insert"
+          ? db.from("duty_reports").insert(item.row)
+          : db.from("duty_reports").update(item.row).eq("id", item.row.id);
         const { error } = await query;
         if (error) throw error;
       }
