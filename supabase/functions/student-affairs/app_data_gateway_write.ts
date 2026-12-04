@@ -149,7 +149,7 @@ export async function handleAppDataGatewayWrite(
 
     const names = inputRows.map((row) => String(row.name));
     const { data: existingRows, error: existingError } = await deps.db.from("teachers")
-      .select("name,permissions").in("name", names);
+      .select("name,pin_hash,pin_salt,permissions").in("name", names);
     if (existingError) {
       console.error("App teacher gateway preflight failed", { code: (existingError as any)?.code || null });
       return gatewayWriteReply(500, { error: "تعذر التحقق من صلاحيات الحسابات الحالية." }, deps.headers);
@@ -172,7 +172,16 @@ export async function handleAppDataGatewayWrite(
           else delete nextPermissions[key];
         }
       }
-      return { ...row, permissions: nextPermissions };
+      const safeCredentialFields: Record<string, unknown> = {};
+      if (!Object.prototype.hasOwnProperty.call(row, "pin_hash") &&
+          typeof existing?.pin_hash === "string" && /^[a-f0-9]{64}$/i.test(existing.pin_hash)) {
+        safeCredentialFields.pin_hash = existing.pin_hash;
+      }
+      if (!Object.prototype.hasOwnProperty.call(row, "pin_salt") &&
+          typeof existing?.pin_salt === "string" && /^[a-f0-9]{32}$/i.test(existing.pin_salt)) {
+        safeCredentialFields.pin_salt = existing.pin_salt;
+      }
+      return { ...row, ...safeCredentialFields, permissions: nextPermissions };
     });
     for (const row of rows) {
       if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
