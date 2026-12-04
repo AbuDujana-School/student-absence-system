@@ -3,11 +3,11 @@ begin;
 
 do $$
 begin
-  if has_function_privilege('anon', 'public.app_update_general_admin_pin(text,text,text,boolean)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.app_update_general_admin_pin(text,text,text,boolean)', 'EXECUTE') then
+  if has_function_privilege('anon', 'public.app_update_general_admin_pin(text,text,text,text,text,boolean)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.app_update_general_admin_pin(text,text,text,text,text,boolean)', 'EXECUTE') then
     raise exception 'Browser roles must not execute the administrator PIN rotation RPC';
   end if;
-  if not has_function_privilege('service_role', 'public.app_update_general_admin_pin(text,text,text,boolean)', 'EXECUTE') then
+  if not has_function_privilege('service_role', 'public.app_update_general_admin_pin(text,text,text,text,text,boolean)', 'EXECUTE') then
     raise exception 'service_role must execute the administrator PIN rotation RPC';
   end if;
 end
@@ -43,6 +43,7 @@ declare
   v_pin jsonb;
   v_count integer;
 begin
+  -- Real PIN rotation: verifier update and unrelated-session revocation are atomic.
   v_result := public.app_update_general_admin_pin(
     repeat('1',64), repeat('2',16), repeat('c',64), repeat('a',64), repeat('b',16), true
   );
@@ -86,9 +87,7 @@ begin
    where key='duty_module' and value='{"enabled":true}'::jsonb;
   if v_count <> 1 then raise exception 'Unrelated school settings were changed'; end if;
 
-  -- Re-hashing the exact existing PIN during migration must not revoke the
-  -- other sessions; the Edge Function allows this path only after confirming
-  -- the PIN already belongs to the same general administrator.
+  -- Non-destructive migration rehash of the same PIN must not revoke sessions.
   insert into public.app_sessions(token_hash, principal_type, principal_name, expires_at)
   values (repeat('h',64), 'admin', 'مدير النظام العام', now() + interval '1 hour');
   insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
@@ -102,10 +101,13 @@ begin
      or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('n',64)) then
     raise exception 'Non-destructive migration rehash unexpectedly revoked sessions';
   end if;
+  select value into v_pin from public.school_settings where key='admin_pin';
+  if v_pin <> jsonb_build_object('hash', repeat('3',64), 'salt', repeat('4',16)) then
+    raise exception 'Migration rehash did not update the expected verifier';
+  end if;
 
-  -- A second request that verified the old PIN before the first rotation
-  -- must not overwrite the newer verifier, even while the current app session
-  -- remains active.
+  -- A second request that checked the old verifier before the first rotation
+  -- must fail compare-and-swap, even while its initiating session remains active.
   begin
     perform public.app_update_general_admin_pin(
       repeat('5',64), repeat('6',16), repeat('c',64), repeat('a',64), repeat('b',16), true
@@ -115,11 +117,11 @@ begin
     null;
   end;
   select value into v_pin from public.school_settings where key='admin_pin';
-  if v_pin <> jsonb_build_object('hash', repeat('1',64), 'salt', repeat('2',16)) then
+  if v_pin <> jsonb_build_object('hash', repeat('3',64), 'salt', repeat('4',16)) then
     raise exception 'A stale concurrent PIN update changed the current verifier';
   end if;
 
-  -- A stale/revoked parent session must not be able to rotate the PIN.
+  -- A missing initiating session cannot change the PIN even with a current verifier snapshot.
   begin
     perform public.app_update_general_admin_pin(
       repeat('5',64), repeat('6',16), repeat('9',64), repeat('3',64), repeat('4',16), true
@@ -128,6 +130,10 @@ begin
   exception when insufficient_privilege then
     null;
   end;
+  select value into v_pin from public.school_settings where key='admin_pin';
+  if v_pin <> jsonb_build_object('hash', repeat('3',64), 'salt', repeat('4',16)) then
+    raise exception 'A missing session changed the current verifier';
+  end if;
 end
 $$;
 
