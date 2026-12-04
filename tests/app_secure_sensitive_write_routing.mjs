@@ -135,6 +135,20 @@ assert.equal(edge.includes("for (const item of normalized)"), false,
   "Duty reports must not be written sequentially as partially committed row operations");
 
 
+const adminMigrationStart = html.indexOf("async function migrateCredentialsIfNeeded()");
+const adminMigrationEnd = html.indexOf("\nlet cloudDataLoadState", adminMigrationStart);
+assert.ok(adminMigrationStart >= 0 && adminMigrationEnd > adminMigrationStart,
+  "The offline credential migration boundary must exist");
+const adminMigration = html.slice(adminMigrationStart, adminMigrationEnd);
+assert.ok(adminMigration.includes("if (isGeneralAdminUser(activeUser))"),
+  "Only the authenticated general administrator may migrate the legacy admin verifier");
+assert.equal(adminMigration.includes("pendingAdminPinPlaintext = '1234'"), false,
+  "A missing offline snapshot must never reset the administrator PIN to a default");
+assert.equal(adminMigration.includes("createPinRecord('1234')"), false,
+  "The migration must never generate a replacement default administrator PIN");
+assert.ok(adminMigration.includes("createPinRecord(plain)"),
+  "A present legacy verifier may be rehashed without changing the underlying PIN");
+
 const pinGuardStart = html.indexOf("async function generateUniquePin()");
 const pinGuardEnd = html.indexOf("\nasync function appOwnPinUpsert(", pinGuardStart);
 assert.ok(pinGuardStart >= 0 && pinGuardEnd > pinGuardStart, "The secure PIN generator must exist as a bounded function");
