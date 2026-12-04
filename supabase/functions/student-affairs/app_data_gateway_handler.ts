@@ -71,7 +71,8 @@ export async function handleAppDataGatewayRead(
     table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
     table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
-    table === "teachers" ? { name: principal.name } : null;
+    table === "teachers" ? { name: principal.name } :
+    table === "school_settings" ? { key: "duty_module" } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
   }
@@ -92,9 +93,7 @@ export async function handleAppDataGatewayRead(
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
   if (!isGeneralAdmin) {
     if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
-    } else if (table === "classes") {
+    else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
@@ -107,8 +106,8 @@ export async function handleAppDataGatewayRead(
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
   }
-  if (table === "school_settings" && isGeneralAdmin) {
-    query = query.neq("key", "admin_pin");
+  if (table === "school_settings") {
+    query = query.in("key", ["duty_module", "custom_categories"]);
   }
   if (table === "attendance" || table === "behaviors") {
     if (fromDate) query = query.gte("date_str", fromDate);
