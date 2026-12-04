@@ -155,6 +155,28 @@ Deno.test("teacher can update only their own PIN while preserving canonical perm
   assert(calls.some(([kind]) => kind === "update"));
 });
 
+Deno.test("teacher self-PIN update preserves canonical Student Affairs permissions when local cache is older", async () => {
+  const own = {
+    name: "Teacher A", role: "teacher", pin_hash: "d".repeat(64), pin_salt: "e".repeat(32),
+    permissions: { attendance: true, behavior: true, mustChangePin: true, studentAffairs: true, student_affairs_role: "supervisor" },
+    must_change_pin: true,
+  };
+  const { deps, records } = fixture({ principal: teacher, rows: [own] });
+  const staleLocal = {
+    ...own,
+    pin_hash: "f".repeat(64),
+    pin_salt: "1".repeat(32),
+    permissions: { attendance: true, behavior: true, mustChangePin: false },
+  };
+  const response = await request({ rows: [staleLocal] }, deps);
+  assertEquals(response.status, 200);
+  const saved = records.get("Teacher A")!;
+  assertEquals(saved.permissions.studentAffairs, true);
+  assertEquals(saved.permissions.student_affairs_role, "supervisor");
+  assertEquals(saved.permissions.attendance, true);
+  assertEquals(saved.permissions.mustChangePin, false);
+});
+
 Deno.test("teacher cannot modify their own permissions through the credential sync route", async () => {
   const own = {
     name: "Teacher A", role: "teacher", pin_hash: "d".repeat(64), pin_salt: "e".repeat(32),
