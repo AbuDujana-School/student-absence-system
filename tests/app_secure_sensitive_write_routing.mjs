@@ -50,6 +50,13 @@ assert.ok(html.includes("pendingBeneficiaryPins.set(name, pin)"), "New beneficia
 assert.ok(html.includes("new_pin: generatedPin"), "Creation requests must let the server recheck the unique PIN before insert");
 
 const edge = readFileSync("supabase/functions/student-affairs/index.ts", "utf8");
+const rateLimitHelper = readFileSync("supabase/functions/student-affairs/login_rate_limit.ts", "utf8");
+assert.ok(rateLimitHelper.includes('headers.get("cf-connecting-ip")'),
+  "The rate limiter must use the trusted platform client IP");
+assert.equal(rateLimitHelper.includes("x-forwarded-for"), false,
+  "Caller-controlled X-Forwarded-For must never be trusted");
+assert.equal(rateLimitHelper.includes("x-real-ip"), false,
+  "Unverified X-Real-IP must never be trusted");
 const legacyTeacherRoleFilters = edge.match(/\.or\("role\.is\.null,role\.eq\.teacher"\)/g) ?? [];
 assert.equal(legacyTeacherRoleFilters.length, 2,
   "Self-PIN changes and own offline credential reads must accept legacy teacher rows with a null role");
