@@ -1119,10 +1119,14 @@ async function handle(req: Request) {
       const forceChange = body.force_change === true;
       if (!forceChange) {
         if (!validPin(body.current_pin)) return reply(400, { error: "أدخل رمز المدير الحالي للتحقق قبل تغييره." });
+        const rate = await rateLimit(req);
+        if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+        if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
         const currentPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
         if (!currentPrincipal || currentPrincipal.type !== "admin" || currentPrincipal.name !== principal.name) {
           return reply(403, { error: "رمز المدير الحالي غير صحيح." });
         }
+        await clearFailedLogin(rate.key);
       }
       if (body.new_pin !== undefined) {
         if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN الجديد غير صالح." });
