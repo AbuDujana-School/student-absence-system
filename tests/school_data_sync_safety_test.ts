@@ -680,3 +680,25 @@ Deno.test("teacher account sync uses a dedicated authenticated route and never p
   assert(!teacherSave.includes("sb.from('teachers')"), "Teacher sync must not read or write credential rows through public REST");
   assert(!teacherSave.includes("saMergeServerManagedTeacherPermissions"), "Student Affairs-owned fields must be preserved by the server from its canonical row");
 });
+
+
+Deno.test("duty reports sync through the dedicated authenticated create/review action, never public REST", () => {
+  const writer = section("async function robustUpsert(", "async function fetchAppOfflineCredentialSnapshot(");
+  const dutyStart = writer.indexOf('if (table === "duty_reports")');
+  const teacherStart = writer.indexOf('if (table === "teachers")');
+  const genericGateway = writer.indexOf("if (APP_DATA_GATEWAY_WRITE_TABLES.has(table))");
+  const directRest = writer.indexOf("sb.from(table).upsert");
+  assert(dutyStart >= 0 && dutyStart < teacherStart && teacherStart < genericGateway && genericGateway < directRest,
+    "Duty reports must branch to the dedicated authenticated handler before generic or public REST writes");
+  const duty = writer.slice(dutyStart, teacherStart);
+  assert(duty.includes('action: "app_duty_report_sync"'), "Duty reports must use the dedicated server action");
+  assert(duty.includes('onConflictCols !== "id"'), "Duty reports must retain the canonical id conflict target");
+  assert(duty.includes("if (!token) throw"), "Duty report writes must require the opaque app session");
+  assert(duty.includes("result.saved_count !== chunk.length"), "The server must confirm every report write before dirty markers clear");
+  const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
+  const start = save.indexOf("const dutyReportKeys");
+  const end = save.indexOf("if (syncDirty.duty_module)", start);
+  const dutySave = save.slice(start, end);
+  assert(dutySave.includes("await robustUpsert('duty_reports', rows, 'id', 100)"), "Dirty duty reports must use the protected writer");
+  assert(!dutySave.includes("sb.from("), "Duty report synchronization must not call anonymous REST directly");
+});
