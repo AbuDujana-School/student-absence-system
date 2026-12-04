@@ -7563,6 +7563,7 @@ const APP_DATA_GATEWAY_READ_TABLES = new Set([
   "attendance",
   "behaviors",
   "duty_reports",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
@@ -7622,6 +7623,30 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
+async function fetchAppOfflineCredentialSnapshot(kind) {
+  if (kind !== "teachers" && kind !== "admin_pin") {
+    throw new Error("نوع لقطة الاعتماد غير مدعوم.");
+  }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول لتحميل بيانات الاعتماد المحلية.");
+  const result = await appAuthRequest({
+    action: "app_offline_credential_snapshot",
+    kind,
+  }, token);
+  if (kind === "teachers") {
+    if (!Array.isArray(result?.rows)) {
+      throw new Error("لقطة اعتماد المعلمين غير صالحة؛ بقيت النسخة المحلية محفوظة.");
+    }
+    return result.rows;
+  }
+  const record = result?.record;
+  if (record && typeof record.hash === "string" && typeof record.salt === "string") {
+    return { hash: record.hash, salt: record.salt };
+  }
+  if (record && typeof record.pin === "string") return { pin: record.pin };
+  return null;
+}
+
 async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   // Use asynchronous XHR for school-table reads. The verified app_login/app_session
   // flow is separate from Supabase Auth; the Supabase JS query thenable and the
@@ -7630,6 +7655,12 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
   const all = [];
   let from = 0;
+
+  // Credential verifiers are returned by a separate session-only endpoint.
+  // They are not projected through the generic data gateway and never fall back to public REST.
+  if (tableName === "teachers") {
+    return await fetchAppOfflineCredentialSnapshot("teachers");
+  }
 
   // Roster and attendance records are returned only after the Edge Function
   // validates the opaque app session and resolves the principal's server-side scope.
@@ -8622,7 +8653,7 @@ async function loadSystemDataFromCloud() {
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData, adminPinSnapshot] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
       const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null;
@@ -8630,7 +8661,8 @@ async function loadSystemDataFromCloud() {
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
-      return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
+      const adminPin = shouldLoad('school_settings') ? await fetchAppOfflineCredentialSnapshot("admin_pin") : null;
+      return [classes, students, teachers, attendance, behaviors, settings, dutyReports, adminPin];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
@@ -8712,11 +8744,9 @@ async function loadSystemDataFromCloud() {
     }
 
     if (shouldLoad('school_settings')) {
-      const adminRow = (settingsData || []).find(r => r.key === 'admin_pin');
-      if (adminRow?.value) {
-        if (adminRow.value.hash && adminRow.value.salt) db.adminPin = { hash: adminRow.value.hash, salt: adminRow.value.salt };
-        else if (adminRow.value.pin) db.adminPin = adminRow.value.pin;
-      }
+      if (adminPinSnapshot?.hash && adminPinSnapshot?.salt) db.adminPin = { hash: adminPinSnapshot.hash, salt: adminPinSnapshot.salt };
+      else if (adminPinSnapshot?.pin) db.adminPin = adminPinSnapshot.pin;
+      else db.adminPin = null;
       const dutyRow = (settingsData || []).find(r => r.key === 'duty_module');
       if (dutyRow?.value && typeof dutyRow.value === 'object') {
         const existingDutyRecords = db.dutyModule?.records || [];
