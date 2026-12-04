@@ -7,6 +7,7 @@ import {
   extractAppBearerToken,
   hashAppSessionToken,
   isAppSessionActive,
+  isLinkedStudentAffairsSessionCurrent,
   isValidAppPin,
   isValidAppSessionToken,
   issueAppSession,
@@ -68,6 +69,63 @@ Deno.test("session expiry must be a valid future timestamp", () => {
   if (isAppSessionActive(null, now)) throw new Error("Missing expiry accepted");
 });
 
+
+Deno.test("linked Student Affairs sessions require the exact active parent app session", () => {
+  const hash = "a".repeat(64);
+  const now = Date.parse("2026-12-04T10:00:00.000Z");
+  const linked = { app_session_hash: hash, principal_type: "teacher", principal_name: "Teacher A" };
+  const appRecord: AppSessionRecord = {
+    token_hash: hash,
+    principal_type: "teacher",
+    principal_name: "Teacher A",
+    expires_at: "2026-12-04T11:00:00.000Z",
+  };
+  if (!isLinkedStudentAffairsSessionCurrent(linked, appRecord, { type: "teacher", name: "Teacher A" }, now)) {
+    throw new Error("A valid linked app session was rejected");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, null, { type: "teacher", name: "Teacher A" }, now)) {
+    throw new Error("A revoked or missing parent app session was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, appRecord, { type: "teacher", name: "Teacher B" }, now)) {
+    throw new Error("A parent session for a different principal was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, appRecord, null, now)) {
+    throw new Error("A deleted or invalid canonical principal was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(
+    linked,
+    { ...appRecord, expires_at: "2026-12-04T09:59:59.000Z" },
+    { type: "teacher", name: "Teacher A" },
+    now,
+  )) throw new Error("An expired parent app session was accepted");
+  if (isLinkedStudentAffairsSessionCurrent(
+    { ...linked, app_session_hash: "invalid" },
+    appRecord,
+    { type: "teacher", name: "Teacher A" },
+    now,
+  )) throw new Error("A malformed parent-session hash was accepted");
+});
+
+Deno.test("linked Additional Admin session preserves canonical reclassification", () => {
+  const hash = "b".repeat(64);
+  const appRecord: AppSessionRecord = {
+    token_hash: hash,
+    principal_type: "teacher",
+    principal_name: "Additional Admin",
+    expires_at: "2026-12-04T11:00:00.000Z",
+  };
+  const linked = {
+    app_session_hash: hash,
+    principal_type: "admin",
+    principal_name: "Additional Admin",
+  };
+  if (!isLinkedStudentAffairsSessionCurrent(
+    linked,
+    appRecord,
+    { type: "admin", name: "Additional Admin" },
+    Date.parse("2026-12-04T10:00:00.000Z"),
+  )) throw new Error("A valid teacher-to-Additional-Admin reclassification was rejected");
+});
 
 Deno.test("server session tokens are opaque 256-bit hex values and hash deterministically", async () => {
   const first = createAppSessionToken();
