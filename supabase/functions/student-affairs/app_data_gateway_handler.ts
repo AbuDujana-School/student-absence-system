@@ -104,10 +104,6 @@ export async function handleAppDataGatewayRead(
       if (isAdditionalAdmin && principal.permissions?.teachers !== true && principal.permissions?.users !== true) {
         return gatewayReply(403, { error: "لا تملك صلاحية الاطلاع على دليل المعلمين." }, deps.headers);
       }
-    } else if (table === "school_settings") {
-      // General admins may read every setting except the dedicated PIN verifier.
-      // Other regular app sessions are restricted to the two non-secret display keys.
-      if (!isGeneralAdmin) query = query.in("key", ["duty_module", "custom_categories"]);
     } else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
@@ -120,6 +116,11 @@ export async function handleAppDataGatewayRead(
   }
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
+  }
+  if (table === "school_settings" && !isGeneralAdmin) {
+    // Even a delegated full administrator is not the general system admin;
+    // keep the app-shell settings allowlist at the database query boundary.
+    query = query.in("key", ["duty_module", "custom_categories"]);
   }
   if (table === "school_settings" && isGeneralAdmin) {
     query = query.neq("key", "admin_pin");
