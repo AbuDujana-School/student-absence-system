@@ -156,20 +156,41 @@ Deno.test("general administrator can write roster and teacher account records th
 Deno.test("a teacher may update their own PIN credentials without changing role or permissions", async () => {
   const current = {
     name: "Teacher A", role: "teacher", pin_hash: "old-hash", pin_salt: "old-salt",
-    permissions: { category: "العلوم", studentAffairs: true, student_affairs_role: "visitor" },
+    must_change_pin: true,
+    permissions: { category: "العلوم", studentAffairs: true, student_affairs_role: "visitor", mustChangePin: true },
   };
   const principal: AppDataPrincipal = { type: "teacher", name: "Teacher A", permissions: current.permissions };
   const { deps, calls } = fixture({ principal, teachers: [current] });
   const response = await request({ table: "teachers", rows: [{
     name: "Teacher A", role: "teacher", pin_hash: "new-hash", pin_salt: "new-salt",
-    permissions: { category: "العلوم", studentAffairs: true, student_affairs_role: "visitor" },
+    must_change_pin: false,
+    permissions: { category: "العلوم", studentAffairs: true, student_affairs_role: "visitor", mustChangePin: false },
   }] }, deps);
   assertEquals(response.status, 200);
   const saved = calls.find(([kind, table]) => kind === "upsert" && table === "teachers");
   assert(saved);
   const rows = saved[2] as Record<string, unknown>[];
   assertEquals(rows[0].pin_hash, "new-hash");
-  assertEquals(rows[0].permissions, current.permissions);
+  assertEquals(rows[0].must_change_pin, false);
+  assertEquals(rows[0].permissions.mustChangePin, false);
+  assertEquals(rows[0].permissions.studentAffairs, true);
+});
+
+
+Deno.test("teacher cannot clear the forced PIN change flag without changing the credential", async () => {
+  const current = {
+    name: "Teacher A", role: "teacher", pin_hash: "same-hash", pin_salt: "same-salt",
+    must_change_pin: true,
+    permissions: { category: "العلوم", mustChangePin: true },
+  };
+  const principal: AppDataPrincipal = { type: "teacher", name: "Teacher A", permissions: current.permissions };
+  const { deps, calls } = fixture({ principal, teachers: [current] });
+  const response = await request({ table: "teachers", rows: [{
+    ...current, must_change_pin: false,
+    permissions: { category: "العلوم", mustChangePin: false },
+  }] }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([kind]) => kind === "upsert"), false);
 });
 
 Deno.test("a teacher cannot use their own credential update to elevate their permissions", async () => {
