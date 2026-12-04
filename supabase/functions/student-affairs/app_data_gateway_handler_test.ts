@@ -87,6 +87,35 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
+Deno.test("general and delegated full administrators read school records with an unbounded empty scope", async () => {
+  const principals: AppDataPrincipal[] = [
+    { type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: {} },
+    { type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false } },
+  ];
+  const datasets: Array<[string, Record<string, unknown>]> = [
+    ["students", { class_name: "9/1", student_name: "Student A" }],
+    ["attendance", { record_key: "attendance-admin", date_str: "2026-12-04", class_name: "9/1", period: 1, teacher_name: "Teacher A", records: { "Student A": "absent" }, updated_at: "2026-12-04T08:00:00Z" }],
+    ["behaviors", { record_key: "behavior-admin", date_str: "2026-12-04", class_name: "9/1", period: 1, teacher_name: "Teacher A", records: { "Student A": ["late"] }, updated_at: "2026-12-04T08:00:00Z" }],
+  ];
+  for (const principal of principals) {
+    for (const [table, row] of datasets) {
+      const { deps, calls } = fixture({
+        principal,
+        session: { principal: { type: principal.type, name: principal.name } },
+        scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
+        rows: [row],
+      });
+      const response = await request({ table }, deps);
+      assertEquals(response.status, 200, principal.name + " must read " + table);
+      assertEquals((await body(response)).rows, [row]);
+      assert(calls.some(([name, value]) => name === "from" && value === table),
+        principal.name + " must reach the protected " + table + " table");
+      assertEquals(calls.some(([name, column]) => name === "in" && column === "class_name"), false,
+        "An unbounded administrator must not receive an empty-class filter");
+    }
+  }
+});
+
 Deno.test("general administrator reads all non-secret settings but never the admin PIN verifier", async () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
   const rows = [
