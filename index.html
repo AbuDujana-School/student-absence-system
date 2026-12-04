@@ -7614,12 +7614,54 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+
+function canReadAppDataGatewayTable(tableName) {
+  const user = activeUser;
+  if (!user) return false;
+  const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
+  const generalAdmin = isGeneralAdminUser(user);
+  const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
+  if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
+  if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
+  if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  return true;
+}
+
 async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   // Use asynchronous XHR for school-table reads. The verified app_login/app_session
   // flow is separate from Supabase Auth; the Supabase JS query thenable and the
   // native fetch path both stalled during the isolated bootstrap before issuing
   // a table request. XHR keeps the request asynchronous and observable.
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
+  if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
+    // Student names and attendance/behavior records are never fetched from the public PostgREST role.
+    // If this account has no grant for the table, treat it as an empty local view; do not fall back.
+    if (!canReadAppDataGatewayTable(tableName)) return [];
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل قراءة سجلات المدرسة.");
+    const allRows = [];
+    const gatewayPageSize = Math.min(500, Number.isInteger(pageSize) && pageSize > 0 ? pageSize : 500);
+    let offset = 0;
+    while (true) {
+      const result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset,
+        limit: gatewayPageSize
+      }, token);
+      if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
+      allRows.push(...result.rows);
+      if (result.next_offset === null || result.next_offset === undefined) break;
+      const nextOffset = Number(result.next_offset);
+      if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > 100000) {
+        throw new Error("ترقيم صفحات بيانات المدرسة غير صالح؛ لم يتم الرجوع إلى القراءة العامة.");
+      }
+      offset = nextOffset;
+    }
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-complete`, { count: allRows.length });
+    return allRows;
+  }
   const all = [];
   let from = 0;
   while (true) {
