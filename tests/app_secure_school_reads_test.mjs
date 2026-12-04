@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync("index.html", "utf8");
-const secureTables = ["students", "attendance", "behaviors"];
+const secureTables = ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"];
 const declaration = html.match(/const APP_DATA_GATEWAY_READ_TABLES\s*=\s*new Set\((\[[^;]+\])\);/);
 assert.ok(declaration, "Secure read table allowlist must be declared");
 for (const table of secureTables) {
@@ -26,3 +26,9 @@ assert.ok(gatewaySource.includes("next_offset"), "Gateway must follow server pag
 assert.ok(gatewaySource.includes("return []"), "Users without the relevant table permission must not fall through to public REST");
 
 console.log("Secure school-record read routing checks passed.");
+
+const mappingStart = html.indexOf("const cachedTeacherCredentials");
+assert.ok(mappingStart >= 0, "Offline teacher credential cache must be preserved during profile refresh");
+assert.ok(html.slice(mappingStart, mappingStart + 1600).includes("cached.pin_hash"), "Cached PIN hash must not be erased by a secret-free directory response");
+assert.ok(html.slice(mappingStart, mappingStart + 1600).includes("cached.pin_salt"), "Cached PIN salt must not be erased by a secret-free directory response");
+console.log("Private teacher/settings/duty read routing checks passed.");
