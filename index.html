@@ -9397,14 +9397,14 @@ async function refreshActiveUserPermissions() {
         const result = await appAuthRequest({
           action: 'app_data_gateway_read',
           table: 'teachers',
+          name: user.name,
           limit: 1
         }, token);
         allowLegacyFallback = false;
         data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
       } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
+        // Older deployments do not expose the gateway yet. Never fall back to a
+        // public REST lookup for identities or permissions.
         if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
         allowLegacyFallback = true;
       }
