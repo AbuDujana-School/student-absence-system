@@ -263,18 +263,33 @@ test("school sync projections and timetable access reads stay isolated and minim
       let payload = {};
       try { payload = JSON.parse(request.postData() || "{}"); } catch (_) {}
       const action = String(payload.action || "");
-      if (action !== "app_data_gateway_read") {
-        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
-        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
-        return;
-      }
-      const table = String(payload.table || "");
       const authorization = request.headers().authorization || "";
       const tokenValid = /^Bearer [a-f0-9]{64}$/i.test(authorization);
       if (!tokenValid) {
         await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Missing synthetic app session" }) });
         return;
       }
+      if (action === "app_get_own_offline_credential") {
+        // This is an authenticated, principal-bound response used only to refresh
+        // the current user's offline PIN verifier. Return a synthetic fixture and
+        // never expose any production account credential in this test.
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            ok: true,
+            principal: { type: "admin", name: "مدير النظام العام" },
+            credential: { hash: "a".repeat(64), salt: "b".repeat(32) },
+          }),
+        });
+        return;
+      }
+      if (action !== "app_data_gateway_read") {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
+        return;
+      }
+      const table = String(payload.table || "");
       if (!PRIVATE_GATEWAY_TABLES.includes(table)) {
         unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
         await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected private table" }) });
