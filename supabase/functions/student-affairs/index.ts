@@ -1199,6 +1199,40 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "app_get_own_offline_credential") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal) return reply(401, { error: "تعذر التحقق من الحساب الحالي." });
+      if (isGeneralAdminPrincipal(principal)) {
+        const { data, error } = await db.from("school_settings")
+          .select("value").eq("key", "admin_pin").maybeSingle();
+        if (error) throw error;
+        if (!data?.value) return reply(404, { error: "بيانات رمز المدير غير متاحة للنسخة المحلية." });
+        return reply(200, { ok: true, principal: { type: principal.type, name: principal.name }, credential: data.value });
+      }
+      if (!["teacher", "admin", "custom"].includes(principal.type)) {
+        return reply(403, { error: "لا يسمح لهذا النوع من الحسابات بإنشاء بيانات دخول محلية." });
+      }
+      const role = principal.type === "custom" ? "custom" : "teacher";
+      const { data, error } = await db.from("teachers")
+        .select("pin_hash,pin_salt").eq("name", principal.name).eq("role", role).maybeSingle();
+      if (error) throw error;
+      if (!data?.pin_hash || !data?.pin_salt) {
+        return reply(404, { error: "بيانات PIN لهذا الحساب غير متاحة للنسخة المحلية." });
+      }
+      return reply(200, {
+        ok: true,
+        principal: { type: principal.type, name: principal.name },
+        credential: { hash: data.pin_hash, salt: data.pin_salt },
+      });
+    } catch (error) {
+      console.error("Own offline credential fetch failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تحديث بيانات الدخول المحلية لهذا الحساب." });
+    }
+  }
+
   if (body?.action === "app_generate_unique_pins") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));
