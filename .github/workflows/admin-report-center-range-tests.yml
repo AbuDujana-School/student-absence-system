@@ -26,6 +26,9 @@ on:
       - "tests/admin_report_center_range_test.mjs"
       - ".github/workflows/admin-report-center-range-tests.yml"
 
+permissions:
+  contents: read
+
 jobs:
   report-date-range:
     runs-on: ubuntu-latest
