@@ -90,6 +90,7 @@ export async function handleAppOfflineCredential(
       salt: String(salt),
       permissions: principal.permissions || {},
       mustChangePin: principal.mustChangePin === true,
+      isAdditionalAdmin: principal.type === "admin" && principal.adminScope === "additional",
       credential_revision: revision,
     },
   }, deps.headers);
