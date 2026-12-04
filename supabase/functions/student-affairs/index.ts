@@ -1754,12 +1754,14 @@ async function handle(req: Request) {
               typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
             return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
           }
-          pinHash = body.pin_hash.toLowerCase();
-          pinSalt = body.pin_salt.toLowerCase();
+          const verifiedPinHash = body.pin_hash.toLowerCase();
+          const verifiedPinSalt = body.pin_salt.toLowerCase();
+          pinHash = verifiedPinHash;
+          pinSalt = verifiedPinSalt;
           if (body.new_pin !== undefined) {
             if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN المقدم غير صالح." });
             const legacyPeppers = await getLegacyPeppers();
-            if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
+            if (!await verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash, legacyPeppers)) {
               return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
             }
             const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
