@@ -194,3 +194,25 @@ Deno.test("class directory requests outside the server-resolved scope are denied
   assertEquals(response.status, 403);
   assertEquals(calls.some(([name]) => name === "from"), false);
 });
+
+
+Deno.test("regular app sessions can read only non-secret school settings through the gateway", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: { graceMinutes: 5 } },
+      { key: "custom_categories", value: ["رياضيات"] },
+      { key: "admin_pin", value: { hash: "must-not-return", salt: "must-not-return" } },
+      { key: "unrelated_secret", value: { api_token: "must-not-return" } },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) &&
+    values.join() === "duty_module,custom_categories"
+  ));
+  assertEquals((await body(response)).rows, [
+    { key: "duty_module", value: { graceMinutes: 5 } },
+    { key: "custom_categories", value: ["رياضيات"] },
+  ]);
+});
