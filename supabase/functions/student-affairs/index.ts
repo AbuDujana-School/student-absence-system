@@ -1140,6 +1140,32 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "app_admin_elevation") {
+    try {
+      return await handleAdminPanelElevation(req, body, {
+        headers: cors,
+        readSession: async (authorization) => {
+          const session = await readAuthorizedAppSession(authorization);
+          return session ? { principal: session.principal } : null;
+        },
+        rateLimit,
+        verifyGeneralAdminPin: async (pin) => {
+          const principal = await findAppPrincipal(pin, () => getPepper());
+          return principal?.type === "admin" && principal.name === "مدير النظام العام"
+            ? principal
+            : null;
+        },
+        failedLogin,
+        clearFailedLogin,
+        issueSession: (principal, now, ttlHours) =>
+          issueAppSession(appSessionStore, principal as AppPrincipal, now, ttlHours),
+      });
+    } catch (error) {
+      console.error("Temporary administrator elevation failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر التحقق من الصلاحية الإدارية المؤقتة." });
+    }
+  }
+
   if (body?.action === "app_duty_report_sync") {
     try {
       return await handleAppDutyReportSync(req, body, {
