@@ -1153,6 +1153,19 @@ async function handle(req: Request) {
           !hasFullAdministrativeAccess(principal)) {
         return reply(403, { error: "تغيير رمز مدير النظام متاح لمدير النظام العام فقط." });
       }
+      // Snapshot the current verifier before checking submitted credentials.
+      // The database RPC compares this exact snapshot under a row lock, preventing
+      // two concurrent PIN changes from overwriting one another.
+      const { data: adminPinSnapshot, error: adminPinSnapshotError } = await db.from("school_settings")
+        .select("value").eq("key", "admin_pin").maybeSingle();
+      const expectedAdminPinHash = typeof adminPinSnapshot?.value?.hash === "string"
+        ? adminPinSnapshot.value.hash.toLowerCase() : "";
+      const expectedAdminPinSalt = typeof adminPinSnapshot?.value?.salt === "string"
+        ? adminPinSnapshot.value.salt.toLowerCase() : "";
+      if (adminPinSnapshotError || !/^[a-f0-9]{64,128}$/.test(expectedAdminPinHash) ||
+          !/^[a-f0-9]{16,128}$/.test(expectedAdminPinSalt)) {
+        return reply(409, { error: "تعذر تثبيت بيانات رمز المدير الحالية. أعد تحميل الصفحة والمحاولة مجدداً." });
+      }
       const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
       const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
       if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
@@ -1195,8 +1208,13 @@ async function handle(req: Request) {
         p_pin_hash: pinHash,
         p_pin_salt: pinSalt,
         p_keep_session_hash: session.tokenHash,
+        p_expected_pin_hash: expectedAdminPinHash,
+        p_expected_pin_salt: expectedAdminPinSalt,
         p_revoke_other_sessions: !isSameGeneralAdminDuringMigration,
       });
+      if (error?.code === "40001") {
+        return reply(409, { error: "تغير رمز المدير في طلب آخر؛ أعد المحاولة باستخدام الرمز الحالي." });
+      }
       if (error) throw error;
       if (rotation?.ok !== true || rotation.kept_current_session !== true) {
         throw new Error("Administrator PIN rotation was not confirmed by the database.");
