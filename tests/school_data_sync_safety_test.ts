@@ -633,3 +633,28 @@ Deno.test("school settings and duty reports are loaded only through the authenti
   assert(gateway.includes('action: "app_data_gateway_read"'), "Operational settings must use the authenticated gateway");
   assert(gateway.includes("if (result.next_offset === null) break"), "Operational settings pagination must remain explicit");
 });
+
+
+Deno.test("non-secret school settings sync through the authenticated gateway while admin PIN stays on its dedicated path", () => {
+  const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
+  const categoriesStart = save.indexOf("if (syncDirty.custom_categories)");
+  const categoriesEnd = save.indexOf("const dutyReportKeys", categoriesStart);
+  assert(categoriesStart >= 0 && categoriesEnd > categoriesStart, "Custom categories save block must exist");
+  const categories = save.slice(categoriesStart, categoriesEnd);
+  assert(categories.includes("await robustUpsert('school_settings'"), "Custom categories must use the authenticated gateway writer");
+  assert(categories.includes("'custom_categories'"), "Custom category key must stay explicit");
+
+  const dutyStart = save.indexOf("if (syncDirty.duty_module)");
+  const dutyEnd = save.indexOf("saveToLocalStorageSafe()", dutyStart);
+  assert(dutyStart >= 0 && dutyEnd > dutyStart, "Duty module save block must exist");
+  const duty = save.slice(dutyStart, dutyEnd);
+  assert(duty.includes("await robustUpsert('school_settings'"), "Duty module writes must use the authenticated gateway writer");
+  assert(duty.includes("'duty_module'"), "Duty module key must stay explicit");
+
+  const adminPinStart = save.indexOf("if (syncDirty.admin_pin)");
+  const adminPinEnd = save.indexOf("if (syncDirty.custom_categories)", adminPinStart);
+  assert(adminPinStart >= 0 && adminPinEnd > adminPinStart, "Admin PIN write block must remain separate");
+  const adminPin = save.slice(adminPinStart, adminPinEnd);
+  assert(adminPin.includes("key: 'admin_pin'"), "The administrator verifier must use its dedicated key");
+  assert(adminPin.includes("sb.from('school_settings').upsert"), "Admin PIN must not enter the generic settings gateway");
+});
