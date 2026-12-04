@@ -38,6 +38,9 @@ on:
       - "timetable-pdf-import.js"
       - "supabase/migrations/**"
 
+permissions:
+  contents: read
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
