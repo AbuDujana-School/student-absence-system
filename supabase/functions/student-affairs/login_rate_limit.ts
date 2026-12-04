@@ -60,49 +60,16 @@ async function compareAndSetAttemptRow(
 }
 
 /**
- * Check the persistent lockout state. An expired window is reset with a
- * compare-and-set update so a concurrent failed attempt cannot be overwritten.
+ * Reserve each valid-format PIN attempt before credential verification.
+ * Conditional UPDATE is atomic at PostgreSQL level, and INSERT races retry on
+ * the primary key. This prevents simultaneous requests from bypassing the
+ * six-attempt threshold or overwriting each other's counter increments.
  */
-export async function readLoginRateLimit(
+export async function consumeLoginAttempt(
   db: LoginAttemptDatabase,
   clientKey: string,
   now = new Date(),
 ): Promise<{ blocked: boolean }> {
-  for (let attempt = 0; attempt < MAX_COMPARE_AND_SET_RETRIES; attempt++) {
-    const row = await readAttemptRow(db, clientKey);
-    if (!row) return { blocked: false };
-
-    const blockedUntil = parseTimestamp(row.blocked_until, "blocked_until");
-    if (blockedUntil !== null && blockedUntil > now.getTime()) return { blocked: true };
-
-    const windowStarted = parseTimestamp(row.window_started_at, "window_started_at");
-    const count = readAttemptCount(row.failed_attempts);
-    if (windowStarted === null) throw new Error("Missing login attempt window start");
-    if (now.getTime() - windowStarted <= WINDOW_MS) return { blocked: false };
-
-    const updated = await compareAndSetAttemptRow(db, clientKey, {
-      failed_attempts: count,
-      window_started_at: row.window_started_at as string,
-    }, {
-      window_started_at: now.toISOString(),
-      failed_attempts: 0,
-      blocked_until: null,
-    });
-    if (updated) return { blocked: false };
-    // Another request changed the row after our read. Re-read before deciding.
-  }
-  throw new Error("Login attempt state remained contended");
-}
-
-/**
- * Count a failed login without lost updates. Conditional UPDATE is atomic at
- * PostgreSQL level; new rows use INSERT and retry on a concurrent unique-key race.
- */
-export async function recordFailedLogin(
-  db: LoginAttemptDatabase,
-  clientKey: string,
-  now = new Date(),
-): Promise<void> {
   for (let attempt = 0; attempt < MAX_COMPARE_AND_SET_RETRIES; attempt++) {
     const row = await readAttemptRow(db, clientKey);
     if (!row) {
@@ -112,10 +79,13 @@ export async function recordFailedLogin(
         failed_attempts: 1,
         blocked_until: null,
       });
-      if (!error) return;
+      if (!error) return { blocked: false };
       if (isUniqueViolation(error)) continue;
-      throw new Error("Unable to create failed login counter");
+      throw new Error("Unable to create login attempt counter");
     }
+
+    const blockedUntil = parseTimestamp(row.blocked_until, "blocked_until");
+    if (blockedUntil !== null && blockedUntil > now.getTime()) return { blocked: true };
 
     const windowStarted = parseTimestamp(row.window_started_at, "window_started_at");
     if (windowStarted === null) throw new Error("Missing login attempt window start");
@@ -134,10 +104,10 @@ export async function recordFailedLogin(
         ? new Date(now.getTime() + BLOCK_MS).toISOString()
         : null,
     });
-    if (updated) return;
-    // Counter changed concurrently; retry against the latest committed value.
+    if (updated) return { blocked: false };
+    // Another request changed the row after our read; re-check its new state.
   }
-  throw new Error("Failed login counter remained contended");
+  throw new Error("Login attempt state remained contended");
 }
 
 export async function clearLoginAttempts(
