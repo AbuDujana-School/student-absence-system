@@ -143,6 +143,16 @@ test("missing secure session and wrong conflict targets fail closed before any w
   assert.equal(wrongConflict.directCalls.length, 0);
 });
 
+test("unknown sync tables fail closed instead of reaching public REST", async () => {
+  const writer = createWriter();
+  await assert.rejects(
+    writer.robustUpsert("unreviewed_future_table", [{ id: "x1" }], "id"),
+    /لا يوجد مسار مزامنة آمن معتمد/
+  );
+  assert.equal(writer.gatewayCalls.length, 0);
+  assert.equal(writer.directCalls.length, 0);
+});
+
 test("gateway response must confirm the exact table and saved row count", async () => {
   const wrongCount = createWriter({
     gatewayResponse: body => ({ ok: true, table: body.table, saved_count: body.rows.length + 1 })
