@@ -26,7 +26,7 @@ import {
 } from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
-import { readLoginRateLimit, recordFailedLogin, clearLoginAttempts } from "./login_rate_limit.ts";
+import { consumeLoginAttempt, clearLoginAttempts } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
@@ -188,12 +188,15 @@ async function clientKey(req: Request) {
   return await sha256(ip + "|" + (req.headers.get("user-agent") || "unknown"));
 }
 async function rateLimit(req: Request) {
-  const key = await clientKey(req);
-  const { blocked } = await readLoginRateLimit(db, key, new Date());
-  return { key, blocked };
-}
-async function failedLogin(key: string) {
-  await recordFailedLogin(db, key, new Date());
+  let key = "";
+  try {
+    key = await clientKey(req);
+    const { blocked } = await consumeLoginAttempt(db, key, new Date());
+    return { key, blocked, unavailable: false };
+  } catch (error) {
+    console.error("Persistent login rate-limit check failed:", error instanceof Error ? error.message : "unknown error");
+    return { key, blocked: false, unavailable: true };
+  }
 }
 async function clearFailedLogin(key: string) {
   await clearLoginAttempts(db, key);
@@ -915,6 +918,7 @@ async function handle(req: Request) {
     console.info("Application login rate-limit check completed", {
       durationMs: Math.round(performance.now() - rateLimitStartedAt),
     });
+    if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
       // Load the modern pepper only when the matched credential actually uses
@@ -936,7 +940,7 @@ async function handle(req: Request) {
         principalType: principal?.type || "none",
         durationMs: Math.round(performance.now() - credentialStartedAt),
       });
-      if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
       const sessionStartedAt = performance.now();
       // Session insertion and clearing a successful IP attempt counter are
       // independent writes. Run them together instead of serializing two
@@ -974,9 +978,9 @@ async function handle(req: Request) {
         return reply(400, { error: "أدخل رمز مدير النظام الصحيح في الحقلين." });
       }
       const rate = await rateLimit(req);
+      if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
-        await failedLogin(rate.key);
         return reply(400, { error: "الرمزان غير متطابقين." });
       }
 
@@ -1002,7 +1006,6 @@ async function handle(req: Request) {
         }
       }
       if (!pinMatches) {
-        await failedLogin(rate.key);
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
@@ -1038,9 +1041,9 @@ async function handle(req: Request) {
       }
 
       const rate = await rateLimit(req);
+      if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
-        await failedLogin(rate.key);
         return reply(400, { error: "الرمزان غير متطابقين." });
       }
 
@@ -1069,7 +1072,6 @@ async function handle(req: Request) {
         }
       }
       if (!pinMatches) {
-        await failedLogin(rate.key);
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
@@ -1847,14 +1849,17 @@ async function handle(req: Request) {
       console.error("Student Affairs login rate-limit service unavailable:", error instanceof Error ? error.message : "unknown error");
       return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
     }
+    if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
       const principal = await findPrincipal(body.pin, await getPepper());
-      if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
       if (hasFullAdministrativeAccess(principal) && !(await adminStudentAffairsAccessEnabled())) {
         return reply(403, { error: "تم تعليق دخول مدير النظام إلى شؤون الطلبة مؤقتاً للاختبار؛ يمكن إعادة الصلاحية دون تغيير الحساب." });
       }
-      if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) { await failedLogin(rate.key); return reply(403, { error: "هذا الحساب غير مخوّل لدخول شؤون الطلبة" }); }
+      if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) {
+        return reply(403, { error: "هذا الحساب غير مخوّل لدخول شؤون الطلبة" });
+      }
       await clearFailedLogin(rate.key);
       const token = hex(crypto.getRandomValues(new Uint8Array(32)));
       const expires = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000).toISOString();
