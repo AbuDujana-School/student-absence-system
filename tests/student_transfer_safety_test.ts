@@ -1,5 +1,6 @@
 const html = await Deno.readTextFile(new URL("../index.html", import.meta.url));
 const edge = await Deno.readTextFile(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url));
+const appAuth = await Deno.readTextFile(new URL("../supabase/functions/student-affairs/app_auth_policy.ts", import.meta.url));
 const migration = await Deno.readTextFile(new URL("../supabase/migrations/20261116120000_atomic_student_transfer.sql", import.meta.url));
 const recoveryMigration = await Deno.readTextFile(new URL("../supabase/migrations/20261116133000_student_transfer_existing_destination_recovery.sql", import.meta.url));
 const rosterMigration = await Deno.readTextFile(new URL("../supabase/migrations/20261118103000_student_roster_direct_save.sql", import.meta.url));
@@ -46,7 +47,7 @@ Deno.test("Edge Function accepts transfers only from an active fully authorized 
   assert(action.includes("!hasFullAdministrativeAccess(principal)"), "Transfer must require full administrative access");
   assert(adminPolicy.includes("isGeneralAdminPrincipal(value)"), "The general admin must retain full administrative access");
   assert(adminPolicy.includes("hasDelegatedFullAdminAccess(value)"), "A delegated full administrator must retain its explicit grant through the shared predicate");
-  assert(edge.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must never receive the delegated full-admin bypass");
+  assert(appAuth.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must never receive the delegated full-admin bypass");
   assert(action.includes('db.rpc("admin_transfer_student"'), "Transfer must run in the database transaction");
 });
 
