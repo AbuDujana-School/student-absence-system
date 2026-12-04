@@ -85,12 +85,16 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // Settings are served only through the verified app-session gateway.
+    // The general school PIN is never readable or writable through this generic
+    // path; it has a dedicated, general-admin-only action in the write handler.
+    if (isRecord(row) && row.key === "admin_pin") return false;
+    if (operation === "read") return row === null || isRecord(row);
+    if (operation === "write") {
+      return isGeneralAdmin && isRecord(row) &&
+        (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -109,9 +113,11 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
+    // The signed-in app needs the safe teacher directory for school workflows.
+    // Credential hashes/salts are never included in TABLE_FIELDS or projections.
+    if (operation === "read") return true;
+    return operation === "write" && isAdditionalAdmin &&
+      (permissions.teachers === true || permissions.users === true);
   }
 
   if (table === "attendance" || table === "behaviors") {
@@ -126,12 +132,14 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "duty_reports") {
-    if (operation !== "read" || !isRecord(row)) return false;
+    if (!isRecord(row)) return false;
     if (permissions.dutyManagement === true) return true;
-    // Daily/weekly duty grants permit a teacher to see only the records they submitted.
+    // Daily/weekly duty grants permit a teacher to read or submit only their own
+    // reports. The HTTP writer additionally validates existing status transitions.
     return principal.type === "teacher" &&
       (permissions.duty === true || permissions.dutyToday !== false) &&
-      String(row.reported_by || "") === principal.name;
+      String(row.reported_by || "") === principal.name &&
+      (operation === "read" || operation === "write");
   }
 
   return false;
@@ -147,6 +155,35 @@ export function projectAppDataRow(table: AppDataTable, row: unknown): Record<str
   }
   if (table === "school_settings" && projected.key === "admin_pin") return null;
   return projected;
+}
+
+/** Validate credential-bearing teacher rows before the dedicated admin-only writer. */
+export function validateAppDataTeacherWriteRows(rows: unknown): Record<string, unknown>[] | null {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) return null;
+  const allowed = new Set(["name", "role", "pin_hash", "pin_salt", "permissions"]);
+  const output: Record<string, unknown>[] = [];
+  for (const value of rows) {
+    if (!isRecord(value) || Object.keys(value).some((key) => !allowed.has(key))) return null;
+    const name = typeof value.name === "string" ? value.name.trim() : "";
+    if (!name || name.length > 160 || (value.role !== "teacher" && value.role !== "custom")) return null;
+    const hasHash = typeof value.pin_hash === "string" && /^[a-f0-9]{64}$/i.test(value.pin_hash);
+    const hasSalt = typeof value.pin_salt === "string" && /^[a-f0-9]{32}$/i.test(value.pin_salt);
+    const hashIsNull = value.pin_hash === null || value.pin_hash === undefined;
+    const saltIsNull = value.pin_salt === null || value.pin_salt === undefined;
+    if (!((hasHash && hasSalt) || (hashIsNull && saltIsNull))) return null;
+    if (!isRecord(value.permissions)) return null;
+    const row: Record<string, unknown> = {
+      name,
+      role: value.role,
+      permissions: value.permissions,
+    };
+    if (hasHash && hasSalt) {
+      row.pin_hash = value.pin_hash;
+      row.pin_salt = value.pin_salt;
+    }
+    output.push(row);
+  }
+  return output;
 }
 
 export function validateAppDataWriteRows(
