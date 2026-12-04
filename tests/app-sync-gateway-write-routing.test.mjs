@@ -26,7 +26,19 @@ function createWriter(options = {}) {
     gatewayCalls.push({ body, token });
     if (options.gatewayError) throw options.gatewayError;
     if (options.gatewayResponse) return options.gatewayResponse(body);
-    return { ok: true, table: body.table, saved_count: body.rows.length };
+    if (body.action === "app_change_own_pin") {
+      return {
+        ok: true,
+        token: "b".repeat(64),
+        principal: options.activeUser,
+        expires_at: "2099-01-01T00:00:00.000Z"
+      };
+    }
+    return {
+      ok: true,
+      ...(body.table ? { table: body.table } : {}),
+      ...(Array.isArray(body.rows) ? { saved_count: body.rows.length } : {})
+    };
   };
   const factory = new Function(
     "appAuthSession",
@@ -50,7 +62,7 @@ function createWriter(options = {}) {
   return { ...api, gatewayCalls, directCalls };
 }
 
-test("only non-credential roster and record tables are routed through the authenticated write gateway", () => {
+test("only allowlisted non-credential school tables are routed through the authenticated write gateway", () => {
   const writer = createWriter();
   assert.deepEqual(
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
@@ -73,14 +85,14 @@ test("all allowlisted school-data writes use the authenticated app session and p
   for (const [table, conflict, rows] of cases) {
     await writer.robustUpsert(table, rows, conflict, 1);
   }
-  assert.equal(writer.gatewayCalls.length, 8);
+  assert.equal(writer.gatewayCalls.length, 10);
   assert.equal(writer.directCalls.length, 0);
   for (const call of writer.gatewayCalls) {
     assert.equal(call.body.action, "app_data_gateway_write");
     assert.equal(typeof call.token, "string");
     assert.equal(call.token.length, 64);
     assert.equal(call.body.rows.length, 1);
-    assert.ok(["classes", "students", "attendance", "behaviors"].includes(call.body.table));
+    assert.ok(["classes", "students", "attendance", "behaviors", "school_settings"].includes(call.body.table));
   }
 });
 
