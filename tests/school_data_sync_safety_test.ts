@@ -352,7 +352,7 @@ Deno.test("mixed dirty edits and queued deletions remain separately visible", ()
 
 
 Deno.test("permission refresh never falls back to direct teacher REST", () => {
-  const refresh = section("async function refreshActiveUserPermissions()", "let offlineCredentialCacheToken");
+  const refresh = section("async function refreshActiveUserPermissions()", "let distronDashboardStageStartedAt");
   assert(refresh.includes("await fetchAllPaginated('teachers'"), "Permission refresh must use the authenticated teacher gateway");
   assert(!refresh.includes("sb.from('teachers')"), "Permission refresh must never call the public teacher table");
   assert(!refresh.includes("allowLegacyFallback"), "The permission refresh must not retain a legacy public REST fallback");
