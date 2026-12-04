@@ -7596,29 +7596,56 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+let generatedUniquePinPool = [];
+const pendingBeneficiaryPins = new Map();
+let pendingOwnPinPlaintext = null;
+let pendingAdminPinPlaintext = null;
+
+async function generateUniquePin() {
+  if (!generatedUniquePinPool.length) {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token || !hasUnexpiredAppAuthSession()) {
+      throw new Error("يلزم اتصال آمن مع الخادم لتوليد رمز PIN فريد.");
+    }
+    const result = await appAuthRequest({ action: "app_generate_unique_pins", count: 20 }, token);
+    if (result?.ok !== true || !Array.isArray(result.pins) || result.pins.some(pin => !/^\\d{4}$/.test(String(pin)))) {
+      throw new Error(result?.error || "لم يؤكد الخادم توليد رموز PIN فريدة.");
+    }
+    generatedUniquePinPool = [...result.pins];
+  }
+  return generatedUniquePinPool.shift();
+}
+
 async function appOwnPinUpsert(row) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمزك.");
   const result = await appAuthRequest({
     action: "app_change_own_pin",
     pin_hash: row?.pin_hash,
-    pin_salt: row?.pin_salt
+    pin_salt: row?.pin_salt,
+    ...(pendingOwnPinPlaintext ? { new_pin: pendingOwnPinPlaintext } : {})
   }, token);
   if (result?.ok !== true || !result.token || !result.principal || !result.expires_at) {
     throw new Error(result?.error || "لم يؤكد الخادم تغيير رمزك وتجديد الجلسة.");
   }
   saveAppAuthSession({ token: result.token, principal: result.principal, expires_at: result.expires_at });
   activeUser = result.principal;
+  pendingOwnPinPlaintext = null;
   return result;
 }
 
 async function appBeneficiaryBatchUpsert(rows) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل مزامنة حسابات المعلمين.");
-  const result = await appAuthRequest({ action: "app_sync_beneficiaries", rows }, token);
+  const secureRows = rows.map(row => {
+    const generatedPin = pendingBeneficiaryPins.get(row.name);
+    return generatedPin ? { ...row, new_pin: generatedPin } : row;
+  });
+  const result = await appAuthRequest({ action: "app_sync_beneficiaries", rows: secureRows }, token);
   if (result?.ok !== true || result.saved_count !== rows.length) {
     throw new Error(result?.error || "لم يؤكد الخادم مزامنة جميع حسابات المستفيدين.");
   }
+  for (const row of rows) pendingBeneficiaryPins.delete(row.name);
   return result;
 }
 
@@ -7639,9 +7666,10 @@ async function appAdminPinUpsert(pinRecord, newPin = undefined) {
     action: "admin_change_system_pin",
     pin_hash: pinRecord?.hash,
     pin_salt: pinRecord?.salt,
-    ...(newPin ? { new_pin: newPin } : {})
+    ...((newPin || pendingAdminPinPlaintext) ? { new_pin: newPin || pendingAdminPinPlaintext } : {})
   }, token);
   if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمز المدير.");
+  pendingAdminPinPlaintext = null;
   return result;
 }
 
@@ -9886,6 +9914,7 @@ async function submitForcedPinChange() {
   if (await verifyPinAgainstRecord(newPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
   if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
   const rec = await createPinRecord(newPin);
+  pendingOwnPinPlaintext = newPin;
   teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt; teacher.mustChangePin = false;
   dirtySets.teachers.add(teacher.name);
   const success = await saveSystemDataToCloud();
@@ -9902,6 +9931,7 @@ async function submitForcedAdminPinChange() {
   if (newPin === '1234') { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
   if (await isPinTaken(newPin)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
   const rec = await createPinRecord(newPin);
+  pendingAdminPinPlaintext = newPin;
   db.adminPin = rec; dirtySets.admin_pin = true;
   const success = await saveSystemDataToCloud();
   try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
@@ -9915,10 +9945,7 @@ async function isPinTaken(pin, excludeName = null) {
   for (const t of (db.teachers || [])) { if (excludeName && t.name === excludeName) continue; if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) return true; }
   return false;
 }
-async function generateUniquePin() {
-  for (let i = 0; i < 200; i++) { const pin = String(Math.floor(1000 + Math.random() * 9000)); if (!await isPinTaken(pin)) return pin; }
-  throw new Error('تعذر توليد رمز فريد');
-}
+// Secure PIN generation is provided by the authenticated app-session helper above.
 
 function logoutUser() {
   if (attendanceDirty || behaviorDirty) { showConfirm('لديك تغييرات غير محفوظة. تسجيل الخروج؟', { danger: true }).then(ok => { if (ok) _performLogout(); }); return; }
@@ -12632,6 +12659,7 @@ async function addNewTeacher() {
   if (db.teachers.some(t => t.name === name) || (db.customUsers || []).some(u => u.name === name)) { showToast('الاسم مستخدم.', 'error'); return; }
   try {
     const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    pendingBeneficiaryPins.set(name, pin);
     db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
     dirtySets.teachers.add(name);
     const success = await saveSystemDataToCloud();
@@ -12661,6 +12689,7 @@ async function bulkAddTeachers(evt) {
     for (const name of newNames) {
       try {
         const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+        pendingBeneficiaryPins.set(name, pin);
         db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
         dirtySets.teachers.add(name);
         created.push({ name, pin, category: cat });
@@ -12801,7 +12830,8 @@ async function showTeacherPin(idx) {
       principal_role: 'teacher',
       permissions: nextPermissions,
       pin_hash: rec.hash,
-      pin_salt: rec.salt
+      pin_salt: rec.salt,
+      new_pin: pin
     }, token);
     t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = true;
     t.permissions = nextPermissions;
@@ -12995,6 +13025,7 @@ async function addCustomUser() {
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
     const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    pendingBeneficiaryPins.set(name, pin);
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -13086,6 +13117,7 @@ async function saveNewAdminPin() {
   if (!await verifyPinAgainstRecord(cp.trim(), db.adminPin)) { showToast('الرمز غير صحيح.', 'error'); return; }
   if (await isPinTaken(np, 'admin')) { showToast('مستخدم.', 'error'); return; }
   const rec = await createPinRecord(np);
+  pendingAdminPinPlaintext = np;
   db.adminPin = rec; dirtySets.admin_pin = true;
   const s = await saveSystemDataToCloud();
   document.getElementById('settingAdminPin').value = '';
