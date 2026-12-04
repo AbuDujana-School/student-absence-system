@@ -199,26 +199,22 @@ Deno.test("class directory requests outside the server-resolved scope are denied
 });
 
 
-Deno.test("teacher directory returns names and roles for others but permissions and revisions only for the current teacher", async () => {
+Deno.test("ordinary teacher reads query only their own profile and never request the full directory", async () => {
   const { deps, calls } = fixture({
-    rows: [
-      { name: "Teacher A", role: "teacher", permissions: { attendance: true }, pin_hash: "a".repeat(64), pin_salt: "b".repeat(32) },
-      { name: "Teacher B", role: "teacher", permissions: { admin: true }, pin_hash: "c".repeat(64), pin_salt: "d".repeat(32) },
-    ],
+    rows: [{ name: "Teacher A", role: "teacher", permissions: { attendance: true }, pin_hash: "a".repeat(64), pin_salt: "b".repeat(32) }],
   });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
   assert(calls.some(([kind, table]) => kind === "from" && table === "teachers"));
+  assert(calls.some(([kind, column, value]) => kind === "eq" && column === "name" && value === "Teacher A"));
   const rows = (await body(response)).rows;
+  assertEquals(rows.length, 1);
   assertEquals(rows[0].name, "Teacher A");
   assertEquals(rows[0].role, "teacher");
   assertEquals(rows[0].permissions, { attendance: true });
   assertEquals(typeof rows[0].credential_revision, "string");
-  assertEquals(rows[1], { name: "Teacher B", role: "teacher" });
   assertEquals("pin_hash" in rows[0], false);
   assertEquals("pin_salt" in rows[0], false);
-  assertEquals("permissions" in rows[1], false);
-  assertEquals("credential_revision" in rows[1], false);
 });
 
 Deno.test("additional admin without teacher-management permission sees only its own teacher profile", async () => {
