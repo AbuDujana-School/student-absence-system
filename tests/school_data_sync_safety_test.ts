@@ -52,7 +52,7 @@ Deno.test("queued cloud deletions remain local and the server deletion executor 
   const flush = html.slice(flushStart, flushEnd);
   assert(queue.includes("setPendingDeletes(arr)"), "Deletion intent may be retained locally for review");
   assert(!/\.from\([^)]*\)\.delete\s*\(/.test(queue), "Queueing must not issue a server delete");
-  assert.match(flush, /async function flushPendingDeletes\(\)\s*\{\s*return false;\s*\}/,
+  assert(/async function flushPendingDeletes\(\)\s*\{\s*return false;\s*\}/.test(flush),
     "The server deletion executor must remain a no-op"); 
 });
 
