@@ -64,7 +64,9 @@ export async function handleAppOfflineCredential(
       .select("name,role,pin_hash,pin_salt,permissions,must_change_pin")
       .eq("name", principal.name).eq("role", role).maybeSingle();
     if (error) throw new Error("Offline credential lookup failed");
-    if (!data || data.name !== principal.name || data.role !== role) {
+    if (!data || data.name !== principal.name || data.role !== role ||
+        (principal.type === "admin" && principal.adminScope === "additional" &&
+          data.permissions?.additionalAdmin !== true)) {
       return offlineCredentialReply(404, { error: "بيانات الدخول المحلية غير متاحة لهذا الحساب." }, deps.headers);
     }
     hash = data.pin_hash;
