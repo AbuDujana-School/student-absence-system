@@ -1,3 +1,5 @@
+import { hasDelegatedFullAdminAccess } from "./app_auth_policy.ts";
+
 /** Convert inclusive Oman-local calendar dates into a half-open UTC timestamp range. */
 const OMAN_UTC_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -19,4 +21,18 @@ export function omanActivityDateRange(from: string, to: string): {
 
 export function omanTodayIsoDate(now: Date = new Date()): string {
   return new Date(now.getTime() + OMAN_UTC_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+ 
+/** Align the activity monitor with the admin dashboard's effective permission rule. */
+export function canReadStudentAffairsActivity(principal: {
+  type?: unknown;
+  name?: unknown;
+  adminScope?: unknown;
+  permissions?: Record<string, unknown> | null;
+} | null | undefined): boolean {
+  const isGeneralAdmin = principal?.type === "admin" &&
+    (principal.adminScope === "general" || principal.name === "مدير النظام العام");
+  if (isGeneralAdmin || hasDelegatedFullAdminAccess(principal)) return true;
+  return principal?.permissions?.studstats === true && principal.permissions?.attendance !== false;
 }
