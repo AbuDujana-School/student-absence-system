@@ -39,7 +39,6 @@ export async function handleAppDataGatewayRead(
   }
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
-  const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
   const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
     principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
