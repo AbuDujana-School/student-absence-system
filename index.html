@@ -8695,7 +8695,7 @@ async function loadSystemDataFromCloud() {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
       const cachedTeachersByName = new Map((db.teachers || []).map(item => [item.name, item]));
       const cachedCustomUsersByName = new Map((db.customUsers || []).map(item => [item.name, item]));
-      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+      const nextTeacherRecords = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
         const previous = cachedTeachersByName.get(t.name) || {};
         const sameCredentialRevision = !!t.credential_revision &&
           previous.credential_revision === t.credential_revision;
@@ -8718,7 +8718,15 @@ async function loadSystemDataFromCloud() {
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => {
+      // A normal teacher receives only their own server profile. Preserve other
+      // device-local verifier records so this device's already-approved offline
+      // accounts are not discarded during that account's online refresh.
+      const visibleTeacherNames = new Set(nextTeacherRecords.map(item => item.name));
+      db.teachers = [
+        ...nextTeacherRecords,
+        ...(db.teachers || []).filter(item => !visibleTeacherNames.has(item.name)),
+      ];
+      const nextCustomUsers = teachersData.filter(t => t.role === 'custom').map(t => {
         const previous = cachedCustomUsersByName.get(t.name) || {};
         const sameCredentialRevision = !!t.credential_revision &&
           previous.credential_revision === t.credential_revision;
@@ -8734,6 +8742,11 @@ async function loadSystemDataFromCloud() {
           permissions
         };
       });
+      const visibleCustomNames = new Set(nextCustomUsers.map(item => item.name));
+      db.customUsers = [
+        ...nextCustomUsers,
+        ...(db.customUsers || []).filter(item => !visibleCustomNames.has(item.name)),
+      ];
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
