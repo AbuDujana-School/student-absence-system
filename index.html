@@ -12732,8 +12732,6 @@ function cacheCreatedBeneficiaryLocally(name, role, permissions, mustChangePin) 
     else db.teachers.push(row);
   }
   // This is a cache refresh only. The server already committed the account atomically.
-  saveToLocalStorageSafe();
-  void persistOfflineStateWithTimeout();
 }
 
 async function addNewTeacher() {
@@ -12749,6 +12747,8 @@ async function addNewTeacher() {
     };
     const created = await createBeneficiaryWithGeneratedPin(name, 'teacher', permissions);
     cacheCreatedBeneficiaryLocally(name, 'teacher', permissions, true);
+    saveToLocalStorageSafe();
+    void persistOfflineStateWithTimeout();
     renderTeachersList();
     document.getElementById('newTeacherName').value = '';
     document.getElementById('newTeacherCategory').value = '';
@@ -13147,6 +13147,8 @@ async function addCustomUser() {
     };
     const created = await createBeneficiaryWithGeneratedPin(name, 'custom', permissions);
     cacheCreatedBeneficiaryLocally(name, 'custom', permissions, false);
+    saveToLocalStorageSafe();
+    void persistOfflineStateWithTimeout();
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
     showPinModal(name, created.pin);
