@@ -226,25 +226,45 @@ test("legacy general reports permission preserves the comprehensive absence repo
 });
 
 const attendanceReportModule = fs.readFileSync(new URL("../admin-comprehensive-absence-report-data.js", import.meta.url), "utf8");
-function loadAttendanceReportData(XMLHttpRequestImpl) {
-  const context = { window: { XMLHttpRequest: XMLHttpRequestImpl }, URL, XMLHttpRequest: XMLHttpRequestImpl };
+function loadAttendanceReportData() {
+  const context = { window: {} };
   vm.runInNewContext(attendanceReportModule, context);
   return context.window.AdminAttendanceReportData;
 }
-test("comprehensive absence report reads only saved attendance rows within the selected range and paginates", async () => {
+test("comprehensive absence report reads saved attendance through the authenticated date-bounded gateway and paginates", async () => {
   const requests=[];
-  class FakeXHR {
-    open(method,url){this.method=method;this.url=url;}
-    setRequestHeader(){}
-    send(){requests.push(this.url);const page=requests.length===1?[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}]:[];this.status=200;this.responseText=JSON.stringify(page);this.onload();}
-  }
-  const reader=loadAttendanceReportData(FakeXHR);
-  const result=await reader.fetchRange({baseUrl:"https://school.example.supabase.co",from:"2026-11-20",to:"2026-11-26",headers:{apikey:"public"},pageSize:1});
+  const pages=[
+    { rows:[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}], next_offset:1 },
+    { rows:[], next_offset:null },
+  ];
+  const reader=loadAttendanceReportData();
+  const token="a".repeat(64);
+  const result=await reader.fetchRange({
+    token,
+    from:"2026-11-20",
+    to:"2026-11-26",
+    pageSize:1,
+    appAuthRequest:async(payload,receivedToken)=>{
+      requests.push({payload,receivedToken});
+      return pages.shift();
+    },
+  });
   assert.equal(result.rows.length,1);assert.equal(result.pages,2);
-  const first=new URL(requests[0]);assert.equal(first.pathname,"/rest/v1/attendance");
-  assert.equal(first.searchParams.get("and"),"(date_str.gte.2026-11-20,date_str.lte.2026-11-26)");
-  assert.equal(first.searchParams.get("select"),"record_key,date_str,class_name,teacher_name,period,records,updated_at");
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].receivedToken,token);
+  assert.equal(JSON.stringify(requests.map(item=>item.payload)),JSON.stringify([
+    {action:"app_data_gateway_read",table:"attendance",from_date:"2026-11-20",to_date:"2026-11-26",offset:0,limit:1},
+    {action:"app_data_gateway_read",table:"attendance",from_date:"2026-11-20",to_date:"2026-11-26",offset:1,limit:1},
+  ]));
 });
+test("comprehensive absence report refuses to read attendance without an authenticated app session", async () => {
+  const reader=loadAttendanceReportData();
+  await assert.rejects(
+    reader.fetchRange({from:"2026-11-20",to:"2026-11-20",token:"",appAuthRequest:async()=>({rows:[],next_offset:null})}),
+    /تسجيل الدخول الآمن/
+  );
+});
+
 test("comprehensive absence report index merges unsynced dirty records and excludes rows outside the range", () => {
   const reader=loadAttendanceReportData();
   const index=reader.buildIndex([{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"Cloud",period:1,records:{طالب:"present"}}],

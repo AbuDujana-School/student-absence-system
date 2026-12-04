@@ -7556,6 +7556,15 @@ async function queueCloudDelete(table, filters) {
 }
 // Fail-closed protection: queued deletions are retained for review and are never auto-executed.
 async function flushPendingDeletes() { return false; }
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "classes",
+  "students",
+  "attendance",
+  "behaviors",
+  "teachers",
+  "school_settings",
+  "duty_reports",
+]);
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
   "students",
@@ -7567,15 +7576,19 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send allowlisted school changes through the authenticated app-session gateway.
+ * Teacher PIN changes, administrator PIN updates, and duty-report transitions keep
+ * dedicated reviewed routes until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
-  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+  const safeSettingsWrite = table === "school_settings" && Array.isArray(rows) && rows.length > 0 &&
+    rows.every(row => row && typeof row === "object" &&
+      ["duty_module", "custom_categories"].includes(String(row.key || "")));
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table) && !safeSettingsWrite) {
     throw new Error("هذا الجدول غير مفعّل حالياً عبر بوابة المزامنة الآمنة.");
   }
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
@@ -7596,8 +7609,8 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // Allowlisted roster, attendance, and behavior records use the app-session gateway.
+  // Credential-bearing and specialized tables retain their dedicated paths for now.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -7622,6 +7635,34 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
   const all = [];
   let from = 0;
+
+  // Every school-sync table must use the opaque app-session gateway. The Edge
+  // Function enforces the current principal, class scope, and field projection.
+  // A failed/expired request never falls back to public anon REST.
+  if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول لتحميل بيانات المدرسة.");
+    const gatewayPageSize = Math.min(500, Math.max(1, Number(pageSize) || 500));
+    while (true) {
+      const result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset: from,
+        limit: gatewayPageSize,
+      }, token);
+      if (!Array.isArray(result?.rows)) {
+        throw new Error("استجابة بوابة بيانات المدرسة غير صالحة؛ بقيت النسخة المحلية محفوظة.");
+      }
+      all.push(...result.rows);
+      if (result.next_offset === null) break;
+      if (!Number.isSafeInteger(result.next_offset) || result.next_offset <= from || result.next_offset > 100000) {
+        throw new Error("تعذر متابعة صفحات بيانات المدرسة بأمان؛ بقيت النسخة المحلية محفوظة.");
+      }
+      from = result.next_offset;
+    }
+    return all;
+  }
+
   while (true) {
     const url = new URL(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tableName)}`);
     url.searchParams.set('select', selectCols);
@@ -8910,10 +8951,11 @@ async function saveSystemDataToCloud(options = {}) {
       }
       if (rows.length) {
         // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
+        const requestedTeacherNames = new Set(rows.map(row => row.name));
+        const serverPermissionsByName = new Map((serverTeachers || [])
+          .filter(row => requestedTeacherNames.has(row.name))
+          .map(row => [row.name, row.permissions || {}]));
         for (const row of rows) {
           const serverPermissions = serverPermissionsByName.get(row.name);
           if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
@@ -8960,10 +9002,9 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await appDataGatewayUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key');
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -8988,8 +9029,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await appDataGatewayUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key');
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
@@ -9425,8 +9465,6 @@ async function refreshActiveUserPermissions() {
   if (!user || isGeneralAdminUser(user)) return;
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
-    // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9437,40 +9475,17 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
-    }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
+    // Offline-only sessions keep their cached permissions and never query anon REST.
+    if (!token) return;
+    const result = await appAuthRequest({
+      action: 'app_data_gateway_read',
+      table: 'teachers',
+      limit: 500
+    }, token);
+    const data = Array.isArray(result?.rows)
+      ? result.rows.find(row => row?.name === user.name) || null
+      : null;
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
     const freshPermissions = data.permissions && typeof data.permissions === 'object'
@@ -9481,9 +9496,7 @@ async function refreshActiveUserPermissions() {
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
-    console.warn('Unable to refresh login permissions:', error);
+    console.warn('Unable to refresh login permissions through the authenticated gateway.');
   }
 }
 
@@ -12539,6 +12552,25 @@ function renderPermBadges(perms) {
 function buildTeacherPermissions(category) {
   return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, schoolwideReserveArchive: false, admin: false };
 }
+async function createBeneficiaryOnServer(name, role, permissions, credential) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حساب مستفيد.');
+  const response = await appAuthRequest({
+    action: 'admin_create_beneficiary',
+    principal_name: name,
+    principal_role: role,
+    permissions,
+    pin_hash: credential.hash,
+    pin_salt: credential.salt
+  }, token);
+  if (response?.ok !== true || response?.result?.ok !== true ||
+      response.result.action !== 'created' ||
+      response.result.principal_name !== name ||
+      response.result.principal_role !== role) {
+    throw new Error(response?.error || 'لم يؤكد الخادم إنشاء حساب المستفيد.');
+  }
+  return response.result;
+}
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
   const cat = document.getElementById('newTeacherCategory').value;
@@ -12546,15 +12578,24 @@ async function addNewTeacher() {
   if (!name || !cat) { showToast('أدخل الاسم واختر الفئة.', 'error'); return; }
   if (db.teachers.some(t => t.name === name) || (db.customUsers || []).some(u => u.name === name)) { showToast('الاسم مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-    db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-    dirtySets.teachers.add(name);
-    const success = await saveSystemDataToCloud();
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
+    const permissions = { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' };
+    await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+    db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...permissions, mustChangePin: true } });
+    dirtySets.teachers.delete(name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderTeachersList();
-    document.getElementById('newTeacherName').value = ''; document.getElementById('newTeacherCategory').value = ''; document.getElementById('newTeacherDutyDay').value = '';
+    document.getElementById('newTeacherName').value = '';
+    document.getElementById('newTeacherCategory').value = '';
+    document.getElementById('newTeacherDutyDay').value = '';
     showPinModal(name, pin);
-    showToast(success ? 'تم!' : 'حُفظ محلياً.', success ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر التوليد.', 'error'); }
+    showToast('تم إنشاء الحساب وحفظه على الخادم. يجب تغيير الرمز عند أول دخول.', 'success');
+  } catch(e) {
+    console.error('Teacher creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء الحساب؛ لم يتم اعتماد الرمز.', 'error');
+  }
 }
 async function bulkAddTeachers(evt) {
   const cat = document.getElementById('bulkTeacherCategory').value;
@@ -12573,22 +12614,36 @@ async function bulkAddTeachers(evt) {
   if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإنشاء (${newNames.length})...`; }
   const created = [];
   try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حسابات المعلمين.');
+    const permissions = { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' };
     for (const name of newNames) {
       try {
-        const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-        db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-        dirtySets.teachers.add(name);
+        const pin = await generateUniquePin();
+        const rec = await createPinRecord(pin);
+        await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+        db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...permissions, mustChangePin: true } });
+        dirtySets.teachers.delete(name);
         created.push({ name, pin, category: cat });
-      } catch(pe) { console.warn('PIN fail', name, pe); }
+      } catch(pe) {
+        skipped.push(name);
+        console.warn('Teacher creation was not confirmed for one account.');
+      }
     }
-    if (created.length === 0) { showToast('تعذر إنشاء أي حساب.', 'error'); return; }
-    const ok = await saveSystemDataToCloud();
+    if (created.length === 0) { showToast('تعذر إنشاء أي حساب؛ لم يعتمد الخادم أي تغيير.', 'error'); return; }
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderTeachersList();
-    document.getElementById('bulkTeacherNames').value = ''; document.getElementById('bulkTeacherDutyDay').value = '';
+    document.getElementById('bulkTeacherNames').value = '';
+    document.getElementById('bulkTeacherDutyDay').value = '';
     showBulkPinModal(created, skipped);
-    showToast(ok ? `تم إنشاء ${created.length}!` : 'حُفظ محلياً.', ok ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('خطأ.', 'error'); }
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+    showToast(`تم إنشاء ${created.length} حساب على الخادم.`, 'success');
+  } catch(e) {
+    console.error('Bulk teacher creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء الحسابات.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = old; }
+  }
 }
 function showPinModal(name, pin) {
   const m = document.getElementById('pinDisplayModal');
@@ -12909,7 +12964,8 @@ async function addCustomUser() {
   if (!name) { showToast('أدخل الاسم.', 'error'); return; }
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -12923,14 +12979,19 @@ async function addCustomUser() {
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked
     };
-    db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
-    dirtySets.teachers.add(name);
-    const s = await saveSystemDataToCloud();
+    await createBeneficiaryOnServer(name, 'custom', permissions, rec);
+    db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions: { ...permissions } });
+    dirtySets.teachers.delete(name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
     showPinModal(name, pin);
-    showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر.', 'error'); }
+    showToast('تم إنشاء المستخدم وحفظ حسابه على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom user creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء المستخدم؛ لم يتم اعتماد الرمز.', 'error');
+  }
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;

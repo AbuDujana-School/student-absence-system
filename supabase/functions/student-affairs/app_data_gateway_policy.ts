@@ -28,7 +28,7 @@ export type AppDataScope = {
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
   classes: ["name"],
   students: ["class_name", "student_name"],
-  teachers: ["name", "role", "permissions", "must_change_pin"],
+  teachers: ["name", "role", "permissions", "must_change_pin", "pin_hash", "pin_salt"],
   attendance: ["record_key", "date_str", "class_name", "period", "teacher_name", "records", "updated_at"],
   behaviors: ["record_key", "date_str", "class_name", "period", "teacher_name", "records", "updated_at"],
   school_settings: ["key", "value"],
@@ -85,12 +85,17 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    if (!isRecord(row)) return false;
+    if (operation === "read") {
+      // Operational settings are available only to signed-in app sessions.
+      // The administrator PIN verifier is returned only to the general admin.
+      return row.key === "duty_module" || row.key === "custom_categories" ||
+        (isGeneralAdmin && row.key === "admin_pin");
+    }
+    if (operation === "write") {
+      return isGeneralAdmin && (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -109,9 +114,10 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
+    // All signed-in school accounts need the non-credential teacher directory
+    // for class and substitution workflows. projectAppDataRow below reveals
+    // PIN verifiers only to the same account (or a full administrator).
+    return operation === "read";
   }
 
   if (table === "attendance" || table === "behaviors") {
@@ -137,15 +143,39 @@ export function authorizeAppDataOperation(
   return false;
 }
 
-/** Filter both columns and nested secret-like fields before any response reaches a browser. */
-export function projectAppDataRow(table: AppDataTable, row: unknown): Record<string, unknown> | null {
+/** Filter columns and secret-like fields before any response reaches a browser. */
+export function projectAppDataRow(
+  table: AppDataTable,
+  row: unknown,
+  principal?: AppDataPrincipal | null,
+): Record<string, unknown> | null {
   if (!isRecord(row)) return null;
   const allowed = new Set(TABLE_FIELDS[table]);
   const projected: Record<string, unknown> = {};
+  const isGeneralAdmin = principal?.type === "admin" &&
+    (principal.adminScope === "general" || principal.name === "مدير النظام العام");
+  const isDelegatedFullAdmin = principal?.type === "teacher" &&
+    principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true;
+  const mayReadAllTeacherCredentials = isGeneralAdmin || isDelegatedFullAdmin;
+  const isOwnTeacherRow = table === "teachers" && principal?.name === String(row.name || "");
+
   for (const [key, value] of Object.entries(row)) {
-    if (allowed.has(key) && !isSecretField(key)) projected[key] = cleanSecrets(value);
+    if (!allowed.has(key)) continue;
+    if (table === "teachers" && (key === "pin_hash" || key === "pin_salt")) {
+      if (mayReadAllTeacherCredentials || isOwnTeacherRow) projected[key] = value;
+      continue;
+    }
+    if (!isSecretField(key)) projected[key] = cleanSecrets(value);
   }
-  if (table === "school_settings" && projected.key === "admin_pin") return null;
+
+  if (table === "school_settings") {
+    if (!["admin_pin", "duty_module", "custom_categories"].includes(String(projected.key || ""))) return null;
+    if (projected.key === "admin_pin") {
+      if (!isGeneralAdmin || !isRecord(row.value) ||
+          typeof row.value.hash !== "string" || typeof row.value.salt !== "string") return null;
+      projected.value = { hash: row.value.hash, salt: row.value.salt };
+    }
+  }
   return projected;
 }
 

@@ -116,3 +116,21 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
 });
+
+ 
+test("single, bulk, and custom beneficiary creation require server confirmation before local state or PIN display", () => {
+  const helper = functionBody(html, "async function createBeneficiaryOnServer(", "async function addNewTeacher()");
+  assert.match(helper, /action:\s*['"]admin_create_beneficiary['"]/);
+  assert.match(helper, /response\.result\.action !== ['"]created['"]/);
+  const single = functionBody(html, "async function addNewTeacher()", "async function bulkAddTeachers(evt)");
+  assert.ok(single.indexOf("await createBeneficiaryOnServer") < single.indexOf("db.teachers.push"));
+  assert.ok(single.indexOf("await createBeneficiaryOnServer") < single.indexOf("showPinModal(name, pin)"));
+  assert.doesNotMatch(single, /saveSystemDataToCloud\(\)/);
+  const bulk = functionBody(html, "async function bulkAddTeachers(evt)", "function showPinModal(name, pin)");
+  assert.ok(bulk.indexOf("await createBeneficiaryOnServer") < bulk.indexOf("db.teachers.push"));
+  assert.doesNotMatch(bulk, /saveSystemDataToCloud\(\)/);
+  const custom = functionBody(html, "async function addCustomUser()", "function renderCustomUsersList()");
+  assert.ok(custom.indexOf("await createBeneficiaryOnServer") < custom.indexOf("db.customUsers.push"));
+  assert.ok(custom.indexOf("await createBeneficiaryOnServer") < custom.indexOf("showPinModal(name, pin)"));
+  assert.doesNotMatch(custom, /saveSystemDataToCloud\(\)/);
+});

@@ -42,7 +42,7 @@ Deno.test("general teacher sync preserves server-managed permissions before full
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
   assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
   const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes(".select('name,permissions')"), "Teacher sync must read canonical server permissions");
+  assert(sync.includes("fetchAllPaginated('teachers', 'name,permissions')"), "Teacher sync must read canonical server permissions through the authenticated gateway");
   assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
   assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
 });

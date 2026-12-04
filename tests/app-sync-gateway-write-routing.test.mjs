@@ -52,7 +52,7 @@ test("only non-credential roster and record tables are routed through the authen
     Array.from(writer.APP_DATA_GATEWAY_WRITE_TABLES).sort(),
     ["attendance", "behaviors", "classes", "students"]
   );
-  for (const excluded of ["teachers", "school_settings", "duty_reports"]) {
+  for (const excluded of ["teachers", "duty_reports"]) {
     assert.equal(writer.APP_DATA_GATEWAY_WRITE_TABLES.has(excluded), false);
   }
 });
@@ -79,7 +79,7 @@ test("all allowlisted school-data writes use the authenticated app session and p
   }
 });
 
-test("specialized credential, settings, and duty-report writes remain on their existing paths", async () => {
+test("teacher credentials, administrator PIN, and duty-report writes remain on their dedicated paths", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
   await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
@@ -125,4 +125,18 @@ test("gateway response must confirm the exact table and saved row count", async 
     /لم يؤكد الخادم اكتمال حفظ بيانات المدرسة/
   );
   assert.equal(wrongCount.directCalls.length, 0);
+});
+
+ 
+test("safe operational settings use the session gateway while administrator PIN writes are rejected by the UI helper", async () => {
+  const writer = createWriter();
+  await writer.appDataGatewayUpsert("school_settings", [{ key: "duty_module", value: { periods: [] } }], "key");
+  await writer.appDataGatewayUpsert("school_settings", [{ key: "custom_categories", value: ["رياضيات"] }], "key");
+  assert.equal(writer.gatewayCalls.length, 2);
+  assert.equal(writer.directCalls.length, 0);
+  await assert.rejects(
+    writer.appDataGatewayUpsert("school_settings", [{ key: "admin_pin", value: { hash: "secret", salt: "secret" } }], "key"),
+    /غير مفعّل حالياً/
+  );
+  assert.equal(writer.gatewayCalls.length, 2);
 });

@@ -43,18 +43,33 @@ Deno.test("custom users require explicit attendance and behavior permissions", (
   assertEquals(authorizeAppDataOperation(custom, "behaviors", "read", { class_name: "5/1" }, scope), false);
 });
 
-Deno.test("teacher profile projection never returns PIN or secret fields", () => {
-  assertEquals(projectAppDataRow("teachers", {
-    name: "Teacher A", role: "teacher", pin_hash: "never", pin_salt: "never",
+Deno.test("teacher directory projection exposes PIN verifiers only to the same account or full admins", () => {
+  const row = {
+    name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt",
     permissions: { attendance: true, api_token: "never" }, must_change_pin: true,
-  }), {
+  };
+  assertEquals(projectAppDataRow("teachers", row), {
     name: "Teacher A", role: "teacher", permissions: { attendance: true }, must_change_pin: true,
   });
+  assertEquals(projectAppDataRow("teachers", row, { type: "teacher", name: "Teacher A", permissions: {} }), {
+    name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt",
+    permissions: { attendance: true }, must_change_pin: true,
+  });
+  assertEquals(projectAppDataRow("teachers", row, { type: "teacher", name: "Teacher B", permissions: {} }), {
+    name: "Teacher A", role: "teacher", permissions: { attendance: true }, must_change_pin: true,
+  });
+  assertEquals(projectAppDataRow("teachers", row, { type: "admin", adminScope: "general", name: "مدير النظام العام" })?.pin_hash, "own-hash");
 });
 
-Deno.test("admin PIN setting is not readable or writable through generic data gateway", () => {
+Deno.test("operational settings are session-readable and the admin PIN verifier is general-admin-only", () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
-  assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const pin = { key: "admin_pin", value: { hash: "admin-hash", salt: "admin-salt" } };
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", pin), false);
+  assertEquals(projectAppDataRow("school_settings", pin, teacher), null);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "read", pin), true);
+  assertEquals(projectAppDataRow("school_settings", pin, admin), { key: "admin_pin", value: { hash: "admin-hash", salt: "admin-salt" } });
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
 });
@@ -140,10 +155,10 @@ Deno.test("Additional Admin marker cannot be combined with a generic admin flag 
   assertEquals(authorizeAppDataOperation(additional, "teachers", "write", { name: "Teacher B" }), false);
 });
 
-Deno.test("admin marker alone never grants additional-admin data access", () => {
+Deno.test("admin marker alone never grants student data access; teacher directory remains a limited session surface", () => {
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { admin: true, additionalAdmin: true } };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { allowedClasses: ["5/1"] }), false);
-  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), true);
 });
 
 

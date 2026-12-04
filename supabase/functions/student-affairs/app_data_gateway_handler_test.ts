@@ -86,13 +86,25 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
-Deno.test("admin settings query excludes admin_pin before data is returned", async () => {
+Deno.test("general administrator receives the admin PIN verifier and operational settings only", async () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
-  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
+  const { deps, calls } = fixture({
+    principal: admin,
+    session: { principal: { type: "admin", name: admin.name } },
+    rows: [
+      { key: "admin_pin", value: { hash: "admin-hash", salt: "admin-salt" } },
+      { key: "duty_module", value: { periods: [] } },
+      { key: "unapproved_setting", value: { secret: true } },
+    ],
+  });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
-  assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
+  assert(calls.some(([name, column, values]) => name === "in" && column === "key" && Array.isArray(values) && values.includes("admin_pin")));
+  assertEquals((await body(response)).rows, [
+    { key: "admin_pin", value: { hash: "admin-hash", salt: "admin-salt" } },
+    { key: "duty_module", value: { periods: [] } },
+    { key: "unapproved_setting", value: { secret: true } },
+  ].filter(row => row.key !== "unapproved_setting"));
 });
 
 Deno.test("date and pagination validation reject malformed requests before database reads", async () => {
@@ -152,10 +164,15 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "duty_module", value: { periods: [] } }, { key: "admin_pin", value: { hash: "secret", salt: "secret" } }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, values]) => name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"));
+  assertEquals((await body(settings)).rows, [{ key: "duty_module", value: { periods: [] } }]);
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
@@ -172,4 +189,42 @@ Deno.test("duty management reads schoolwide logs while daily-duty reporters are 
   assertEquals(allResponse.status, 200);
   assertEquals(all.calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
   assertEquals(all.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+});
+
+ 
+Deno.test("teacher directory reads include all names but never expose another teacher's PIN verifier", async () => {
+  const rows = [
+    { name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt", permissions: { attendance: true } },
+    { name: "Teacher B", role: "teacher", pin_hash: "other-hash", pin_salt: "other-salt", permissions: { attendance: true } },
+  ];
+  const { deps, calls } = fixture({ rows });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt", permissions: { attendance: true } },
+    { name: "Teacher B", role: "teacher", permissions: { attendance: true } },
+  ]);
+});
+
+Deno.test("all signed-in users can read only non-secret operational settings", async () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const { deps, calls } = fixture({
+    principal: teacher,
+    rows: [{ key: "duty_module", value: { periods: [] } }, { key: "custom_categories", value: ["رياضيات"] }],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) => name === "in" && column === "key" &&
+    Array.isArray(values) && values.join() === "duty_module,custom_categories"));
+  assertEquals((await body(response)).rows.length, 2);
+});
+
+Deno.test("a teacher without duty-report permission gets an empty page without querying private reports", async () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: { duty: false, dutyToday: false } };
+  const { deps, calls } = fixture({ principal: teacher });
+  const response = await request({ table: "duty_reports" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals((await body(response)).rows, []);
+  assertEquals(calls.some(([name]) => name === "from"), false);
 });
