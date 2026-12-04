@@ -33,3 +33,32 @@ test("database creation RPC is service-role only and forces first-login PIN chan
   assert.match(migration, /grant execute on function public\.admin_create_beneficiary[\s\S]*to service_role/);
   assert.match(migration, /jsonb_set\(p_permissions, '\{mustChangePin\}', 'true'::jsonb, true\)/);
 });
+
+
+test("beneficiary creation requires a valid PIN and rejects any PIN already present in canonical server credentials", () => {
+  const start = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+  const end = edge.indexOf('if (body?.action === "admin_update_beneficiary"', start);
+  const handler = edge.slice(start, end);
+  assert.ok(handler.includes("const pin = body.pin"));
+  assert.ok(handler.includes("!validPin(pin)"));
+  assert.ok(handler.includes("await findAppPrincipal(pin, () => getPepper())"));
+  assert.ok(handler.includes('رمز الدخول مستخدم بالفعل'));
+  assert.ok(handler.indexOf("await findAppPrincipal(pin, () => getPepper())") <
+    handler.indexOf('db.rpc("admin_create_beneficiary"'));
+});
+
+test("single, bulk and custom creation use the secure server-first route and do not queue browser writes", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  for (const [startMarker, endMarker] of [
+    ["async function addNewTeacher()", "async function bulkAddTeachers(evt)"],
+    ["async function bulkAddTeachers(evt)", "function showPinModal(name, pin)"],
+    ["async function addCustomUser()", "function renderCustomUsersList()"],
+  ]) {
+    const start = html.indexOf(startMarker);
+    const end = html.indexOf(endMarker, start);
+    assert.ok(start >= 0 && end > start, "Missing account creation flow: " + startMarker);
+    const body = html.slice(start, end);
+    assert.ok(body.includes("createBeneficiaryWithGeneratedPin"), "Account creation must use the secure endpoint");
+    assert.doesNotMatch(body, /dirtySets\\.teachers\\.add|saveSystemDataToCloud\\(/);
+  }
+});
