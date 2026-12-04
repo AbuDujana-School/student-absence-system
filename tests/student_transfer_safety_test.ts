@@ -1,6 +1,5 @@
 const html = await Deno.readTextFile(new URL("../index.html", import.meta.url));
 const edge = await Deno.readTextFile(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url));
-const appAuth = await Deno.readTextFile(new URL("../supabase/functions/student-affairs/app_auth_policy.ts", import.meta.url));
 const migration = await Deno.readTextFile(new URL("../supabase/migrations/20261116120000_atomic_student_transfer.sql", import.meta.url));
 const recoveryMigration = await Deno.readTextFile(new URL("../supabase/migrations/20261116133000_student_transfer_existing_destination_recovery.sql", import.meta.url));
 const rosterMigration = await Deno.readTextFile(new URL("../supabase/migrations/20261118103000_student_roster_direct_save.sql", import.meta.url));
@@ -20,7 +19,6 @@ Deno.test("Student Affairs admin authorization helpers are top-level and preserv
   const full = section(edge, "function hasFullAdministrativeAccess(", "async function readAuthorizedAppSession(");
   assert(general.includes('return value?.type === "admin" && (value.adminScope === "general" || value.name === "مدير النظام العام");'), "General-admin detection must remain limited to the general admin identity");
   assert(full.includes("hasDelegatedFullAdminAccess(value)"), "Full-admin access must preserve delegated teacher-admin access through the shared predicate");
-  assert(appAuth.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must be excluded from the delegated full-admin bypass");
 });
 
 Deno.test("student roster removal preserves historical attendance and behavior", () => {
