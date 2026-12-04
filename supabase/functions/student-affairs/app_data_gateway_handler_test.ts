@@ -25,6 +25,7 @@ function fixture(options: {
     order(...args: unknown[]) { calls.push(["order", ...args]); return this; },
     async range(...args: unknown[]) { calls.push(["range", ...args]); return { data, error: null }; },
     async maybeSingle() { calls.push(["maybeSingle"]); return { data: options.adminSetting ?? null, error: null }; },
+    async maybeSingle() { calls.push(["maybeSingle"]); return { data: options.adminSetting ?? null, error: null }; },
   };
   const deps = {
     headers,
@@ -198,22 +199,26 @@ Deno.test("class directory requests outside the server-resolved scope are denied
 });
 
 
-Deno.test("teacher directory returns names and roles for others but permissions only for the current teacher", async () => {
+Deno.test("teacher directory returns names and roles for others but permissions and revisions only for the current teacher", async () => {
   const { deps, calls } = fixture({
     rows: [
-      { name: "Teacher A", role: "teacher", permissions: { attendance: true }, pin_hash: "never", pin_salt: "never" },
-      { name: "Teacher B", role: "teacher", permissions: { admin: true }, pin_hash: "never", pin_salt: "never" },
+      { name: "Teacher A", role: "teacher", permissions: { attendance: true }, pin_hash: "a".repeat(64), pin_salt: "b".repeat(32) },
+      { name: "Teacher B", role: "teacher", permissions: { admin: true }, pin_hash: "c".repeat(64), pin_salt: "d".repeat(32) },
     ],
   });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
   assert(calls.some(([kind, table]) => kind === "from" && table === "teachers"));
-  assertEquals((await body(response)).rows[0], {
-    name: "Teacher A", role: "teacher", permissions: { attendance: true }, credential_revision: (await body(response)).rows[0].credential_revision,
-  });
-  assertEquals((await body(response)).rows[1], { name: "Teacher B", role: "teacher" });
-  assertEquals("pin_hash" in (await body(response)).rows[0], false);
-  assertEquals("pin_salt" in (await body(response)).rows[0], false);
+  const rows = (await body(response)).rows;
+  assertEquals(rows[0].name, "Teacher A");
+  assertEquals(rows[0].role, "teacher");
+  assertEquals(rows[0].permissions, { attendance: true });
+  assertEquals(typeof rows[0].credential_revision, "string");
+  assertEquals(rows[1], { name: "Teacher B", role: "teacher" });
+  assertEquals("pin_hash" in rows[0], false);
+  assertEquals("pin_salt" in rows[0], false);
+  assertEquals("permissions" in rows[1], false);
+  assertEquals("credential_revision" in rows[1], false);
 });
 
 Deno.test("additional admin without teacher-management permission sees only its own teacher profile", async () => {
