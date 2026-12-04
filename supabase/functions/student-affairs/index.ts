@@ -940,15 +940,13 @@ async function handle(req: Request) {
         principalType: principal?.type || "none",
         durationMs: Math.round(performance.now() - credentialStartedAt),
       });
-      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
       const sessionStartedAt = performance.now();
-      // Session insertion and clearing a successful IP attempt counter are
-      // independent writes. Run them together instead of serializing two
-      // Supabase round-trips on the successful login path.
-      const [issued] = await Promise.all([
-        issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS),
-        clearFailedLogin(rate.key),
-      ]);
+      // Clear the reserved attempt after credential verification, before a
+      // session is issued, so a cleanup failure cannot leave a live session
+      // behind a failed response.
+      await clearFailedLogin(rate.key);
+      const issued = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
       console.info("Application login session issued", {
         principalType: principal.type,
         durationMs: Math.round(performance.now() - sessionStartedAt),
@@ -1009,13 +1007,13 @@ async function handle(req: Request) {
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
+      await clearFailedLogin(rate.key);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_morning_assembly_lateness_records",
         { p_actor_name: principal.name }
       );
       if (resetError) throw resetError;
       if (result?.ok !== true) throw new Error("لم يؤكد إجراء قاعدة البيانات اكتمال التصفير.");
-      await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
       console.error("Admin morning-assembly-lateness reset failed:", error instanceof Error ? error.message : "unknown error");
@@ -1075,14 +1073,13 @@ async function handle(req: Request) {
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
+      await clearFailedLogin(rate.key);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_timetable_substitution_records",
         { p_actor_name: principal.name }
       );
       if (resetError) throw resetError;
       if (result?.ok !== true) throw new Error("لم يؤكد إجراء قاعدة البيانات اكتمال التصفير.");
-
-      await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
       console.error("Admin reserve-record reset failed:", error instanceof Error ? error.message : "unknown error");
@@ -1842,7 +1839,7 @@ async function handle(req: Request) {
   }
   if (body?.action === "login") {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
-    let rate: { key: string; blocked: boolean };
+    let rate: { key: string; blocked: boolean; unavailable: boolean };
     try {
       rate = await rateLimit(req);
     } catch (error) {
