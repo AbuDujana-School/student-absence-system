@@ -16,6 +16,7 @@ set search_path = pg_catalog, public
 as $function$
 declare
   v_revoked integer := 0;
+  v_revoked_sa integer := 0;
 begin
   if p_pin_hash is null or p_pin_hash !~ '^[a-f0-9]{64,128}$'
      or p_pin_salt is null or p_pin_salt !~ '^[a-f0-9]{16,128}$'
@@ -49,11 +50,21 @@ begin
        and principal_name = 'مدير النظام العام'
        and token_hash <> p_keep_session_hash;
     get diagnostics v_revoked = row_count;
+
+    -- Revoke standalone legacy Student Affairs PIN sessions and bridges
+    -- created by every other app session. Keep only bridges tied to the
+    -- initiating administrator app session.
+    delete from public.student_affairs_sessions
+     where principal_type = 'admin'
+       and principal_name = 'مدير النظام العام'
+       and (app_session_hash is null or app_session_hash <> p_keep_session_hash);
+    get diagnostics v_revoked_sa = row_count;
   end if;
 
   return jsonb_build_object(
     'ok', true,
     'revoked_other_sessions', v_revoked,
+    'revoked_other_student_affairs_sessions', v_revoked_sa,
     'kept_current_session', true
   );
 end;
