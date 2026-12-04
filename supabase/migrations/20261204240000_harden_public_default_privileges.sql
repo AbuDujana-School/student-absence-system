@@ -1,8 +1,13 @@
 -- Secure future public objects created by the school migration owner.
--- Existing table/data permissions are handled by their dedicated migrations.
--- Keep service_role defaults intact for server-side Edge Function operations.
+-- Existing table permissions are handled by their dedicated migrations.
+-- Existing public sequences are locked down here as well as future sequence defaults.
+-- Keep service_role grants intact for server-side Edge Function operations.
 
 begin;
+
+-- Existing sequences can retain grants even after table privileges are revoked.
+-- Remove browser-role sequence usage/read/update to prevent direct sequence abuse.
+revoke all privileges on all sequences in schema public from public, anon, authenticated;
 
 alter default privileges for role postgres in schema public
   revoke all privileges on tables from public, anon, authenticated;
