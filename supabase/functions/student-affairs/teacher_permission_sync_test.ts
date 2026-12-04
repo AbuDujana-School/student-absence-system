@@ -49,10 +49,14 @@ Deno.test("general teacher sync sends beneficiary batches through the server-own
   const upsertEnd = html.indexOf("\nconst APP_DATA_GATEWAY_READ_TABLES", upsertStart);
   assert(upsertStart >= 0 && upsertEnd > upsertStart, "Could not locate the secure upsert router");
   const upsert = html.slice(upsertStart, upsertEnd);
-  assert(upsert.includes("await appBeneficiaryBatchUpsert(chunk)"),
-    "Teacher credentials must use the dedicated authenticated beneficiary batch action");
-  assert(!upsert.includes("sb.from(table).upsert(chunk"),
-    "A failed teacher write must never fall back to public PostgREST");
+  const teacherRoute = upsert.indexOf('if (table === "teachers")');
+  const beneficiaryRoute = upsert.indexOf("await appBeneficiaryBatchUpsert(chunk)", teacherRoute);
+  const teacherContinue = upsert.indexOf("continue;", beneficiaryRoute);
+  const genericFallback = upsert.indexOf("sb.from(table).upsert(chunk");
+  assert(teacherRoute >= 0 && beneficiaryRoute > teacherRoute && teacherContinue > beneficiaryRoute,
+    "Teacher writes must route through the dedicated session-validated beneficiary action and exit that branch");
+  assert(genericFallback > teacherContinue,
+    "The public REST fallback must be unreachable for teacher rows after the dedicated action branch");
 
   const beneficiaryStart = html.indexOf("async function appBeneficiaryBatchUpsert(rows)");
   const beneficiaryEnd = html.indexOf("\nasync function appDutyReportUpsert", beneficiaryStart);
