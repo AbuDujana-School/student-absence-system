@@ -198,3 +198,17 @@ Deno.test("teacher directory read returns safe shared fields and only the curren
   ]);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 });
+
+
+Deno.test("teacher profile refresh may request only the current principal name", async () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const denied = fixture({ principal: teacher });
+  const deniedResponse = await request({ table: "teachers", name: "Teacher B", limit: 1 }, denied.deps);
+  assertEquals(deniedResponse.status, 403);
+  assertEquals(denied.calls.some(([kind]) => kind === "from"), false);
+
+  const own = fixture({ principal: teacher, rows: [{ name: "Teacher A", role: "teacher", permissions: {} }] });
+  const ownResponse = await request({ table: "teachers", name: "Teacher A", limit: 1 }, own.deps);
+  assertEquals(ownResponse.status, 200);
+  assert(own.calls.some(([kind, table, column, value]) => kind === "eq" && table === "teachers" && column === "name" && value === "Teacher A"));
+});
