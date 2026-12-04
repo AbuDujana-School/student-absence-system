@@ -120,10 +120,7 @@ async function writeTeacherRows(
       const incomingPermissions = row.permissions as Record<string, unknown>;
       const currentPermissions = current && isRecord(current.permissions) ? current.permissions : {};
       for (const key of ["admin", "additionalAdmin"]) {
-        if (incomingPermissions[key] === true && currentPermissions[key] !== true) {
-          throw new Error("لا يمكن للحساب المفوّض منح صلاحية مدير إضافي أو مدير كامل.");
-        }
-        if (current && incomingPermissions[key] !== currentPermissions[key]) {
+        if (Boolean(incomingPermissions[key]) !== Boolean(currentPermissions[key])) {
           throw new Error("لا يمكن للحساب المفوّض تغيير علامات الصلاحيات الإدارية.");
         }
       }
@@ -227,12 +224,13 @@ async function canSubmitDutyReport(
   db: GatewayWriteDependencies["db"],
 ): Promise<boolean> {
   if (isFullAppDataAdmin(principal)) return true;
-  if (principal.type !== "teacher" || principal.permissions?.dutyToday === false) return false;
+  if (principal.type !== "teacher") return false;
   const { date, weekday, minutes } = omanNow();
   if (!["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].includes(weekday)) return false;
   if (rows.some(row => String(row.date_str || "") !== date)) return false;
 
   const permanentDuty = principal.permissions?.duty === true;
+  if (!permanentDuty && principal.permissions?.dutyToday === false) return false;
   let assignedDay = typeof principal.permissions?.dutyDay === "string" ? principal.permissions.dutyDay : "";
   const { data: settings, error } = await db.from("school_settings")
     .select("value").eq("key", "duty_module").maybeSingle();
