@@ -64,6 +64,8 @@ assert.ok(edge.includes("getLoginRateLimitIdentity(req.headers)"),
   "Login rate limits must use a stable proxy IP identity");
 assert.equal(edge.includes('ip + "|" + (req.headers.get("user-agent")'), false,
   "Caller-controlled User-Agent must not create a separate PIN-attempt bucket");
+assert.ok(!edge.includes('x-forwarded-for') || edge.includes('getLoginRateLimitIdentity(req.headers)'),
+  "The edge function must use the hardened client-IP identity helper");
 assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 4,
   "Application login, Student Affairs login and both privileged PIN reset actions must share the rate limiter");
 assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 4,
