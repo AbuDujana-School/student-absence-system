@@ -121,7 +121,7 @@ test("retired local teacher editors stay removed while the active server-first m
 test("single, bulk, and custom beneficiary creation require server confirmation before local state or PIN display", () => {
   const helper = functionBody(html, "async function createBeneficiaryOnServer(", "async function addNewTeacher()");
   assert.match(helper, /action:\s*['"]admin_create_beneficiary['"]/);
-  assert.match(helper, /response\?\.result\?\.action !== ['"]created['"]/);
+  assert.match(helper, /response\.result\.action !== ['"]created['"]/);
   const single = functionBody(html, "async function addNewTeacher()", "async function bulkAddTeachers(evt)");
   assert.ok(single.indexOf("await createBeneficiaryOnServer") < single.indexOf("db.teachers.push"));
   assert.ok(single.indexOf("await createBeneficiaryOnServer") < single.indexOf("showPinModal(name, pin)"));
