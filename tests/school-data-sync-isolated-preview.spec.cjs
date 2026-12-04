@@ -77,6 +77,9 @@ test("school sync projections and timetable access reads stay isolated and minim
   let manifestCalls = 0;
   const reads = new Map();
   const projections = new Map();
+  const gatewayReads = new Map();
+  const gatewayLimits = new Map();
+  const publicReadAttempts = [];
   const functionActions = [];
   const blockedWrites = [];
   const unexpectedSupabaseTraffic = [];
@@ -231,7 +234,43 @@ test("school sync projections and timetable access reads stay isolated and minim
       return;
     }
 
+    if (url.pathname === "/functions/v1/student-affairs" && method === "POST") {
+      let payload = {};
+      try { payload = JSON.parse(request.postData() || "{}"); } catch (_) {}
+      const action = String(payload.action || "");
+      functionActions.push(action);
+      if (action === "app_data_gateway_read") {
+        const table = String(payload.table || "");
+        if (!TABLES.includes(table)) {
+          unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
+          await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected gateway table" }) });
+          return;
+        }
+        const offset = Number.isSafeInteger(payload.offset) && payload.offset >= 0 ? payload.offset : 0;
+        const limit = Number.isSafeInteger(payload.limit) && payload.limit > 0 && payload.limit <= 500 ? payload.limit : 200;
+        gatewayReads.set(table, (gatewayReads.get(table) || 0) + 1);
+        gatewayLimits.set(table, limit);
+        const allRows = fixtures[table] || [];
+        const rows = allRows.slice(offset, offset + limit);
+        const responseBody = {
+          rows,
+          next_offset: rows.length === limit ? offset + rows.length : null,
+        };
+        routeEvents.push({ stage: "gateway-read", phase: requestPhase, table, offset, limit, rowCount: rows.length });
+        await route.fulfill({ status: 200, headers, body: JSON.stringify(responseBody) });
+        return;
+      }
+      unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+      await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected Student Affairs action" }) });
+      return;
+    }
+
     if (url.pathname.startsWith("/rest/v1/")) {
+      if (requestPhase === "direct-xhr-probe" && method === "GET" && url.pathname === "/rest/v1/classes") {
+        publicReadAttempts.push({ method, path: url.pathname, authorization: !!request.headers().authorization });
+        await route.fulfill({ status: 403, headers, body: JSON.stringify({ message: "Public school-data reads are disabled in the isolated fixture." }) });
+        return;
+      }
       if (method !== "GET" && method !== "HEAD") {
         blockedWrites.push({ method, path: url.pathname });
         await route.fulfill({ status: 405, headers, body: "Writes are disabled in isolated preview tests." });
@@ -357,10 +396,13 @@ test("school sync projections and timetable access reads stay isolated and minim
   ]));
   browserConsole.push("QA_DIRECT_XHR_PROBE " + JSON.stringify(directXhrProbe));
   expect(directXhrProbe.settled, "Synthetic async XHR must complete before app sync; diagnostics: " + JSON.stringify({ directXhrProbe, supabaseRequests, routeEvents, browserConsole })).toBe(true);
-  expect(directXhrProbe.status, "Synthetic XHR fixture must return HTTP 200").toBe(200);
+  expect(directXhrProbe.status, "Direct public school-data XHR must be denied").toBe(403);
+  expect(publicReadAttempts.length, "Only the deliberate direct-read denial probe may touch table REST").toBe(1);
 
   reads.clear();
   projections.clear();
+  gatewayReads.clear();
+  gatewayLimits.clear();
 
   // The manifest's native transport is tested above. Do not run an extra
   // supabase-js RPC probe on this page before the table sync: that SDK call is
@@ -633,15 +675,7 @@ test("school sync projections and timetable access reads stay isolated and minim
   // activity here can perturb the very lock/sync path this regression measures.
   requestPhase = "sync-load";
 
-  const expectedSelects = {
-    classes: "name",
-    students: "class_name,student_name",
-    teachers: "name,role,pin_hash,pin_salt,permissions,must_change_pin",
-    attendance: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
-    behaviors: "record_key,date_str,class_name,teacher_name,period,records,updated_at",
-    school_settings: "key,value",
-    duty_reports: "id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at",
-  };
+  const expectedTables = [...TABLES];
 
   const initialLoad = await Promise.race([
     loadEvaluation,
@@ -683,11 +717,15 @@ test("school sync projections and timetable access reads stay isolated and minim
     JSON.stringify({ actualPersistenceProbe, browserConsole, pageErrors })).toBeFalsy();
   expect(actualPersistenceProbe.settled && actualPersistenceProbe.saved, "Actual persistence helper must save the offline snapshot").toBe(true);
 
-  // The real transport made exactly one isolated request per allowed table.
-  for (const table of TABLES) {
-    expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
-    expect(projections.get(table), "Narrow projection for " + table).toBe(expectedSelects[table]);
+  // Every table read now uses the authenticated Edge Function gateway;
+  // public REST is deliberately denied by the isolated route above.
+  for (const table of expectedTables) {
+    expect(gatewayReads.get(table) || 0, "Authenticated gateway read for " + table).toBe(1);
+    expect(gatewayLimits.get(table), "Gateway page size must stay within its server limit for " + table).toBe(500);
   }
+  expect(reads.size, "The sync must not fall back to direct public table REST").toBe(0);
+  expect(projections.size, "No table projection may be sent through public REST").toBe(0);
+  expect(publicReadAttempts.length, "Only the explicit direct-read denial probe is allowed").toBe(1);
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {
     expect(initialOrchestrationReads[table] || 0, "Initial orchestrated load for " + table).toBe(1);
