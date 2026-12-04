@@ -1486,6 +1486,9 @@ async function handle(req: Request) {
             teacher_name: row.teacher_name,
             reported_by: row.reported_by,
             created_at: row.created_at,
+            status: existing.status,
+            reviewed_by: existing.reviewed_by,
+            reviewed_at: existing.reviewed_at,
           },
           row: {
             id,
