@@ -57,6 +57,22 @@ test("Edge Function requires a verified administrator session and calls the rest
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
 
+test("direct account PIN rotation requires a verifiable new PIN; permission-only updates remain supported", () => {
+  const start = edge.indexOf('body?.action === "admin_update_beneficiary"');
+  const end = edge.indexOf('body?.action === "app_session"', start);
+  const handler = edge.slice(start, end);
+  assert.ok(handler.includes("if (body.pin_hash !== undefined || body.pin_salt !== undefined)"),
+    "Credential verification must run only when PIN material is being changed");
+  assert.ok(handler.includes("if (!validPin(body.new_pin))"),
+    "Changing credential hashes without the corresponding new PIN must be rejected");
+  assert.ok(handler.includes("verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash"),
+    "Account PIN rotation must verify the supplied PIN matches its hash and salt");
+  assert.ok(handler.includes("findAppPrincipal(body.new_pin"),
+    "Account PIN rotation must reject an already-used PIN");
+  assert.ok(handler.includes("permissions = body.permissions as Record<string, unknown>"),
+    "Permission-only updates must remain available without PIN rotation");
+});
+
 test("database mutation is service-role-only and leaves historical school records untouched", () => {
   assert.match(migration, /security definer/i);
   assert.match(migration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
