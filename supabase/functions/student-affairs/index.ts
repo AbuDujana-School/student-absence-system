@@ -1267,8 +1267,15 @@ async function handle(req: Request) {
 
       const name = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
       const role = body.principal_role;
-      if (!name || name.length > 200 || !["teacher", "custom"].includes(role)) {
-        return reply(400, { error: "بيانات المستفيد غير مكتملة أو غير صالحة." });
+      const pin = body.pin;
+      if (!name || name.length > 200 || !["teacher", "custom"].includes(role) || !validPin(pin)) {
+        return reply(400, { error: "بيانات المستفيد أو رمز الدخول غير مكتملة أو غير صالحة." });
+      }
+      // The admin device no longer stores every teacher PIN hash. Check the
+      // candidate against the canonical server credential directory before insert.
+      const matchingPrincipal = await findAppPrincipal(pin, () => getPepper());
+      if (matchingPrincipal) {
+        return reply(409, { error: "رمز الدخول مستخدم بالفعل. أعد التوليد." });
       }
       if (!body.permissions || typeof body.permissions !== "object" || Array.isArray(body.permissions)) {
         return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
