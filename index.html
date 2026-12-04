@@ -7556,6 +7556,13 @@ async function queueCloudDelete(table, filters) {
 }
 // Fail-closed protection: queued deletions are retained for review and are never auto-executed.
 async function flushPendingDeletes() { return false; }
+// These school tables must never be read through the public anon Data API.
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "classes",
+  "students",
+  "attendance",
+  "behaviors",
+]);
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
   "students",
@@ -7622,6 +7629,34 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
   const all = [];
   let from = 0;
+
+  // Roster and attendance records are returned only after the Edge Function
+  // validates the opaque app session and resolves the principal's server-side scope.
+  // A failed/expired gateway request never falls back to public anon REST reads.
+  if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول لتحميل بيانات المدرسة.");
+    const gatewayPageSize = Math.min(500, Math.max(1, Number(pageSize) || 500));
+    while (true) {
+      const result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset: from,
+        limit: gatewayPageSize,
+      }, token);
+      if (!Array.isArray(result?.rows)) {
+        throw new Error("استجابة بوابة بيانات المدرسة غير صالحة؛ بقيت النسخة المحلية محفوظة.");
+      }
+      all.push(...result.rows);
+      if (result.next_offset === null) break;
+      if (!Number.isSafeInteger(result.next_offset) || result.next_offset <= from || result.next_offset > 100000) {
+        throw new Error("تعذر متابعة صفحات بيانات المدرسة بأمان؛ بقيت النسخة المحلية محفوظة.");
+      }
+      from = result.next_offset;
+    }
+    return all;
+  }
+
   while (true) {
     const url = new URL(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tableName)}`);
     url.searchParams.set('select', selectCols);

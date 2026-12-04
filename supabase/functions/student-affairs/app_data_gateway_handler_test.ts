@@ -173,3 +173,24 @@ Deno.test("duty management reads schoolwide logs while daily-duty reporters are 
   assertEquals(all.calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
   assertEquals(all.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
 });
+
+
+Deno.test("class directory reads apply the server-derived teacher scope before pagination", async () => {
+  const { deps, calls } = fixture({
+    scope: { allowedClasses: ["5/1", "6/2"] },
+    rows: [{ name: "5/1" }, { name: "6/2" }],
+  });
+  const response = await request({ table: "classes", limit: 50 }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "name" && Array.isArray(values) && values.join() === "5/1,6/2"
+  ));
+  assertEquals((await body(response)).rows, [{ name: "5/1" }, { name: "6/2" }]);
+});
+
+Deno.test("class directory requests outside the server-resolved scope are denied before querying", async () => {
+  const { deps, calls } = fixture({ scope: { allowedClasses: [] } });
+  const response = await request({ table: "classes" }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([name]) => name === "from"), false);
+});
