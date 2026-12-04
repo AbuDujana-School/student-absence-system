@@ -92,6 +92,9 @@ export function authorizeAppDataOperation(
     if (operation === "read") {
       if (isRecord(row) && row.key === "admin_pin") return false;
       if (isGeneralAdmin) return row === null || (isRecord(row) && row.key !== "admin_pin");
+      // Additional Admin permissions are explicit and do not inherit the
+      // ordinary teacher app-shell settings read path.
+      if (isAdditionalAdmin) return false;
       return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
     }
     if (operation === "write") {
