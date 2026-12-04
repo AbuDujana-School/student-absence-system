@@ -7570,14 +7570,12 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
-  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
-  school_settings: "key",
 };
 
 /**
@@ -9000,9 +8998,9 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      await robustUpsert('school_settings', [{
+      await appDataGatewayUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }], 'key', 1);
+      }], 'key');
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9027,7 +9025,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
+      await appDataGatewayUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key');
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
