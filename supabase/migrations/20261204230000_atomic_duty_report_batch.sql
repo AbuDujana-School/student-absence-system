@@ -74,8 +74,8 @@ begin
         and d.day_num is not distinct from v_expected->>'day_num'
         and d.period is not distinct from nullif(v_expected->>'period', '')::integer
         and d.class_name is not distinct from v_expected->>'class_name'
-        and d.subject is not distinct from nullif(v_expected->>'subject', '')
-        and d.teacher_name is not distinct from nullif(v_expected->>'teacher_name', '')
+        and coalesce(d.subject, '') = coalesce(v_expected->>'subject', '')
+        and coalesce(d.teacher_name, '') = coalesce(v_expected->>'teacher_name', '')
         and d.reported_by is not distinct from v_expected->>'reported_by'
         and d.created_at is not distinct from nullif(v_expected->>'created_at', '')::timestamptz;
 
