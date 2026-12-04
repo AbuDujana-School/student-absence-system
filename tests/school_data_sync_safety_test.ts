@@ -604,3 +604,32 @@ Deno.test("classes, students, attendance, behavior and duty reports are read onl
   assert(!gateway.includes("getSupabasePublicDataHeaders"), "Protected read branch must never use public anon Data API headers");
   assert(!gateway.includes("allowLegacyFallback"), "Protected reads must never downgrade to direct REST for legacy deployments");
 });
+
+
+Deno.test("teacher PIN verifier snapshots and administrator PIN cache use session-only credential endpoints", () => {
+  const credentials = section("async function fetchAppOfflineCredentialSnapshot(", "async function fetchAllPaginated(");
+  assert(credentials.includes('action: "app_offline_credential_snapshot"'), "Offline PIN material must use its dedicated authenticated endpoint");
+  assert(credentials.includes('kind !== "teachers" && kind !== "admin_pin"'), "Credential snapshot kinds must be allowlisted");
+  assert(credentials.includes("appAuthSession?.token || readAppAuthToken()"), "Credential snapshots must require the app-session bearer");
+  assert(credentials.includes("if (!token) throw"), "Missing sessions must stop credential reads");
+  const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
+  assert(fetcher.indexOf('tableName === "teachers"') < fetcher.indexOf("new XMLHttpRequest()"), "Teacher PIN verifiers must not use public REST");
+  assert(fetcher.includes('fetchAppOfflineCredentialSnapshot("teachers")'), "Teacher credentials must remain available for the local offline PIN verifier");
+  const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
+  assert(load.includes('fetchAppOfflineCredentialSnapshot("admin_pin")'), "Admin PIN offline cache must be refreshed only through its dedicated endpoint");
+  assert(load.includes("adminPinSnapshot?.hash") && load.includes("else db.adminPin = null"), "Missing server admin PIN must not leave an obsolete local verifier active");
+});
+
+Deno.test("school settings and duty reports are loaded only through the authenticated app-data gateway", () => {
+  const declarations = html.slice(html.indexOf("const APP_DATA_GATEWAY_READ_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"));
+  for (const table of ["duty_reports", "school_settings"]) {
+    assert(declarations.includes('"' + table + '"'), "Missing session gateway read for " + table);
+  }
+  const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
+  const gatewayStart = fetcher.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))");
+  const directRestStart = fetcher.indexOf("new XMLHttpRequest()");
+  assert(gatewayStart >= 0 && directRestStart > gatewayStart, "Operational reads must branch before public REST");
+  const gateway = fetcher.slice(gatewayStart, directRestStart);
+  assert(gateway.includes('action: "app_data_gateway_read"'), "Operational settings must use the authenticated gateway");
+  assert(gateway.includes("if (result.next_offset === null) break"), "Operational settings pagination must remain explicit");
+});
