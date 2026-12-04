@@ -27,6 +27,18 @@ test("ordinary beneficiary creation cannot elevate accounts or overwrite Student
   assert.ok(handler.includes("hasSecretField(permissions)"));
 });
 
+test("direct server-side beneficiary creation verifies the supplied PIN and rejects duplicates", () => {
+  const start = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+  const end = edge.indexOf('if (body?.action === "admin_update_beneficiary"', start);
+  const handler = edge.slice(start, end);
+  assert.ok(handler.includes("!validPin(body.new_pin)"),
+    "Direct creation must require the new PIN rather than accepting only hash material");
+  assert.ok(handler.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
+    "Direct creation must verify the submitted PIN against the hash and salt");
+  assert.ok(handler.includes("findAppPrincipal(body.new_pin"),
+    "Direct creation must reject PINs already assigned to another principal");
+});
+
 test("database creation RPC is service-role only and forces first-login PIN change", () => {
   assert.match(migration, /security definer[\s\S]*?set search_path = ''/);
   assert.match(migration, /revoke all on function public\.admin_create_beneficiary[\s\S]*from public, anon, authenticated/);
