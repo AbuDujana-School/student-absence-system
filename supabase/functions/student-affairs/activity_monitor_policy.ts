@@ -1,3 +1,5 @@
+import { hasDelegatedFullAdminAccess } from "./app_auth_policy.ts";
+
 /** Convert inclusive Oman-local calendar dates into a half-open UTC timestamp range. */
 const OMAN_UTC_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -31,7 +33,7 @@ export function canReadStudentAffairsActivity(principal: {
 } | null | undefined): boolean {
   const isGeneralAdmin = principal?.type === "admin" &&
     (principal.adminScope === "general" || principal.name === "مدير النظام العام");
-  const isDelegatedFullAdmin = principal?.type === "teacher" && principal.permissions?.admin === true;
+  const isDelegatedFullAdmin = hasDelegatedFullAdminAccess(principal);
   if (isGeneralAdmin || isDelegatedFullAdmin) return true;
   return principal?.permissions?.studstats === true && principal.permissions?.attendance !== false;
 }
