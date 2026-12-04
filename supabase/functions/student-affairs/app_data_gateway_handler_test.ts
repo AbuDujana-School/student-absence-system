@@ -272,6 +272,30 @@ Deno.test("authorized Additional Admin teacher-directory reads retain the grante
   }]);
 });
 
+Deno.test("delegated full administrators remain limited to non-secret app-shell settings", async () => {
+  const delegated = {
+    type: "teacher" as const,
+    name: "Delegated Admin",
+    permissions: { admin: true, additionalAdmin: false },
+  };
+  const rows = [
+    { key: "duty_module", value: { periods: [] } },
+    { key: "custom_categories", value: ["علوم"] },
+    { key: "admin_pin", value: { hash: "never", salt: "never" } },
+    { key: "private_school_setting", value: { internal_token: "never" } },
+  ];
+  const { deps, calls } = fixture({
+    principal: delegated,
+    session: { principal: { type: "teacher", name: delegated.name } },
+    rows,
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) => name === "in" && column === "key" &&
+    Array.isArray(values) && values.join(",") === "duty_module,custom_categories"));
+  assertEquals((await body(response)).rows, rows.slice(0, 2));
+});
+
 Deno.test("regular app sessions read only duty and category settings, never administrator PIN values", async () => {
   const { deps, calls } = fixture({
     rows: [
