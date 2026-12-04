@@ -22,6 +22,7 @@ function createWriter(options = {}) {
       };
     }
   };
+  const readAdminElevationToken = () => options.adminElevationToken || "";
   const appAuthRequest = async (body, token) => {
     gatewayCalls.push({ body, token });
     if (options.gatewayError) throw options.gatewayError;
@@ -31,6 +32,7 @@ function createWriter(options = {}) {
   const factory = new Function(
     "appAuthSession",
     "readAppAuthToken",
+    "readAdminElevationToken",
     "appAuthRequest",
     "sb",
     "console",
@@ -39,6 +41,7 @@ function createWriter(options = {}) {
   const api = factory(
     options.session === undefined ? { token: "a".repeat(64) } : options.session,
     () => options.storedToken || "",
+    readAdminElevationToken,
     appAuthRequest,
     sb,
     { error() {}, warn() {}, info() {} }
@@ -82,17 +85,19 @@ test("all allowlisted school-data writes use the authenticated app session and p
 });
 
 test("teacher credentials and duty reports use dedicated authenticated handlers; admin PIN stays separate", async () => {
-  const writer = createWriter();
+  const writer = createWriter({ adminElevationToken: "b".repeat(64) });
   const teacherRows = [{ name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32), permissions: { attendance: true } }];
   await writer.robustUpsert("teachers", teacherRows, "name");
   assert.equal(writer.gatewayCalls.length, 1);
   assert.equal(writer.gatewayCalls[0].body.action, "app_teacher_records_sync");
+  assert.equal(writer.gatewayCalls[0].token, "a".repeat(64));
   assert.deepEqual(writer.gatewayCalls[0].body.rows, teacherRows);
 
   const reports = [{ id: "d1", date_str: "2026-12-04", day_num: "الجمعة", period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending" }];
   await writer.robustUpsert("duty_reports", reports, "id");
   assert.equal(writer.gatewayCalls.length, 2);
   assert.equal(writer.gatewayCalls[1].body.action, "app_duty_report_sync");
+  assert.equal(writer.gatewayCalls[1].token, "b".repeat(64));
   assert.deepEqual(writer.gatewayCalls[1].body.rows, reports);
   assert.equal(writer.directCalls.length, 0);
 
@@ -105,6 +110,19 @@ test("teacher credentials and duty reports use dedicated authenticated handlers;
     /مفتاح إعدادات المدرسة غير مسموح/
   );
   assert.equal(writer.gatewayCalls.length, 2);
+  assert.equal(writer.directCalls.length, 0);
+});
+
+test("temporary admin elevation token is used only for duty reports, never teacher credential sync", async () => {
+  const writer = createWriter({ adminElevationToken: "b".repeat(64) });
+  const teacherRows = [{ name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "c".repeat(32), permissions: {} }];
+  const dutyRows = [{ id: "d1", period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending" }];
+  await writer.robustUpsert("teachers", teacherRows, "name");
+  await writer.robustUpsert("duty_reports", dutyRows, "id");
+  assert.equal(writer.gatewayCalls[0].token, "a".repeat(64));
+  assert.equal(writer.gatewayCalls[0].body.action, "app_teacher_records_sync");
+  assert.equal(writer.gatewayCalls[1].token, "b".repeat(64));
+  assert.equal(writer.gatewayCalls[1].body.action, "app_duty_report_sync");
   assert.equal(writer.directCalls.length, 0);
 });
 
