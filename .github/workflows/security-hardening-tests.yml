@@ -240,7 +240,14 @@ jobs:
             app_session_hash text
           );
           CREATE TABLE public.app_sessions (
-            token_hash text PRIMARY KEY CHECK (length(token_hash) = 64 AND token_hash ~ '^[a-f0-9]+
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL CHECK (principal_type IN ('admin','teacher','custom')),
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.app_sessions ENABLE ROW LEVEL SECURITY;
+          CREATE SEQUENCE public.existing_sequence_acl_probe;
           GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
