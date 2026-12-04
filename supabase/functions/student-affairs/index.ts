@@ -1852,6 +1852,7 @@ async function handle(req: Request) {
       const principal = await findPrincipal(body.pin, await getPepper());
       if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
       if (hasFullAdministrativeAccess(principal) && !(await adminStudentAffairsAccessEnabled())) {
+        await clearFailedLogin(rate.key);
         return reply(403, { error: "تم تعليق دخول مدير النظام إلى شؤون الطلبة مؤقتاً للاختبار؛ يمكن إعادة الصلاحية دون تغيير الحساب." });
       }
       if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) {
