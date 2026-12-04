@@ -231,19 +231,29 @@ function loadAttendanceReportData(XMLHttpRequestImpl) {
   vm.runInNewContext(attendanceReportModule, context);
   return context.window.AdminAttendanceReportData;
 }
-test("comprehensive absence report reads only saved attendance rows within the selected range and paginates", async () => {
+test("comprehensive absence report reads saved attendance through the authenticated gateway and paginates", async () => {
   const requests=[];
-  class FakeXHR {
-    open(method,url){this.method=method;this.url=url;}
-    setRequestHeader(){}
-    send(){requests.push(this.url);const page=requests.length===1?[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}]:[];this.status=200;this.responseText=JSON.stringify(page);this.onload();}
-  }
-  const reader=loadAttendanceReportData(FakeXHR);
-  const result=await reader.fetchRange({baseUrl:"https://school.example.supabase.co",from:"2026-11-20",to:"2026-11-26",headers:{apikey:"public"},pageSize:1});
+  const reader=loadAttendanceReportData();
+  const result=await reader.fetchRange({
+    from:"2026-11-20",to:"2026-11-26",pageSize:1,
+    readPage:async query=>{
+      requests.push(query);
+      if(query.offset===0)return {rows:[{record_key:"2026-11-20_9/1_p1",date_str:"2026-11-20",class_name:"9/1",teacher_name:"معلم",period:1,records:{طالب:"absent"}}],next_offset:1};
+      return {rows:[],next_offset:null};
+    },
+  });
   assert.equal(result.rows.length,1);assert.equal(result.pages,2);
-  const first=new URL(requests[0]);assert.equal(first.pathname,"/rest/v1/attendance");
-  assert.equal(first.searchParams.get("and"),"(date_str.gte.2026-11-20,date_str.lte.2026-11-26)");
-  assert.equal(first.searchParams.get("select"),"record_key,date_str,class_name,teacher_name,period,records,updated_at");
+  assert.deepEqual(requests[0],{from:"2026-11-20",to:"2026-11-26",offset:0,limit:1});
+  assert.equal(requests[1].offset,1);
+});
+
+test("comprehensive absence report reader no longer constructs a public REST request", () => {
+  assert.doesNotMatch(attendanceReportModule,/rest\\/v1\\/attendance|XMLHttpRequest|apikey/i);
+  assert.match(attendanceReportModule,/readPage/);
+  const htmlLoader=html.slice(html.indexOf("async function loadComprehensiveAbsenceReportData"),html.indexOf("\\nasync function refreshComprehensiveAbsenceReport"));
+  assert.match(htmlLoader,/action:'app_data_gateway_read'/);
+  assert.match(htmlLoader,/table:'attendance'/);
+  assert.doesNotMatch(htmlLoader,/getSupabasePublicDataHeaders|XMLHttpRequest/);
 });
 test("comprehensive absence report index merges unsynced dirty records and excludes rows outside the range", () => {
   const reader=loadAttendanceReportData();
