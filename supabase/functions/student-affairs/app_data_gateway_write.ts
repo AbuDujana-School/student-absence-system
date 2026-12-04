@@ -76,6 +76,8 @@ function isValidTeacherWriteRow(row: Record<string, unknown>): boolean {
   return typeof row.name === "string" && row.name.trim().length > 0 && row.name.trim().length <= 160 &&
     (row.role === "teacher" || row.role === "custom") &&
     isRecord(row.permissions) &&
+    (row.must_change_pin === undefined || typeof row.must_change_pin === "boolean") &&
+    (row.permissions.mustChangePin === undefined || typeof row.permissions.mustChangePin === "boolean") &&
     typeof row.pin_hash === "string" && row.pin_hash.length > 0 && row.pin_hash.length <= 512 &&
     typeof row.pin_salt === "string" && row.pin_salt.length > 0 && row.pin_salt.length <= 512;
 }
@@ -115,12 +117,22 @@ async function writeTeacherRows(
           !sameValue(stripMustChangePin(row.permissions), stripMustChangePin(current.permissions))) {
         throw new Error("جلسة المعلم تسمح بتحديث رمز حسابه فقط، وليس تغيير دوره أو صلاحياته.");
       }
+      const currentPermissions = isRecord(current.permissions) ? current.permissions : {};
+      const clearsForcedPinFlag =
+        (currentPermissions.mustChangePin === true && row.permissions.mustChangePin !== true) ||
+        (current.must_change_pin === true && row.must_change_pin !== true);
+      const credentialChanged = row.pin_hash !== current.pin_hash || row.pin_salt !== current.pin_salt;
+      if (clearsForcedPinFlag && !credentialChanged) {
+        throw new Error("لا يمكن إلغاء إلزام تغيير الرمز دون حفظ رمز جديد.");
+      }
     }
     if (!fullAdmin && principal.type === "admin" && principal.adminScope === "additional") {
       const incomingPermissions = row.permissions as Record<string, unknown>;
       const currentPermissions = current && isRecord(current.permissions) ? current.permissions : {};
       for (const key of ["admin", "additionalAdmin"]) {
-        if (Boolean(incomingPermissions[key]) !== Boolean(currentPermissions[key])) {
+        if ((incomingPermissions[key] !== undefined && typeof incomingPermissions[key] !== "boolean") ||
+            (currentPermissions[key] !== undefined && typeof currentPermissions[key] !== "boolean") ||
+            (incomingPermissions[key] === true) !== (currentPermissions[key] === true)) {
           throw new Error("لا يمكن للحساب المفوّض تغيير علامات الصلاحيات الإدارية.");
         }
       }
@@ -132,6 +144,7 @@ async function writeTeacherRows(
       role: row.role,
       pin_hash: row.pin_hash,
       pin_salt: row.pin_salt,
+      must_change_pin: row.must_change_pin === true,
       permissions,
     });
   }
