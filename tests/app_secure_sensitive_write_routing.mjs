@@ -66,6 +66,17 @@ for (const action of ["app_generate_unique_pins", "app_sync_beneficiaries", "app
 }
 assert.ok(edge.includes("existing.pin_hash !== pinHash"), "Permission-only sync must not rotate an unchanged PIN");
 assert.ok(edge.includes("canReviewDutyReports"), "Duty review authorization must use the tested policy helper");
+
+const supervisorLeaderCheckStart = edge.indexOf("const matchedLeader = supervisionLeaderName");
+const supervisorLeaderCheckEnd = edge.indexOf("\\n      if (!matchedLeader)", supervisorLeaderCheckStart);
+assert.ok(supervisorLeaderCheckStart >= 0 && supervisorLeaderCheckEnd > supervisorLeaderCheckStart,
+  "Supervisor assignment must resolve an explicitly selected active team leader");
+const supervisorLeaderCheck = edge.slice(supervisorLeaderCheckStart, supervisorLeaderCheckEnd);
+assert.ok(supervisorLeaderCheck.includes("resolveTeamLeader("),
+  "Explicit supervisor assignment must use the shared active-leader policy helper");
+assert.ok(supervisorLeaderCheck.includes("leader.studentAffairs === true"),
+  "Fallback team selection must exclude leaders whose Student Affairs membership is disabled");
+
 assert.ok(edge.includes("consumeLoginAttempt(db, key, new Date())"),
   "Protected PIN actions must reserve a persistent login attempt before verification");
 assert.ok(edge.includes("getLoginRateLimitIdentity(req.headers)"),
