@@ -15,6 +15,7 @@ import {
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
 import { type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
+import { handleAppOfflineCredential } from "./app_offline_credential_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
@@ -871,6 +872,15 @@ async function readAppDataGateway(req: Request, body: any): Promise<Response> {
   });
 }
 
+async function readAppOfflineCredential(req: Request): Promise<Response> {
+  return await handleAppOfflineCredential(req, {
+    db,
+    headers: cors,
+    readSession: (authorization) => readAuthorizedAppSession(authorization),
+    currentPrincipal: (type, name) => currentAppPrincipal(type, name),
+  });
+}
+
 async function writeAppDataGateway(req: Request, body: any): Promise<Response> {
   return await handleAppDataGatewayWrite(req, body, {
     db,
@@ -1083,6 +1093,13 @@ async function handle(req: Request) {
     catch (error) {
       console.error("App data gateway read failed:", error);
       return reply(500, { error: "تعذر تحميل البيانات المطلوبة حالياً." });
+    }
+  }
+  if (body?.action === "app_offline_credential") {
+    try { return await readAppOfflineCredential(req); }
+    catch (error) {
+      console.error("Offline credential cache request failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تحديث بيانات الدخول المحلية حالياً." });
     }
   }
   if (body?.action === "app_data_gateway_write") {
