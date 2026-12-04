@@ -220,6 +220,28 @@ export interface AppSessionRecord {
   expires_at: string;
 }
 
+/**
+ * A Student Affairs bridge session created from the general app must remain
+ * bound to that exact, active parent session. Legacy standalone Student Affairs
+ * PIN sessions have no app_session_hash and are intentionally handled separately.
+ */
+export function isLinkedStudentAffairsSessionCurrent(
+  linkedSession: { app_session_hash?: unknown; principal_type?: unknown; principal_name?: unknown },
+  appSession: AppSessionRecord | null,
+  currentPrincipal: { type?: unknown; name?: unknown } | null,
+  now = Date.now(),
+): boolean {
+  const linkedHash = linkedSession.app_session_hash;
+  if (typeof linkedHash !== "string" || !/^[a-f0-9]{64}$/i.test(linkedHash) ||
+      !appSession || !/^[a-f0-9]{64}$/.test(appSession.token_hash) ||
+      appSession.token_hash !== linkedHash.toLowerCase() ||
+      !isAppSessionActive(appSession.expires_at, now)) return false;
+
+  return !!currentPrincipal &&
+    currentPrincipal.type === linkedSession.principal_type &&
+    currentPrincipal.name === linkedSession.principal_name;
+}
+
 export interface AppSessionStore {
   deleteExpired(beforeIso: string): Promise<void>;
   insert(record: AppSessionRecord): Promise<void>;
