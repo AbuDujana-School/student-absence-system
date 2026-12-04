@@ -188,7 +188,7 @@ async function clientKey(req: Request) {
   // and must not create a fresh attempt bucket when changed.
   return await sha256(getLoginRateLimitIdentity(req.headers));
 }
-async function rateLimit(req: Request) {
+async function rateLimit(req: Request): Promise<{ key: string; blocked: boolean; reservationWindowStartedAt?: string; unavailable: boolean }> {
   let key = "";
   try {
     key = await clientKey(req);
