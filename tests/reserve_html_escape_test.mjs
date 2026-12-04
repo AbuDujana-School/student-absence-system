@@ -9,7 +9,7 @@ assert.ok(match, "Reserve workflow must define its own HTML escaping function");
 // Execute only the isolated pure helper, not the browser workflow module.
 const escapeHtml = vm.runInNewContext(`${match[0]}; reserveHtmlEscape`);
 assert.equal(
-  escapeHtml(`<img src=x onerror="alert(1)">&'\`),
+  escapeHtml("<img src=x onerror=\"alert(1)\">&'"),
   "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;&#39;",
   "All HTML-sensitive characters must be encoded before reserve data reaches innerHTML",
 );
