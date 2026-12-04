@@ -40,8 +40,11 @@ export async function handleAppDataGatewayRead(
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
-  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
-    principal.permissions?.dutyManagement === true;
+  const isDelegatedFullAdmin = principal.type === "teacher" &&
+    principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true;
+  const isFullAdmin = isGeneralAdmin || isDelegatedFullAdmin;
+  // A generic admin marker on an Additional Admin must not grant management-wide duty logs.
+  const isDutyManager = isFullAdmin || principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
     return gatewayReply(400, { error: "موضع الصفحة غير صالح." }, deps.headers);
   }
@@ -59,13 +62,13 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
+  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings" ||
       (table === "duty_reports" && isDutyManager)
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
     table === "behaviors" ? (scope.allowedBehaviorClasses || scope.allowedClasses) : scope.allowedClasses;
-  if (["classes", "students", "attendance", "behaviors"].includes(table) && tableClasses.length === 0) {
+  if (!isFullAdmin && ["classes", "students", "attendance", "behaviors"].includes(table) && tableClasses.length === 0) {
     return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
   }
   const firstClass = tableClasses[0] || "";
@@ -88,13 +91,13 @@ export async function handleAppDataGatewayRead(
     }
     requestedClassName = body.class_name.trim();
     if (!requestedClassName || requestedClassName.length > 120 ||
-      (!isGeneralAdmin && table !== "duty_reports" && !tableClasses.includes(requestedClassName))) {
+      (!isFullAdmin && table !== "duty_reports" && !tableClasses.includes(requestedClassName))) {
       return gatewayReply(403, { error: "الصف المطلوب خارج نطاق صلاحيات الحساب." }, deps.headers);
     }
   }
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
-  if (!isGeneralAdmin) {
+  if (!isFullAdmin) {
     if (table === "teachers") {
       // Safe teacher directory fields are available to an authenticated app
       // session; PIN/hash/salt fields are excluded by the projection layer.
