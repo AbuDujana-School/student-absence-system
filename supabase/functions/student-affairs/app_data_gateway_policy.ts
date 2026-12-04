@@ -85,13 +85,15 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Settings are served only through the verified app-session gateway.
-    // The general school PIN is never readable or writable through this generic
-    // path; it has a dedicated, general-admin-only action in the write handler.
+    // Non-secret settings are required by the signed-in school UI. They are
+    // readable only after the app-session gateway authenticates the principal.
+    // The general school PIN has a separate, general-admin-only credential path.
     if (isRecord(row) && row.key === "admin_pin") return false;
     if (operation === "read") return row === null || isRecord(row);
+    const isDelegatedAdmin = principal.type === "teacher" &&
+      principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true;
     if (operation === "write") {
-      return isGeneralAdmin && isRecord(row) &&
+      return (isGeneralAdmin || isDelegatedAdmin) && isRecord(row) &&
         (row.key === "duty_module" || row.key === "custom_categories");
     }
     return false;
