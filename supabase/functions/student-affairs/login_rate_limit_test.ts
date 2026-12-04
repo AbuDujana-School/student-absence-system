@@ -1,3 +1,10 @@
+Deno.test("caller-supplied X-Forwarded-For cannot create a new login identity", () => {
+  const first = new Headers({ "x-forwarded-for": "198.51.100.10" });
+  const changed = new Headers({ "x-forwarded-for": "203.0.113.99" });
+  assertEquals(getLoginRateLimitIdentity(first), "unknown");
+  assertEquals(getLoginRateLimitIdentity(changed), "unknown");
+});
+
 Deno.test("changing User-Agent does not create a new login attempt identity", () => {
   const first = new Headers({
     "cf-connecting-ip": "203.0.113.10",
