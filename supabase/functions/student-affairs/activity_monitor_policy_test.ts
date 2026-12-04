@@ -78,3 +78,15 @@ Deno.test("teacher and custom principals need an explicit effective statistics g
     throw new Error("A custom principal with the statistics grant was denied");
   }
 });
+
+
+Deno.test("a stale teacher session with an Additional Admin marker cannot use the delegated full-admin bypass", () => {
+  const principal = {
+    type: "teacher",
+    name: "Additional Admin",
+    permissions: { admin: true, additionalAdmin: true, studstats: false },
+  };
+  if (canReadStudentAffairsActivity(principal)) {
+    throw new Error("A stale Additional Admin teacher session bypassed the effective statistics permission");
+  }
+});
