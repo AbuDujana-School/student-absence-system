@@ -4,7 +4,7 @@ import { fetchNoticeRowsForClasses } from "./notice_issue_fetch.ts";
 import { awardWeeklyCompetitionPoints, rankCompetitionTeamsByAccumulatedPoints, buildTeamRates, calculateRelativeCompetitionScores, getSchoolDays, getSchoolWeekRange, isCompleteSchoolWeekRange, isCompetitionWeeklyCutoffReached, getCompetitionMonthRange } from "./competition_policy.ts";
 import { buildCompetitionTeams, findCompetitionClassesOutsidePersonalScope, projectCompetitionTeam } from "./competition_team_policy.ts";
 import { projectCompetitionClassComparison } from "./competition_response_policy.ts";
-import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher } from "./supervision_access_policy.ts";
+import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher, resolveTeamLeader } from "./supervision_access_policy.ts";
 import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
@@ -2729,14 +2729,21 @@ async function handle(req: Request) {
     if (type === "teacher" && supervisionRole === "supervisor") {
       const { data: leaders, error: leaderError } = await db.from("teachers").select("name,permissions").neq("name", target.name);
       if (leaderError) throw leaderError;
-      const matchedLeader = (leaders || []).find((item: any) => item.name === supervisionLeaderName
-        && item.permissions?.student_affairs_role === "team_leader"
-        && String(item.permissions?.student_affairs_team_name || "").trim())
-        || (!supervisionLeaderName && supervisionTeam ? (leaders || []).find((item: any) => item.permissions?.student_affairs_role === "team_leader"
-          && String(item.permissions?.student_affairs_team_name || "").trim() === supervisionTeam) : null);
-      if (!matchedLeader) return reply(400, { error: "اختر قائداً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
-      supervisionLeaderName = String(matchedLeader.name);
-      supervisionTeam = String(matchedLeader.permissions.student_affairs_team_name || "").trim();
+      const leaderCandidates = (leaders || []).map((item: any) => ({
+        name: String(item.name || ""),
+        role: String(item.permissions?.student_affairs_role || ""),
+        studentAffairs: item.permissions?.studentAffairs === true,
+        teamName: String(item.permissions?.student_affairs_team_name || "").trim(),
+      }));
+      const matchedLeader = supervisionLeaderName
+        ? resolveTeamLeader(supervisionLeaderName, target.name, leaderCandidates)
+        : leaderCandidates.find((leader: any) => leader.name !== target.name
+          && leader.role === "team_leader"
+          && leader.studentAffairs === true
+          && leader.teamName === supervisionTeam) || null;
+      if (!matchedLeader) return reply(400, { error: "اختر قائداً نشطاً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
+      supervisionLeaderName = matchedLeader.name;
+      supervisionTeam = matchedLeader.teamName;
     }
     if (type === "teacher" && supervisionRole !== "supervisor") supervisionLeaderName = "";
     if (type === "teacher" && supervisionRole === "visitor" && supervisionTeam) return reply(400, { error: "المعلم الزائر لا يُربط بفريق إشراف" });
