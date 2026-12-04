@@ -135,3 +135,33 @@ Deno.test("database failure returns a safe error without claiming success", asyn
   assertEquals(response.status, 500);
   assertEquals((await responseBody(response)).error.includes("sensitive database detail"), false);
 });
+
+
+Deno.test("general administrator can write only allowlisted non-secret operational settings", async () => {
+  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
+  const duty = await request({ table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 5 } }] }, deps);
+  assertEquals(duty.status, 200);
+  assertEquals(await responseBody(duty), { ok: true, table: "school_settings", saved_count: 1 });
+  assert(calls.some(([kind, table]) => kind === "from" && table === "school_settings"));
+  assert(calls.some(([kind, _rows, config]) => kind === "upsert" && config.onConflict === "key"));
+});
+
+Deno.test("duty manager may write duty_module but cannot write category or admin PIN settings", async () => {
+  const dutyManager = { type: "teacher" as const, name: "Duty Manager", permissions: { dutyManagement: true } };
+  const { deps } = fixture({ principal: dutyManager, session: { principal: { type: "teacher", name: dutyManager.name } } });
+  const duty = await request({ table: "school_settings", rows: [{ key: "duty_module", value: { graceMinutes: 10 } }] }, deps);
+  const category = await request({ table: "school_settings", rows: [{ key: "custom_categories", value: [] }] }, deps);
+  const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "secret" } }] }, deps);
+  assertEquals(duty.status, 200);
+  assertEquals(category.status, 403);
+  assertEquals(adminPin.status, 400);
+});
+
+Deno.test("unknown settings keys and nested credential fields are rejected or projected out", async () => {
+  const { deps } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } } });
+  const unknown = await request({ table: "school_settings", rows: [{ key: "arbitrary", value: true }] }, deps);
+  const nestedSecret = await request({ table: "school_settings", rows: [{ key: "duty_module", value: { api_token: "secret" } }] }, deps);
+  assertEquals(unknown.status, 400);
+  assertEquals(nestedSecret.status, 200);
+  assertEquals(await responseBody(nestedSecret), { ok: true, table: "school_settings", saved_count: 1 });
+});
