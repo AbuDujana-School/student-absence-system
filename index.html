@@ -7604,7 +7604,11 @@ async function appOwnPinUpsert(row) {
     pin_hash: row?.pin_hash,
     pin_salt: row?.pin_salt
   }, token);
-  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمزك.");
+  if (result?.ok !== true || !result.token || !result.principal || !result.expires_at) {
+    throw new Error(result?.error || "لم يؤكد الخادم تغيير رمزك وتجديد الجلسة.");
+  }
+  saveAppAuthSession({ token: result.token, principal: result.principal, expires_at: result.expires_at });
+  activeUser = result.principal;
   return result;
 }
 
