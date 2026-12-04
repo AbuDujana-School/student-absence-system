@@ -40,7 +40,7 @@ Deno.test("teacher offline snapshot returns only the existing verifier and permi
   const { deps, calls } = fixture({
     teacherRows: [{
       name: "Teacher A", role: "teacher", pin_hash: "hash-a", pin_salt: "salt-a",
-      permissions: { attendance: true, api_token: "hidden", nested: { password: "hidden", behavior: true } },
+      permissions: { attendance: true, api_token: "hidden", nested: { password: "hidden", behavior: true }, flags: [{ access_token: "hidden", reports: true }] },
       must_change_pin: true, private_notes: "hidden",
     }],
   });
@@ -52,7 +52,7 @@ Deno.test("teacher offline snapshot returns only the existing verifier and permi
   ), true);
   assertEquals((await responseBody(response)).rows, [{
     name: "Teacher A", role: "teacher", pin_hash: "hash-a", pin_salt: "salt-a",
-    permissions: { attendance: true, nested: { behavior: true } }, must_change_pin: true,
+    permissions: { attendance: true, nested: { behavior: true }, flags: [{ reports: true }] }, must_change_pin: true,
   }]);
 });
 
