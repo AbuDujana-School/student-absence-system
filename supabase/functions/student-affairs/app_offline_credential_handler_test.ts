@@ -58,6 +58,7 @@ Deno.test("teacher receives only the verifier bound to the current session princ
   assertEquals(response.status, 200);
   const credential = (await responseBody(response)).credential;
   assertEquals(credential.kind, "teacher");
+  assertEquals(credential.isAdditionalAdmin, false);
   assertEquals(credential.name, "Teacher A");
   assertEquals(credential.hash, "a".repeat(64));
   assertEquals(credential.salt, "b".repeat(32));
@@ -95,6 +96,7 @@ Deno.test("additional admin offline verifier is looked up through its original t
   assertEquals(response.status, 200);
   const credential = (await responseBody(response)).credential;
   assertEquals(credential.kind, "teacher");
+  assertEquals(credential.isAdditionalAdmin, true);
   assertEquals(credential.name, "Teacher A");
   assert(calls.some(([kind, column, value]) => kind === "eq" && column === "role" && value === "teacher"));
 });
