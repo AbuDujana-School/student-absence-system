@@ -116,7 +116,7 @@ async function writeTeacherRows(
         throw new Error("جلسة المعلم تسمح بتحديث رمز حسابه فقط، وليس تغيير دوره أو صلاحياته.");
       }
     }
-    if (!fullAdmin && principal.permissions?.additionalAdmin === true) {
+    if (!fullAdmin && principal.type === "admin" && principal.adminScope === "additional") {
       const incomingPermissions = row.permissions as Record<string, unknown>;
       const currentPermissions = current && isRecord(current.permissions) ? current.permissions : {};
       for (const key of ["admin", "additionalAdmin"]) {
