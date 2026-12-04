@@ -658,3 +658,25 @@ Deno.test("non-secret school settings sync through the authenticated gateway whi
   assert(adminPin.includes("key: 'admin_pin'"), "The administrator verifier must use its dedicated key");
   assert(adminPin.includes("sb.from('school_settings').upsert"), "Admin PIN must not enter the generic settings gateway");
 });
+
+
+Deno.test("teacher account sync uses a dedicated authenticated route and never public REST", () => {
+  const writer = section("async function robustUpsert(", "async function fetchAppOfflineCredentialSnapshot(");
+  const teacherStart = writer.indexOf('if (table === "teachers")');
+  const genericGateway = writer.indexOf("if (APP_DATA_GATEWAY_WRITE_TABLES.has(table))");
+  const directRest = writer.indexOf("sb.from(table).upsert");
+  assert(teacherStart >= 0 && teacherStart < genericGateway && genericGateway < directRest,
+    "Teacher credentials must branch to the dedicated endpoint before generic or public REST writes");
+  const teacherBranch = writer.slice(teacherStart, genericGateway);
+  assert(teacherBranch.includes('action: "app_teacher_records_sync"'), "Teacher sync must use its dedicated action");
+  assert(teacherBranch.includes("onConflictCols !== \"name\""), "Teacher account writes must enforce the canonical identity key");
+  assert(teacherBranch.includes("if (!token) throw"), "Teacher writes must require a secure app session");
+  assert(teacherBranch.includes("result.saved_count !== chunk.length"), "Teacher sync must confirm the full batch before clearing dirty flags");
+  const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
+  const teacherSaveStart = save.indexOf("const teacherKeys");
+  const studentSaveStart = save.indexOf("const studentKeys", teacherSaveStart);
+  const teacherSave = save.slice(teacherSaveStart, studentSaveStart);
+  assert(teacherSave.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Dirty teacher accounts must use the dedicated handler");
+  assert(!teacherSave.includes("sb.from('teachers')"), "Teacher sync must not read or write credential rows through public REST");
+  assert(!teacherSave.includes("saMergeServerManagedTeacherPermissions"), "Student Affairs-owned fields must be preserved by the server from its canonical row");
+});

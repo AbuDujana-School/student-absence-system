@@ -37,14 +37,27 @@ Deno.test("Student Affairs save does not enqueue a stale full teacher overwrite"
   assert(!save.includes("dirtySets.teachers.add(name)"), "Student Affairs save must not enqueue a stale full teacher upsert");
 });
 
-Deno.test("general teacher sync preserves server-managed permissions before full-row upsert", () => {
+Deno.test("general teacher sync uses the authenticated credential route and delegates canonical permission preservation to the server", async () => {
   const syncStart = html.indexOf("const teacherKeys = [...(syncDirty.teachers || [])]");
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
   assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
   const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes(".select('name,permissions')"), "Teacher sync must read canonical server permissions");
-  assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
-  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
+  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must use the dedicated account sync writer");
+  assert(!sync.includes(".select('name,permissions')"), "Teacher sync must not read canonical permissions through public REST");
+  assert(!sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must not trust a client-side merge as its permission boundary");
+
+  const writerStart = html.indexOf('if (table === "teachers")');
+  const writerEnd = html.indexOf("if (APP_DATA_GATEWAY_WRITE_TABLES.has(table))", writerStart);
+  assert(writerStart >= 0 && writerEnd > writerStart, "Could not locate the protected teacher writer branch");
+  const writer = html.slice(writerStart, writerEnd);
+  assert(writer.includes('action: "app_teacher_records_sync"'), "Teacher writes must use the authenticated dedicated endpoint");
+  assert(writer.includes("if (!token) throw"), "Teacher writes must require the opaque app-session token");
+
+  const edge = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
+  const handler = await Deno.readTextFile(new URL("./app_teacher_records_sync.ts", import.meta.url));
+  assert(edge.includes("handleAppTeacherRecordsSync"), "The Edge Function must register the dedicated teacher sync handler");
+  assert(handler.includes("preserveStudentAffairsPermissions"), "The server must preserve canonical Student Affairs permission fields");
+  assert(handler.includes("existingPermissions.additionalAdmin !== true"), "Only an ordinary signed-in teacher may use the self-PIN route");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
