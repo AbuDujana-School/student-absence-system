@@ -68,7 +68,7 @@ assert.ok(edge.includes("existing.pin_hash !== pinHash"), "Permission-only sync 
 assert.ok(edge.includes("canReviewDutyReports"), "Duty review authorization must use the tested policy helper");
 
 const supervisorLeaderCheckStart = edge.indexOf("const matchedLeader = supervisionLeaderName");
-const supervisorLeaderCheckEnd = edge.indexOf("\\n      if (!matchedLeader)", supervisorLeaderCheckStart);
+const supervisorLeaderCheckEnd = edge.indexOf("\n      if (!matchedLeader)", supervisorLeaderCheckStart);
 assert.ok(supervisorLeaderCheckStart >= 0 && supervisorLeaderCheckEnd > supervisorLeaderCheckStart,
   "Supervisor assignment must resolve an explicitly selected active team leader");
 const supervisorLeaderCheck = edge.slice(supervisorLeaderCheckStart, supervisorLeaderCheckEnd);
