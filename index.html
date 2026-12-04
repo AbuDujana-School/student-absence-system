@@ -7600,6 +7600,7 @@ let generatedUniquePinPool = [];
 const pendingBeneficiaryPins = new Map();
 let pendingOwnPinPlaintext = null;
 let pendingAdminPinPlaintext = null;
+let pendingAdminPinForceChange = false;
 
 async function generateUniquePin() {
   if (!generatedUniquePinPool.length) {
@@ -7659,17 +7660,25 @@ async function appDutyReportUpsert(rows) {
   return result;
 }
 
-async function appAdminPinUpsert(pinRecord, newPin = undefined) {
+async function appAdminPinUpsert(
+  pinRecord,
+  newPin = pendingAdminPinPlaintext,
+  currentPin = null,
+  forceChange = false
+) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمز المدير.");
   const result = await appAuthRequest({
     action: "admin_change_system_pin",
     pin_hash: pinRecord?.hash,
     pin_salt: pinRecord?.salt,
-    ...((newPin || pendingAdminPinPlaintext) ? { new_pin: newPin || pendingAdminPinPlaintext } : {})
+    ...(newPin ? { new_pin: newPin } : {}),
+    ...(currentPin ? { current_pin: currentPin } : {}),
+    ...(forceChange ? { force_change: true } : {})
   }, token);
   if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمز المدير.");
   pendingAdminPinPlaintext = null;
+  pendingAdminPinForceChange = false;
   return result;
 }
 
@@ -8467,8 +8476,8 @@ function setCurrentDate() {
 
 async function migrateCredentialsIfNeeded() {
   let needsSave = false;
-  if (typeof db.adminPin === 'string' && db.adminPin) { try { const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin; db.adminPin = await createPinRecord(plain); dirtySets.admin_pin = true; needsSave = true; } catch(e) { db.adminPin = null; } }
-  else if (!db.adminPin) { db.adminPin = await createPinRecord('1234'); dirtySets.admin_pin = true; needsSave = true; }
+  if (typeof db.adminPin === 'string' && db.adminPin) { try { const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin; pendingAdminPinPlaintext = plain; pendingAdminPinForceChange = true; db.adminPin = await createPinRecord(plain); dirtySets.admin_pin = true; needsSave = true; } catch(e) { db.adminPin = null; } }
+  else if (!db.adminPin) { pendingAdminPinPlaintext = '1234'; pendingAdminPinForceChange = true; db.adminPin = await createPinRecord('1234'); dirtySets.admin_pin = true; needsSave = true; }
   for (const t of (db.teachers || [])) {
     if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); needsSave = true; }
     if (!t.permissions) t.permissions = {};
@@ -9992,6 +10001,7 @@ function _performLogout() {
   pendingBeneficiaryPins.clear();
   pendingOwnPinPlaintext = null;
   pendingAdminPinPlaintext = null;
+  pendingAdminPinForceChange = false;
   revokeAppAuthSession();
   clearAppAuthSession();
   // Student Affairs bridge sessions belong to the previous authenticated app login.
