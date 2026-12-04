@@ -3,7 +3,7 @@
  'use strict';
  const PAGE_SIZE=500,MAX_ROWS=100000;
  function validateRange(from,to){
-  const valid=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value||''))&&(()=>{const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;})();
+  const valid=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))&&(()=>{const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;})();
   if(!valid(from)||!valid(to)||from>to)throw new RangeError('الفترة الزمنية غير صحيحة.');
   const span=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000+1;
   if(span>370)throw new RangeError('الفترة المحددة تتجاوز الحد الآمن وهو 370 يوماً.');
@@ -44,7 +44,7 @@
  }
  function normalizeRow(row){
   const date=String(row?.date_str||row?.date||''),className=String(row?.class_name||row?.className||''),period=Number(row?.period);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!className||!Number.isInteger(period)||period<1||period>8)return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!className||!Number.isInteger(period)||period<1||period>8)return null;
   // Report lookups use the application's stable date_class_period key. Some
   // legacy rows may carry a different record_key; normalize from the row fields
   // so valid attendance data remains addressable by the original report renderer.
