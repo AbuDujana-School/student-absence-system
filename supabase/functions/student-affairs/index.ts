@@ -5,7 +5,7 @@ import { awardWeeklyCompetitionPoints, rankCompetitionTeamsByAccumulatedPoints, 
 import { buildCompetitionTeams, findCompetitionClassesOutsidePersonalScope, projectCompetitionTeam } from "./competition_team_policy.ts";
 import { projectCompetitionClassComparison } from "./competition_response_policy.ts";
 import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher, resolveTeamLeader } from "./supervision_access_policy.ts";
-import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
+import { AnalyticsIncompleteError, fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
@@ -3132,7 +3132,16 @@ async function handle(req: Request) {
           body.from || "2000-01-01",
           body.to || "2100-12-31",
         );
-      } catch {
+      } catch (error) {
+        if (error instanceof AnalyticsIncompleteError) {
+          return reply(422, {
+            error: error.message,
+            code: "analytics_incomplete",
+            class_name: error.className,
+            loaded_rows: error.loadedRows,
+            total_rows: error.totalRows,
+          });
+        }
         return reply(500, { error: "تعذر تحميل التحليلات" });
       }
       const analytics: Record<string, unknown> = {};

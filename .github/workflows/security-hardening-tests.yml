@@ -182,6 +182,7 @@ jobs:
           deno test supabase/functions/student-affairs/duty_report_policy_test.ts
           deno test supabase/functions/student-affairs/login_rate_limit_test.ts
           deno test supabase/functions/student-affairs/activity_monitor_policy_test.ts
+          deno test supabase/functions/student-affairs/analytics_batch_fetch_test.ts
 
       - name: Start isolated PostgreSQL
         run: |
