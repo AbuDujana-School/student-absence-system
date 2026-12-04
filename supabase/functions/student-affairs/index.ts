@@ -1314,6 +1314,10 @@ async function handle(req: Request) {
         );
       };
       const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
+      // A client may submit a handcrafted batch instead of using the UI PIN pool.
+      // Reserve each submitted PIN in this validation pass so no two new accounts
+      // in the same batch can receive the same credential before any RPC is written.
+      const requestedPins = new Set<string>();
       for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         const row = rows[rowIndex];
         const name = String(row.name).trim();
@@ -1342,6 +1346,10 @@ async function handle(req: Request) {
           if (!validPin(row.new_pin) || !hasPinHash) {
             return reply(400, { error: "بيانات PIN المقدم غير صالحة أو غير مكتملة." });
           }
+          if (requestedPins.has(row.new_pin)) {
+            return reply(409, { error: "لا يمكن استخدام رمز PIN نفسه لأكثر من حساب في الدفعة." });
+          }
+          requestedPins.add(row.new_pin);
           const legacyPeppers = await getLegacyPeppers();
           if (!await verifyExistingPin(row.new_pin, pinSalt, pinHash, legacyPeppers)) {
             return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
