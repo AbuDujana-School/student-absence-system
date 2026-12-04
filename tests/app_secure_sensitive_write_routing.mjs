@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync("index.html", "utf8");
 const secureTables = ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"];
-const declaration = html.match(/const APP_DATA_GATEWAY_READ_TABLES\\s*=\\s*new Set\\(([\\s\\S]*?)\\);/);
+const declaration = html.match(/const APP_DATA_GATEWAY_READ_TABLES\s*=\s*new Set\\(([\s\S]*?)\\);/);
 assert.ok(declaration, "Sensitive table read allowlist must exist");
 for (const table of secureTables) {
   assert.ok(declaration[1].includes(`"${table}"`), `${table} must use app-session reads`);
@@ -22,7 +22,7 @@ assert.ok(gatewayBlock.includes("return []"));
 
 // No direct browser PostgREST queries may target the protected tables.
 for (const table of ["teachers", "school_settings", "duty_reports"]) {
-  assert.equal(new RegExp(`\\.from\\(['"]${table}['"]\\)`).test(html), false,
+  assert.equal(new RegExp(`\.from\\(['"]${table}['"]\\)`).test(html), false,
     `Browser code must not query public PostgREST table ${table}`);
 }
 
