@@ -174,6 +174,12 @@ assert.ok(adminPinAction.includes("if (!validPin(body.new_pin))") &&
   "System PIN changes must require and verify the supplied new PIN against its hash and salt");
 assert.ok(adminPinAction.includes("isSameGeneralAdminDuringMigration"),
   "Only authenticated force-migration may retain the current general administrator PIN fingerprint");
+assert.ok(adminPinAction.includes('db.rpc("app_update_general_admin_pin"'),
+  "Admin PIN updates and revocation of other admin sessions must be one transactional server operation");
+assert.ok(adminPinAction.includes("p_keep_session_hash: session.tokenHash"),
+  "The active administrator session must be explicitly preserved during PIN rotation");
+assert.ok(adminPinAction.includes("p_revoke_other_sessions: !isSameGeneralAdminDuringMigration"),
+  "A same-PIN credential rehash must not revoke sessions, but a real PIN change must");
 assert.ok(adminPinAction.includes("if (forceChange && !isSameGeneralAdminDuringMigration)"),
   "Force migration must reject any PIN that is not already the current general administrator PIN");
 assert.ok(
