@@ -147,11 +147,12 @@ Deno.test("teacher can update only their own PIN while preserving canonical perm
     ok: true, saved_count: 1, created_count: 0, self_credential_updates: 1, unchanged_count: 0,
   });
   const saved = records.get("Teacher A")!;
+  const savedPermissions = saved.permissions as Record<string, unknown>;
   assertEquals(saved.pin_hash, next.pin_hash);
   assertEquals(saved.pin_salt, next.pin_salt);
-  assertEquals(saved.permissions.additionalAdmin, false);
-  assertEquals(saved.permissions.attendance, true);
-  assertEquals(saved.permissions.mustChangePin, false);
+  assertEquals(savedPermissions.additionalAdmin, false);
+  assertEquals(savedPermissions.attendance, true);
+  assertEquals(savedPermissions.mustChangePin, false);
   assert(calls.some(([kind]) => kind === "update"));
 });
 
@@ -171,10 +172,11 @@ Deno.test("teacher self-PIN update preserves canonical Student Affairs permissio
   const response = await request({ rows: [staleLocal] }, deps);
   assertEquals(response.status, 200);
   const saved = records.get("Teacher A")!;
-  assertEquals(saved.permissions.studentAffairs, true);
-  assertEquals(saved.permissions.student_affairs_role, "supervisor");
-  assertEquals(saved.permissions.attendance, true);
-  assertEquals(saved.permissions.mustChangePin, false);
+  const savedPermissions = saved.permissions as Record<string, unknown>;
+  assertEquals(savedPermissions.studentAffairs, true);
+  assertEquals(savedPermissions.student_affairs_role, "supervisor");
+  assertEquals(savedPermissions.attendance, true);
+  assertEquals(savedPermissions.mustChangePin, false);
 });
 
 Deno.test("teacher cannot modify their own permissions through the credential sync route", async () => {
