@@ -202,6 +202,24 @@ assert.equal(edge.includes("for (const item of normalized)"), false,
   "Duty reports must not be written sequentially as partially committed row operations");
 
 
+const studentAffairsSessionStart = edge.indexOf("async function getSession(req: Request)");
+const studentAffairsSessionEnd = edge.indexOf("\nfunction asBool", studentAffairsSessionStart);
+assert.ok(studentAffairsSessionStart >= 0 && studentAffairsSessionEnd > studentAffairsSessionStart,
+  "The Student Affairs session resolver must remain bounded");
+const studentAffairsSession = edge.slice(studentAffairsSessionStart, studentAffairsSessionEnd);
+assert.ok(studentAffairsSession.includes("data.app_session_hash !== null && data.app_session_hash !== undefined"),
+  "Linked app sessions must be distinguished from legacy standalone Student Affairs PIN sessions");
+assert.ok(studentAffairsSession.includes("appSessionStore.findByTokenHash(linkedHash)"),
+  "A Student Affairs bridge must validate its exact parent app-session digest");
+assert.ok(studentAffairsSession.includes("currentAppPrincipal(linkedRecord.principal_type, linkedRecord.principal_name)"),
+  "A linked bridge must rebuild its parent identity from the current canonical account row");
+assert.ok(studentAffairsSession.includes("isLinkedStudentAffairsSessionCurrent(data, linkedRecord, linkedPrincipal)"),
+  "A bridge must fail closed when its parent session is expired, revoked, or no longer matches the account");
+assert.ok(studentAffairsSession.includes('db.from("student_affairs_sessions").delete().eq("token_hash", tokenHash)'),
+  "Invalid linked bridge sessions must be revoked server-side");
+assert.ok(studentAffairsSession.includes("no app_session_hash and retain their independent login lifecycle"),
+  "Legacy standalone Student Affairs PIN sessions must remain compatible");
+
 const adminMigrationStart = html.indexOf("async function migrateCredentialsIfNeeded()");
 const adminMigrationEnd = html.indexOf("\nlet cloudDataLoadState", adminMigrationStart);
 assert.ok(adminMigrationStart >= 0 && adminMigrationEnd > adminMigrationStart,
