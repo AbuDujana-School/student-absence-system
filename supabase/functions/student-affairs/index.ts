@@ -1163,6 +1163,12 @@ async function handle(req: Request) {
         duplicate?.type === "admin" &&
         duplicate.adminScope === "general" &&
         duplicate.name === principal.name;
+      // The force path exists only to re-hash the exact PIN already verified as
+      // belonging to this general administrator during legacy credential migration.
+      // A different PIN must always pass the normal current-PIN re-verification path.
+      if (forceChange && !isSameGeneralAdminDuringMigration) {
+        return reply(403, { error: "ترحيل رمز المدير يسمح بإعادة تأمين الرمز الحالي فقط؛ أدخل الرمز الحالي لتغييره." });
+      }
       if (duplicate && !isSameGeneralAdminDuringMigration) {
         return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
       }
