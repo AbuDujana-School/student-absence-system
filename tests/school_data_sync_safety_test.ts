@@ -586,10 +586,10 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
 });
 
 
-Deno.test("classes, students, attendance and behavior are read only through the authenticated app-data gateway", () => {
+Deno.test("classes, students, attendance, behavior and duty reports are read only through the authenticated app-data gateway", () => {
   const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
   const declarations = html.slice(html.indexOf("const APP_DATA_GATEWAY_READ_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"));
-  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+  for (const table of ["classes", "students", "attendance", "behaviors", "duty_reports"]) {
     assert(declarations.includes('"' + table + '"'), "Missing authenticated read allowlist entry for " + table);
   }
   assert(declarations.includes("new Set(["), "Read allowlist must be explicit and closed");
