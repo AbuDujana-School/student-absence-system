@@ -2,7 +2,9 @@ import {
   APP_DATA_TABLES,
   allowedAppDataFields,
   authorizeAppDataOperation,
+  canManageAppDutyReports,
   projectAppDataRow,
+  sharedSchoolSettingsKeys,
   type AppDataPrincipal,
   type AppDataScope,
   type AppDataTable,
@@ -22,7 +24,7 @@ function gatewayReply(status: number, body: Record<string, unknown>, headers: He
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-/** HTTP read handler with injectable identity/scope/database dependencies for isolated integration tests. */
+/** HTTP read handler. Identity and class scopes are always reloaded server-side. */
 export async function handleAppDataGatewayRead(
   req: Request,
   body: any,
@@ -39,9 +41,7 @@ export async function handleAppDataGatewayRead(
   }
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
-  const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
-  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
-    principal.permissions?.dutyManagement === true;
+  const isDutyManager = canManageAppDutyReports(principal);
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
     return gatewayReply(400, { error: "موضع الصفحة غير صالح." }, deps.headers);
   }
@@ -90,11 +90,12 @@ export async function handleAppDataGatewayRead(
   }
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
-  if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
-    } else if (table === "classes") {
+  if (table === "school_settings" && !isGeneralAdmin) {
+    // The browser only needs non-credential module settings. The admin PIN row is
+    // returned exclusively to the general administrator for the existing offline-login snapshot.
+    query = query.in("key", sharedSchoolSettingsKeys());
+  } else if (!isGeneralAdmin) {
+    if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
@@ -106,9 +107,6 @@ export async function handleAppDataGatewayRead(
   }
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
-  }
-  if (table === "school_settings" && isGeneralAdmin) {
-    query = query.neq("key", "admin_pin");
   }
   if (table === "attendance" || table === "behaviors") {
     if (fromDate) query = query.gte("date_str", fromDate);
@@ -122,6 +120,6 @@ export async function handleAppDataGatewayRead(
 
   const { data, error } = await query.range(offset, offset + limit - 1);
   if (error) throw new Error("App data gateway read failed");
-  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row)).filter(Boolean);
+  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row, principal)).filter(Boolean);
   return gatewayReply(200, { rows, next_offset: rows.length === limit ? offset + rows.length : null }, deps.headers);
 }
