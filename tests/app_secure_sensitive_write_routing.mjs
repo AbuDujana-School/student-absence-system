@@ -283,6 +283,16 @@ assert.equal(adminMigration.includes("createPinRecord('1234')"), false,
 assert.ok(adminMigration.includes("createPinRecord(plain)"),
   "A present legacy verifier may be rehashed without changing the underlying PIN");
 
+const forcedAdminPinStart = html.indexOf("async function submitForcedAdminPinChange()");
+const forcedAdminPinEnd = html.indexOf("\nasync function isPinTaken", forcedAdminPinStart);
+assert.ok(forcedAdminPinStart >= 0 && forcedAdminPinEnd > forcedAdminPinStart,
+  "The forced default administrator PIN change flow must exist");
+const forcedAdminPinFlow = html.slice(forcedAdminPinStart, forcedAdminPinEnd);
+assert.ok(forcedAdminPinFlow.includes("appAdminPinUpsert(rec, newPin, '1234', false)"),
+  "Changing the default administrator PIN must verify the current default PIN through the normal server path");
+assert.equal(forcedAdminPinFlow.includes("appAdminPinUpsert(rec, newPin, null, true)"), false,
+  "A real administrator PIN change must never use the legacy re-hash-only force migration path");
+
 const pinGuardStart = html.indexOf("async function generateUniquePin()");
 const pinGuardEnd = html.indexOf("\nasync function appOwnPinUpsert(", pinGuardStart);
 assert.ok(pinGuardStart >= 0 && pinGuardEnd > pinGuardStart, "The secure PIN generator must exist as a bounded function");
