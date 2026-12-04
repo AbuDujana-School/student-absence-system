@@ -141,6 +141,18 @@ assert(directBeneficiaryUpdate.includes("if (!validPin(body.new_pin))") &&
 assert(directBeneficiaryUpdate.includes("findAppPrincipal(body.new_pin"),
   "Direct PIN rotation must check PIN uniqueness against current principals");
 
+const retryGuardStart = edge.indexOf("function pinBelongsToDifferentPrincipal(");
+const retryGuardEnd = edge.indexOf("\nconst appSessionStore", retryGuardStart);
+assert(retryGuardStart >= 0 && retryGuardEnd > retryGuardStart,
+  "The cross-principal duplicate PIN guard must exist");
+const retryGuard = edge.slice(retryGuardStart, retryGuardEnd);
+assert(retryGuard.includes("match.name !== name") &&
+  retryGuard.includes('role === "custom"') &&
+  retryGuard.includes('match.adminScope === "additional"'),
+  "PIN retries may match only the same principal identity and credential namespace");
+assert(edge.includes("pinBelongsToDifferentPrincipal(duplicate, role, name)"),
+  "Beneficiary sync and direct account update must permit same-principal idempotent PIN retries");
+
 const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pin")');
 const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
 assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
