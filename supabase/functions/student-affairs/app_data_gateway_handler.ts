@@ -59,8 +59,7 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
-      (table === "duty_reports" && isDutyManager)
+  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" || table === "duty_reports"
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
@@ -71,8 +70,12 @@ export async function handleAppDataGatewayRead(
     table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
     table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
-    table === "teachers" ? { name: principal.name } : null;
+    table === "teachers" ? { name: principal.name } :
+    table === "school_settings" ? { key: isGeneralAdmin ? "admin_pin" : "duty_module" } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
+    // Duty submissions are optional for many teacher accounts. An empty page
+    // keeps the normal school-data bootstrap healthy without exposing the log.
+    if (table === "duty_reports") return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
   }
 
@@ -90,11 +93,12 @@ export async function handleAppDataGatewayRead(
   }
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
-  if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
-    } else if (table === "classes") {
+  if (table === "school_settings") {
+    query = query.in("key", isGeneralAdmin
+      ? ["admin_pin", "duty_module", "custom_categories"]
+      : ["duty_module", "custom_categories"]);
+  } else if (!isGeneralAdmin) {
+    if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
@@ -103,12 +107,11 @@ export async function handleAppDataGatewayRead(
       if (!tableClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("class_name", tableClasses);
     }
+    // Teacher rows are a school directory. The projection below strips every
+    // PIN verifier except the current principal's own row.
   }
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
-  }
-  if (table === "school_settings" && isGeneralAdmin) {
-    query = query.neq("key", "admin_pin");
   }
   if (table === "attendance" || table === "behaviors") {
     if (fromDate) query = query.gte("date_str", fromDate);
@@ -122,6 +125,6 @@ export async function handleAppDataGatewayRead(
 
   const { data, error } = await query.range(offset, offset + limit - 1);
   if (error) throw new Error("App data gateway read failed");
-  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row)).filter(Boolean);
+  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row, principal)).filter(Boolean);
   return gatewayReply(200, { rows, next_offset: rows.length === limit ? offset + rows.length : null }, deps.headers);
 }
