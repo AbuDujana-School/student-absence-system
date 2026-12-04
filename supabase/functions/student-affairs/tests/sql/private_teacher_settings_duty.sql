@@ -31,5 +31,24 @@ begin
   ) then
     raise exception 'A permissive public policy remains on a protected table';
   end if;
+
+  -- Column-level grants are separate from table-level grants in PostgreSQL.
+  -- Explicitly verify that secret-bearing columns are not left exposed.
+  if has_column_privilege('anon','public.teachers','pin_hash','SELECT')
+     or has_column_privilege('anon','public.teachers','pin_salt','SELECT')
+     or has_column_privilege('authenticated','public.teachers','pin_hash','SELECT')
+     or has_column_privilege('authenticated','public.teachers','pin_salt','SELECT') then
+    raise exception 'Teacher PIN verifier columns remain publicly readable';
+  end if;
+  if has_column_privilege('anon','public.school_settings','value','SELECT')
+     or has_column_privilege('authenticated','public.school_settings','value','SELECT') then
+    raise exception 'School settings values remain publicly readable';
+  end if;
+  if has_column_privilege('anon','public.duty_reports','reported_by','SELECT')
+     or has_column_privilege('anon','public.duty_reports','reviewed_by','SELECT')
+     or has_column_privilege('authenticated','public.duty_reports','reported_by','SELECT')
+     or has_column_privilege('authenticated','public.duty_reports','reviewed_by','SELECT') then
+    raise exception 'Duty report identity fields remain publicly readable';
+  end if;
 end
 $$;
