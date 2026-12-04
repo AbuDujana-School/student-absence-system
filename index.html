@@ -7596,6 +7596,18 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+async function appOwnPinUpsert(row) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمزك.");
+  const result = await appAuthRequest({
+    action: "app_change_own_pin",
+    pin_hash: row?.pin_hash,
+    pin_salt: row?.pin_salt
+  }, token);
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمزك.");
+  return result;
+}
+
 async function appBeneficiaryBatchUpsert(rows) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل مزامنة حسابات المعلمين.");
@@ -7637,7 +7649,12 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
     if (table === "teachers") {
-      await appBeneficiaryBatchUpsert(chunk);
+      if (["teacher", "custom"].includes(activeUser?.type) &&
+          chunk.length === 1 && chunk[0]?.name === activeUser.name) {
+        await appOwnPinUpsert(chunk[0]);
+      } else {
+        await appBeneficiaryBatchUpsert(chunk);
+      }
       continue;
     }
     if (table === "duty_reports") {
@@ -9515,8 +9532,6 @@ async function refreshActiveUserPermissions() {
   if (!user || isGeneralAdminUser(user)) return;
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
-    // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9527,52 +9542,25 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
+    if (!token) throw new Error("لا توجد جلسة دخول آمنة لتحديث الصلاحيات.");
+    // Refresh the authenticated principal itself. Never fall back to public
+    // PostgREST for a teacher row or its permission object.
+    const result = await appAuthRequest({ action: "app_session" }, token);
+    const principal = result?.principal;
+    if (!principal || principal.name !== user.name || principal.type !== user.type) {
+      throw new Error("لم يطابق الخادم هوية الحساب الحالي.");
     }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
-    if (!data) return;
-    if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
-    const freshPermissions = data.permissions && typeof data.permissions === 'object'
-      ? data.permissions : {};
+    const freshPermissions = principal.permissions && typeof principal.permissions === 'object'
+      ? principal.permissions : {};
     user.permissions = freshPermissions;
     const localRecord = user.type === 'custom'
       ? (db.customUsers || []).find(x => x.name === user.name)
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
+    // Keep the offline snapshot intact. All protected server actions independently
+    // re-check the live principal and its permissions before accepting a request.
     console.warn('Unable to refresh login permissions:', error);
   }
 }
