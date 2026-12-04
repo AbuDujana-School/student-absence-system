@@ -60,9 +60,9 @@ assert.ok(edge.includes("existing.pin_hash !== pinHash"), "Permission-only sync 
 assert.ok(edge.includes("canReviewDutyReports"), "Duty review authorization must use the tested policy helper");
 assert.ok(edge.includes("consumeLoginAttempt(db, key, new Date())"),
   "Protected PIN actions must reserve a persistent login attempt before verification");
-assert.equal((edge.match(/rateLimit\\(req\\)/g) ?? []).length, 4,
+assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 4,
   "Application login, Student Affairs login and both privileged PIN reset actions must share the rate limiter");
-assert.equal((edge.match(/rate\\.unavailable/g) ?? []).length, 4,
+assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 4,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
 assert.equal(edge.includes("failedLogin("), false,
   "Attempts must not be counted a second time after credential verification");
