@@ -202,6 +202,8 @@ for (const required of [
   "for update;",
   "principal_name = 'مدير النظام العام'",
   "token_hash <> p_keep_session_hash",
+  "delete from public.student_affairs_sessions",
+  "app_session_hash <> p_keep_session_hash",
   "revoke all on function public.app_update_general_admin_pin",
   "from public, anon, authenticated",
   "grant execute on function public.app_update_general_admin_pin",
