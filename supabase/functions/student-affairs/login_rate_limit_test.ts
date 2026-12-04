@@ -302,5 +302,6 @@ Deno.test("release read and delete errors propagate", async () => {
     }).db,
     "client-a",
     "2026-12-04T10:00:00.000Z",
+    new Date("2026-12-04T10:05:00Z"),
   ));
 });
