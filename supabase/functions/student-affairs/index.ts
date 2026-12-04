@@ -1306,7 +1306,31 @@ async function handle(req: Request) {
         p_pin_salt: pinSalt,
       });
       if (error) {
-        if (error.code === "23505") return reply(409, { error: "اسم المستفيد مستخدم بالفعل." });
+        if (error.code === "23505") {
+          // A browser may lose the first response after the database committed.
+          // Treat an identical retry as success, but never accept another
+          // account that merely happens to use the same display name.
+          const { data: existing, error: existingError } = await db.from("teachers")
+            .select("name,role,pin_hash,pin_salt")
+            .eq("name", name).eq("role", role).maybeSingle();
+          if (existingError) throw existingError;
+          if (existing &&
+              String(existing.pin_hash || "").toLowerCase() === pinHash &&
+              String(existing.pin_salt || "").toLowerCase() === pinSalt) {
+            return reply(200, {
+              ok: true,
+              result: {
+                ok: true,
+                action: "created",
+                principal_name: name,
+                principal_role: role,
+                must_change_pin: role === "teacher",
+                idempotent_retry: true,
+              },
+            });
+          }
+          return reply(409, { error: "اسم المستفيد مستخدم بالفعل." });
+        }
         if (error.code === "42501") return reply(403, { error: "لا يمكن إنشاء حساب بصلاحيات إدارية مرتفعة عبر هذا المسار." });
         if (error.code === "22023") return reply(400, { error: "بيانات إنشاء الحساب غير صالحة." });
         throw error;

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
+const createMigration = readFileSync(new URL("../supabase/migrations/20261203100000_admin_create_beneficiary.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -98,7 +99,7 @@ test("beneficiary action dialogs are promoted above the admin panel", () => {
   assert.ok(helper.includes("modal.style.zIndex = '2147483647'"));
   const permissions = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
   assert.ok(permissions.includes("promoteModalToTop(modal)"));
-  const pin = functionBody(html, "function showPinModal(name, pin)", "function showBulkPinModal(created, skipped)");
+  const pin = functionBody(html, "function showPinModal(name, pin)", "function showBulkPinModal(created, skipped, failed = [], uncertain = [])");
   assert.ok(pin.includes("promoteModalToTop(m)"));
   const confirm = functionBody(html, "function showConfirm(message, options = {})", "function showPrompt(message, options = {})");
   assert.ok(confirm.includes("modal.style.zIndex = '2147483647'"));
@@ -115,4 +116,95 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(renderer, /data-teacher-action="delete"/);
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
+});
+
+
+test("new beneficiary creation uses the authenticated server action and sends only the existing PIN verifier", () => {
+  const helper = functionBody(html, "async function createBeneficiaryOnServer", "async function persistCreatedBeneficiaryLocally");
+  assert.match(helper, /action:\s*['"]admin_create_beneficiary['"]/);
+  assert.match(helper, /principal_name:\s*name/);
+  assert.match(helper, /principal_role:\s*role/);
+  assert.match(helper, /pin_hash:\s*pinRecord\?\.hash/);
+  assert.match(helper, /pin_salt:\s*pinRecord\?\.salt/);
+  assert.match(helper, /appAuthRequest\([\s\S]*token/);
+  assert.match(helper, /created\.principal_name !== name/);
+  assert.match(helper, /created\.principal_role !== role/);
+  assert.match(helper, /mayHaveCommitted/);
+  assert.match(helper, /await appAuthRequest\(requestBody, token\)/);
+  assert.match(helper, /creationOutcomeUncertain = true/);
+  assert.doesNotMatch(helper, /\bpin\s*:/i);
+});
+
+test("single teacher creation confirms the server before changing local state or revealing the PIN", () => {
+  const body = functionBody(html, "async function addNewTeacher()", "async function bulkAddTeachers(evt)");
+  assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("db.teachers.push"));
+  assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("showPinModal(name, pin)"));
+  assert.ok(body.indexOf("showPinModal(name, pin)") < body.indexOf("renderTeachersList()"));
+  assert.match(body, /dirtySets\.teachers\.delete\(name\)/);
+  assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
+  assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
+  assert.match(body, /createPinRecord\(pin\)/);
+  assert.match(body, /mustChangePin:\s*true/);
+});
+
+test("bulk teacher creation uses one server confirmation per account and never falls back to generic sync", () => {
+  const body = functionBody(html, "async function bulkAddTeachers(evt)", "function showPinModal(name, pin)");
+  assert.match(body, /await createBeneficiaryOnServer\(name, 'teacher', permissions, rec\)/);
+  assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("db.teachers.push"));
+  assert.ok(body.indexOf("await createBeneficiaryOnServer") < body.indexOf("created.push"));
+  assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
+  assert.match(body, /error\?\.status === 409/);
+  assert.ok(body.indexOf("if (error?.creationOutcomeUncertain)") < body.indexOf("if (error?.status === 409)"));
+  assert.match(body, /showBulkPinModal\(created, skipped, failed, uncertain\)/);
+  assert.ok(body.indexOf("showBulkPinModal(created, skipped, failed, uncertain)") < body.indexOf("renderTeachersList()"));
+  assert.match(body, /uncertain\.push\(name\)/);
+  assert.match(body, /لا تعاود إنشاءه الآن/);
+  assert.match(body, /else if \(!localSnapshotSaved\)/);
+  assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
+});
+
+test("custom user creation preserves selected permissions and requires server confirmation before showing its PIN", () => {
+  const body = functionBody(html, "async function addCustomUser()", "function renderCustomUsersList()");
+  assert.match(body, /morningAssemblyLateness:\s*document\.getElementById\('perm_morningAssemblyLateness'\)\.checked/);
+  assert.ok(body.indexOf("await createBeneficiaryOnServer(name, 'custom', permissions, rec)") < body.indexOf("db.customUsers.push"));
+  assert.ok(body.indexOf("await createBeneficiaryOnServer(name, 'custom', permissions, rec)") < body.indexOf("showPinModal(name, pin)"));
+  assert.ok(body.indexOf("showPinModal(name, pin)") < body.indexOf("renderCustomUsersList()"));
+  assert.match(body, /dirtySets\.teachers\.delete\(name\)/);
+  assert.match(body, /await persistCreatedBeneficiaryLocally\(\)/);
+  assert.doesNotMatch(body, /saveSystemDataToCloud|dirtySets\.teachers\.add/);
+  assert.match(body, /creationOutcomeUncertain/);
+});
+
+test("confirmed accounts are written to the existing offline snapshots without marking generic cloud writes dirty", () => {
+  const body = functionBody(html, "async function persistCreatedBeneficiaryLocally()", "async function addNewTeacher()");
+  assert.match(body, /saveToLocalStorageSafe\(\)/);
+  assert.match(body, /await persistOfflineState\(\)/);
+  assert.match(body, /return localCacheSaved \|\| durableSaved/);
+});
+
+test("secure creation Edge Function validates the admin session and invokes the restricted creation RPC", () => {
+  const start = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+  const end = edge.indexOf('if (body?.action === "admin_update_beneficiary" || body?.action === "admin_delete_beneficiary")', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = edge.slice(start, end);
+  assert.match(handler, /readAuthorizedAppSession/);
+  assert.match(handler, /canManageBeneficiaries/);
+  assert.match(handler, /db\.rpc\("admin_create_beneficiary"/);
+  assert.match(handler, /pin_hash/);
+  assert.match(handler, /pin_salt/);
+  assert.match(handler, /result\?\.ok !== true/);
+  assert.match(handler, /error\.code === "23505"/);
+  assert.match(handler, /existing\.pin_hash[\s\S]*existing\.pin_salt/);
+  assert.match(handler, /idempotent_retry: true/);
+});
+
+test("new creation RPC is service-role-only, rejects elevated roles, and forces first PIN change only for teachers", () => {
+  assert.match(createMigration, /security definer/i);
+  assert.match(createMigration, /set search_path = ''/i);
+  assert.match(createMigration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
+  assert.match(createMigration, /grant execute on function[\s\S]*to service_role/i);
+  assert.match(createMigration, /p_principal_role not in \('teacher', 'custom'\)/);
+  assert.match(createMigration, /mustChangePin/);
+  assert.match(createMigration, /insert into public\.teachers\(name, role, pin_hash, pin_salt, permissions\)/i);
+  assert.doesNotMatch(createMigration, /delete from public\.(attendance|behaviors|duty_reports|students|classes)/i);
 });
