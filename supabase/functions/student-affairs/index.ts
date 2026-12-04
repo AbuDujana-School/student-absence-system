@@ -80,6 +80,24 @@ async function verifyExistingPin(pin: string, salt: string, expected: string, le
 }
 function validPin(pin: unknown): pin is string { return typeof pin === "string" && /^[0-9]{4,10}$/.test(pin); }
 
+/**
+ * A retry may legitimately find the same PIN on the same account after the
+ * previous write succeeded but its HTTP response was lost. Treat that as
+ * idempotent, while still rejecting the PIN when it belongs to any other
+ * principal (including a different role stored under the same display name).
+ */
+function pinBelongsToDifferentPrincipal(
+  match: AppPrincipal | null,
+  role: "teacher" | "custom",
+  name: string,
+): boolean {
+  if (!match) return false;
+  if (match.name !== name) return true;
+  if (role === "custom") return match.type !== "custom";
+  return match.type !== "teacher" &&
+    !(match.type === "admin" && match.adminScope === "additional");
+}
+
 const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
 
 async function findAppPrincipal(pin: string, loadPepper: () => Promise<string>): Promise<AppPrincipal | null> {
@@ -1360,7 +1378,9 @@ async function handle(req: Request) {
             return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
           }
           const duplicate = await findAppPrincipal(row.new_pin, () => getPepper());
-          if (duplicate) return reply(409, { error: "رمز PIN المختار مستخدم لحساب آخر." });
+          if (pinBelongsToDifferentPrincipal(duplicate, role, name)) {
+            return reply(409, { error: "رمز PIN المختار مستخدم لحساب آخر." });
+          }
         }
         const permissions = { ...(row.permissions as Record<string, unknown>) };
         if (existing) {
@@ -1842,7 +1862,9 @@ async function handle(req: Request) {
             return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
           }
           const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
-          if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+          if (pinBelongsToDifferentPrincipal(duplicate, role, name)) {
+            return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+          }
         }
         // An additional administrator may manage ordinary teacher permissions,
         // but cannot grant administrative elevation or edit another admin profile.
