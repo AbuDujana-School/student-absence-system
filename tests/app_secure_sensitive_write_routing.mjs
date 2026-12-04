@@ -66,5 +66,9 @@ assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 4,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
 assert.equal(edge.includes("failedLogin("), false,
   "Attempts must not be counted a second time after credential verification");
+assert.ok(edge.includes('db.rpc("app_upsert_duty_report_batch"'),
+  "Duty report batches must use one transactional database operation");
+assert.equal(edge.includes("for (const item of normalized)"), false,
+  "Duty reports must not be written sequentially as partially committed row operations");
 
 console.log("Sensitive account, settings, duty and PIN rate-limit checks passed.");
