@@ -140,7 +140,10 @@ Deno.test("teacher can update only their own PIN while preserving canonical perm
     must_change_pin: true,
   };
   const { deps, calls, records } = fixture({ principal: teacher, rows: [own] });
-  const next = { ...own, pin_hash: "f".repeat(64), pin_salt: "1".repeat(32), permissions: { ...own.permissions, mustChangePin: false } };
+  const next = {
+    name: own.name, role: "teacher", pin_hash: "f".repeat(64), pin_salt: "1".repeat(32),
+    permissions: { ...own.permissions, mustChangePin: false },
+  };
   const response = await request({ rows: [next] }, deps);
   assertEquals(response.status, 200);
   assertEquals(await responseBody(response), {
@@ -164,7 +167,8 @@ Deno.test("teacher self-PIN update preserves canonical Student Affairs permissio
   };
   const { deps, records } = fixture({ principal: teacher, rows: [own] });
   const staleLocal = {
-    ...own,
+    name: own.name,
+    role: "teacher",
     pin_hash: "f".repeat(64),
     pin_salt: "1".repeat(32),
     permissions: { attendance: true, behavior: true, mustChangePin: false },
