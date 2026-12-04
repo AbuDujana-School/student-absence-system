@@ -7596,6 +7596,39 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+async function appBeneficiaryBatchUpsert(rows) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل مزامنة حسابات المعلمين.");
+  const result = await appAuthRequest({ action: "app_sync_beneficiaries", rows }, token);
+  if (result?.ok !== true || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم مزامنة جميع حسابات المستفيدين.");
+  }
+  return result;
+}
+
+async function appDutyReportUpsert(rows) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل حفظ بلاغات المناوبة.");
+  const result = await appAuthRequest({ action: "app_duty_report_upsert", rows }, token);
+  if (result?.ok !== true || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم حفظ جميع بلاغات المناوبة.");
+  }
+  return result;
+}
+
+async function appAdminPinUpsert(pinRecord, newPin = undefined) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمز المدير.");
+  const result = await appAuthRequest({
+    action: "admin_change_system_pin",
+    pin_hash: pinRecord?.hash,
+    pin_salt: pinRecord?.salt,
+    ...(newPin ? { new_pin: newPin } : {})
+  }, token);
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمز المدير.");
+  return result;
+}
+
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
   // The four allowlisted roster/record tables use the authenticated app-session gateway.
@@ -7603,6 +7636,14 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
+    if (table === "teachers") {
+      await appBeneficiaryBatchUpsert(chunk);
+      continue;
+    }
+    if (table === "duty_reports") {
+      await appDutyReportUpsert(chunk);
+      continue;
+    }
     if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
@@ -8973,18 +9014,7 @@ async function saveSystemDataToCloud(options = {}) {
         const u = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
-      if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
-        await robustUpsert('teachers', rows, 'name', 100);
-      }
+      if (rows.length) await robustUpsert('teachers', rows, 'name', 100);
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
     }
 
@@ -9016,19 +9046,15 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        await appAdminPinUpsert(syncSnapshotDb.adminPin);
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await appDataGatewayUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key');
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9053,8 +9079,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await appDataGatewayUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key');
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
