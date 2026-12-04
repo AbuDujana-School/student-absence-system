@@ -9,42 +9,21 @@
   const span=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000+1;
   if(span>370)throw new RangeError('الفترة المحددة تتجاوز الحد الآمن وهو 370 يوماً.');
  }
- function buildUrl(baseUrl,from,to,offset,pageSize){
-  const url=new URL(String(baseUrl).replace(/\/+$/,'')+'/rest/v1/attendance');
-  url.searchParams.set('select',SELECT);
-  url.searchParams.set('and','(date_str.gte.'+from+',date_str.lte.'+to+')');
-  url.searchParams.set('order','date_str.asc,record_key.asc');
-  url.searchParams.set('limit',String(pageSize||PAGE_SIZE));
-  url.searchParams.set('offset',String(offset||0));
-  return url.toString();
- }
- function requestPage(url,headers,XMLHttpRequestImpl){
-  return new Promise((resolve,reject)=>{
-   const request=new XMLHttpRequestImpl();
-   request.open('GET',url,true);request.timeout=60000;
-   Object.entries(headers||{}).forEach(([name,value])=>request.setRequestHeader(name,value));
-   request.setRequestHeader('Accept','application/json');
-   request.onload=()=>{
-    if(request.status<200||request.status>=300){const error=new Error('تعذر تحميل سجلات الغياب من الخادم (HTTP '+request.status+').');error.status=request.status;reject(error);return;}
-    try{const data=JSON.parse(request.responseText||'null');if(!Array.isArray(data))throw new Error('استجابة سجلات الغياب غير صالحة.');resolve(data);}
-    catch(error){reject(error);}
-   };
-   request.onerror=()=>reject(new Error('تعذر الاتصال بخادم سجلات الغياب.'));
-   request.ontimeout=()=>reject(new Error('انتهت مهلة تحميل سجلات الغياب. حاول تحديث التقرير.'));
-   request.send();
-  });
- }
  async function fetchRange(options){
   const from=options?.from,to=options?.to;validateRange(from,to);
-  const XHR=options.XMLHttpRequestImpl||root.XMLHttpRequest;
-  if(typeof XHR!=='function')throw new Error('واجهة الاتصال بسجلات الغياب غير متاحة.');
-  const pageSize=Number(options.pageSize)||PAGE_SIZE,rows=[];let offset=0,pages=0;
+  if(typeof options?.readPage!=='function')throw new Error('قارئ سجلات الغياب الآمن غير متاح.');
+  const pageSize=Math.max(1,Math.min(500,Math.floor(Number(options.pageSize)||500)));
+  const rows=[];let offset=0,pages=0;
   while(true){
-   const page=await requestPage(buildUrl(options.baseUrl,from,to,offset,pageSize),options.headers,XHR);pages++;
+   const result=await options.readPage({from,to,offset,limit:pageSize});
+   if(!result||!Array.isArray(result.rows))throw new Error('استجابة سجلات الغياب غير صالحة.');
+   const page=result.rows;pages++;
    page.forEach(row=>{const date=String(row?.date_str||'');if(date>=from&&date<=to&&row?.record_key)rows.push(row);});
    if(rows.length>MAX_ROWS)throw new RangeError('عدد سجلات الفترة يتجاوز الحد الآمن لإعداد التقرير. قلّص الفترة الزمنية.');
-   if(page.length<pageSize)break;
-   offset+=page.length;
+   const nextOffset=result.next_offset;
+   if(nextOffset===null||nextOffset===undefined)break;
+   if(!Number.isInteger(nextOffset)||nextOffset<=offset||page.length!==pageSize)throw new Error('موضع صفحة سجلات الغياب غير صالح.');
+   offset=nextOffset;
   }
   return {rows,pages,from,to};
  }
@@ -63,5 +42,5 @@
   (Array.isArray(localDirtyRows)?localDirtyRows:[]).forEach(row=>{const pair=normalizeRow(row);if(pair&&pair[1].date>=from&&pair[1].date<=to)index[pair[0]]=pair[1];});
   return index;
  }
- root.AdminAttendanceReportData=Object.freeze({validateRange,buildUrl,fetchRange,buildIndex});
+ root.AdminAttendanceReportData=Object.freeze({validateRange,fetchRange,buildIndex});
 })(window);
