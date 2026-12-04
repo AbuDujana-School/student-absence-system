@@ -152,10 +152,14 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "timetable", value: { enabled: true } }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
+  assertEquals((await body(settings)).rows, [{ key: "timetable", value: { enabled: true } }]);
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
@@ -172,4 +176,25 @@ Deno.test("duty management reads schoolwide logs while daily-duty reporters are 
   assertEquals(allResponse.status, 200);
   assertEquals(all.calls.some(([name, column]) => name === "eq" && column === "reported_by"), false);
   assertEquals(all.calls.some(([name, column]) => name === "in" && column === "class_name"), false);
+});
+
+
+Deno.test("ordinary teacher can read non-secret school settings only through the verified gateway", async () => {
+  const { deps, calls } = fixture({
+    rows: [{ key: "duty_module", value: { graceMinutes: 5 } }],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
+  assertEquals((await body(response)).rows, [{ key: "duty_module", value: { graceMinutes: 5 } }]);
+});
+
+Deno.test("ordinary teacher may read the safe school teacher directory without receiving credential fields", async () => {
+  const { deps, calls } = fixture({
+    rows: [{ name: "Teacher B", role: "teacher", pin_hash: "secret", pin_salt: "secret", permissions: { attendance: true } }],
+  });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+  assertEquals((await body(response)).rows, [{ name: "Teacher B", role: "teacher", permissions: { attendance: true } }]);
 });
