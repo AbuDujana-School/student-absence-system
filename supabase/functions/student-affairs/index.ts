@@ -1150,8 +1150,8 @@ async function handle(req: Request) {
       }
       if (typeof body.new_pin === "string" && /^[0-9]{4,10}$/.test(body.new_pin)) {
         const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
-        if (duplicate && (duplicate.type !== principal.type || duplicate.name !== principal.name)) {
-          return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
+        if (duplicate) {
+          return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
         }
       }
       const role = principal.type === "custom" ? "custom" : "teacher";
@@ -1264,12 +1264,24 @@ async function handle(req: Request) {
         }
         const pinHash = typeof row.pin_hash === "string" ? row.pin_hash.toLowerCase() : "";
         const pinSalt = typeof row.pin_salt === "string" ? row.pin_salt.toLowerCase() : "";
-        if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
-          return reply(400, { error: "بيانات اعتماد أحد الحسابات غير متاحة؛ لم تُجرَ أي مزامنة جزئية." });
+        const hasPinHash = !!pinHash;
+        const hasPinSalt = !!pinSalt;
+        if (hasPinHash !== hasPinSalt ||
+            (hasPinHash && (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt))) ||
+            (!hasPinHash && row.new_pin !== undefined)) {
+          return reply(400, { error: "بيانات اعتماد أحد الحسابات غير مكتملة أو غير صالحة." });
         }
         const existing = existingByName.get(name) || null;
+        if (!existing && !hasPinHash) {
+          return reply(400, { error: "الحساب الجديد يحتاج إلى بيانات PIN كاملة." });
+        }
         if (existing && (existing.role || "teacher") !== role) {
           return reply(409, { error: "تغير نوع حساب أحد المستفيدين؛ حدّث بيانات الحساب قبل المزامنة." });
+        }
+        if (row.new_pin !== undefined) {
+          if (!validPin(row.new_pin)) return reply(400, { error: "رمز PIN المقدم غير صالح." });
+          const duplicate = await findAppPrincipal(row.new_pin, () => getPepper());
+          if (duplicate) return reply(409, { error: "رمز PIN المختار مستخدم لحساب آخر." });
         }
         const permissions = { ...(row.permissions as Record<string, unknown>) };
         if (existing) {
@@ -1289,7 +1301,8 @@ async function handle(req: Request) {
             (permissions.admin === true || permissions.additionalAdmin === true)) {
           return reply(403, { error: "لا يمكن منح صلاحيات إدارية مرتفعة من هذه الجلسة." });
         }
-        const rotatePin = !existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt;
+        const rotatePin = hasPinHash &&
+          (!existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt);
         prepared.push({
           name, role, permissions,
           pinHash: rotatePin ? pinHash : null,
