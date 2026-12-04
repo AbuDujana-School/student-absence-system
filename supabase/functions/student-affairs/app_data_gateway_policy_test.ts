@@ -43,24 +43,50 @@ Deno.test("custom users require explicit attendance and behavior permissions", (
   assertEquals(authorizeAppDataOperation(custom, "behaviors", "read", { class_name: "5/1" }, scope), false);
 });
 
-Deno.test("teacher profile projection never returns PIN or secret fields", () => {
+Deno.test("teacher projection returns only the current account credentials and safe directory fields for others", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
   assertEquals(projectAppDataRow("teachers", {
-    name: "Teacher A", role: "teacher", pin_hash: "never", pin_salt: "never",
-    permissions: { attendance: true, api_token: "never" }, must_change_pin: true,
-  }), {
-    name: "Teacher A", role: "teacher", permissions: { attendance: true }, must_change_pin: true,
+    name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt",
+    permissions: { attendance: true, category: "العلوم", dutyDay: "الأحد", admin: true, additionalAdmin: true },
+    must_change_pin: true,
+  }, teacher), {
+    name: "Teacher A", role: "teacher", pin_hash: "own-hash", pin_salt: "own-salt",
+    permissions: { attendance: true, category: "العلوم", dutyDay: "الأحد", admin: true, additionalAdmin: true },
+    must_change_pin: true,
+  });
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher", pin_hash: "other-hash", pin_salt: "other-salt",
+    permissions: { attendance: true, category: "الرياضيات", dutyDay: "الاثنين", admin: true, studentAffairs: true },
+    must_change_pin: true,
+  }, teacher), {
+    name: "Teacher B", role: "teacher",
+    permissions: { category: "الرياضيات", dutyDay: "الاثنين" },
+    must_change_pin: true,
   });
 });
 
-Deno.test("admin PIN setting is not readable or writable through generic data gateway", () => {
+Deno.test("only general administrator receives the admin PIN setting", () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
-  assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
-  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin", value: {} }), false);
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const setting = { key: "admin_pin", value: { hash: "admin-hash", salt: "admin-salt" } };
+  assertEquals(projectAppDataRow("school_settings", setting, admin), setting);
+  assertEquals(projectAppDataRow("school_settings", setting, teacher), null);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", setting), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", setting), false);
   assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
 });
 
-Deno.test("write validation rejects secret columns and unknown columns", () => {
-  assertEquals(validateAppDataWriteRows("teachers", [{ name: "Teacher A", pin_hash: "secret" }]), null);
+Deno.test("write validation allows credential fields only on a teacher row and rejects secret permission fields", () => {
+  assertEquals(validateAppDataWriteRows("teachers", [{
+    name: "Teacher A", role: "teacher", pin_hash: "hash", pin_salt: "salt", permissions: {},
+  }), null);
+  const validTeacher = {
+    name: "Teacher A", role: "teacher", pin_hash: "hash", pin_salt: "salt", permissions: {},
+  };
+  assertEquals(validateAppDataWriteRows("teachers", [validTeacher]), [validTeacher]);
+  assertEquals(validateAppDataWriteRows("teachers", [{
+    ...validTeacher, permissions: { api_token: "never" },
+  }]), null);
   assertEquals(validateAppDataWriteRows("students", [{ class_name: "5/1", student_name: "Student A", is_admin: true }]), null);
   assertEquals(validateAppDataWriteRows("students", [{ class_name: "5/1", student_name: "Student A" }]), [{ class_name: "5/1", student_name: "Student A" }]);
 });
@@ -143,7 +169,11 @@ Deno.test("Additional Admin marker cannot be combined with a generic admin flag 
 Deno.test("admin marker alone never grants additional-admin data access", () => {
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { admin: true, additionalAdmin: true } };
   assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { allowedClasses: ["5/1"] }), false);
-  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), true);
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher", pin_hash: "private", pin_salt: "private",
+    permissions: { admin: true, category: "العلوم", studentAffairs: true },
+  }, additional), { name: "Teacher B", role: "teacher", permissions: { category: "العلوم" } });
 });
 
 
@@ -162,6 +192,18 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
 });
 
+Deno.test("teacher directory reads do not expose elevated permission flags to ordinary teachers", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", null), true);
+  assertEquals(projectAppDataRow("teachers", {
+    name: "Teacher B", role: "teacher",
+    permissions: { category: "العلوم", dutyDay: "الأحد", admin: true, additionalAdmin: true, users: true },
+    pin_hash: "private", pin_salt: "private",
+  }, teacher), {
+    name: "Teacher B", role: "teacher", permissions: { category: "العلوم", dutyDay: "الأحد" },
+  });
+});
+
 Deno.test("permanent/weekly duty can read only the teacher's own duty reports, never administer the log", () => {
   const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true, dutyToday: false } };
   const row = { class_name: "12/1", reported_by: "Teacher A" };
@@ -170,4 +212,16 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", other, { allowedClasses: [] }), false);
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
+});
+
+
+Deno.test("duty managers may review an existing duty report but reporters may only submit pending reports", () => {
+  const manager = { type: "teacher" as const, name: "Duty Manager", permissions: { dutyManagement: true } };
+  const reporter = { type: "teacher" as const, name: "Teacher A", permissions: { duty: true } };
+  const review = { id: "r1", reported_by: "Teacher A", status: "absence", reviewed_by: "Duty Manager", reviewed_at: "2026-12-04T07:30:00Z" };
+  const newReport = { id: "r2", reported_by: "Teacher A", status: "pending" };
+  assertEquals(authorizeAppDataOperation(manager, "duty_reports", "write", review), true);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", newReport), true);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", review), false);
+  assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "write", { ...newReport, reported_by: "Teacher B" }), false);
 });
