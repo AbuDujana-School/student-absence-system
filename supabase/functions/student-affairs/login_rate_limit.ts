@@ -132,7 +132,11 @@ export async function consumeLoginAttempt(
         ? new Date(now.getTime() + BLOCK_MS).toISOString()
         : null,
     });
-    if (updated) return { blocked: false, windowStartedAt: nextWindowStart };
+    if (updated) {
+      const normalizedWindowStart = parseTimestamp(nextWindowStart, "window_started_at");
+      if (normalizedWindowStart === null) throw new Error("Missing login attempt window start");
+      return { blocked: false, windowStartedAt: new Date(normalizedWindowStart).toISOString() };
+    }
     // Another request changed the row after our read; re-check its new state.
   }
   throw new Error("Login attempt state remained contended");
@@ -157,9 +161,11 @@ export async function releaseLoginAttempt(
 
     // The reservation expired or a newer window replaced it. Do not decrement
     // attempts that belong to another request/window.
-    if (row.window_started_at !== reservationWindowStartedAt) return;
     const windowStarted = parseTimestamp(row.window_started_at, "window_started_at");
     if (windowStarted === null) throw new Error("Missing login attempt window start");
+    // Compare timestamps semantically: PostgREST may serialize the same
+    // timestamptz with a different but equivalent UTC offset/precision.
+    if (windowStarted !== reservationWindow) return;
     if (now.getTime() - windowStarted > WINDOW_MS) return;
 
     const previousCount = readAttemptCount(row.failed_attempts);
