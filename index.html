@@ -7559,14 +7559,20 @@ async function flushPendingDeletes() { return false; }
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
   "students",
+  "teachers",
   "attendance",
   "behaviors",
+  "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
+  teachers: "name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
+  duty_reports: "id",
 };
 
 /**
@@ -7596,98 +7602,44 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
-  // A failed gateway request is never retried through the public anon REST endpoint.
+  if (!APP_SYNC_TABLES.includes(table) || !APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+    throw new Error("هذا الجدول غير مفعّل للحفظ عبر بوابة الجلسة الآمنة.");
+  }
+  // Every school-data write must carry the verified app-session token. No
+  // school table is written through the public anon REST endpoint anymore.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
-    if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
-      await appDataGatewayUpsert(table, chunk, onConflictCols);
-      continue;
-    }
-    const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
-    if (error) {
-      const code = String(error?.code || error?.status || 'unknown');
-      console.error(`Cloud upsert failed for ${table}; local dirty state retained (code ${code}).`);
-      throw new Error(`تعذر حفظ البيانات في جدول "${table}" (رمز ${code}).`);
-    }
+    await appDataGatewayUpsert(table, chunk, onConflictCols);
   }
 }
 
-async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
-  // Use asynchronous XHR for school-table reads. The verified app_login/app_session
-  // flow is separate from Supabase Auth; the Supabase JS query thenable and the
-  // native fetch path both stalled during the isolated bootstrap before issuing
-  // a table request. XHR keeps the request asynchronous and observable.
+async function fetchAllPaginated(tableName, _selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token || localOnlySession) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل تحميل بيانات المدرسة.");
+  const limit = Math.max(1, Math.min(500, Math.floor(Number(pageSize) || 200)));
   const all = [];
-  let from = 0;
+  let offset = 0;
   while (true) {
-    const url = new URL(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tableName)}`);
-    url.searchParams.set('select', selectCols);
-    url.searchParams.set('limit', String(pageSize));
-    url.searchParams.set('offset', String(from));
-    console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-start`, { from, pageSize });
-    try {
-      const data = await new Promise((resolve, reject) => {
-        const request = new XMLHttpRequest();
-        request.open('GET', url.toString(), true);
-        request.timeout = 60000;
-        for (const [name, value] of Object.entries(getSupabasePublicDataHeaders())) {
-          request.setRequestHeader(name, value);
-        }
-        request.setRequestHeader('Accept', 'application/json');
-        request.onreadystatechange = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-ready-state`, {
-            readyState: request.readyState,
-            status: request.status
-          });
-        };
-        request.onloadend = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-loadend`, {
-            readyState: request.readyState,
-            status: request.status
-          });
-        };
-        request.onload = () => {
-          console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-response`, { status: request.status });
-          if (request.status < 200 || request.status >= 300) {
-            const error = new Error(request.responseText || `Cloud read failed for ${tableName}: HTTP ${request.status}`);
-            error.status = request.status;
-            reject(error);
-            return;
-          }
-          try {
-            const parsed = JSON.parse(request.responseText || 'null');
-            if (!Array.isArray(parsed)) throw new Error(`Invalid cloud response for ${tableName}.`);
-            resolve(parsed);
-          } catch (error) {
-            reject(error);
-          }
-        };
-        request.onerror = () => reject(new Error(`Network error while reading cloud table ${tableName}.`));
-        request.ontimeout = () => {
-          const error = new Error(`Cloud read timed out for ${tableName}.`);
-          error.code = 'APP_SYNC_TABLE_READ_TIMEOUT';
-          reject(error);
-        };
-        request.onabort = () => reject(new Error(`Cloud read aborted for ${tableName}.`));
-        request.send();
-        console.info(`[AUTH_TRACE] table-read:${tableName}:xhr-sent`, { from });
-      });
-      console.info(`[AUTH_TRACE] table-read:${tableName}:response-parsed`, { rowCount: data.length });
-      if (data.length === 0) break;
-      all.push(...data);
-      if (data.length < pageSize) break;
-      from += pageSize;
-    } catch (error) {
-      console.warn(`[AUTH_TRACE] table-read:${tableName}:fetch-failed`, {
-        message: error?.message || String(error),
-        status: error?.status || null,
-        code: error?.code || null
-      });
-      throw error;
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-start`, { offset, limit });
+    const result = await appAuthRequest({
+      action: "app_data_gateway_read",
+      table: tableName,
+      offset,
+      limit,
+    }, token);
+    if (!Array.isArray(result?.rows)) throw new Error(`Invalid authenticated cloud response for ${tableName}.`);
+    const rows = result.rows;
+    all.push(...rows);
+    console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-page`, {
+      offset, rowCount: rows.length, totalRows: all.length
+    });
+    const nextOffset = result.next_offset;
+    if (nextOffset === null || nextOffset === undefined) break;
+    if (!Number.isInteger(nextOffset) || nextOffset <= offset || rows.length !== limit) {
+      throw new Error(`Invalid pagination cursor for authenticated cloud table ${tableName}.`);
     }
+    offset = nextOffset;
   }
   return all;
 }
