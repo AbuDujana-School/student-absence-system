@@ -206,3 +206,21 @@ Deno.test("teacher credential writes require a complete existing or incoming PIN
     name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), permissions: {},
   }]), null);
 });
+
+
+Deno.test("comprehensive absence report grant allows attendance reads only in the resolved report scope", () => {
+  const reportOnly = {
+    type: "custom" as const,
+    name: "Report Reader",
+    permissions: { reportComprehensiveAbsence: true, attendance: false },
+  };
+  const scope = {
+    allowedClasses: ["5/1"],
+    allowedAttendanceClasses: ["5/1", "6/1"],
+    allowedBehaviorClasses: [],
+  };
+  assertEquals(authorizeAppDataOperation(reportOnly, "attendance", "read", { class_name: "6/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(reportOnly, "attendance", "write", { class_name: "6/1", teacher_name: "Report Reader" }, scope), false);
+  assertEquals(authorizeAppDataOperation(reportOnly, "attendance", "read", { class_name: "7/1" }, scope), false);
+  assertEquals(authorizeAppDataOperation(reportOnly, "behaviors", "read", { class_name: "6/1" }, scope), false);
+});
