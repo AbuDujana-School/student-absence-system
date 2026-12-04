@@ -40,7 +40,9 @@ export async function handleAppDataGatewayRead(
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
-  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
+  const isDelegatedFullAdmin = principal.type === "teacher" &&
+    principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true;
+  const isDutyManager = isGeneralAdmin || isDelegatedFullAdmin ||
     principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
     return gatewayReply(400, { error: "موضع الصفحة غير صالح." }, deps.headers);
