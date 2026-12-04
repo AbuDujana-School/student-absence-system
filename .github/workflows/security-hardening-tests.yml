@@ -239,6 +239,8 @@ jobs:
             created_at timestamptz NOT NULL DEFAULT now(),
             app_session_hash text
           );
+          CREATE SEQUENCE public.existing_sequence_acl_probe;
+          GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
           GRANT ALL ON public.teachers, public.school_settings, public.duty_reports,
