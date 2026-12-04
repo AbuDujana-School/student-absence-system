@@ -7576,6 +7576,7 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
@@ -7584,7 +7585,10 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
  * dedicated reviewed routes until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
-  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
+  const safeSettingsWrite = table === "school_settings" && Array.isArray(rows) && rows.length > 0 &&
+    rows.every(row => row && typeof row === "object" &&
+      ["duty_module", "custom_categories"].includes(String(row.key || "")));
+  if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table) && !safeSettingsWrite) {
     throw new Error("هذا الجدول غير مفعّل حالياً عبر بوابة المزامنة الآمنة.");
   }
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
