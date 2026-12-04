@@ -183,6 +183,11 @@ export async function handleAppDataGatewayWrite(
       }
       return { ...row, ...safeCredentialFields, permissions: nextPermissions };
     });
+    if (rows.some((row) =>
+      typeof row.pin_hash !== "string" || !/^[a-f0-9]{64}$/i.test(row.pin_hash) ||
+      typeof row.pin_salt !== "string" || !/^[a-f0-9]{32}$/i.test(row.pin_salt))) {
+      return gatewayWriteReply(400, { error: "لا يمكن حفظ حساب دون بيانات PIN صالحة؛ بقيت بيانات الحساب الحالية كما هي." }, deps.headers);
+    }
     for (const row of rows) {
       if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
         return gatewayWriteReply(403, { error: "ليست لديك صلاحية تعديل حساب المعلم المحدد." }, deps.headers);
