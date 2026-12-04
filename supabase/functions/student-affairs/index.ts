@@ -18,6 +18,7 @@ import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { handleAppOfflineCredentialSnapshot } from "./offline_credential_snapshot.ts";
 import { handleAppTeacherRecordsSync } from "./app_teacher_records_sync.ts";
+import { handleAppDutyReportSync } from "./duty_report_sync.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1109,6 +1110,22 @@ async function handle(req: Request) {
     } catch (error) {
       console.error("Teacher account sync failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر مزامنة حسابات المعلمين حالياً. بقيت التعديلات المحلية محفوظة." });
+    }
+  }
+
+  if (body?.action === "app_duty_report_sync") {
+    try {
+      return await handleAppDutyReportSync(req, body, {
+        headers: cors,
+        db,
+        readSession: async (authorization) => {
+          const session = await readAuthorizedAppSession(authorization);
+          return session ? { principal: session.principal } : null;
+        },
+      });
+    } catch (error) {
+      console.error("Duty report sync failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر مزامنة بلاغات المناوبة حالياً. بقيت التعديلات المحلية محفوظة." });
     }
   }
 
