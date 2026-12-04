@@ -69,27 +69,45 @@ async function compareAndSetAttemptRow(
   return data !== null;
 }
 
+/** Delete only when the same counter/window snapshot is still present. */
+async function compareAndDeleteAttemptRow(
+  db: LoginAttemptDatabase,
+  clientKey: string,
+  expected: { failed_attempts: number; window_started_at: string },
+): Promise<boolean> {
+  const { data, error } = await db.from(TABLE)
+    .delete()
+    .eq("client_key", clientKey)
+    .eq("failed_attempts", expected.failed_attempts)
+    .eq("window_started_at", expected.window_started_at)
+    .select("client_key")
+    .maybeSingle();
+  if (error) throw new Error("Unable to release login attempt state");
+  return data !== null;
+}
+
 /**
  * Reserve each valid-format PIN attempt before credential verification.
- * Conditional UPDATE is atomic at PostgreSQL level, and INSERT races retry on
- * the primary key. This prevents simultaneous requests from bypassing the
- * six-attempt threshold or overwriting each other's counter increments.
+ * The returned window marker ties a later successful release to this exact
+ * reservation window, so an older in-flight request cannot decrement a newer
+ * window after the 15-minute rollover.
  */
 export async function consumeLoginAttempt(
   db: LoginAttemptDatabase,
   clientKey: string,
   now = new Date(),
-): Promise<{ blocked: boolean }> {
+): Promise<{ blocked: true } | { blocked: false; windowStartedAt: string }> {
   for (let attempt = 0; attempt < MAX_COMPARE_AND_SET_RETRIES; attempt++) {
     const row = await readAttemptRow(db, clientKey);
     if (!row) {
+      const windowStartedAt = now.toISOString();
       const { error } = await db.from(TABLE).insert({
         client_key: clientKey,
-        window_started_at: now.toISOString(),
+        window_started_at: windowStartedAt,
         failed_attempts: 1,
         blocked_until: null,
       });
-      if (!error) return { blocked: false };
+      if (!error) return { blocked: false, windowStartedAt };
       if (isUniqueViolation(error)) continue;
       throw new Error("Unable to create login attempt counter");
     }
@@ -114,16 +132,57 @@ export async function consumeLoginAttempt(
         ? new Date(now.getTime() + BLOCK_MS).toISOString()
         : null,
     });
-    if (updated) return { blocked: false };
+    if (updated) return { blocked: false, windowStartedAt: nextWindowStart };
     // Another request changed the row after our read; re-check its new state.
   }
   throw new Error("Login attempt state remained contended");
 }
 
-export async function clearLoginAttempts(
+/**
+ * Release exactly one successful in-flight reservation. Never delete the entire
+ * IP counter: other failed or concurrent attempts must remain counted.
+ */
+export async function releaseLoginAttempt(
   db: LoginAttemptDatabase,
   clientKey: string,
+  reservationWindowStartedAt: string,
+  now = new Date(),
 ): Promise<void> {
-  const { error } = await db.from(TABLE).delete().eq("client_key", clientKey);
-  if (error) throw new Error("Unable to clear login attempt state");
+  const reservationWindow = parseTimestamp(reservationWindowStartedAt, "reservation window");
+  if (reservationWindow === null) throw new Error("Missing login attempt reservation window");
+
+  for (let attempt = 0; attempt < MAX_COMPARE_AND_SET_RETRIES; attempt++) {
+    const row = await readAttemptRow(db, clientKey);
+    if (!row) return;
+
+    // The reservation expired or a newer window replaced it. Do not decrement
+    // attempts that belong to another request/window.
+    if (row.window_started_at !== reservationWindowStartedAt) return;
+    const windowStarted = parseTimestamp(row.window_started_at, "window_started_at");
+    if (windowStarted === null) throw new Error("Missing login attempt window start");
+    if (now.getTime() - windowStarted > WINDOW_MS) return;
+
+    const previousCount = readAttemptCount(row.failed_attempts);
+    if (previousCount === 0) return;
+    const nextCount = previousCount - 1;
+    const expected = {
+      failed_attempts: previousCount,
+      window_started_at: row.window_started_at,
+    };
+
+    if (nextCount === 0) {
+      if (await compareAndDeleteAttemptRow(db, clientKey, expected)) return;
+      continue;
+    }
+
+    const blockedUntil = parseTimestamp(row.blocked_until, "blocked_until");
+    const keepBlock = nextCount >= MAX_FAILED_ATTEMPTS &&
+      blockedUntil !== null && blockedUntil > now.getTime();
+    const updated = await compareAndSetAttemptRow(db, clientKey, expected, {
+      failed_attempts: nextCount,
+      blocked_until: keepBlock ? row.blocked_until : null,
+    });
+    if (updated) return;
+  }
+  throw new Error("Login attempt release remained contended");
 }
