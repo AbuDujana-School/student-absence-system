@@ -102,7 +102,9 @@ export async function handleAppDataGatewayRead(
     : [...allowedAppDataFields(table)];
   let query: any = deps.db.from(table).select(selectFields.join(","));
   if (!isGeneralAdmin) {
-    if (table === "teachers" && isAdditionalAdmin && !isAdditionalTeacherDirectoryReader) {
+    if (table === "teachers" && !isTeacherDirectoryReader) {
+      // Ordinary teachers/custom users and non-directory Additional Admins may
+      // read exactly their own profile. Enforce this in SQL before pagination.
       query = query.eq("name", principal.name);
     } else if (table === "school_settings") {
       query = query.in("key", ["duty_module", "custom_categories"]);
