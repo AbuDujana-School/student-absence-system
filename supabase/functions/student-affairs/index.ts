@@ -1339,6 +1339,9 @@ async function handle(req: Request) {
         if (existing && (existing.role || "teacher") !== role) {
           return reply(409, { error: "تغير نوع حساب أحد المستفيدين؛ حدّث بيانات الحساب قبل المزامنة." });
         }
+        if (!existing && !hasPinHash) {
+          return reply(400, { error: "الحساب الجديد يحتاج إلى بيانات PIN كاملة." });
+        }
         const rotatesPin = hasPinHash &&
           (!existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt);
         if (rotatesPin && !validPin(row.new_pin)) {
