@@ -702,3 +702,21 @@ Deno.test("duty reports sync through the dedicated authenticated create/review a
   assert(dutySave.includes("await robustUpsert('duty_reports', rows, 'id', 100)"), "Dirty duty reports must use the protected writer");
   assert(!dutySave.includes("sb.from("), "Duty report synchronization must not call anonymous REST directly");
 });
+
+
+Deno.test("temporary admin elevation is server-verified, expires with the parent app session, and is scoped to duty writes", () => {
+  const auth = section("function saveAdminElevationSession(", "function isAdminAuthorized()");
+  assert(auth.includes('action: "app_admin_elevation"') || html.includes('action: "app_admin_elevation"'),
+    "The temporary elevation flow must call the server-side PIN verifier");
+  assert(auth.includes("parentToken") && auth.includes("expires_at"),
+    "The elevation token must be bound to the current app session and its server expiry");
+  assert(auth.includes("Date.parse(cached.expires_at) <= Date.now()"),
+    "Expired elevation tokens must be discarded");
+  const writer = section("async function robustUpsert(", "async function fetchAppOfflineCredentialSnapshot(");
+  const duty = writer.slice(writer.indexOf('if (table === "duty_reports")'), writer.indexOf('if (table === "teachers")'));
+  assert(duty.includes("readAdminElevationToken() || appAuthSession?.token"),
+    "Only the duty-report route may prefer the short-lived admin elevation token");
+  const teacher = writer.slice(writer.indexOf('if (table === "teachers")'), writer.indexOf("if (APP_DATA_GATEWAY_WRITE_TABLES.has(table))"));
+  assert(!teacher.includes("readAdminElevationToken"),
+    "Teacher credential writes must always use the base app session, not the temporary admin elevation");
+});
