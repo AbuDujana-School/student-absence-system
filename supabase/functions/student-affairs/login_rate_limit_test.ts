@@ -20,14 +20,19 @@ Deno.test("changing User-Agent does not create a new login attempt identity", ()
   assertEquals(getLoginRateLimitIdentity(second), "203.0.113.10");
 });
 
-Deno.test("login rate-limit identity prefers the platform client IP and safely falls back", () => {
+Deno.test("login rate-limit identity trusts only the platform client IP", () => {
   assertEquals(getLoginRateLimitIdentity(new Headers({
-    "x-real-ip": "203.0.113.11",
-    "x-forwarded-for": "198.51.100.20, 198.51.100.21",
-  })), "203.0.113.11");
+    "cf-connecting-ip": "203.0.113.10",
+    "x-real-ip": "198.51.100.20",
+    "x-forwarded-for": "198.51.100.21",
+  })), "203.0.113.10");
   assertEquals(getLoginRateLimitIdentity(new Headers({
-    "x-forwarded-for": "198.51.100.20, 198.51.100.21",
-  })), "198.51.100.20");
+    "x-real-ip": "198.51.100.20",
+    "x-forwarded-for": "198.51.100.21",
+  })), "unknown");
+  assertEquals(getLoginRateLimitIdentity(new Headers({
+    "x-forwarded-for": "198.51.100.22",
+  })), "unknown");
   assertEquals(getLoginRateLimitIdentity(new Headers()), "unknown");
 });
 
