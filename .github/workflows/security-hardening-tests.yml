@@ -1,0 +1,52 @@
+name: Security hardening regression tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
+      - ".github/workflows/security-hardening-tests.yml"
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-public-import-rpc-lockdown:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: legacy_import_lockdown_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start isolated PostgreSQL
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb legacy_import_lockdown_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d legacy_import_lockdown_test
+
+      - name: Prepare isolated roles and legacy RPC
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE OR REPLACE FUNCTION public.import_jsonbin_data(data jsonb)
+          RETURNS jsonb
+          LANGUAGE sql
+          AS $$ SELECT data $$;
+          GRANT EXECUTE ON FUNCTION public.import_jsonbin_data(jsonb) TO PUBLIC, anon, authenticated;
+          SQL
+
+      - name: Apply privilege-only lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204180000_lock_down_legacy_public_import_rpc.sql
+
+      - name: Verify browser roles are denied and service role remains authorized
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql
