@@ -20,7 +20,7 @@ Deno.test("Student Affairs admin authorization helpers are top-level and preserv
   const full = section(edge, "function hasFullAdministrativeAccess(", "async function readAuthorizedAppSession(");
   assert(general.includes('return value?.type === "admin" && (value.adminScope === "general" || value.name === "مدير النظام العام");'), "General-admin detection must remain limited to the general admin identity");
   assert(full.includes("hasDelegatedFullAdminAccess(value)"), "Full-admin access must preserve delegated teacher-admin access through the shared predicate");
-  assert(edge.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must be excluded from the delegated full-admin bypass");
+  assert(appAuth.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must be excluded from the delegated full-admin bypass");
 });
 
 Deno.test("student roster removal preserves historical attendance and behavior", () => {
