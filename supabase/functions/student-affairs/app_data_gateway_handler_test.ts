@@ -185,3 +185,38 @@ Deno.test("empty server-derived class scope returns an empty page without queryi
     assertEquals(calls.some(([name]) => name === "from"), false);
   }
 });
+
+
+Deno.test("authenticated teacher directory reads return all safe profiles without PIN hashes or salts", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { name: "Teacher A", role: "teacher", permissions: { dutyDay: "Sunday" }, pin_hash: "never", pin_salt: "never" },
+      { name: "Teacher B", role: "teacher", permissions: { reserve: true }, pin_hash: "never", pin_salt: "never" },
+    ],
+  });
+  const response = await request({ table: "teachers" }, deps);
+  assertEquals(response.status, 200);
+  assertEquals((await body(response)).rows, [
+    { name: "Teacher A", role: "teacher", permissions: { dutyDay: "Sunday" } },
+    { name: "Teacher B", role: "teacher", permissions: { reserve: true } },
+  ]);
+  assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
+});
+
+Deno.test("regular app sessions read only duty and category settings, never administrator PIN values", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: { periods: [] } },
+      { key: "custom_categories", value: ["علوم"] },
+      { key: "admin_pin", value: { hash: "never", salt: "never" } },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) => name === "in" && column === "key" &&
+    Array.isArray(values) && values.join(",") === "duty_module,custom_categories"));
+  assertEquals((await body(response)).rows, [
+    { key: "duty_module", value: { periods: [] } },
+    { key: "custom_categories", value: ["علوم"] },
+  ]);
+});
