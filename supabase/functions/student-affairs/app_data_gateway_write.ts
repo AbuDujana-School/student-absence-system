@@ -268,7 +268,7 @@ async function writeDutyReports(
   db: GatewayWriteDependencies["db"],
 ): Promise<void> {
   if (rows.some(row => typeof row.id !== "string" || !row.id || row.id.length > 160 ||
-      typeof row.date_str !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.date_str) ||
+      typeof row.date_str !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.date_str) ||
       typeof row.class_name !== "string" || !row.class_name || row.class_name === "__CLEAN__" ||
       !Number.isInteger(Number(row.period)) || Number(row.period) < 1 || Number(row.period) > 8 ||
       !isValidDutyReportStatus(row.status))) {
@@ -283,39 +283,45 @@ async function writeDutyReports(
     (existingRows || []).map((row: Record<string, unknown>) => [String(row.id), row]),
   );
 
-  if (canManageAppDutyReports(principal)) {
-    const prepared: Record<string, unknown>[] = [];
-    for (const row of rows) {
-      const current = existingById.get(String(row.id));
-      if (!current || !sameDutyReportImmutableFields(row, current) ||
+  const updates: Record<string, unknown>[] = [];
+  const creates: Record<string, unknown>[] = [];
+  const canReview = canManageAppDutyReports(principal);
+
+  for (const row of rows) {
+    const current = existingById.get(String(row.id));
+    if (current) {
+      if (!canReview || !sameDutyReportImmutableFields(row, current) ||
           row.reviewed_by !== principal.name ||
           typeof row.reviewed_at !== "string" || !Number.isFinite(Date.parse(row.reviewed_at))) {
         throw new Error("يسمح لمسؤول المناوبة بتحديث حالة سجل موجود فقط.");
       }
-      prepared.push({
+      updates.push({
         ...current,
         status: row.status,
         reviewed_by: principal.name,
         reviewed_at: row.reviewed_at,
       });
+      continue;
     }
-    const { error } = await db.from("duty_reports").upsert(prepared, { onConflict: "id" });
-    if (error) throw new Error("تعذر اعتماد بلاغات المناوبة.");
-    return;
-  }
 
-  for (const row of rows) {
-    if (existingById.has(String(row.id)) || row.reported_by !== principal.name ||
-        row.status !== "pending" || (row.reviewed_by && String(row.reviewed_by)) ||
-        row.reviewed_at) {
+    if (row.reported_by !== principal.name || row.status !== "pending" ||
+        (row.reviewed_by && String(row.reviewed_by)) || row.reviewed_at) {
       throw new Error("يمكن للمعلم إرسال بلاغ جديد بحالة انتظار فقط، ولا يمكنه اعتماد البلاغات أو تعديلها.");
     }
+    creates.push(row);
   }
-  if (!await canSubmitDutyReport(principal, rows, db)) {
+
+  if (creates.length && !await canSubmitDutyReport(principal, creates, db)) {
     throw new Error("لا يمكن إرسال البلاغ خارج تكليف المناوبة ونافذة الحصة الحالية.");
   }
-  const { error } = await db.from("duty_reports").insert(rows);
-  if (error) throw new Error("تعذر حفظ بلاغات المناوبة.");
+  if (updates.length) {
+    const { error } = await db.from("duty_reports").upsert(updates, { onConflict: "id" });
+    if (error) throw new Error("تعذر اعتماد بلاغات المناوبة.");
+  }
+  if (creates.length) {
+    const { error } = await db.from("duty_reports").insert(creates);
+    if (error) throw new Error("تعذر حفظ بلاغات المناوبة.");
+  }
 }
 
 /**
