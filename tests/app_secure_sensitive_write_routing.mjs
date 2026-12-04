@@ -174,6 +174,13 @@ assert.ok(adminPinAction.includes("if (!validPin(body.new_pin))") &&
   "System PIN changes must require and verify the supplied new PIN against its hash and salt");
 assert.ok(adminPinAction.includes("isSameGeneralAdminDuringMigration"),
   "Only authenticated force-migration may retain the current general administrator PIN fingerprint");
+assert.ok(adminPinAction.includes("if (forceChange && !isSameGeneralAdminDuringMigration)"),
+  "Force migration must reject any PIN that is not already the current general administrator PIN");
+assert.ok(
+  adminPinAction.indexOf("if (forceChange && !isSameGeneralAdminDuringMigration)") <
+    adminPinAction.indexOf('db.from("school_settings").upsert'),
+  "Force migration must be rejected before the administrator PIN is written",
+);
 
 assert.ok(adminPinAction.includes("if (rate.unavailable)") && adminPinAction.includes("if (rate.blocked)"),
   "System-PIN re-verification must fail closed on limiter errors and active blocks");
