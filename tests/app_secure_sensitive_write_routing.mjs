@@ -120,6 +120,16 @@ assert(beneficiarySyncAction.includes("verifyExistingPin(row.new_pin, pinSalt, p
 assert(beneficiarySyncAction.includes("findAppPrincipal(row.new_pin"),
   "The server must check that the submitted PIN is not already used by another principal");
 
+const ownPinStart = edge.indexOf('if (body?.action === "app_change_own_pin")');
+const ownPinEnd = edge.indexOf('if (body?.action === "app_get_own_offline_credential")', ownPinStart);
+assert(ownPinStart >= 0 && ownPinEnd > ownPinStart, "The own-PIN action must remain bounded");
+const ownPinAction = edge.slice(ownPinStart, ownPinEnd);
+assert(ownPinAction.includes("if (!validPin(body.new_pin))") &&
+  ownPinAction.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
+  "Own-PIN updates must require and verify the actual new PIN");
+assert(ownPinAction.includes("pinBelongsToDifferentPrincipal(duplicate, (principal.type === \"custom\" ? \"custom\" : \"teacher\"), principal.name)"),
+  "Own-PIN updates must reject duplicates owned by other principals while allowing the same account");
+
 const directBeneficiaryCreateStart = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
 const directBeneficiaryCreateEnd = edge.indexOf('if (body?.action === "admin_update_beneficiary"', directBeneficiaryCreateStart);
 assert(directBeneficiaryCreateStart >= 0 && directBeneficiaryCreateEnd > directBeneficiaryCreateStart,
