@@ -74,7 +74,8 @@ export async function handleAppDataGatewayRead(
     table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
     table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
-    table === "teachers" ? { name: principal.name } : null;
+    table === "teachers" ? { name: principal.name } :
+    table === "school_settings" ? (isGeneralAdmin ? null : { key: "duty_module" }) : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
   }
@@ -94,9 +95,15 @@ export async function handleAppDataGatewayRead(
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
   if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
+    if (table === "teachers") {
+      // Safe teacher directory fields are available to an authenticated app
+      // session; PIN/hash/salt fields are excluded by the projection layer.
+      if (isAdditionalAdmin && principal.permissions?.teachers !== true && principal.permissions?.users !== true) {
+        return gatewayReply(403, { error: "لا تملك صلاحية الاطلاع على دليل المعلمين." }, deps.headers);
+      }
+    } else if (table === "school_settings") {
+      // Regular accounts need duty/category display settings, never admin_pin.
+      query = query.in("key", isGeneralAdmin ? ["duty_module", "custom_categories"] : ["duty_module", "custom_categories"]);
     } else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
