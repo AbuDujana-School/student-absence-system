@@ -15,6 +15,9 @@ const gatewayBranch = html.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableNa
 const xhrRead = html.indexOf("request.open('GET'", start);
 assert.ok(gatewayBranch > start, "Secure tables must enter the gateway branch");
 assert.ok(xhrRead > gatewayBranch, "Legacy XHR reads must remain after the secure gateway branch");
+const legacyReadGuard = html.indexOf('if (tableName !== "classes")', gatewayEnd);
+assert.ok(legacyReadGuard > gatewayEnd && legacyReadGuard < xhrRead,
+  "Only the public class-name directory may use the legacy direct REST reader");
 
 const gatewayEnd = html.indexOf("return allRows;", gatewayBranch);
 assert.ok(gatewayEnd > gatewayBranch && gatewayEnd < xhrRead, "Gateway reads must return before the direct REST reader");
