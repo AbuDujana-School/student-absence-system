@@ -2,6 +2,7 @@ import {
   authorizeAppDataOperation,
   projectAppDataRow,
   validateAppDataWriteRows,
+  validateAppDataTeacherWriteRows,
 } from "./app_data_gateway_policy.ts";
 import { assertEquals } from "jsr:@std/assert@1";
 
@@ -126,7 +127,8 @@ Deno.test("additional administrators use explicit data permissions and never inh
   assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), false);
   const dutyManager = { ...additional, permissions: { ...additional.permissions, dutyManagement: true } };
   assertEquals(authorizeAppDataOperation(dutyManager, "duty_reports", "read", { class_name: "12/1" }, { allowedClasses: [] }), true);
-  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), true);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "admin_pin" }), false);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
@@ -157,7 +159,9 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "students", "write", { class_name: "5/1", student_name: "Student A" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "teachers", "write", { name: "Teacher B", role: "teacher" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "attendance", "read", { class_name: "5/1" }), true);
-  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), true);
+  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", { key: "admin_pin" }), false);
+  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "duty_module", value: {} }), true);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
 });
@@ -170,4 +174,35 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", other, { allowedClasses: [] }), false);
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
+});
+
+
+Deno.test("all signed-in principals may read non-secret school settings but never admin_pin", () => {
+  const principals = [
+    { type: "teacher" as const, name: "Teacher A", permissions: {} },
+    { type: "custom" as const, name: "Custom A", permissions: {} },
+    { type: "admin" as const, adminScope: "additional" as const, name: "Extra Admin", permissions: {} },
+    { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} },
+  ];
+  for (const principal of principals) {
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "timetable" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "admin_pin" }), false);
+  }
+});
+
+Deno.test("teacher credential writes require a complete existing or incoming PIN hash/salt pair", () => {
+  assertEquals(validateAppDataTeacherWriteRows([{ name: "Teacher A", role: "teacher", permissions: {} }]), [
+    { name: "Teacher A", role: "teacher", permissions: {} },
+  ]);
+  assertEquals(validateAppDataTeacherWriteRows([{
+    name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32), permissions: {},
+  }]), [{
+    name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32), permissions: {},
+  }]);
+  assertEquals(validateAppDataTeacherWriteRows([{
+    name: "Teacher A", role: "teacher", pin_hash: null, pin_salt: null, permissions: {},
+  }]), null);
+  assertEquals(validateAppDataTeacherWriteRows([{
+    name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), permissions: {},
+  }]), null);
 });
