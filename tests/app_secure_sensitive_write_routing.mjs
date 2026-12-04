@@ -109,6 +109,15 @@ assert.ok(beneficiarySyncAction.includes("requestedPins.has(row.new_pin)") &&
   beneficiarySyncAction.includes("requestedPins.add(row.new_pin)"),
   "The server must reject a repeated PIN before saving any account in the batch");
 
+const requiredBeneficiaryPinStart = beneficiarySyncAction.indexOf("const rotatesPin = hasPinHash");
+const requiredBeneficiaryPinGuard = beneficiarySyncAction.indexOf("if (rotatesPin && !validPin(row.new_pin))");
+assert(requiredBeneficiaryPinStart >= 0 && requiredBeneficiaryPinGuard > requiredBeneficiaryPinStart,
+  "New beneficiary creation and PIN rotation must require a valid plaintext PIN for server verification");
+assert(beneficiarySyncAction.includes("verifyExistingPin(row.new_pin, pinSalt, pinHash"),
+  "The server must verify that each supplied PIN matches its submitted hash and salt");
+assert(beneficiarySyncAction.includes("findAppPrincipal(row.new_pin"),
+  "The server must check that the submitted PIN is not already used by another principal");
+
 const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pin")');
 const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
 assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
