@@ -143,7 +143,7 @@ Deno.test("general administrator can write only allowlisted non-secret operation
   assertEquals(duty.status, 200);
   assertEquals(await responseBody(duty), { ok: true, table: "school_settings", saved_count: 1 });
   assert(calls.some(([kind, table]) => kind === "from" && table === "school_settings"));
-  assert(calls.some(([kind, _rows, config]) => kind === "upsert" && config.onConflict === "key"));
+  assert(calls.some(([kind, _rows, config]) => kind === "upsert" && !!config && typeof config === "object" && (config as Record<string, unknown>).onConflict === "key"));
 });
 
 Deno.test("duty manager may write duty_module but cannot write category or admin PIN settings", async () => {
