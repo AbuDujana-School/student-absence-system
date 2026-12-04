@@ -7614,7 +7614,9 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"
+]);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -7625,6 +7627,12 @@ function canReadAppDataGatewayTable(tableName) {
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  if (tableName === "teachers") return true; // Server strips credential fields and checks Additional Admin grants.
+  if (tableName === "school_settings") return true; // Server returns only non-secret app display settings.
+  if (tableName === "duty_reports") {
+    return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true ||
+      (user.type === "teacher" && (permissions.duty === true || permissions.dutyToday !== false));
+  }
   return true;
 }
 
@@ -8697,23 +8705,36 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
+      // The secure directory projection intentionally omits PIN hashes and salts.
+      // Preserve any credential already stored in this device's offline snapshot;
+      // never replace it with null during an authenticated profile refresh.
+      const cachedTeacherCredentials = new Map((db.teachers || []).map(t => [t.name, {
+        pin_hash: t.pin_hash || null, pin_salt: t.pin_salt || null
+      }]));
+      const cachedCustomCredentials = new Map((db.customUsers || []).map(u => [u.name, {
+        pin_hash: u.pin_hash || null, pin_salt: u.pin_salt || null
+      }]));
       db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
         const p = t.permissions || {};
         const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+        const cached = cachedTeacherCredentials.get(t.name) || {};
         return {
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
+          pin_hash: t.pin_hash || cached.pin_hash || null,
+          pin_salt: t.pin_salt || cached.pin_salt || null,
           mustChangePin: mustChange,
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
-        permissions: t.permissions || {}
-      }));
+      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => {
+        const cached = cachedCustomCredentials.get(t.name) || {};
+        return {
+          name: t.name,
+          pin_hash: t.pin_hash || cached.pin_hash || null,
+          pin_salt: t.pin_salt || cached.pin_salt || null,
+          permissions: t.permissions || {}
+        };
+      });
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
