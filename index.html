@@ -5784,6 +5784,7 @@ function saveAppAuthSession(session) {
   // Keep the server-issued session in memory first. Some mobile webviews or
   // privacy-restricted browser contexts can deny sessionStorage access.
   // The current authenticated page can still operate securely in memory.
+  if (appAuthSession?.token && appAuthSession.token !== session.token) clearAdminElevationSession();
   appAuthSession = session;
   try { sessionStorage.setItem(APP_AUTH_SESSION_KEY, session.token); }
   catch (error) { console.warn("Secure session is memory-only in this browser context.", error); }
@@ -7311,6 +7312,39 @@ function canManageReserveWorkspace(user = activeUser) {
   return isGeneralAdminUser(user) || user?.permissions?.admin === true ||
     (user?.type === "teacher" && user?.permissions?.reserve === true);
 }
+const ADMIN_ELEVATION_SESSION_KEY = "abuDujana_adminElevationSession";
+let inMemoryAdminElevationSession = null;
+function clearAdminElevationSession() {
+  inMemoryAdminElevationSession = null;
+  try { sessionStorage.removeItem(ADMIN_ELEVATION_SESSION_KEY); } catch (error) {}
+}
+function saveAdminElevationSession(result) {
+  const parentToken = appAuthSession?.token || readAppAuthToken();
+  if (!parentToken || !result?.token || !/^[a-f0-9]{64}$/i.test(result.token) ||
+      typeof result.expires_at !== "string" || !Number.isFinite(Date.parse(result.expires_at)) ||
+      Date.parse(result.expires_at) <= Date.now()) {
+    throw new Error("استجابة الصلاحية الإدارية المؤقتة غير صالحة.");
+  }
+  inMemoryAdminElevationSession = { token: result.token, expires_at: result.expires_at, parentToken };
+  try { sessionStorage.setItem(ADMIN_ELEVATION_SESSION_KEY, JSON.stringify(inMemoryAdminElevationSession)); } catch (error) {}
+}
+function readAdminElevationToken() {
+  const parentToken = appAuthSession?.token || readAppAuthToken();
+  let cached = inMemoryAdminElevationSession;
+  if (!cached) {
+    try { cached = JSON.parse(sessionStorage.getItem(ADMIN_ELEVATION_SESSION_KEY) || "null"); } catch (error) {}
+  }
+  const localUntil = (() => { try { return Number(sessionStorage.getItem("abuDujana_adminAuthUntil") || "0"); } catch (error) { return 0; } })();
+  if (!cached || cached.parentToken !== parentToken || typeof cached.token !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(cached.token) ||
+      typeof cached.expires_at !== "string" || !Number.isFinite(Date.parse(cached.expires_at)) ||
+      Date.parse(cached.expires_at) <= Date.now() || localUntil <= Date.now()) {
+    clearAdminElevationSession();
+    return "";
+  }
+  inMemoryAdminElevationSession = cached;
+  return cached.token;
+}
 function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true; try { const until = Number(sessionStorage.getItem('abuDujana_adminAuthUntil') || '0'); return until > Date.now(); } catch(e) { return false; } }
 // A grant to the administrative-records center is deliberately scoped to that modal.
 // It never grants entry to the general admin panel or changes permissions after the center closes.
@@ -7350,7 +7384,13 @@ function canAccessAdminTab(key, user = activeUser) {
   if (key === 'duty') return permissions.dutyManagement === true;
   return permissions[key] === true;
 }
-function grantTemporaryAdminAuth() { try { sessionStorage.setItem('abuDujana_adminAuthUntil', String(Date.now() + ADMIN_AUTH_TTL_MS)); } catch(e) {} window.refreshCombinedReportTabs?.(); }
+function grantTemporaryAdminAuth(expiresAt = null) {
+  const serverUntil = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+  const until = Number.isFinite(serverUntil) && serverUntil > Date.now()
+    ? serverUntil : Date.now() + ADMIN_AUTH_TTL_MS;
+  try { sessionStorage.setItem('abuDujana_adminAuthUntil', String(until)); } catch(e) {}
+  window.refreshCombinedReportTabs?.();
+}
 // Legacy teacher accounts with the explicit admin permission may review the local deletion queue only.
 // This deliberately does not grant them the general-admin bypass used by other protected modules.
 function canReviewPendingDeletes() { return isAdminAuthorized() || (activeUser?.type === 'teacher' && activeUser?.permissions?.admin === true); }
@@ -7622,7 +7662,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
     const chunk = rows.slice(i, i + chunkSize);
     if (table === "duty_reports") {
       if (onConflictCols !== "id") throw new Error("مفتاح حفظ بلاغ المناوبة غير مطابق للإعداد المعتمد.");
-      const token = appAuthSession?.token || readAppAuthToken();
+      const token = readAdminElevationToken() || appAuthSession?.token || readAppAuthToken();
       if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل مزامنة بلاغات المناوبة.");
       const result = await appAuthRequest({ action: "app_duty_report_sync", rows: chunk }, token);
       if (result?.ok !== true || result.saved_count !== chunk.length) {
@@ -9929,6 +9969,8 @@ function logoutUser() {
 }
 function _performLogout() {
   revokeAppAuthSession();
+  clearAdminElevationSession();
+  try { sessionStorage.removeItem("abuDujana_adminAuthUntil"); } catch (error) {}
   clearAppAuthSession();
   // Student Affairs bridge sessions belong to the previous authenticated app login.
   // Drop the cached bridge token so the next login receives a fresh audit session.
@@ -11234,9 +11276,35 @@ function closeAdminModal() {
 }
 async function verifyAdminPinAndOpen() {
   const pin = document.getElementById('adminPinInput').value.trim(); if (!pin) return;
-  const b = document.querySelector('#adminAuthSection button'); const old = b.textContent; b.disabled = true; b.textContent = '...';
-  try { if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) { document.getElementById('adminAuthError').classList.add('hidden'); grantTemporaryAdminAuth(); openControlPanelDirectly(); } else document.getElementById('adminAuthError').classList.remove('hidden'); }
-  finally { b.disabled = false; b.textContent = old; }
+  const errorEl = document.getElementById('adminAuthError');
+  const b = document.querySelector('#adminAuthSection button');
+  const old = b.textContent; b.disabled = true; b.textContent = '...';
+  try {
+    const appToken = appAuthSession?.token || readAppAuthToken();
+    if (navigator.onLine && appToken && !localOnlySession) {
+      const elevated = await appAuthRequest({ action: "app_admin_elevation", pin }, appToken);
+      if (elevated?.principal?.type !== "admin" || elevated?.principal?.name !== "مدير النظام العام") {
+        throw new Error("رمز المدير غير صحيح.");
+      }
+      saveAdminElevationSession(elevated);
+      grantTemporaryAdminAuth(elevated.expires_at);
+    } else {
+      // Offline compatibility remains local-only; the server will still reject any
+      // later review write until an online, server-verified elevation token exists.
+      if (!db.adminPin || !await verifyPinAgainstRecord(pin, db.adminPin)) {
+        throw new Error("رمز المدير غير صحيح.");
+      }
+      clearAdminElevationSession();
+      grantTemporaryAdminAuth();
+    }
+    errorEl.classList.add('hidden');
+    openControlPanelDirectly();
+  } catch (error) {
+    errorEl.textContent = error?.message || "تعذر التحقق من رمز المدير.";
+    errorEl.classList.remove('hidden');
+  } finally {
+    b.disabled = false; b.textContent = old;
+  }
 }
 function setupRolePermissions() {
   const reserveResetCard = document.getElementById("reserveResetCard");
