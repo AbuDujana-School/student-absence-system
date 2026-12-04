@@ -55,8 +55,10 @@ Deno.test("general teacher sync sends beneficiary batches through the server-own
   const genericFallback = upsert.indexOf("sb.from(table).upsert(chunk");
   assert(teacherRoute >= 0 && beneficiaryRoute > teacherRoute && teacherContinue > beneficiaryRoute,
     "Teacher writes must route through the dedicated session-validated beneficiary action and exit that branch");
-  assert(genericFallback > teacherContinue,
-    "The public REST fallback must be unreachable for teacher rows after the dedicated action branch");
+  assert.equal(genericFallback, -1,
+    "No public REST write fallback may exist after the dedicated teacher action branch");
+  assert(upsert.includes("لا يوجد مسار مزامنة آمن معتمد"),
+    "Unrecognized tables must fail closed instead of reaching public PostgREST");
 
   const beneficiaryStart = html.indexOf("async function appBeneficiaryBatchUpsert(rows)");
   const beneficiaryEnd = html.indexOf("\nasync function appDutyReportUpsert", beneficiaryStart);
