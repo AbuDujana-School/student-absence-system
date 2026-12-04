@@ -81,7 +81,7 @@ begin
   -- A stale/revoked parent session must not be able to rotate the PIN.
   begin
     perform public.app_update_general_admin_pin(
-      repeat('5',64), repeat('6',16), repeat('z',64), true
+      repeat('5',64), repeat('6',16), repeat('9',64), true
     );
     raise exception 'A missing initiating session unexpectedly changed the PIN';
   exception when insufficient_privilege then
