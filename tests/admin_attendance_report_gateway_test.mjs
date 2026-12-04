@@ -33,11 +33,11 @@ test("comprehensive absence report reads every page only through the authenticat
   });
 
   assert.equal(result.pages, 2);
-  assert.deepEqual(result.rows.map(row => row.record_key), ["r1", "r2"]);
-  assert.deepEqual(requests, [
+  assert.equal(JSON.stringify(result.rows.map(row => row.record_key)), JSON.stringify(["r1", "r2"]));
+  assert.equal(JSON.stringify(requests), JSON.stringify([
     { table: "attendance", from_date: "2026-12-01", to_date: "2026-12-03", offset: 0, limit: 2 },
     { table: "attendance", from_date: "2026-12-01", to_date: "2026-12-03", offset: 2, limit: 2 },
-  ]);
+  ]));
 });
 
 test("report reader fails closed when the app-session gateway callback is missing", async () => {
