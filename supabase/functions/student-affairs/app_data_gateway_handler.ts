@@ -91,10 +91,9 @@ export async function handleAppDataGatewayRead(
 
   let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
   if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
-    } else if (table === "classes") {
+    // Teacher directory and non-PIN settings are available only after the
+    // app-session check above; projections below strip all credential fields.
+    if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
     } else if (table === "duty_reports") {
@@ -107,7 +106,8 @@ export async function handleAppDataGatewayRead(
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
   }
-  if (table === "school_settings" && isGeneralAdmin) {
+  if (table === "school_settings") {
+    // This route never returns the general administrator's PIN verifier.
     query = query.neq("key", "admin_pin");
   }
   if (table === "attendance" || table === "behaviors") {
