@@ -147,17 +147,24 @@ Deno.test("full page returns a continuation offset while a short page ends pagin
 });
 
 
-Deno.test("additional administrator reads only explicitly granted gateway tables", async () => {
+Deno.test("additional administrator reads granted teacher directory and only non-secret operational settings", async () => {
   const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { teachers: true, students: true } };
   const { deps, calls } = fixture({ principal: additional, rows: [{ name: "Teacher B", role: "teacher" }] });
   const response = await request({ table: "teachers" }, deps);
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [{ key: "duty_module", value: { graceMinutes: 5 } }, { key: "custom_categories", value: ["science"] }],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) && values.join() === "duty_module,custom_categories"
+  ));
+  const settingRows = (await body(settings)).rows;
+  assertEquals(settingRows.some((row: any) => row.key === "admin_pin"), false);
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
