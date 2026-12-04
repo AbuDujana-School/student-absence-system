@@ -198,3 +198,20 @@ Deno.test("ordinary teacher may read the safe school teacher directory without r
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
   assertEquals((await body(response)).rows, [{ name: "Teacher B", role: "teacher", permissions: { attendance: true } }]);
 });
+
+
+Deno.test("Additional Admin with an overridden admin marker cannot read schoolwide duty reports without dutyManagement", async () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional A",
+    permissions: { admin: true, dutyManagement: false, duty: true },
+  };
+  const { deps, calls } = fixture({
+    principal: additional,
+    rows: [{ id: "other", class_name: "9/1", reported_by: "Teacher B" }],
+  });
+  const response = await request({ table: "duty_reports" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, value]) => name === "eq" && column === "reported_by" && value === "Additional A"));
+});
