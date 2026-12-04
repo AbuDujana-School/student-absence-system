@@ -116,8 +116,11 @@ export function authorizeAppDataOperation(
 
   if (table === "teachers") {
     // The signed-in app needs the safe teacher directory for school workflows.
+    // Additional Administrators still need an explicit user/teacher grant.
     // Credential hashes/salts are never included in TABLE_FIELDS or projections.
-    if (operation === "read") return true;
+    if (operation === "read") {
+      return !isAdditionalAdmin || permissions.teachers === true || permissions.users === true;
+    }
     return operation === "write" && isAdditionalAdmin &&
       (permissions.teachers === true || permissions.users === true);
   }
