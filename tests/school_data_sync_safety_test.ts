@@ -11,18 +11,22 @@ function section(startMarker: string, endMarker: string): string {
   return html.slice(start, end);
 }
 
-Deno.test("robust upsert uses only batched writes with verified conflict targets", () => {
+Deno.test("robust upsert routes every supported table through its dedicated protected writer", () => {
   const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("sb.from(table).upsert(chunk, { onConflict: onConflictCols })"), "Writes must stay batched by the verified conflict target");
+  assert(upsert.includes("await appBeneficiaryBatchUpsert(chunk)"), "Teacher records must use the authenticated beneficiary writer");
+  assert(upsert.includes("await appOwnPinUpsert(chunk[0])"), "The signed-in teacher PIN path must remain dedicated");
+  assert(upsert.includes("await appDutyReportUpsert(chunk)"), "Duty reports must use their dedicated session-validated writer");
+  assert(upsert.includes("await appDataGatewayUpsert(table, chunk, onConflictCols)"), "Allowlisted school tables must use the protected gateway and verified conflict target");
+  assert(!upsert.includes("sb.from(table).upsert"), "No generic public REST upsert fallback may remain");
   assert(!upsert.includes(".select(") && !upsert.includes(".update(") && !upsert.includes(".insert("), "A failed batch must not fan out into per-row requests");
-  assert(upsert.includes("if (error)"), "A failed bulk request must enter the fail-closed path");
+  assert(upsert.includes("لا يوجد مسار مزامنة آمن معتمد"), "Unrecognized tables must fail closed while retaining local edits");
 });
 
-Deno.test("robust upsert diagnostics never expose row payloads or raw database messages", () => {
+Deno.test("unrecognized sync writes fail closed without logging row payloads or database messages", () => {
   const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("const code = String(error?.code || error?.status || 'unknown')"), "Diagnostics must retain only a safe database error code");
-  assert(upsert.includes("local dirty state retained"), "Failure diagnostics must state that local edits remain available");
-  assert(!upsert.includes("error.message"), "Raw database error messages must not be logged or surfaced");
+  assert(upsert.includes("throw new Error("), "Unrecognized sync tables must stop before database access");
+  assert(!upsert.includes("error.message"), "Raw database error messages must not be surfaced by the sync router");
+  assert(!upsert.includes("console.error") && !upsert.includes("console.log"), "The sync router must not log row payloads or database messages");
   assert(!upsert.includes("rowErr") && !upsert.includes("failures.push"), "Failed row payloads and raw messages must not be retained");
 });
 
