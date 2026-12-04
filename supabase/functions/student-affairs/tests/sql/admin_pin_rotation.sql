@@ -17,7 +17,7 @@ insert into public.school_settings(key, value)
 values
   ('admin_pin', '{"hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","salt":"bbbbbbbbbbbbbbbb"}'::jsonb),
   ('duty_module', '{"enabled":true}'::jsonb)
-on conflict (key) do nothing;
+on conflict (key) do update set value = excluded.value;
 
 insert into public.app_sessions(token_hash, principal_type, principal_name, expires_at)
 values
