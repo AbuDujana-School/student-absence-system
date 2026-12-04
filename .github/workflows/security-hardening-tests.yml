@@ -252,3 +252,6 @@ jobs:
 
       - name: Verify atomic duty-report batches and service-only execution
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
+
+      - name: Verify official notice monitoring-window date boundary
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
