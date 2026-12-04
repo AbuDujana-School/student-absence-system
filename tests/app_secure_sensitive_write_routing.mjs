@@ -184,7 +184,7 @@ assert.ok(adminPinAction.includes("if (forceChange && !isSameGeneralAdminDuringM
   "Force migration must reject any PIN that is not already the current general administrator PIN");
 assert.ok(
   adminPinAction.indexOf("if (forceChange && !isSameGeneralAdminDuringMigration)") <
-    adminPinAction.indexOf('db.from("school_settings").upsert'),
+    adminPinAction.indexOf('db.rpc("app_update_general_admin_pin"'),
   "Force migration must be rejected before the administrator PIN is written",
 );
 
