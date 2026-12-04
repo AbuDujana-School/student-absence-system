@@ -26,6 +26,7 @@ import {
 } from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
+import { readLoginRateLimit, recordFailedLogin, clearLoginAttempts } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
@@ -187,20 +188,16 @@ async function clientKey(req: Request) {
   return await sha256(ip + "|" + (req.headers.get("user-agent") || "unknown"));
 }
 async function rateLimit(req: Request) {
-  const key = await clientKey(req), now = new Date();
-  const { data } = await db.from("student_affairs_login_attempts").select("blocked_until,window_started_at,failed_attempts").eq("client_key", key).maybeSingle();
-  if (data?.blocked_until && new Date(data.blocked_until).getTime() > now.getTime()) return { key, blocked: true };
-  if (data?.window_started_at && now.getTime() - new Date(data.window_started_at).getTime() > 15 * 60 * 1000) {
-    await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: now.toISOString(), failed_attempts: 0, blocked_until: null });
-  }
-  return { key, blocked: false };
+  const key = await clientKey(req);
+  const { blocked } = await readLoginRateLimit(db, key, new Date());
+  return { key, blocked };
 }
 async function failedLogin(key: string) {
-  const { data } = await db.from("student_affairs_login_attempts").select("*").eq("client_key", key).maybeSingle();
-  const count = (data?.failed_attempts || 0) + 1;
-  await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: data?.window_started_at || new Date().toISOString(), failed_attempts: count, blocked_until: count >= 6 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null });
+  await recordFailedLogin(db, key, new Date());
 }
-async function clearFailedLogin(key: string) { await db.from("student_affairs_login_attempts").delete().eq("client_key", key); }
+async function clearFailedLogin(key: string) {
+  await clearLoginAttempts(db, key);
+}
 type Principal = { type: "admin" | "teacher" | "custom"; name: string; hash: string; salt: string; adminScope?: "general" | "additional" };
 async function findPrincipal(pin: string, pepper: string): Promise<Principal | null> {
   const candidates: Principal[] = [];
@@ -1843,7 +1840,13 @@ async function handle(req: Request) {
   }
   if (body?.action === "login") {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
-    const rate = await rateLimit(req);
+    let rate: { key: string; blocked: boolean };
+    try {
+      rate = await rateLimit(req);
+    } catch (error) {
+      console.error("Student Affairs login rate-limit service unavailable:", error instanceof Error ? error.message : "unknown error");
+      return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+    }
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
       const principal = await findPrincipal(body.pin, await getPepper());
