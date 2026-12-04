@@ -7747,12 +7747,9 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
     }
-    const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
-    if (error) {
-      const code = String(error?.code || error?.status || 'unknown');
-      console.error(`Cloud upsert failed for ${table}; local dirty state retained (code ${code}).`);
-      throw new Error(`تعذر حفظ البيانات في جدول "${table}" (رمز ${code}).`);
-    }
+    // Every supported school sync table must have an explicit protected writer above.
+    // Never fall through to the public anon REST role, including for a newly added table.
+    throw new Error(`لا يوجد مسار مزامنة آمن معتمد للجدول "${table}". بقيت التعديلات محلياً.`);
   }
 }
 
@@ -7814,6 +7811,11 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
     }
     console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-complete`, { count: allRows.length });
     return allRows;
+  }
+  // The class-name directory is the only remaining public read. All other
+  // school sync tables must pass the authenticated gateway above.
+  if (tableName !== "classes") {
+    throw new Error(`لا يوجد مسار قراءة آمن معتمد للجدول "${tableName}".`);
   }
   const all = [];
   let from = 0;
