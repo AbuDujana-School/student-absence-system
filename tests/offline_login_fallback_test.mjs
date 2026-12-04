@@ -51,7 +51,7 @@ test("explicit HTTP auth and rate-limit denials are not converted to offline log
 
 test("offline Additional Admin verifier restores the additional-admin identity rather than a plain teacher", () => {
   const selection = section("async function findUserByPinWithRecord(pin)", "let offlineCredentialCacheToken");
-  assert.match(selection, /t.isAdditionalAdmin === true \\|\\| t.permissions?.additionalAdmin === true/);
+  assert.ok(selection.includes("const isAdditionalAdmin = t.isAdditionalAdmin === true || t.permissions?.additionalAdmin === true;"));
   assert.match(selection, /type: 'admin', adminScope: 'additional'/);
 });
 
