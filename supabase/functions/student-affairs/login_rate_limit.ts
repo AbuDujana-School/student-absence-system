@@ -1,3 +1,12 @@
+/** Use the trusted reverse-proxy client IP, never the caller-controlled User-Agent. */
+export function getLoginRateLimitIdentity(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return headers.get("cf-connecting-ip")?.trim()
+    || headers.get("x-real-ip")?.trim()
+    || forwarded
+    || "unknown";
+}
+
 type LoginAttemptDatabase = {
   from(table: string): any;
 };
