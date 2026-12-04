@@ -1185,14 +1185,16 @@ async function handle(req: Request) {
       if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
         return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
       }
-      if (body.new_pin !== undefined) {
-        if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN الجديد غير صالح." });
-        const legacyPeppers = await getLegacyPeppers();
-        if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
-          return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
-        }
-        const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
-        if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+      if (!validPin(body.new_pin)) {
+        return reply(400, { error: "يجب إرسال PIN الجديد للتحقق من مطابقته قبل تغيير بيانات الاعتماد." });
+      }
+      const legacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      if (pinBelongsToDifferentPrincipal(duplicate, (principal.type === "custom" ? "custom" : "teacher"), principal.name)) {
+        return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
       }
       const role = principal.type === "custom" ? "custom" : "teacher";
       const currentQuery = db.from("teachers").select("permissions").eq("name", principal.name);
