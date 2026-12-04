@@ -1191,12 +1191,20 @@ async function handle(req: Request) {
       if (duplicate && !isSameGeneralAdminDuringMigration) {
         return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
       }
-      const { error } = await db.from("school_settings").upsert({
-        key: "admin_pin",
-        value: { hash: pinHash, salt: pinSalt },
-      }, { onConflict: "key" });
+      const { data: rotation, error } = await db.rpc("app_update_general_admin_pin", {
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+        p_keep_session_hash: session.tokenHash,
+        p_revoke_other_sessions: !isSameGeneralAdminDuringMigration,
+      });
       if (error) throw error;
-      return reply(200, { ok: true });
+      if (rotation?.ok !== true || rotation.kept_current_session !== true) {
+        throw new Error("Administrator PIN rotation was not confirmed by the database.");
+      }
+      return reply(200, {
+        ok: true,
+        revoked_other_sessions: Number(rotation.revoked_other_sessions || 0),
+      });
     } catch (error) {
       console.error("Secure administrator PIN update failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر حفظ رمز مدير النظام. لم يتم تأكيد التغيير." });
