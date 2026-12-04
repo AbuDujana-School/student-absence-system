@@ -240,9 +240,12 @@ export function authorizeAppDataOperation(
         (permissions.duty === true || permissions.dutyToday !== false) &&
         String(row.reported_by || "") === principal.name;
     }
-    if (!isRecord(row) || String(row.reported_by || "") !== principal.name ||
-      String(row.status || "") !== "pending") return false;
-    return principal.type === "teacher";
+    if (!isRecord(row)) return false;
+    if (canManageAppDutyReports(principal)) return true;
+    return principal.type === "teacher" &&
+      String(row.reported_by || "") === principal.name &&
+      String(row.status || "") === "pending" &&
+      !row.reviewed_by && !row.reviewed_at;
   }
 
   return false;
