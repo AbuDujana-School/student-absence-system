@@ -1336,11 +1336,13 @@ async function handle(req: Request) {
           return reply(400, { error: "بيانات اعتماد أحد الحسابات غير مكتملة أو غير صالحة." });
         }
         const existing = existingByName.get(name) || null;
-        if (!existing && !hasPinHash) {
-          return reply(400, { error: "الحساب الجديد يحتاج إلى بيانات PIN كاملة." });
-        }
         if (existing && (existing.role || "teacher") !== role) {
           return reply(409, { error: "تغير نوع حساب أحد المستفيدين؛ حدّث بيانات الحساب قبل المزامنة." });
+        }
+        const rotatesPin = hasPinHash &&
+          (!existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt);
+        if (rotatesPin && !validPin(row.new_pin)) {
+          return reply(400, { error: "الحساب الجديد أو تغيير PIN يحتاج إلى الرمز الأصلي للتحقق من مطابقته وتفرّده." });
         }
         if (row.new_pin !== undefined) {
           if (!validPin(row.new_pin) || !hasPinHash) {
@@ -1375,12 +1377,10 @@ async function handle(req: Request) {
             (permissions.admin === true || permissions.additionalAdmin === true)) {
           return reply(403, { error: "لا يمكن منح صلاحيات إدارية مرتفعة من هذه الجلسة." });
         }
-        const rotatePin = hasPinHash &&
-          (!existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt);
         prepared.push({
           name, role, permissions,
-          pinHash: rotatePin ? pinHash : null,
-          pinSalt: rotatePin ? pinSalt : null,
+          pinHash: rotatesPin ? pinHash : null,
+          pinSalt: rotatesPin ? pinSalt : null,
           existing
         });
       }
