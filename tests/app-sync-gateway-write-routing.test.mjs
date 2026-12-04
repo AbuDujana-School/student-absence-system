@@ -127,3 +127,17 @@ test("gateway response must confirm the exact table and saved row count", async 
   );
   assert.equal(wrongCount.directCalls.length, 0);
 });
+
+ 
+test("safe operational settings use the session gateway while administrator PIN writes are rejected by the UI helper", async () => {
+  const writer = createWriter();
+  await writer.appDataGatewayUpsert("school_settings", [{ key: "duty_module", value: { periods: [] } }], "key");
+  await writer.appDataGatewayUpsert("school_settings", [{ key: "custom_categories", value: ["رياضيات"] }], "key");
+  assert.equal(writer.gatewayCalls.length, 2);
+  assert.equal(writer.directCalls.length, 0);
+  await assert.rejects(
+    writer.appDataGatewayUpsert("school_settings", [{ key: "admin_pin", value: { hash: "secret", salt: "secret" } }], "key"),
+    /غير مفعّل حالياً/
+  );
+  assert.equal(writer.gatewayCalls.length, 2);
+});
