@@ -77,7 +77,10 @@ begin
         and coalesce(d.subject, '') = coalesce(v_expected->>'subject', '')
         and coalesce(d.teacher_name, '') = coalesce(v_expected->>'teacher_name', '')
         and d.reported_by is not distinct from v_expected->>'reported_by'
-        and d.created_at is not distinct from nullif(v_expected->>'created_at', '')::timestamptz;
+        and d.created_at is not distinct from nullif(v_expected->>'created_at', '')::timestamptz
+        and d.status is not distinct from v_expected->>'status'
+        and d.reviewed_by is not distinct from v_expected->>'reviewed_by'
+        and d.reviewed_at is not distinct from nullif(v_expected->>'reviewed_at', '')::timestamptz;
 
       get diagnostics v_affected = row_count;
       if v_affected <> 1 then
