@@ -1,9 +1,10 @@
-/** Use the trusted reverse-proxy client IP, never the caller-controlled User-Agent. */
+/**
+ * Use only platform/proxy IP headers. Never trust the caller-supplied
+ * X-Forwarded-For chain as a rate-limit identity.
+ */
 export function getLoginRateLimitIdentity(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return headers.get("cf-connecting-ip")?.trim()
     || headers.get("x-real-ip")?.trim()
-    || forwarded
     || "unknown";
 }
 
