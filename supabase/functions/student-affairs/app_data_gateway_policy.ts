@@ -181,6 +181,9 @@ export function projectAppDataRowForPrincipal(
     if (typeof value === "string" && value.length <= 120) safePermissions[key] = value;
   }
   projected.permissions = safePermissions;
+  // The PIN-change requirement belongs to the signed-in account only. Do not
+  // expose another teacher's credential lifecycle state through the directory.
+  delete projected.must_change_pin;
   return projected;
 }
 
