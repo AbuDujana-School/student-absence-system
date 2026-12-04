@@ -14,17 +14,23 @@ function credentialReply(status: number, body: Record<string, unknown>, headers:
 
 const NESTED_SECRET_KEY = /(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i;
 
-function cleanOfflinePermissions(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+function cleanOfflineValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cleanOfflineValue);
+  if (!value || typeof value !== "object") return value;
   const clean: Record<string, unknown> = {};
   for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
     if (key === "mustChangePin" || key === "must_change_pin" || !NESTED_SECRET_KEY.test(key)) {
-      clean[key] = nested && typeof nested === "object" && !Array.isArray(nested)
-        ? cleanOfflinePermissions(nested)
-        : nested;
+      clean[key] = cleanOfflineValue(nested);
     }
   }
   return clean;
+}
+
+function cleanOfflinePermissions(value: unknown): Record<string, unknown> {
+  const clean = cleanOfflineValue(value);
+  return clean && typeof clean === "object" && !Array.isArray(clean)
+    ? clean as Record<string, unknown>
+    : {};
 }
 
 /**
