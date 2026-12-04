@@ -486,6 +486,11 @@ test("school sync projections and timetable access reads stay isolated and minim
     return Object.fromEntries(Object.entries(result).map(([table, rows]) => [table, {
       rowCount: rows.length,
       firstRow: rows[0] || null,
+      credentialFieldsPresent: rows.some(row =>
+        ["pin_hash", "pin_salt", "password", "token"].some(key => Object.prototype.hasOwnProperty.call(row, key))
+      ),
+      nestedSecretPresent: JSON.stringify(rows).includes("qa-secret-api-token"),
+      adminPinVerifierPresent: rows.some(row => row.key === "admin_pin"),
     }]));
   });
   browserConsole.push("QA_DIRECT_TABLE_HELPER_PROBE " + JSON.stringify(directTableHelperProbe));
