@@ -109,6 +109,8 @@ assert.ok(beneficiarySyncAction.includes("requestedPins.has(row.new_pin)") &&
   beneficiarySyncAction.includes("requestedPins.add(row.new_pin)"),
   "The server must reject a repeated PIN before saving any account in the batch");
 
+assert(beneficiarySyncAction.includes("if (!existing && !hasPinHash)"),
+  "New beneficiary accounts must retain the existing requirement for a PIN hash and salt");
 const requiredBeneficiaryPinStart = beneficiarySyncAction.indexOf("const rotatesPin = hasPinHash");
 const requiredBeneficiaryPinGuard = beneficiarySyncAction.indexOf("if (rotatesPin && !validPin(row.new_pin))");
 assert(requiredBeneficiaryPinStart >= 0 && requiredBeneficiaryPinGuard > requiredBeneficiaryPinStart,
