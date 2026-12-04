@@ -37,14 +37,42 @@ Deno.test("Student Affairs save does not enqueue a stale full teacher overwrite"
   assert(!save.includes("dirtySets.teachers.add(name)"), "Student Affairs save must not enqueue a stale full teacher upsert");
 });
 
-Deno.test("general teacher sync preserves server-managed permissions before full-row upsert", () => {
+Deno.test("general teacher sync sends beneficiary batches through the server-owned permission merge", () => {
   const syncStart = html.indexOf("const teacherKeys = [...(syncDirty.teachers || [])]");
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
   assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
   const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes(".select('name,permissions')"), "Teacher sync must read canonical server permissions");
-  assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
-  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
+  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"),
+    "Teacher rows must retain the existing chunked sync entry point");
+
+  const upsertStart = html.indexOf("async function robustUpsert(");
+  const upsertEnd = html.indexOf("\nconst APP_DATA_GATEWAY_READ_TABLES", upsertStart);
+  assert(upsertStart >= 0 && upsertEnd > upsertStart, "Could not locate the secure upsert router");
+  const upsert = html.slice(upsertStart, upsertEnd);
+  assert(upsert.includes("await appBeneficiaryBatchUpsert(chunk)"),
+    "Teacher credentials must use the dedicated authenticated beneficiary batch action");
+  assert(!upsert.includes("sb.from(table).upsert(chunk"),
+    "A failed teacher write must never fall back to public PostgREST");
+
+  const beneficiaryStart = html.indexOf("async function appBeneficiaryBatchUpsert(rows)");
+  const beneficiaryEnd = html.indexOf("\nasync function appDutyReportUpsert", beneficiaryStart);
+  assert(beneficiaryStart >= 0 && beneficiaryEnd > beneficiaryStart, "Could not locate the beneficiary batch client");
+  const beneficiary = html.slice(beneficiaryStart, beneficiaryEnd);
+  assert(beneficiary.includes('action: "app_sync_beneficiaries"'),
+    "The browser must send teacher updates through the dedicated server action");
+  assert(beneficiary.includes("pendingBeneficiaryPins.get(row.name)") && beneficiary.includes("new_pin: generatedPin"),
+    "Generated PINs must be supplied to the server for uniqueness verification");
+
+  const syncActionStart = edgeIndex.indexOf('if (body?.action === "app_sync_beneficiaries")');
+  const syncActionEnd = edgeIndex.indexOf('if (body?.action === "app_duty_report_upsert")', syncActionStart);
+  assert(syncActionStart >= 0 && syncActionEnd > syncActionStart, "Could not locate the server beneficiary action");
+  const serverSync = edgeIndex.slice(syncActionStart, syncActionEnd);
+  assert(serverSync.includes('.select("name,role,permissions,pin_hash,pin_salt").in("name", names)'),
+    "The server must read canonical teacher permissions and credentials before applying updates");
+  assert(serverSync.includes("const serverManagedKeys = [") && serverSync.includes("permissions[key] = saved[key]"),
+    "Student Affairs and competition-owned flags must be preserved from canonical server state");
+  assert(serverSync.includes("admin_manage_beneficiary") && serverSync.includes("admin_create_beneficiary"),
+    "The server must persist each beneficiary through the restricted database procedures");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
