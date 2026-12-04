@@ -15,6 +15,7 @@ type FixtureOptions = {
   insertRaceRow?: AttemptRow;
   deleteError?: unknown;
   raceBeforeFirstUpdate?: boolean;
+  raceWindowStartedAt?: string;
 };
 function fixture(options: FixtureOptions = {}) {
   let row = options.initial ?? null;
@@ -63,7 +64,11 @@ function fixture(options: FixtureOptions = {}) {
                   if (options.updateError) return { data: null, error: options.updateError };
                   if (options.raceBeforeFirstUpdate && !raced && row) {
                     raced = true;
-                    row = { ...row, failed_attempts: row.failed_attempts + 1 };
+                    row = {
+                      ...row,
+                      failed_attempts: row.failed_attempts + 1,
+                      window_started_at: options.raceWindowStartedAt ?? row.window_started_at,
+                    };
                   }
                   if (!row || Object.entries(filters).some(([key, expected]) =>
                     row![key as keyof AttemptRow] !== expected
@@ -140,13 +145,12 @@ Deno.test("an expired-window reset cannot overwrite a new concurrent window", as
   const { db, getRow } = fixture({
     initial: { client_key: "client-a", blocked_until: null, window_started_at: "2026-12-04T09:00:00Z", failed_attempts: 5 },
     raceBeforeFirstUpdate: true,
+    raceWindowStartedAt: "2026-12-04T10:00:00.000Z",
   });
-  // The simulated concurrent reservation crosses into the new window. It changes
-  // the timestamp in the fixture below to make the old compare-and-set fail.
-  const rowBefore = getRow();
-  assertEquals(rowBefore?.failed_attempts, 5);
   await consumeLoginAttempt(db, "client-a", new Date("2026-12-04T10:00:00Z"));
-  assertEquals(getRow()?.failed_attempts, 0);
+  assertEquals(getRow()?.failed_attempts, 7);
+  assertEquals(getRow()?.window_started_at, "2026-12-04T10:00:00.000Z");
+  assertEquals(getRow()?.blocked_until, "2026-12-04T10:15:00.000Z");
 });
 
 Deno.test("concurrent initial inserts retry on the primary-key conflict", async () => {
