@@ -7592,6 +7592,13 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (APP_DATA_GATEWAY_WRITE_CONFLICTS[table] !== onConflictCols) {
     throw new Error("مفتاح حفظ جدول المدرسة غير مطابق للإعداد المعتمد.");
   }
+  if (table === "school_settings" &&
+      (!Array.isArray(rows) || !rows.every(row =>
+        row && typeof row.key === "string" &&
+        (row.key === "duty_module" || row.key === "custom_categories")
+      ))) {
+    throw new Error("مفتاح إعدادات المدرسة غير مسموح عبر بوابة المزامنة العامة.");
+  }
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل المزامنة.");
   const result = await appAuthRequest({
