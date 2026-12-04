@@ -188,7 +188,7 @@ Deno.test("requested in-scope class is combined with the server-derived scope fi
 });
 
 Deno.test("full page returns a continuation offset while a short page ends pagination", async () => {
-  const full = fixture({ rows: [{ student_name: "A" }] });
+  const full = fixture({ rows: [{ class_name: "5/1", student_name: "A" }] });
   const fullResponse = await request({ table: "students", offset: 20, limit: 1 }, full.deps);
   assertEquals((await body(fullResponse)).next_offset, 21);
 
