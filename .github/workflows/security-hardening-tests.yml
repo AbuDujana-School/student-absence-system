@@ -158,6 +158,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify least-privilege GitHub Actions token permissions
+        run: node tests/workflow_permissions_test.mjs
+
       - name: Verify sensitive browser reads and writes use app sessions
         run: |
           node tests/app_secure_school_reads_test.mjs
