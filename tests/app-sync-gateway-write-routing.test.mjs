@@ -103,19 +103,14 @@ test("credential and duty-report writes use dedicated authenticated actions whil
   await writer.robustUpsert("school_settings", [{ key: "custom_categories", value: [] }], "key");
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
 
-  assert.deepEqual(
-    writer.gatewayCalls.map(call => call.body.table),
-    ["school_settings"]
-  );
-  assert.equal(writer.directCalls.length, 0);
+  const dataGatewayCalls = writer.gatewayCalls.filter(call => call.body.action === "app_data_gateway_write");
+  assert.deepEqual(dataGatewayCalls.map(call => call.body.table), ["school_settings"]);
   assert.deepEqual(
     writer.gatewayCalls.map(call => call.body.action),
-    ["app_data_gateway_write"]
+    ["app_change_own_pin", "app_sync_beneficiaries", "app_data_gateway_write", "app_duty_report_upsert"]
   );
-  assert.deepEqual(
-    writer.gatewayCalls.map(call => call.token.length),
-    [64]
-  );
+  assert.equal(writer.directCalls.length, 0);
+  assert.ok(writer.gatewayCalls.every(call => typeof call.token === "string" && call.token.length === 64));
   assert.ok(html.includes('action: "admin_change_system_pin"'),
     "Administrator PIN updates must use the dedicated authenticated action");
 });
