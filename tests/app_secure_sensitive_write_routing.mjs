@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Script } from "node:vm";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync("index.html", "utf8");
@@ -102,5 +103,21 @@ assert.ok(edge.includes('db.rpc("app_upsert_duty_report_batch"'),
   "Duty report batches must use one transactional database operation");
 assert.equal(edge.includes("for (const item of normalized)"), false,
   "Duty reports must not be written sequentially as partially committed row operations");
+
+
+const pinGuardStart = html.indexOf("async function generateUniquePin()");
+const pinGuardEnd = html.indexOf("\\nasync function appOwnPinUpsert(", pinGuardStart);
+assert.ok(pinGuardStart >= 0 && pinGuardEnd > pinGuardStart, "The secure PIN generator must exist as a bounded function");
+assert.doesNotThrow(
+  () => new Script(html.slice(pinGuardStart, pinGuardEnd), { filename: "index.html#generateUniquePin" }),
+  "The PIN generator must remain valid JavaScript syntax",
+);
+const pinValidationExpression = String.raw`result.pins.some(pin => !/^\\d{4}$/.test(String(pin)))`;
+const pinValidationLine = html.split(/\\r?\\n/).find(line => line.includes(pinValidationExpression));
+assert.equal(
+  pinValidationLine?.trim(),
+  `if (result?.ok !== true || !Array.isArray(result.pins) || ${pinValidationExpression}) {`,
+  "PIN values returned by the server must pass a complete four-digit validation guard",
+);
 
 console.log("Sensitive account, settings, duty and PIN rate-limit checks passed.");
