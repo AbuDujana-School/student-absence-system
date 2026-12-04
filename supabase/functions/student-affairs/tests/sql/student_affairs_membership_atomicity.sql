@@ -81,22 +81,25 @@ set local role service_role;
 do $$
 declare
   v_result jsonb;
-  v_permissions jsonb;
-  v_count integer;
 begin
   v_result := public.app_save_student_affairs_member_permissions(
-    '__test_placeholder__','__test_placeholder__','{}'::jsonb,false,'{}'::jsonb,'{}'::jsonb
+    'teacher',
+    '__missing_student_affairs_principal__',
+    jsonb_build_object(
+      'allowed_classes', '[]'::jsonb,
+      'allowed_attendance_classes', '[]'::jsonb,
+      'allowed_behavior_classes', '[]'::jsonb,
+      'attendance_statuses', '[]'::jsonb
+    ),
+    false,
+    '{}'::jsonb,
+    '{}'::jsonb
   );
-  raise exception 'Unreachable test guard: %', v_result;
+  raise exception 'Missing principal should not be saved: %', v_result;
 exception when no_data_found then
-  -- The function must refuse an unknown principal before writing a row.
+  -- A stale or missing teacher row must be rejected before any write.
   null;
-when others then
-  if sqlerrm = 'Unreachable test guard: ' || coalesce(v_result::text,'null') then
-    raise;
-  end if;
 end $$;
-
 do $$
 declare
   v_result jsonb;
