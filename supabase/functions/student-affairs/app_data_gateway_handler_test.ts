@@ -14,15 +14,31 @@ function fixture(options: {
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
   const data = options.rows ?? [{ class_name: "5/1", student_name: "Student A", pin_hash: "never-return" }];
+  let selectedRows = [...data];
   const query: any = {
     select(value: string) { calls.push(["select", value]); return this; },
-    eq(...args: unknown[]) { calls.push(["eq", ...args]); return this; },
-    in(...args: unknown[]) { calls.push(["in", ...args]); return this; },
-    neq(...args: unknown[]) { calls.push(["neq", ...args]); return this; },
+    eq(...args: unknown[]) {
+      calls.push(["eq", ...args]);
+      const [column, value] = args as [string, unknown];
+      selectedRows = selectedRows.filter(row => row[column] === value);
+      return this;
+    },
+    in(...args: unknown[]) {
+      calls.push(["in", ...args]);
+      const [column, values] = args as [string, unknown[]];
+      selectedRows = selectedRows.filter(row => values.includes(row[column]));
+      return this;
+    },
+    neq(...args: unknown[]) {
+      calls.push(["neq", ...args]);
+      const [column, value] = args as [string, unknown];
+      selectedRows = selectedRows.filter(row => row[column] !== value);
+      return this;
+    },
     gte(...args: unknown[]) { calls.push(["gte", ...args]); return this; },
     lte(...args: unknown[]) { calls.push(["lte", ...args]); return this; },
     order(...args: unknown[]) { calls.push(["order", ...args]); return this; },
-    async range(...args: unknown[]) { calls.push(["range", ...args]); return { data, error: null }; },
+    async range(...args: unknown[]) { calls.push(["range", ...args]); return { data: selectedRows, error: null }; },
   };
   const deps = {
     headers,
