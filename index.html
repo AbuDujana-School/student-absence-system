@@ -12552,6 +12552,25 @@ function renderPermBadges(perms) {
 function buildTeacherPermissions(category) {
   return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, schoolwideReserveArchive: false, admin: false };
 }
+async function createBeneficiaryOnServer(name, role, permissions, credential) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حساب مستفيد.');
+  const response = await appAuthRequest({
+    action: 'admin_create_beneficiary',
+    principal_name: name,
+    principal_role: role,
+    permissions,
+    pin_hash: credential.hash,
+    pin_salt: credential.salt
+  }, token);
+  if (response?.ok !== true || response?.result?.ok !== true ||
+      response.result.action !== 'created' ||
+      response.result.principal_name !== name ||
+      response.result.principal_role !== role) {
+    throw new Error(response?.error || 'لم يؤكد الخادم إنشاء حساب المستفيد.');
+  }
+  return response.result;
+}
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
   const cat = document.getElementById('newTeacherCategory').value;
@@ -12559,15 +12578,24 @@ async function addNewTeacher() {
   if (!name || !cat) { showToast('أدخل الاسم واختر الفئة.', 'error'); return; }
   if (db.teachers.some(t => t.name === name) || (db.customUsers || []).some(u => u.name === name)) { showToast('الاسم مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-    db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-    dirtySets.teachers.add(name);
-    const success = await saveSystemDataToCloud();
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
+    const permissions = { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' };
+    await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+    db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...permissions, mustChangePin: true } });
+    dirtySets.teachers.delete(name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderTeachersList();
-    document.getElementById('newTeacherName').value = ''; document.getElementById('newTeacherCategory').value = ''; document.getElementById('newTeacherDutyDay').value = '';
+    document.getElementById('newTeacherName').value = '';
+    document.getElementById('newTeacherCategory').value = '';
+    document.getElementById('newTeacherDutyDay').value = '';
     showPinModal(name, pin);
-    showToast(success ? 'تم!' : 'حُفظ محلياً.', success ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر التوليد.', 'error'); }
+    showToast('تم إنشاء الحساب وحفظه على الخادم. يجب تغيير الرمز عند أول دخول.', 'success');
+  } catch(e) {
+    console.error('Teacher creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء الحساب؛ لم يتم اعتماد الرمز.', 'error');
+  }
 }
 async function bulkAddTeachers(evt) {
   const cat = document.getElementById('bulkTeacherCategory').value;
@@ -12586,22 +12614,36 @@ async function bulkAddTeachers(evt) {
   if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإنشاء (${newNames.length})...`; }
   const created = [];
   try {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل إنشاء حسابات المعلمين.');
+    const permissions = { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' };
     for (const name of newNames) {
       try {
-        const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-        db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-        dirtySets.teachers.add(name);
+        const pin = await generateUniquePin();
+        const rec = await createPinRecord(pin);
+        await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+        db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...permissions, mustChangePin: true } });
+        dirtySets.teachers.delete(name);
         created.push({ name, pin, category: cat });
-      } catch(pe) { console.warn('PIN fail', name, pe); }
+      } catch(pe) {
+        skipped.push(name);
+        console.warn('Teacher creation was not confirmed for one account.');
+      }
     }
-    if (created.length === 0) { showToast('تعذر إنشاء أي حساب.', 'error'); return; }
-    const ok = await saveSystemDataToCloud();
+    if (created.length === 0) { showToast('تعذر إنشاء أي حساب؛ لم يعتمد الخادم أي تغيير.', 'error'); return; }
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderTeachersList();
-    document.getElementById('bulkTeacherNames').value = ''; document.getElementById('bulkTeacherDutyDay').value = '';
+    document.getElementById('bulkTeacherNames').value = '';
+    document.getElementById('bulkTeacherDutyDay').value = '';
     showBulkPinModal(created, skipped);
-    showToast(ok ? `تم إنشاء ${created.length}!` : 'حُفظ محلياً.', ok ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('خطأ.', 'error'); }
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+    showToast(`تم إنشاء ${created.length} حساب على الخادم.`, 'success');
+  } catch(e) {
+    console.error('Bulk teacher creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء الحسابات.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = old; }
+  }
 }
 function showPinModal(name, pin) {
   const m = document.getElementById('pinDisplayModal');
@@ -12922,7 +12964,8 @@ async function addCustomUser() {
   if (!name) { showToast('أدخل الاسم.', 'error'); return; }
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -12936,14 +12979,19 @@ async function addCustomUser() {
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked
     };
-    db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
-    dirtySets.teachers.add(name);
-    const s = await saveSystemDataToCloud();
+    await createBeneficiaryOnServer(name, 'custom', permissions, rec);
+    db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions: { ...permissions } });
+    dirtySets.teachers.delete(name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
     showPinModal(name, pin);
-    showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر.', 'error'); }
+    showToast('تم إنشاء المستخدم وحفظ حسابه على الخادم.', 'success');
+  } catch(e) {
+    console.error('Custom user creation failed:', e);
+    showToast(e?.message || 'تعذر إنشاء المستخدم؛ لم يتم اعتماد الرمز.', 'error');
+  }
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
