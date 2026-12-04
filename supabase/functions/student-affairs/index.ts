@@ -9,6 +9,7 @@ import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
+  projectStoredUserAppPrincipal,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
@@ -28,7 +29,7 @@ import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { consumeLoginAttempt, releaseLoginAttempt, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -154,13 +155,8 @@ async function currentAppPrincipal(type: string, name: string): Promise<AppPrinc
     return { type: "admin", adminScope: name === "مدير النظام العام" ? "general" : "additional", name, permissions: effectivePermissions, mustChangePin: false };
   }
   const { data, error } = await db.from("teachers").select("name,role,permissions,must_change_pin").eq("name", name).maybeSingle();
-  if (error || !data || (type === "custom" ? data.role !== "custom" : data.role === "custom")) return null;
-  return {
-    type: type as "teacher" | "custom",
-    name: data.name,
-    permissions: data.permissions && typeof data.permissions === "object" ? data.permissions : {},
-    mustChangePin: data.must_change_pin === true || data.permissions?.mustChangePin === true,
-  };
+  if (error || !data) return null;
+  return projectStoredUserAppPrincipal(type, data);
 }
 
 function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminScope?: unknown } | null | undefined): boolean {
@@ -169,7 +165,7 @@ function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminS
 
 function hasFullAdministrativeAccess(value: { type?: unknown; name?: unknown; adminScope?: unknown; permissions?: Record<string, unknown> | null } | null | undefined): boolean {
   // Delegated full administrators keep their teacher identity and do not become Additional Admins.
-  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true);
+  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true);
 }
 
 async function readAuthorizedAppSession(authorization: unknown) {
@@ -1656,7 +1652,7 @@ async function handle(req: Request) {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
       if (!appSession) return reply(401, { error: "انتهت جلسة التطبيق. سجّل الدخول مجدداً." });
       const principal = appSession.principal;
-      const allowed = principal.type === "admin" || principal.permissions?.studstats === true;
+      const allowed = canReadStudentAffairsActivity(principal);
       if (!allowed) return reply(403, { error: "عرض مراقبة أداء شؤون الطلبة يتطلب صلاحية الإحصائيات أو صلاحية الإدارة." });
       const from = body.from_date == null ? omanTodayIsoDate() : String(body.from_date);
       const to = body.to_date == null ? from : String(body.to_date);
