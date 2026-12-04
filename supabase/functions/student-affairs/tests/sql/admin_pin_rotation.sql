@@ -44,7 +44,7 @@ declare
   v_count integer;
 begin
   v_result := public.app_update_general_admin_pin(
-    repeat('1',64), repeat('2',16), repeat('c',64), true
+    repeat('1',64), repeat('2',16), repeat('c',64), repeat('a',64), repeat('b',16), true
   );
   if v_result->>'ok' <> 'true'
      or (v_result->>'revoked_other_sessions')::integer <> 2
@@ -94,7 +94,7 @@ begin
   insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
   values (repeat('n',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('h',64));
   v_result := public.app_update_general_admin_pin(
-    repeat('3',64), repeat('4',16), repeat('c',64), false
+    repeat('3',64), repeat('4',16), repeat('c',64), repeat('1',64), repeat('2',16), false
   );
   if (v_result->>'revoked_other_sessions')::integer <> 0
      or (v_result->>'revoked_other_student_affairs_sessions')::integer <> 0
@@ -103,10 +103,26 @@ begin
     raise exception 'Non-destructive migration rehash unexpectedly revoked sessions';
   end if;
 
+  -- A second request that verified the old PIN before the first rotation
+  -- must not overwrite the newer verifier, even while the current app session
+  -- remains active.
+  begin
+    perform public.app_update_general_admin_pin(
+      repeat('5',64), repeat('6',16), repeat('c',64), repeat('a',64), repeat('b',16), true
+    );
+    raise exception 'A stale verified PIN snapshot unexpectedly overwrote a newer PIN';
+  exception when serialization_failure then
+    null;
+  end;
+  select value into v_pin from public.school_settings where key='admin_pin';
+  if v_pin <> jsonb_build_object('hash', repeat('1',64), 'salt', repeat('2',16)) then
+    raise exception 'A stale concurrent PIN update changed the current verifier';
+  end if;
+
   -- A stale/revoked parent session must not be able to rotate the PIN.
   begin
     perform public.app_update_general_admin_pin(
-      repeat('5',64), repeat('6',16), repeat('9',64), true
+      repeat('5',64), repeat('6',16), repeat('9',64), repeat('3',64), repeat('4',16), true
     );
     raise exception 'A missing initiating session unexpectedly changed the PIN';
   exception when insufficient_privilege then
