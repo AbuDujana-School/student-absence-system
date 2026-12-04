@@ -9,6 +9,7 @@ import { AnalyticsIncompleteError, fetchAnalyticsBatch } from "./analytics_batch
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
+  isLinkedStudentAffairsSessionCurrent,
   projectStoredUserAppPrincipal,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
@@ -403,6 +404,24 @@ async function getSession(req: Request) {
   const tokenHash = await sha256(token);
   const { data } = await db.from("student_affairs_sessions").select("*").eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!data) return null;
+  // Bridge sessions are bound to the exact general-app session that created
+  // them. A parent logout, expiry, PIN rotation or revocation invalidates this
+  // bridge immediately. Standalone legacy Student Affairs PIN sessions have
+  // no app_session_hash and retain their independent login lifecycle.
+  if (data.app_session_hash !== null && data.app_session_hash !== undefined) {
+    const linkedHash = typeof data.app_session_hash === "string" ? data.app_session_hash.toLowerCase() : "";
+    const linkedRecord = /^[a-f0-9]{64}$/.test(linkedHash)
+      ? await appSessionStore.findByTokenHash(linkedHash)
+      : null;
+    const linkedPrincipal = linkedRecord
+      ? await currentAppPrincipal(linkedRecord.principal_type, linkedRecord.principal_name)
+      : null;
+    if (!isLinkedStudentAffairsSessionCurrent(data, linkedRecord, linkedPrincipal)) {
+      const { error: cleanupError } = await db.from("student_affairs_sessions").delete().eq("token_hash", tokenHash);
+      if (cleanupError) throw cleanupError;
+      return null;
+    }
+  }
   if (data.principal_type === "admin") {
     if (data.principal_name === "مدير النظام العام") {
       if (!(await adminStudentAffairsAccessEnabled())) return null;
