@@ -211,9 +211,34 @@ jobs:
             reviewed_at timestamptz,
             created_at timestamptz DEFAULT now()
           );
+          CREATE TABLE public.student_affairs_permissions (
+            principal_type text NOT NULL CHECK (principal_type IN ('teacher','custom')),
+            principal_name text NOT NULL,
+            allowed_classes text[] NOT NULL DEFAULT '{}',
+            can_read_attendance boolean NOT NULL DEFAULT false,
+            can_read_behavior boolean NOT NULL DEFAULT false,
+            can_view_analytics boolean NOT NULL DEFAULT false,
+            can_print_attendance boolean NOT NULL DEFAULT false,
+            can_print_behavior boolean NOT NULL DEFAULT false,
+            can_print_combined boolean NOT NULL DEFAULT false,
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            allowed_attendance_classes text[],
+            allowed_behavior_classes text[],
+            attendance_statuses text[] NOT NULL DEFAULT ARRAY['absent','late','escape','outside'],
+            PRIMARY KEY (principal_type, principal_name)
+          );
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL,
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            app_session_hash text
+          );
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
-          GRANT ALL ON public.teachers, public.school_settings, public.duty_reports TO service_role;
+          GRANT ALL ON public.teachers, public.school_settings, public.duty_reports,
+            public.student_affairs_permissions, public.student_affairs_sessions TO service_role;
           -- Mirror production's server-only defaults so the regression test proves
           -- browser access is removed without taking access away from Edge Functions.
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
@@ -252,6 +277,12 @@ jobs:
 
       - name: Verify atomic duty-report batches and service-only execution
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
+
+      - name: Apply atomic Student Affairs membership mutation RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204250000_atomic_student_affairs_membership.sql
+
+      - name: Verify Student Affairs membership mutations are atomic
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/student_affairs_membership_atomicity.sql
 
       - name: Verify official notice monitoring-window date boundary
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
