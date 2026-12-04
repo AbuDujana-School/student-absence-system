@@ -351,16 +351,12 @@ Deno.test("mixed dirty edits and queued deletions remain separately visible", ()
 });
 
 
-Deno.test("an empty successful permission-gateway response never falls back to direct teacher REST", () => {
+Deno.test("permission refresh never reads the public teacher table and selects the authenticated account from the gateway directory", () => {
   const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy fallback must be disabled whenever an app session token exists");
-  assert(refresh.includes("allowLegacyFallback = false"), "A successful gateway response must permanently disable legacy fallback for this request");
-  assert(refresh.includes("allowLegacyFallback = true"), "Only an explicitly unsupported legacy deployment may re-enable fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "A missing teacher row after a successful gateway response must not trigger direct REST");
-  assert(refresh.includes("if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError"), "Expired or denied gateway sessions must fail closed without direct REST fallback");
-  const gatewaySuccess = refresh.indexOf("allowLegacyFallback = false");
-  const directRead = refresh.indexOf("sb.from('teachers')");
-  assert(gatewaySuccess >= 0 && directRead > gatewaySuccess, "Direct teacher REST must be gated behind explicit legacy compatibility only");
+  assert(refresh.includes("if (!token) return"), "Offline-only sessions must use cached permissions without a public read");
+  assert(refresh.includes('action: \'app_data_gateway_read\''), "Permission refresh must use the authenticated gateway");
+  assert(refresh.includes("result?.rows.find(row => row?.name === user.name)"), "Directory ordering must never select another teacher's permissions");
+  assert(!refresh.includes("allowLegacyFallback") && !refresh.includes("sb.from('teachers')"), "Public REST fallback must be absent");
 });
 
 
@@ -583,4 +579,32 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
   assert(!identity.includes("permissions?.admin"), "The queue-only privilege must not grant the general-admin bypass");
   const review = section("function openPendingDeleteReview()", "async function initDefaults()");
   assert(review.includes("if (!canReviewPendingDeletes())"), "The review modal must enforce the scoped deletion-review authorization");
+});
+
+ 
+Deno.test("all seven school synchronization tables use authenticated gateway reads before any public REST request", () => {
+  const readSetStart = html.indexOf("const APP_DATA_GATEWAY_READ_TABLES = new Set([");
+  const readSetEnd = html.indexOf("]);", readSetStart);
+  const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
+  const gatewayStart = fetcher.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))");
+  const xhrStart = fetcher.indexOf("new XMLHttpRequest()");
+  assert(readSetStart >= 0 && readSetEnd > readSetStart, "The authenticated table allowlist is missing");
+  for (const table of ["classes", "students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
+    assert(html.slice(readSetStart, readSetEnd).includes('"' + table + '"'), "Missing protected read table: " + table);
+  }
+  assert(gatewayStart >= 0 && xhrStart > gatewayStart, "Gateway must be reached before public REST");
+  const gateway = fetcher.slice(gatewayStart, xhrStart);
+  assert(gateway.includes('action: "app_data_gateway_read"'), "Protected reads must use the Edge Function");
+  assert(gateway.includes("if (!token) throw"), "Missing sessions must fail closed");
+  assert(gateway.includes("if (result.next_offset === null) break"), "Pagination must stop only on the explicit server end marker");
+  assert(!gateway.includes("getSupabasePublicDataHeaders"), "Protected tables must not send anon Data API headers");
+});
+
+Deno.test("custom categories and duty module settings use the authenticated write gateway", () => {
+  const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
+  assert(save.includes("robustUpsert('school_settings'"), "Safe settings writes must use the gateway");
+  const writeSet = html.slice(html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS"));
+  assert(writeSet.includes('"school_settings"'), "Safe settings table must be enabled on the frontend gateway");
+  assert(!save.includes("sb.from('school_settings').upsert({\n        key: 'custom_categories'"), "Custom categories must not use public REST writes");
+  assert(!save.includes("sb.from('school_settings').upsert({ key: 'duty_module'"), "Duty settings must not use public REST writes");
 });
