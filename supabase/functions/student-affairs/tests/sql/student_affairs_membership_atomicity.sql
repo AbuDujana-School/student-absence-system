@@ -22,7 +22,7 @@ insert into public.teachers(name, role, pin_hash, pin_salt, permissions) values
   ('__atomic_remove_supervisor__','teacher','supervisor-hash','supervisor-salt',
     '{"studentAffairs":true,"student_affairs_role":"supervisor","student_affairs_team_name":"فريق الاختبار","supervisor_team_leader_name":"__atomic_remove_failure__"}'::jsonb),
   ('__atomic_remove_success__','teacher','remove-hash','remove-salt',
-    '{"keep":"preserve","studentAffairs":true,"student_affairs_role":"team_leader","student_affairs_team_name":"فريق الإزالة","competition_participant":true,"competition_team_name":"الفريق القديم","competition_team_classes":["9/1"]}'::jsonb),
+    '{"keep":"preserve","studentAffairs":true,"student_affairs_role":"team_leader","student_affairs_team_name":"فريق الإزالة","can_view_competition":true,"competition_participant":true,"competition_team_name":"الفريق القديم","competition_team_classes":["9/1"]}'::jsonb),
   ('__atomic_success_supervisor__','teacher','success-supervisor-hash','success-supervisor-salt',
     '{"studentAffairs":true,"student_affairs_role":"supervisor","student_affairs_team_name":"فريق الإزالة","supervisor_team_leader_name":"__atomic_remove_success__"}'::jsonb),
   ('__atomic_other_supervisor__','teacher','other-supervisor-hash','other-supervisor-salt',
@@ -234,6 +234,7 @@ begin
     from public.teachers where name='__atomic_remove_success__';
   if v_permissions->>'studentAffairs' <> 'false'
      or v_permissions ? 'student_affairs_role'
+     or v_permissions ? 'can_view_competition'
      or v_permissions ? 'competition_participant'
      or v_permissions->>'keep' <> 'preserve'
      or v_pin_hash <> 'remove-hash' then
