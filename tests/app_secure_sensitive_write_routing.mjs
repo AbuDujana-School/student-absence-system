@@ -106,14 +106,14 @@ assert.equal(edge.includes("for (const item of normalized)"), false,
 
 
 const pinGuardStart = html.indexOf("async function generateUniquePin()");
-const pinGuardEnd = html.indexOf("\\nasync function appOwnPinUpsert(", pinGuardStart);
+const pinGuardEnd = html.indexOf("\nasync function appOwnPinUpsert(", pinGuardStart);
 assert.ok(pinGuardStart >= 0 && pinGuardEnd > pinGuardStart, "The secure PIN generator must exist as a bounded function");
 assert.doesNotThrow(
   () => new Script(html.slice(pinGuardStart, pinGuardEnd), { filename: "index.html#generateUniquePin" }),
   "The PIN generator must remain valid JavaScript syntax",
 );
-const pinValidationExpression = String.raw`result.pins.some(pin => !/^\\d{4}$/.test(String(pin)))`;
-const pinValidationLine = html.split(/\\r?\\n/).find(line => line.includes(pinValidationExpression));
+const pinValidationExpression = String.raw`result.pins.some(pin => !/^\d{4}$/.test(String(pin)))`;
+const pinValidationLine = html.split(/\r?\n/).find(line => line.includes(pinValidationExpression));
 assert.equal(
   pinValidationLine?.trim(),
   `if (result?.ok !== true || !Array.isArray(result.pins) || ${pinValidationExpression}) {`,
