@@ -87,13 +87,20 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
 });
 
-Deno.test("admin settings query excludes admin_pin before data is returned", async () => {
+Deno.test("general administrator reads all non-secret settings but never the admin PIN verifier", async () => {
   const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
-  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
+  const rows = [
+    { key: "duty_module", value: true },
+    { key: "custom_categories", value: ["تصنيف"] },
+    { key: "school_calendar", value: { enabled: true } },
+    { key: "admin_pin", value: { hash: "never-expose", salt: "never-expose" } },
+  ];
+  const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
   assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
-  assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
+  assertEquals(calls.some(([name, column]) => name === "in" && column === "key"), false);
+  assertEquals((await body(response)).rows, rows.slice(0, 3));
 });
 
 Deno.test("date and pagination validation reject malformed requests before database reads", async () => {
