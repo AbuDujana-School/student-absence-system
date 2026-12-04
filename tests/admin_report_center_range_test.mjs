@@ -252,10 +252,10 @@ test("comprehensive absence report reads saved attendance through the authentica
   assert.equal(result.rows.length,1);assert.equal(result.pages,2);
   assert.equal(requests.length,2);
   assert.equal(requests[0].receivedToken,token);
-  assert.deepEqual(requests.map(item=>item.payload),[
+  assert.equal(JSON.stringify(requests.map(item=>item.payload)),JSON.stringify([
     {action:"app_data_gateway_read",table:"attendance",from_date:"2026-11-20",to_date:"2026-11-26",offset:0,limit:1},
     {action:"app_data_gateway_read",table:"attendance",from_date:"2026-11-20",to_date:"2026-11-26",offset:1,limit:1},
-  ]);
+  ]));
 });
 test("comprehensive absence report refuses to read attendance without an authenticated app session", async () => {
   const reader=loadAttendanceReportData();
