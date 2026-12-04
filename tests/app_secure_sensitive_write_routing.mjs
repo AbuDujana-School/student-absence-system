@@ -98,6 +98,17 @@ assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 5,
 assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 5,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
 
+const beneficiarySyncStart = edge.indexOf('if (body?.action === "app_sync_beneficiaries")');
+const beneficiarySyncEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', beneficiarySyncStart);
+assert.ok(beneficiarySyncStart >= 0 && beneficiarySyncEnd > beneficiarySyncStart,
+  "The authenticated beneficiary batch boundary must exist");
+const beneficiarySyncAction = edge.slice(beneficiarySyncStart, beneficiarySyncEnd);
+assert.ok(beneficiarySyncAction.includes("const requestedPins = new Set<string>()"),
+  "The server must track PINs submitted in the current beneficiary batch");
+assert.ok(beneficiarySyncAction.includes("requestedPins.has(row.new_pin)") &&
+  beneficiarySyncAction.includes("requestedPins.add(row.new_pin)"),
+  "The server must reject a repeated PIN before saving any account in the batch");
+
 const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pin")');
 const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
 assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
