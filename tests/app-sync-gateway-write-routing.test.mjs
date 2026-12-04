@@ -81,13 +81,19 @@ test("all allowlisted school-data writes use the authenticated app session and p
   }
 });
 
-test("teacher credential batches use their dedicated authenticated handler; admin PIN and duty writes stay separate", async () => {
+test("teacher credentials and duty reports use dedicated authenticated handlers; admin PIN stays separate", async () => {
   const writer = createWriter();
   const teacherRows = [{ name: "Teacher A", role: "teacher", pin_hash: "a".repeat(64), pin_salt: "b".repeat(32), permissions: { attendance: true } }];
   await writer.robustUpsert("teachers", teacherRows, "name");
   assert.equal(writer.gatewayCalls.length, 1);
   assert.equal(writer.gatewayCalls[0].body.action, "app_teacher_records_sync");
   assert.deepEqual(writer.gatewayCalls[0].body.rows, teacherRows);
+
+  const reports = [{ id: "d1", date_str: "2026-12-04", day_num: "الجمعة", period: 1, class_name: "9/1", reported_by: "Teacher A", status: "pending" }];
+  await writer.robustUpsert("duty_reports", reports, "id");
+  assert.equal(writer.gatewayCalls.length, 2);
+  assert.equal(writer.gatewayCalls[1].body.action, "app_duty_report_sync");
+  assert.deepEqual(writer.gatewayCalls[1].body.rows, reports);
   assert.equal(writer.directCalls.length, 0);
 
   await assert.rejects(
@@ -98,9 +104,8 @@ test("teacher credential batches use their dedicated authenticated handler; admi
     writer.robustUpsert("school_settings", [{ key: "unknown_secret", value: true }], "key"),
     /مفتاح إعدادات المدرسة غير مسموح/
   );
-  await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
-  assert.equal(writer.gatewayCalls.length, 1);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["duty_reports"]);
+  assert.equal(writer.gatewayCalls.length, 2);
+  assert.equal(writer.directCalls.length, 0);
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
