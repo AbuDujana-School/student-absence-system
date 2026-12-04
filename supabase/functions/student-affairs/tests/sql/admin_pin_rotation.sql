@@ -42,10 +42,24 @@ declare
   v_result jsonb;
   v_pin jsonb;
   v_count integer;
+  v_expected_pin_hash text;
+  v_expected_pin_salt text;
 begin
+  -- Read and assert the exact seeded verifier, mirroring the Edge Function snapshot.
+  select value->>'hash', value->>'salt'
+    into v_expected_pin_hash, v_expected_pin_salt
+    from public.school_settings
+   where key='admin_pin';
+  if v_expected_pin_hash is distinct from repeat('a',64)
+     or v_expected_pin_salt is distinct from repeat('b',16) then
+    raise exception 'Initial admin PIN test fixture did not persist the expected verifier: hash length %, salt length %',
+      length(v_expected_pin_hash), length(v_expected_pin_salt);
+  end if;
+
   -- Real PIN rotation: verifier update and unrelated-session revocation are atomic.
   v_result := public.app_update_general_admin_pin(
-    repeat('1',64), repeat('2',16), repeat('c',64), repeat('a',64), repeat('b',16), true
+    repeat('1',64), repeat('2',16), repeat('c',64),
+    v_expected_pin_hash, v_expected_pin_salt, true
   );
   if v_result->>'ok' <> 'true'
      or (v_result->>'revoked_other_sessions')::integer <> 2
