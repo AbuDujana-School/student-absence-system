@@ -1327,6 +1327,17 @@ async function handle(req: Request) {
           });
           continue;
         }
+        // Idempotent retry after a partially completed batch: the original
+        // reporter may re-send an identical pending submission, but cannot
+        // alter it or its review state.
+        const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
+        const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
+        const sameOriginal = immutableFields.every(key => normalize(row[key]) === normalize((existing as any)[key]));
+        if (sameOriginal && canSubmit && existing.reported_by === principal.name &&
+            existing.status === "pending" && row.status === "pending" &&
+            !row.reviewed_by && !row.reviewed_at && !existing.reviewed_by && !existing.reviewed_at) {
+          continue;
+        }
         if (!canManage) return reply(403, { error: "مراجعة بلاغات المناوبة تحتاج إلى صلاحية إدارة المناوبة." });
         const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
         const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
@@ -1352,7 +1363,7 @@ async function handle(req: Request) {
         const { error } = await query;
         if (error) throw error;
       }
-      return reply(200, { ok: true, saved_count: normalized.length });
+      return reply(200, { ok: true, saved_count: rows.length });
     } catch (error) {
       console.error("Secure duty report save failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر حفظ بلاغات المناوبة حالياً. بقيت التعديلات محلياً." });
