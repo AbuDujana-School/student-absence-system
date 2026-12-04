@@ -348,31 +348,42 @@ export async function handleAppDataGatewayWrite(
     return gatewayWriteReply(400, { error: "بيانات الحفظ غير صالحة أو تحتوي حقولاً غير مسموح بها." }, deps.headers);
   }
 
-  const scope: AppDataScope = isFullAppDataAdmin(principal) ||
-      table === "teachers" || table === "school_settings" ||
-      (table === "duty_reports" && canManageAppDutyReports(principal))
-    ? { allowedClasses: [] }
-    : await deps.resolveScope(principal);
+  try {
+    const scope: AppDataScope = isFullAppDataAdmin(principal) ||
+        table === "teachers" || table === "school_settings" ||
+        (table === "duty_reports" && canManageAppDutyReports(principal))
+      ? { allowedClasses: [] }
+      : await deps.resolveScope(principal);
 
-  for (const row of rows) {
-    if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
-      return gatewayWriteReply(403, { error: "ليست لديك صلاحية حفظ هذا النوع من البيانات أو هذا الصف." }, deps.headers);
+    for (const row of rows) {
+      if (!authorizeAppDataOperation(principal, table, "write", row, scope)) {
+        return gatewayWriteReply(403, { error: "ليست لديك صلاحية حفظ هذا النوع من البيانات أو هذا الصف." }, deps.headers);
+      }
     }
-  }
 
-  if (table === "teachers") {
-    await writeTeacherRows(rows, principal, deps.db);
-  } else if (table === "school_settings") {
-    await writeSchoolSettings(rows, principal, deps.db);
-  } else if (table === "duty_reports") {
-    await writeDutyReports(rows, principal, deps.db);
-  } else {
-    const { error } = await deps.db.from(table).upsert(rows, { onConflict: conflictColumn });
-    if (error) {
-      console.error("App data gateway write failed", { table, code: (error as any)?.code || null });
-      throw new Error("تعذر حفظ بيانات المدرسة حالياً. بقيت التعديلات المحلية محفوظة للمزامنة.");
+    if (table === "teachers") {
+      await writeTeacherRows(rows, principal, deps.db);
+    } else if (table === "school_settings") {
+      await writeSchoolSettings(rows, principal, deps.db);
+    } else if (table === "duty_reports") {
+      await writeDutyReports(rows, principal, deps.db);
+    } else {
+      const { error } = await deps.db.from(table).upsert(rows, { onConflict: conflictColumn });
+      if (error) throw new Error("Database write rejected");
     }
-  }
 
-  return gatewayWriteReply(200, { ok: true, table, saved_count: rows.length }, deps.headers);
+    return gatewayWriteReply(200, { ok: true, table, saved_count: rows.length }, deps.headers);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const status = /غير صالح|غير صالحة|غير مكتمل|غير مكتملة|غير مطابق/.test(message)
+      ? 400
+      : /لا يمكن|ليس لديك|غير مصرح|يسمح|جلسة المعلم|مدير إضافي/.test(message)
+        ? 403
+        : 500;
+    const safeMessage = status === 500
+      ? "تعذر حفظ البيانات المطلوبة حالياً. بقيت التعديلات المحلية محفوظة للمزامنة."
+      : message;
+    if (status === 500) console.error("App data gateway write failed", { table });
+    return gatewayWriteReply(status, { error: safeMessage }, deps.headers);
+  }
 }
