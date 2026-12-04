@@ -1700,6 +1700,11 @@ async function handle(req: Request) {
           }
           pinHash = body.pin_hash.toLowerCase();
           pinSalt = body.pin_salt.toLowerCase();
+          if (body.new_pin !== undefined) {
+            if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN المقدم غير صالح." });
+            const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+            if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+          }
         }
         // An additional administrator may manage ordinary teacher permissions,
         // but cannot grant administrative elevation or edit another admin profile.
