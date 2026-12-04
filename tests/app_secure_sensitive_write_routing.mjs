@@ -86,10 +86,16 @@ assert.ok(adminPinAction.includes("const rate = await rateLimit(req);"),
   "System-PIN re-verification must reserve a persistent attempt before checking the current PIN");
 assert.ok(adminPinAction.includes("if (rate.unavailable)") && adminPinAction.includes("if (rate.blocked)"),
   "System-PIN re-verification must fail closed on limiter errors and active blocks");
-assert.ok(adminPinAction.includes("await clearFailedLogin(rate.key);"),
+assert.ok(adminPinAction.includes("await releaseFailedLogin(rate);"),
   "A verified current system PIN must clear its failed-attempt counter");
 assert.ok(adminPinAction.indexOf("rateLimit(req)") < adminPinAction.indexOf("findAppPrincipal(body.current_pin"),
   "The attempt must be reserved before checking the supplied current system PIN");
+assert.ok(edge.includes("releaseLoginAttempt(db, rate.key, rate.reservationWindowStartedAt, new Date())"),
+  "Successful credential checks must release only their own reserved PIN attempt");
+assert.equal(edge.includes("clearLoginAttempts"), false,
+  "Successful logins must never delete the complete IP attempt counter");
+assert.ok(edge.includes("reservationWindowStartedAt"),
+  "The successful-attempt release must be tied to its original counter window");
 assert.equal(edge.includes("failedLogin("), false,
   "Attempts must not be counted a second time after credential verification");
 assert.ok(edge.includes('db.rpc("app_upsert_duty_report_batch"'),
