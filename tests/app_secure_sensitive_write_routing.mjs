@@ -60,6 +60,10 @@ assert.ok(edge.includes("existing.pin_hash !== pinHash"), "Permission-only sync 
 assert.ok(edge.includes("canReviewDutyReports"), "Duty review authorization must use the tested policy helper");
 assert.ok(edge.includes("consumeLoginAttempt(db, key, new Date())"),
   "Protected PIN actions must reserve a persistent login attempt before verification");
+assert.ok(edge.includes("getLoginRateLimitIdentity(req.headers)"),
+  "Login rate limits must use a stable proxy IP identity");
+assert.equal(edge.includes('ip + "|" + (req.headers.get("user-agent")'), false,
+  "Caller-controlled User-Agent must not create a separate PIN-attempt bucket");
 assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 4,
   "Application login, Student Affairs login and both privileged PIN reset actions must share the rate limiter");
 assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 4,
