@@ -7572,9 +7572,9 @@ const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send allowlisted non-credential school records through the authenticated app-session gateway.
+ * Teacher credentials, administrator PIN changes, and duty-report workflows use dedicated
+ * session-validated server actions with separate validation and authorization.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -7725,9 +7725,9 @@ async function appAdminPinUpsert(
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
-  // A failed gateway request is never retried through the public anon REST endpoint.
+  // Allowlisted non-credential school tables use the authenticated app-session gateway.
+  // Teacher credentials, administrator PIN changes, and duty reports use dedicated session-validated actions.
+  // A failed secure write is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
     if (table === "teachers") {
