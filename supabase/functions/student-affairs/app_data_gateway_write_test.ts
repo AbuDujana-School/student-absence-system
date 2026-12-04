@@ -154,7 +154,7 @@ Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and d
   const credential = await request({ table: "teachers", rows: [{ name: "Teacher B", pin_hash: "secret", pin_salt: "salt" }] }, deps);
   const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "salt" } }] }, deps);
   const unknown = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A", is_admin: true }] }, deps);
-  const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
+  const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   const duty = await request({ table: "duty_reports", rows: [{ id: "d1", reported_by: "Teacher A" }] }, deps);
   assertEquals(credential.status, 403);
   assertEquals(adminPin.status, 400);
