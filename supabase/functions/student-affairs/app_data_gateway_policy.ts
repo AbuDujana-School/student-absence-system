@@ -85,12 +85,18 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // PIN material is never available through this generic table gateway.
+    // Authenticated school users may read only the operational settings needed
+    // by attendance/behavior and duty workflows; only the general admin writes.
+    if (operation === "read") {
+      if (isGeneralAdmin) return !isRecord(row) || row.key !== "admin_pin";
+      return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    if (operation === "write") {
+      return isGeneralAdmin && isRecord(row) &&
+        (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -109,9 +115,14 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
+    if (operation !== "read") return false;
+    if (isAdditionalAdmin) {
+      return permissions.teachers === true || permissions.users === true ||
+        (isRecord(row) && String(row.name || "") === principal.name);
+    }
+    // A teacher/custom account may use the authenticated directory projection.
+    // The HTTP handler strips other users' permissions and all PIN fields.
+    return isRecord(row) && String(row.name || "") === principal.name;
   }
 
   if (table === "attendance" || table === "behaviors") {

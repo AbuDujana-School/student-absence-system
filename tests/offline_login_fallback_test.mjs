@@ -47,3 +47,17 @@ test("explicit HTTP auth and rate-limit denials are not converted to offline log
   assert.match(request, /if \(!response\.ok\)[\s\S]*?error\.status = response\.status/);
   assert.doesNotMatch(request, /response\.status === (401|403|429)[\s\S]*?useLegacyLogin/);
 });
+
+
+test("offline Additional Admin verifier restores the additional-admin identity rather than a plain teacher", () => {
+  const selection = section("async function findUserByPinWithRecord(pin)", "let offlineCredentialCacheToken");
+  assert.ok(selection.includes("const isAdditionalAdmin = t.isAdditionalAdmin === true || t.permissions?.additionalAdmin === true;"));
+  assert.match(selection, /type: 'admin', adminScope: 'additional'/);
+});
+
+test("online credential cache refresh uses only the current signed-in account", () => {
+  const cache = section("async function cacheCurrentPrincipalOfflineCredential()", "async function refreshActiveUserPermissions()");
+  assert.match(cache, /action: "app_offline_credential"/);
+  assert.match(cache, /credential.name !== activeUser.name/);
+  assert.match(cache, /persistOfflineStateWithTimeout\(\)/);
+});

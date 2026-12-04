@@ -858,10 +858,12 @@ jobs:
         run: deno check supabase/functions/student-affairs/app_data_gateway_validation.ts
       - name: Test gateway date validation
         run: deno test supabase/functions/student-affairs/app_data_gateway_validation_test.ts
-      - name: Type-check injectable app data gateway HTTP handler
-        run: deno check supabase/functions/student-affairs/app_data_gateway_handler.ts
+      - name: Type-check injectable app data and offline credential handlers
+        run: deno check supabase/functions/student-affairs/app_data_gateway_handler.ts supabase/functions/student-affairs/app_offline_credential_handler.ts supabase/functions/student-affairs/app_offline_credential_policy.ts
       - name: Run isolated app data gateway HTTP integration tests
         run: deno test supabase/functions/student-affairs/app_data_gateway_handler_test.ts
+      - name: Run own-account offline credential and revision tests
+        run: deno test supabase/functions/student-affairs/app_offline_credential_handler_test.ts supabase/functions/student-affairs/app_offline_credential_policy_test.ts
       - name: Type-check authenticated app data write gateway
         run: deno check supabase/functions/student-affairs/app_data_gateway_write.ts
       - name: Run authenticated app data write gateway tests

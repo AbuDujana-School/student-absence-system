@@ -1,3 +1,4 @@
+import { createOfflineCredentialRevision } from "./app_offline_credential_policy.ts";
 import {
   APP_DATA_TABLES,
   allowedAppDataFields,
@@ -40,8 +41,12 @@ export async function handleAppDataGatewayRead(
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
-  const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
-    principal.permissions?.dutyManagement === true;
+  const isFullAdmin = isGeneralAdmin ||
+    (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
+  const isAdditionalTeacherDirectoryReader = isAdditionalAdmin &&
+    (principal.permissions?.teachers === true || principal.permissions?.users === true);
+  const isTeacherDirectoryReader = isFullAdmin || isAdditionalTeacherDirectoryReader;
+  const isDutyManager = isFullAdmin || principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
     return gatewayReply(400, { error: "موضع الصفحة غير صالح." }, deps.headers);
   }
@@ -59,7 +64,7 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
+  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings" ||
       (table === "duty_reports" && isDutyManager)
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
@@ -71,7 +76,8 @@ export async function handleAppDataGatewayRead(
     table === "duty_reports" ? { class_name: firstClass, reported_by: principal.name } :
     table === "students" || table === "attendance" || table === "behaviors"
       ? { class_name: firstClass, teacher_name: principal.name } :
-    table === "teachers" ? { name: principal.name } : null;
+    table === "teachers" ? { name: principal.name } :
+    table === "school_settings" ? { key: "custom_categories" } : null;
   if (!authorizeAppDataOperation(principal, table, "read", probe, scope)) {
     return gatewayReply(403, { error: "ليست لديك صلاحية قراءة هذا النوع من البيانات." }, deps.headers);
   }
@@ -89,11 +95,19 @@ export async function handleAppDataGatewayRead(
     }
   }
 
-  let query: any = deps.db.from(table).select(allowedAppDataFields(table).join(","));
+  // PIN hashes/salts are selected only inside the service-role function to
+  // derive a non-reversible credential revision; they are never projected.
+  const selectFields = table === "teachers"
+    ? [...allowedAppDataFields(table), "pin_hash", "pin_salt"]
+    : [...allowedAppDataFields(table)];
+  let query: any = deps.db.from(table).select(selectFields.join(","));
   if (!isGeneralAdmin) {
-    if (table === "teachers" && !(isAdditionalAdmin && (principal.permissions?.teachers === true || principal.permissions?.users === true))) query = query.eq("name", principal.name);
-    else if (table === "school_settings") {
-      return gatewayReply(403, { error: "قراءة إعدادات النظام للمدير فقط." }, deps.headers);
+    if (table === "teachers" && !isTeacherDirectoryReader) {
+      // Ordinary teachers/custom users and non-directory Additional Admins may
+      // read exactly their own profile. Enforce this in SQL before pagination.
+      query = query.eq("name", principal.name);
+    } else if (table === "school_settings") {
+      query = query.in("key", ["duty_module", "custom_categories"]);
     } else if (table === "classes") {
       if (!scope.allowedClasses.length) return gatewayReply(200, { rows: [], next_offset: null }, deps.headers);
       query = query.in("name", scope.allowedClasses);
@@ -107,9 +121,7 @@ export async function handleAppDataGatewayRead(
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
   }
-  if (table === "school_settings" && isGeneralAdmin) {
-    query = query.neq("key", "admin_pin");
-  }
+  if (table === "school_settings" && isGeneralAdmin) query = query.neq("key", "admin_pin");
   if (table === "attendance" || table === "behaviors") {
     if (fromDate) query = query.gte("date_str", fromDate);
     if (toDate) query = query.lte("date_str", toDate);
@@ -122,6 +134,39 @@ export async function handleAppDataGatewayRead(
 
   const { data, error } = await query.range(offset, offset + limit - 1);
   if (error) throw new Error("App data gateway read failed");
-  const rows = (data || []).map((row: unknown) => projectAppDataRow(table, row)).filter(Boolean);
-  return gatewayReply(200, { rows, next_offset: rows.length === limit ? offset + rows.length : null }, deps.headers);
+  const rows: Record<string, unknown>[] = [];
+  for (const raw of data || []) {
+    const projected = projectAppDataRow(table, raw);
+    if (!projected) continue;
+    if (table === "teachers") {
+      const rawRow = raw as Record<string, unknown>;
+      const revision = await createOfflineCredentialRevision({
+        role: rawRow.role,
+        hash: rawRow.pin_hash,
+        salt: rawRow.pin_salt,
+        permissions: rawRow.permissions,
+        mustChangePin: rawRow.must_change_pin,
+      });
+      if (revision) projected.credential_revision = revision;
+      if (!isTeacherDirectoryReader && String(projected.name || "") !== principal.name) {
+        rows.push({ name: projected.name, role: projected.role });
+        continue;
+      }
+    }
+    rows.push(projected);
+  }
+  let rawNextOffset = (data || []).length === limit ? offset + (data || []).length : null;
+  // The admin PIN's digest is safe to compare locally and lets devices discard a
+  // stale offline verifier after a PIN change without receiving the verifier itself.
+  if (table === "school_settings" && offset === 0) {
+    const { data: adminSetting, error: adminSettingError } = await deps.db.from("school_settings")
+      .select("value").eq("key", "admin_pin").maybeSingle();
+    if (adminSettingError) throw new Error("App data gateway admin revision lookup failed");
+    const value = adminSetting?.value as Record<string, unknown> | null;
+    const revision = value && typeof value === "object"
+      ? await createOfflineCredentialRevision({ role: "admin", hash: value.hash, salt: value.salt })
+      : null;
+    if (revision) rows.push({ key: "admin_pin_revision", value: revision });
+  }
+  return gatewayReply(200, { rows, next_offset: rawNextOffset }, deps.headers);
 }

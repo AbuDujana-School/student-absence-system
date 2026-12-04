@@ -171,3 +171,35 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
 });
+
+
+Deno.test("authenticated teachers and custom accounts can read only operational settings", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const custom = { type: "custom" as const, name: "Custom A", permissions: {} };
+  for (const principal of [teacher, custom]) {
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "custom_categories" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "duty_module" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "admin_pin" }), false);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "write", { key: "duty_module" }), false);
+  }
+});
+
+Deno.test("additional administrators can read operational settings but never admin PIN material", () => {
+  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { duty: true } };
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "custom_categories" }), true);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "admin_pin" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "custom_categories" }), false);
+});
+
+Deno.test("teachers table reads remain read-only and scoped to the authenticated profile unless directory access is granted", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Additional A", permissions: {} };
+  const directoryAdmin = { ...additional, permissions: { teachers: true } };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", { name: "Teacher A" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "write", { name: "Teacher A" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Additional A" }), true);
+  assertEquals(authorizeAppDataOperation(additional, "teachers", "read", { name: "Teacher B" }), false);
+  assertEquals(authorizeAppDataOperation(directoryAdmin, "teachers", "read", { name: "Teacher B" }), true);
+});

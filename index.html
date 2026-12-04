@@ -7562,6 +7562,9 @@ const APP_DATA_GATEWAY_READ_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "teachers",
+  "school_settings",
+  "duty_reports",
 ]);
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
@@ -7604,7 +7607,7 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
   // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // Credential-bearing and specialized table writes remain on their existing dedicated paths.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -7630,9 +7633,9 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   const all = [];
   let from = 0;
 
-  // Roster and attendance records are returned only after the Edge Function
-  // validates the opaque app session and resolves the principal's server-side scope.
-  // A failed/expired gateway request never falls back to public anon REST reads.
+  // All seven school-data tables are read only after the Edge Function validates
+  // the opaque app session and applies server-side role/class/duty scope. This branch
+  // never falls back to public anon REST, including after an expired session.
   if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
     const token = appAuthSession?.token || readAppAuthToken();
     if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول لتحميل بيانات المدرسة.");
@@ -8624,7 +8627,7 @@ async function loadSystemDataFromCloud() {
     const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
-      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null;
+      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
@@ -8690,31 +8693,70 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
-      db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
-        const p = t.permissions || {};
-        const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+      const cachedTeachersByName = new Map((db.teachers || []).map(item => [item.name, item]));
+      const cachedCustomUsersByName = new Map((db.customUsers || []).map(item => [item.name, item]));
+      const nextTeacherRecords = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
+        const previous = cachedTeachersByName.get(t.name) || {};
+        const sameCredentialRevision = !!t.credential_revision &&
+          previous.credential_revision === t.credential_revision;
+        const hasCurrentPermissions = t.permissions && typeof t.permissions === 'object' &&
+          !Array.isArray(t.permissions);
+        const p = hasCurrentPermissions ? t.permissions : sameCredentialRevision
+          ? (previous.permissions || {}) : {};
+        const mustChange = t.must_change_pin === true || p.mustChangePin === true ||
+          (sameCredentialRevision && previous.mustChangePin === true);
         return {
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
+          // Keep a device-local verifier only while the server's opaque revision
+          // still matches. A PIN or permission change invalidates the old cache.
+          pin_hash: sameCredentialRevision ? previous.pin_hash || null : null,
+          pin_salt: sameCredentialRevision ? previous.pin_salt || null : null,
+          credential_revision: t.credential_revision || null,
+          isAdditionalAdmin: t.permissions?.additionalAdmin === true ||
+            (sameCredentialRevision && previous.isAdditionalAdmin === true),
           mustChangePin: mustChange,
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
-        permissions: t.permissions || {}
-      }));
+      // A normal teacher receives only their own server profile. Preserve other
+      // device-local verifier records so this device's already-approved offline
+      // accounts are not discarded during that account's online refresh.
+      const visibleTeacherNames = new Set(nextTeacherRecords.map(item => item.name));
+      db.teachers = [
+        ...nextTeacherRecords,
+        ...(db.teachers || []).filter(item => !visibleTeacherNames.has(item.name)),
+      ];
+      const nextCustomUsers = teachersData.filter(t => t.role === 'custom').map(t => {
+        const previous = cachedCustomUsersByName.get(t.name) || {};
+        const sameCredentialRevision = !!t.credential_revision &&
+          previous.credential_revision === t.credential_revision;
+        const hasCurrentPermissions = t.permissions && typeof t.permissions === 'object' &&
+          !Array.isArray(t.permissions);
+        const permissions = hasCurrentPermissions ? t.permissions : sameCredentialRevision
+          ? (previous.permissions || {}) : {};
+        return {
+          name: t.name,
+          pin_hash: sameCredentialRevision ? previous.pin_hash || null : null,
+          pin_salt: sameCredentialRevision ? previous.pin_salt || null : null,
+          credential_revision: t.credential_revision || null,
+          permissions
+        };
+      });
+      const visibleCustomNames = new Set(nextCustomUsers.map(item => item.name));
+      db.customUsers = [
+        ...nextCustomUsers,
+        ...(db.customUsers || []).filter(item => !visibleCustomNames.has(item.name)),
+      ];
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
     if (shouldLoad('school_settings')) {
-      const adminRow = (settingsData || []).find(r => r.key === 'admin_pin');
-      if (adminRow?.value) {
-        if (adminRow.value.hash && adminRow.value.salt) db.adminPin = { hash: adminRow.value.hash, salt: adminRow.value.salt };
-        else if (adminRow.value.pin) db.adminPin = adminRow.value.pin;
+      // The PIN verifier itself is never returned by the generic settings gateway.
+      // Keep its local copy only when the server-issued comparison revision matches.
+      const adminPinRevision = (settingsData || []).find(r => r.key === 'admin_pin_revision')?.value;
+      if (typeof adminPinRevision !== 'string' ||
+          db.adminPin?.credential_revision !== adminPinRevision) {
+        db.adminPin = null;
       }
       const dutyRow = (settingsData || []).find(r => r.key === 'duty_module');
       if (dutyRow?.value && typeof dutyRow.value === 'object') {
@@ -8945,9 +8987,7 @@ async function saveSystemDataToCloud(options = {}) {
       }
       if (rows.length) {
         // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions', 500);
         const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
         for (const row of rows) {
           const serverPermissions = serverPermissionsByName.get(row.name);
@@ -9451,9 +9491,93 @@ async function handleUserLogin(e) {
 async function findUserByPinWithRecord(pin) {
   if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) return { user: { type: 'admin', name: 'مدير النظام العام', permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } }, record: db.adminPin };
   for (const u of (db.customUsers || [])) if (await verifyPinAgainstRecord(pin, { hash: u.pin_hash, salt: u.pin_salt })) return { user: { type: 'custom', name: u.name, permissions: u.permissions || {} }, record: u };
-  for (const t of (db.teachers || [])) if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) return { user: { type: 'teacher', name: t.name, permissions: t.permissions || {} }, record: t };
+  for (const t of (db.teachers || [])) if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) {
+    const isAdditionalAdmin = t.isAdditionalAdmin === true || t.permissions?.additionalAdmin === true;
+    const user = isAdditionalAdmin
+      ? { type: 'admin', adminScope: 'additional', name: t.name, permissions: t.permissions || {} }
+      : { type: 'teacher', name: t.name, permissions: t.permissions || {} };
+    return { user, record: t };
+  }
   return null;
 }
+
+let offlineCredentialCacheToken = "";
+let offlineCredentialCachePromise = null;
+
+async function cacheCurrentPrincipalOfflineCredential() {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token || localOnlySession || !activeUser) return false;
+  if (offlineCredentialCacheToken === token) return true;
+  if (offlineCredentialCachePromise) return await offlineCredentialCachePromise;
+
+  offlineCredentialCachePromise = (async () => {
+    // Restore the trusted local snapshot before adding the verifier, so a delayed
+    // IndexedDB restore cannot overwrite a freshly cached credential.
+    await ensureOfflineSnapshotRestored();
+    const result = await appAuthRequest({ action: "app_offline_credential" }, token);
+    const credential = result?.credential;
+    if (!credential || credential.name !== activeUser.name ||
+        !["admin", "teacher", "custom"].includes(credential.kind) ||
+        typeof credential.hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(credential.hash) ||
+        typeof credential.salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(credential.salt) ||
+        typeof credential.credential_revision !== "string" || !/^[a-f0-9]{64}$/i.test(credential.credential_revision)) {
+      throw new Error("Offline credential response failed local validation.");
+    }
+
+    if (credential.kind === "admin") {
+      if (!isGeneralAdminUser(activeUser)) return false;
+      db.adminPin = {
+        hash: credential.hash,
+        salt: credential.salt,
+        credential_revision: credential.credential_revision,
+      };
+    } else if (credential.kind === "custom") {
+      if (activeUser.type !== "custom") return false;
+      let localRecord = (db.customUsers || []).find(item => item.name === credential.name);
+      if (!localRecord) {
+        localRecord = { name: credential.name, permissions: {} };
+        db.customUsers.push(localRecord);
+      }
+      localRecord.pin_hash = credential.hash;
+      localRecord.pin_salt = credential.salt;
+      localRecord.credential_revision = credential.credential_revision;
+      localRecord.permissions = credential.permissions && typeof credential.permissions === "object"
+        ? credential.permissions : localRecord.permissions || {};
+    } else {
+      const currentIsTeacher = activeUser.type === "teacher" ||
+        (activeUser.type === "admin" && activeUser.adminScope === "additional");
+      if (!currentIsTeacher) return false;
+      let localRecord = (db.teachers || []).find(item => item.name === credential.name);
+      if (!localRecord) {
+        localRecord = { name: credential.name, permissions: {} };
+        db.teachers.push(localRecord);
+      }
+      localRecord.pin_hash = credential.hash;
+      localRecord.pin_salt = credential.salt;
+      localRecord.credential_revision = credential.credential_revision;
+      localRecord.isAdditionalAdmin = credential.isAdditionalAdmin === true;
+      localRecord.mustChangePin = credential.mustChangePin === true;
+      localRecord.permissions = credential.permissions && typeof credential.permissions === "object"
+        ? { ...credential.permissions, mustChangePin: credential.mustChangePin === true }
+        : { ...(localRecord.permissions || {}), mustChangePin: credential.mustChangePin === true };
+    }
+
+    const localSaved = saveToLocalStorageSafe();
+    const durableSaved = await persistOfflineStateWithTimeout();
+    if (!localSaved && !durableSaved) {
+      throw new Error("No local storage layer confirmed the offline verifier cache.");
+    }
+    offlineCredentialCacheToken = token;
+    return true;
+  })();
+
+  try {
+    return await offlineCredentialCachePromise;
+  } finally {
+    offlineCredentialCachePromise = null;
+  }
+}
+
 
 async function refreshActiveUserPermissions() {
   const user = activeUser;
@@ -9461,7 +9585,6 @@ async function refreshActiveUserPermissions() {
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
     // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9472,52 +9595,23 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
-    }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
+    if (!token) return;
+    // This read is always session-protected. A denied or unsupported gateway
+    // response never falls back to public teacher-table REST.
+    const data = (await fetchAllPaginated('teachers', 'name,role,permissions', 500))
+      .find(row => row.name === user.name);
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
-    const freshPermissions = data.permissions && typeof data.permissions === 'object'
-      ? data.permissions : {};
+    if (!data.permissions || typeof data.permissions !== 'object') return;
+    const freshPermissions = data.permissions;
     user.permissions = freshPermissions;
     const localRecord = user.type === 'custom'
       ? (db.customUsers || []).find(x => x.name === user.name)
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
+    // Keep cached permissions for offline continuity; protected server actions still recheck access.
     console.warn('Unable to refresh login permissions:', error);
   }
 }
@@ -9654,7 +9748,13 @@ async function finalizeLoginState() {
         }
       }
       const loaded = await loadSystemDataFromCloud();
-      if (!loaded) console.warn('Authenticated session is using the available local school snapshot.');
+      if (!loaded) {
+        console.warn('Authenticated session is using the available local school snapshot.');
+      } else {
+        void cacheCurrentPrincipalOfflineCredential().catch(error => {
+          console.warn("The authenticated offline PIN cache could not be refreshed.", error);
+        });
+      }
     })().catch(error => {
       console.warn('Background cloud load failed after login.', error);
       updateSyncStatus(false, 'تم تسجيل الدخول؛ تعذر تحميل البيانات الآن، أعد المحاولة من زر المزامنة');
@@ -9676,6 +9776,14 @@ async function finalizeLoginState() {
       await bounded(refreshActiveUserPermissions(), 7000, 'تعذر تحديث صلاحيات الحساب الآن.');
     } catch (permissionError) {
       console.warn('Permission refresh deferred after successful login.', permissionError);
+    }
+    // If this account already has a ready cloud snapshot, refresh the own-account
+    // offline verifier now. When a cloud bootstrap is still running, its success
+    // continuation performs the cache refresh after the snapshot has been applied.
+    if (navigator.onLine && cloudDataLoadState === 'ready') {
+      void cacheCurrentPrincipalOfflineCredential().catch(error => {
+        console.warn("The authenticated offline PIN cache could not be refreshed.", error);
+      });
     }
     if (!isDistronStagedPilot()) {
       try {
