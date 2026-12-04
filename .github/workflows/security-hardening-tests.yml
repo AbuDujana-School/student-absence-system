@@ -192,7 +192,20 @@ jobs:
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
           CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
-          CREATE TABLE public.duty_reports (id text PRIMARY KEY, reported_by text, status text, reviewed_by text, reviewed_at timestamptz);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY,
+            date_str text NOT NULL,
+            day_num text,
+            period integer,
+            class_name text,
+            subject text,
+            teacher_name text,
+            reported_by text,
+            status text DEFAULT 'pending',
+            reviewed_by text,
+            reviewed_at timestamptz,
+            created_at timestamptz DEFAULT now()
+          );
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
           GRANT ALL ON public.teachers, public.school_settings, public.duty_reports TO service_role;
@@ -209,3 +222,9 @@ jobs:
 
       - name: Verify browser roles are denied and service role retains access
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
+
+      - name: Apply atomic duty-report batch RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
+
+      - name: Verify atomic duty-report batches and service-only execution
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
