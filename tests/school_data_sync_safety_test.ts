@@ -602,9 +602,9 @@ Deno.test("all seven school synchronization tables use authenticated gateway rea
 
 Deno.test("custom categories and duty module settings use the authenticated write gateway", () => {
   const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
-  assert(save.includes("robustUpsert('school_settings'"), "Safe settings writes must use the gateway");
+  assert(save.includes("appDataGatewayUpsert('school_settings'"), "Safe settings writes must use the authenticated gateway");
   const writeSet = html.slice(html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_CONFLICTS"));
-  assert(writeSet.includes('"school_settings"'), "Safe settings table must be enabled on the frontend gateway");
+  assert(!writeSet.includes('"school_settings"'), "Credential-bearing settings must remain excluded from the generic batch writer");
   assert(!save.includes("sb.from('school_settings').upsert({\n        key: 'custom_categories'"), "Custom categories must not use public REST writes");
   assert(!save.includes("sb.from('school_settings').upsert({ key: 'duty_module'"), "Duty settings must not use public REST writes");
 });
