@@ -7614,11 +7614,22 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // Teacher credentials use a dedicated session-validated handler that creates
+  // accounts through the existing RPC and permits only the signed-in teacher's own PIN change.
+  // Other allowlisted roster/record/settings tables use the generic authenticated gateway.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
+    if (table === "teachers") {
+      if (onConflictCols !== "name") throw new Error("مفتاح حفظ حساب المعلم غير مطابق للإعداد المعتمد.");
+      const token = appAuthSession?.token || readAppAuthToken();
+      if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول قبل مزامنة حسابات المعلمين.");
+      const result = await appAuthRequest({ action: "app_teacher_records_sync", rows: chunk }, token);
+      if (result?.ok !== true || result.saved_count !== chunk.length) {
+        throw new Error(result?.error || "لم يؤكد الخادم اكتمال مزامنة حسابات المعلمين.");
+      }
+      continue;
+    }
     if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
@@ -8984,15 +8995,9 @@ async function saveSystemDataToCloud(options = {}) {
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
       if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
+        // The server validates account identity, preserves Student Affairs-owned
+        // permissions, creates new accounts through its credential RPC, and limits
+        // existing-account writes to the signed-in teacher's own PIN update.
         await robustUpsert('teachers', rows, 'name', 100);
       }
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
