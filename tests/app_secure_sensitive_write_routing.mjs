@@ -38,10 +38,12 @@ for (const action of [
   "app_change_own_pin",
   "admin_change_system_pin",
   "app_duty_report_upsert",
+  "app_get_own_offline_credential",
 ]) {
   assert.ok(html.includes(action), `Missing secure action ${action}`);
 }
 assert.ok(html.includes("cached.pin_hash"), "Offline teacher PIN cache must be preserved");
+assert.ok(html.includes("refreshOwnOfflineCredential"), "The signed-in account's offline credential must be refreshed through the session gateway");
 assert.ok(html.includes("app_data_gateway_write"), "Non-secret settings must use the authenticated generic writer");
 assert.ok(html.includes("app_generate_unique_pins"), "PIN generation must be server-validated, not based on downloaded PIN hashes");
 assert.ok(html.includes("pendingBeneficiaryPins.set(name, pin)"), "New beneficiary PINs must be paired with their one-time creation request");
