@@ -154,6 +154,13 @@ Deno.test("full administrator may create a school report in the school-day date 
   assertEquals(reports.get("duty-1")?.reported_by, admin.name);
 });
 
+Deno.test("general administrator duty-period bypass remains available on non-school days", async () => {
+  const friday = fixture({ principal: admin, now: new Date("2026-11-20T14:00:00+04:00") });
+  const response = await request({ rows: [pending()] }, friday.deps);
+  assertEquals(response.status, 200);
+  assertEquals(friday.reports.get("duty-1")?.day_num, "الجمعة");
+});
+
 Deno.test("additional-admin duty management is review-only and respects explicit overrides", () => {
   assertEquals(canManageDutyReports({ type: "admin", adminScope: "additional", name: "Additional", permissions: { dutyManagement: true } }), true);
   assertEquals(canManageDutyReports({ type: "admin", adminScope: "additional", name: "Additional", permissions: { dutyManagement: true, additionalAdminOverrides: { dutyManagement: false } } }), false);
