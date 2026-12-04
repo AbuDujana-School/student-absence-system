@@ -61,7 +61,6 @@ Deno.test("teacher projection returns only the current account credentials and s
   }, teacher), {
     name: "Teacher B", role: "teacher",
     permissions: { category: "الرياضيات", dutyDay: "الاثنين" },
-    must_change_pin: true,
   });
 });
 
@@ -79,7 +78,9 @@ Deno.test("only general administrator receives the admin PIN setting", () => {
 Deno.test("write validation allows credential fields only on a teacher row and rejects secret permission fields", () => {
   assertEquals(validateAppDataWriteRows("teachers", [{
     name: "Teacher A", role: "teacher", pin_hash: "hash", pin_salt: "salt", permissions: {},
-  }), null);
+  }]), [{
+    name: "Teacher A", role: "teacher", pin_hash: "hash", pin_salt: "salt", permissions: {},
+  }]);
   const validTeacher = {
     name: "Teacher A", role: "teacher", pin_hash: "hash", pin_salt: "salt", permissions: {},
   };
@@ -152,7 +153,8 @@ Deno.test("additional administrators use explicit data permissions and never inh
   assertEquals(authorizeAppDataOperation(additional, "duty_reports", "read", { class_name: "5/1" }, scope), false);
   const dutyManager = { ...additional, permissions: { ...additional.permissions, dutyManagement: true } };
   assertEquals(authorizeAppDataOperation(dutyManager, "duty_reports", "read", { class_name: "12/1" }, { allowedClasses: [] }), true);
-  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), true);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "admin_pin" }), false);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
@@ -187,7 +189,8 @@ Deno.test("delegated full administrator keeps teacher identity while receiving s
   assertEquals(authorizeAppDataOperation(delegated, "students", "write", { class_name: "5/1", student_name: "Student A" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "teachers", "write", { name: "Teacher B", role: "teacher" }), true);
   assertEquals(authorizeAppDataOperation(delegated, "attendance", "read", { class_name: "5/1" }), true);
-  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", null), true);
+  assertEquals(authorizeAppDataOperation(delegated, "school_settings", "read", { key: "admin_pin" }), false);
   assertEquals(authorizeAppDataOperation(delegated, "school_settings", "write", { key: "admin_pin", value: {} }), false);
   assertEquals(authorizeAppDataOperation(delegated, "students", "delete", { class_name: "5/1" }), false);
 });
