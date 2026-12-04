@@ -7660,6 +7660,47 @@ async function appDutyReportUpsert(rows) {
   return result;
 }
 
+let ownOfflineCredentialSessionToken = null;
+
+async function refreshOwnOfflineCredential() {
+  const token = appAuthSession?.token || readAppAuthToken();
+  const user = activeUser;
+  if (!token || !user || token !== appAuthSession?.token ||
+      ownOfflineCredentialSessionToken === token) return false;
+  const result = await appAuthRequest({ action: "app_get_own_offline_credential" }, token);
+  if (result?.ok !== true || result?.principal?.name !== user.name ||
+      result?.principal?.type !== user.type || !result.credential) {
+    throw new Error(result?.error || "لم يطابق الخادم بيانات الدخول المحلية للحساب الحالي.");
+  }
+  if (isGeneralAdminUser(user)) {
+    const credential = result.credential;
+    if (credential?.hash && credential?.salt) db.adminPin = { hash: credential.hash, salt: credential.salt };
+    else if (credential?.pin) db.adminPin = credential.pin;
+    else throw new Error("بيانات رمز المدير المستعادة غير مكتملة.");
+  } else if (user.type === "custom") {
+    const record = (db.customUsers || []).find(item => item.name === user.name);
+    if (!record || !result.credential.hash || !result.credential.salt) {
+      throw new Error("تعذر ربط بيانات PIN بالحساب المخصص الحالي.");
+    }
+    record.pin_hash = result.credential.hash;
+    record.pin_salt = result.credential.salt;
+  } else {
+    const record = (db.teachers || []).find(item => item.name === user.name);
+    if (!record || !result.credential.hash || !result.credential.salt) {
+      throw new Error("تعذر ربط بيانات PIN بحساب المعلم الحالي.");
+    }
+    record.pin_hash = result.credential.hash;
+    record.pin_salt = result.credential.salt;
+  }
+  ownOfflineCredentialSessionToken = token;
+  saveToLocalStorageSafe();
+  const persisted = await persistOfflineState();
+  if (!persisted && !saveToLocalStorageSafe()) {
+    throw new Error("تعذر حفظ بيانات PIN المحلية على هذا الجهاز.");
+  }
+  return true;
+}
+
 async function appAdminPinUpsert(
   pinRecord,
   newPin = pendingAdminPinPlaintext,
@@ -8858,6 +8899,13 @@ async function loadSystemDataFromCloud() {
       db.customCategories = catRow?.value && Array.isArray(catRow.value) ? catRow.value : [];
     }
 
+    // Keep offline sign-in available for the current account only. The server
+    // never sends other teachers' PIN hashes through the generic directory.
+    try { await refreshOwnOfflineCredential(); }
+    catch (credentialError) {
+      console.warn("Own offline credential refresh failed; existing local credentials were retained.", credentialError);
+    }
+
     if (shouldLoad('duty_reports')) {
       db.dutyModule.records = drData
         .filter(r => r.class_name !== '__CLEAN__')
@@ -10002,6 +10050,7 @@ function _performLogout() {
   pendingOwnPinPlaintext = null;
   pendingAdminPinPlaintext = null;
   pendingAdminPinForceChange = false;
+  ownOfflineCredentialSessionToken = null;
   revokeAppAuthSession();
   clearAppAuthSession();
   // Student Affairs bridge sessions belong to the previous authenticated app login.
