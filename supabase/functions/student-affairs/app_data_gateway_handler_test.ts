@@ -91,7 +91,10 @@ Deno.test("admin settings query excludes admin_pin before data is returned", asy
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) &&
+    values.join() === "duty_module,custom_categories"
+  ));
   assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
 });
 
