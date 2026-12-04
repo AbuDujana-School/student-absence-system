@@ -7556,23 +7556,34 @@ async function queueCloudDelete(table, filters) {
 }
 // Fail-closed protection: queued deletions are retained for review and are never auto-executed.
 async function flushPendingDeletes() { return false; }
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "classes",
+  "students",
+  "attendance",
+  "behaviors",
+  "teachers",
+  "school_settings",
+  "duty_reports",
+]);
 const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "classes",
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send allowlisted school changes through the authenticated app-session gateway.
+ * Teacher PIN changes, administrator PIN updates, and duty-report transitions keep
+ * dedicated reviewed routes until their server-side replacements are complete.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -7596,8 +7607,8 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
 
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
+  // Allowlisted roster, attendance, behavior, and safe operational settings use the app-session gateway.
+  // Credential-bearing and specialized tables retain their dedicated paths for now.
   // A failed gateway request is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
@@ -7622,6 +7633,34 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
   const all = [];
   let from = 0;
+
+  // Every school-sync table must use the opaque app-session gateway. The Edge
+  // Function enforces the current principal, class scope, and field projection.
+  // A failed/expired request never falls back to public anon REST.
+  if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token) throw new Error("انتهت جلسة الدخول الآمنة. أعد تسجيل الدخول لتحميل بيانات المدرسة.");
+    const gatewayPageSize = Math.min(500, Math.max(1, Number(pageSize) || 500));
+    while (true) {
+      const result = await appAuthRequest({
+        action: "app_data_gateway_read",
+        table: tableName,
+        offset: from,
+        limit: gatewayPageSize,
+      }, token);
+      if (!Array.isArray(result?.rows)) {
+        throw new Error("استجابة بوابة بيانات المدرسة غير صالحة؛ بقيت النسخة المحلية محفوظة.");
+      }
+      all.push(...result.rows);
+      if (result.next_offset === null) break;
+      if (!Number.isSafeInteger(result.next_offset) || result.next_offset <= from || result.next_offset > 100000) {
+        throw new Error("تعذر متابعة صفحات بيانات المدرسة بأمان؛ بقيت النسخة المحلية محفوظة.");
+      }
+      from = result.next_offset;
+    }
+    return all;
+  }
+
   while (true) {
     const url = new URL(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tableName)}`);
     url.searchParams.set('select', selectCols);
@@ -8910,10 +8949,11 @@ async function saveSystemDataToCloud(options = {}) {
       }
       if (rows.length) {
         // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
+        const serverTeachers = await fetchAllPaginated('teachers', 'name,permissions');
+        const requestedTeacherNames = new Set(rows.map(row => row.name));
+        const serverPermissionsByName = new Map((serverTeachers || [])
+          .filter(row => requestedTeacherNames.has(row.name))
+          .map(row => [row.name, row.permissions || {}]));
         for (const row of rows) {
           const serverPermissions = serverPermissionsByName.get(row.name);
           if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
@@ -8960,10 +9000,9 @@ async function saveSystemDataToCloud(options = {}) {
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await robustUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key', 1);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -8988,8 +9027,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
@@ -9425,8 +9463,6 @@ async function refreshActiveUserPermissions() {
   if (!user || isGeneralAdminUser(user)) return;
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
-    // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9437,40 +9473,17 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
-    }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
+    // Offline-only sessions keep their cached permissions and never query anon REST.
+    if (!token) return;
+    const result = await appAuthRequest({
+      action: 'app_data_gateway_read',
+      table: 'teachers',
+      limit: 500
+    }, token);
+    const data = Array.isArray(result?.rows)
+      ? result.rows.find(row => row?.name === user.name) || null
+      : null;
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
     const freshPermissions = data.permissions && typeof data.permissions === 'object'
@@ -9481,9 +9494,7 @@ async function refreshActiveUserPermissions() {
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
-    console.warn('Unable to refresh login permissions:', error);
+    console.warn('Unable to refresh login permissions through the authenticated gateway.');
   }
 }
 
