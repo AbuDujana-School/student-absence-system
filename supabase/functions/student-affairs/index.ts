@@ -1163,9 +1163,11 @@ async function handle(req: Request) {
       if (error) throw error;
       if (result?.ok !== true) throw new Error("Own PIN update was not confirmed.");
       // admin_manage_beneficiary revokes sessions for this account on PIN rotation.
-      // Issue a replacement session only after the database confirms the new credential.
-      const refreshedSession = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
-      return reply(200, { ok: true, ...refreshedSession, principal });
+      // Reload the canonical principal so the new session includes the updated PIN state.
+      const refreshedPrincipal = await currentAppPrincipal(principal.type, principal.name);
+      if (!refreshedPrincipal) throw new Error("Updated principal could not be reloaded.");
+      const refreshedSession = await issueAppSession(appSessionStore, refreshedPrincipal, Date.now(), SESSION_HOURS);
+      return reply(200, { ok: true, ...refreshedSession, principal: refreshedPrincipal });
     } catch (error) {
       console.error("Secure own PIN update failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر حفظ رمز الدخول الجديد. لم يتم تأكيد التغيير." });
@@ -1208,7 +1210,8 @@ async function handle(req: Request) {
         );
       };
       const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
-      for (const row of rows) {
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
         const name = String(row.name).trim();
         const role = row.role;
         if (!roles.has(role) || !row.permissions || typeof row.permissions !== "object" ||
@@ -1309,8 +1312,9 @@ async function handle(req: Request) {
       const immutableFields = ["date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "created_at"];
       const normalize = (value: unknown) => value === null || value === undefined ? "" : String(value);
 
-      for (const row of rows) {
-        const id = ids[rows.indexOf(row)];
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        const id = ids[rowIndex];
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row.date_str || "")) ||
             !Number.isInteger(Number(row.day_num)) || Number(row.day_num) < 0 || Number(row.day_num) > 6 ||
             !(typeof row.period === "string" || typeof row.period === "number") ||
