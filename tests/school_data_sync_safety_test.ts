@@ -584,3 +584,23 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
   const review = section("function openPendingDeleteReview()", "async function initDefaults()");
   assert(review.includes("if (!canReviewPendingDeletes())"), "The review modal must enforce the scoped deletion-review authorization");
 });
+
+
+Deno.test("classes, students, attendance and behavior are read only through the authenticated app-data gateway", () => {
+  const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
+  const declarations = html.slice(html.indexOf("const APP_DATA_GATEWAY_READ_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"));
+  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+    assert(declarations.includes('"' + table + '"'), "Missing authenticated read allowlist entry for " + table);
+  }
+  assert(declarations.includes("new Set(["), "Read allowlist must be explicit and closed");
+  const gatewayStart = fetcher.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))");
+  const directRestStart = fetcher.indexOf("new XMLHttpRequest()");
+  assert(gatewayStart >= 0 && directRestStart > gatewayStart, "Protected school tables must branch to the session gateway before any public REST request");
+  const gateway = fetcher.slice(gatewayStart, directRestStart);
+  assert(gateway.includes('action: "app_data_gateway_read"'), "Protected reads must use the authenticated gateway action");
+  assert(gateway.includes("appAuthSession?.token || readAppAuthToken()"), "Protected reads must use the verified app session token");
+  assert(gateway.includes("if (!token) throw"), "Missing app sessions must fail closed");
+  assert(gateway.includes("if (result.next_offset === null) break"), "Gateway pagination must terminate only on the server's explicit null continuation");
+  assert(!gateway.includes("getSupabasePublicDataHeaders"), "Protected read branch must never use public anon Data API headers");
+  assert(!gateway.includes("allowLegacyFallback"), "Protected reads must never downgrade to direct REST for legacy deployments");
+});
