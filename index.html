@@ -7608,7 +7608,7 @@ async function generateUniquePin() {
       throw new Error("يلزم اتصال آمن مع الخادم لتوليد رمز PIN فريد.");
     }
     const result = await appAuthRequest({ action: "app_generate_unique_pins", count: 20 }, token);
-    if (result?.ok !== true || !Array.isArray(result.pins) || result.pins.some(pin => !/^\\d{4}$/.test(String(pin)))) {
+    if (result?.ok !== true || !Array.isArray(result.pins) || result.pins.some(pin => !/^\d{4}$/.test(String(pin))) {4}$/.test(String(pin)))) {
       throw new Error(result?.error || "لم يؤكد الخادم توليد رموز PIN فريدة.");
     }
     generatedUniquePinPool = [...result.pins];
