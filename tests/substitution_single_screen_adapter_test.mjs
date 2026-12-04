@@ -314,3 +314,18 @@ test('absence reason picker has the five requested glass colors and mobile botto
  assert.ok(workflow.includes('background:linear-gradient(135deg,#064E3B,#047857)!important'));
  assert.ok(workflow.includes('data-absence-reason-confirm'));
 });
+
+
+test('reserve reports use the authenticated distributor department independently of the absent teacher department',()=>{
+ const backend=fs.readFileSync(new URL('../supabase/functions/timetable-management/index.ts',import.meta.url),'utf8');
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ assert.match(backend,/select\([^\n]*created_by/);
+ assert.match(backend,/distributorDepartmentName:resolveSubstitutionDistributorDepartmentName\(row\.created_by,directory\)/);
+ assert.match(backend,/distributorDepartmentName:actorDepartmentName/);
+ assert.match(html,/function substitutionDistributorDepartmentLabel\(/);
+ assert.match(html,/قسم التوزيع/);
+ assert.doesNotMatch(html,/const departmentTitle=document\.querySelector\('#subxReserveDepartmentChoiceCards/);
+ assert.doesNotMatch(html,/response\?\.departmentName\|\|'قسمك'/);
+ assert.match(workflow,/قسم التوزيع:/);
+ assert.match(workflow,/group\.distributorDepartmentName/);
+});

@@ -116,9 +116,12 @@ Deno.test("department options use a softer modern glass treatment and the smart 
 
 Deno.test("WhatsApp uses the requested department/date/absent-teacher/lesson message layout", () => {
   const share = section("function buildShareMessage(){", "\n  window.substitutionShareWhatsapp=function(){");
-  assert(share.includes("data-reserve-department-title"), "The department title must be read dynamically from the active school department");
+  assert(share.includes("substitutionDistributorDepartmentLabel"), "The distributor department must come from authenticated distributor data, not the visual department card");
+  assert(share.includes("currentPlan.distributorDepartmentName"), "The current plan must retain the authenticated distributor department");
+  assert(!share.includes("data-reserve-department-title"), "The report must not infer its department from the choice-card title");
   assert(share.includes("✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨"), "The share must use the approved report title");
-  assert(share.includes('message+="📚 *المادة:* "+tick+department+tick+"\\n";'), "The selected department must be shown as the subject");
+  assert(share.includes('message+="🏷️ *قسم التوزيع:* "+tick+department+tick+"\\n";'), "The authenticated distributor department must be shown as a separate distribution label");
+  assert(!share.includes('message+="📚 *المادة:* "+tick+department+tick+"\\n";'), "A department must never be mislabeled as the lesson subject");
   assert(share.includes('message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";'), "The Arabic weekday and date must be shown in bold");
   assert(share.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";'), "Each absent teacher must be numbered in Arabic and shown in inline code");
   assert(share.includes('message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||\'غير محدد\')+tick+"\\n";'), "Each lesson must use the requested bullet and class formatting");

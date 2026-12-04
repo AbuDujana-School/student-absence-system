@@ -12,6 +12,7 @@ import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeach
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
 import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
+import { resolveSubstitutionDistributorDepartmentName } from "./distributor_department.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -754,7 +755,7 @@ async function handle(req: Request) {
     );
     const archiveDepartment=targetDepartmentId?directory.find((teacher:any)=>teacher.role==="teacher"&&String(teacher.departmentId||"")===targetDepartmentId):null;
     const rows=await fetchAllSubstitutionRows((from,to)=>db.from("timetable_assignments")
-      .select("id,version_id,teacher_name,absent_teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject,reserve_reason,absence_reason,created_at,reserve_created_at")
+      .select("id,version_id,teacher_name,absent_teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject,reserve_reason,absence_reason,created_by,created_at,reserve_created_at")
       .eq("assignment_type","substitution").gte("assignment_date",dateFrom).lte("assignment_date",dateTo)
       .order("assignment_date").order("period").order("id").range(from,to));
     const todayInMuscat=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -783,7 +784,7 @@ async function handle(req: Request) {
           (principal.type==="admin"
             ? isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed"].includes(String(row.status||""))
             : hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat))),
-        absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+        absentTeacherName:String(row.absent_teacher_name||""),distributorDepartmentName:resolveSubstitutionDistributorDepartmentName(row.created_by,directory)||"غير محدد",substituteTeacherName:String(row.teacher_name||""),
         period:Number(row.period),className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
         subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),
         status:String(row.status||"assigned"),versionId:String(row.version_id||""),
@@ -1743,6 +1744,7 @@ async function handle(req: Request) {
         .filter((name:string|null):name is string=>Boolean(name)));
       const actorDirectoryEntry=directory.find((t:any)=>t.name===principal.name);
       const actorDepartmentId=actorDirectoryEntry?.departmentId||"";
+      const actorDepartmentName=resolveSubstitutionDistributorDepartmentName(principal.name,directory);
       const customReserveScopeAllows=(absentName:string, substituteName?:string)=>{
         const absentTeacher=directory.find((teacher:any)=>teacher.role==="teacher"&&teacher.name===absentName);
         const substituteTeacher=substituteName
@@ -1848,7 +1850,7 @@ async function handle(req: Request) {
       if(!absentTeacherName && !["timetable_substitution_batch_preview","timetable_substitution_batch_save","timetable_substitution_stats","timetable_substitution_archive","timetable_substitution_update","timetable_substitution_update_batch"].includes(String(body.action||"")))return reply(200,{ok:true,active:true,version:activeVersion,absentTeachers});
       const timetable:TimetableEntry[]=dayCells.filter((c:any)=>c.matched_teacher_name).map((c:any)=>({teacherId:String(c.matched_teacher_name),weekday:String(c.weekday),period:Number(c.period),className:Array.isArray(c.class_sections)?c.class_sections.join("، "):"",subject:String(c.subject||""),status:c.cell_status}));
       const assignmentRows=await fetchAllSubstitutionRows((from,to)=>db.from("timetable_assignments")
-        .select("id,version_id,source_cell_id,teacher_name,absent_teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject,reserve_reason,absence_reason")
+        .select("id,version_id,source_cell_id,teacher_name,absent_teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject,reserve_reason,absence_reason,created_by")
         .order("id").range(from,to));
       // Keep the full available history for fair cumulative ranking. The policy
       // separately scopes hard double-booking checks to the selected date/cell.
@@ -1871,7 +1873,7 @@ async function handle(req: Request) {
             canDelete:String(row.version_id)===String(activeVersion.id)&&
               (principal.type==="admin"?isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed","completed"].includes(String(row.status||"")):
                 hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
-            absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+            absentTeacherName:String(row.absent_teacher_name||""),distributorDepartmentName:resolveSubstitutionDistributorDepartmentName(row.created_by,directory)||"غير محدد",substituteTeacherName:String(row.teacher_name||""),
             departmentName:String(directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.departmentName||
               directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.department||""),
             period:Number(row.period),className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
@@ -2044,7 +2046,7 @@ async function handle(req: Request) {
           include_other_departments:includeOtherDepartments,
         }});
         if(error)throw error;
-        return reply(201,{ok:true,result:data,assignmentCount:normalized.length});
+        return reply(201,{ok:true,result:data,assignmentCount:normalized.length,distributorDepartmentName:actorDepartmentName||"غير محدد"});
       }
       if(body.action==="timetable_substitution_batch_preview"){
         const selectedNames:string[]=Array.isArray(body.absentTeacherNames)?Array.from(new Set<string>(body.absentTeacherNames.map((name:any)=>String(name||"").trim()).filter(Boolean))):[];
@@ -2088,14 +2090,14 @@ async function handle(req: Request) {
             (principal.type==="admin"
               ? isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)&&["assigned","confirmed","completed"].includes(String(row.status||""))
               : hasReservePermission&&["assigned","confirmed"].includes(String(row.status||""))&&isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)),
-          absentTeacherName:String(row.absent_teacher_name||""),substituteTeacherName:String(row.teacher_name||""),
+          absentTeacherName:String(row.absent_teacher_name||""),distributorDepartmentName:resolveSubstitutionDistributorDepartmentName(row.created_by,directory)||"غير محدد",substituteTeacherName:String(row.teacher_name||""),
           departmentName:String(directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.departmentName||
             directory.find((teacher:any)=>teacher.name===String(row.absent_teacher_name||""))?.department||""),
           weekday:String(row.weekday),period:Number(row.period),
           className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
           subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),status:String(row.status||"assigned"),
         }));
-        return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,...plan});
+        return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,distributorDepartmentName:actorDepartmentName||"غير محدد",...plan});
       }
       if(body.action==="timetable_substitution_stats"){
         if(principal.type!=="admin"&&!String(actorDepartmentId||"").trim()){

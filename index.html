@@ -15304,6 +15304,7 @@ async function timetableLoadOtherDepartmentOptions(checkboxId,selectId) {
   const response=await appAuthRequest({action:"timetable_substitution_departments"},token);
   const departments=Array.isArray(response.departments)?response.departments:[];
   if(checkboxId==="substitutionOtherDepartments"){
+    window.substitutionActorDepartmentName=String(response?.actorDepartmentName||"").trim();
     window.substitutionOtherDepartmentsData=departments;
     const selectedIds=select.multiple?previousIds:(previous?[previous]:[]);
     const allowedNames=new Set(departments.filter(item=>selectedIds.includes(String(item.id))).flatMap(item=>(item.teachers||[]).map(teacher=>String(teacher.name||"")).filter(Boolean)));
@@ -17111,6 +17112,7 @@ async function timetableSaveOwner() {
         otherDepartmentIds,
         otherTeacherNames
       },getToken());
+      currentPlan.distributorDepartmentName=String(result?.distributorDepartmentName||currentPlan.distributorDepartmentName||window.substitutionActorDepartmentName||"").trim();
       savedPlan=true;
       const status=document.getElementById('substitutionSaveStatus');
       if(status)status.textContent='تم حفظ '+(result.assignmentCount||currentPlan.assignments.length)+' تكليفاً بنجاح. جميع الحصص حُفظت كعملية واحدة.';
@@ -17127,6 +17129,11 @@ async function timetableSaveOwner() {
       if(button)button.innerHTML='<i class="fa-solid fa-floppy-disk ml-2"></i>اعتماد وحفظ التوزيع';
     }
   };
+  function substitutionDistributorDepartmentLabel(records,fallback){
+    const labels=[...new Set((Array.isArray(records)?records:[])
+      .map(item=>String(item?.distributorDepartmentName||"").trim()).filter(Boolean))];
+    return labels.join("، ")||String(fallback||"").trim()||"غير محدد";
+  }
   function buildShareMessage(){
     if(!currentPlan)return '';
     const date=selectedDate(),weekday=weekdayFor(date);
@@ -17134,11 +17141,15 @@ async function timetableSaveOwner() {
     const formattedDate=Number.isFinite(parsedDate.getTime())
       ? new Intl.DateTimeFormat('ar-OM',{day:'numeric',month:'long',year:'numeric',numberingSystem:'arab',timeZone:'Asia/Muscat'}).format(parsedDate)
       : dateLabel(date);
-    const departmentTitle=document.querySelector('#subxReserveDepartmentChoiceCards [data-reserve-department-title]');
-    const rawDepartment=String(departmentTitle?.dataset.departmentName||departmentTitle?.textContent||'').trim();
-    const department=/التوزيع\s+لمعلمي\s+قسمك/.test(rawDepartment)
-      ? 'قسمك'
-      : rawDepartment.replace(/^التوزيع\s+لمعلمي\s+قسم\s*/,'').trim()||'قسمك';
+    const distributorRows=[
+      ...(currentPlan.existingAssignments||[]),
+      ...(currentPlan.assignments||[]).map(item=>({...item,distributorDepartmentName:currentPlan.distributorDepartmentName||window.substitutionActorDepartmentName||""})),
+      ...(currentPlan.unassigned||[]),
+    ];
+    const department=substitutionDistributorDepartmentLabel(
+      distributorRows,
+      currentPlan.distributorDepartmentName||window.substitutionActorDepartmentName
+    );
     const formatArabicDigits=function(value){
       const digits='٠١٢٣٤٥٦٧٨٩';
       return String(value??'').replace(/[0-9]/g,digit=>digits[Number(digit)]);
@@ -17146,7 +17157,7 @@ async function timetableSaveOwner() {
     const tick=String.fromCharCode(96);
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
-    message+="📚 *المادة:* "+tick+department+tick+"\n";
+    message+="🏷️ *قسم التوزيع:* "+tick+department+tick+"\n";
     message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\n\n";
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     const groups=new Map();
@@ -17192,12 +17203,15 @@ async function timetableSaveOwner() {
         .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
       if(!records.length)throw new Error('لم يعثر الأرشيف على تكليفات معتمدة لهذا التاريخ؛ لن يتم إنشاء ملف فارغ.');
       if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
-      const departmentName=String(response?.departmentName||'قسمك').trim()||'قسمك';
+      const departmentName=substitutionDistributorDepartmentLabel(
+        records,
+        currentPlan.distributorDepartmentName||window.substitutionActorDepartmentName
+      );
       window.timetableDailyPrintArchiveRange(records,{
         archiveMode:false,
         showDepartment:false,
-        pageTitle:'توزيع الاحتياط لمادة '+departmentName,
-        documentTitle:'كشف توزيع الاحتياط — '+departmentName+' — '+date
+        pageTitle:'توزيع الاحتياط لقسم '+departmentName,
+        documentTitle:'كشف توزيع الاحتياط — قسم '+departmentName+' — '+date
       });
       showToast('تم تجهيز كشف PDF من التوزيع المحفوظ والمعتمد.','success');
     }catch(error){
@@ -17429,7 +17443,12 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
      date,groups:Array.from(absent.values()).sort((a,b)=>a.absentName.localeCompare(b.absentName,'ar')).map(group=>({...group,rows:group.rows.slice().sort((a,b)=>Number(a.period)-Number(b.period))}))
    })).filter(day=>day.groups.length>0);
  }
- function subxArchiveRenderDays(host,records,includeDepartment){
+ function subxArchiveDistributorDepartmentLabel(records,fallback){
+    const names=[...new Set((Array.isArray(records)?records:[])
+      .map(row=>String(row?.distributorDepartmentName||"").trim()).filter(Boolean))];
+    return names.join("، ")||String(fallback||"").trim()||"غير محدد";
+  }
+  function subxArchiveRenderDays(host,records,includeDepartment){
    if(!host)return;const days=subxArchiveBuildDays(records,includeDepartment);
    if(!days.length){host.innerHTML='<div class="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-7 text-center text-sm font-bold text-slate-500">لا توجد توزيعات احتياط في الأيام المنتهية ضمن الفترة المحددة.</div>';return;}
    host.innerHTML=days.map(day=>{
@@ -17437,8 +17456,10 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
      const people=day.groups.map(group=>{
        const reason=group.absenceReason&&group.absenceReason!=='-'&&group.absenceReason!=='—'?'<span class="rounded-lg bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">سبب الغياب: '+escapeHtml(group.absenceReason)+'</span>':'';
        const departmentLine=includeDepartment&&group.departmentName?'<span class="mt-1 block text-[10px] font-semibold text-indigo-700">التخصص/القسم: '+escapeHtml(group.departmentName)+'</span>':'';
+       const distributorDepartment=subxArchiveDistributorDepartmentLabel(group.rows,"");
+       const distributorLine=distributorDepartment?'<span class="mt-1 block text-[10px] font-semibold text-teal-700">قسم التوزيع: '+escapeHtml(distributorDepartment)+'</span>':'';
        const rows=group.rows.map(row=>'<div class="grid grid-cols-1 gap-2 rounded-xl border border-slate-100 bg-white/80 p-3 text-[11px] sm:grid-cols-[.65fr_1fr_1.2fr_1fr] sm:items-center"><span class="font-black text-teal-800">الحصة '+escapeHtml(String(row.period??'—'))+'</span><span class="text-slate-600">الصف: '+escapeHtml(row.className||'—')+'</span><span class="font-bold text-slate-800">البديل: '+escapeHtml(row.substituteTeacherName||'—')+'</span><span class="text-slate-500">سبب الاحتياط: '+escapeHtml(row.reason||'—')+'</span></div>').join('');
-       return '<section class="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 sm:p-4"><div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong class="block text-sm font-black text-slate-900">المعلم الغائب: '+escapeHtml(group.absentName)+'</strong>'+departmentLine+'</div><span class="rounded-full bg-teal-100 px-3 py-1 text-[10px] font-black text-teal-900">'+group.rows.length+' حصة</span></div><div class="mb-3 flex flex-wrap gap-2">'+reason+'</div><div class="space-y-2">'+rows+'</div></section>';
+       return '<section class="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 sm:p-4"><div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="min-w-0"><strong class="block text-sm font-black text-slate-900">المعلم الغائب: '+escapeHtml(group.absentName)+'</strong>'+departmentLine+distributorLine+'</div><span class="rounded-full bg-teal-100 px-3 py-1 text-[10px] font-black text-teal-900">'+group.rows.length+' حصة</span></div><div class="mb-3 flex flex-wrap gap-2">'+reason+'</div><div class="space-y-2">'+rows+'</div></section>';
      }).join('');
      return '<article class="subx-glass-card overflow-hidden rounded-3xl border border-white/80 p-3 shadow-sm sm:p-4"><header class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-gradient-to-l from-sky-50 via-white to-cyan-50 px-4 py-3 shadow-sm dark:border-sky-300 dark:from-sky-50 dark:via-white dark:to-cyan-50"><div class="min-w-0"><p class="text-xs font-black tracking-wide text-sky-800">يوم يحتوي على توزيعات</p><h3 class="mt-1 text-xl font-black leading-relaxed text-slate-950 sm:text-2xl">'+escapeHtml(subxArchiveFormatDate(day.date))+'</h3></div><div class="flex gap-2"><span class="rounded-full bg-indigo-50 px-3 py-1.5 text-[10px] font-black text-indigo-800">'+day.groups.length+' معلم غائب</span><span class="rounded-full bg-teal-50 px-3 py-1.5 text-[10px] font-black text-teal-800">'+lessonCount+' حصة</span></div></header><div class="space-y-3">'+people+'</div></article>';
    }).join('');
@@ -17473,12 +17494,12 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
        return;
      }
      if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
-     const departmentName=String(response?.departmentName||state.departmentName||access.departmentName||'القسم المحدد').trim();
+     const departmentName=subxArchiveDistributorDepartmentLabel(records);
      window.timetableDailyPrintArchiveRange(records,{
        archiveMode:false,
        showDepartment:false,
-       pageTitle:'توزيع الاحتياط لمادة '+departmentName,
-       documentTitle:'ملف توزيع الاحتياط — '+departmentName+' — '+date
+       pageTitle:'توزيع الاحتياط لقسم '+departmentName,
+       documentTitle:'ملف توزيع الاحتياط — قسم '+departmentName+' — '+date
      });
      if(status)status.textContent='تم تجهيز PDF من '+records.length+' تكليف محفوظ. عند أي تعديل لاحق، اضغط الزر مجدداً لجلب النسخة المحدّثة.';
    }catch(error){
@@ -17535,8 +17556,12 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    const state=reserveArchiveDashboardState[mode],prefix=mode==='school'?'subxArchiveSchool':'subxArchiveDepartment',from=document.getElementById(prefix+'From')?.value||'',to=document.getElementById(prefix+'To')?.value||'',selectedDepartment=document.getElementById('subxArchiveDepartmentSelect')?.value||state.departmentId||'';
    if(!state.records.length||state.from!==from||state.to!==to||(!modeIsSchool(mode)&&state.departmentId!==selectedDepartment)){subxArchiveSetStatus(mode,'اعرض السجلات للفترة المحددة أولاً قبل إنشاء ملف PDF.',true);return;}
    if(typeof window.timetableDailyPrintArchiveRange!=='function'){subxArchiveSetStatus(mode,'قالب كشف الاحتياط الرسمي غير جاهز. حدّث الصفحة وحاول مجدداً.',true);return;}
-   const isSchool=mode==='school',departmentName=state.departmentName||'القسم المحدد',title=isSchool?'أرشيف احتياط المدرسة':'أرشيف توزيع الاحتياط للقسم/المادة — '+departmentName;
-   window.timetableDailyPrintArchiveRange(state.records,{archiveMode:true,showDepartment:isSchool,pageTitle:title,documentTitle:isSchool?'أرشيف احتياط المدرسة':'أرشيف احتياط '+departmentName});
+   const isSchool=mode==='school',departmentName=state.departmentName||'القسم المحدد';
+   const distributorDepartment=subxArchiveDistributorDepartmentLabel(state.records);
+   const title=isSchool
+     ?'أرشيف احتياط المدرسة — قسم التوزيع: '+distributorDepartment
+     :'أرشيف توزيع الاحتياط للقسم/المادة — '+departmentName+' — قسم التوزيع: '+distributorDepartment;
+   window.timetableDailyPrintArchiveRange(state.records,{archiveMode:true,showDepartment:isSchool,pageTitle:title,documentTitle:isSchool?'أرشيف احتياط المدرسة — قسم التوزيع: '+distributorDepartment:'أرشيف احتياط '+departmentName+' — قسم التوزيع: '+distributorDepartment});
  }
  function modeIsSchool(mode){return mode==='school';}
  async function loadArchiveDashboard(){
