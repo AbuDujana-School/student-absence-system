@@ -180,9 +180,8 @@ export async function handleAppDutyReportSync(
       return reply(404, { error: "لا يمكن إنشاء بلاغ بحالة مراجعة مسبقة." }, deps.headers);
     }
     if (!knownClasses.has(row.class_name)) return reply(400, { error: "الصف المحدد غير موجود في سجل المدرسة." }, deps.headers);
-    if (!SCHOOL_DAYS.includes(current.weekday)) return reply(403, { error: "تسجيل بلاغ المناوبة متاح في أيام الدراسة فقط." }, deps.headers);
     if (!hasFullAdminBypass(principal)) {
-      if (!dutySetting ||
+      if (!SCHOOL_DAYS.includes(current.weekday) || !dutySetting ||
           !canReadDutyReportPeriod({
             principalType: principal.type,
             permissions: principal.permissions || {},
