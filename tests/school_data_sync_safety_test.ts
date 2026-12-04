@@ -424,8 +424,9 @@ Deno.test("verified secure sessions reuse server-returned permissions without a 
   const gatewayRead = refresh.indexOf("action: 'app_data_gateway_read'");
   assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
   assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy sessions must retain their compatibility fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "Legacy sessions must retain the existing permissions refresh path");
+  assert(refresh.includes("if (!token) return"), "Offline-only sessions must use cached permissions without a public read");
+  assert(refresh.includes("result?.rows.find(row => row?.name === user.name)"), "Gateway refresh must select the authenticated account from the directory");
+  assert(!refresh.includes("allowLegacyFallback") && !refresh.includes("sb.from('teachers')"), "Legacy public REST fallback must be removed");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
   assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"), "A restored secure session must be verified before permissions are reused");
