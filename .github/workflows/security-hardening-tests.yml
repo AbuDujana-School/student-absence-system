@@ -9,6 +9,7 @@ on:
       - "supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql"
       - "tests/app_secure_school_reads_test.mjs"
       - "tests/app_secure_sensitive_write_routing.mjs"
+      - "tests/app-sync-gateway-write-routing.test.mjs"
       - "index.html"
       - ".github/workflows/security-hardening-tests.yml"
   push:
@@ -165,6 +166,7 @@ jobs:
         run: |
           node tests/app_secure_school_reads_test.mjs
           node tests/app_secure_sensitive_write_routing.mjs
+          node --test tests/app-sync-gateway-write-routing.test.mjs
 
       - name: Set up Deno for authenticated gateway and PIN policies
         uses: denoland/setup-deno@v2
