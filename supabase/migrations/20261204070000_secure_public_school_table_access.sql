@@ -57,18 +57,6 @@ begin
     );
   end loop;
 
-  -- Preserve server-side access used by authenticated Edge Functions.
-  grant usage on schema public to service_role;
-  grant all privileges on table
-    public.classes,
-    public.students,
-    public.teachers,
-    public.attendance,
-    public.behaviors,
-    public.school_settings,
-    public.duty_reports
-  to service_role;
-
   -- Preserve identity/serial inserts for service-role teacher and roster writes.
   for v_sequence in
     select distinct pg_get_serial_sequence(
@@ -94,5 +82,17 @@ begin
   end loop;
 end;
 $migration$;
+
+-- Preserve server-side access used by authenticated Edge Functions.
+grant usage on schema public to service_role;
+grant all privileges on table
+  public.classes,
+  public.students,
+  public.teachers,
+  public.attendance,
+  public.behaviors,
+  public.school_settings,
+  public.duty_reports
+to service_role;
 
 commit;
