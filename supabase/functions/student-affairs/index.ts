@@ -1419,7 +1419,11 @@ async function handle(req: Request) {
       }
       const canManage = canReviewDutyReports(principal, hasFullAdministrativeAccess(principal));
       const canSubmit = canSubmitDutyReports(principal);
-      const normalized: Array<{ row: any; operation: "insert" | "update" }> = [];
+      const normalized: Array<{
+        row: any;
+        operation: "insert" | "update";
+        expectedSource?: Record<string, unknown>;
+      }> = [];
 
       for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         const row = rows[rowIndex];
@@ -1473,6 +1477,16 @@ async function handle(req: Request) {
         }
         normalized.push({
           operation: "update",
+          expectedSource: {
+            date_str: row.date_str,
+            day_num: row.day_num,
+            period: row.period,
+            class_name: row.class_name,
+            subject: row.subject,
+            teacher_name: row.teacher_name,
+            reported_by: row.reported_by,
+            created_at: row.created_at,
+          },
           row: {
             id,
             status: row.status,
@@ -1482,13 +1496,21 @@ async function handle(req: Request) {
         });
       }
 
-      // All rows are validated and authorized before the first write.
-      for (const item of normalized) {
-        const query = item.operation === "insert"
-          ? db.from("duty_reports").insert(item.row)
-          : db.from("duty_reports").update(item.row).eq("id", item.row.id);
-        const { error } = await query;
+      // The server-side batch RPC writes every insert/review in one PostgreSQL
+      // statement. Any conflict or stale source row aborts the complete batch.
+      if (normalized.length > 0) {
+        const batch = normalized.map(item => ({
+          operation: item.operation,
+          row: item.row,
+          expected_source: item.expectedSource ?? null,
+        }));
+        const { data: result, error } = await db.rpc("app_upsert_duty_report_batch", {
+          p_rows: batch,
+        });
         if (error) throw error;
+        if (result?.ok !== true || result.saved_count !== normalized.length) {
+          throw new Error("Duty report batch was not confirmed in full.");
+        }
       }
       return reply(200, { ok: true, saved_count: rows.length });
     } catch (error) {
