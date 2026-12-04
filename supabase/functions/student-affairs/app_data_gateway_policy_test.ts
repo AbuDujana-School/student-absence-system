@@ -1,6 +1,7 @@
 import {
   authorizeAppDataOperation,
   projectAppDataRow,
+  projectAppDataRowForPrincipal,
   validateAppDataWriteRows,
 } from "./app_data_gateway_policy.ts";
 import { assertEquals } from "jsr:@std/assert@1";
@@ -175,14 +176,62 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
 });
 
 
-Deno.test("authenticated teachers can read safe teacher directory rows but never PIN credential fields", () => {
+Deno.test("regular teachers receive only operational category and duty metadata for other teacher profiles", () => {
   const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
-  const other = { name: "Teacher B", role: "teacher", permissions: { dutyDay: "Sunday" }, pin_hash: "secret", pin_salt: "salt" };
+  const other = {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: {
+      category: "علوم",
+      dutyDay: "Sunday",
+      admin: true,
+      additionalAdmin: true,
+      teachers: true,
+      users: true,
+      studentAffairs: true,
+      student_affairs_role: "team_leader",
+      reserve: true,
+    },
+    pin_hash: "secret",
+    pin_salt: "salt",
+  };
   assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", other), true);
-  assertEquals(projectAppDataRow("teachers", other), {
-    name: "Teacher B", role: "teacher", permissions: { dutyDay: "Sunday" },
+  assertEquals(projectAppDataRowForPrincipal("teachers", other, teacher), {
+    name: "Teacher B", role: "teacher", permissions: { category: "علوم", dutyDay: "Sunday" },
   });
   assertEquals(authorizeAppDataOperation(teacher, "teachers", "write", other), false);
+});
+
+Deno.test("a teacher retains their own non-secret permission profile for the signed-in app session", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const own = {
+    name: "Teacher A",
+    role: "teacher",
+    permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
+    pin_hash: "secret",
+    pin_salt: "salt",
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", own, teacher), {
+    name: "Teacher A",
+    role: "teacher",
+    permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
+  });
+});
+
+Deno.test("authorized administrators retain full non-secret teacher directory permissions", () => {
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
+  const other = {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "علوم", admin: true, additionalAdmin: true, studentAffairs: true },
+    pin_hash: "secret",
+    pin_salt: "salt",
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", other, admin), {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "علوم", admin: true, additionalAdmin: true, studentAffairs: true },
+  });
 });
 
 Deno.test("regular app sessions may read only non-secret duty and category settings", () => {
