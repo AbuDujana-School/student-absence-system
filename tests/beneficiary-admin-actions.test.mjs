@@ -116,3 +116,35 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
 });
+
+
+test("single teacher creation uses the secure beneficiary endpoint and exposes PIN only after server confirmation", () => {
+  const helper = functionBody(html, "async function createBeneficiaryWithGeneratedPin", "function cacheCreatedBeneficiaryLocally");
+  assert.match(helper, /action:s*['"]admin_create_beneficiary['"]/);
+  assert.match(helper, /principal_name:s*name/);
+  assert.match(helper, /principal_role:s*role/);
+  assert.match(helper, /pin_hash:s*credential.hash/);
+  assert.match(helper, /pin_salt:s*credential.salt/);
+  assert.ok(helper.indexOf("await appAuthRequest") < helper.indexOf("return { pin, credential }"));
+  const add = functionBody(html, "async function addNewTeacher()", "async function bulkAddTeachers(evt)");
+  assert.ok(add.indexOf("await createBeneficiaryWithGeneratedPin") < add.indexOf("showPinModal(name, created.pin)"));
+  assert.doesNotMatch(add, /dirtySets.teachers.add|saveSystemDataToCloud/);
+});
+
+test("bulk and custom account creation never use the generic public teacher-table upsert", () => {
+  const bulk = functionBody(html, "async function bulkAddTeachers(evt)", "function showPinModal(name, pin)");
+  assert.match(bulk, /await createBeneficiaryWithGeneratedPin(name, 'teacher', permissions)/);
+  assert.match(bulk, /showBulkPinModal(created, skipped)/);
+  assert.doesNotMatch(bulk, /dirtySets.teachers.add|saveSystemDataToCloud/);
+  const custom = functionBody(html, "async function addCustomUser()", "function renderCustomUsersList()");
+  assert.match(custom, /await createBeneficiaryWithGeneratedPin(name, 'custom', permissions)/);
+  assert.ok(custom.indexOf("await createBeneficiaryWithGeneratedPin") < custom.indexOf("showPinModal(name, created.pin)"));
+  assert.doesNotMatch(custom, /dirtySets.teachers.add|saveSystemDataToCloud/);
+});
+
+test("admin-side local profile cache never keeps another account's new PIN verifier", () => {
+  const cache = functionBody(html, "function cacheCreatedBeneficiaryLocally", "async function addNewTeacher()");
+  assert.match(cache, /credential_revision:s*null/);
+  assert.doesNotMatch(cache, /pin_hash|pin_salt/);
+  assert.match(cache, /persistOfflineStateWithTimeout/);
+});
