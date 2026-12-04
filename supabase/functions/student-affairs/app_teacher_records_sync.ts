@@ -11,7 +11,7 @@ type TeacherSyncDependencies = {
   headers: HeadersInit;
   db: {
     from(table: string): any;
-    rpc(name: string, args: Record<string, unknown>): Promise<{ data: unknown; error: any }>;
+    rpc(name: string, args: Record<string, unknown>): any;
   };
   readSession(authorization: string | null): Promise<TeacherSyncSession>;
 };
@@ -236,10 +236,11 @@ export async function handleAppTeacherRecordsSync(
       continue;
     }
 
+    const existingPermissions = isRecord(existing.permissions) ? existing.permissions : {};
     const isSelfTeacherPinChange = principal.type === "teacher" &&
       principal.name === row.name &&
       row.role === "teacher" &&
-      existing.permissions?.additionalAdmin !== true;
+      existingPermissions.additionalAdmin !== true;
 
     if (isSelfTeacherPinChange && existing.pin_hash !== row.pin_hash && existing.pin_salt !== row.pin_salt &&
         sameValue(storedPermissions, incomingPermissions, true) &&
