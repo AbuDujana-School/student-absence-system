@@ -6,7 +6,9 @@ on:
       - "supabase/migrations/**"
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
+      - "supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/app_secure_sensitive_write_routing.mjs"
       - "index.html"
       - ".github/workflows/security-hardening-tests.yml"
   push:
@@ -144,3 +146,52 @@ jobs:
 
       - name: Verify browser roles are denied and service role retains reads
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql
+
+  private-teacher-settings-duty:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: private_teacher_settings_duty_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify sensitive browser reads and writes use app sessions
+        run: |
+          node tests/app_secure_school_reads_test.mjs
+          node tests/app_secure_sensitive_write_routing.mjs
+
+      - name: Start isolated PostgreSQL
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb private_teacher_settings_duty_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d private_teacher_settings_duty_test
+
+      - name: Prepare isolated roles and protected school tables
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          CREATE TABLE public.duty_reports (id text PRIMARY KEY, reported_by text, status text, reviewed_by text, reviewed_at timestamptz);
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.teachers, public.school_settings, public.duty_reports TO service_role;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          SQL
+
+      - name: Apply protected account, settings and duty lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_private_teacher_settings_duty.sql
+
+      - name: Verify browser roles are denied and service role retains access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
