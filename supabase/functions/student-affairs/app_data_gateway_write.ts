@@ -1,7 +1,13 @@
 import {
   APP_DATA_TABLES,
+  allowedAppDataWriteFields,
   authorizeAppDataOperation,
+  canManageAppDutyReports,
+  canManageAppTeacherDirectory,
+  isFullAppDataAdmin,
+  protectedStudentAffairsPermissionKeys,
   validateAppDataWriteRows,
+  isValidDutyReportStatus,
   type AppDataPrincipal,
   type AppDataScope,
   type AppDataTable,
@@ -16,30 +22,307 @@ type GatewayWriteDependencies = {
   resolveScope(principal: AppDataPrincipal): Promise<AppDataScope>;
 };
 
-const WRITE_CONFLICT_COLUMNS: Partial<Record<AppDataTable, string>> = {
+const WRITE_CONFLICT_COLUMNS: Record<AppDataTable, string> = {
   classes: "name",
   students: "class_name,student_name",
+  teachers: "name",
   attendance: "record_key",
   behaviors: "record_key",
   school_settings: "key",
+  duty_reports: "id",
 };
-
-const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
-  "classes",
-  "students",
-  "attendance",
-  "behaviors",
-  "school_settings",
-]);
 
 function gatewayWriteReply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (!isRecord(value)) return value;
+  const output: Record<string, unknown> = {};
+  for (const key of Object.keys(value).sort()) output[key] = stableValue(value[key]);
+  return output;
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(stableValue(left)) === JSON.stringify(stableValue(right));
+}
+
+function mergeServerManagedTeacherPermissions(
+  incomingValue: unknown,
+  currentValue: unknown,
+): Record<string, unknown> {
+  const incoming = isRecord(incomingValue) ? { ...incomingValue } : {};
+  const current = isRecord(currentValue) ? currentValue : {};
+  for (const key of protectedStudentAffairsPermissionKeys()) {
+    if (Object.prototype.hasOwnProperty.call(current, key)) incoming[key] = current[key];
+    else delete incoming[key];
+  }
+  return incoming;
+}
+
+function stripMustChangePin(value: unknown): Record<string, unknown> {
+  const result = isRecord(value) ? { ...value } : {};
+  delete result.mustChangePin;
+  delete result.must_change_pin;
+  return result;
+}
+
+function isValidTeacherWriteRow(row: Record<string, unknown>): boolean {
+  return typeof row.name === "string" && row.name.trim().length > 0 && row.name.trim().length <= 160 &&
+    (row.role === "teacher" || row.role === "custom") &&
+    isRecord(row.permissions) &&
+    typeof row.pin_hash === "string" && row.pin_hash.length > 0 && row.pin_hash.length <= 512 &&
+    typeof row.pin_salt === "string" && row.pin_salt.length > 0 && row.pin_salt.length <= 512;
+}
+
+async function writeTeacherRows(
+  rows: Record<string, unknown>[],
+  principal: AppDataPrincipal,
+  db: GatewayWriteDependencies["db"],
+): Promise<void> {
+  if (!canManageAppTeacherDirectory(principal) && rows.some(row => row.name !== principal.name)) {
+    throw new Error("لا تملك صلاحية تعديل حسابات المعلمين الآخرين.");
+  }
+  if (rows.some(row => !isValidTeacherWriteRow(row))) {
+    throw new Error("بيانات حساب المعلم غير مكتملة أو غير صالحة.");
+  }
+
+  const names = rows.map(row => String(row.name));
+  const { data: currentRows, error: lookupError } = await db.from("teachers")
+    .select("name,role,permissions,pin_hash,pin_salt,must_change_pin")
+    .in("name", names);
+  if (lookupError) throw new Error("تعذر التحقق من بيانات المعلمين الحالية.");
+  const currentByName = new Map<string, Record<string, unknown>>(
+    (currentRows || []).map((row: Record<string, unknown>) => [String(row.name), row]),
+  );
+  const fullAdmin = isFullAppDataAdmin(principal);
+  const canManageDirectory = canManageAppTeacherDirectory(principal);
+  const prepared: Record<string, unknown>[] = [];
+
+  for (const row of rows) {
+    const name = String(row.name);
+    const current = currentByName.get(name);
+    if (!current && !canManageDirectory) {
+      throw new Error("لا يمكن إنشاء حساب جديد من خلال جلسة المعلم.");
+    }
+    if (current && !canManageDirectory) {
+      if (name !== principal.name || row.role !== current.role ||
+          !sameValue(stripMustChangePin(row.permissions), stripMustChangePin(current.permissions))) {
+        throw new Error("جلسة المعلم تسمح بتحديث رمز حسابه فقط، وليس تغيير دوره أو صلاحياته.");
+      }
+    }
+    if (!fullAdmin && principal.permissions?.additionalAdmin === true) {
+      const incomingPermissions = row.permissions as Record<string, unknown>;
+      const currentPermissions = current && isRecord(current.permissions) ? current.permissions : {};
+      for (const key of ["admin", "additionalAdmin"]) {
+        if (incomingPermissions[key] === true && currentPermissions[key] !== true) {
+          throw new Error("لا يمكن للحساب المفوّض منح صلاحية مدير إضافي أو مدير كامل.");
+        }
+        if (current && incomingPermissions[key] !== currentPermissions[key]) {
+          throw new Error("لا يمكن للحساب المفوّض تغيير علامات الصلاحيات الإدارية.");
+        }
+      }
+    }
+
+    const permissions = mergeServerManagedTeacherPermissions(row.permissions, current?.permissions);
+    prepared.push({
+      name,
+      role: row.role,
+      pin_hash: row.pin_hash,
+      pin_salt: row.pin_salt,
+      permissions,
+    });
+  }
+
+  const { error } = await db.from("teachers").upsert(prepared, { onConflict: "name" });
+  if (error) throw new Error("تعذر حفظ حسابات المعلمين.");
+}
+
+function validateDutyModuleValue(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.some(key => !["subjectDays", "graceMinutes", "periods"].includes(key))) return false;
+  if (!Number.isFinite(Number(value.graceMinutes)) || Number(value.graceMinutes) < 0 || Number(value.graceMinutes) > 30) return false;
+  if (!Array.isArray(value.periods) || value.periods.length !== 8) return false;
+  if (!isRecord(value.subjectDays)) return false;
+  for (const [key, item] of Object.entries(value.subjectDays)) {
+    if (key.length > 120 || typeof item !== "string" || item.length > 40) return false;
+  }
+  return value.periods.every(period => isRecord(period) &&
+    Object.keys(period).every(key => key === "start" || key === "end") &&
+    typeof period.start === "string" && typeof period.end === "string" &&
+    (!period.start || /^([01]\d|2[0-3]):[0-5]\d$/.test(period.start)) &&
+    (!period.end || /^([01]\d|2[0-3]):[0-5]\d$/.test(period.end)));
+}
+
+async function writeSchoolSettings(
+  rows: Record<string, unknown>[],
+  principal: AppDataPrincipal,
+  db: GatewayWriteDependencies["db"],
+): Promise<void> {
+  for (const row of rows) {
+    if (typeof row.key !== "string" || !isRecord(row.value)) {
+      if (row.key !== "custom_categories" || !Array.isArray(row.value)) {
+        throw new Error("إعداد المدرسة المرسل غير صالح.");
+      }
+    }
+    if (row.key === "admin_pin") {
+      if (!(principal.type === "admin" && principal.adminScope === "general") ||
+          !isRecord(row.value) || typeof row.value.hash !== "string" || !row.value.hash ||
+          typeof row.value.salt !== "string" || !row.value.salt ||
+          Object.keys(row.value).some(key => key !== "hash" && key !== "salt")) {
+        throw new Error("تحديث رمز مدير النظام العام غير مصرح به أو غير صالح.");
+      }
+    } else if (row.key === "custom_categories") {
+      if (!(principal.type === "admin" && principal.adminScope === "general") ||
+          !Array.isArray(row.value) || row.value.length > 200 ||
+          row.value.some(value => typeof value !== "string" || value.trim().length > 120)) {
+        throw new Error("تحديث تصنيفات المدرسة غير مصرح به أو غير صالح.");
+      }
+    } else if (row.key === "duty_module") {
+      if (!(isFullAppDataAdmin(principal) || principal.permissions?.dutyManagement === true) ||
+          !validateDutyModuleValue(row.value)) {
+        throw new Error("تحديث إعدادات المناوبة غير مصرح به أو غير صالح.");
+      }
+    } else {
+      throw new Error("هذا الإعداد له مسار إدارة مستقل ولا يقبل المزامنة العامة.");
+    }
+  }
+  const { error } = await db.from("school_settings").upsert(rows, { onConflict: "key" });
+  if (error) throw new Error("تعذر حفظ إعدادات المدرسة.");
+}
+
+function omanNow(): { date: string; weekday: string; minutes: number } {
+  const now = new Date();
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => dateParts.find(item => item.type === type)?.value || "";
+  const date = part("year") + "-" + part("month") + "-" + part("day");
+  const weekday = new Intl.DateTimeFormat("ar-OM", {
+    timeZone: "Asia/Muscat", weekday: "long",
+  }).format(now);
+  const clockParts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(now);
+  const hour = Number(clockParts.find(item => item.type === "hour")?.value);
+  const minute = Number(clockParts.find(item => item.type === "minute")?.value);
+  return { date, weekday, minutes: hour * 60 + minute };
+}
+
+function parseDutyTime(value: unknown): number | null {
+  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  const [hour, minute] = value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+async function canSubmitDutyReport(
+  principal: AppDataPrincipal,
+  rows: Record<string, unknown>[],
+  db: GatewayWriteDependencies["db"],
+): Promise<boolean> {
+  if (isFullAppDataAdmin(principal)) return true;
+  if (principal.type !== "teacher" || principal.permissions?.dutyToday === false) return false;
+  const { date, weekday, minutes } = omanNow();
+  if (!["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].includes(weekday)) return false;
+  if (rows.some(row => String(row.date_str || "") !== date)) return false;
+
+  const permanentDuty = principal.permissions?.duty === true;
+  let assignedDay = typeof principal.permissions?.dutyDay === "string" ? principal.permissions.dutyDay : "";
+  const { data: settings, error } = await db.from("school_settings")
+    .select("value").eq("key", "duty_module").maybeSingle();
+  if (error) throw new Error("تعذر التحقق من إعدادات المناوبة الحالية.");
+  const dutyModule = isRecord(settings?.value) ? settings.value : {};
+  if (!assignedDay && typeof principal.permissions?.category === "string" && isRecord(dutyModule.subjectDays)) {
+    assignedDay = String(dutyModule.subjectDays[principal.permissions.category] || "");
+  }
+  if (!permanentDuty && assignedDay !== weekday) return false;
+
+  const periods = Array.isArray(dutyModule.periods) ? dutyModule.periods : [];
+  const grace = Math.max(0, Math.min(30, Number(dutyModule.graceMinutes) || 0));
+  for (const row of rows) {
+    const periodNumber = Number(row.period);
+    if (!Number.isInteger(periodNumber) || periodNumber < 1 || periodNumber > 8) return false;
+    const period = periods[periodNumber - 1];
+    const start = parseDutyTime(period?.start);
+    const end = parseDutyTime(period?.end);
+    if (start === null || end === null || end <= start || minutes < start + grace || minutes > end) return false;
+  }
+  return true;
+}
+
+function sameDutyReportImmutableFields(row: Record<string, unknown>, current: Record<string, unknown>): boolean {
+  const fields = [
+    "date_str", "day_num", "period", "class_name", "subject", "teacher_name",
+    "reported_by", "created_at",
+  ];
+  return fields.every(key => String(row[key] ?? "") === String(current[key] ?? ""));
+}
+
+async function writeDutyReports(
+  rows: Record<string, unknown>[],
+  principal: AppDataPrincipal,
+  db: GatewayWriteDependencies["db"],
+): Promise<void> {
+  if (rows.some(row => typeof row.id !== "string" || !row.id || row.id.length > 160 ||
+      typeof row.date_str !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.date_str) ||
+      typeof row.class_name !== "string" || !row.class_name || row.class_name === "__CLEAN__" ||
+      !Number.isInteger(Number(row.period)) || Number(row.period) < 1 || Number(row.period) > 8 ||
+      !isValidDutyReportStatus(row.status))) {
+    throw new Error("بيانات بلاغ المناوبة غير مكتملة أو غير صالحة.");
+  }
+  const ids = rows.map(row => String(row.id));
+  const { data: existingRows, error: lookupError } = await db.from("duty_reports")
+    .select(allowedAppDataWriteFields("duty_reports").join(","))
+    .in("id", ids);
+  if (lookupError) throw new Error("تعذر التحقق من سجلات المناوبة الحالية.");
+  const existingById = new Map<string, Record<string, unknown>>(
+    (existingRows || []).map((row: Record<string, unknown>) => [String(row.id), row]),
+  );
+
+  if (canManageAppDutyReports(principal)) {
+    const prepared: Record<string, unknown>[] = [];
+    for (const row of rows) {
+      const current = existingById.get(String(row.id));
+      if (!current || !sameDutyReportImmutableFields(row, current) ||
+          row.reviewed_by !== principal.name ||
+          typeof row.reviewed_at !== "string" || !Number.isFinite(Date.parse(row.reviewed_at))) {
+        throw new Error("يسمح لمسؤول المناوبة بتحديث حالة سجل موجود فقط.");
+      }
+      prepared.push({
+        ...current,
+        status: row.status,
+        reviewed_by: principal.name,
+        reviewed_at: row.reviewed_at,
+      });
+    }
+    const { error } = await db.from("duty_reports").upsert(prepared, { onConflict: "id" });
+    if (error) throw new Error("تعذر اعتماد بلاغات المناوبة.");
+    return;
+  }
+
+  for (const row of rows) {
+    if (existingById.has(String(row.id)) || row.reported_by !== principal.name ||
+        row.status !== "pending" || (row.reviewed_by && String(row.reviewed_by)) ||
+        row.reviewed_at) {
+      throw new Error("يمكن للمعلم إرسال بلاغ جديد بحالة انتظار فقط، ولا يمكنه اعتماد البلاغات أو تعديلها.");
+    }
+  }
+  if (!await canSubmitDutyReport(principal, rows, db)) {
+    throw new Error("لا يمكن إرسال البلاغ خارج تكليف المناوبة ونافذة الحصة الحالية.");
+  }
+  const { error } = await db.from("duty_reports").insert(rows);
+  if (error) throw new Error("تعذر حفظ بلاغات المناوبة.");
+}
+
 /**
- * Session-protected batch upsert. The complete batch is validated and authorized
- * before any database write, preventing partially applied mixed-scope payloads.
- * Deletes and duty-report status transitions remain on their dedicated workflows.
+ * Session-protected batch upsert. Every row is authorized and normalized before
+ * any mutation occurs. Deletes remain on the separate local review/transfer path.
  */
 export async function handleAppDataGatewayWrite(
   req: Request,
@@ -61,20 +344,15 @@ export async function handleAppDataGatewayWrite(
     return gatewayWriteReply(400, { error: "نوع البيانات المطلوب غير مدعوم." }, deps.headers);
   }
   const table = tableValue as AppDataTable;
-  if (!GATEWAY_WRITE_TABLES.has(table)) {
-    return gatewayWriteReply(403, { error: "هذا النوع من السجلات له مسار حفظ مستقل ومراجع." }, deps.headers);
+  const conflictColumn = WRITE_CONFLICT_COLUMNS[table];
+  const rows = validateAppDataWriteRows(table, body?.rows);
+  if (!conflictColumn || !rows) {
+    return gatewayWriteReply(400, { error: "بيانات الحفظ غير صالحة أو تحتوي حقولاً غير مسموح بها." }, deps.headers);
   }
 
-  const conflictColumn = WRITE_CONFLICT_COLUMNS[table];
-  if (!conflictColumn) return gatewayWriteReply(400, { error: "لا يوجد مفتاح حفظ معتمد لهذا الجدول." }, deps.headers);
-
-  const rows = validateAppDataWriteRows(table, body?.rows);
-  if (!rows) return gatewayWriteReply(400, { error: "بيانات الحفظ غير صالحة أو تحتوي حقولاً غير مسموح بها." }, deps.headers);
-
-  const isFullAdmin =
-    (principal.type === "admin" && principal.adminScope === "general") ||
-    (principal.type === "teacher" && principal.permissions?.admin === true && principal.permissions?.additionalAdmin !== true);
-  const scope: AppDataScope = isFullAdmin || table === "teachers" || table === "school_settings"
+  const scope: AppDataScope = isFullAppDataAdmin(principal) ||
+      table === "teachers" || table === "school_settings" ||
+      (table === "duty_reports" && canManageAppDutyReports(principal))
     ? { allowedClasses: [] }
     : await deps.resolveScope(principal);
 
@@ -84,10 +362,18 @@ export async function handleAppDataGatewayWrite(
     }
   }
 
-  const { error } = await deps.db.from(table).upsert(rows, { onConflict: conflictColumn });
-  if (error) {
-    console.error("App data gateway write failed", { table, code: (error as any)?.code || null });
-    return gatewayWriteReply(500, { error: "تعذر حفظ بيانات المدرسة حالياً. بقيت التعديلات المحلية محفوظة للمزامنة." }, deps.headers);
+  if (table === "teachers") {
+    await writeTeacherRows(rows, principal, deps.db);
+  } else if (table === "school_settings") {
+    await writeSchoolSettings(rows, principal, deps.db);
+  } else if (table === "duty_reports") {
+    await writeDutyReports(rows, principal, deps.db);
+  } else {
+    const { error } = await deps.db.from(table).upsert(rows, { onConflict: conflictColumn });
+    if (error) {
+      console.error("App data gateway write failed", { table, code: (error as any)?.code || null });
+      throw new Error("تعذر حفظ بيانات المدرسة حالياً. بقيت التعديلات المحلية محفوظة للمزامنة.");
+    }
   }
 
   return gatewayWriteReply(200, { ok: true, table, saved_count: rows.length }, deps.headers);
