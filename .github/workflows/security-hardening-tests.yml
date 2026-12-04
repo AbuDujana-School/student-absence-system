@@ -163,6 +163,19 @@ jobs:
           node tests/app_secure_school_reads_test.mjs
           node tests/app_secure_sensitive_write_routing.mjs
 
+      - name: Set up Deno for authenticated gateway and PIN policies
+        uses: denoland/setup-deno@v2
+
+      - name: Type-check the protected Student Affairs Edge Function
+        run: deno check supabase/functions/student-affairs/index.ts
+
+      - name: Run app-data gateway and duty-report policy tests
+        run: |
+          deno test supabase/functions/student-affairs/app_data_gateway_policy_test.ts
+          deno test supabase/functions/student-affairs/app_data_gateway_handler_test.ts
+          deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+          deno test supabase/functions/student-affairs/duty_report_policy_test.ts
+
       - name: Start isolated PostgreSQL
         run: |
           sudo service postgresql start
