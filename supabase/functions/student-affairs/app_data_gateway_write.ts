@@ -112,14 +112,15 @@ async function writeTeacherRows(
     if (!current && !canManageDirectory) {
       throw new Error("لا يمكن إنشاء حساب جديد من خلال جلسة المعلم.");
     }
+    const permissions = mergeServerManagedTeacherPermissions(row.permissions, current?.permissions);
     if (current && !canManageDirectory) {
       if (name !== principal.name || row.role !== current.role ||
-          !sameValue(stripMustChangePin(row.permissions), stripMustChangePin(current.permissions))) {
+          !sameValue(stripMustChangePin(permissions), stripMustChangePin(current.permissions))) {
         throw new Error("جلسة المعلم تسمح بتحديث رمز حسابه فقط، وليس تغيير دوره أو صلاحياته.");
       }
       const currentPermissions = isRecord(current.permissions) ? current.permissions : {};
       const clearsForcedPinFlag =
-        (currentPermissions.mustChangePin === true && row.permissions.mustChangePin !== true) ||
+        (currentPermissions.mustChangePin === true && permissions.mustChangePin !== true) ||
         (current.must_change_pin === true && row.must_change_pin !== true);
       const credentialChanged = row.pin_hash !== current.pin_hash || row.pin_salt !== current.pin_salt;
       if (clearsForcedPinFlag && !credentialChanged) {
@@ -131,14 +132,12 @@ async function writeTeacherRows(
       const currentPermissions = current && isRecord(current.permissions) ? current.permissions : {};
       for (const key of ["admin", "additionalAdmin"]) {
         if ((incomingPermissions[key] !== undefined && typeof incomingPermissions[key] !== "boolean") ||
-            (currentPermissions[key] !== undefined && typeof currentPermissions[key] !== "boolean") ||
             (incomingPermissions[key] === true) !== (currentPermissions[key] === true)) {
           throw new Error("لا يمكن للحساب المفوّض تغيير علامات الصلاحيات الإدارية.");
         }
       }
     }
 
-    const permissions = mergeServerManagedTeacherPermissions(row.permissions, current?.permissions);
     prepared.push({
       name,
       role: row.role,
