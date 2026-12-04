@@ -7315,8 +7315,15 @@ function canManageReserveWorkspace(user = activeUser) {
 const ADMIN_ELEVATION_SESSION_KEY = "abuDujana_adminElevationSession";
 let inMemoryAdminElevationSession = null;
 function clearAdminElevationSession() {
+  let previous = inMemoryAdminElevationSession;
+  if (!previous) {
+    try { previous = JSON.parse(sessionStorage.getItem(ADMIN_ELEVATION_SESSION_KEY) || "null"); } catch (error) {}
+  }
   inMemoryAdminElevationSession = null;
   try { sessionStorage.removeItem(ADMIN_ELEVATION_SESSION_KEY); } catch (error) {}
+  if (previous?.token && /^[a-f0-9]{64}$/i.test(previous.token)) {
+    void appAuthRequest({ action: "app_logout" }, previous.token).catch(() => undefined);
+  }
 }
 function saveAdminElevationSession(result) {
   const parentToken = appAuthSession?.token || readAppAuthToken();
