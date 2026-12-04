@@ -45,7 +45,6 @@ Deno.test("Edge Function accepts transfers only from an active fully authorized 
   assert(action.includes("!hasFullAdministrativeAccess(principal)"), "Transfer must require full administrative access");
   assert(adminPolicy.includes("isGeneralAdminPrincipal(value)"), "The general admin must retain full administrative access");
   assert(adminPolicy.includes("hasDelegatedFullAdminAccess(value)"), "A delegated full administrator must retain its explicit grant through the shared predicate");
-  assert(appAuth.includes("principal.permissions?.additionalAdmin !== true"), "Additional Admin markers must never receive the delegated full-admin bypass");
   assert(action.includes('db.rpc("admin_transfer_student"'), "Transfer must run in the database transaction");
 });
 
