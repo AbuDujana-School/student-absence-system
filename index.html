@@ -8538,16 +8538,42 @@ async function loadSystemDataFromCloud() {
     // Avoid seven concurrent Supabase JS requests competing for the same auth
     // session/lock queue. Each read remains independently paginated and the
     // complete sequence is still bounded by the shared sync timeout.
-    const [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
+    let [classesData, studentsData, teachersData, attendanceData, behaviorsData, settingsData, drData] = await withAppSyncTimeout((async () => {
       const classes = shouldLoad('classes') ? await fetchAllPaginated('classes', 'name') : null;
       const students = shouldLoad('students') ? await fetchAllPaginated('students', 'class_name, student_name') : null;
-      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null;
+      const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null;
       const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null;
       const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null;
       const dutyReports = shouldLoad('duty_reports') ? await fetchAllPaginated('duty_reports', 'id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at') : null;
       return [classes, students, teachers, attendance, behaviors, settings, dutyReports];
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
+
+    // The device still needs the existing credential snapshot for offline PIN
+    // validation. It is delivered only through an authenticated app-session
+    // action and merged into the ordinary safe directory projection.
+    if (shouldLoad('teachers') || shouldLoad('school_settings')) {
+      const token = appAuthSession?.token || readAppAuthToken();
+      if (!token || localOnlySession) throw new Error("لا تتوفر جلسة آمنة لاستعادة بيانات الدخول المحلية.");
+      const offlineAuth = await appAuthRequest({ action: "app_offline_auth_snapshot" }, token);
+      if (shouldLoad('teachers')) {
+        if (!Array.isArray(offlineAuth?.teachers)) throw new Error("استجابة بيانات الدخول المحلية غير صالحة.");
+        const credentialsByName = new Map(offlineAuth.teachers.map(row => [String(row?.name || ""), row]));
+        teachersData = (teachersData || []).map(row => {
+          const credential = credentialsByName.get(String(row.name || ""));
+          return {
+            ...row,
+            pin_hash: typeof credential?.pin_hash === "string" ? credential.pin_hash : null,
+            pin_salt: typeof credential?.pin_salt === "string" ? credential.pin_salt : null
+          };
+        });
+      }
+      if (shouldLoad('school_settings')) {
+        if (!Array.isArray(settingsData)) throw new Error("استجابة إعدادات المدرسة غير صالحة.");
+        settingsData = settingsData.filter(row => row?.key !== "admin_pin");
+        settingsData.push({ key: "admin_pin", value: offlineAuth?.adminPin || null });
+      }
+    }
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
 
@@ -8629,10 +8655,9 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('school_settings')) {
       const adminRow = (settingsData || []).find(r => r.key === 'admin_pin');
-      if (adminRow?.value) {
-        if (adminRow.value.hash && adminRow.value.salt) db.adminPin = { hash: adminRow.value.hash, salt: adminRow.value.salt };
-        else if (adminRow.value.pin) db.adminPin = adminRow.value.pin;
-      }
+      const adminValue = adminRow?.value;
+      db.adminPin = adminValue && typeof adminValue.hash === "string" && typeof adminValue.salt === "string"
+        ? { hash: adminValue.hash, salt: adminValue.salt } : null;
       const dutyRow = (settingsData || []).find(r => r.key === 'duty_module');
       if (dutyRow?.value && typeof dutyRow.value === 'object') {
         const existingDutyRecords = db.dutyModule?.records || [];
@@ -8860,18 +8885,7 @@ async function saveSystemDataToCloud(options = {}) {
         const u = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
-      if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
-        await robustUpsert('teachers', rows, 'name', 100);
-      }
+      if (rows.length) await robustUpsert('teachers', rows, 'name', 100);
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
     }
 
@@ -8904,18 +8918,16 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.admin_pin) {
       if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
+        await robustUpsert('school_settings', [{
           key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+        }], 'key', 1);
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await robustUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key', 1);
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -8940,8 +8952,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await robustUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key', 1);
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
@@ -9377,8 +9388,6 @@ async function refreshActiveUserPermissions() {
   if (!user || isGeneralAdminUser(user)) return;
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
-    // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9388,41 +9397,16 @@ async function refreshActiveUserPermissions() {
     if (localRecord) localRecord.permissions = freshPermissions;
     return;
   }
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token || localOnlySession) return;
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
-    const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
-    }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
+    const result = await appAuthRequest({
+      action: 'app_data_gateway_read',
+      table: 'teachers',
+      limit: 500,
+    }, token);
+    const rows = Array.isArray(result?.rows) ? result.rows : [];
+    const data = rows.find(row => row?.name === user.name) || null;
     if (!data) return;
     if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
     const freshPermissions = data.permissions && typeof data.permissions === 'object'
@@ -9433,9 +9417,9 @@ async function refreshActiveUserPermissions() {
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
-    console.warn('Unable to refresh login permissions:', error);
+    // Keep cached permissions for offline continuity; protected server actions
+    // still re-evaluate the current principal and permissions on each request.
+    console.warn('Unable to refresh login permissions through the secure gateway:', error);
   }
 }
 
