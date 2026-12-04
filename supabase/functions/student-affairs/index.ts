@@ -2683,35 +2683,19 @@ async function handle(req: Request) {
     const isMember = current.studentAffairs === true || ["team_leader", "supervisor", "visitor"].includes(String(current.student_affairs_role || "")) || !!assignment;
     if (!isMember) return reply(404, { error: "هذا المعلم غير مضاف حالياً إلى شؤون الطلبة." });
 
-    const { error: sessionError } = await db.from("student_affairs_sessions").delete().eq("principal_type", "teacher").eq("principal_name", name);
-    if (sessionError) throw sessionError;
-
-    const cleaned = { ...current, studentAffairs: false };
-    ["student_affairs_role", "student_affairs_team_name", "supervisor_team_leader_name",
-     "can_read_attendance", "can_read_behavior", "can_view_analytics",
-     "can_print_attendance", "can_print_behavior", "can_print_combined",
-     "competition_participant", "competition_team_name", "competition_team_classes"].forEach(key => delete cleaned[key]);
-
-    const { data: updated, error: updateError } = await db.from("teachers").update({ permissions: cleaned }).eq("name", name).select("name").maybeSingle();
-    if (updateError) throw updateError;
-    if (!updated) throw new Error("تعذر إلغاء عضوية المعلم من سجل الحساب.");
-
-    if (current.student_affairs_role === "team_leader") {
-      const { data: linked, error: linkedError } = await db.from("teachers").select("name,permissions").neq("name", name);
-      if (linkedError) throw linkedError;
-      const linkedSupervisors = (linked || []).filter((item: any) => item.permissions?.student_affairs_role === "supervisor"
-        && String(item.permissions?.supervisor_team_leader_name || "").trim() === name);
-      for (const supervisor of linkedSupervisors) {
-        const supervisorPermissions = { ...(supervisor.permissions || {}) };
-        delete supervisorPermissions.supervisor_team_leader_name;
-        const { error: detachError } = await db.from("teachers").update({ permissions: supervisorPermissions }).eq("name", supervisor.name);
-        if (detachError) throw detachError;
-      }
+    const { data: removal, error: removalError } = await db.rpc("app_remove_student_affairs_member", {
+      p_principal_name: name,
+    });
+    if (removalError) throw removalError;
+    if (removal?.not_found === true) {
+      return reply(404, { error: "هذا المعلم غير مضاف حالياً إلى شؤون الطلبة." });
     }
-
-    const { error: deleteError } = await db.from("student_affairs_permissions").delete().eq("principal_type", "teacher").eq("principal_name", name);
-    if (deleteError) throw deleteError;
-    return reply(200, { ok: true, principal_name: name, removed_from: "student_affairs" });
+    return reply(200, {
+      ok: true,
+      principal_name: name,
+      removed_from: "student_affairs",
+      detached_supervisors: Number(removal?.detached_supervisors || 0),
+    });
   }
   if (body?.action === "set_permissions") {
     if (!hasFullAdministrativeAccess(p)) return reply(403, { error: "غير مصرح" });
@@ -2787,8 +2771,7 @@ async function handle(req: Request) {
     }
     const visitor = supervisionRole === "visitor";
     const row = { principal_type: type, principal_name: name, allowed_classes: visitor ? [] : allowed, allowed_attendance_classes: visitor ? [] : attendanceClasses, allowed_behavior_classes: visitor ? [] : behaviorClasses, attendance_statuses: visitor ? ["absent", "late", "escape", "outside"] : statuses, can_read_attendance: visitor || asBool(body.can_read_attendance), can_read_behavior: visitor || asBool(body.can_read_behavior), can_view_analytics: visitor || asBool(body.can_view_analytics), can_print_attendance: visitor || asBool(body.can_print_attendance), can_print_behavior: visitor || asBool(body.can_print_behavior), can_print_combined: visitor || asBool(body.can_print_combined), updated_at: new Date().toISOString() };
-    const { error } = await db.from("student_affairs_permissions").upsert(row, { onConflict: "principal_type,principal_name" });
-    if (error) throw error;
+    let teacherPermissionsForAtomicSave: Record<string, unknown> | null = null;
     if (typeof body.studentAffairs === "boolean" || typeof body.can_view_competition === "boolean") {
       const mergedPermissions = { ...(target.permissions || {}) };
       if (supervisionRole) {
@@ -2840,28 +2823,29 @@ async function handle(req: Request) {
         mergedPermissions.competition_team_name = body.competition_participant ? teamName : "";
         mergedPermissions.competition_team_classes = body.competition_participant ? teamClasses : [];
       }
-      const { data: updatedTeacher, error: accessError } = await db
-        .from("teachers")
-        .update({ permissions: mergedPermissions })
-        .eq("name", target.name)
-        .select("name,permissions")
-        .maybeSingle();
-      if (accessError) throw accessError;
-      if (!updatedTeacher) {
-        throw new Error("تعذر حفظ صلاحية سباق التميز: لم يتم تحديث سجل المعلم.");
-      }
-      if (typeof body.can_view_competition === "boolean" &&
-          updatedTeacher.permissions?.can_view_competition !== body.can_view_competition) {
-        throw new Error("لم يتم تأكيد حفظ صلاحية مشاهدة سباق التميز في سجل المعلم.");
-      }
-      if (typeof body.competition_participant === "boolean" &&
-          (updatedTeacher.permissions?.competition_participant !== body.competition_participant ||
-           (body.competition_participant && updatedTeacher.permissions?.competition_team_name !== String(body.competition_team_name || "").trim()))) {
-        throw new Error("لم يتم تأكيد حفظ إعدادات فريق سباق التميز.");
-      }
+      teacherPermissionsForAtomicSave = mergedPermissions;
     }
-    const { error: revokeError } = await db.from("student_affairs_sessions").delete().eq("principal_type", type).eq("principal_name", name);
-    if (revokeError) throw revokeError;
+    const { data: saveResult, error: saveError } = await db.rpc("app_save_student_affairs_member_permissions", {
+      p_principal_type: type,
+      p_principal_name: name,
+      p_permission_row: row,
+      p_update_teacher_permissions: teacherPermissionsForAtomicSave !== null,
+      p_teacher_permissions: teacherPermissionsForAtomicSave || {},
+      p_expected_teacher_permissions: target.permissions || {},
+    });
+    if (saveError) throw saveError;
+    const savedTeacherPermissions = saveResult?.teacher_permissions;
+    if (teacherPermissionsForAtomicSave !== null &&
+        typeof body.can_view_competition === "boolean" &&
+        savedTeacherPermissions?.can_view_competition !== body.can_view_competition) {
+      throw new Error("لم يتم تأكيد حفظ صلاحية مشاهدة سباق التميز في سجل المعلم.");
+    }
+    if (teacherPermissionsForAtomicSave !== null &&
+        typeof body.competition_participant === "boolean" &&
+        (savedTeacherPermissions?.competition_participant !== body.competition_participant ||
+         (body.competition_participant && savedTeacherPermissions?.competition_team_name !== String(body.competition_team_name || "").trim()))) {
+      throw new Error("لم يتم تأكيد حفظ إعدادات فريق سباق التميز.");
+    }
     return reply(200, { ok: true, permissions: row });
   }
   if (body?.action === "competition_settings") {
