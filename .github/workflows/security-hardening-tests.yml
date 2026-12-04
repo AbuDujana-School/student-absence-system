@@ -209,6 +209,11 @@ jobs:
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
           GRANT ALL ON public.teachers, public.school_settings, public.duty_reports TO service_role;
+          -- Mirror production's server-only defaults so the regression test proves
+          -- browser access is removed without taking access away from Edge Functions.
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
           ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
