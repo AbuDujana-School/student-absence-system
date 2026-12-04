@@ -120,6 +120,27 @@ assert(beneficiarySyncAction.includes("verifyExistingPin(row.new_pin, pinSalt, p
 assert(beneficiarySyncAction.includes("findAppPrincipal(row.new_pin"),
   "The server must check that the submitted PIN is not already used by another principal");
 
+const directBeneficiaryCreateStart = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+const directBeneficiaryCreateEnd = edge.indexOf('if (body?.action === "admin_update_beneficiary"', directBeneficiaryCreateStart);
+assert(directBeneficiaryCreateStart >= 0 && directBeneficiaryCreateEnd > directBeneficiaryCreateStart,
+  "The direct beneficiary creation action must remain bounded");
+const directBeneficiaryCreate = edge.slice(directBeneficiaryCreateStart, directBeneficiaryCreateEnd);
+assert(directBeneficiaryCreate.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
+  "Every direct beneficiary creation route must verify the submitted PIN against its verifier");
+assert(directBeneficiaryCreate.includes("findAppPrincipal(body.new_pin"),
+  "Every direct beneficiary creation route must check PIN uniqueness against current principals");
+
+const directBeneficiaryUpdateStart = edge.indexOf('body?.action === "admin_update_beneficiary"');
+const directBeneficiaryUpdateEnd = edge.indexOf('body?.action === "app_session"', directBeneficiaryUpdateStart);
+assert(directBeneficiaryUpdateStart >= 0 && directBeneficiaryUpdateEnd > directBeneficiaryUpdateStart,
+  "The direct beneficiary update action must remain bounded");
+const directBeneficiaryUpdate = edge.slice(directBeneficiaryUpdateStart, directBeneficiaryUpdateEnd);
+assert(directBeneficiaryUpdate.includes("if (!validPin(body.new_pin))") &&
+  directBeneficiaryUpdate.includes("verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash"),
+  "Direct PIN rotation must require and verify the supplied plaintext PIN");
+assert(directBeneficiaryUpdate.includes("findAppPrincipal(body.new_pin"),
+  "Direct PIN rotation must check PIN uniqueness against current principals");
+
 const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pin")');
 const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
 assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
