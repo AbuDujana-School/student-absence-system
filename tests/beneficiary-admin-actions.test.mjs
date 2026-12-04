@@ -36,6 +36,15 @@ test("beneficiary deletion is server-first and never queues a local-only tombsto
   assert.match(body, /catch\(e\)[\s\S]*لم تتغير القائمة المحلية/);
 });
 
+test("normal teacher PIN change uses the dedicated server action before local cache changes", () => {
+  const body = functionBody(html, "async function submitNewTeacherPin()", "/* ============ Navigation ============ */");
+  assert.match(body, /pendingOwnPinPlaintext = newPin/);
+  assert.match(body, /await appOwnPinUpsert\(\{ pin_hash: rec\.hash, pin_salt: rec\.salt \}\)/);
+  assert.ok(body.indexOf("await appOwnPinUpsert") < body.indexOf("teacher.pin_hash = rec.hash"));
+  assert.ok(body.indexOf("await appOwnPinUpsert") < body.indexOf("closeChangePinModal()"));
+  assert.doesNotMatch(body, /saveSystemDataToCloud\(\)/);
+});
+
 test("custom beneficiary permissions and deletion also require server confirmation", () => {
   const toggle = functionBody(html, "async function toggleCustomMorningAssemblyPermission(idx)", "async function deleteCustomUser(idx)");
   assert.match(toggle, /admin_update_beneficiary/);
