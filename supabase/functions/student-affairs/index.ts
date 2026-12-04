@@ -15,6 +15,7 @@ import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./
 import { type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import { loadAppOfflineAuthSnapshot } from "./app_offline_auth_snapshot.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1094,6 +1095,18 @@ async function handle(req: Request) {
     catch (error) {
       console.error("App data gateway write failed:", error);
       return reply(500, { error: "تعذر حفظ البيانات المطلوبة حالياً." });
+    }
+  }
+
+  if (body?.action === "app_offline_auth_snapshot") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const snapshot = await loadAppOfflineAuthSnapshot(db);
+      return reply(200, snapshot);
+    } catch (error) {
+      console.error("Authenticated offline credential snapshot failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تحميل بيانات الدخول المحلية الآمنة." });
     }
   }
   if (body?.action === "admin_save_student_roster") {
