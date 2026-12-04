@@ -19,6 +19,27 @@ export function omanActivityDateRange(from: string, to: string): {
   };
 }
 
+
+export type ActivityEventCursor = { created_at: string; id: string };
+
+/** Normalize and validate the timestamp and bigint ID before building a keyset filter. */
+export function parseActivityEventCursor(value: unknown): ActivityEventCursor | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  const rawCreatedAt = typeof input.created_at === "string" ? input.created_at : "";
+  const rawId = typeof input.id === "string" || typeof input.id === "number" ? String(input.id) : "";
+  if (rawCreatedAt.length < 10 || rawCreatedAt.length > 64 || !/^[0-9]{1,19}$/.test(rawId)) return null;
+  const createdAt = new Date(rawCreatedAt);
+  if (!Number.isFinite(createdAt.getTime())) return null;
+  try {
+    const eventId = BigInt(rawId);
+    if (eventId <= 0n || eventId > 9223372036854775807n) return null;
+    return { created_at: createdAt.toISOString(), id: eventId.toString() };
+  } catch {
+    return null;
+  }
+}
+
 export function omanTodayIsoDate(now: Date = new Date()): string {
   return new Date(now.getTime() + OMAN_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }

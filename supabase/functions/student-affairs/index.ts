@@ -29,7 +29,7 @@ import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { consumeLoginAttempt, releaseLoginAttempt, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate, parseActivityEventCursor } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -41,6 +41,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const PIN_ITERATIONS = 150000;
 const SESSION_HOURS = 8;
+const ACTIVITY_EVENT_PAGE_SIZE = 1000;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 function reply(status: number, body: Record<string, unknown>) { return new Response(JSON.stringify(body), { status, headers: cors }); }
 const enc = new TextEncoder();
@@ -1657,20 +1658,43 @@ async function handle(req: Request) {
       const from = body.from_date == null ? omanTodayIsoDate() : String(body.from_date);
       const to = body.to_date == null ? from : String(body.to_date);
       if (!isValidIsoDate(from) || !isValidIsoDate(to) || from > to) return reply(400, { error: "نطاق التاريخ غير صالح." });
+      const cursor = body.cursor == null ? null : parseActivityEventCursor(body.cursor);
+      if (body.cursor != null && !cursor) return reply(400, { error: "مؤشر صفحة سجل النشاط غير صالح." });
       // Date filters are calendar dates in Oman (UTC+04:00), not UTC dates.
       const { startInclusive, endExclusive } = omanActivityDateRange(from, to);
-      const [{ data: teacherRows, error: teacherError }, { data: events, error: eventsError }] = await Promise.all([
-        db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true }),
-        db.from("student_affairs_activity_events").select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
-          .not("session_hash", "is", null)
-          .gte("created_at", startInclusive).lt("created_at", endExclusive)
-          .order("created_at", { ascending: false }).limit(10000),
+      const teacherQuery = cursor
+        ? Promise.resolve({ data: [] as any[], error: null })
+        : db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true });
+      let eventQuery = db.from("student_affairs_activity_events")
+        .select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
+        .not("session_hash", "is", null)
+        .gte("created_at", startInclusive).lt("created_at", endExclusive);
+      if (cursor) {
+        // Stable keyset pagination: timestamp first, bigint event ID as the tie-breaker.
+        eventQuery = eventQuery.or(
+          "created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.created_at + ",id.lt." + cursor.id + ")"
+        );
+      }
+      const [{ data: teacherRows, error: teacherError }, { data: fetchedEvents, error: eventsError }] = await Promise.all([
+        teacherQuery,
+        eventQuery.order("created_at", { ascending: false }).order("id", { ascending: false })
+          .limit(ACTIVITY_EVENT_PAGE_SIZE + 1),
       ]);
       if (teacherError || eventsError) throw new Error("تعذر تحميل سجل مراقبة الأداء.");
       const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true ||
         ["team_leader", "supervisor", "visitor"].includes(String(row.permissions?.student_affairs_role || "")))
         .map((row: any) => ({ name: String(row.name || "") })).filter((row: any) => row.name);
-      return reply(200, { teachers, events: events || [], tracking_started_at: "2026-11-23T00:00:00.000Z" });
+      const fetchedPage: any[] = Array.isArray(fetchedEvents) ? fetchedEvents : [];
+      const hasMore = fetchedPage.length > ACTIVITY_EVENT_PAGE_SIZE;
+      const events = hasMore ? fetchedPage.slice(0, ACTIVITY_EVENT_PAGE_SIZE) : fetchedPage;
+      const lastEvent = events.length ? events[events.length - 1] : null;
+      const nextCursor = hasMore && lastEvent
+        ? { created_at: String(lastEvent.created_at), id: String(lastEvent.id) }
+        : null;
+      return reply(200, {
+        teachers, events, has_more: hasMore, next_cursor: nextCursor,
+        tracking_started_at: "2026-11-23T00:00:00.000Z",
+      });
     } catch (error) {
       console.error("Student Affairs activity report failed:", error);
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });

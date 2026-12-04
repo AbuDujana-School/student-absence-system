@@ -1,4 +1,4 @@
-import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate, parseActivityEventCursor } from "./activity_monitor_policy.ts";
 import { buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 
 Deno.test("Oman date filter includes the complete local calendar day", () => {
@@ -88,5 +88,30 @@ Deno.test("a stale teacher session with an Additional Admin marker cannot use th
   };
   if (canReadStudentAffairsActivity(principal)) {
     throw new Error("A stale Additional Admin teacher session bypassed the effective statistics permission");
+  }
+});
+
+
+Deno.test("activity event cursor accepts a canonicalizable UTC timestamp and bigint ID", () => {
+  const cursor = parseActivityEventCursor({ created_at: "2026-12-04T12:30:00+00:00", id: "9223372036854775807" });
+  if (!cursor || cursor.created_at !== "2026-12-04T12:30:00.000Z" || cursor.id !== "9223372036854775807") {
+    throw new Error("Unexpected activity cursor normalization: " + JSON.stringify(cursor));
+  }
+});
+
+Deno.test("activity event cursor rejects malformed, zero and overflowing IDs", () => {
+  const invalidCursors = [
+    null,
+    [],
+    { created_at: "not-a-date", id: "1" },
+    { created_at: "2026-12-04T12:30:00Z", id: "0" },
+    { created_at: "2026-12-04T12:30:00Z", id: "-1" },
+    { created_at: "2026-12-04T12:30:00Z", id: "9223372036854775808" },
+    { created_at: "2026-12-04T12:30:00Z", id: "1,or(id.gt.0)" },
+  ];
+  for (const invalid of invalidCursors) {
+    if (parseActivityEventCursor(invalid) !== null) {
+      throw new Error("Invalid activity cursor was accepted: " + JSON.stringify(invalid));
+    }
   }
 });

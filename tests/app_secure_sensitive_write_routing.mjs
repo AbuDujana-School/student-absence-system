@@ -67,6 +67,13 @@ for (const action of ["app_generate_unique_pins", "app_sync_beneficiaries", "app
 assert.ok(edge.includes("existing.pin_hash !== pinHash"), "Permission-only sync must not rotate an unchanged PIN");
 assert.ok(edge.includes("canReviewDutyReports"), "Duty review authorization must use the tested policy helper");
 
+assert.ok(edge.includes("parseActivityEventCursor"), "Activity monitor cursor must be validated server-side");
+assert.ok(edge.includes('.order("id", { ascending: false })'), "Activity monitor paging must use a stable bigint ID tie-breaker");
+assert.ok(edge.includes(".limit(ACTIVITY_EVENT_PAGE_SIZE + 1)"), "Activity monitor must fetch one extra row to determine whether another page exists");
+assert.ok(html.includes("const activityMaxPages=25"), "Activity monitor UI must use a bounded page-fetch loop");
+assert.ok(html.includes("activityTruncated") && html.includes("قلّص الفترة"), "A bounded activity report must disclose truncation instead of presenting incomplete totals as complete");
+
+
 const supervisorLeaderCheckStart = edge.indexOf("const matchedLeader = supervisionLeaderName");
 const supervisorLeaderCheckEnd = edge.indexOf("\n      supervisionLeaderName = matchedLeader.name;", supervisorLeaderCheckStart);
 assert.ok(supervisorLeaderCheckStart >= 0 && supervisorLeaderCheckEnd > supervisorLeaderCheckStart,
