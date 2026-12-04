@@ -166,7 +166,7 @@ Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and d
 
 Deno.test("database failure returns a safe error without claiming success", async () => {
   const { deps } = fixture({ dbError: { code: "42501", message: "sensitive database detail" } });
-  const response = await request({ table: "attendance", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
+  const response = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   assertEquals(response.status, 500);
   assertEquals((await responseBody(response)).error.includes("sensitive database detail"), false);
 });
