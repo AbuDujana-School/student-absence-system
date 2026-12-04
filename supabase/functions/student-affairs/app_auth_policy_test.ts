@@ -15,6 +15,8 @@ import {
   projectAppPrincipal,
   resolveAppPrincipal,
   appCredentialLookupKey,
+  projectStoredUserAppPrincipal,
+  hasDelegatedFullAdminAccess,
 } from "./app_auth_policy.ts";
 
 Deno.test("general app PIN accepts only 4–10 numeric digits", () => {
@@ -298,3 +300,42 @@ Deno.test("single-flight async loader performs one shared legacy-secret lookup f
   }
 });
 
+
+ 
+Deno.test("a stale teacher session is reclassified from the canonical Additional Admin row and overrides", () => {
+  const principal = projectStoredUserAppPrincipal("teacher", {
+    name: "Additional Admin",
+    role: "teacher",
+    must_change_pin: true,
+    permissions: {
+      admin: true,
+      additionalAdmin: true,
+      studstats: true,
+      additionalAdminOverrides: { studstats: false, security: false },
+    },
+  });
+  if (!principal || principal.type !== "admin" || principal.adminScope !== "additional") throw new Error("Stale teacher session was not reclassified");
+  if (principal.permissions.admin !== false || principal.permissions.studstats !== false || principal.permissions.security !== false) throw new Error("Additional Admin overrides were not applied");
+  if (!principal.mustChangePin) throw new Error("PIN-change requirement was lost");
+  if (hasDelegatedFullAdminAccess(principal)) throw new Error("Additional Admin was elevated to delegated full admin");
+});
+
+Deno.test("ordinary delegated full administrator keeps teacher identity and access", () => {
+  const principal = projectStoredUserAppPrincipal("teacher", {
+    name: "Delegated Teacher Admin", role: "teacher", permissions: { admin: true, additionalAdmin: false },
+  });
+  if (!principal || principal.type !== "teacher" || !hasDelegatedFullAdminAccess(principal)) throw new Error("Delegated full administrator lost existing access");
+});
+
+Deno.test("custom accounts cannot be promoted through a teacher Additional Admin marker", () => {
+  const principal = projectStoredUserAppPrincipal("custom", {
+    name: "Custom Account", role: "custom", permissions: { admin: true, additionalAdmin: true },
+  });
+  if (!principal || principal.type !== "custom" || principal.adminScope !== undefined || hasDelegatedFullAdminAccess(principal)) throw new Error("Custom account was elevated");
+});
+
+Deno.test("stored principal projection rejects changed account roles and unsupported session types", () => {
+  if (projectStoredUserAppPrincipal("teacher", { name: "Changed", role: "custom" }) !== null) throw new Error("Stale teacher role change was accepted");
+  if (projectStoredUserAppPrincipal("custom", { name: "Changed", role: "teacher" }) !== null) throw new Error("Stale custom role change was accepted");
+  if (projectStoredUserAppPrincipal("admin", { name: "Admin", role: "teacher" }) !== null) throw new Error("Unsupported session type was accepted");
+});
