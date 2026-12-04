@@ -77,6 +77,7 @@ begin
       and column_default like 'nextval(%'
   loop
     if v_sequence is not null then
+      execute format('revoke all privileges on sequence %s from public, anon, authenticated', v_sequence);
       execute format('grant usage, select on sequence %s to service_role', v_sequence);
     end if;
   end loop;
