@@ -129,7 +129,8 @@ export function authorizeAppDataOperation(
     const permissionKey = table === "attendance" ? "attendance" : "behavior";
     // Every authenticated school teacher may record/read both domains schoolwide.
     // Custom accounts and Additional Admin principals remain subject to explicit grants.
-    const enabled = principal.type === "teacher" || permissions[permissionKey] === true;
+    const enabled = principal.type === "teacher" || permissions[permissionKey] === true ||
+      (table === "attendance" && operation === "read" && permissions.reportComprehensiveAbsence === true);
     const tableClasses = table === "attendance" ? attendanceClasses : behaviorClasses;
     if (!enabled || !isRecord(row) || !tableClasses.has(className)) return false;
     if (operation === "read") return true;
