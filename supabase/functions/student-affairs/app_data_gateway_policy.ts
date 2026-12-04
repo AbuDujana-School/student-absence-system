@@ -168,10 +168,13 @@ export function projectAppDataRow(
     if (!isSecretField(key)) projected[key] = cleanSecrets(value);
   }
 
-  if (table === "school_settings" && projected.key === "admin_pin") {
-    if (!isGeneralAdmin || !isRecord(row.value) ||
-        typeof row.value.hash !== "string" || typeof row.value.salt !== "string") return null;
-    projected.value = { hash: row.value.hash, salt: row.value.salt };
+  if (table === "school_settings") {
+    if (!["admin_pin", "duty_module", "custom_categories"].includes(String(projected.key || ""))) return null;
+    if (projected.key === "admin_pin") {
+      if (!isGeneralAdmin || !isRecord(row.value) ||
+          typeof row.value.hash !== "string" || typeof row.value.salt !== "string") return null;
+      projected.value = { hash: row.value.hash, salt: row.value.salt };
+    }
   }
   return projected;
 }
