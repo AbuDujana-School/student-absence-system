@@ -2725,7 +2725,7 @@ async function handle(req: Request) {
           && leader.role === "team_leader"
           && leader.studentAffairs === true
           && leader.teamName === supervisionTeam) || null;
-      if (!matchedLeader) return reply(400, { error: "اختر قائداً نشطاً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
+      if (!matchedLeader || !matchedLeader.teamName) return reply(400, { error: "اختر قائداً نشطاً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
       supervisionLeaderName = matchedLeader.name;
       supervisionTeam = matchedLeader.teamName;
     }
