@@ -239,6 +239,73 @@ jobs:
             created_at timestamptz NOT NULL DEFAULT now(),
             app_session_hash text
           );
+          CREATE TABLE public.app_sessions (
+            token_hash text PRIMARY KEY CHECK (token_hash ~ '^[a-f0-9]{64}          CREATE SEQUENCE public.existing_sequence_acl_probe;
+          GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.teachers, public.school_settings, public.duty_reports,
+            public.student_affairs_permissions, public.student_affairs_sessions TO service_role;
+          GRANT ALL ON public.app_sessions TO service_role;
+          -- Mirror production's server-only defaults so the regression test proves
+          -- browser access is removed without taking access away from Edge Functions.
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          -- Seed disposable sentinel rows so the privilege-only migration proves
+          -- it preserves teacher credentials, admin verifier settings and duty history.
+          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
+          VALUES ('__security_fixture_teacher__','teacher','fixture-pin-hash','fixture-pin-salt','{"category":"علوم"}'::jsonb);
+          INSERT INTO public.school_settings(key, value)
+          VALUES ('admin_pin','{"hash":"fixture-admin-hash","salt":"fixture-admin-salt"}'::jsonb);
+          INSERT INTO public.duty_reports(id, date_str, day_num, period, class_name, subject, teacher_name, reported_by, status, reviewed_by)
+          VALUES ('__security_fixture_duty__','2026-12-04','5',1,'9/1','رياضيات','معلم تجريبي','مبلّغ تجريبي','pending',NULL);
+          SQL
+
+      - name: Apply protected account, settings and duty lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_private_teacher_settings_duty.sql
+
+      - name: Verify browser roles are denied and service role retains access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
+
+      - name: Apply hardened public default privileges
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204240000_harden_public_default_privileges.sql
+
+      - name: Verify new public objects deny browser roles by default
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
+
+      - name: Apply atomic duty-report batch RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
+
+      - name: Verify atomic duty-report batches and service-only execution
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
+
+      - name: Apply atomic Student Affairs membership mutation RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204250000_atomic_student_affairs_membership.sql
+
+      - name: Verify Student Affairs membership mutations are atomic
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/student_affairs_membership_atomicity.sql
+
+      - name: Apply atomic general administrator PIN rotation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204260000_atomic_admin_pin_rotation.sql
+
+      - name: Verify PIN rotation and other-session revocation preserve unrelated accounts
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_pin_rotation.sql
+
+      - name: Verify official notice monitoring-window date boundary
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
+),
+            principal_type text NOT NULL CHECK (principal_type IN ('admin','teacher','custom')),
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
           CREATE SEQUENCE public.existing_sequence_acl_probe;
           GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
