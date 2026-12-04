@@ -192,7 +192,7 @@ Deno.test("regular teachers receive only operational category and duty metadata 
       student_affairs_role: "team_leader",
       reserve: true,
     },
-    pin_hash: "secret",
+    pin_hash: "secret", must_change_pin: true,
     pin_salt: "salt",
   };
   assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", other), true);
@@ -208,7 +208,8 @@ Deno.test("a teacher retains their own non-secret permission profile for the sig
     name: "Teacher A",
     role: "teacher",
     permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
-    pin_hash: "secret",
+    must_change_pin: true,
+    pin_hash: "secret", must_change_pin: true,
     pin_salt: "salt",
   };
   assertEquals(projectAppDataRowForPrincipal("teachers", own, teacher), {
