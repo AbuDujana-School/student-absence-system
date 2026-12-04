@@ -192,6 +192,34 @@ assert.ok(adminPinAction.includes("if (rate.unavailable)") && adminPinAction.inc
   "System-PIN re-verification must fail closed on limiter errors and active blocks");
 assert.ok(adminPinAction.includes("await releaseFailedLogin(rate);"),
   "A verified current system PIN must clear its failed-attempt counter");
+
+const adminPinRotationSql = readFileSync(
+  "supabase/migrations/20261204260000_atomic_admin_pin_rotation.sql",
+  "utf8",
+).toLowerCase();
+for (const required of [
+  "begin;",
+  "for update;",
+  "principal_name = 'مدير النظام العام'",
+  "token_hash <> p_keep_session_hash",
+  "revoke all on function public.app_update_general_admin_pin",
+  "from public, anon, authenticated",
+  "grant execute on function public.app_update_general_admin_pin",
+  "to service_role",
+]) {
+  assert.ok(adminPinRotationSql.includes(required), `Atomic admin PIN migration must include: ${required}`);
+}
+for (const forbidden of [
+  "delete from public.teachers",
+  "delete from public.students",
+  "delete from public.attendance",
+  "delete from public.behaviors",
+  "delete from public.duty_reports",
+]) {
+  assert.equal(adminPinRotationSql.includes(forbidden), false,
+    `PIN rotation must not touch school records: ${forbidden}`);
+}
+
 assert.ok(adminPinAction.indexOf("rateLimit(req)") < adminPinAction.indexOf("findAppPrincipal(body.current_pin"),
   "The attempt must be reserved before checking the supplied current system PIN");
 assert.ok(edge.includes("releaseLoginAttempt(db, rate.key, rate.reservationWindowStartedAt, new Date())"),
