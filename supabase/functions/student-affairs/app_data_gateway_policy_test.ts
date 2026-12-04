@@ -127,6 +127,8 @@ Deno.test("additional administrators use explicit data permissions and never inh
   const dutyManager = { ...additional, permissions: { ...additional.permissions, dutyManagement: true } };
   assertEquals(authorizeAppDataOperation(dutyManager, "duty_reports", "read", { class_name: "12/1" }, { allowedClasses: [] }), true);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "duty_module" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "custom_categories" }), false);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
