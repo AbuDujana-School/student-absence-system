@@ -72,6 +72,7 @@ assert.ok(edge.includes('.order("id", { ascending: false })'), "Activity monitor
 assert.ok(edge.includes(".limit(ACTIVITY_EVENT_PAGE_SIZE + 1)"), "Activity monitor must fetch one extra row to determine whether another page exists");
 assert.ok(html.includes("const activityMaxPages=25"), "Activity monitor UI must use a bounded page-fetch loop");
 assert.ok(html.includes("activityTruncated") && html.includes("قلّص الفترة"), "A bounded activity report must disclose truncation instead of presenting incomplete totals as complete");
+assert.ok(html.includes("window.studentAffairsActivitySnapshot=null"), "Starting an activity refresh must invalidate any stale printable snapshot");
 
 
 const supervisorLeaderCheckStart = edge.indexOf("const matchedLeader = supervisionLeaderName");

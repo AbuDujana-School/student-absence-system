@@ -10854,6 +10854,8 @@ async function loadStudentAffairsActivityStats() {
   if(toEl&&!toEl.value)toEl.value=today;
   const from=fromEl?.value||today,to=toEl?.value||today;
   const summary=document.getElementById('saActivitySummary'),teacherBox=document.getElementById('saActivityTeacherTable'),eventBox=document.getElementById('saActivityEventTable');
+  // Never allow a previous date-range snapshot to be exported after a failed refresh.
+  window.studentAffairsActivitySnapshot=null;
   if(from>to){showToast('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.','error');return;}
   if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-slate-50 p-4 text-xs text-slate-500">جارٍ تحميل سجل الأنشطة...</p>';
   const token=appAuthSession?.token||readAppAuthToken();
