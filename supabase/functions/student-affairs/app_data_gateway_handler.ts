@@ -105,6 +105,19 @@ export async function handleAppDataGatewayRead(
       query = query.in("class_name", tableClasses);
     }
   }
+  if (body?.name !== undefined) {
+    if (table !== "teachers" || typeof body.name !== "string" || !body.name.trim() || body.name.length > 160) {
+      return gatewayReply(400, { error: "مرشح اسم المعلم غير صالح." }, deps.headers);
+    }
+    const requestedName = body.name.trim();
+    const canReadOtherTeacher = isGeneralAdmin ||
+      (principal.type === "admin" && principal.adminScope === "additional" &&
+        (principal.permissions?.teachers === true || principal.permissions?.users === true));
+    if (!canReadOtherTeacher && requestedName !== principal.name) {
+      return gatewayReply(403, { error: "لا يمكن قراءة بيانات اعتماد معلم آخر." }, deps.headers);
+    }
+    query = query.eq("name", requestedName);
+  }
   if (requestedClassName !== undefined) {
     query = table === "classes" ? query.eq("name", requestedClassName) : query.eq("class_name", requestedClassName);
   }
