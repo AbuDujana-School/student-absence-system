@@ -10027,7 +10027,9 @@ async function submitForcedAdminPinChange() {
   if (newPin === '1234') { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
   try {
     const rec = await createPinRecord(newPin);
-    await appAdminPinUpsert(rec, newPin, null, true);
+    // This is a real PIN change from the verified default, not a legacy re-hash.
+    // Ask the server to verify the current default PIN before accepting the new one.
+    await appAdminPinUpsert(rec, newPin, '1234', false);
     db.adminPin = rec;
     dirtySets.admin_pin = false;
     saveToLocalStorageSafe();
