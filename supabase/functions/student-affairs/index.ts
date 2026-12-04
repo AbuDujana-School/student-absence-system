@@ -19,6 +19,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { handleAppOfflineCredentialSnapshot } from "./offline_credential_snapshot.ts";
 import { handleAppTeacherRecordsSync } from "./app_teacher_records_sync.ts";
 import { handleAppDutyReportSync } from "./duty_report_sync.ts";
+import { handleAdminPanelElevation } from "./admin_panel_elevation.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1110,6 +1111,32 @@ async function handle(req: Request) {
     } catch (error) {
       console.error("Teacher account sync failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر مزامنة حسابات المعلمين حالياً. بقيت التعديلات المحلية محفوظة." });
+    }
+  }
+
+  if (body?.action === "app_admin_elevation") {
+    try {
+      return await handleAdminPanelElevation(req, body, {
+        headers: cors,
+        readSession: async (authorization) => {
+          const session = await readAuthorizedAppSession(authorization);
+          return session ? { principal: session.principal } : null;
+        },
+        rateLimit,
+        verifyGeneralAdminPin: async (pin) => {
+          const principal = await findAppPrincipal(pin, () => getPepper());
+          return principal?.type === "admin" && principal.name === "مدير النظام العام"
+            ? principal
+            : null;
+        },
+        failedLogin,
+        clearFailedLogin,
+        issueSession: (principal, now, ttlHours) =>
+          issueAppSession(appSessionStore, principal as AppPrincipal, now, ttlHours),
+      });
+    } catch (error) {
+      console.error("Temporary administrator elevation failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر التحقق من الصلاحية الإدارية المؤقتة." });
     }
   }
 
