@@ -81,13 +81,20 @@ test("all allowlisted school-data writes use the authenticated app session and p
   }
 });
 
-test("credential, admin PIN and duty-report writes stay on their dedicated paths", async () => {
+test("teacher, admin PIN and duty-report writes stay off the generic settings gateway", async () => {
   const writer = createWriter();
   await writer.robustUpsert("teachers", [{ name: "Teacher A", pin_hash: "hash", pin_salt: "salt" }], "name");
-  await writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key");
+  await assert.rejects(
+    writer.robustUpsert("school_settings", [{ key: "admin_pin", value: { hash: "hash", salt: "salt" } }], "key"),
+    /مفتاح إعدادات المدرسة غير مسموح/
+  );
+  await assert.rejects(
+    writer.robustUpsert("school_settings", [{ key: "unknown_secret", value: true }], "key"),
+    /مفتاح إعدادات المدرسة غير مسموح/
+  );
   await writer.robustUpsert("duty_reports", [{ id: "d1", reported_by: "Teacher A" }], "id");
   assert.equal(writer.gatewayCalls.length, 0);
-  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "school_settings", "duty_reports"]);
+  assert.deepEqual(writer.directCalls.map(call => call.table), ["teachers", "duty_reports"]);
 });
 
 test("gateway denial never falls back to public direct REST writes", async () => {
