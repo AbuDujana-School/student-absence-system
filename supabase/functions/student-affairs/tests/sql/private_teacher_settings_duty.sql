@@ -32,6 +32,37 @@ begin
     raise exception 'A permissive public policy remains on a protected table';
   end if;
 
+  -- The migration must change permissions only: existing account/PIN,
+  -- administrator verifier and duty report records must remain byte-for-byte intact.
+  if not exists (
+    select 1 from public.teachers
+    where name='__security_fixture_teacher__'
+      and role='teacher'
+      and pin_hash='fixture-pin-hash'
+      and pin_salt='fixture-pin-salt'
+      and permissions='{"category":"علوم"}'::jsonb
+  ) then
+    raise exception 'Teacher account or PIN material changed during privilege lockdown';
+  end if;
+
+  if not exists (
+    select 1 from public.school_settings
+    where key='admin_pin'
+      and value='{"hash":"fixture-admin-hash","salt":"fixture-admin-salt"}'::jsonb
+  ) then
+    raise exception 'Administrator PIN verifier setting changed during privilege lockdown';
+  end if;
+
+  if not exists (
+    select 1 from public.duty_reports
+    where id='__security_fixture_duty__'
+      and reported_by='مبلّغ تجريبي'
+      and status='pending'
+      and reviewed_by is null
+  ) then
+    raise exception 'Existing duty report or review status changed during privilege lockdown';
+  end if;
+
   -- Column-level grants are separate from table-level grants in PostgreSQL.
   -- Explicitly verify that secret-bearing columns are not left exposed.
   if has_column_privilege('anon','public.teachers','pin_hash','SELECT')
