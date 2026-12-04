@@ -161,7 +161,9 @@ export async function releaseLoginAttempt(
 
     // The reservation expired or a newer window replaced it. Do not decrement
     // attempts that belong to another request/window.
-    const windowStarted = parseTimestamp(row.window_started_at, "window_started_at");
+    const rawWindowStartedAt = row.window_started_at;
+    if (typeof rawWindowStartedAt !== "string") throw new Error("Missing login attempt window start");
+    const windowStarted = parseTimestamp(rawWindowStartedAt, "window_started_at");
     if (windowStarted === null) throw new Error("Missing login attempt window start");
     // Compare timestamps semantically: PostgREST may serialize the same
     // timestamptz with a different but equivalent UTC offset/precision.
@@ -173,7 +175,7 @@ export async function releaseLoginAttempt(
     const nextCount = previousCount - 1;
     const expected = {
       failed_attempts: previousCount,
-      window_started_at: row.window_started_at,
+      window_started_at: rawWindowStartedAt,
     };
 
     if (nextCount === 0) {
