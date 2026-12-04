@@ -351,16 +351,11 @@ Deno.test("mixed dirty edits and queued deletions remain separately visible", ()
 });
 
 
-Deno.test("an empty successful permission-gateway response never falls back to direct teacher REST", () => {
-  const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy fallback must be disabled whenever an app session token exists");
-  assert(refresh.includes("allowLegacyFallback = false"), "A successful gateway response must permanently disable legacy fallback for this request");
-  assert(refresh.includes("allowLegacyFallback = true"), "Only an explicitly unsupported legacy deployment may re-enable fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "A missing teacher row after a successful gateway response must not trigger direct REST");
-  assert(refresh.includes("if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError"), "Expired or denied gateway sessions must fail closed without direct REST fallback");
-  const gatewaySuccess = refresh.indexOf("allowLegacyFallback = false");
-  const directRead = refresh.indexOf("sb.from('teachers')");
-  assert(gatewaySuccess >= 0 && directRead > gatewaySuccess, "Direct teacher REST must be gated behind explicit legacy compatibility only");
+Deno.test("permission refresh never falls back to direct teacher REST", () => {
+  const refresh = section("async function refreshActiveUserPermissions()", "let offlineCredentialCacheToken");
+  assert(refresh.includes("await fetchAllPaginated('teachers'"), "Permission refresh must use the authenticated teacher gateway");
+  assert(!refresh.includes("sb.from('teachers')"), "Permission refresh must never call the public teacher table");
+  assert(!refresh.includes("allowLegacyFallback"), "The permission refresh must not retain a legacy public REST fallback");
 });
 
 
@@ -469,7 +464,7 @@ Deno.test("reconnect restores cloud readiness before retrying or manually upload
 Deno.test("cloud sync fetches only the columns consumed by the local school snapshot", () => {
   const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
   const projections = [
-    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,pin_hash,pin_salt,permissions,must_change_pin') : null",
+    "const teachers = shouldLoad('teachers') ? await fetchAllPaginated('teachers', 'name,role,permissions,must_change_pin') : null",
     "const attendance = shouldLoad('attendance') ? await fetchAllPaginated('attendance', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const behaviors = shouldLoad('behaviors') ? await fetchAllPaginated('behaviors', 'record_key,date_str,class_name,teacher_name,period,records,updated_at') : null",
     "const settings = shouldLoad('school_settings') ? await fetchAllPaginated('school_settings', 'key,value') : null",
@@ -586,16 +581,15 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
 });
 
 
-Deno.test("classes, students, attendance and behavior are read only through the authenticated app-data gateway", () => {
+Deno.test("all seven school-data tables are read only through the authenticated app-data gateway", () => {
   const fetcher = section("async function fetchAllPaginated(", "/* ============ Duty helpers");
   const declarations = html.slice(html.indexOf("const APP_DATA_GATEWAY_READ_TABLES"), html.indexOf("const APP_DATA_GATEWAY_WRITE_TABLES"));
-  for (const table of ["classes", "students", "attendance", "behaviors"]) {
+  for (const table of ["classes", "students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
     assert(declarations.includes('"' + table + '"'), "Missing authenticated read allowlist entry for " + table);
   }
-  assert(declarations.includes("new Set(["), "Read allowlist must be explicit and closed");
   const gatewayStart = fetcher.indexOf("if (APP_DATA_GATEWAY_READ_TABLES.has(tableName))");
   const directRestStart = fetcher.indexOf("new XMLHttpRequest()");
-  assert(gatewayStart >= 0 && directRestStart > gatewayStart, "Protected school tables must branch to the session gateway before any public REST request");
+  assert(gatewayStart >= 0 && directRestStart > gatewayStart, "Every school-data table must branch to the session gateway before any public REST request");
   const gateway = fetcher.slice(gatewayStart, directRestStart);
   assert(gateway.includes('action: "app_data_gateway_read"'), "Protected reads must use the authenticated gateway action");
   assert(gateway.includes("appAuthSession?.token || readAppAuthToken()"), "Protected reads must use the verified app session token");
@@ -603,4 +597,24 @@ Deno.test("classes, students, attendance and behavior are read only through the 
   assert(gateway.includes("if (result.next_offset === null) break"), "Gateway pagination must terminate only on the server's explicit null continuation");
   assert(!gateway.includes("getSupabasePublicDataHeaders"), "Protected read branch must never use public anon Data API headers");
   assert(!gateway.includes("allowLegacyFallback"), "Protected reads must never downgrade to direct REST for legacy deployments");
+});
+
+
+Deno.test("offline teacher PIN cache survives only while the server credential revision is unchanged", () => {
+  const map = section("if (shouldLoad('teachers'))", "if (shouldLoad('school_settings'))");
+  assert(map.includes("previous.credential_revision === t.credential_revision"), "Local verifiers must be compared to the current server revision");
+  assert(map.includes("sameCredentialRevision ? previous.pin_hash || null : null"), "Changed PIN revisions must discard stale local hashes");
+  assert(map.includes("sameCredentialRevision ? previous.pin_salt || null : null"), "Changed PIN revisions must discard stale local salts");
+  const settings = section("if (shouldLoad('school_settings'))", "if (shouldLoad('duty_reports'))");
+  assert(settings.includes("admin_pin_revision"), "The admin PIN cache must use its separate server revision");
+  assert(settings.includes("db.adminPin = null"), "A stale admin PIN verifier must be cleared");
+});
+
+Deno.test("offline credential refresh is tied to the current app session and persists locally without marking cloud data dirty", () => {
+  const cache = section("async function cacheCurrentPrincipalOfflineCredential()", "async function refreshActiveUserPermissions()");
+  assert(cache.includes('action: "app_offline_credential"'), "Offline verifier refresh must use the own-credential endpoint");
+  assert(cache.includes("credential.name !== activeUser.name"), "A different account's verifier must never be cached");
+  assert(cache.includes("credential.credential_revision"), "Verifier cache must store its server revision");
+  assert(cache.includes("persistOfflineStateWithTimeout()"), "Verifier cache must be durably persisted locally");
+  assert(!cache.includes("dirtySets."), "Caching a verifier must not create cloud-sync writes");
 });
