@@ -223,6 +223,12 @@ jobs:
       - name: Verify browser roles are denied and service role retains access
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
 
+      - name: Apply hardened public default privileges
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204240000_harden_public_default_privileges.sql
+
+      - name: Verify new public objects deny browser roles by default
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
+
       - name: Apply atomic duty-report batch RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
 
