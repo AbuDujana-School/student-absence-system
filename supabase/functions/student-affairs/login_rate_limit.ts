@@ -3,9 +3,9 @@
  * X-Forwarded-For chain as a rate-limit identity.
  */
 export function getLoginRateLimitIdentity(headers: Headers): string {
-  return headers.get("cf-connecting-ip")?.trim()
-    || headers.get("x-real-ip")?.trim()
-    || "unknown";
+  // Cloudflare sets this at the trusted edge; do not fall back to request headers
+  // that the caller can forge when connecting through a non-proxy path.
+  return headers.get("cf-connecting-ip")?.trim() || "unknown";
 }
 
 type LoginAttemptDatabase = {
