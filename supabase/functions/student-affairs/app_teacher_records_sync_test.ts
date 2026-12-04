@@ -196,10 +196,11 @@ Deno.test("invalid, elevated, duplicated and secret-bearing account payloads fai
     { ...teacherRow, permissions: { ...teacherRow.permissions, studentAffairs: true } },
     { ...teacherRow, extra_secret: "no" },
   ];
-  for (const row of cases) {
+  const expectedStatuses = [403, 403, 400, 403, 400];
+  for (let index = 0; index < cases.length; index++) {
     const { deps, calls } = fixture({ principal: admin });
-    const response = await request({ rows: [row] }, deps);
-    assertEquals(response.status, 400);
+    const response = await request({ rows: [cases[index]] }, deps);
+    assertEquals(response.status, expectedStatuses[index]);
     assertEquals(calls.some(([kind]) => kind === "rpc" || kind === "update"), false);
   }
 
