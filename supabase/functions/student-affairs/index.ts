@@ -1151,14 +1151,20 @@ async function handle(req: Request) {
         }
         await releaseFailedLogin(rate);
       }
-      if (body.new_pin !== undefined) {
-        if (!validPin(body.new_pin)) return reply(400, { error: "رمز PIN الجديد غير صالح." });
-        const legacyPeppers = await getLegacyPeppers();
-        if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
-          return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
-        }
-        const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
-        if (duplicate) return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
+      if (!validPin(body.new_pin)) {
+        return reply(400, { error: "يجب إرسال PIN المدير الجديد للتحقق من مطابقته قبل الحفظ." });
+      }
+      const legacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      const isSameGeneralAdminDuringMigration = forceChange &&
+        duplicate?.type === "admin" &&
+        duplicate.adminScope === "general" &&
+        duplicate.name === principal.name;
+      if (duplicate && !isSameGeneralAdminDuringMigration) {
+        return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
       }
       const { error } = await db.from("school_settings").upsert({
         key: "admin_pin",
