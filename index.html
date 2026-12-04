@@ -7687,7 +7687,10 @@ function canReadAppDataGatewayTable(tableName) {
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
-  if (tableName === "teachers") return true; // Server strips credential fields and checks Additional Admin grants.
+  if (tableName === "teachers") {
+    return !(user.type === "admin" && permissions.additionalAdmin === true) ||
+      permissions.teachers === true || permissions.users === true;
+  } // Server strips credential fields and checks Additional Admin grants.
   if (tableName === "school_settings") return true; // Server returns only non-secret app display settings.
   if (tableName === "duty_reports") {
     return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true ||
