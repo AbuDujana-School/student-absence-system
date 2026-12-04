@@ -51,7 +51,8 @@ begin
         "expected_source":{
           "date_str":"2026-12-04","day_num":"5","period":2,
           "class_name":"9/1","subject":"رياضيات","teacher_name":"Teacher B",
-          "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z"
+          "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z",
+          "status":"pending","reviewed_by":null,"reviewed_at":null
         },
         "row":{
           "id":"seed-review","status":"absence",
@@ -96,7 +97,8 @@ begin
           "expected_source":{
             "date_str":"2026-12-04","day_num":"5","period":2,
             "class_name":"9/1","subject":"رياضيات","teacher_name":"Teacher B",
-            "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z"
+            "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z",
+            "status":"absence","reviewed_by":"Manager A","reviewed_at":"2026-12-04T09:00:00Z"
           },
           "row":{
             "id":"missing-row","status":"absence",
@@ -128,7 +130,8 @@ begin
           "expected_source":{
             "date_str":"2026-12-04","day_num":"5","period":2,
             "class_name":"WRONG-CLASS","subject":"رياضيات","teacher_name":"Teacher B",
-            "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z"
+            "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z",
+            "status":"absence","reviewed_by":"Manager A","reviewed_at":"2026-12-04T09:00:00Z"
           },
           "row":{
             "id":"seed-review","status":"late",
@@ -142,6 +145,38 @@ begin
   end;
   if not v_failed then raise exception 'Expected source mismatch to abort the review update'; end if;
 end $$;
+
+-- A second reviewer that read the old pending state must not overwrite the first review.
+do $
+declare
+  v_failed boolean := false;
+  v_status text;
+begin
+  begin
+    perform public.app_upsert_duty_report_batch(
+      '[
+        {
+          "operation":"update",
+          "expected_source":{
+            "date_str":"2026-12-04","day_num":"5","period":2,
+            "class_name":"9/1","subject":"رياضيات","teacher_name":"Teacher B",
+            "reported_by":"Teacher A","created_at":"2026-12-04T08:00:00Z",
+            "status":"pending","reviewed_by":null,"reviewed_at":null
+          },
+          "row":{
+            "id":"seed-review","status":"late",
+            "reviewed_by":"Manager B","reviewed_at":"2026-12-04T09:30:00Z"
+          }
+        }
+      ]'::jsonb
+    );
+  exception when serialization_failure then
+    v_failed := true;
+  end;
+  if not v_failed then raise exception 'A stale reviewer overwrote a newer review'; end if;
+  select status into v_status from public.duty_reports where id='seed-review';
+  if v_status <> 'absence' then raise exception 'The original review was overwritten'; end if;
+end $;
 
 reset role;
 rollback;
