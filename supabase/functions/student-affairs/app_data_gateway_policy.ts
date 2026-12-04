@@ -151,6 +151,39 @@ export function authorizeAppDataOperation(
   return false;
 }
 
+/**
+ * Regular accounts need only teacher names, category and duty day for operational
+ * scheduling. Keep the full non-secret permission profile for the signed-in
+ * teacher and for principals explicitly authorized to administer the directory.
+ */
+export function projectAppDataRowForPrincipal(
+  table: AppDataTable,
+  row: unknown,
+  principal: AppDataPrincipal,
+): Record<string, unknown> | null {
+  const projected = projectAppDataRow(table, row);
+  if (!projected || table !== "teachers") return projected;
+
+  const permissions = isRecord(principal.permissions) ? principal.permissions : {};
+  const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
+  const isDelegatedAdmin = principal.type === "teacher" &&
+    permissions.admin === true && permissions.additionalAdmin !== true;
+  const isAuthorizedAdditionalAdmin = principal.type === "admin" &&
+    principal.adminScope === "additional" &&
+    (permissions.teachers === true || permissions.users === true);
+  if (isGeneralAdmin || isDelegatedAdmin || isAuthorizedAdditionalAdmin ||
+      projected.name === principal.name) return projected;
+
+  const sourcePermissions = isRecord(projected.permissions) ? projected.permissions : {};
+  const safePermissions: Record<string, unknown> = {};
+  for (const key of ["category", "dutyDay"]) {
+    const value = sourcePermissions[key];
+    if (typeof value === "string" && value.length <= 120) safePermissions[key] = value;
+  }
+  projected.permissions = safePermissions;
+  return projected;
+}
+
 /** Filter both columns and nested secret-like fields before any response reaches a browser. */
 export function projectAppDataRow(table: AppDataTable, row: unknown): Record<string, unknown> | null {
   if (!isRecord(row)) return null;
