@@ -18,7 +18,7 @@ Deno.test("Student Affairs admin authorization helpers are top-level and preserv
   const general = section(edge, "function isGeneralAdminPrincipal(", "function hasFullAdministrativeAccess(");
   const full = section(edge, "function hasFullAdministrativeAccess(", "async function readAuthorizedAppSession(");
   assert(general.includes('return value?.type === "admin" && (value.adminScope === "general" || value.name === "مدير النظام العام");'), "General-admin detection must remain limited to the general admin identity");
-  assert(full.includes('return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true);'), "Full-admin access must preserve explicitly delegated teacher-admin access");
+  assert(full.includes('return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true);'), "Full-admin access must preserve delegated teachers while excluding Additional Admins");
 });
 
 Deno.test("student roster removal preserves historical attendance and behavior", () => {
@@ -44,7 +44,7 @@ Deno.test("Edge Function accepts transfers only from an active fully authorized 
   assert(action.includes("readAuthorizedAppSession"), "Transfer must validate and revalidate the active app session");
   assert(action.includes("!hasFullAdministrativeAccess(principal)"), "Transfer must require full administrative access");
   assert(adminPolicy.includes("isGeneralAdminPrincipal(value)"), "The general admin must retain full administrative access");
-  assert(adminPolicy.includes('value?.type === "teacher" && value.permissions?.admin === true'), "A delegated full administrator must retain its explicit admin grant without changing identity");
+  assert(adminPolicy.includes('value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true'), "A delegated full administrator must retain its explicit grant without elevating Additional Admins");
   assert(action.includes('db.rpc("admin_transfer_student"'), "Transfer must run in the database transaction");
 });
 
