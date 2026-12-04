@@ -7561,12 +7561,14 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
