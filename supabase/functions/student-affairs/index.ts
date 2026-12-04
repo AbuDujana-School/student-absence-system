@@ -16,6 +16,7 @@ import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./
 import { type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import { handleAppOfflineCredentialSnapshot } from "./offline_credential_snapshot.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
@@ -1075,6 +1076,22 @@ async function handle(req: Request) {
     } catch (error) {
       console.error("Admin reserve-record reset failed:", error instanceof Error ? error.message : "unknown error");
       return reply(500, { error: "تعذر تصفير سجلات الاحتياط حالياً. لم يتم تأكيد نجاح العملية." });
+    }
+  }
+
+  if (body?.action === "app_offline_credential_snapshot") {
+    try {
+      return await handleAppOfflineCredentialSnapshot(req, body, {
+        headers: cors,
+        db,
+        readSession: async (authorization) => {
+          const session = await readAuthorizedAppSession(authorization);
+          return session ? { principal: session.principal } : null;
+        },
+      });
+    } catch (error) {
+      console.error("Offline credential snapshot failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تحديث بيانات الدخول المحلية حالياً." });
     }
   }
 

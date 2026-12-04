@@ -91,7 +91,10 @@ Deno.test("admin settings query excludes admin_pin before data is returned", asy
   const { deps, calls } = fixture({ principal: admin, session: { principal: { type: "admin", name: admin.name } }, rows: [{ key: "duty_module", value: true }] });
   const response = await request({ table: "school_settings" }, deps);
   assertEquals(response.status, 200);
-  assert(calls.some(([name, column, value]) => name === "neq" && column === "key" && value === "admin_pin"));
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) &&
+    values.join() === "duty_module,custom_categories"
+  ));
   assertEquals((await body(response)).rows, [{ key: "duty_module", value: true }]);
 });
 
@@ -152,10 +155,24 @@ Deno.test("additional administrator reads only explicitly granted gateway tables
   assertEquals(response.status, 200);
   assertEquals(calls.some(([name, column]) => name === "eq" && column === "name"), false);
 
-  const { deps: settingsDeps, calls: settingsCalls } = fixture({ principal: additional });
+  const { deps: settingsDeps, calls: settingsCalls } = fixture({
+    principal: additional,
+    rows: [
+      { key: "duty_module", value: { graceMinutes: 5 } },
+      { key: "custom_categories", value: ["رياضيات"] },
+      { key: "admin_pin", value: { hash: "must-not-return", salt: "must-not-return" } },
+    ],
+  });
   const settings = await request({ table: "school_settings" }, settingsDeps);
-  assertEquals(settings.status, 403);
-  assertEquals(settingsCalls.some(([name]) => name === "from"), false);
+  assertEquals(settings.status, 200);
+  assert(settingsCalls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) &&
+    values.join() === "duty_module,custom_categories"
+  ));
+  assertEquals((await body(settings)).rows, [
+    { key: "duty_module", value: { graceMinutes: 5 } },
+    { key: "custom_categories", value: ["رياضيات"] },
+  ]);
 });
 
 Deno.test("duty management reads schoolwide logs while daily-duty reporters are filtered to their own submissions", async () => {
@@ -193,4 +210,26 @@ Deno.test("class directory requests outside the server-resolved scope are denied
   const response = await request({ table: "classes" }, deps);
   assertEquals(response.status, 403);
   assertEquals(calls.some(([name]) => name === "from"), false);
+});
+
+
+Deno.test("regular app sessions can read only non-secret school settings through the gateway", async () => {
+  const { deps, calls } = fixture({
+    rows: [
+      { key: "duty_module", value: { graceMinutes: 5 } },
+      { key: "custom_categories", value: ["رياضيات"] },
+      { key: "admin_pin", value: { hash: "must-not-return", salt: "must-not-return" } },
+      { key: "unrelated_secret", value: { api_token: "must-not-return" } },
+    ],
+  });
+  const response = await request({ table: "school_settings" }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, column, values]) =>
+    name === "in" && column === "key" && Array.isArray(values) &&
+    values.join() === "duty_module,custom_categories"
+  ));
+  assertEquals((await body(response)).rows, [
+    { key: "duty_module", value: { graceMinutes: 5 } },
+    { key: "custom_categories", value: ["رياضيات"] },
+  ]);
 });

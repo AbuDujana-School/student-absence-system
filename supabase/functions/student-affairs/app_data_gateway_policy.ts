@@ -85,12 +85,16 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // The generic gateway exposes only non-secret operational settings.
+    // Admin PIN verifiers use the separate authenticated offline-credential endpoint.
+    if (!isRecord(row)) return false;
+    const key = String(row.key || "");
+    if (operation === "read") return key === "duty_module" || key === "custom_categories";
+    if (operation === "write") {
+      if (isGeneralAdmin && (key === "duty_module" || key === "custom_categories")) return true;
+      return key === "duty_module" && principal.permissions?.dutyManagement === true;
+    }
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -145,7 +149,7 @@ export function projectAppDataRow(table: AppDataTable, row: unknown): Record<str
   for (const [key, value] of Object.entries(row)) {
     if (allowed.has(key) && !isSecretField(key)) projected[key] = cleanSecrets(value);
   }
-  if (table === "school_settings" && projected.key === "admin_pin") return null;
+  if (table === "school_settings" && !["duty_module", "custom_categories"].includes(String(projected.key || ""))) return null;
   return projected;
 }
 

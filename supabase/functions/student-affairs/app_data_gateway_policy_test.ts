@@ -171,3 +171,35 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
 });
+
+
+Deno.test("school settings gateway exposes only non-secret operational keys to authenticated app principals", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
+  for (const principal of [teacher, admin]) {
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "duty_module" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "custom_categories" }), true);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "admin_pin" }), false);
+    assertEquals(authorizeAppDataOperation(principal, "school_settings", "read", { key: "unknown_secret" }), false);
+  }
+});
+
+Deno.test("only the general administrator or a duty manager may write the appropriate operational settings", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const dutyManager = { ...teacher, permissions: { dutyManagement: true } };
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  assertEquals(authorizeAppDataOperation(dutyManager, "school_settings", "write", { key: "custom_categories", value: [] }), false);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "duty_module", value: {} }), true);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "custom_categories", value: [] }), true);
+  assertEquals(authorizeAppDataOperation(admin, "school_settings", "write", { key: "admin_pin", value: {} }), false);
+});
+
+
+Deno.test("school settings projection rejects every key except the explicit safe operational allowlist", () => {
+  assertEquals(projectAppDataRow("school_settings", { key: "duty_module", value: { graceMinutes: 5 } }), { key: "duty_module", value: { graceMinutes: 5 } });
+  assertEquals(projectAppDataRow("school_settings", { key: "custom_categories", value: ["رياضيات"] }), { key: "custom_categories", value: ["رياضيات"] });
+  assertEquals(projectAppDataRow("school_settings", { key: "admin_pin", value: { hash: "secret", salt: "secret" } }), null);
+  assertEquals(projectAppDataRow("school_settings", { key: "unknown_secret", value: { api_token: "secret" } }), null);
+});
