@@ -171,3 +171,22 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
 });
+
+
+Deno.test("authenticated teachers can read safe teacher directory rows but never PIN credential fields", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const other = { name: "Teacher B", role: "teacher", permissions: { dutyDay: "Sunday" }, pin_hash: "secret", pin_salt: "salt" };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", other), true);
+  assertEquals(projectAppDataRow("teachers", other), {
+    name: "Teacher B", role: "teacher", permissions: { dutyDay: "Sunday" },
+  });
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "write", other), false);
+});
+
+Deno.test("regular app sessions may read only non-secret duty and category settings", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "custom_categories" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "admin_pin" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
+});
