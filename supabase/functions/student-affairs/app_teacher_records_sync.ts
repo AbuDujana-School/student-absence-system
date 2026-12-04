@@ -198,7 +198,7 @@ export async function handleAppTeacherRecordsSync(
       if (error) {
         if (error.code === "23505") {
           const retryExisting = await readTeacher(deps, row.name);
-          if (retryExisting && retryExisting.role === row.role &&
+          if (retryExisting && (retryExisting.role == null ? "teacher" : retryExisting.role) === row.role &&
               retryExisting.pin_hash === row.pin_hash && retryExisting.pin_salt === row.pin_salt &&
               sameValue(effectiveStoredPermissions(retryExisting), permissions)) {
             unchangedCount++;
@@ -222,7 +222,8 @@ export async function handleAppTeacherRecordsSync(
       continue;
     }
 
-    if (existing.role !== row.role) {
+    const storedRole = existing.role == null ? "teacher" : existing.role;
+    if (storedRole !== row.role) {
       return teacherSyncReply(409, { error: "نوع الحساب المحفوظ مختلف؛ لم يتم استبدال حساب قائم." }, deps.headers);
     }
 
@@ -246,7 +247,7 @@ export async function handleAppTeacherRecordsSync(
       const nextPermissions = { ...storedPermissions, mustChangePin: false };
       const { error } = await deps.db.from("teachers")
         .update({ pin_hash: row.pin_hash, pin_salt: row.pin_salt, permissions: nextPermissions, must_change_pin: false })
-        .eq("name", row.name).eq("role", "teacher");
+        .eq("name", row.name);
       if (error) {
         console.error("Self PIN update failed", { code: error.code || null });
         return teacherSyncReply(500, { error: "تعذر حفظ رمز الدخول الجديد؛ بقي الحساب دون تغيير مؤكد." }, deps.headers);
