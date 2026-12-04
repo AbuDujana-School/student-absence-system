@@ -178,6 +178,13 @@ assert.ok(adminPinAction.includes('db.rpc("app_update_general_admin_pin"'),
   "Admin PIN updates and revocation of other admin sessions must be one transactional server operation");
 assert.ok(adminPinAction.includes("p_keep_session_hash: session.tokenHash"),
   "The active administrator session must be explicitly preserved during PIN rotation");
+assert.ok(adminPinAction.includes("expectedAdminPinHash") && adminPinAction.includes("expectedAdminPinSalt"),
+  "PIN rotation must capture the exact verifier snapshot before validating and writing");
+assert.ok(adminPinAction.includes("p_expected_pin_hash: expectedAdminPinHash") &&
+  adminPinAction.includes("p_expected_pin_salt: expectedAdminPinSalt"),
+  "The atomic rotation RPC must compare against the verifier that was checked by the Edge Function");
+assert.ok(adminPinAction.includes('error?.code === "40001"'),
+  "A concurrent stale PIN update must fail with a conflict rather than overwrite the latest PIN");
 assert.ok(adminPinAction.includes("p_revoke_other_sessions: !isSameGeneralAdminDuringMigration"),
   "A same-PIN credential rehash must not revoke sessions, but a real PIN change must");
 assert.ok(adminPinAction.includes("if (forceChange && !isSameGeneralAdminDuringMigration)"),
@@ -211,6 +218,12 @@ for (const required of [
 ]) {
   assert.ok(adminPinRotationSql.includes(required), `Atomic admin PIN migration must include: ${required}`);
 }
+
+assert.ok(adminPinRotationSql.includes("p_expected_pin_hash text") &&
+  adminPinRotationSql.includes("p_expected_pin_salt text") &&
+  adminPinRotationSql.includes("for update") &&
+  adminPinRotationSql.includes("using errcode = '40001'"),
+  "PIN rotation must compare-and-swap the previously checked verifier under a row lock");
 for (const forbidden of [
   "delete from public.teachers",
   "delete from public.students",
