@@ -9,7 +9,7 @@ import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
-  projectStoredUserAppPrincipal, hasDelegatedFullAdminAccess,
+  projectStoredUserAppPrincipal,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
@@ -155,7 +155,7 @@ function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminS
 
 function hasFullAdministrativeAccess(value: { type?: unknown; name?: unknown; adminScope?: unknown; permissions?: Record<string, unknown> | null } | null | undefined): boolean {
   // Delegated full administrators keep their teacher identity and do not become Additional Admins.
-  return isGeneralAdminPrincipal(value) || hasDelegatedFullAdminAccess(value);
+  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true);
 }
 
 async function readAuthorizedAppSession(authorization: unknown) {
