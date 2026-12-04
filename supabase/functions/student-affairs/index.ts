@@ -1171,8 +1171,10 @@ async function handle(req: Request) {
         if (duplicate) return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
       }
       const role = principal.type === "custom" ? "custom" : "teacher";
-      const { data: current, error: readError } = await db.from("teachers")
-        .select("permissions").eq("name", principal.name).eq("role", role).maybeSingle();
+      const currentQuery = db.from("teachers").select("permissions").eq("name", principal.name);
+      if (role === "teacher") currentQuery.or("role.is.null,role.eq.teacher");
+      else currentQuery.eq("role", role);
+      const { data: current, error: readError } = await currentQuery.maybeSingle();
       if (readError) throw readError;
       if (!current) return reply(404, { error: "الحساب غير موجود أو تغيرت بياناته." });
       const permissions = { ...(current.permissions || {}) };
@@ -1216,8 +1218,10 @@ async function handle(req: Request) {
         return reply(403, { error: "لا يسمح لهذا النوع من الحسابات بإنشاء بيانات دخول محلية." });
       }
       const role = principal.type === "custom" ? "custom" : "teacher";
-      const { data, error } = await db.from("teachers")
-        .select("pin_hash,pin_salt").eq("name", principal.name).eq("role", role).maybeSingle();
+      const credentialQuery = db.from("teachers").select("pin_hash,pin_salt").eq("name", principal.name);
+      if (role === "teacher") credentialQuery.or("role.is.null,role.eq.teacher");
+      else credentialQuery.eq("role", role);
+      const { data, error } = await credentialQuery.maybeSingle();
       if (error) throw error;
       if (!data?.pin_hash || !data?.pin_salt) {
         return reply(404, { error: "بيانات PIN لهذا الحساب غير متاحة للنسخة المحلية." });
