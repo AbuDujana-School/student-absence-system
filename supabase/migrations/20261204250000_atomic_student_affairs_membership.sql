@@ -189,6 +189,7 @@ begin
         'can_print_attendance',
         'can_print_behavior',
         'can_print_combined',
+        'can_view_competition',
         'competition_participant',
         'competition_team_name',
         'competition_team_classes'
