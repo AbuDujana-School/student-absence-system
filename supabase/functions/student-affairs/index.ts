@@ -22,10 +22,12 @@ import {
   canReviewDutyReports,
   isValidDutyReportDraft,
   isPendingSubmissionBy,
+  isPendingDutyReportByPrincipal,
   hasSameDutyReportSource,
   isIdempotentPendingRetry,
   hasValidDutyReportReview,
 } from "./duty_report_policy.ts";
+import { canTeacherSubmitAssignedDutyReportNow } from "./duty_report_authorization.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import {
@@ -1612,8 +1614,18 @@ async function handle(req: Request) {
       if (ids.some(id => !id || id.length > 200) || new Set(ids).size !== ids.length) {
         return reply(400, { error: "توجد معرفات بلاغات مكررة أو غير صالحة." });
       }
-      const canManage = canReviewDutyReports(principal, hasFullAdministrativeAccess(principal));
+      const hasAdminDutyBypass = hasFullAdministrativeAccess(principal);
+      const canManage = canReviewDutyReports(principal, hasAdminDutyBypass);
       const canSubmit = canSubmitDutyReports(principal);
+      let dutyModuleForSubmission: Record<string, unknown> | null = null;
+      if (!hasAdminDutyBypass && canSubmit) {
+        const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
+          .select("value").eq("key", "duty_module").maybeSingle();
+        if (dutySettingError) throw dutySettingError;
+        dutyModuleForSubmission = dutySetting?.value && typeof dutySetting.value === "object"
+          ? dutySetting.value as Record<string, unknown>
+          : null;
+      }
       const normalized: Array<{
         row: any;
         operation: "insert" | "update";
@@ -1632,15 +1644,27 @@ async function handle(req: Request) {
         if (readError) throw readError;
 
         if (!existing) {
-          if (!canSubmit || !isPendingSubmissionBy(row, principal)) {
-            return reply(403, { error: "يمكن للمناوب إرسال بلاغه الجديد فقط بحالة انتظار المراجعة." });
+          const isOwnPendingSubmission = isPendingDutyReportByPrincipal(row, principal);
+          const isCurrentOmanDate = row.date_str === omanTodayIsoDate();
+          const hasValidTeacherDutyWindow = canSubmit &&
+            isPendingSubmissionBy(row, principal) &&
+            canTeacherSubmitAssignedDutyReportNow({
+              principal,
+              dutyModule: dutyModuleForSubmission,
+              reportDate: row.date_str,
+              period: row.period,
+            });
+          const mayCreateReport = isOwnPendingSubmission && isCurrentOmanDate &&
+            (hasAdminDutyBypass || hasValidTeacherDutyWindow);
+          if (!mayCreateReport) {
+            return reply(403, { error: "إرسال بلاغ جديد يتطلب أن يكون الحساب مكلفاً بالمناوبة الآن، وفي الحصة المحددة." });
           }
           normalized.push({
             operation: "insert",
             row: {
               id,
               date_str: row.date_str,
-              day_num: Number(row.day_num),
+              day_num: String(row.day_num).trim(),
               period: row.period,
               class_name: String(row.class_name).trim(),
               subject: row.subject || null,
