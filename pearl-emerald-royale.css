@@ -41,7 +41,7 @@
   }
 
   html.dark body:not(.login-mode) {
-    --brand-navy: #d9eee4;
+    --brand-navy: #0b3029;
     --brand-navy-dark: #102f28;
     --brand-navy-deep: #081f1a;
     --brand-navy-light: #8ac5ad;
@@ -73,6 +73,17 @@
       radial-gradient(ellipse at 9% 4%, rgba(215, 184, 117, .08), transparent 34%),
       radial-gradient(ellipse at 94% 16%, rgba(32, 161, 129, .10), transparent 38%),
       linear-gradient(145deg, #0b1915 0%, #10241d 56%, #111e19 100%) !important;
+  }
+
+  /* The legacy palette reuses navy for both dark surfaces and strong text.
+     Keep surfaces deep in dark mode and restore light ink on text utilities. */
+  html.dark body:not(.login-mode) .text-emerald-900,
+  html.dark body:not(.login-mode) .text-teal-900 {
+    color: #d9eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #behaviorClassesGrid .text-teal-700 {
+    color: #8ac5ad !important;
   }
 
   /* School header: evergreen glass with a restrained champagne edge. */
