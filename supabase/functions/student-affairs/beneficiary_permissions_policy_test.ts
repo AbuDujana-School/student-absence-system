@@ -75,3 +75,116 @@ Deno.test("stale client-only Student Affairs fields are removed when the canonic
   );
   assertEquals(saved, { attendance: true });
 });
+
+
+Deno.test("partial beneficiary updates preserve reserve, duty, timetable, admin-records and report grants", () => {
+  const existing = {
+    category: "علوم",
+    duty: true,
+    dutyToday: false,
+    dutyManagement: true,
+    reserve: true,
+    schoolwideReserveArchive: true,
+    morningAssemblyLateness: true,
+    adminRecords: true,
+    reportMorningAssemblyLateness: true,
+    reportStudentAffairs: true,
+    reportComprehensiveAbsence: true,
+    reportClassLatenessFollowup: true,
+    reportSubstitutionDistribution: true,
+    reportDutyTeacherLateness: true,
+    additionalAdminOverrides: {
+      reports: true,
+      adminRecords: true,
+      schoolwideReserveArchive: true,
+      customFutureGrant: true,
+    },
+    studentAffairs: true,
+    student_affairs_role: "team_leader",
+    student_affairs_team_name: "فريق العلوم",
+    supervisor_team_leader_name: "",
+    can_view_competition: true,
+    competition_participant: true,
+    competition_team_name: "فريق أ",
+    competition_team_classes: ["8/1", "8/2"],
+  };
+
+  const actual = preserveStudentAffairsOwnedPermissions(
+    { category: "علوم عامة" },
+    existing,
+  );
+
+  assertEquals(actual, { ...existing, category: "علوم عامة" });
+});
+
+Deno.test("explicit false values revoke only the permissions explicitly switched off", () => {
+  const existing = {
+    dutyToday: true,
+    reserve: true,
+    adminRecords: true,
+    reportComprehensiveAbsence: true,
+    reportDutyTeacherLateness: true,
+    additionalAdminOverrides: {
+      adminRecords: true,
+      reportComprehensiveAbsence: true,
+      reportDutyTeacherLateness: true,
+      retainedFutureGrant: true,
+    },
+    studentAffairs: true,
+    student_affairs_role: "supervisor",
+  };
+
+  const actual = preserveStudentAffairsOwnedPermissions({
+    dutyToday: false,
+    reserve: false,
+    adminRecords: false,
+    reportComprehensiveAbsence: false,
+    reportDutyTeacherLateness: false,
+    additionalAdminOverrides: {
+      adminRecords: false,
+      reportComprehensiveAbsence: false,
+    },
+    studentAffairs: false,
+    student_affairs_role: "",
+  }, existing);
+
+  assertEquals(actual.dutyToday, false);
+  assertEquals(actual.reserve, false);
+  assertEquals(actual.adminRecords, false);
+  assertEquals(actual.reportComprehensiveAbsence, false);
+  assertEquals(actual.reportDutyTeacherLateness, false);
+  assertEquals(actual.additionalAdminOverrides, {
+    adminRecords: false,
+    reportComprehensiveAbsence: false,
+    reportDutyTeacherLateness: true,
+    retainedFutureGrant: true,
+  });
+  assertEquals(actual.studentAffairs, true);
+  assertEquals(actual.student_affairs_role, "supervisor");
+});
+
+Deno.test("new accounts retain exactly the permissions explicitly requested", () => {
+  const requested = {
+    reserve: true,
+    dutyToday: false,
+    reportComprehensiveAbsence: true,
+  };
+  assertEquals(
+    preserveStudentAffairsOwnedPermissions(requested, {}),
+    requested,
+  );
+});
+
+Deno.test("a missing override object does not erase existing Additional Admin overrides", () => {
+  const existing = {
+    additionalAdminOverrides: {
+      adminRecords: true,
+      reserve: true,
+      reportClassLatenessFollowup: true,
+    },
+  };
+  assertEquals(
+    preserveStudentAffairsOwnedPermissions({ category: "رياضيات" }, existing),
+    { category: "رياضيات", additionalAdminOverrides: existing.additionalAdminOverrides },
+  );
+});
