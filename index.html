@@ -8608,7 +8608,11 @@ async function migrateCredentialsIfNeeded() {
         db.adminPin = await createPinRecord(plain);
         dirtySets.admin_pin = true;
         needsSave = true;
-      } catch (error) { db.adminPin = null; }
+      } catch (error) {
+        // Keep the existing verifier if local migration fails; never erase or replace
+        // the administrator credential as a side effect of a failed upgrade.
+        console.warn("Administrator PIN migration failed; the stored credential was preserved.");
+      }
     }
     // A missing local verifier is not proof that the server has no PIN.
     // The authenticated offline-credential endpoint hydrates the canonical
@@ -9581,11 +9585,56 @@ function updateSyncStatus(isSynced, text) {
   }
 }
 
-async function initDefaults() {
-  db = { version: 27, adminPin: await createPinRecord('1234'), customUsers: [], customCategories: [], classes: [...DEFAULT_CLASSES], teachers: [], students: {}, attendance: {}, behaviors: {}, dutyModule: { subjectDays: { ...DEFAULT_SUBJECT_DAYS }, graceMinutes: 5, periods: Array.from({length:8}, () => ({start:"",end:""})), records: [] } };
+async function initDefaults(initialAdminPin) {
+  // Never create a publicly known default PIN or replace a restored school snapshot.
+  const explicitAdminPin = normalizeAppPinDigits(String(initialAdminPin ?? "").trim());
+  if (!/^[0-9]{4,10}$/.test(explicitAdminPin)) {
+    throw new Error("يلزم إدخال رمز مدير صريح من 4 إلى 10 أرقام قبل تهيئة قاعدة جديدة.");
+  }
+  const hasExistingDutySettings =
+    JSON.stringify(db.dutyModule?.subjectDays || {}) !== JSON.stringify(DEFAULT_SUBJECT_DAYS) ||
+    Number(db.dutyModule?.graceMinutes ?? 5) !== 5 ||
+    (db.dutyModule?.periods || []).some(period =>
+      String(period?.start || "").trim() || String(period?.end || "").trim()
+    );
+  const hasExistingSchoolData = !!db.adminPin ||
+    (db.customUsers || []).length > 0 ||
+    (db.customCategories || []).length > 0 ||
+    (db.teachers || []).length > 0 ||
+    (db.classes || []).length > 0 ||
+    Object.keys(db.students || {}).length > 0 ||
+    Object.keys(db.attendance || {}).length > 0 ||
+    Object.keys(db.behaviors || {}).length > 0 ||
+    (db.dutyModule?.records || []).length > 0 ||
+    hasExistingDutySettings ||
+    dirtySets.classes.size > 0 || dirtySets.teachers.size > 0 ||
+    dirtySets.students.size > 0 || dirtySets.attendance.size > 0 ||
+    dirtySets.behaviors.size > 0 || dirtySets.duty_reports.size > 0 ||
+    dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories;
+  if (hasExistingSchoolData) {
+    throw new Error("تم إيقاف التهيئة لأن قاعدة المدرسة تحتوي بيانات أو تغييرات محفوظة؛ لم يتم استبدال أي سجل.");
+  }
+  db = {
+    version: 27,
+    adminPin: await createPinRecord(explicitAdminPin),
+    customUsers: [],
+    customCategories: [],
+    classes: [...DEFAULT_CLASSES],
+    teachers: [],
+    students: {},
+    attendance: {},
+    behaviors: {},
+    dutyModule: {
+      subjectDays: { ...DEFAULT_SUBJECT_DAYS },
+      graceMinutes: 5,
+      periods: Array.from({ length: 8 }, () => ({ start: "", end: "" })),
+      records: []
+    }
+  };
   sortClassesList(db.classes).forEach(c => { db.students[c] = []; });
   sortClassesList(db.classes).forEach(c => { dirtySets.classes.add(c); dirtySets.students.add(c); });
-  saveToLocalStorageSafe(); await saveSystemDataToCloud();
+  saveToLocalStorageSafe();
+  await saveSystemDataToCloud();
 }
 
 /* ============ Auth ============ */
