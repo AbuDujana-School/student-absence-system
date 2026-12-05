@@ -32,6 +32,10 @@ import { consumeLoginAttempt, releaseLoginAttempt, getLoginRateLimitIdentity } f
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate, parseActivityEventCursor } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
+import {
+  hasStudentAffairsOwnedPermissions,
+  preserveStudentAffairsOwnedPermissions,
+} from "./beneficiary_permissions_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
@@ -1376,11 +1380,6 @@ async function handle(req: Request) {
       if (existingError) throw existingError;
       const existingByName = new Map((existingRows || []).map(row => [row.name, row]));
       const roles = new Set(["teacher", "custom"]);
-      const serverManagedKeys = [
-        "studentAffairs", "can_view_competition", "competition_participant",
-        "competition_team_name", "competition_team_classes", "student_affairs_role",
-        "student_affairs_team_name", "supervisor_team_leader_name",
-      ];
       const containsSecret = (value: unknown): boolean => {
         if (Array.isArray(value)) return value.some(containsSecret);
         if (!value || typeof value !== "object") return false;
@@ -1441,19 +1440,21 @@ async function handle(req: Request) {
             return reply(409, { error: "رمز PIN المختار مستخدم لحساب آخر." });
           }
         }
-        const permissions = { ...(row.permissions as Record<string, unknown>) };
+        let permissions = { ...(row.permissions as Record<string, unknown>) };
         if (existing) {
           const saved = existing.permissions && typeof existing.permissions === "object" ? existing.permissions : {};
-          for (const key of serverManagedKeys) {
-            if (Object.prototype.hasOwnProperty.call(saved, key)) permissions[key] = saved[key];
-            else delete permissions[key];
-          }
+          permissions = preserveStudentAffairsOwnedPermissions(permissions, saved);
           const targetElevated = saved.admin === true || saved.additionalAdmin === true;
           if (targetElevated && !isGeneralAdminPrincipal(principal)) {
             return reply(403, { error: "الحساب الإداري المفوض لا يمكن تعديله من هذه الجلسة." });
           }
-        } else if (permissions.admin === true || permissions.additionalAdmin === true) {
-          return reply(403, { error: "إنشاء حساب إداري مرتفع يحتاج إلى المسار الإداري المستقل." });
+        } else {
+          if (hasStudentAffairsOwnedPermissions(permissions)) {
+            return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
+          }
+          if (permissions.admin === true || permissions.additionalAdmin === true) {
+            return reply(403, { error: "إنشاء حساب إداري مرتفع يحتاج إلى المسار الإداري المستقل." });
+          }
         }
         if (!isGeneralAdminPrincipal(principal) &&
             (permissions.admin === true || permissions.additionalAdmin === true)) {
@@ -1813,18 +1814,7 @@ async function handle(req: Request) {
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
-      const studentAffairsOwnedKeys = [
-        "studentAffairs", "can_view_competition", "competition_participant",
-        "competition_team_name", "competition_team_classes", "student_affairs_role",
-        "student_affairs_team_name", "supervisor_team_leader_name",
-      ];
-      const hasStudentAffairsOwnedValue = (value: unknown): boolean => {
-        if (value === true) return true;
-        if (typeof value === "string") return value.trim().length > 0;
-        if (Array.isArray(value)) return value.length > 0;
-        return !!value && typeof value === "object" && Object.keys(value as Record<string, unknown>).length > 0;
-      };
-      if (studentAffairsOwnedKeys.some((key) => hasStudentAffairsOwnedValue(permissions[key]))) {
+      if (hasStudentAffairsOwnedPermissions(permissions)) {
         return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
       }
       const hasSecretField = (value: unknown): boolean => {
