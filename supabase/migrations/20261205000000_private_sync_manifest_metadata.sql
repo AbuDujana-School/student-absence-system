@@ -25,6 +25,7 @@ grant execute on function public.get_app_sync_manifest() to anon, authenticated,
 
 -- The SECURITY DEFINER function's owner (postgres) reads the backing table.
 -- Browser clients must never read the private schema or its rows directly.
+drop policy if exists app_sync_revisions_read_manifest on private.app_sync_revisions;
 revoke all privileges on schema private from public, anon, authenticated;
 revoke all privileges on all tables in schema private from public, anon, authenticated;
 
