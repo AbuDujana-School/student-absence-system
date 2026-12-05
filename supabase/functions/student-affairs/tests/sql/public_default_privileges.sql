@@ -33,7 +33,7 @@ begin
         (c.relkind='S' and acl.privilege_type in ('USAGE','SELECT','UPDATE'))
         or
         (c.relkind<>'S' and acl.privilege_type in (
-          'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
+          'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'
         ))
       )
   ) then
