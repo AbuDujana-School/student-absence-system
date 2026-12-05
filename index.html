@@ -8756,8 +8756,8 @@ async function preparePrivateCacheForAuthenticatedLogin(user) {
       pendingDeletes,
       savedAt: new Date().toISOString()
     };
-    const durableOldState = await persistOfflineStateWithTimeout();
     const fallbackOldState = saveToLocalStorageSafe();
+    const durableOldState = fallbackOldState ? false : await persistOfflineStateWithTimeout();
     if (!durableOldState && !fallbackOldState) {
       showToast("تعذر حفظ التعديلات المحلية المعزولة بأمان؛ بقي الحساب السابق كما هو.", "error");
       return false;
@@ -8781,12 +8781,13 @@ async function preparePrivateCacheForAuthenticatedLogin(user) {
     activeScopedDirtyRestoreKey = nextScopeKey;
   }
 
-  const durableNewState = await persistOfflineStateWithTimeout();
   const fallbackNewState = saveToLocalStorageSafe();
+  const durableNewState = fallbackNewState ? false : await persistOfflineStateWithTimeout();
   if (!durableNewState && !fallbackNewState && hasDirtyState) {
     showToast("تعذر تأكيد حفظ التعديلات المعزولة؛ لم يتم فتح بيانات حساب آخر.", "error");
     return false;
   }
+  if (fallbackNewState) void persistOfflineStateWithTimeout();
   return true;
 }
 const APP_LOGIN_TIMEOUT_MS = 120000;
