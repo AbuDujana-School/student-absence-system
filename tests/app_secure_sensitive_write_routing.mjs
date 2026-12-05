@@ -235,7 +235,7 @@ assert.ok(adminPinAction.includes("await releaseFailedLogin(rate);"),
   "A verified current system PIN must clear its failed-attempt counter");
 
 const adminPinRotationSql = readFileSync(
-  "supabase/migrations/20261204260000_atomic_admin_pin_rotation.sql",
+  "supabase/migrations/20261205003000_atomic_admin_pin_rotation.sql",
   "utf8",
 ).toLowerCase();
 for (const required of [
