@@ -5709,6 +5709,7 @@ async function appAuthRequest(body, token, signal) {
   const requestUrl = action.startsWith("timetable_") || action === "teacher_timetable_get_own" || action === "teacher_substitution_get_today" ? TIMETABLE_API_URL : SA_API_URL;
   const traceLogin = action === "app_login";
   const needsLoginRateLimitIdentity = action === "app_login" ||
+    action === "app_change_own_pin" ||
     action === "admin_reset_morning_assembly_lateness" || action === "admin_reset_reserve_records" ||
     action === "admin_change_system_pin";
   const requestBody = needsLoginRateLimitIdentity
@@ -7657,11 +7658,13 @@ async function generateUniquePin() {
   return generatedUniquePinPool.shift();
 }
 
-async function appOwnPinUpsert(row) {
+async function appOwnPinUpsert(row, currentPin = null, forceChange = false) {
   const token = appAuthSession?.token || readAppAuthToken();
   if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمزك.");
   const result = await appAuthRequest({
     action: "app_change_own_pin",
+    ...(currentPin ? { current_pin: currentPin } : {}),
+    ...(forceChange ? { force_change: true } : {}),
     pin_hash: row?.pin_hash,
     pin_salt: row?.pin_salt,
     ...(pendingOwnPinPlaintext ? { new_pin: pendingOwnPinPlaintext } : {})
@@ -10033,7 +10036,7 @@ async function submitForcedPinChange() {
   try {
     const rec = await createPinRecord(newPin);
     pendingOwnPinPlaintext = newPin;
-    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt });
+    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt }, null, true);
     teacher.pin_hash = rec.hash;
     teacher.pin_salt = rec.salt;
     teacher.mustChangePin = false;
@@ -10179,7 +10182,7 @@ async function submitNewTeacherPin() {
   try {
     const rec = await createPinRecord(newPin);
     pendingOwnPinPlaintext = newPin;
-    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt });
+    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt }, currentPin);
     teacher.pin_hash = rec.hash;
     teacher.pin_salt = rec.salt;
     teacher.mustChangePin = false;
