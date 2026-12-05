@@ -212,16 +212,17 @@ test("beneficiary permission and PIN updates use a compare-and-swap server snaps
   const adminEnd = edge.indexOf('if (body?.action === "app_session")', adminStart);
   const adminHandler = edge.slice(adminStart, adminEnd);
   assert.match(adminHandler, /db\.rpc\("admin_update_beneficiary_if_unchanged"/);
-  assert.match(adminHandler, /p_expected_permissions:\s*savedPermissions/);
+  assert.match(adminHandler, /expectedPermissions = body\.expected_permissions/);
+  assert.match(adminHandler, /p_expected_permissions:\s*expectedPermissions/);
   assert.match(adminHandler, /error\.code === "40001"/);
   assert.match(adminHandler, /db\.rpc\("admin_manage_beneficiary"/, "The legacy RPC remains only for the explicitly requested delete path");
 
   const teacherPin = functionBody(html, "async function showTeacherPin(idx)", "async function deleteTeacher(idx)");
-  assert.match(teacherPin, /expected_permissions:\\s*expectedPermissions/);
+  assert.match(teacherPin, /expected_permissions:\s*expectedPermissions/);
   const teacherEditor = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
-  assert.match(teacherEditor, /expected_permissions:\\s*expectedPermissions/);
+  assert.match(teacherEditor, /expected_permissions:\s*expectedPermissions/);
   const customEditor = functionBody(html, "async function toggleCustomMorningAssemblyPermission(idx)", "async function deleteCustomUser(idx)");
-  assert.match(customEditor, /expected_permissions:\\s*expectedPermissions/);
+  assert.match(customEditor, /expected_permissions:\s*expectedPermissions/);
 
   const batchStart = edge.indexOf('if (body?.action === "app_sync_beneficiaries")');
   const batchEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', batchStart);
