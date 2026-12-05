@@ -384,8 +384,12 @@ jobs:
           GRANT ALL ON public.teachers, public.school_settings, public.duty_reports,
             public.student_affairs_permissions, public.student_affairs_sessions TO service_role;
           GRANT ALL ON public.app_sessions TO service_role;
-          -- Mirror production's server-only defaults so the regression test proves
-          -- browser access is removed without taking access away from Edge Functions.
+          -- Reproduce the legacy browser defaults observed in production before
+          -- the lockdown migration, then prove the migration actually removes them.
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
+          -- Preserve the server-only defaults required by Edge Functions.
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
           ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
