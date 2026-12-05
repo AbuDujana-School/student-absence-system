@@ -81,7 +81,8 @@ Deno.test("teacher can write both attendance and behavior in any school class bu
   assertEquals(attendance.status, 200);
   assert(anyAttendanceClass.calls.some(([kind]) => kind === "upsert"));
 
-  const anyBehaviorClass = fixture();
+  const behaviorEnabledTeacher = { ...teacher, permissions: { attendance: true, behavior: true } };
+  const anyBehaviorClass = fixture({ principal: behaviorEnabledTeacher });
   const behavior = await request({ table: "behaviors", rows: [{ record_key: "2026-12-03_7/1_p1", date_str: "2026-12-03", period: 1, class_name: "7/1", teacher_name: "Teacher A" }] }, anyBehaviorClass.deps);
   assertEquals(behavior.status, 200);
   assert(anyBehaviorClass.calls.some(([kind]) => kind === "upsert"));
@@ -90,6 +91,17 @@ Deno.test("teacher can write both attendance and behavior in any school class bu
   const outside = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_10/1_p1", date_str: "2026-12-03", period: 1, class_name: "10/1", teacher_name: "Teacher A" }] }, outsideSchool.deps);
   assertEquals(outside.status, 403);
   assertEquals(outsideSchool.calls.length, 0);
+});
+
+Deno.test("a teacher with an explicitly revoked behavior permission cannot write behavior rows", async () => {
+  const restrictedTeacher = { ...teacher, permissions: { attendance: true, behavior: false } };
+  const { deps, calls } = fixture({ principal: restrictedTeacher });
+  const response = await request({
+    table: "behaviors",
+    rows: [{ record_key: "2026-12-03_7/1_p1", date_str: "2026-12-03", period: 1, class_name: "7/1", teacher_name: "Teacher A" }],
+  }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.length, 0);
 });
 
 Deno.test("teacher cannot submit an allowed class while targeting another class's record key", async () => {
