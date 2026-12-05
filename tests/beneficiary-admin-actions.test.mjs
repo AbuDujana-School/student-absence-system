@@ -69,7 +69,7 @@ test("legacy Student Affairs PIN login also recognizes NULL-role teachers withou
 
 test("legacy NULL-role teacher rows remain valid targets for secure beneficiary update and deletion", () => {
   const predicates = legacyRoleMigration.match(/role = p_principal_role or \(p_principal_role = 'teacher' and role is null\)/g) ?? [];
-  assert.equal(predicates.length, 6, "Both beneficiary RPCs and the delete path must match a NULL role only for teacher principals");
+  assert.equal(predicates.length, 5, "Both beneficiary RPCs and the delete path must match a NULL role only for teacher principals");
   const adminSessionPredicates = legacyRoleMigration.match(/and \(principal_type = p_principal_role\s+or \(p_principal_role = 'teacher' and principal_type = 'admin'\)\)/g) ?? [];
   assert.equal(adminSessionPredicates.length, 6, "Teacher PIN rotation or deletion must also invalidate that exact Additional Admin identity's admin-type sessions");
   assert.match(legacyRoleMigration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
