@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 
@@ -70,6 +71,7 @@ const timetableContext = {
     },
   },
   timetableActiveImport: null,
+  timetableSelectedTeacherIndex: 0,
   timetableRenderTeacherList() {},
   timetableEsc: timetableEscape,
   document: {
