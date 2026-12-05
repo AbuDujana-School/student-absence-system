@@ -13,7 +13,11 @@ function loadManifestLogic() {
       normalize: normalizeAppSyncManifest,
       changed: getChangedAppSyncTables,
       setPrevious(value) { lastLoadedCloudManifest = value; },
-      setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }
+      setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; },
+      setPrivateReadScopeKey(value) { lastPrivateReadScopeKey = value; },
+      setCurrentUser(value) { activeUser = value; },
+      currentPrivateReadScopeKey() { return getPrivateReadScopeKey(); },
+      currentPrivateReadIdentityKey() { return getPrivateReadIdentityKey(); }
     };
   `);
   return factory();
@@ -78,6 +82,39 @@ Deno.test("multiple changed revisions download only the changed datasets", () =>
   const changed = logic.changed({ ...baseline, teachers: 3, behaviors: 2, duty_reports: 4 }, true);
   assert(changed.length === 3, "Only three changed datasets must be downloaded");
   assert(["teachers", "behaviors", "duty_reports"].every(table => changed.includes(table)), "All and only changed datasets must be selected");
+});
+
+Deno.test("changing principal or permission scope refreshes all private projected tables", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setPrivateReadScopeKey("");
+  logic.setCurrentUser({
+    type: "teacher",
+    name: "QA_ONLY_TEACHER",
+    permissions: { duty: true }
+  });
+  const firstScope = logic.currentPrivateReadScopeKey();
+  const identity = logic.currentPrivateReadIdentityKey();
+  assert(firstScope.length > 0 && identity.length > 0, "Authenticated identity and scope keys must be generated");
+  const changed = logic.changed({ ...baseline }, true);
+  const privateTables = ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"];
+  assert(privateTables.every(table => changed.includes(table)),
+    "A different principal must refresh every principal-projected table");
+
+  logic.setPrivateReadScopeKey(firstScope);
+  const unchanged = logic.changed({ ...baseline }, true);
+  assert(unchanged.length === 0, "An unchanged principal and permission scope must remain lightweight");
+
+  logic.setCurrentUser({
+    type: "teacher",
+    name: "QA_ONLY_TEACHER",
+    permissions: { duty: false }
+  });
+  const changedPermissionScope = logic.changed({ ...baseline }, true);
+  assert(privateTables.every(table => changedPermissionScope.includes(table)),
+    "A permission change for the same principal must also refresh all scoped tables");
+
+  logic.setCurrentUser(null);
+  logic.setPrivateReadScopeKey("");
 });
 
 Deno.test("a missing cached manifest safely forces a full refresh", () => {
