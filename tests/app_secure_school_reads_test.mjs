@@ -81,6 +81,12 @@ assert.equal(clientCanRead("attendance", {
 assert.equal(clientCanRead("behaviors", {
   type: "teacher", name: "Legacy Teacher", permissions: {}
 }), true, "Legacy teacher rows without an explicit flag must retain the default-on behavior behavior");
+assert.equal(clientCanRead("attendance", {
+  type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false, attendance: false }
+}), true, "Delegated full administrators must retain their existing full school-data access");
+assert.equal(clientCanRead("behaviors", {
+  type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false, behavior: false }
+}), true, "Delegated full administrators must retain their existing full school-data access");
 assert.equal(clientCanRead("school_settings", {
   type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false }
 }), true, "A delegated full administrator must retain the same non-secret settings view");
