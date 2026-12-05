@@ -36,9 +36,11 @@ begin
         (select oid from pg_roles where rolname='anon'),
         (select oid from pg_roles where rolname='authenticated')
       )
-      and acl.privilege_type='MAINTAIN'
+      and acl.privilege_type in (
+        'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'
+      )
   ) then
-    raise exception 'Browser roles must not retain MAINTAIN on protected teacher/settings/duty tables';
+    raise exception 'Browser roles must not retain any direct table privilege on protected teacher/settings/duty tables';
   end if;
 
   if exists (
