@@ -2010,6 +2010,7 @@ async function handle(req: Request) {
       }
 
       let permissions: Record<string, unknown> | null = null;
+      let savedPermissions: Record<string, unknown> = {};
       let pinHash: string | null = null;
       let pinSalt: string | null = null;
       if (!isDelete) {
@@ -2039,7 +2040,7 @@ async function handle(req: Request) {
         const { data: target, error: targetError } = await targetQuery.maybeSingle();
         if (targetError) throw targetError;
         if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
-        const savedPermissions = target.permissions && typeof target.permissions === "object" &&
+        savedPermissions = target.permissions && typeof target.permissions === "object" &&
           !Array.isArray(target.permissions) ? target.permissions as Record<string, unknown> : {};
         permissions = preserveStudentAffairsOwnedPermissions(permissions, savedPermissions);
 
