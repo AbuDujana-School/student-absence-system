@@ -599,3 +599,273 @@
     }
   }
 }
+
+
+/*
+ * Pearl & Emerald Royale — Phase 3: runtime-mounted interface modules
+ * CSS-only harmonization for modules that inject their own styles after load.
+ * The reserve wizard and all official print/PDF templates are intentionally excluded.
+ */
+@media screen {
+  /* Student Affairs: multi-student search and the detailed student profile. */
+  body:not(.login-mode) #saStudentDetailMultiPanel {
+    border-color: rgba(190, 214, 194, .82) !important;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(215, 184, 117, .16), transparent 38%),
+      linear-gradient(135deg, rgba(249, 251, 245, .96), rgba(232, 244, 235, .94), rgba(255, 255, 251, .96)) !important;
+    box-shadow: 0 16px 38px -22px rgba(14, 74, 53, .28), inset 0 1px rgba(255, 255, 255, .86) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel {
+    border-color: rgba(170, 205, 182, .2) !important;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(215, 184, 117, .10), transparent 38%),
+      linear-gradient(135deg, rgba(18, 48, 38, .96), rgba(13, 38, 30, .96), rgba(17, 43, 34, .97)) !important;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-heading {
+    color: #174b3b !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-hint,
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-empty {
+    color: #64786c !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-heading {
+    color: #e1f2e7 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-hint,
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-empty {
+    color: #b3c8ba !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result {
+    border-color: rgba(192, 213, 194, .78) !important;
+    background: rgba(255, 255, 251, .92) !important;
+    color: #28483a !important;
+    box-shadow: 0 5px 15px rgba(17, 65, 46, .06), inset 0 1px rgba(255, 255, 255, .88) !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result.is-selected {
+    border-color: #82b99a !important;
+    background: linear-gradient(135deg, #e2f2e7, #d4eadc) !important;
+    color: #15563f !important;
+    box-shadow: 0 0 0 2px rgba(21, 125, 82, .08), 0 7px 17px rgba(18, 92, 61, .10) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result {
+    border-color: rgba(164, 198, 175, .2) !important;
+    background: rgba(18, 43, 34, .92) !important;
+    color: #e2efe6 !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .04) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result.is-selected {
+    border-color: rgba(103, 190, 145, .54) !important;
+    background: linear-gradient(135deg, rgba(22, 91, 62, .62), rgba(17, 69, 50, .72)) !important;
+    color: #e6f7eb !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSelectedList .sa-sdm-chip {
+    border-color: rgba(190, 213, 194, .86) !important;
+    background: linear-gradient(135deg, #edf6ed, #e0eee3) !important;
+    color: #245540 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSelectedList .sa-sdm-chip {
+    border-color: rgba(158, 197, 171, .24) !important;
+    background: linear-gradient(135deg, #1a4635, #15392c) !important;
+    color: #dcf0e2 !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-card {
+    border-color: rgba(191, 211, 192, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .97), rgba(239, 247, 238, .95)) !important;
+    box-shadow: 0 14px 34px -23px rgba(13, 66, 47, .3), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-card {
+    border-color: rgba(167, 200, 177, .18) !important;
+    background: linear-gradient(145deg, rgba(20, 47, 37, .97), rgba(13, 34, 27, .97)) !important;
+    box-shadow: 0 15px 36px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-head {
+    background: linear-gradient(112deg, #0d5943, #13775a) !important;
+    border-color: rgba(215, 184, 117, .35) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table-wrap {
+    border-color: rgba(192, 213, 194, .72) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table th {
+    background: #e8f2e8 !important;
+    color: #285440 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-table th {
+    background: #173c2e !important;
+    color: #d7eadc !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table td {
+    border-color: rgba(195, 213, 196, .52) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-table td {
+    border-color: rgba(155, 190, 166, .14) !important;
+  }
+
+  /* Teacher lesson notifications: retain all current controls and activation flow. */
+  body:not(.login-mode) #teacherLessonNoticeLauncher {
+    border-color: rgba(221, 198, 143, .62) !important;
+    background: linear-gradient(135deg, #0d4c3b, #0c6c50) !important;
+    color: #fff8e8 !important;
+    box-shadow: 0 10px 26px rgba(6, 59, 42, .22), inset 0 1px rgba(255, 255, 255, .16) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticeLauncher .tln-launcher-icon {
+    background: rgba(255, 255, 255, .15) !important;
+    color: #f2dfb0 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel {
+    border-color: rgba(213, 184, 117, .52) !important;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(215, 184, 117, .15), transparent 38%),
+      linear-gradient(150deg, rgba(255, 255, 252, .99), rgba(237, 246, 238, .99)) !important;
+    color: #214437 !important;
+    box-shadow: 0 26px 74px rgba(7, 43, 32, .25) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel {
+    border-color: rgba(215, 184, 117, .32) !important;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(215, 184, 117, .10), transparent 38%),
+      linear-gradient(150deg, #17372b, #0e271f) !important;
+    color: #e1efe5 !important;
+    box-shadow: 0 28px 78px rgba(0, 0, 0, .46) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-title,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-card-title,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-title {
+    color: #174b39 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-muted,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-status,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-copy {
+    color: #657c70 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-title,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-card-title,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-title {
+    color: #e3f3e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-muted,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-status,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-copy {
+    color: #b5cbbd !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-card,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-card {
+    border-color: rgba(194, 216, 197, .78) !important;
+    background: rgba(255, 255, 251, .86) !important;
+    box-shadow: 0 7px 20px rgba(18, 73, 51, .06), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-card,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-card {
+    border-color: rgba(165, 202, 178, .18) !important;
+    background: rgba(20, 48, 37, .9) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .04) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-brand-icon,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-icon {
+    border: 1px solid rgba(215, 184, 117, .32) !important;
+    background: linear-gradient(145deg, #e4f1e4, #f5edda) !important;
+    color: #176448 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-primary-activate,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-push-toggle[aria-pressed="true"] {
+    border: 1px solid rgba(239, 220, 176, .55) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 20px rgba(6, 90, 61, .2), inset 0 1px rgba(255, 255, 255, .16) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-sound-toggle.is-on {
+    background: linear-gradient(135deg, #e3f2e5, #d5eadb) !important;
+    color: #155b40 !important;
+    border: 1px solid #b7d5bd !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-sound-toggle.is-on {
+    background: linear-gradient(135deg, #1b573f, #16422f) !important;
+    color: #ddf5e5 !important;
+    border-color: rgba(120, 195, 153, .36) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-close,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-later-button,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-test-sound {
+    border: 1px solid rgba(193, 213, 196, .72) !important;
+    background: #edf4ed !important;
+    color: #385b49 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-close,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-later-button,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-test-sound {
+    border-color: rgba(160, 193, 171, .2) !important;
+    background: #1b3a2e !important;
+    color: #d9e9de !important;
+  }
+
+  /* Teacher activity report quick filters: selected/unselected states stay distinct. */
+  body:not(.login-mode) .tac-quick-range-btn {
+    border-color: rgba(192, 213, 195, .9) !important;
+    background: linear-gradient(145deg, #fffefa, #f0f6ef) !important;
+    color: #365b49 !important;
+    box-shadow: 0 4px 12px -9px rgba(14, 73, 52, .3) !important;
+  }
+
+  body:not(.login-mode) .tac-quick-range-btn:hover {
+    border-color: #8ebca0 !important;
+    background: #e7f2e8 !important;
+  }
+
+  body:not(.login-mode) .tac-quick-range-btn.is-active {
+    border-color: #0a7656 !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 0 0 3px rgba(215, 184, 117, .18), 0 7px 16px rgba(8, 94, 63, .18) !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn {
+    border-color: rgba(163, 195, 173, .2) !important;
+    background: linear-gradient(145deg, #19392d, #132f25) !important;
+    color: #dcece2 !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn:hover {
+    border-color: rgba(116, 188, 147, .42) !important;
+    background: #1b4937 !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn.is-active {
+    border-color: rgba(218, 190, 132, .44) !important;
+    background: linear-gradient(135deg, #14724f, #0c4e38) !important;
+    color: #fff !important;
+  }
+}
