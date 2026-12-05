@@ -30,7 +30,7 @@ jobs:
   visual-preview:
     name: Capture isolated UI screenshots from the design branch
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out the exact commit being reviewed
         uses: actions/checkout@v4
@@ -40,8 +40,8 @@ jobs:
           node-version: 22
       - name: Install Playwright
         run: npm install --no-save @playwright/test
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
       - name: Start a local static server
         run: |
           python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/pearl-emerald-preview-server.log 2>&1 &
