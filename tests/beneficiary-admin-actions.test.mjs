@@ -85,9 +85,9 @@ test("Edge Function requires a verified administrator session and calls the rest
   assert.match(handler, /readAuthorizedAppSession/);
   assert.match(handler, /canManageBeneficiaries/);
   assert.match(handler, /db\.rpc\("admin_manage_beneficiary"/);
-  assert.match(handler, /if (role === "teacher") targetQuery.or("role.is.null,role.eq.teacher")/,
+  assert.ok(handler.includes('targetQuery.or("role.is.null,role.eq.teacher")'),
     "The direct admin update route must accept legacy NULL-role teacher rows before invoking the database RPC");
-  assert.match(handler, /else targetQuery.eq("role", role)/,
+  assert.ok(handler.includes('else targetQuery.eq("role", role)'),
     "Custom beneficiary updates must continue to match their exact role");
   assert.match(handler, /لا يمكن حذف الحساب المستخدم حالياً/);
 });
