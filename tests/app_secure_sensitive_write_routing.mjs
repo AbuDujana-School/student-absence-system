@@ -180,8 +180,8 @@ const adminPinStart = edge.indexOf('if (body?.action === "admin_change_system_pi
 const adminPinEnd = edge.indexOf('if (body?.action === "app_change_own_pin")', adminPinStart);
 assert.ok(adminPinStart >= 0 && adminPinEnd > adminPinStart, "The system-PIN action boundary must exist");
 const adminPinAction = edge.slice(adminPinStart, adminPinEnd);
-assert.ok(adminPinAction.includes("const rate = await rateLimit(req);"),
-  "System-PIN re-verification must reserve a persistent attempt before checking the current PIN");
+assert.ok(adminPinAction.includes("const rate = await rateLimit(req, body.login_device_id);"),
+  "System-PIN re-verification must reserve both network and per-device attempts before checking the current PIN");
 assert.ok(adminPinAction.includes("if (!validPin(body.new_pin))") &&
   adminPinAction.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
   "System PIN changes must require and verify the supplied new PIN against its hash and salt");
