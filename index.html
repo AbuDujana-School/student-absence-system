@@ -9205,14 +9205,20 @@ async function initDefaults(initialAdminPin) {
   if (!/^[0-9]{4,10}$/.test(explicitAdminPin)) {
     throw new Error("يلزم إدخال رمز مدير صريح من 4 إلى 10 أرقام قبل تهيئة قاعدة جديدة.");
   }
+  const hasExistingDutySettings =
+    JSON.stringify(db.dutyModule?.subjectDays || {}) !== JSON.stringify(DEFAULT_SUBJECT_DAYS) ||
+    Number(db.dutyModule?.graceMinutes ?? 5) !== 5 ||
+    (db.dutyModule?.periods || []).some(period => String(period?.start || "").trim() || String(period?.end || "").trim());
   const hasExistingSchoolData = !!db.adminPin ||
     (db.customUsers || []).length > 0 ||
+    (db.customCategories || []).length > 0 ||
     (db.teachers || []).length > 0 ||
     (db.classes || []).length > 0 ||
     Object.keys(db.students || {}).length > 0 ||
     Object.keys(db.attendance || {}).length > 0 ||
     Object.keys(db.behaviors || {}).length > 0 ||
     (db.dutyModule?.records || []).length > 0 ||
+    hasExistingDutySettings ||
     dirtySets.classes.size > 0 || dirtySets.teachers.size > 0 ||
     dirtySets.students.size > 0 || dirtySets.attendance.size > 0 ||
     dirtySets.behaviors.size > 0 || dirtySets.duty_reports.size > 0 ||

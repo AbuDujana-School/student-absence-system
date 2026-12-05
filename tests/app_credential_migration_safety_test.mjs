@@ -14,6 +14,11 @@ const defaults = section("async function initDefaults(", "/* ============ Auth =
 assert.match(defaults, /async function initDefaults\(initialAdminPin\)/);
 assert.match(defaults, /!\/\^\[0-9\]\{4,10\}\$\/.test\(explicitAdminPin\)/);
 assert.match(defaults, /adminPin: await createPinRecord\(explicitAdminPin\)/);
+assert.match(defaults, /const hasExistingDutySettings =/);
+assert.match(defaults, /JSON\.stringify\(db\.dutyModule\?\.subjectDays/);
+assert.match(defaults, /Number\(db\.dutyModule\?\.graceMinutes/);
+assert.match(defaults, /period\?\.start/);
+assert.match(defaults, /\(db\.customCategories \|\| \[\]\)\.length > 0/);
 assert.match(defaults, /const hasExistingSchoolData =/);
 assert.match(defaults, /if \(hasExistingSchoolData\)/);
 assert.ok(
