@@ -37,7 +37,7 @@ Deno.test("login rate-limit identity trusts only the platform client IP", () => 
 });
 
 import { assertEquals, assertRejects } from "jsr:@std/assert";
-import { consumeLoginAttempt, getLoginRateLimitIdentity, releaseLoginAttempt } from "./login_rate_limit.ts";
+import { consumeLoginAttempt, getLoginRateLimitIdentity, getLoginRateLimitDeviceIdentity, releaseLoginAttempt, MAX_IP_FAILED_ATTEMPTS } from "./login_rate_limit.ts";
 
 type AttemptRow = {
   client_key: string;
@@ -304,4 +304,39 @@ Deno.test("release read and delete errors propagate", async () => {
     "2026-12-04T10:00:00.000Z",
     new Date("2026-12-04T10:05:00Z"),
   ));
+});
+
+
+Deno.test("only a correctly formatted browser UUID is accepted as a secondary device identity", () => {
+  assertEquals(
+    getLoginRateLimitDeviceIdentity("6f1e5d3c-4b2a-4c8d-9e1f-1234567890ab"),
+    "6f1e5d3c-4b2a-4c8d-9e1f-1234567890ab",
+  );
+  assertEquals(getLoginRateLimitDeviceIdentity("not-a-device"), null);
+  assertEquals(getLoginRateLimitDeviceIdentity("../../ip-spoof"), null);
+  assertEquals(getLoginRateLimitDeviceIdentity(null), null);
+});
+
+Deno.test("the shared-IP ceiling is independent from the six-failure device ceiling", async () => {
+  const start = "2026-12-04T10:00:00.000Z";
+  const { db, getRow } = fixture({
+    initial: { client_key: "shared-school-ip", blocked_until: null, window_started_at: start, failed_attempts: MAX_IP_FAILED_ATTEMPTS - 1 },
+  });
+  const reservation = await consumeLoginAttempt(
+    db, "shared-school-ip", new Date("2026-12-04T10:05:00Z"), MAX_IP_FAILED_ATTEMPTS
+  );
+  assertEquals(reservation.blocked, false);
+  assertEquals(getRow()?.failed_attempts, MAX_IP_FAILED_ATTEMPTS);
+  assertEquals(getRow()?.blocked_until, "2026-12-04T10:20:00.000Z");
+});
+
+Deno.test("the default per-device ceiling remains six failed attempts", async () => {
+  const start = "2026-12-04T10:00:00.000Z";
+  const { db, getRow } = fixture({
+    initial: { client_key: "device-one", blocked_until: null, window_started_at: start, failed_attempts: 5 },
+  });
+  const reservation = await consumeLoginAttempt(db, "device-one", new Date("2026-12-04T10:05:00Z"));
+  assertEquals(reservation.blocked, false);
+  assertEquals(getRow()?.failed_attempts, 6);
+  assertEquals(getRow()?.blocked_until, "2026-12-04T10:20:00.000Z");
 });
