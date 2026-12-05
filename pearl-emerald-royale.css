@@ -19,7 +19,7 @@
   --text-secondary: #475569;
   --accent-primary: #168C85;
   --accent-gold: #D5A64A;
-  --focus-ring: rgba(22, 140, 133, .28);
+  --focus-ring: #0D766F;
 }
 html.dark {
   --page-bg: #04121F;
@@ -33,7 +33,7 @@ html.dark {
   --text-secondary: #94A3B8;
   --accent-primary: #45BCA7;
   --accent-gold: #E2BD70;
-  --focus-ring: rgba(69, 188, 167, .34);
+  --focus-ring: #65D0BB;
 }
 @media screen {
   body:not(.login-mode) {
@@ -1744,6 +1744,12 @@ html.dark {
   }
   html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-body {
     color: var(--text-primary);
+  }
+  /* Large observatory figures use the already-loaded Cairo numeral face. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-pulse-card-value {
+    font-family: 'Cairo', 'Tajawal', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
   }
 
 
