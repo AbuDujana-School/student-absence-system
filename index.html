@@ -5665,7 +5665,41 @@ async function saRequest(body){
     if(action==="supervision_team")return {teachers:[]};
     if(action==="supervision_trend")return {series:[],class_count:0};
     throw new Error("هذه معاينة واجهات فقط؛ جميع عمليات الحفظ والتعديل والاتصال بالبيانات معطلة.");
-  }const h={"Content-Type":"application/json","apikey":SA_API_KEY};if(saSession?.token)h.Authorization="Bearer "+saSession.token;let r;try{r=await fetch(SA_API_URL,{method:"POST",headers:h,body:JSON.stringify(body),cache:"no-store"});}catch(networkError){const e=new Error("تعذر الاتصال بخدمة شؤون الطلبة. تحقق من الإنترنت ثم أعد المحاولة؛ لم يتم تسجيل خروجك.");e.status=0;throw e;}let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||"تعذر تنفيذ الطلب");e.status=r.status;throw e;}return d;}
+  }const h={"Content-Type":"application/json","apikey":SA_API_KEY};if(saSession?.token)h.Authorization="Bearer "+saSession.token;const requestBody=body?.action==="login"?{...body,login_device_id:body.login_device_id||getSchoolLoginClientId()}:body;let r;try{r=await fetch(SA_API_URL,{method:"POST",headers:h,body:JSON.stringify(requestBody),cache:"no-store"});}catch(networkError){const e=new Error("تعذر الاتصال بخدمة شؤون الطلبة. تحقق من الإنترنت ثم أعد المحاولة؛ لم يتم تسجيل خروجك.");e.status=0;throw e;}let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||"تعذر تنفيذ الطلب");e.status=r.status;throw e;}return d;}
+let cachedSchoolLoginClientId = "";
+function getSchoolLoginClientId() {
+  if (cachedSchoolLoginClientId) return cachedSchoolLoginClientId;
+  const storageKey = "abuDujana_login_device_id";
+  const validId = value => typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  try {
+    const existing = localStorage.getItem(storageKey);
+    if (validId(existing)) {
+      cachedSchoolLoginClientId = existing.toLowerCase();
+      return cachedSchoolLoginClientId;
+    }
+  } catch (error) {}
+  try {
+    const existing = sessionStorage.getItem(storageKey);
+    if (validId(existing)) {
+      cachedSchoolLoginClientId = existing.toLowerCase();
+      return cachedSchoolLoginClientId;
+    }
+  } catch (error) {}
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hexId = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const id = hexId.slice(0, 8) + "-" + hexId.slice(8, 12) + "-" +
+    hexId.slice(12, 16) + "-" + hexId.slice(16, 20) + "-" + hexId.slice(20);
+  cachedSchoolLoginClientId = id;
+  try { localStorage.setItem(storageKey, id); } catch (error) {
+    try { sessionStorage.setItem(storageKey, id); } catch (ignored) {}
+  }
+  return id;
+}
+
 async function appAuthRequest(body, token, signal) {
   const action = String(body?.action || "");
   if (localOnlySession && action !== "app_login") throw new Error("يلزم تسجيل الدخول الآمن قبل الاتصال بالخدمات.");
@@ -5674,12 +5708,17 @@ async function appAuthRequest(body, token, signal) {
   if (token) headers.Authorization = "Bearer " + token;
   const requestUrl = action.startsWith("timetable_") || action === "teacher_timetable_get_own" || action === "teacher_substitution_get_today" ? TIMETABLE_API_URL : SA_API_URL;
   const traceLogin = action === "app_login";
+  const needsLoginRateLimitIdentity = action === "app_login" ||
+    action === "admin_reset_morning_assembly_lateness" || action === "admin_reset_reserve_records";
+  const requestBody = needsLoginRateLimitIdentity
+    ? { ...body, login_device_id: body?.login_device_id || getSchoolLoginClientId() }
+    : body;
   const requestStartedAt = performance.now();
   if (traceLogin) console.info("[AUTH_TRACE] app_login:request-start");
   let response;
   try {
     response = await fetch(requestUrl, {
-      method: "POST", headers, body: JSON.stringify(body), cache: "no-store",
+      method: "POST", headers, body: JSON.stringify(requestBody), cache: "no-store",
       ...(signal ? { signal } : {})
     });
   } catch (networkError) {
