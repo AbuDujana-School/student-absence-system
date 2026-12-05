@@ -11,13 +11,32 @@ begin
     raise exception 'Browser roles must not use the private schema directly';
   end if;
 
-  if has_table_privilege('anon','private.app_sync_revisions','SELECT')
-     or has_table_privilege('authenticated','private.app_sync_revisions','SELECT')
-     or has_table_privilege('service_role','private.app_sync_revisions','SELECT') then
-    raise exception 'Browser/service roles must not read the private sync revision table directly';
+  if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('r',c.relowner))) acl
+    where n.nspname='private'
+      and c.relname='app_sync_revisions'
+      and acl.grantee in (
+        0,
+        (select oid from pg_roles where rolname='anon'),
+        (select oid from pg_roles where rolname='authenticated'),
+        (select oid from pg_roles where rolname='service_role')
+      )
+      and acl.privilege_type in (
+        'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'
+      )
+  ) then
+    raise exception 'Browser/service roles must not have direct table privileges on private sync revisions';
   end if;
   if has_schema_privilege('service_role','private','USAGE') then
     raise exception 'service_role must not require direct private schema access for the manifest';
+  end if;
+  if has_function_privilege('anon','private.bump_app_sync_revision()','EXECUTE')
+     or has_function_privilege('authenticated','private.bump_app_sync_revision()','EXECUTE')
+     or has_function_privilege('service_role','private.bump_app_sync_revision()','EXECUTE') then
+    raise exception 'The private revision trigger function must not be directly executable by API roles';
   end if;
 
   if not has_function_privilege('anon','public.get_app_sync_manifest()','EXECUTE')
