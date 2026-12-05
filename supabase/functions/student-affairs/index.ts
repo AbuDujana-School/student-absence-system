@@ -1362,14 +1362,17 @@ async function handle(req: Request) {
       if (!current) return reply(404, { error: "الحساب غير موجود أو تغيرت بياناته." });
       const permissions = { ...(current.permissions || {}) };
       permissions.mustChangePin = false;
-      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
-        p_action: "update",
+      const { data: result, error } = await db.rpc("admin_update_beneficiary_if_unchanged", {
         p_principal_name: principal.name,
         p_principal_role: role,
+        p_expected_permissions: current.permissions && typeof current.permissions === "object" && !Array.isArray(current.permissions)
+          ? current.permissions
+          : {},
         p_permissions: permissions,
         p_pin_hash: pinHash,
         p_pin_salt: pinSalt,
       });
+      if (error?.code === "40001") return reply(409, { error: "تغيرت صلاحيات الحساب أثناء تحديث رمز الدخول؛ حدّث البيانات ثم أعد المحاولة." });
       if (error) throw error;
       if (result?.ok !== true) throw new Error("Own PIN update was not confirmed.");
       // admin_manage_beneficiary revokes sessions for this account on PIN rotation.
@@ -1566,10 +1569,12 @@ async function handle(req: Request) {
       let savedCount = 0;
       for (const row of prepared) {
         const { data: result, error } = row.existing
-          ? await db.rpc("admin_manage_beneficiary", {
-              p_action: "update",
+          ? await db.rpc("admin_update_beneficiary_if_unchanged", {
               p_principal_name: row.name,
               p_principal_role: row.role,
+              p_expected_permissions: row.existing.permissions && typeof row.existing.permissions === "object" && !Array.isArray(row.existing.permissions)
+                ? row.existing.permissions
+                : {},
               p_permissions: row.permissions,
               p_pin_hash: row.pinHash,
               p_pin_salt: row.pinSalt,
@@ -2072,16 +2077,27 @@ async function handle(req: Request) {
         }
       }
 
-      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
-        p_action: isDelete ? "delete" : "update",
-        p_principal_name: name,
-        p_principal_role: role,
-        p_permissions: permissions,
-        p_pin_hash: pinHash,
-        p_pin_salt: pinSalt,
-      });
+      const mutation = isDelete
+        ? await db.rpc("admin_manage_beneficiary", {
+            p_action: "delete",
+            p_principal_name: name,
+            p_principal_role: role,
+            p_permissions: null,
+            p_pin_hash: null,
+            p_pin_salt: null,
+          })
+        : await db.rpc("admin_update_beneficiary_if_unchanged", {
+            p_principal_name: name,
+            p_principal_role: role,
+            p_expected_permissions: savedPermissions,
+            p_permissions: permissions || {},
+            p_pin_hash: pinHash,
+            p_pin_salt: pinSalt,
+          });
+      const { data: result, error } = mutation;
       if (error) {
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
+        if (error.code === "40001") return reply(409, { error: "تغيرت صلاحيات الحساب من جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة." });
         if (error.code === "42501") return reply(403, { error: "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
         throw error;
       }
