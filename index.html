@@ -3319,6 +3319,211 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 @media(max-width:640px){#substitutionView .subx-review-slots{padding:9px!important}#substitutionView .subx-review-slot-body{padding:10px!important}#substitutionView .subx-candidate-card{min-height:104px;padding:11px!important}#substitutionView .subx-review-slot-ident{gap:6px}}
 @keyframes reserveCheckPop{0%{transform:scale(.5);opacity:.2}70%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-candidate-card,#substitutionView #substitutionAbsenteeList>label{transition:none!important}#substitutionView #substitutionAbsenteeList>label>input:checked:after{animation:none!important}}
+
+/* Pearl & Emerald Royale — reserve workspace contrast and glass consistency.
+   Presentation-only overrides. The home-screen substitution workspace remains canonical. */
+#substitutionView{
+  --reserve-ink:#17384a;
+  --reserve-muted:#526b7b;
+  --reserve-glass:rgba(255,255,255,.78);
+  --reserve-glass-border:rgba(20,92,78,.18);
+  --reserve-emerald:#087b63;
+  --reserve-gold:#c49335;
+}
+#substitutionView .subx-toolbar,
+#substitutionView .subx-rules-drawer,
+#substitutionView .subx-points-panel,
+#substitutionView .subx-date-card,
+#substitutionView #substitutionOtherDepartmentsWrap,
+#substitutionView > .rounded-3xl:has(#substitutionAbsenteeList),
+#substitutionView #substitutionPlanPanel > .rounded-3xl,
+#substitutionView #substitutionStatsContent,
+#substitutionView .subx-floating-bar{
+  border:1px solid var(--reserve-glass-border)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.91),rgba(225,242,237,.78))!important;
+  box-shadow:0 14px 32px rgba(21,58,63,.09),inset 0 1px rgba(255,255,255,.86)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(140%);
+  backdrop-filter:blur(16px) saturate(140%);
+}
+#substitutionView .subx-main-heading,
+#substitutionView .subx-toolbar h3,
+#substitutionView .subx-rules-head h3,
+#substitutionView h1,#substitutionView h2,#substitutionView h3,#substitutionView h4{
+  color:#17384a;
+}
+#substitutionView .subx-toolbar p,
+#substitutionView .subx-rect-sub,
+#substitutionView .subx-rules-grid p,
+#substitutionView .subx-point-chip small,
+#substitutionView .subx-point-chip em,
+#substitutionView .subx-search-wrap kbd,
+#substitutionView #substitutionAbsenteeStatus,
+#substitutionView #substitutionSaveStatus{
+  color:#526b7b;
+}
+#substitutionView #substitutionAbsenteeList>label{
+  background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(220,241,235,.72))!important;
+  border-color:rgba(8,123,99,.20)!important;
+  color:#17384a!important;
+}
+#substitutionView #substitutionAbsenteeList>label:nth-child(4n+2){
+  background:linear-gradient(145deg,rgba(224,244,237,.92),rgba(255,255,255,.78))!important;
+}
+#substitutionView #substitutionAbsenteeList>label:nth-child(4n+3){
+  background:linear-gradient(145deg,rgba(248,241,222,.82),rgba(255,255,255,.82))!important;
+}
+#substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){
+  background:linear-gradient(145deg,rgba(222,241,242,.9),rgba(255,255,255,.78))!important;
+}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span:first-child{
+  color:#174c40!important;font-size:13px!important;font-weight:950!important;
+}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span[data-subx-absence-reason]{
+  color:#526b7b!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked){
+  border:1.5px solid #36a98b!important;
+  background:linear-gradient(135deg,#d8f3e8,#edf8f2)!important;
+  box-shadow:0 0 0 3px rgba(8,123,99,.12),0 12px 26px rgba(8,92,73,.13),inset 0 1px rgba(255,255,255,.9)!important;
+  color:#123f35!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child{
+  color:#075b48!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason]{
+  color:#315e51!important;background:rgba(255,255,255,.64)!important;border-color:rgba(8,123,99,.16)!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{
+  background:rgba(8,123,99,.09)!important;border-color:rgba(8,123,99,.20)!important;color:#075b48!important;
+}
+#substitutionView #substitutionAbsenteeList>label>input:focus-visible,
+#substitutionView button:focus-visible,
+#substitutionView input:focus-visible,
+#substitutionView select:focus-visible{
+  outline:3px solid rgba(196,147,53,.82)!important;outline-offset:3px!important;
+}
+#substitutionView .subx-tab,
+#substitutionView .subx-cta-primary,
+#substitutionView #subxGenerateDock #substitutionGenerateButton,
+#substitutionView #substitutionSaveButton,
+#substitutionView #substitutionWhatsappButton,
+#substitutionView #substitutionPdfButton{
+  min-height:42px;border-radius:14px!important;font-weight:900!important;
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important;
+}
+#substitutionView .subx-tab:hover,
+#substitutionView button:not(:disabled):hover{
+  filter:saturate(1.06);
+}
+#substitutionView .subx-search-wrap,
+#substitutionView .subx-input-field,
+#substitutionView input[type="search"],
+#substitutionView input[type="date"],
+#substitutionView select{
+  border-radius:13px!important;
+}
+#substitutionView .subx-review-absent,
+#substitutionView .subx-review-slot,
+#substitutionView .subx-candidate-card,
+#substitutionView .subx-rules-grid>div,
+#substitutionView .subx-point-chip,
+#substitutionView .subx-hub-rect{
+  border-radius:18px!important;
+  box-shadow:0 10px 24px rgba(18,55,59,.08),inset 0 1px rgba(255,255,255,.48)!important;
+}
+#substitutionView .subx-candidate-name{color:#174c40!important}
+#substitutionView .subx-candidate-schedule{color:#526b7b!important}
+#substitutionView .subx-candidate-schedule b{color:#294d55!important}
+#substitutionView .subx-candidate-action{color:#174c40!important;border-color:rgba(8,123,99,.18)!important}
+#substitutionView .subx-review-class-pill,
+#substitutionView .subx-review-subject-pill{color:#365565!important}
+#substitutionView .subx-review-class-pill b,
+#substitutionView .subx-review-subject-pill b{color:#17384a!important}
+html.dark #substitutionView{
+  --reserve-ink:#f1f7f5;--reserve-muted:#c0d0d8;
+  --reserve-glass:rgba(14,35,48,.88);--reserve-glass-border:rgba(105,190,166,.24);
+}
+html.dark #substitutionView .subx-toolbar,
+html.dark #substitutionView .subx-rules-drawer,
+html.dark #substitutionView .subx-points-panel,
+html.dark #substitutionView .subx-date-card,
+html.dark #substitutionView #substitutionOtherDepartmentsWrap,
+html.dark #substitutionView > .rounded-3xl:has(#substitutionAbsenteeList),
+html.dark #substitutionView #substitutionPlanPanel > .rounded-3xl,
+html.dark #substitutionView #substitutionStatsContent,
+html.dark #substitutionView .subx-floating-bar{
+  border-color:rgba(105,190,166,.24)!important;
+  background:linear-gradient(145deg,rgba(17,48,59,.94),rgba(8,27,42,.96))!important;
+  box-shadow:0 16px 34px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07)!important;
+}
+html.dark #substitutionView .subx-main-heading,
+html.dark #substitutionView .subx-toolbar h3,
+html.dark #substitutionView .subx-rules-head h3,
+html.dark #substitutionView h1,html.dark #substitutionView h2,
+html.dark #substitutionView h3,html.dark #substitutionView h4{
+  color:#f3faf7!important;-webkit-text-fill-color:#f3faf7!important;
+}
+html.dark #substitutionView .subx-toolbar p,
+html.dark #substitutionView .subx-rect-sub,
+html.dark #substitutionView .subx-rules-grid p,
+html.dark #substitutionView .subx-point-chip small,
+html.dark #substitutionView .subx-point-chip em,
+html.dark #substitutionView .subx-search-wrap kbd,
+html.dark #substitutionView #substitutionAbsenteeStatus,
+html.dark #substitutionView #substitutionSaveStatus,
+html.dark #substitutionView :is(.text-slate-400,.text-slate-500,.text-slate-600,.text-slate-700,.text-slate-800,.text-slate-900){
+  color:#c4d3dc!important;-webkit-text-fill-color:#c4d3dc!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label{
+  background:linear-gradient(145deg,rgba(20,65,61,.78),rgba(13,34,49,.94))!important;
+  border-color:rgba(105,190,166,.25)!important;color:#edf8f4!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+2){
+  background:linear-gradient(145deg,rgba(13,75,59,.62),rgba(13,34,49,.94))!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+3){
+  background:linear-gradient(145deg,rgba(101,76,32,.30),rgba(13,34,49,.94))!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:nth-child(4n+4){
+  background:linear-gradient(145deg,rgba(20,74,78,.54),rgba(13,34,49,.94))!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span:first-child{
+  color:#f1faf6!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span[data-subx-absence-reason]{
+  color:#c5d8d1!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked){
+  border:1.5px solid #69d2ad!important;
+  background:linear-gradient(135deg,#075640,#0b7659)!important;
+  box-shadow:0 0 0 3px rgba(105,210,173,.14),0 14px 28px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.12)!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason],
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{
+  color:#fff!important;
+}
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason],
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{
+  background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.25)!important;
+}
+html.dark #substitutionView .subx-candidate-name{color:#f0faf5!important}
+html.dark #substitutionView .subx-candidate-schedule{color:#c2d3dc!important}
+html.dark #substitutionView .subx-candidate-schedule b,
+html.dark #substitutionView .subx-review-class-pill b,
+html.dark #substitutionView .subx-review-subject-pill b{color:#f1f7f5!important}
+html.dark #substitutionView .subx-candidate-action{color:#e1f4ed!important;background:rgba(17,66,58,.62)!important;border-color:rgba(105,190,166,.25)!important}
+html.dark #substitutionView .subx-review-class-pill,
+html.dark #substitutionView .subx-review-subject-pill{color:#c7d9e0!important;background:rgba(16,44,58,.92)!important;border-color:rgba(148,185,195,.25)!important}
+@media(max-width:640px){
+  #substitutionView .subx-toolbar,#substitutionView .subx-date-card,
+  #substitutionView > .rounded-3xl:has(#substitutionAbsenteeList){border-radius:20px!important}
+  #substitutionView #substitutionAbsenteeList>label{min-height:88px;padding:10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #substitutionView .subx-tab,#substitutionView button{transition:none!important}
+}
+
 </style>
 <style id="school-day-pulse-balanced-glass-20261201">
 #adminRecordsCenterModal.arc-pulse-mode .arc-head{background:linear-gradient(112deg,#315E73 0%,#477D84 55%,#56866F 100%)!important;border-bottom:1px solid rgba(255,255,255,.48)!important;box-shadow:0 7px 22px rgba(39,76,87,.10)!important}
