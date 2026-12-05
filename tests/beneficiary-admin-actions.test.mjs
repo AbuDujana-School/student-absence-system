@@ -228,7 +228,9 @@ test("beneficiary permission and PIN updates use a compare-and-swap server snaps
   const batchEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', batchStart);
   const batchHandler = edge.slice(batchStart, batchEnd);
   assert.match(batchHandler, /db\.rpc\("admin_update_beneficiary_if_unchanged"/);
-  assert.match(batchHandler, /p_expected_permissions:\s*row\.existing\.permissions/);
+  assert.match(batchHandler, /row\.expected_permissions === undefined/);
+  assert.match(batchHandler, /permissions = \{ \.\.\.saved \}/);
+  assert.match(batchHandler, /p_expected_permissions:\s*row\.expectedPermissions/);
 
   const ownPinStart = edge.indexOf('if (body?.action === "app_change_own_pin")');
   const ownPinEnd = edge.indexOf('if (body?.action === "app_get_own_offline_credential")', ownPinStart);
