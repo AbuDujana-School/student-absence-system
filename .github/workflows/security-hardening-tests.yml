@@ -303,6 +303,12 @@ jobs:
       - name: Verify new public objects deny browser roles by default
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
 
+      - name: Apply private sync manifest isolation migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000000_private_sync_manifest_metadata.sql
+
+      - name: Verify metadata-only manifest remains callable without private table access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql
+
       - name: Apply atomic duty-report batch RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
 
