@@ -7986,7 +7986,8 @@ async function persistOfflineState() {
       pendingDeletes: getPendingDeletes(),
       cloudSyncManifest: lastLoadedCloudManifest,
       privateReadScopeKey: lastPrivateReadScopeKey,
-      pendingScopedDirtySnapshots
+      pendingScopedDirtySnapshots,
+      activeScopedDirtyRestoreKey
     };
     // Store one compact JSON string instead of a nested object graph. Some
     // mobile WebViews stall while IndexedDB clones nested school snapshots,
@@ -8058,6 +8059,8 @@ function restoreLocalStorageOfflineSnapshot() {
       typeof localDb.__offlinePendingScopedDirtySnapshots === "object" &&
       !Array.isArray(localDb.__offlinePendingScopedDirtySnapshots)
       ? localDb.__offlinePendingScopedDirtySnapshots : {};
+    activeScopedDirtyRestoreKey = typeof localDb.__offlineActiveScopedDirtyRestoreKey === "string"
+      ? localDb.__offlineActiveScopedDirtyRestoreKey : "";
     delete localDb.__offlinePrivateReadScopeKey;
     delete localDb.__offlinePendingScopedDirtySnapshots;
     delete localDb.__offlineDirtySets;
@@ -8113,6 +8116,8 @@ async function restoreOfflineState() {
       typeof snapshot.pendingScopedDirtySnapshots === "object" &&
       !Array.isArray(snapshot.pendingScopedDirtySnapshots)
       ? snapshot.pendingScopedDirtySnapshots : {};
+    activeScopedDirtyRestoreKey = typeof snapshot.activeScopedDirtyRestoreKey === "string"
+      ? snapshot.activeScopedDirtyRestoreKey : "";
     db = { ...db, ...snapshot.db };
     if (!db.customUsers) db.customUsers = [];
     if (!db.customCategories) db.customCategories = [];
@@ -8437,6 +8442,7 @@ function saveToLocalStorageSafe() {
       __offlineCloudSyncManifest: lastLoadedCloudManifest,
       __offlinePrivateReadScopeKey: lastPrivateReadScopeKey,
       __offlinePendingScopedDirtySnapshots: pendingScopedDirtySnapshots,
+      __offlineActiveScopedDirtyRestoreKey: activeScopedDirtyRestoreKey,
       attendance: {},
       behaviors: {}
     };
@@ -8660,7 +8666,12 @@ function stablePrivateScopeValue(value) {
 
 function getPrivateReadIdentityKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
   if (!user?.type || !user?.name) return "";
-  return JSON.stringify({ type: user.type, adminScope: user.adminScope || null, name: user.name });
+  const isAdditionalAdmin = user.type === "teacher" && user.permissions?.additionalAdmin === true;
+  return JSON.stringify({
+    type: isAdditionalAdmin ? "admin" : user.type,
+    adminScope: isAdditionalAdmin ? "additional" : (user.adminScope || null),
+    name: user.name
+  });
 }
 
 function getPrivateReadScopeKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
@@ -9627,7 +9638,7 @@ async function checkExistingSession() {
       return;
     }
     let user = null;
-    if (token.role === "admin") user = { type: "admin", name: "مدير النظام العام", permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } };
+    if (token.role === "admin") user = { type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } };
     else if (token.role === "custom") { const u = (db.customUsers || []).find(x => x.name === token.userName); if (u) user = { type: "custom", name: u.name, permissions: u.permissions || {} }; }
     else if (token.role === "teacher") { const t = (db.teachers || []).find(x => x.name === token.userName); if (t) user = { type: "teacher", name: t.name, permissions: t.permissions || {} }; }
     if (!restoreIsCurrent()) return;
@@ -9899,7 +9910,7 @@ async function handleUserLogin(e) {
 
 
 async function findUserByPinWithRecord(pin) {
-  if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) return { user: { type: 'admin', name: 'مدير النظام العام', permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } }, record: db.adminPin };
+  if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) return { user: { type: 'admin', adminScope: 'general', name: 'مدير النظام العام', permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } }, record: db.adminPin };
   for (const u of (db.customUsers || [])) if (await verifyPinAgainstRecord(pin, { hash: u.pin_hash, salt: u.pin_salt })) return { user: { type: 'custom', name: u.name, permissions: u.permissions || {} }, record: u };
   for (const t of (db.teachers || [])) if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) return { user: { type: 'teacher', name: t.name, permissions: t.permissions || {} }, record: t };
   return null;
