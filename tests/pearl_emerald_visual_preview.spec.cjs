@@ -74,7 +74,27 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
     pinType: document.getElementById("schoolLoginPinInput")?.type || "",
     cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length,
+    dashboardCardIds: [
+      "adminRecordsDashboardCard",
+      "attendanceDashboardCard",
+      "behaviorDashboardCard",
+      "studentAffairsDashboardCard",
+      "dutyDashboardCard",
+      "morningAssemblyLatenessDashboardCard",
+      "substitutionDashboardCard"
+    ].map(id => ({ id, count: document.querySelectorAll("#" + id).length })),
     loginTokensAbsent: getComputedStyle(document.body).getPropertyValue("--page-bg").trim() === "",
+    darkModeApi: {
+      init: typeof window.initDarkMode === "function",
+      toggle: typeof window.toggleDarkMode === "function",
+      iconCount: document.querySelectorAll("#darkModeIcon").length
+    },
+    printMediaRules: (() => {
+      const sheet = document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet;
+      return sheet ? Array.from(sheet.cssRules).filter(rule =>
+        typeof rule.conditionText === "string" && /print/i.test(rule.conditionText)
+      ).length : -1;
+    })(),
     protectedStyleIds: [
       "school-login-auth-hidden-guard",
       "admin-observatory-single-home",
@@ -87,7 +107,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(css.loaded).toBe(true);
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
+  expect(css.dashboardCardIds.every(item => item.count === 1)).toBe(true);
   expect(css.loginTokensAbsent).toBe(true);
+  expect(css.darkModeApi.init).toBe(true);
+  expect(css.darkModeApi.toggle).toBe(true);
+  expect(css.darkModeApi.iconCount).toBe(1);
+  expect(css.printMediaRules).toBe(0);
   expect(css.protectedStyleIds.every(item => item.count === 1)).toBe(true);
   await expect(page.locator("#loginView")).toBeVisible();
   await page.screenshot({ path: save("00-login-desktop.png"), fullPage: true, animations: "disabled" });
@@ -103,6 +128,18 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     renderAuthenticatedDashboardShell();
     document.getElementById("dashboardSelectionView")?.classList.remove("hidden");
   });
+  const themeBefore = await page.evaluate(() => document.documentElement.classList.contains("dark"));
+  await page.evaluate(() => window.toggleDarkMode());
+  const themeAfter = await page.evaluate(() => ({
+    dark: document.documentElement.classList.contains("dark"),
+    stored: localStorage.getItem("abuDujana_darkMode"),
+    icon: document.getElementById("darkModeIcon")?.className || ""
+  }));
+  expect(themeAfter.dark).toBe(!themeBefore);
+  expect(themeAfter.stored).toBe(String(themeAfter.dark));
+  await page.evaluate(() => window.toggleDarkMode());
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(themeBefore);
+
   const paint = await page.evaluate(() => ({
     body: getComputedStyle(document.body).backgroundImage,
     header: getComputedStyle(document.querySelector("body > header")).backgroundImage,
@@ -262,6 +299,65 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await context.close();
 });
 
+
+
+test("Chromium Android-style touch viewport — responsive smoke", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+    serviceWorkers: "block"
+  });
+  const page = await context.newPage();
+  const blockedWrites = [];
+  const errors = [];
+  try {
+    await page.route(/^https:\/\/[^/]+\.supabase\.co\/.*/, async route => {
+      const method = route.request().method();
+      if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+        blockedWrites.push({ method, url: route.request().url() });
+        return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"read-only preview"}' });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    page.on("pageerror", error => errors.push(error.message));
+    const response = await page.goto(APP_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    expect(response).not.toBeNull();
+    expect(response.status()).toBe(200);
+    await page.waitForFunction(() => !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet, undefined, { timeout: 30000 });
+    expect(await page.locator("#schoolLoginPinInput").getAttribute("type")).toBe("password");
+    expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--page-bg").trim())).toBe("");
+    await page.evaluate(() => {
+      document.body.classList.remove("login-mode");
+      document.getElementById("loginView")?.classList.add("hidden");
+      activeUser = { type: "admin", adminScope: "general", name: "معاينة Chromium للهاتف", permissions: {} };
+      renderAuthenticatedDashboardShell();
+      document.getElementById("dashboardSelectionView")?.classList.remove("hidden");
+    });
+    for (const width of [360, 390, 430, 768]) {
+      await page.setViewportSize({ width, height: width === 768 ? 1024 : 844 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth
+      }));
+      expect(dimensions.document, `Chromium touch horizontal overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    }
+    await page.screenshot({ path: save("12-chromium-android-touch-smoke.png"), fullPage: true, animations: "disabled" });
+    expect(blockedWrites).toEqual([]);
+    expect(errors).toEqual([]);
+    fs.writeFileSync(path.join(OUT, "chromium-android-evidence.json"), JSON.stringify({
+      engine: "Chromium on Linux CI with mobile/touch emulation",
+      viewportWidths: [360, 390, 430, 768],
+      loginTokensScopedAway: true,
+      browserErrors: errors.length,
+      blockedWriteAttempts: blockedWrites.length,
+      note: "Android-style Chromium emulation; not a physical Android device."
+    }, null, 2));
+  } finally {
+    await context.close();
+  }
+});
 
 test("WebKit engine compatibility smoke — isolated touch viewport", async () => {
   const browser = await webkit.launch({ headless: true });
