@@ -188,14 +188,45 @@ jobs:
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE TABLE public.classes (name text PRIMARY KEY);
+          CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY, date_str text NOT NULL, day_num text, period integer,
+            class_name text, subject text, teacher_name text, reported_by text,
+            status text DEFAULT 'pending', reviewed_by text, reviewed_at timestamptz,
+            created_at timestamptz DEFAULT now()
+          );
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, MAINTAIN ON public.classes TO anon, authenticated;
-          GRANT ALL ON public.classes TO service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN
+            ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.classes, public.teachers, public.school_settings, public.duty_reports TO service_role;
           ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           CREATE POLICY public_read_classes ON public.classes
             FOR SELECT TO anon, authenticated USING (true);
+          CREATE POLICY public_all_teachers ON public.teachers
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           INSERT INTO public.classes(name) VALUES ('9/1');
+          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
+          VALUES ('__security_fixture_teacher__','teacher','fixture-pin-hash','fixture-pin-salt','{"category":"علوم"}'::jsonb);
+          INSERT INTO public.school_settings(key, value)
+          VALUES ('admin_pin','{"hash":"fixture-admin-hash","salt":"fixture-admin-salt"}'::jsonb);
+          INSERT INTO public.duty_reports(id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by)
+          VALUES ('__security_fixture_duty__','2026-12-04','5',1,'9/1','رياضيات','معلم تجريبي','مبلّغ تجريبي','pending',NULL);
           SQL
+
+      - name: Revoke direct browser access to teacher accounts, settings and duty reports
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_private_teacher_settings_duty.sql
+
+      - name: Verify protected teacher/settings/duty tables retain server access and no MAINTAIN
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
 
       - name: Revoke browser maintenance privilege without disabling class reads
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205010000_revoke_browser_maintain_classes.sql
