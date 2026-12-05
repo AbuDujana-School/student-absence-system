@@ -6559,327 +6559,7 @@ function saBuildPrintHtml(data){
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
   '
-<style id="substitution-pearl-emerald-finish-v2">
-/* Visual finish for the canonical reserve workspace. No workflow or data hooks. */
-#substitutionView .subx-toolbar,
-#substitutionView #substitutionPlanPanel,
-#substitutionView #substitutionStatsPanel,
-#substitutionView #subxScreen_smart,
-#substitutionView #subxScreen_archive,
-#substitutionView #subxScreen_edit,
-#substitutionView #subxScreen_stats {
-  border-radius:26px;
-}
-#substitutionView .subx-eyebrow,
-#substitutionView .subx-step.is-current b,
-#substitutionView .subx-step.is-done b {
-  color:#087d68!important;
-}
-.dark #substitutionView .subx-eyebrow,
-.dark #substitutionView .subx-step.is-current b,
-.dark #substitutionView .subx-step.is-done b {
-  color:#83dfc2!important;
-}
-#substitutionView .subx-step-line {
-  background:linear-gradient(90deg,rgba(8,125,104,.68),rgba(213,166,74,.48))!important;
-}
-#substitutionView .subx-step>span {
-  box-shadow:0 4px 12px rgba(23,54,79,.09);
-}
-#substitutionView .subx-step.is-current>span,
-#substitutionView .subx-step.is-done>span {
-  border-color:#d5a64a!important;
-  background:linear-gradient(140deg,#087d68,#075b50)!important;
-  box-shadow:0 0 0 4px rgba(213,166,74,.13),0 8px 18px rgba(6,78,59,.2)!important;
-}
-#substitutionView .subx-department-choice-grid {
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  gap:12px!important;
-}
-#substitutionView .subx-department-choice-card {
-  min-width:0!important;
-  min-height:138px!important;
-  border:1px solid rgba(8,125,104,.24)!important;
-  border-radius:22px!important;
-  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(222,241,233,.94))!important;
-  color:#173f45!important;
-  box-shadow:0 12px 28px rgba(23,54,79,.10),inset 0 1px 0 #fff!important;
-  filter:none!important;
-}
-#substitutionView .subx-department-choice-card[data-reserve-scope="local"],
-#substitutionView .subx-department-choice-card[data-reserve-scope="external"] {
-  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(222,241,233,.94))!important;
-  color:#173f45!important;
-}
-#substitutionView .subx-department-choice-card .subx-department-choice-kicker,
-#substitutionView .subx-department-choice-card .tt-reserve-choice-copy small {
-  color:#526779!important;
-  opacity:1!important;
-}
-#substitutionView .subx-department-choice-card .tt-reserve-choice-copy strong {
-  color:#075b50!important;
-  font-weight:950!important;
-}
-#substitutionView .subx-department-choice-icon {
-  background:linear-gradient(145deg,#087d68,#075b50)!important;
-  color:#fff!important;
-  border:1px solid rgba(213,166,74,.72)!important;
-  box-shadow:0 8px 18px rgba(6,78,59,.2)!important;
-}
-#substitutionView .subx-department-choice-action {
-  color:#087d68!important;
-  font-weight:900!important;
-}
-#substitutionView .subx-department-choice-card.is-active {
-  border:2px solid #d5a64a!important;
-  background:linear-gradient(145deg,#e8f6ef,#d5eee3)!important;
-  box-shadow:0 0 0 3px rgba(8,125,104,.12),0 16px 32px rgba(6,78,59,.16),inset 0 1px 0 #fff!important;
-  filter:none!important;
-  transform:translateY(-2px)!important;
-}
-.dark #substitutionView .subx-department-choice-card,
-.dark #substitutionView .subx-department-choice-card[data-reserve-scope="local"],
-.dark #substitutionView .subx-department-choice-card[data-reserve-scope="external"] {
-  border-color:rgba(131,223,194,.3)!important;
-  background:linear-gradient(145deg,rgba(22,58,61,.97),rgba(12,34,51,.98))!important;
-  color:#f3faf7!important;
-  box-shadow:0 14px 30px rgba(0,0,0,.23),inset 0 1px 0 rgba(255,255,255,.09)!important;
-}
-.dark #substitutionView .subx-department-choice-card .subx-department-choice-kicker,
-.dark #substitutionView .subx-department-choice-card .tt-reserve-choice-copy small {
-  color:#c5d8d2!important;
-}
-.dark #substitutionView .subx-department-choice-card .tt-reserve-choice-copy strong,
-.dark #substitutionView .subx-department-choice-action {
-  color:#a4efd4!important;
-}
-.dark #substitutionView .subx-department-choice-card.is-active {
-  border-color:#d5a64a!important;
-  background:linear-gradient(145deg,#075b49,#0b765d)!important;
-  color:#fff!important;
-  box-shadow:0 0 0 3px rgba(213,166,74,.14),0 16px 34px rgba(0,0,0,.28)!important;
-}
-#substitutionView .subx-review-absent,
-#substitutionView .subx-review-slot,
-#substitutionView .subx-candidate-card,
-#substitutionView #substitutionStatsContent,
-#substitutionView #substitutionPlanAssignments>*,
-#substitutionView #substitutionCandidateSearchResults>* {
-  border-radius:20px!important;
-}
-#substitutionView .subx-review-absent,
-#substitutionView .subx-review-slot,
-#substitutionView .subx-candidate-card {
-  border-color:rgba(8,125,104,.2)!important;
-}
-#substitutionView .subx-candidate-card {
-  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(229,241,237,.9))!important;
-}
-.dark #substitutionView .subx-candidate-card {
-  background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
-  border-color:rgba(131,223,194,.22)!important;
-}
-#substitutionView #substitutionStatsContent {
-  border-color:rgba(8,125,104,.2)!important;
-  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(230,242,238,.88))!important;
-  color:#365366!important;
-  box-shadow:0 12px 28px rgba(23,54,79,.08)!important;
-}
-.dark #substitutionView #substitutionStatsContent {
-  border-color:rgba(131,223,194,.2)!important;
-  background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
-  color:#d8e5e9!important;
-}
-#substitutionView #subxArchiveDepartmentPanel,
-#substitutionView #subxArchiveDepartmentResults {
-  border-color:rgba(8,125,104,.2)!important;
-}
-#substitutionView .subx-floating-bar {
-  border:1px solid rgba(213,166,74,.5)!important;
-  background:linear-gradient(110deg,rgba(255,255,255,.97),rgba(226,242,235,.96))!important;
-}
-.dark #substitutionView .subx-floating-bar {
-  background:linear-gradient(110deg,rgba(19,48,58,.98),rgba(8,31,46,.98))!important;
-  border-color:rgba(213,166,74,.38)!important;
-}
-#substitutionView .subx-floating-copy b {
-  color:#173f45!important;
-}
-#substitutionView .subx-floating-copy small {
-  color:#526779!important;
-}
-.dark #substitutionView .subx-floating-copy b {
-  color:#f3faf7!important;
-}
-.dark #substitutionView .subx-floating-copy small {
-  color:#c5d8d2!important;
-}
-#substitutionView :is(input,select,textarea).subx-input-field,
-#substitutionView .subx-search-wrap input {
-  border-radius:13px!important;
-  box-shadow:inset 0 1px 2px rgba(23,54,79,.04)!important;
-}
-#substitutionView :is(button,a,[role="button"]):not(:disabled):active {
-  transform:translateY(1px);
-}
-#substitutionView :is(button,a,[role="button"]):disabled {
-  cursor:not-allowed!important;
-  filter:saturate(.65);
-}
-@media(max-width:640px) {
-  #substitutionView .subx-tabs {
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:7px!important;
-  }
-  #substitutionView .subx-tab {
-    min-width:0!important;
-    min-height:46px!important;
-    padding:9px 7px!important;
-    font-size:11px!important;
-  }
-  #substitutionView .subx-stepper {
-    justify-content:space-between!important;
-    gap:5px!important;
-    margin-top:15px!important;
-  }
-  #substitutionView .subx-step {
-    gap:5px!important;
-  }
-  #substitutionView .subx-step>span {
-    width:29px!important;
-    height:29px!important;
-    flex-basis:29px!important;
-  }
-  #substitutionView .subx-step b {font-size:10px!important}
-  #substitutionView .subx-step small {font-size:9px!important}
-  #substitutionView .subx-department-choice-grid {
-    grid-template-columns:1fr!important;
-  }
-  #substitutionView .subx-department-choice-card {
-    min-height:112px!important;
-    padding:13px!important;
-  }
-  #substitutionView #substitutionAbsenteeList {
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:8px!important;
-  }
-  #substitutionView #substitutionAbsenteeList>label {
-    min-height:88px!important;
-    padding:10px!important;
-  }
-  #substitutionView .subx-floating-bar {
-    gap:10px!important;
-    padding:11px!important;
-  }
-}
-@media(max-width:360px) {
-  #substitutionView #substitutionAbsenteeList {
-    grid-template-columns:1fr!important;
-  }
-  #substitutionView .subx-step small {display:none!important}
-}
-@media(prefers-reduced-motion:reduce) {
-  #substitutionView .subx-department-choice-card,
-  #substitutionView .subx-archive-edit,
-  #substitutionView .subx-archive-delete {transition:none!important}
-}
 
-/* Main four-destination hub and dynamically mounted sub-screens */
-#substitutionView .subx-hub-rect {
-  position:relative!important;
-  overflow:hidden!important;
-  min-height:104px!important;
-  border:1px solid rgba(8,125,104,.22)!important;
-  background:linear-gradient(135deg,rgba(255,255,255,.96),rgba(229,243,236,.91))!important;
-  box-shadow:0 14px 30px rgba(23,54,79,.09),inset 0 1px 0 #fff!important;
-}
-#substitutionView .subx-hub-rect:before {
-  content:"";
-  position:absolute;
-  inset:0 auto 0 0;
-  width:4px;
-  background:linear-gradient(180deg,#d5a64a,#087d68);
-  opacity:.9;
-}
-#substitutionView .subx-hub-rect:hover {
-  border-color:rgba(213,166,74,.75)!important;
-  box-shadow:0 18px 36px rgba(23,54,79,.14),0 0 0 3px rgba(213,166,74,.09)!important;
-}
-#substitutionView .subx-rect-title {color:#173f45!important}
-#substitutionView .subx-rect-sub {color:#526779!important;line-height:1.7!important}
-#substitutionView .subx-rect-arrow {
-  background:rgba(8,125,104,.09)!important;
-  color:#087d68!important;
-}
-.dark #substitutionView .subx-hub-rect {
-  border-color:rgba(131,223,194,.22)!important;
-  background:linear-gradient(135deg,rgba(22,58,61,.97),rgba(12,34,51,.98))!important;
-  box-shadow:0 14px 32px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08)!important;
-}
-.dark #substitutionView .subx-rect-title {color:#f3faf7!important}
-.dark #substitutionView .subx-rect-sub {color:#c5d8d2!important}
-.dark #substitutionView .subx-rect-arrow {
-  background:rgba(131,223,194,.12)!important;
-  color:#a4efd4!important;
-}
-#substitutionView .subx-screen {
-  min-width:0;
-}
-#substitutionView .subx-screen > .subx-glass-card:first-child {
-  border:1px solid rgba(8,125,104,.18)!important;
-  background:linear-gradient(140deg,rgba(255,255,255,.94),rgba(229,243,236,.88))!important;
-  color:#173f45!important;
-  box-shadow:0 12px 28px rgba(23,54,79,.08)!important;
-}
-.dark #substitutionView .subx-screen > .subx-glass-card:first-child {
-  border-color:rgba(131,223,194,.2)!important;
-  background:linear-gradient(140deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
-  color:#f3faf7!important;
-}
-
-
-/* Selected absentee cards: emerald state replaces the legacy rose override. */
-#substitutionView #substitutionAbsenteeList>label:has(input:checked) {
-  border:1.5px solid #087d68!important;
-  background:linear-gradient(135deg,#e6f5ed,#ccebdc)!important;
-  box-shadow:0 0 0 3px rgba(8,125,104,.13),0 12px 26px rgba(6,78,59,.14),inset 0 1px 0 #fff!important;
-  color:#075b50!important;
-}
-#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
-  color:#064e3b!important;
-}
-#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
-  color:#176b57!important;
-}
-#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
-  border-color:rgba(8,125,104,.22)!important;
-  background:rgba(255,255,255,.72)!important;
-  color:#075b50!important;
-}
-.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked),
-html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked) {
-  border:1.5px solid #83dfc2!important;
-  background:linear-gradient(135deg,#075b49,#087d68)!important;
-  box-shadow:0 0 0 3px rgba(131,223,194,.14),0 14px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.13)!important;
-  color:#fff!important;
-}
-.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,
-html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
-  color:#fff!important;
-}
-.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason],
-html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
-  color:#d6f5e8!important;
-}
-.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child,
-html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
-  border-color:rgba(255,255,255,.28)!important;
-  background:rgba(255,255,255,.13)!important;
-  color:#fff!important;
-}
-</style>
 
 
 <style id="substitution-pearl-emerald-archive-finish-v3">
@@ -19913,6 +19593,327 @@ html.dark #substitutionView :is(.subx-input-field,.subx-search-wrap input) {
 }
 @media(prefers-reduced-motion:reduce) {
   #substitutionView * {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style>
+<style id="substitution-pearl-emerald-finish-v2">
+/* Visual finish for the canonical reserve workspace. No workflow or data hooks. */
+#substitutionView .subx-toolbar,
+#substitutionView #substitutionPlanPanel,
+#substitutionView #substitutionStatsPanel,
+#substitutionView #subxScreen_smart,
+#substitutionView #subxScreen_archive,
+#substitutionView #subxScreen_edit,
+#substitutionView #subxScreen_stats {
+  border-radius:26px;
+}
+#substitutionView .subx-eyebrow,
+#substitutionView .subx-step.is-current b,
+#substitutionView .subx-step.is-done b {
+  color:#087d68!important;
+}
+.dark #substitutionView .subx-eyebrow,
+.dark #substitutionView .subx-step.is-current b,
+.dark #substitutionView .subx-step.is-done b {
+  color:#83dfc2!important;
+}
+#substitutionView .subx-step-line {
+  background:linear-gradient(90deg,rgba(8,125,104,.68),rgba(213,166,74,.48))!important;
+}
+#substitutionView .subx-step>span {
+  box-shadow:0 4px 12px rgba(23,54,79,.09);
+}
+#substitutionView .subx-step.is-current>span,
+#substitutionView .subx-step.is-done>span {
+  border-color:#d5a64a!important;
+  background:linear-gradient(140deg,#087d68,#075b50)!important;
+  box-shadow:0 0 0 4px rgba(213,166,74,.13),0 8px 18px rgba(6,78,59,.2)!important;
+}
+#substitutionView .subx-department-choice-grid {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;
+}
+#substitutionView .subx-department-choice-card {
+  min-width:0!important;
+  min-height:138px!important;
+  border:1px solid rgba(8,125,104,.24)!important;
+  border-radius:22px!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(222,241,233,.94))!important;
+  color:#173f45!important;
+  box-shadow:0 12px 28px rgba(23,54,79,.10),inset 0 1px 0 #fff!important;
+  filter:none!important;
+}
+#substitutionView .subx-department-choice-card[data-reserve-scope="local"],
+#substitutionView .subx-department-choice-card[data-reserve-scope="external"] {
+  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(222,241,233,.94))!important;
+  color:#173f45!important;
+}
+#substitutionView .subx-department-choice-card .subx-department-choice-kicker,
+#substitutionView .subx-department-choice-card .tt-reserve-choice-copy small {
+  color:#526779!important;
+  opacity:1!important;
+}
+#substitutionView .subx-department-choice-card .tt-reserve-choice-copy strong {
+  color:#075b50!important;
+  font-weight:950!important;
+}
+#substitutionView .subx-department-choice-icon {
+  background:linear-gradient(145deg,#087d68,#075b50)!important;
+  color:#fff!important;
+  border:1px solid rgba(213,166,74,.72)!important;
+  box-shadow:0 8px 18px rgba(6,78,59,.2)!important;
+}
+#substitutionView .subx-department-choice-action {
+  color:#087d68!important;
+  font-weight:900!important;
+}
+#substitutionView .subx-department-choice-card.is-active {
+  border:2px solid #d5a64a!important;
+  background:linear-gradient(145deg,#e8f6ef,#d5eee3)!important;
+  box-shadow:0 0 0 3px rgba(8,125,104,.12),0 16px 32px rgba(6,78,59,.16),inset 0 1px 0 #fff!important;
+  filter:none!important;
+  transform:translateY(-2px)!important;
+}
+.dark #substitutionView .subx-department-choice-card,
+.dark #substitutionView .subx-department-choice-card[data-reserve-scope="local"],
+.dark #substitutionView .subx-department-choice-card[data-reserve-scope="external"] {
+  border-color:rgba(131,223,194,.3)!important;
+  background:linear-gradient(145deg,rgba(22,58,61,.97),rgba(12,34,51,.98))!important;
+  color:#f3faf7!important;
+  box-shadow:0 14px 30px rgba(0,0,0,.23),inset 0 1px 0 rgba(255,255,255,.09)!important;
+}
+.dark #substitutionView .subx-department-choice-card .subx-department-choice-kicker,
+.dark #substitutionView .subx-department-choice-card .tt-reserve-choice-copy small {
+  color:#c5d8d2!important;
+}
+.dark #substitutionView .subx-department-choice-card .tt-reserve-choice-copy strong,
+.dark #substitutionView .subx-department-choice-action {
+  color:#a4efd4!important;
+}
+.dark #substitutionView .subx-department-choice-card.is-active {
+  border-color:#d5a64a!important;
+  background:linear-gradient(145deg,#075b49,#0b765d)!important;
+  color:#fff!important;
+  box-shadow:0 0 0 3px rgba(213,166,74,.14),0 16px 34px rgba(0,0,0,.28)!important;
+}
+#substitutionView .subx-review-absent,
+#substitutionView .subx-review-slot,
+#substitutionView .subx-candidate-card,
+#substitutionView #substitutionStatsContent,
+#substitutionView #substitutionPlanAssignments>*,
+#substitutionView #substitutionCandidateSearchResults>* {
+  border-radius:20px!important;
+}
+#substitutionView .subx-review-absent,
+#substitutionView .subx-review-slot,
+#substitutionView .subx-candidate-card {
+  border-color:rgba(8,125,104,.2)!important;
+}
+#substitutionView .subx-candidate-card {
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(229,241,237,.9))!important;
+}
+.dark #substitutionView .subx-candidate-card {
+  background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
+  border-color:rgba(131,223,194,.22)!important;
+}
+#substitutionView #substitutionStatsContent {
+  border-color:rgba(8,125,104,.2)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(230,242,238,.88))!important;
+  color:#365366!important;
+  box-shadow:0 12px 28px rgba(23,54,79,.08)!important;
+}
+.dark #substitutionView #substitutionStatsContent {
+  border-color:rgba(131,223,194,.2)!important;
+  background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
+  color:#d8e5e9!important;
+}
+#substitutionView #subxArchiveDepartmentPanel,
+#substitutionView #subxArchiveDepartmentResults {
+  border-color:rgba(8,125,104,.2)!important;
+}
+#substitutionView .subx-floating-bar {
+  border:1px solid rgba(213,166,74,.5)!important;
+  background:linear-gradient(110deg,rgba(255,255,255,.97),rgba(226,242,235,.96))!important;
+}
+.dark #substitutionView .subx-floating-bar {
+  background:linear-gradient(110deg,rgba(19,48,58,.98),rgba(8,31,46,.98))!important;
+  border-color:rgba(213,166,74,.38)!important;
+}
+#substitutionView .subx-floating-copy b {
+  color:#173f45!important;
+}
+#substitutionView .subx-floating-copy small {
+  color:#526779!important;
+}
+.dark #substitutionView .subx-floating-copy b {
+  color:#f3faf7!important;
+}
+.dark #substitutionView .subx-floating-copy small {
+  color:#c5d8d2!important;
+}
+#substitutionView :is(input,select,textarea).subx-input-field,
+#substitutionView .subx-search-wrap input {
+  border-radius:13px!important;
+  box-shadow:inset 0 1px 2px rgba(23,54,79,.04)!important;
+}
+#substitutionView :is(button,a,[role="button"]):not(:disabled):active {
+  transform:translateY(1px);
+}
+#substitutionView :is(button,a,[role="button"]):disabled {
+  cursor:not-allowed!important;
+  filter:saturate(.65);
+}
+@media(max-width:640px) {
+  #substitutionView .subx-tabs {
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+  }
+  #substitutionView .subx-tab {
+    min-width:0!important;
+    min-height:46px!important;
+    padding:9px 7px!important;
+    font-size:11px!important;
+  }
+  #substitutionView .subx-stepper {
+    justify-content:space-between!important;
+    gap:5px!important;
+    margin-top:15px!important;
+  }
+  #substitutionView .subx-step {
+    gap:5px!important;
+  }
+  #substitutionView .subx-step>span {
+    width:29px!important;
+    height:29px!important;
+    flex-basis:29px!important;
+  }
+  #substitutionView .subx-step b {font-size:10px!important}
+  #substitutionView .subx-step small {font-size:9px!important}
+  #substitutionView .subx-department-choice-grid {
+    grid-template-columns:1fr!important;
+  }
+  #substitutionView .subx-department-choice-card {
+    min-height:112px!important;
+    padding:13px!important;
+  }
+  #substitutionView #substitutionAbsenteeList {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+  }
+  #substitutionView #substitutionAbsenteeList>label {
+    min-height:88px!important;
+    padding:10px!important;
+  }
+  #substitutionView .subx-floating-bar {
+    gap:10px!important;
+    padding:11px!important;
+  }
+}
+@media(max-width:360px) {
+  #substitutionView #substitutionAbsenteeList {
+    grid-template-columns:1fr!important;
+  }
+  #substitutionView .subx-step small {display:none!important}
+}
+@media(prefers-reduced-motion:reduce) {
+  #substitutionView .subx-department-choice-card,
+  #substitutionView .subx-archive-edit,
+  #substitutionView .subx-archive-delete {transition:none!important}
+}
+
+/* Main four-destination hub and dynamically mounted sub-screens */
+#substitutionView .subx-hub-rect {
+  position:relative!important;
+  overflow:hidden!important;
+  min-height:104px!important;
+  border:1px solid rgba(8,125,104,.22)!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.96),rgba(229,243,236,.91))!important;
+  box-shadow:0 14px 30px rgba(23,54,79,.09),inset 0 1px 0 #fff!important;
+}
+#substitutionView .subx-hub-rect:before {
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:4px;
+  background:linear-gradient(180deg,#d5a64a,#087d68);
+  opacity:.9;
+}
+#substitutionView .subx-hub-rect:hover {
+  border-color:rgba(213,166,74,.75)!important;
+  box-shadow:0 18px 36px rgba(23,54,79,.14),0 0 0 3px rgba(213,166,74,.09)!important;
+}
+#substitutionView .subx-rect-title {color:#173f45!important}
+#substitutionView .subx-rect-sub {color:#526779!important;line-height:1.7!important}
+#substitutionView .subx-rect-arrow {
+  background:rgba(8,125,104,.09)!important;
+  color:#087d68!important;
+}
+.dark #substitutionView .subx-hub-rect {
+  border-color:rgba(131,223,194,.22)!important;
+  background:linear-gradient(135deg,rgba(22,58,61,.97),rgba(12,34,51,.98))!important;
+  box-shadow:0 14px 32px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.dark #substitutionView .subx-rect-title {color:#f3faf7!important}
+.dark #substitutionView .subx-rect-sub {color:#c5d8d2!important}
+.dark #substitutionView .subx-rect-arrow {
+  background:rgba(131,223,194,.12)!important;
+  color:#a4efd4!important;
+}
+#substitutionView .subx-screen {
+  min-width:0;
+}
+#substitutionView .subx-screen > .subx-glass-card:first-child {
+  border:1px solid rgba(8,125,104,.18)!important;
+  background:linear-gradient(140deg,rgba(255,255,255,.94),rgba(229,243,236,.88))!important;
+  color:#173f45!important;
+  box-shadow:0 12px 28px rgba(23,54,79,.08)!important;
+}
+.dark #substitutionView .subx-screen > .subx-glass-card:first-child {
+  border-color:rgba(131,223,194,.2)!important;
+  background:linear-gradient(140deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;
+  color:#f3faf7!important;
+}
+
+
+/* Selected absentee cards: emerald state replaces the legacy rose override. */
+#substitutionView #substitutionAbsenteeList>label:has(input:checked) {
+  border:1.5px solid #087d68!important;
+  background:linear-gradient(135deg,#e6f5ed,#ccebdc)!important;
+  box-shadow:0 0 0 3px rgba(8,125,104,.13),0 12px 26px rgba(6,78,59,.14),inset 0 1px 0 #fff!important;
+  color:#075b50!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
+  color:#064e3b!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
+  color:#176b57!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
+  border-color:rgba(8,125,104,.22)!important;
+  background:rgba(255,255,255,.72)!important;
+  color:#075b50!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked),
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked) {
+  border:1.5px solid #83dfc2!important;
+  background:linear-gradient(135deg,#075b49,#087d68)!important;
+  box-shadow:0 0 0 3px rgba(131,223,194,.14),0 14px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.13)!important;
+  color:#fff!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
+  color:#fff!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason],
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
+  color:#d6f5e8!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child,
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
+  border-color:rgba(255,255,255,.28)!important;
+  background:rgba(255,255,255,.13)!important;
+  color:#fff!important;
 }
 </style>
 </body>
