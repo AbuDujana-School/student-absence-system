@@ -1,0 +1,68 @@
+name: Pearl & Emerald Royale — GitHub visual preview
+
+on:
+  push:
+    branches:
+      - design/pearl-emerald-royale-20261205
+    paths:
+      - "index.html"
+      - "pearl-emerald-royale.css"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - ".github/workflows/pearl-emerald-visual-preview.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "pearl-emerald-royale.css"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - ".github/workflows/pearl-emerald-visual-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pearl-emerald-github-visual-preview
+  cancel-in-progress: true
+
+jobs:
+  visual-preview:
+    name: Capture isolated UI screenshots from the design branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact commit being reviewed
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start a local static server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/pearl-emerald-preview-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/pearl-emerald-preview-server.log
+          exit 1
+      - name: Capture desktop, mobile, dark and module screenshots
+        env:
+          PEARL_PREVIEW_URL: http://127.0.0.1:4173/index.html
+        run: npx playwright test tests/pearl_emerald_visual_preview.spec.cjs --reporter=line
+      - name: Upload GitHub visual preview bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pearl-emerald-royale-visual-preview
+          path: |
+            test-results/pearl-emerald-visual-preview/
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
