@@ -8420,7 +8420,7 @@ function stablePrivateScopeValue(value) {
   return normalized;
 }
 
-function getPrivateReadScopeKey(user = activeUser) {
+function getPrivateReadScopeKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
   if (!user?.type || !user?.name) return "";
   return JSON.stringify({
     type: user.type,
@@ -8522,7 +8522,7 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   // A manifest alone cannot make one account's cached view valid for another account.
   const currentPrivateScopeKey = getPrivateReadScopeKey();
   if (currentPrivateScopeKey && currentPrivateScopeKey !== lastPrivateReadScopeKey) {
-    for (const table of APP_DATA_GATEWAY_READ_TABLES) {
+    for (const table of ["students", "attendance", "behaviors", "duty_reports"]) {
       if (!changed.includes(table)) changed.push(table);
     }
   }
