@@ -264,7 +264,7 @@ test("WebKit engine compatibility smoke — isolated touch viewport", async () =
   });
   const page = await context.newPage();
   try {
-    await page.route(/^https:\\/\\/[^/]+\\.supabase\\.co\\/.*/, route =>
+    await page.route(/^https:\/\/[^/]+\.supabase\.co\/.*/, route =>
       route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
     );
     const response = await page.goto(APP_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
