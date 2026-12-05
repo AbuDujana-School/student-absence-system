@@ -136,8 +136,8 @@ for (const action of ["timetableOpenEditor", "timetableDeleteRecord"]) {
 }
 
 const timetablePreview = blockBetween(
-  "function timetableRenderPreview() {",
-  "function timetableFindDayInText(sourceText)",
+  "function timetableRenderDayPreview() {",
+  "function timetableFindDayInText(sourceText) {",
 );
 assert.ok(
   timetablePreview.includes('data-day="'+timetableEsc(day.weekday)+'"'),
