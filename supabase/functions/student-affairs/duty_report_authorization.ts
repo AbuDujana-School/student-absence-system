@@ -10,7 +10,7 @@ const OMAN_WEEKDAY_LABELS: Record<string, string> = {
 };
 
 function parseClockMinutes(value: unknown): number | null {
-  if (typeof value !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)) return null;
+  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
   const [hours, minutes] = value.split(":").map(Number);
   return hours * 60 + minutes;
 }
@@ -34,12 +34,12 @@ function omanNowParts(now: Date): { date: string; weekday: string; minutes: numb
   const day = values.day || "";
   const hour = Number(values.hour);
   const minute = Number(values.minute);
-  if (!weekday || !/^\\d{4}$/.test(year) || !/^\\d{2}$/.test(month) ||
-      !/^\\d{2}$/.test(day) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
+  if (!weekday || !/^\d{4}$/.test(year) || !/^\d{2}$/.test(month) ||
+      !/^\d{2}$/.test(day) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
     return null;
   }
   return {
-    date: `${year}-${month}-${day}`,
+    date: year + "-" + month + "-" + day,
     weekday,
     minutes: hour * 60 + minute,
   };
