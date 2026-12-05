@@ -1299,6 +1299,32 @@ async function handle(req: Request) {
       if (!principal || !["teacher", "custom"].includes(principal.type)) {
         return reply(403, { error: "تغيير هذا الرمز يحتاج إلى مسار إداري معتمد." });
       }
+      if (!validPin(body.current_pin)) {
+        return reply(400, { error: "أدخل رمزك الحالي للتحقق قبل تغييره." });
+      }
+      const currentPinAttempt = await rateLimit(req, body.login_device_id);
+      if (currentPinAttempt.unavailable) {
+        return reply(503, { error: "خدمة التحقق الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+      }
+      if (currentPinAttempt.blocked) {
+        return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+      }
+      let currentPinPrincipal: AppPrincipal | null;
+      try {
+        currentPinPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
+      } catch (verificationError) {
+        // Do not count an infrastructure failure as a wrong PIN.
+        await releaseFailedLogin(currentPinAttempt);
+        throw verificationError;
+      }
+      if (!currentPinPrincipal ||
+          currentPinPrincipal.type !== principal.type ||
+          currentPinPrincipal.name !== principal.name) {
+        // Keep the reservation: a wrong PIN must contribute to the device/IP limit.
+        return reply(403, { error: "الرمز الحالي غير صحيح." });
+      }
+      await releaseFailedLogin(currentPinAttempt);
+
       const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
       const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
       if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
