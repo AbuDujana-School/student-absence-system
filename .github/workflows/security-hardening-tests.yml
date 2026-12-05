@@ -6,6 +6,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
+      - "supabase/functions/student-affairs/tests/sql/public_default_privileges.sql"
       - "supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql"
       - "supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql"
       - "supabase/functions/student-affairs/tests/sql/public_classes_maintain_lockdown.sql"
