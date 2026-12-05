@@ -27,36 +27,41 @@ function fetchWithTimeout(request, timeoutMs = 7000) {
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    // Finish the bounded shell-precache phase before activating this release.
-    // skipWaiting belongs to the install lifetime; calling it outside waitUntil
-    // allowed activation to race the cache preparation on slower iPhones.
-    try {
-      const appShellPrecache = (async () => {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.addAll(APP_SHELL);
-        // External CDN and backend requests are deliberately not precached.
-        // They remain normal browser network requests and are never intercepted here.
-      })();
-      const startupAssetPrecache = (async () => {
-        // The login artwork and emblem are fetched before the user can interact.
-        // Store them in the runtime cache actually read by the static fetch route.
-        const cache = await caches.open(RUNTIME_CACHE);
-        await cache.addAll(STARTUP_ASSETS);
-      })();
-      await Promise.race([
-        Promise.all([
-          appShellPrecache.catch(error => { console.error('App shell precache failed:', error); }),
-          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); })
-        ]),
-        new Promise(resolve => setTimeout(resolve, 12000))
-      ]);
-    } catch (error) {
-      console.error('App shell precache failed:', error);
-    }
+    // A new worker must not activate until its complete application shell is
+    // cached. If any required file is unavailable, installation fails and the
+    // previous active worker and its offline cache remain untouched.
+    const appShellPrecache = (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.addAll(APP_SHELL);
+      // External CDN and backend requests are deliberately not precached.
+      // They remain normal browser network requests and are never intercepted here.
+    })();
+    const startupAssetPrecache = (async () => {
+      // Login artwork is an optional performance enhancement, not a condition
+      // for replacing a working app shell.
+      const cache = await caches.open(RUNTIME_CACHE);
+      await cache.addAll(STARTUP_ASSETS);
+    })().catch(error => {
+      console.error('Login artwork precache failed:', error);
+    });
+
+    await Promise.race([
+      appShellPrecache,
+      new Promise((_, reject) => setTimeout(
+        () => reject(new Error('Required app shell precache timed out')),
+        12000
+      ))
+    ]);
+
+    // The required shell is safe to activate. Give optional startup artwork a
+    // bounded chance to cache without allowing it to block an app update.
+    await Promise.race([
+      startupAssetPrecache,
+      new Promise(resolve => setTimeout(resolve, 12000))
+    ]);
     await self.skipWaiting();
   })());
 });
-
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
