@@ -159,11 +159,13 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const saDarkContrast = await page.evaluate(() => ({
     classHeading: getComputedStyle(document.querySelector("#saReportClassPicker h4")).color,
     classHelp: getComputedStyle(document.querySelector("#saReportClassPicker p")).color,
-    statusLabel: getComputedStyle(document.querySelector("#saStatusFilterWrap > div > label")).color
+    statusLabel: getComputedStyle(document.querySelector("#saStatusFilterWrap > div > label")).color,
+    periodLabel: getComputedStyle(document.querySelector("#saReportPeriodControls .sa-glass-label")).color
   }));
   expect(saDarkContrast.classHeading).toBe("rgb(248, 250, 252)");
   expect(saDarkContrast.classHelp).toBe("rgb(184, 199, 216)");
   expect(saDarkContrast.statusLabel).toBe("rgb(229, 241, 239)");
+  expect(saDarkContrast.periodLabel).toBe("rgb(40, 80, 62)");
   await expectResponsiveNoOverflow(page, "student affairs dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
