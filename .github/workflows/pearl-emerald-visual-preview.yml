@@ -1,14 +1,6 @@
 name: Pearl & Emerald Royale — GitHub visual preview
 
 on:
-  push:
-    branches:
-      - design/pearl-emerald-royale-20261205
-    paths:
-      - "index.html"
-      - "pearl-emerald-royale.css"
-      - "tests/pearl_emerald_visual_preview.spec.cjs"
-      - ".github/workflows/pearl-emerald-visual-preview.yml"
   pull_request:
     branches:
       - main
@@ -23,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pearl-emerald-github-visual-preview
+  group: pearl-emerald-github-visual-preview-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
