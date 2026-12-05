@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/pending-migrations/**"
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
       - "supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql"
@@ -232,7 +233,7 @@ jobs:
           SQL
 
       - name: Revoke direct browser access to teacher accounts, settings and duty reports
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_private_teacher_settings_duty.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/pending-migrations/20261205120000_private_teacher_settings_duty.sql
 
       - name: Verify protected teacher/settings/duty tables retain server access and no MAINTAIN
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
@@ -442,12 +443,6 @@ jobs:
       - name: Verify legacy teacher update and deletion preserve unrelated accounts and history
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql
 
-      - name: Apply protected account, settings and duty lockdown migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204220000_private_teacher_settings_duty.sql
-
-      - name: Verify browser roles are denied and service role retains access
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
-
       - name: Apply hardened public default privileges
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204240000_harden_public_default_privileges.sql
 
@@ -480,3 +475,9 @@ jobs:
 
       - name: Verify official notice monitoring-window date boundary
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
+
+      - name: Apply protected account, settings and duty lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/pending-migrations/20261205120000_private_teacher_settings_duty.sql
+
+      - name: Verify browser roles are denied and service role retains access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
