@@ -437,29 +437,17 @@ jobs:
       - name: Apply original server-only beneficiary administration RPC
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
 
-      - name: Apply legacy NULL-role teacher compatibility correction
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205110000_admin_manage_beneficiary_legacy_teacher_role.sql
+      - name: Apply atomic duty-report batch RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
 
-      - name: Verify legacy teacher update and deletion preserve unrelated accounts and history
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql
+      - name: Verify atomic duty-report batches and service-only execution
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
 
       - name: Apply hardened public default privileges
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205001000_harden_public_default_privileges.sql
 
       - name: Verify new public objects deny browser roles by default
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
-
-      - name: Apply private sync manifest isolation migration
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205000000_private_sync_manifest_metadata.sql
-
-      - name: Verify metadata-only manifest remains callable without private table access
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql
-
-      - name: Apply atomic duty-report batch RPC
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
-
-      - name: Verify atomic duty-report batches and service-only execution
-        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
 
       - name: Apply atomic Student Affairs membership mutation RPCs
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205002000_atomic_student_affairs_membership.sql
@@ -468,10 +456,22 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/student_affairs_membership_atomicity.sql
 
       - name: Apply atomic general administrator PIN rotation
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204260000_atomic_admin_pin_rotation.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205003000_atomic_admin_pin_rotation.sql
 
       - name: Verify PIN rotation and other-session revocation preserve unrelated accounts
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_pin_rotation.sql
+
+      - name: Apply private sync manifest isolation migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205004000_private_sync_manifest_metadata.sql
+
+      - name: Verify metadata-only manifest remains callable without private table access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql
+
+      - name: Apply legacy NULL-role teacher compatibility correction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205110000_admin_manage_beneficiary_legacy_teacher_role.sql
+
+      - name: Verify legacy teacher update and deletion preserve unrelated accounts and history
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql
 
       - name: Verify official notice monitoring-window date boundary
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
