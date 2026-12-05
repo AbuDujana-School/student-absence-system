@@ -1045,3 +1045,187 @@
     border-color: rgba(218, 190, 132, .38) !important;
   }
 }
+
+
+/*
+ * Pearl & Emerald Royale — Phase 5: Administrative records center and reports
+ * Uses the established #0B192C / #064E3B / #FBBF24 identity.
+ * Preserves KPI data, report catalog, permission filtering, and print templates.
+ */
+@media screen {
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-head {
+    background: linear-gradient(112deg, #0B192C 0%, #0B192C 46%, #064E3B 100%) !important;
+    border-bottom: 2px solid #FBBF24 !important;
+    box-shadow: 0 9px 26px rgba(5, 24, 37, .2), inset 0 1px rgba(255, 255, 255, .1) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar {
+    background:
+      radial-gradient(circle at 7% 7%, rgba(251, 191, 36, .2), transparent 29%),
+      linear-gradient(118deg, #0B192C 0%, #102b31 48%, #064E3B 100%) !important;
+    border: 1px solid rgba(251, 191, 36, .58) !important;
+    box-shadow: 0 20px 48px rgba(6, 24, 36, .23), inset 0 1px rgba(255, 255, 255, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-mark {
+    border-color: rgba(251, 191, 36, .55) !important;
+    background: rgba(251, 191, 36, .14) !important;
+    color: #FBBF24 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-kicker,
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-date span,
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-footer i {
+    color: #FBBF24 !important;
+  }
+
+  /* Replace the legacy purple behavior tile with the established warm bronze. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-pulse-card[data-arc-detail="behavior"] {
+    --pulse-start: #80612D !important;
+    --pulse-end: #C9A45D !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card[data-arc-detail="behavior"] {
+    border-color: rgba(251, 217, 145, .78) !important;
+  }
+
+  /* Report catalog: pearl surfaces with emerald selected controls. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-reports-hero {
+    border: 1px solid rgba(215, 184, 117, .48) !important;
+    background:
+      radial-gradient(circle at 8% 5%, rgba(215, 184, 117, .18), transparent 30%),
+      linear-gradient(120deg, #0B192C 0%, #103b32 58%, #064E3B 100%) !important;
+    box-shadow: 0 18px 38px -22px rgba(6, 36, 29, .5), inset 0 1px rgba(255, 255, 255, .13) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-toolbar {
+    border-color: rgba(198, 216, 199, .82) !important;
+    background: linear-gradient(135deg, rgba(255, 255, 251, .95), rgba(239, 246, 238, .92)) !important;
+    box-shadow: 0 10px 24px -19px rgba(14, 70, 49, .34), inset 0 1px rgba(255, 255, 255, .86) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-search {
+    border: 1px solid rgba(193, 213, 195, .82) !important;
+    background: rgba(255, 255, 251, .94) !important;
+    color: #557063 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-search input {
+    color: #234a39 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button {
+    border: 1px solid rgba(191, 212, 194, .78) !important;
+    background: #edf4ec !important;
+    color: #42634f !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button.is-active {
+    border-color: rgba(215, 184, 117, .62) !important;
+    background: linear-gradient(135deg, #0d5943, #0b7656) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 16px rgba(7, 88, 57, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card {
+    border-color: rgba(193, 213, 195, .86) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .98), rgba(239, 246, 238, .96)) !important;
+    box-shadow: 0 13px 30px -22px rgba(15, 68, 48, .32), inset 0 1px rgba(255, 255, 255, .94) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card:hover {
+    border-color: rgba(191, 160, 97, .86) !important;
+    box-shadow: 0 18px 34px -22px rgba(15, 68, 48, .4), inset 0 1px rgba(255, 255, 255, .98) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card > strong {
+    color: #214a38 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card-foot {
+    color: #0b7354 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-backdrop {
+    background: rgba(5, 25, 20, .72) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog {
+    border-color: rgba(215, 184, 117, .62) !important;
+    background: linear-gradient(145deg, #fffefa, #f0f6ee) !important;
+    box-shadow: 0 30px 82px rgba(4, 31, 23, .34), inset 0 1px rgba(255, 255, 255, .94) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog > header {
+    color: #1d4937 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog h3,
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-fields label {
+    color: #244b3a !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-mark {
+    border-color: rgba(215, 184, 117, .46) !important;
+    background: linear-gradient(145deg, #e8f2e7, #f4ecd9) !important;
+    color: #0e7454 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-btn.teal {
+    border-color: rgba(215, 184, 117, .38) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 7px 18px rgba(7, 91, 61, .18) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-toolbar {
+    border-color: rgba(166, 200, 177, .18) !important;
+    background: linear-gradient(135deg, rgba(19, 46, 36, .96), rgba(14, 36, 28, .96)) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-search {
+    border-color: rgba(166, 200, 177, .2) !important;
+    background: rgba(13, 33, 26, .95) !important;
+    color: #b9cfc0 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-search input {
+    color: #e0eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button {
+    border-color: rgba(159, 195, 171, .18) !important;
+    background: #1a3b2e !important;
+    color: #d8e9dd !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button.is-active {
+    border-color: rgba(215, 184, 117, .48) !important;
+    background: linear-gradient(135deg, #176346, #0d704e) !important;
+    color: #fff !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card {
+    border-color: rgba(165, 200, 177, .18) !important;
+    background: linear-gradient(145deg, rgba(24, 54, 42, .97), rgba(14, 39, 30, .97)) !important;
+    box-shadow: 0 13px 28px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card > strong {
+    color: #e2f0e5 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card-foot {
+    color: #8bd0ad !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog {
+    border-color: rgba(215, 184, 117, .32) !important;
+    background: linear-gradient(145deg, #18392d, #10291f) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog h3,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-fields label {
+    color: #e2eee5 !important;
+  }
+}
