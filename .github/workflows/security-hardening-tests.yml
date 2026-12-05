@@ -10,6 +10,8 @@ on:
       - "supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql"
       - "supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql"
       - "supabase/functions/student-affairs/tests/sql/public_classes_maintain_lockdown.sql"
+      - "supabase/functions/student-affairs/beneficiary_permissions_policy.ts"
+      - "supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts"
       - "tests/app_secure_school_reads_test.mjs"
       - "tests/app_secure_sensitive_write_routing.mjs"
       - "tests/app-sync-gateway-write-routing.test.mjs"
@@ -269,6 +271,7 @@ jobs:
           deno test supabase/functions/student-affairs/app_data_gateway_policy_test.ts
           deno test supabase/functions/student-affairs/app_data_gateway_handler_test.ts
           deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+          deno test supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts
           deno test supabase/functions/student-affairs/duty_report_policy_test.ts
           deno test supabase/functions/student-affairs/login_rate_limit_test.ts
           deno test supabase/functions/student-affairs/activity_monitor_policy_test.ts
