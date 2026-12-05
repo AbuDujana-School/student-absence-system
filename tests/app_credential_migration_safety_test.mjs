@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync("index.html", "utf8");
+
+function section(startMarker, endMarker) {
+  const start = html.indexOf(startMarker);
+  const end = html.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, `Missing source section: ${startMarker}`);
+  return html.slice(start, end);
+}
+
+const defaults = section("async function initDefaults(", "/* ============ Auth ============");
+assert.match(defaults, /async function initDefaults\(initialAdminPin\)/);
+assert.match(defaults, /!\/\^\[0-9\]\{4,10\}\$\/.test\(explicitAdminPin\)/);
+assert.match(defaults, /adminPin: await createPinRecord\(explicitAdminPin\)/);
+assert.match(defaults, /const hasExistingSchoolData =/);
+assert.match(defaults, /if \(hasExistingSchoolData\)/);
+assert.ok(
+  defaults.indexOf("if (hasExistingSchoolData)") < defaults.indexOf("db = { version: 27"),
+  "The existing-data guard must run before replacing the database object"
+);
+assert.doesNotMatch(defaults, /createPinRecord\(['"]1234['"]\)/,
+  "New database initialization must never assign a known default administrator PIN");
+
+const migration = section("async function migrateCredentialsIfNeeded()", "\n\nlet cloudDataLoadState");
+assert.match(migration, /typeof db\.adminPin === 'string' && db\.adminPin/);
+assert.match(migration, /Administrator PIN migration failed; the stored credential was preserved/);
+assert.match(migration, /Administrator PIN record is missing; no default credential was generated/);
+assert.doesNotMatch(migration, /createPinRecord\(['"]1234['"]\)/,
+  "Credential migration must never manufacture the known default PIN");
+assert.doesNotMatch(migration, /catch \(error\) \{\s*db\.adminPin = null;/,
+  "A failed legacy migration must not erase the current administrator credential");
+
+const offlineAuth = section("function hasUsableOfflineLoginSnapshot()", "function saveAppAuthSession");
+assert.match(offlineAuth, /db\.adminPin/);
+assert.match(offlineAuth, /db\.teachers/);
+assert.match(offlineAuth, /db\.customUsers/);
+assert.ok(
+  html.includes("function restoreOfflineState()") &&
+  html.includes("db = { ...db, ...snapshot.db }"),
+  "The existing offline credential snapshot restoration path must remain intact"
+);
+
+console.log("Administrator credential migration safety checks passed.");

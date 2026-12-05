@@ -8373,8 +8373,21 @@ function setCurrentDate() {
 
 async function migrateCredentialsIfNeeded() {
   let needsSave = false;
-  if (typeof db.adminPin === 'string' && db.adminPin) { try { const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin; db.adminPin = await createPinRecord(plain); dirtySets.admin_pin = true; needsSave = true; } catch(e) { db.adminPin = null; } }
-  else if (!db.adminPin) { db.adminPin = await createPinRecord('1234'); dirtySets.admin_pin = true; needsSave = true; }
+  if (typeof db.adminPin === 'string' && db.adminPin) {
+    try {
+      const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin;
+      db.adminPin = await createPinRecord(plain);
+      dirtySets.admin_pin = true;
+      needsSave = true;
+    } catch (error) {
+      // Preserve the existing value for manual recovery; never erase or replace it.
+      console.warn("Administrator PIN migration failed; the stored credential was preserved.");
+    }
+  } else if (!db.adminPin) {
+    // A missing administrator credential is a recovery condition, not permission
+    // to create the publicly known default PIN 1234.
+    console.warn("Administrator PIN record is missing; no default credential was generated.");
+  }
   for (const t of (db.teachers || [])) {
     if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); needsSave = true; }
     if (!t.permissions) t.permissions = {};
@@ -9184,8 +9197,30 @@ function updateSyncStatus(isSynced, text) {
   }
 }
 
-async function initDefaults() {
-  db = { version: 27, adminPin: await createPinRecord('1234'), customUsers: [], customCategories: [], classes: [...DEFAULT_CLASSES], teachers: [], students: {}, attendance: {}, behaviors: {}, dutyModule: { subjectDays: { ...DEFAULT_SUBJECT_DAYS }, graceMinutes: 5, periods: Array.from({length:8}, () => ({start:"",end:""})), records: [] } };
+async function initDefaults(initialAdminPin) {
+  // First-run initialization is never allowed to manufacture a known PIN or
+  // replace a restored school snapshot. The caller must supply an explicit
+  // administrator PIN and the database must still be genuinely empty.
+  const explicitAdminPin = String(initialAdminPin ?? "").trim();
+  if (!/^[0-9]{4,10}$/.test(explicitAdminPin)) {
+    throw new Error("يلزم إدخال رمز مدير صريح من 4 إلى 10 أرقام قبل تهيئة قاعدة جديدة.");
+  }
+  const hasExistingSchoolData = !!db.adminPin ||
+    (db.customUsers || []).length > 0 ||
+    (db.teachers || []).length > 0 ||
+    (db.classes || []).length > 0 ||
+    Object.keys(db.students || {}).length > 0 ||
+    Object.keys(db.attendance || {}).length > 0 ||
+    Object.keys(db.behaviors || {}).length > 0 ||
+    (db.dutyModule?.records || []).length > 0 ||
+    dirtySets.classes.size > 0 || dirtySets.teachers.size > 0 ||
+    dirtySets.students.size > 0 || dirtySets.attendance.size > 0 ||
+    dirtySets.behaviors.size > 0 || dirtySets.duty_reports.size > 0 ||
+    dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories;
+  if (hasExistingSchoolData) {
+    throw new Error("تم إيقاف التهيئة التلقائية لأن قاعدة المدرسة تحتوي بيانات أو تغييرات محفوظة؛ لم يتم استبدال أي سجل.");
+  }
+  db = { version: 27, adminPin: await createPinRecord(explicitAdminPin), customUsers: [], customCategories: [], classes: [...DEFAULT_CLASSES], teachers: [], students: {}, attendance: {}, behaviors: {}, dutyModule: { subjectDays: { ...DEFAULT_SUBJECT_DAYS }, graceMinutes: 5, periods: Array.from({length:8}, () => ({start:"",end:""})), records: [] } };
   sortClassesList(db.classes).forEach(c => { db.students[c] = []; });
   sortClassesList(db.classes).forEach(c => { dirtySets.classes.add(c); dirtySets.students.add(c); });
   saveToLocalStorageSafe(); await saveSystemDataToCloud();

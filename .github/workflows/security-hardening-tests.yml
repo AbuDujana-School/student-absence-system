@@ -7,6 +7,7 @@ on:
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/app_credential_migration_safety_test.mjs"
       - "index.html"
       - ".github/workflows/security-hardening-tests.yml"
   push:
@@ -111,6 +112,9 @@ jobs:
 
       - name: Verify frontend uses the authenticated data gateway
         run: node tests/app_secure_school_reads_test.mjs
+
+      - name: Verify administrator credential migration fails closed
+        run: node tests/app_credential_migration_safety_test.mjs
 
       - name: Start isolated PostgreSQL
         run: |
