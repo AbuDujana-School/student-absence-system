@@ -21,6 +21,8 @@ values
     jsonb_build_object(
       'attendance', true,
       'behavior', false,
+      'admin', true,
+      'additionalAdmin', true,
       'mustChangePin', true,
       'studentAffairs', true,
       'can_view_competition', true,
@@ -58,13 +60,19 @@ values
   (repeat('3',64), 'teacher', 'Legacy Update Teacher', now() + interval '1 hour'),
   (repeat('4',64), 'teacher', 'Legacy Delete Teacher', now() + interval '1 hour'),
   (repeat('5',64), 'teacher', 'Modern Teacher', now() + interval '1 hour'),
-  (repeat('6',64), 'custom', 'Custom Account', now() + interval '1 hour');
+  (repeat('6',64), 'custom', 'Custom Account', now() + interval '1 hour'),
+  (repeat('a',64), 'admin', 'Legacy Update Teacher', now() + interval '1 hour'),
+  (repeat('b',64), 'admin', 'Legacy Delete Teacher', now() + interval '1 hour'),
+  (repeat('c',64), 'admin', 'مدير النظام العام', now() + interval '1 hour');
 
 insert into public.student_affairs_sessions(token_hash, principal_type, principal_name, expires_at, app_session_hash)
 values
   (repeat('7',64), 'teacher', 'Legacy Update Teacher', now() + interval '1 hour', repeat('3',64)),
   (repeat('8',64), 'teacher', 'Legacy Delete Teacher', now() + interval '1 hour', repeat('4',64)),
-  (repeat('9',64), 'teacher', 'Modern Teacher', now() + interval '1 hour', repeat('5',64));
+  (repeat('9',64), 'teacher', 'Modern Teacher', now() + interval '1 hour', repeat('5',64)),
+  (repeat('a',64), 'admin', 'Legacy Update Teacher', now() + interval '1 hour', repeat('a',64)),
+  (repeat('b',64), 'admin', 'Legacy Delete Teacher', now() + interval '1 hour', repeat('b',64)),
+  (repeat('c',64), 'admin', 'مدير النظام العام', now() + interval '1 hour', repeat('c',64));
 
 set local role service_role;
 
@@ -81,6 +89,8 @@ begin
     jsonb_build_object(
       'attendance', false,
       'behavior', true,
+      'admin', true,
+      'additionalAdmin', true,
       'mustChangePin', false,
       'studentAffairs', false,
       'can_view_competition', false,
@@ -128,9 +138,9 @@ begin
     raise exception 'Student Affairs-owned teacher permissions were not preserved';
   end if;
 
-  if exists (select 1 from public.app_sessions where principal_type='teacher' and principal_name='Legacy Update Teacher')
-     or exists (select 1 from public.student_affairs_sessions where principal_type='teacher' and principal_name='Legacy Update Teacher') then
-    raise exception 'PIN rotation did not revoke only the target legacy teacher sessions';
+  if exists (select 1 from public.app_sessions where principal_name='Legacy Update Teacher' and principal_type in ('teacher','admin'))
+     or exists (select 1 from public.student_affairs_sessions where principal_name='Legacy Update Teacher' and principal_type in ('teacher','admin')) then
+    raise exception 'PIN rotation did not revoke both teacher and Additional Admin sessions for the exact account';
   end if;
   if not exists (select 1 from public.student_affairs_permissions
                  where principal_type='teacher' and principal_name='Legacy Update Teacher') then
@@ -152,7 +162,9 @@ begin
      or exists (select 1 from public.app_sessions
                 where principal_type='teacher' and principal_name='Legacy Delete Teacher')
      or exists (select 1 from public.student_affairs_sessions
-                where principal_type='teacher' and principal_name='Legacy Delete Teacher') then
+                where principal_name='Legacy Delete Teacher' and principal_type in ('teacher','admin'))
+     or exists (select 1 from public.app_sessions
+                where principal_name='Legacy Delete Teacher' and principal_type='admin') then
     raise exception 'Legacy teacher deletion left account-specific authentication records behind';
   end if;
 
@@ -165,7 +177,9 @@ begin
   end if;
   if not exists (select 1 from public.app_sessions where token_hash=repeat('5',64))
      or not exists (select 1 from public.app_sessions where token_hash=repeat('6',64))
-     or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('9',64)) then
+     or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('9',64))
+     or not exists (select 1 from public.app_sessions where token_hash=repeat('c',64) and principal_type='admin' and principal_name='مدير النظام العام')
+     or not exists (select 1 from public.student_affairs_sessions where token_hash=repeat('c',64) and principal_type='admin' and principal_name='مدير النظام العام') then
     raise exception 'Legacy teacher operation revoked an unrelated principal session';
   end if;
   if not exists (select 1 from public.duty_reports where id='__security_fixture_duty__') then
