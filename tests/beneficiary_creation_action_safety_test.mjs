@@ -27,6 +27,28 @@ test("ordinary beneficiary creation cannot elevate accounts or overwrite Student
   assert.ok(handler.includes("hasSecretField(permissions)"));
 });
 
+test("batch beneficiary sync cannot create or overwrite Student Affairs-owned membership fields", () => {
+  assert.ok(edge.includes('import {\n  hasStudentAffairsOwnedPermissions,\n  preserveStudentAffairsOwnedPermissions,\n} from "./beneficiary_permissions_policy.ts";'));
+
+  const createStart = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
+  const createEnd = edge.indexOf('if (body?.action === "admin_update_beneficiary"', createStart);
+  assert.ok(createStart >= 0 && createEnd > createStart);
+  const directCreate = edge.slice(createStart, createEnd);
+  assert.ok(directCreate.includes("hasStudentAffairsOwnedPermissions(permissions)"),
+    "The direct create path must reject Student Affairs-owned permissions");
+
+  const batchStart = edge.indexOf('if (body?.action === "app_sync_beneficiaries")');
+  const batchEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', batchStart);
+  assert.ok(batchStart >= 0 && batchEnd > batchStart);
+  const batch = edge.slice(batchStart, batchEnd);
+  assert.ok(batch.includes("hasStudentAffairsOwnedPermissions(permissions)"),
+    "A handcrafted new-account sync batch must not create a Student Affairs membership");
+  assert.ok(batch.includes("preserveStudentAffairsOwnedPermissions(permissions, saved)"),
+    "Existing Student Affairs membership must be restored from the canonical server record");
+  assert.ok(batch.indexOf("hasStudentAffairsOwnedPermissions(permissions)") < batch.indexOf('db.rpc("admin_create_beneficiary"'),
+    "Membership authorization must be checked before the service-role account creation RPC");
+});
+
 test("direct server-side beneficiary creation verifies the supplied PIN and rejects duplicates", () => {
   const start = edge.indexOf('if (body?.action === "admin_create_beneficiary")');
   const end = edge.indexOf('if (body?.action === "admin_update_beneficiary"', start);
