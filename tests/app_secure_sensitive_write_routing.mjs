@@ -248,14 +248,14 @@ for (const forbidden of [
     `PIN rotation must not touch school records: ${forbidden}`);
 }
 
-assert.ok(adminPinAction.indexOf("rateLimit(req)") < adminPinAction.indexOf("findAppPrincipal(body.current_pin"),
+assert.ok(adminPinAction.indexOf("rateLimit(req, body.login_device_id)") < adminPinAction.indexOf("findAppPrincipal(body.current_pin"),
   "The attempt must be reserved before checking the supplied current system PIN");
-assert.ok(edge.includes("releaseLoginAttempt(db, rate.key, rate.reservationWindowStartedAt, new Date())"),
-  "Successful credential checks must release only their own reserved PIN attempt");
+assert.ok(edge.includes("releaseLoginAttempt(\n      db, reservation.key, reservation.windowStartedAt, new Date(), reservation.maxFailedAttempts"),
+  "Successful credential checks must release each reservation using its original key, window and threshold");
 assert.equal(edge.includes("clearLoginAttempts"), false,
   "Successful logins must never delete the complete IP attempt counter");
-assert.ok(edge.includes("reservationWindowStartedAt"),
-  "The successful-attempt release must be tied to its original counter window");
+assert.ok(edge.includes("reservations") && edge.includes("windowStartedAt"),
+  "The successful-attempt release must be tied to each original counter window");
 assert.equal(edge.includes("failedLogin("), false,
   "Attempts must not be counted a second time after credential verification");
 assert.ok(edge.includes('db.rpc("app_upsert_duty_report_batch"'),
