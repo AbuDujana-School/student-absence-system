@@ -1009,6 +1009,14 @@
     color: #E5F1EF;
   }
 
+  body:not(.login-mode) #studentAffairsView #saSec1 #saReportPeriodControls .sa-glass-label {
+    color: #28503E;
+  }
+
+  body:not(.login-mode) #studentAffairsView #saSec1 #saReportPeriodControls .sa-glass-label i {
+    color: #0B8067;
+  }
+
   /* Teacher timetable shell only. Individual cells retain their saved status colors. */
   body:not(.login-mode) #teacherTimetableView > div:first-child {
     border: 1px solid rgba(215, 184, 117, .5) !important;
