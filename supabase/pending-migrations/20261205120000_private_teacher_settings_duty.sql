@@ -15,4 +15,9 @@ revoke all privileges on table
   public.duty_reports
 from public, anon, authenticated;
 
+-- Legacy app shells still write directly through PostgREST during staged rollout.
+-- Their sequence privileges are therefore removed only at this final cutover,
+-- after the new frontend has switched every sequence-backed write to the gateway.
+revoke all privileges on all sequences in schema public from public, anon, authenticated;
+
 commit;
