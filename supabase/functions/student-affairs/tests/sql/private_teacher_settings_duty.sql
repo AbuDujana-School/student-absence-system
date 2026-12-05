@@ -27,6 +27,30 @@ begin
     end if;
   end loop;
 
+  -- Existing sequence grants are revoked only at this final client cutover.
+  if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('S',c.relowner))) acl
+    where n.nspname='public'
+      and c.relkind='S'
+      and acl.grantee in (
+        0,
+        (select oid from pg_roles where rolname='anon'),
+        (select oid from pg_roles where rolname='authenticated')
+      )
+      and acl.privilege_type in ('USAGE','SELECT','UPDATE')
+  ) then
+    raise exception 'Browser roles must not retain privileges on existing public sequences after final cutover';
+  end if;
+
+  if not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','USAGE')
+     or not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','SELECT')
+     or not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','UPDATE') then
+    raise exception 'service_role must retain existing sequence access after final cutover';
+  end if;
+
   -- Preserve the server maintenance capability when running against PostgreSQL 17+.
   if current_setting('server_version_num')::integer >= 170000 then
     foreach v_table in array array['teachers','school_settings','duty_reports'] loop
