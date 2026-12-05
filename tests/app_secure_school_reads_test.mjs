@@ -69,6 +69,18 @@ assert.equal(clientCanRead("school_settings", {
 assert.equal(clientCanRead("school_settings", {
   type: "teacher", name: "Teacher A", permissions: {}
 }), true, "Ordinary teacher app-shell settings must remain readable through the filtered gateway");
+assert.equal(clientCanRead("attendance", {
+  type: "teacher", name: "Restricted Attendance", permissions: { attendance: false }
+}), false, "A teacher with attendance explicitly revoked must skip attendance reads");
+assert.equal(clientCanRead("behaviors", {
+  type: "teacher", name: "Restricted Behavior", permissions: { behavior: false }
+}), false, "A teacher with behavior explicitly revoked must skip behavior reads");
+assert.equal(clientCanRead("attendance", {
+  type: "teacher", name: "Legacy Teacher", permissions: {}
+}), true, "Legacy teacher rows without an explicit flag must retain the default-on attendance behavior");
+assert.equal(clientCanRead("behaviors", {
+  type: "teacher", name: "Legacy Teacher", permissions: {}
+}), true, "Legacy teacher rows without an explicit flag must retain the default-on behavior behavior");
 assert.equal(clientCanRead("school_settings", {
   type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false }
 }), true, "A delegated full administrator must retain the same non-secret settings view");
