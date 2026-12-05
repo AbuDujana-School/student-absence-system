@@ -105,7 +105,7 @@ assert.ok(!edge.includes('x-forwarded-for') || edge.includes('getLoginRateLimitI
   "The edge function must use the hardened client-IP identity helper");
 assert.equal((edge.match(/rateLimit\(req,\s*body\.login_device_id\)/g) ?? []).length, 6,
   "Application login, Student Affairs login, reset actions and system-PIN re-verification must pass the browser identity");
-assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 6,
+assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 5,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
 assert.ok(html.includes("abuDujana_login_device_id") &&
   html.includes("login_device_id: body?.login_device_id || getSchoolLoginClientId()") &&
@@ -143,6 +143,9 @@ const ownPinAction = edge.slice(ownPinStart, ownPinEnd);
 assert(ownPinAction.includes("if (!validPin(body.new_pin))") &&
   ownPinAction.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
   "Own-PIN updates must require and verify the actual new PIN");
+assert(ownPinAction.includes("if (currentPinAttempt.unavailable)") &&
+  ownPinAction.includes("if (currentPinAttempt.blocked)"),
+  "Self-service current-PIN verification must fail closed when rate limiting is unavailable or blocked");
 assert(ownPinAction.includes("if (!validPin(body.current_pin))") &&
   ownPinAction.includes("findAppPrincipal(body.current_pin, () => getPepper())"),
   "Ordinary self-service PIN changes must verify the current PIN against canonical server credentials");
