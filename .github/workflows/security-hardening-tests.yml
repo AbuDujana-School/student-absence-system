@@ -199,6 +199,22 @@ jobs:
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          -- Mirror the one intentionally public, metadata-only sync manifest RPC.
+          CREATE SCHEMA private;
+          CREATE TABLE private.app_sync_revisions (table_name text PRIMARY KEY, revision bigint NOT NULL);
+          GRANT USAGE ON SCHEMA private TO anon, authenticated, service_role;
+          GRANT SELECT ON private.app_sync_revisions TO anon, authenticated, service_role;
+          CREATE FUNCTION public.get_app_sync_manifest()
+          RETURNS jsonb
+          LANGUAGE sql
+          STABLE
+          SET search_path TO pg_catalog, private
+          AS $function$
+            SELECT COALESCE(jsonb_object_agg(table_name, revision ORDER BY table_name), '{}'::jsonb)
+            FROM private.app_sync_revisions;
+          $function$;
+          REVOKE ALL ON FUNCTION public.get_app_sync_manifest() FROM PUBLIC;
+          GRANT EXECUTE ON FUNCTION public.get_app_sync_manifest() TO anon, authenticated, service_role;
           CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
           CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
           CREATE TABLE public.duty_reports (
