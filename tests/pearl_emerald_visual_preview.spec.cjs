@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
+const { webkit } = require("playwright");
 
 const APP_URL = process.env.PEARL_PREVIEW_URL || "http://127.0.0.1:4173/index.html";
 const OUT = path.join(process.cwd(), "test-results", "pearl-emerald-visual-preview");
@@ -19,6 +20,23 @@ async function showOnly(page, id) {
     view.classList.remove("hidden");
     window.scrollTo(0, 0);
   }, { id, ids: VIEWS });
+}
+
+
+async function expectResponsiveNoOverflow(page, section) {
+  for (const width of [360, 390, 430, 768, 1440]) {
+    const height = width === 768 ? 1024 : width === 1440 ? 1000 : 844;
+    await page.setViewportSize({ width, height });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth
+    }));
+    expect(
+      dimensions.document,
+      `${section}: horizontal overflow at ${width}px (${dimensions.document}px > ${dimensions.viewport}px)`
+    ).toBeLessThanOrEqual(dimensions.viewport + 1);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
 test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ browser }) => {
@@ -55,11 +73,27 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     loaded: !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet,
     href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
     pinType: document.getElementById("schoolLoginPinInput")?.type || "",
-    cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length
+    cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length,
+    loginTokensAbsent: getComputedStyle(document.body).getPropertyValue("--page-bg").trim() === "",
+    protectedStyleIds: [
+      "school-login-auth-hidden-guard",
+      "admin-observatory-single-home",
+      "sa-notice-print-readability",
+      "sa-notice-pdf-final-layout",
+      "sa-notice-a4-exact-layout",
+      "sa-notice-times-new-roman-smart-spacing"
+    ].map(id => ({ id, count: document.querySelectorAll("#" + id).length }))
   }));
   expect(css.loaded).toBe(true);
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
+  expect(css.loginTokensAbsent).toBe(true);
+  expect(css.protectedStyleIds.every(item => item.count === 1)).toBe(true);
+  await expect(page.locator("#loginView")).toBeVisible();
+  await page.screenshot({ path: save("00-login-desktop.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("00-login-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   // Synthetic in-memory admin view only. No PIN is entered and no login is performed.
   await page.evaluate(() => {
@@ -83,10 +117,17 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.screenshot({ path: save("02-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
   const width = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]);
   expect(width[1]).toBeLessThanOrEqual(width[0] + 1);
+  await expectResponsiveNoOverflow(page, "dashboard light");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const reducedMotionDuration = await page.locator("#attendanceDashboardCard").evaluate(el => getComputedStyle(el).transitionDuration);
+  expect(reducedMotionDuration.split(",").every(value => Number.parseFloat(value) === 0)).toBe(true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("03-dashboard-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "dashboard dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await page.evaluate(() => {
@@ -97,6 +138,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(hub).toBeVisible();
   await expect(hub.locator(".arc-portal")).toHaveCount(3);
   await page.screenshot({ path: save("04-administration-hub.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration hub light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("04-administration-hub-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration hub dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.evaluate(() => window.closeAdminRecordsCenter?.());
 
   await showOnly(page, "studentAffairsView");
@@ -107,6 +153,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.getElementById("saSec1")?.classList.remove("hidden");
   });
   await page.screenshot({ path: save("05-student-affairs.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "student affairs light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("05-student-affairs-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "student affairs dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await showOnly(page, "teacherTimetableView");
   await page.evaluate(() => {
@@ -120,6 +171,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
           '">' + s + '</div></td>').join("") + '</tr>').join("") + '</tbody></table></div>';
   });
   await page.screenshot({ path: save("06-weekly-timetable.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "weekly timetable light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("06-weekly-timetable-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "weekly timetable dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await showOnly(page, "dutyView");
   await page.evaluate(() => {
@@ -129,6 +185,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.getElementById("dutyTodayLabel").textContent = "معاينة تصميمية";
   });
   await page.screenshot({ path: save("07-duty-periods.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "duty periods light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("07-duty-periods-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "duty periods dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await showOnly(page, "dutyClassesView");
   await page.evaluate(() => {
@@ -141,6 +202,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     }).join("");
   });
   await page.screenshot({ path: save("08-duty-class-statuses.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "duty class states light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("08-duty-class-statuses-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "duty class states dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await showOnly(page, "morningAssemblyLatenessView");
   await page.evaluate(() => {
@@ -155,9 +221,19 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (status) status.textContent = "معاينة واجهة فقط — لا توجد سجلات فعلية.";
   });
   await page.screenshot({ path: save("09-morning-assembly.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "morning assembly light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("09-morning-assembly-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "morning assembly dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   await showOnly(page, "substitutionView");
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "substitution light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-workspace-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "substitution dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
@@ -167,7 +243,60 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     interceptedSupabaseRequests: intercepted.length,
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
+    responsiveWidths: [360, 390, 430, 768, 1440],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
+    lightAndDarkModuleScreenshots: true,
+    loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
   }, null, 2));
   await context.close();
+});
+
+
+test("WebKit engine compatibility smoke — isolated touch viewport", async () => {
+  const browser = await webkit.launch({ headless: true });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+    serviceWorkers: "block"
+  });
+  const page = await context.newPage();
+  try {
+    await page.route(/^https:\\/\\/[^/]+\\.supabase\\.co\\/.*/, route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" })
+    );
+    const response = await page.goto(APP_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    expect(response).not.toBeNull();
+    expect(response.status()).toBe(200);
+    await page.waitForFunction(() => !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet, undefined, { timeout: 30000 });
+    const loginToken = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--page-bg").trim());
+    expect(loginToken).toBe("");
+    await page.evaluate(() => {
+      document.body.classList.remove("login-mode");
+      document.getElementById("loginView")?.classList.add("hidden");
+      activeUser = { type: "admin", adminScope: "general", name: "معاينة WebKit", permissions: {} };
+      renderAuthenticatedDashboardShell();
+      document.getElementById("dashboardSelectionView")?.classList.remove("hidden");
+    });
+    for (const width of [360, 390, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: width === 768 ? 1024 : width === 1440 ? 1000 : 844 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth
+      }));
+      expect(dimensions.document, `WebKit horizontal overflow at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    }
+    await page.screenshot({ path: save("11-webkit-touch-smoke.png"), fullPage: true, animations: "disabled" });
+    fs.writeFileSync(path.join(OUT, "webkit-evidence.json"), JSON.stringify({
+      engine: "WebKit on Linux CI",
+      viewportWidths: [360, 390, 430, 768, 1440],
+      loginTokensScopedAway: true,
+      note: "WebKit engine smoke test; not a physical iOS device or Safari iOS test."
+    }, null, 2));
+  } finally {
+    await context.close();
+    await browser.close();
+  }
 });
