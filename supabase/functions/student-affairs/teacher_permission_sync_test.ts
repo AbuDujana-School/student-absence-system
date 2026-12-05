@@ -75,8 +75,10 @@ Deno.test("general teacher sync sends beneficiary batches through the server-own
   const serverSync = edgeIndex.slice(syncActionStart, syncActionEnd);
   assert(serverSync.includes('.select("name,role,permissions,pin_hash,pin_salt").in("name", names)'),
     "The server must read canonical teacher permissions and credentials before applying updates");
-  assert(serverSync.includes("const serverManagedKeys = [") && serverSync.includes("permissions[key] = saved[key]"),
-    "Student Affairs and competition-owned flags must be preserved from canonical server state");
+  assert(serverSync.includes("preserveStudentAffairsOwnedPermissions(permissions, saved)"),
+    "Existing Student Affairs and competition-owned flags must be preserved from canonical server state");
+  assert(serverSync.includes("hasStudentAffairsOwnedPermissions(permissions)"),
+    "New beneficiary accounts must not acquire Student Affairs or competition membership through general sync");
   assert(serverSync.includes("admin_manage_beneficiary") && serverSync.includes("admin_create_beneficiary"),
     "The server must persist each beneficiary through the restricted database procedures");
 });
