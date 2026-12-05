@@ -57,6 +57,16 @@ test("mandatory first-login PIN change keeps its flow but requires the server-ow
   assert.match(edgeAction, /if \(body\.force_change === true && !requiredFirstChange\)/);
 });
 
+test("legacy Student Affairs PIN login also recognizes NULL-role teachers without elevating Additional Admins", () => {
+  const resolver = functionBody(edge, "async function findPrincipal(", "async function permissionsFor(");
+  assert.ok(resolver.includes('(x: any) => (x.role === "teacher" || x.role == null) && !isAdditionalAdminTeacher(x)'),
+    "The legacy Student Affairs login must include ordinary teacher rows with NULL roles");
+  assert.ok(resolver.includes('x.role === "custom"'),
+    "Custom accounts must remain in their dedicated principal category");
+  assert.ok(resolver.includes("isAdditionalAdminTeacher(x)"),
+    "Additional Admin accounts must retain their elevated principal classification");
+});
+
 test("legacy NULL-role teacher rows remain valid targets for secure beneficiary update and deletion", () => {
   const predicates = legacyRoleMigration.match(/role = p_principal_role or \(p_principal_role = 'teacher' and role is null\)/g) ?? [];
   assert.equal(predicates.length, 4, "Both update and deletion must match a NULL role only for teacher principals");
