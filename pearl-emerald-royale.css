@@ -996,6 +996,19 @@
     background: linear-gradient(145deg, #193a2d, #132e24) !important;
   }
 
+  /* Student Affairs dark mode: keep report filter headings readable on deep glass panels. */
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saReportClassPicker h4 {
+    color: #F8FAFC;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saReportClassPicker p {
+    color: #B8C7D8;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saStatusFilterWrap > div > label {
+    color: #E5F1EF;
+  }
+
   /* Teacher timetable shell only. Individual cells retain their saved status colors. */
   body:not(.login-mode) #teacherTimetableView > div:first-child {
     border: 1px solid rgba(215, 184, 117, .5) !important;
