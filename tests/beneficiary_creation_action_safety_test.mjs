@@ -66,3 +66,20 @@ test("database creation RPC is service-role only and forces first-login PIN chan
   assert.match(migration, /grant execute on function public\.admin_create_beneficiary[\s\S]*to service_role/);
   assert.match(migration, /jsonb_set\(p_permissions, '\{mustChangePin\}', 'true'::jsonb, true\)/);
 });
+
+
+test("direct beneficiary updates preserve omitted permissions from the canonical server record", () => {
+  const start = edge.indexOf('if (body?.action === "admin_update_beneficiary" || body?.action === "admin_delete_beneficiary")');
+  const end = edge.indexOf('if (body?.action === "app_session")', start);
+  assert.ok(start >= 0 && end > start);
+  const handler = edge.slice(start, end);
+
+  assert.ok(handler.includes('.select("role,permissions")'),
+    "Direct permission updates must read the canonical target permission snapshot");
+  assert.ok(handler.includes("preserveStudentAffairsOwnedPermissions(permissions, savedPermissions)"),
+    "Missing reserve, duty, admin-records, reporting and future grants must be retained");
+  assert.ok(handler.includes("containsSecretField(permissions)"),
+    "Generic permission JSON must not accept credential or token fields");
+  assert.ok(handler.includes("savedPermissions.admin === true || savedPermissions.additionalAdmin === true"),
+    "Additional Admin must not edit another elevated account");
+});
