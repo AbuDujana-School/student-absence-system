@@ -37,23 +37,34 @@ export function isValidDutyReportDraft(row: Record<string, unknown>): boolean {
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
     return false;
   }
+  const weekdayLabels = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  const expectedDayLabel = weekdayLabels[parsed.getUTCDay()];
+  const dayValue = normalize(row.day_num).trim();
+  const numericDayMatches = /^[0-6]$/.test(dayValue) && Number(dayValue) === parsed.getUTCDay();
+  const arabicDayMatches = dayValue === expectedDayLabel;
   const period = row.period;
   return typeof row.id === "string" && row.id.trim().length > 0 && row.id.length <= 200 &&
-    Number.isInteger(Number(row.day_num)) && Number(row.day_num) >= 0 && Number(row.day_num) <= 6 &&
+    (numericDayMatches || arabicDayMatches) &&
     (typeof period === "string" || typeof period === "number") &&
-    normalize(period).trim().length > 0 &&
+    /^([1-8])$/.test(normalize(period).trim()) &&
     typeof row.class_name === "string" && row.class_name.trim().length > 0 && row.class_name.length <= 120 &&
     DUTY_REPORT_STATUSES.has(String(row.status || ""));
+}
+
+export function isPendingDutyReportByPrincipal(
+  row: Record<string, unknown>,
+  principal: DutyReportPrincipal,
+): boolean {
+  return String(row.reported_by || "") === principal.name &&
+    row.status === "pending" &&
+    !row.reviewed_by && !row.reviewed_at;
 }
 
 export function isPendingSubmissionBy(
   row: Record<string, unknown>,
   principal: DutyReportPrincipal,
 ): boolean {
-  return canSubmitDutyReports(principal) &&
-    String(row.reported_by || "") === principal.name &&
-    row.status === "pending" &&
-    !row.reviewed_by && !row.reviewed_at;
+  return canSubmitDutyReports(principal) && isPendingDutyReportByPrincipal(row, principal);
 }
 
 export function hasSameDutyReportSource(
