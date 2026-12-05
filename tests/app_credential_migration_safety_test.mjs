@@ -49,3 +49,12 @@ assert.ok(
 );
 
 console.log("Administrator credential migration safety checks passed.");
+
+const scopeTransition = section("function clearPrivateReadCacheForScopeChange()", "async function preparePrivateCacheForAuthenticatedLogin");
+assert.match(scopeTransition, /db\\.teachers = \\[\\]/);
+assert.match(scopeTransition, /db\\.customUsers = \\[\\]/);
+assert.match(scopeTransition, /db\\.students = \\{\\}/);
+assert.match(scopeTransition, /db\\.attendance = \\{\\}/);
+assert.match(scopeTransition, /db\\.behaviors = \\{\\}/);
+console.log("Account-scope changes clear prior private snapshots and cached credential directories.");
+
