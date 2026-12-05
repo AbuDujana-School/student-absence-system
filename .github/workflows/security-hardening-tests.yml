@@ -213,7 +213,6 @@ jobs:
             FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
           CREATE POLICY "Enable all for duty_reports" ON public.duty_reports
             FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
-          INSERT INTO public.classes(name) VALUES ('9/1');
           INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
           VALUES ('__security_fixture_teacher__','teacher','fixture-pin-hash','fixture-pin-salt','{"category":"علوم"}'::jsonb);
           INSERT INTO public.school_settings(key, value)
