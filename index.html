@@ -8744,7 +8744,7 @@ async function preparePrivateCacheForAuthenticatedLogin(user) {
     return false;
   }
 
-  if (hasDirtyState) {
+  if (hasDirtyState && activeScopedDirtyRestoreKey !== nextScopeKey) {
     const quarantineKey = previousScopeKey || "__legacy_unscoped__";
     pendingScopedDirtySnapshots[quarantineKey] = {
       state: dirtySnapshot,
@@ -9168,10 +9168,9 @@ async function loadSystemDataFromCloud() {
     }
 
     if ([...APP_DATA_GATEWAY_READ_TABLES].every(table => shouldLoad(table))) {
+      // The new scope key is recorded only after every principal-projected read
+      // has completed; the transition remains blocked until the snapshot is saved.
       lastPrivateReadScopeKey = getPrivateReadScopeKey();
-      privateDataReadyForScope = true;
-      privateCacheScopeTransitionPending = false;
-      privateCacheTransitionTargetScopeKey = "";
     }
 
     if (shouldLoad('attendance')) {
@@ -9235,6 +9234,11 @@ async function loadSystemDataFromCloud() {
         activeScopedDirtyRestoreKey = restoredScopeKey;
         saveToLocalStorageSafe();
       }
+    }
+    if (lastPrivateReadScopeKey && lastPrivateReadScopeKey === getPrivateReadScopeKey()) {
+      privateDataReadyForScope = true;
+      privateCacheScopeTransitionPending = false;
+      privateCacheTransitionTargetScopeKey = "";
     }
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
     if (localSnapshotSaved) {
