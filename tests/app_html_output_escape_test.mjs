@@ -105,3 +105,63 @@ assert.equal(
   false,
   "Raw server error messages must never be inserted into activity-panel HTML",
 );
+const savedImportList = blockBetween(
+  "async function timetableLoadImports(options = {})",
+  "async function timetableLoadSavedImport(importId)",
+);
+assert.ok(
+  savedImportList.includes("timetableLoadSavedImport('+timetableInlineJson(item.id)+')"),
+  "Saved timetable import IDs must be embedded as JSON-safe JavaScript arguments",
+);
+assert.equal(
+  savedImportList.includes("timetableLoadSavedImport(\\'"),
+  false,
+  "HTML-only escaping must not be used as JavaScript-string escaping in inline handlers",
+);
+
+const timetableDetailsForActions = blockBetween(
+  "function timetableSelectTeacher(index) {",
+  "async function timetableOpenOwnerSwitcher()",
+);
+for (const action of ["timetableOpenEditor", "timetableDeleteRecord"]) {
+  assert.ok(
+    timetableDetailsForActions.includes(action + "('+timetableInlineJson(record.dbRecordId)+')"),
+    action + " must receive its record ID through a JSON-safe inline argument",
+  );
+  assert.equal(
+    timetableDetailsForActions.includes(action + "(\\'"),
+    false,
+    action + " must not place an HTML-escaped ID inside a quoted JavaScript string",
+  );
+}
+
+const timetablePreview = blockBetween(
+  "function timetableRenderPreview() {",
+  "function timetableFindDayInText(sourceText)",
+);
+assert.ok(
+  timetablePreview.includes('data-day="'+timetableEsc(day.weekday)+'"'),
+  "Imported weekday names must be escaped before entering HTML data attributes",
+);
+assert.equal(
+  timetablePreview.includes('data-day="'+day.weekday+'"'),
+  false,
+  "Imported weekday names must never be interpolated raw into HTML attributes",
+);
+
+const inlineJsonHelper = html.match(/function timetableInlineJson\\(value\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(inlineJsonHelper, "Timetable inline handlers must use a dedicated JSON-escaping helper");
+const inlineJson = vm.runInNewContext(`${inlineJsonHelper[0]}; timetableInlineJson`);
+const hostileInlineValue = `x');alert(1);//\"<tag>&`;
+const encodedInlineValue = inlineJson(hostileInlineValue);
+const decodedInlineValue = encodedInlineValue
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'")
+  .replace(/&lt;/g, "<")
+  .replace(/&gt;/g, ">")
+  .replace(/&amp;/g, "&");
+assert.equal(
+  JSON.parse(decodedInlineValue),
+  hostileInlineValue,
+  "After HTML entity decoding, the inline argument must remain one valid JSON string literal",
+);
