@@ -206,7 +206,7 @@ jobs:
             revision bigint NOT NULL,
             updated_at timestamptz NOT NULL DEFAULT now()
           );
-          GRANT USAGE ON SCHEMA private TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA private TO anon, authenticated;
           GRANT SELECT ON private.app_sync_revisions TO anon, authenticated;
           CREATE FUNCTION private.bump_app_sync_revision()
           RETURNS trigger
