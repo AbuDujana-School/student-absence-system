@@ -28,7 +28,14 @@ import {
 } from "./duty_report_policy.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
-import { consumeLoginAttempt, releaseLoginAttempt, getLoginRateLimitIdentity } from "./login_rate_limit.ts";
+import {
+  consumeLoginAttempt,
+  releaseLoginAttempt,
+  getLoginRateLimitIdentity,
+  getLoginRateLimitDeviceIdentity,
+  MAX_DEVICE_FAILED_ATTEMPTS,
+  MAX_IP_FAILED_ATTEMPTS,
+} from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
 import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate, parseActivityEventCursor } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
@@ -203,32 +210,83 @@ async function readAuthorizedAppSession(authorization: unknown) {
   return { ...session, principal };
 }
 
-async function clientKey(req: Request) {
-  // The proxy IP is the stable rate-limit identity. User-Agent is caller-controlled
-  // and must not create a fresh attempt bucket when changed.
-  return await sha256(getLoginRateLimitIdentity(req.headers));
-}
-async function rateLimit(req: Request): Promise<{ key: string; blocked: boolean; reservationWindowStartedAt?: string; unavailable: boolean }> {
-  let key = "";
+type LoginRateReservation = {
+  key: string;
+  windowStartedAt: string;
+  maxFailedAttempts: number;
+};
+type LoginRateResult = {
+  blocked: boolean;
+  unavailable: boolean;
+  reservations: LoginRateReservation[];
+};
+
+async function rateLimit(req: Request, deviceIdentity: unknown): Promise<LoginRateResult> {
+  const reservations: LoginRateReservation[] = [];
   try {
-    key = await clientKey(req);
-    const reservation = await consumeLoginAttempt(db, key, new Date());
-    return {
-      key,
-      blocked: reservation.blocked,
-      reservationWindowStartedAt: reservation.blocked ? undefined : reservation.windowStartedAt,
-      unavailable: false,
-    };
+    const ipIdentity = getLoginRateLimitIdentity(req.headers);
+    // The network-wide ceiling remains the security backstop. It is deliberately
+    // much higher than the per-device ceiling so one teacher's typos do not lock
+    // every teacher who shares the school's public IP.
+    const ipKey = await sha256("ip:" + ipIdentity);
+    const ipReservation = await consumeLoginAttempt(
+      db, ipKey, new Date(), MAX_IP_FAILED_ATTEMPTS
+    );
+    if (ipReservation.blocked) {
+      return { blocked: true, unavailable: false, reservations: [] };
+    }
+    reservations.push({
+      key: ipKey,
+      windowStartedAt: ipReservation.windowStartedAt,
+      maxFailedAttempts: MAX_IP_FAILED_ATTEMPTS,
+    });
+
+    // Browser identity is untrusted and can be rotated, so it is only an
+    // additional per-device fairness limit. The IP bucket above always applies.
+    const deviceId = getLoginRateLimitDeviceIdentity(deviceIdentity);
+    if (deviceId) {
+      const deviceKey = await sha256("device:" + ipIdentity + ":" + deviceId);
+      const deviceReservation = await consumeLoginAttempt(
+        db, deviceKey, new Date(), MAX_DEVICE_FAILED_ATTEMPTS
+      );
+      if (deviceReservation.blocked) {
+        await releaseLoginAttempt(
+          db, ipKey, ipReservation.windowStartedAt, new Date(), MAX_IP_FAILED_ATTEMPTS
+        );
+        return { blocked: true, unavailable: false, reservations: [] };
+      }
+      reservations.push({
+        key: deviceKey,
+        windowStartedAt: deviceReservation.windowStartedAt,
+        maxFailedAttempts: MAX_DEVICE_FAILED_ATTEMPTS,
+      });
+    }
+    return { blocked: false, unavailable: false, reservations };
   } catch (error) {
+    // Best-effort rollback of reservations created by this request before
+    // failing closed; a cleanup failure is logged without exposing identifiers.
+    for (const reservation of reservations) {
+      try {
+        await releaseLoginAttempt(
+          db, reservation.key, reservation.windowStartedAt, new Date(), reservation.maxFailedAttempts
+        );
+      } catch (releaseError) {
+        console.error("Login rate-limit reservation cleanup failed:", releaseError instanceof Error ? releaseError.message : "unknown error");
+      }
+    }
     console.error("Persistent login rate-limit check failed:", error instanceof Error ? error.message : "unknown error");
-    return { key, blocked: false, unavailable: true };
+    return { blocked: false, unavailable: true, reservations: [] };
   }
 }
-async function releaseFailedLogin(rate: { key: string; reservationWindowStartedAt?: string }) {
-  if (!rate.reservationWindowStartedAt) {
-    throw new Error("Missing login attempt reservation marker");
+async function releaseFailedLogin(rate: LoginRateResult) {
+  if (!rate.reservations.length) {
+    throw new Error("Missing login attempt reservation markers");
   }
-  await releaseLoginAttempt(db, rate.key, rate.reservationWindowStartedAt, new Date());
+  await Promise.all(rate.reservations.map(reservation =>
+    releaseLoginAttempt(
+      db, reservation.key, reservation.windowStartedAt, new Date(), reservation.maxFailedAttempts
+    )
+  ));
 }
 type Principal = { type: "admin" | "teacher" | "custom"; name: string; hash: string; salt: string; adminScope?: "general" | "additional" };
 async function findPrincipal(pin: string, pepper: string): Promise<Principal | null> {
@@ -961,7 +1019,7 @@ async function handle(req: Request) {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
     const loginStartedAt = performance.now();
     const rateLimitStartedAt = performance.now();
-    const rate = await rateLimit(req);
+    const rate = await rateLimit(req, body.login_device_id);
     console.info("Application login rate-limit check completed", {
       durationMs: Math.round(performance.now() - rateLimitStartedAt),
     });
@@ -1022,7 +1080,7 @@ async function handle(req: Request) {
       if (!validPin(pin1) || !validPin(pin2)) {
         return reply(400, { error: "أدخل رمز مدير النظام الصحيح في الحقلين." });
       }
-      const rate = await rateLimit(req);
+      const rate = await rateLimit(req, body.login_device_id);
       if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
@@ -1085,7 +1143,7 @@ async function handle(req: Request) {
         return reply(400, { error: "أدخل رمز مدير النظام الصحيح في الحقلين." });
       }
 
-      const rate = await rateLimit(req);
+      const rate = await rateLimit(req, body.login_device_id);
       if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
@@ -1178,7 +1236,7 @@ async function handle(req: Request) {
       const forceChange = body.force_change === true;
       if (!forceChange) {
         if (!validPin(body.current_pin)) return reply(400, { error: "أدخل رمز المدير الحالي للتحقق قبل تغييره." });
-        const rate = await rateLimit(req);
+        const rate = await rateLimit(req, body.login_device_id);
         if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
         if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
         const currentPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
@@ -2006,9 +2064,9 @@ async function handle(req: Request) {
   }
   if (body?.action === "login") {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
-    let rate: { key: string; blocked: boolean; unavailable: boolean };
+    let rate: LoginRateResult;
     try {
-      rate = await rateLimit(req);
+      rate = await rateLimit(req, body.login_device_id);
     } catch (error) {
       console.error("Student Affairs login rate-limit service unavailable:", error instanceof Error ? error.message : "unknown error");
       return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
