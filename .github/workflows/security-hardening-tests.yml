@@ -7,6 +7,7 @@ on:
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/app_credential_migration_safety_test.mjs"
       - "index.html"
       - ".github/workflows/security-hardening-tests.yml"
   push:
@@ -112,6 +113,9 @@ jobs:
       - name: Verify frontend uses the authenticated data gateway
         run: node tests/app_secure_school_reads_test.mjs
 
+      - name: Verify administrator credential migration fails closed
+        run: node tests/app_credential_migration_safety_test.mjs
+
       - name: Start isolated PostgreSQL
         run: |
           sudo service postgresql start
@@ -128,19 +132,26 @@ jobs:
           CREATE TABLE public.students (class_name text, student_name text);
           CREATE TABLE public.attendance (record_key text, class_name text, records jsonb);
           CREATE TABLE public.behaviors (record_key text, class_name text, records jsonb);
+          CREATE TABLE public.duty_reports (id text PRIMARY KEY, reported_by text, status text);
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT ON public.students, public.attendance, public.behaviors TO anon, authenticated;
-          GRANT ALL ON public.students, public.attendance, public.behaviors TO service_role;
+          GRANT SELECT, INSERT, UPDATE ON public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.students, public.attendance, public.behaviors, public.duty_reports TO service_role;
           ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.behaviors ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
           CREATE POLICY public_read_students ON public.students FOR SELECT TO anon, authenticated USING (true);
           CREATE POLICY public_read_attendance ON public.attendance FOR SELECT TO anon, authenticated USING (true);
           CREATE POLICY public_read_behaviors ON public.behaviors FOR SELECT TO anon, authenticated USING (true);
+          CREATE POLICY public_read_duty_reports ON public.duty_reports FOR SELECT TO anon, authenticated USING (true);
           SQL
 
       - name: Apply private school-record read migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204210000_private_school_record_reads.sql
+
+      - name: Apply private duty-report read migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205100000_private_duty_report_reads.sql
 
       - name: Verify browser roles are denied and service role retains reads
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql

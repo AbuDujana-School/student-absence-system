@@ -248,7 +248,7 @@ test("school sync projections and timetable access reads stay isolated and minim
         await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Missing synthetic app session" }) });
         return;
       }
-      if (!["students", "attendance", "behaviors"].includes(table)) {
+      if (!["students", "attendance", "behaviors", "duty_reports"].includes(table)) {
         unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
         await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected private table" }) });
         return;
@@ -626,7 +626,7 @@ test("school sync projections and timetable access reads stay isolated and minim
       behaviors: 1, school_settings: 1, duty_reports: 1,
     };
     fetchAppSyncManifest = async () => ({ ...window.__qaSyncManifest });
-    // The seven real XHR reads were just verified independently above. Use those
+    // The seven table reads were just verified independently above. Use those
     // exact synthetic rows to exercise merge, mapping, and revision orchestration.
     window.__qaOrchestrationReads = {};
     fetchAllPaginated = async (tableName, selectCols) => {
@@ -725,12 +725,12 @@ test("school sync projections and timetable access reads stay isolated and minim
   for (const table of TABLES) {
     expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
   }
-  for (const table of ["students", "attendance", "behaviors"]) {
+  for (const table of ["students", "attendance", "behaviors", "duty_reports"]) {
     const gatewayReadsForTable = appDataGatewayReads.filter(item => item.table === table);
     expect(gatewayReadsForTable.length, "Authenticated gateway reads for " + table).toBe(1);
     expect(gatewayReadsForTable[0].tokenValid, "Gateway read must carry a verified app-session bearer token for " + table).toBe(true);
   }
-  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
+  for (const table of ["classes", "teachers", "school_settings"]) {
     expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedSelects[table]);
   }
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
@@ -740,6 +740,14 @@ test("school sync projections and timetable access reads stay isolated and minim
 
   const unchangedRefresh = await page.evaluate(() => loadSystemDataFromCloud());
   expect(unchangedRefresh, "Unchanged manifest refresh must complete").toBe(true);
+  const changedPrivateScope = await page.evaluate(() => {
+    const previousUser = activeUser;
+    activeUser = { type: "teacher", name: "QA_ONLY_TEACHER", permissions: { duty: true } };
+    const changed = getChangedAppSyncTables({ ...window.__qaSyncManifest }, true);
+    activeUser = previousUser;
+    return changed;
+  });
+  expect(changedPrivateScope).toEqual(expect.arrayContaining(["students", "attendance", "behaviors", "duty_reports"]));
   const unchangedOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {
     expect(unchangedOrchestrationReads[table] || 0, "Unchanged manifest must not reread " + table).toBe(1);

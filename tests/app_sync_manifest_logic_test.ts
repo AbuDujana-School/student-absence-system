@@ -7,13 +7,17 @@ function loadManifestLogic() {
   const end = html.indexOf("async function loadSystemDataFromCloud()", start);
   assert(start >= 0 && end > start, "Revision manifest helpers must exist before cloud loading");
   const source = html.slice(start, end);
-  const factory = new Function(`${source}
+  const factory = new Function(`let activeUser = null;
+    ${source}
     return {
       tables: APP_SYNC_TABLES,
       normalize: normalizeAppSyncManifest,
       changed: getChangedAppSyncTables,
       setPrevious(value) { lastLoadedCloudManifest = value; },
-      setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }
+      setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; },
+      setPrivateReadScopeKey(value) { lastPrivateReadScopeKey = value; },
+      setCurrentUser(value) { activeUser = value; },
+      currentPrivateReadScopeKey() { return getPrivateReadScopeKey(); }
     };
   `);
   return factory();
@@ -78,6 +82,32 @@ Deno.test("multiple changed revisions download only the changed datasets", () =>
   const changed = logic.changed({ ...baseline, teachers: 3, behaviors: 2, duty_reports: 4 }, true);
   assert(changed.length === 3, "Only three changed datasets must be downloaded");
   assert(["teachers", "behaviors", "duty_reports"].every(table => changed.includes(table)), "All and only changed datasets must be selected");
+});
+
+
+Deno.test("a changed authenticated private-data scope refreshes every scoped dataset", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setPrivateReadScopeKey("");
+  logic.setCurrentUser({
+    type: "teacher",
+    name: "QA_ONLY_TEACHER",
+    permissions: { duty: true }
+  });
+  const currentScope = logic.currentPrivateReadScopeKey();
+  assert(currentScope.length > 0, "Authenticated principal must produce a private cache scope key");
+
+  const changed = logic.changed({ ...baseline }, true);
+  assert(
+    ["students", "attendance", "behaviors", "duty_reports"].every(table => changed.includes(table)),
+    "Changing the authenticated principal or its grants must refresh all private datasets"
+  );
+
+  logic.setPrivateReadScopeKey(currentScope);
+  const unchanged = logic.changed({ ...baseline }, true);
+  assert(unchanged.length === 0, "The same principal and grants must keep unchanged revisions lightweight");
+
+  logic.setCurrentUser(null);
+  logic.setPrivateReadScopeKey("");
 });
 
 Deno.test("a missing cached manifest safely forces a full refresh", () => {
