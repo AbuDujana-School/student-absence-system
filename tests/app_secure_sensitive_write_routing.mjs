@@ -45,6 +45,9 @@ for (const action of [
 }
 assert.ok(html.includes("cached.pin_hash"), "Offline teacher PIN cache must be preserved");
 assert.ok(html.includes("refreshOwnOfflineCredential"), "The signed-in account's offline credential must be refreshed through the session gateway");
+assert.ok(html.includes('action === "app_change_own_pin"'), "Self-service PIN changes must use the rate-limit-aware app-auth transport");
+assert.ok(html.includes("current_pin: currentPin"), "The current PIN must be sent only to the authenticated server-side reauthentication action");
+
 assert.ok(html.includes("app_data_gateway_write"), "Non-secret settings must use the authenticated generic writer");
 assert.ok(html.includes("app_generate_unique_pins"), "PIN generation must be server-validated, not based on downloaded PIN hashes");
 assert.ok(html.includes("pendingBeneficiaryPins.set(name, pin)"), "New beneficiary PINs must be paired with their one-time creation request");
@@ -100,9 +103,9 @@ assert.equal(edge.includes('ip + "|" + (req.headers.get("user-agent")'), false,
   "Caller-controlled User-Agent must not create a separate PIN-attempt bucket");
 assert.ok(!edge.includes('x-forwarded-for') || edge.includes('getLoginRateLimitIdentity(req.headers)'),
   "The edge function must use the hardened client-IP identity helper");
-assert.equal((edge.match(/rateLimit\(req,\s*body\.login_device_id\)/g) ?? []).length, 5,
+assert.equal((edge.match(/rateLimit\(req,\s*body\.login_device_id\)/g) ?? []).length, 6,
   "Application login, Student Affairs login, reset actions and system-PIN re-verification must pass the browser identity");
-assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 5,
+assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 6,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
 assert.ok(html.includes("abuDujana_login_device_id") &&
   html.includes("login_device_id: body?.login_device_id || getSchoolLoginClientId()") &&
@@ -140,6 +143,21 @@ const ownPinAction = edge.slice(ownPinStart, ownPinEnd);
 assert(ownPinAction.includes("if (!validPin(body.new_pin))") &&
   ownPinAction.includes("verifyExistingPin(body.new_pin, pinSalt, pinHash"),
   "Own-PIN updates must require and verify the actual new PIN");
+assert(ownPinAction.includes("if (!validPin(body.current_pin))") &&
+  ownPinAction.includes("findAppPrincipal(body.current_pin, () => getPepper())"),
+  "Ordinary self-service PIN changes must verify the current PIN against canonical server credentials");
+assert(ownPinAction.indexOf("rateLimit(req, body.login_device_id)") <
+  ownPinAction.indexOf("findAppPrincipal(body.current_pin"),
+  "Self-service current-PIN verification must reserve device and IP attempts before checking the credential");
+assert(ownPinAction.includes("currentPinPrincipal.type !== principal.type") &&
+  ownPinAction.includes("currentPinPrincipal.name !== principal.name"),
+  "The current PIN must belong to the exact account authenticated by the app session");
+assert(ownPinAction.includes("const requiredFirstChange = body.force_change === true && principal.mustChangePin === true"),
+  "Only a server-marked mandatory first-login PIN change may skip re-entering the current PIN");
+assert(ownPinAction.includes("if (body.force_change === true && !requiredFirstChange)"),
+  "A caller must not self-assert the mandatory first-login change exception");
+assert(ownPinAction.includes("await releaseFailedLogin(currentPinAttempt);"),
+  "A successful current-PIN check must release only its own rate-limit reservation");
 assert(ownPinAction.includes("pinBelongsToDifferentPrincipal(duplicate, (principal.type === \"custom\" ? \"custom\" : \"teacher\"), principal.name)"),
   "Own-PIN updates must reject duplicates owned by other principals while allowing the same account");
 
