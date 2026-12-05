@@ -1,0 +1,173 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const APP_URL = process.env.PEARL_PREVIEW_URL || "http://127.0.0.1:4173/index.html";
+const OUT = path.join(process.cwd(), "test-results", "pearl-emerald-visual-preview");
+const VIEWS = ["dashboardSelectionView", "studentAffairsView", "teacherTimetableView", "dutyView", "dutyClassesView", "morningAssemblyLatenessView", "substitutionView"];
+const save = (name) => { fs.mkdirSync(OUT, { recursive: true }); return path.join(OUT, name); };
+
+async function showOnly(page, id) {
+  await page.evaluate(({ id, ids }) => {
+    ids.forEach(key => document.getElementById(key)?.classList.add("hidden"));
+    document.getElementById("loginView")?.classList.add("hidden");
+    document.getElementById("adminRecordsCenterModal")?.classList.add("hidden");
+    document.body.classList.remove("login-mode");
+    document.body.style.overflow = "";
+    const view = document.getElementById(id);
+    if (!view) throw new Error("Missing screen: " + id);
+    view.classList.remove("hidden");
+    window.scrollTo(0, 0);
+  }, { id, ids: VIEWS });
+}
+
+test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block" });
+  const page = await context.newPage();
+  const intercepted = [];
+  const blockedWrites = [];
+  const errors = [];
+
+  // Supabase requests are intercepted before reaching either project.
+  await page.route(/^https:\/\/[^/]+\.supabase\.co\/.*/, async route => {
+    const req = route.request(), url = new URL(req.url()), method = req.method();
+    intercepted.push({ method, host: url.hostname, path: url.pathname });
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json", "content-range": "*/0" };
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (method !== "GET" && method !== "HEAD") {
+      blockedWrites.push({ method, host: url.hostname, path: url.pathname });
+      return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
+    }
+    return route.fulfill({ status: 200, headers, body: method === "HEAD" ? "" : "[]" });
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (_) {} });
+
+  const response = await page.goto(APP_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+  expect(response).not.toBeNull();
+  expect(response.status()).toBe(200);
+  await page.waitForFunction(() => {
+    const css = document.querySelector('link[href*="pearl-emerald-royale.css"]');
+    return !!(css && css.sheet);
+  }, undefined, { timeout: 30000 });
+
+  const css = await page.evaluate(() => ({
+    loaded: !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet,
+    href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
+    pinType: document.getElementById("schoolLoginPinInput")?.type || "",
+    cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length
+  }));
+  expect(css.loaded).toBe(true);
+  expect(css.pinType).toBe("password");
+  expect(css.cards).toBe(7);
+
+  // Synthetic in-memory admin view only. No PIN is entered and no login is performed.
+  await page.evaluate(() => {
+    document.body.classList.remove("login-mode");
+    document.getElementById("loginView")?.classList.add("hidden");
+    activeUser = { type: "admin", adminScope: "general", name: "معاينة التصميم", permissions: {} };
+    renderAuthenticatedDashboardShell();
+    document.getElementById("dashboardSelectionView")?.classList.remove("hidden");
+  });
+  const paint = await page.evaluate(() => ({
+    body: getComputedStyle(document.body).backgroundImage,
+    header: getComputedStyle(document.querySelector("body > header")).backgroundImage,
+    card: getComputedStyle(document.getElementById("attendanceDashboardCard")).backgroundImage
+  }));
+  expect(paint.body).toContain("gradient");
+  expect(paint.header).toContain("gradient");
+  expect(paint.card).toContain("gradient");
+  await page.screenshot({ path: save("01-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("02-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
+  const width = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]);
+  expect(width[1]).toBeLessThanOrEqual(width[0] + 1);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("03-dashboard-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    document.getElementById("dashboardSelectionView")?.classList.add("hidden");
+    window.openAdminRecordsCenter();
+  });
+  const hub = page.locator("#adminRecordsCenterModal");
+  await expect(hub).toBeVisible();
+  await expect(hub.locator(".arc-portal")).toHaveCount(3);
+  await page.screenshot({ path: save("04-administration-hub.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => window.closeAdminRecordsCenter?.());
+
+  await showOnly(page, "studentAffairsView");
+  await page.evaluate(() => {
+    document.getElementById("saLogin")?.classList.add("hidden");
+    document.getElementById("saContent")?.classList.remove("hidden");
+    document.getElementById("saMainNav")?.classList.remove("hidden");
+    document.getElementById("saSec1")?.classList.remove("hidden");
+  });
+  await page.screenshot({ path: save("05-student-affairs.png"), fullPage: true, animations: "disabled" });
+
+  await showOnly(page, "teacherTimetableView");
+  await page.evaluate(() => {
+    const days = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+    const grid = document.getElementById("teacherTimetableWeekGrid");
+    grid.innerHTML = '<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"><table class="w-full min-w-[620px] text-center text-xs"><thead><tr><th>الحصة</th>' +
+      days.map(d => '<th class="p-3">' + d + '</th>').join("") + '</tr></thead><tbody>' +
+      Array.from({ length: 7 }, (_, p) => '<tr><th class="p-3">الحصة ' + (p + 1) + '</th>' +
+        ["تدريس", "حالية", "احتياط", "فراغ", "تدريس"].map(s => '<td class="p-2"><div class="rounded-xl border p-3 ' +
+          (s === "تدريس" ? "bg-emerald-50 border-emerald-200 text-emerald-800" : s === "حالية" ? "bg-blue-50 border-blue-300 text-blue-800" : s === "احتياط" ? "bg-pink-50 border-pink-200 text-pink-800" : "bg-white border-slate-200 text-slate-500") +
+          '">' + s + '</div></td>').join("") + '</tr>').join("") + '</tbody></table></div>';
+  });
+  await page.screenshot({ path: save("06-weekly-timetable.png"), fullPage: true, animations: "disabled" });
+
+  await showOnly(page, "dutyView");
+  await page.evaluate(() => {
+    document.getElementById("dutyPeriodsGrid").innerHTML = Array.from({ length: 8 }, (_, p) =>
+      '<button type="button" class="period-btn text-white rounded-2xl p-4 flex flex-col items-center gap-2" style="background:linear-gradient(135deg,#0f766e,#0f4c5c)"><span class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center text-2xl font-black">' +
+      (p + 1) + '</span><span class="font-extrabold text-sm">الحصة ' + (p + 1) + '</span><span class="text-[10px]">07:10 – 07:50</span></button>').join("");
+    document.getElementById("dutyTodayLabel").textContent = "معاينة تصميمية";
+  });
+  await page.screenshot({ path: save("07-duty-periods.png"), fullPage: true, animations: "disabled" });
+
+  await showOnly(page, "dutyClassesView");
+  await page.evaluate(() => {
+    document.getElementById("dutyClassesPageGrid").innerHTML = Array.from({ length: 12 }, (_, i) => {
+      const empty = i === 2 || i === 7;
+      return '<button type="button" data-no-teacher="' + String(empty) + '" class="rounded-2xl border p-4 text-center font-black ' +
+        (empty ? "border-rose-300 bg-rose-50 text-rose-800" : "border-emerald-200 bg-emerald-50 text-emerald-800") +
+        '"><span class="block text-[10px]">الصف</span><span dir="ltr">' + (9 + Math.floor(i / 4)) + "/" + (i % 4 + 1) +
+        '</span><span class="mt-2 block text-[10px]">' + (empty ? "بلا معلم" : "متابعة") + '</span></button>';
+    }).join("");
+  });
+  await page.screenshot({ path: save("08-duty-class-statuses.png"), fullPage: true, animations: "disabled" });
+
+  await showOnly(page, "morningAssemblyLatenessView");
+  await page.evaluate(() => {
+    const filters = document.getElementById("morningAssemblyGradeFilters");
+    if (filters) filters.innerHTML = ["الكل", "الصف 9", "الصف 10", "الصف 11", "الصف 12"]
+      .map((label, i) => '<button type="button" class="ma-day-filter rounded-xl border px-4 py-2 text-xs font-extrabold" aria-pressed="' + String(i === 0) + '">' + label + '</button>').join("");
+    const classes = document.getElementById("morningAssemblyClassesGrid");
+    if (classes) classes.innerHTML = Array.from({ length: 12 }, (_, i) =>
+      '<button type="button" class="min-h-[62px] rounded-xl border p-3 text-center font-black bg-white/85 text-slate-800 border-slate-200"><span class="block text-[9px]">الصف</span><span dir="ltr">' +
+      (9 + Math.floor(i / 4)) + "/" + (i % 4 + 1) + '</span></button>').join("");
+    const status = document.getElementById("morningAssemblyTodayStatus");
+    if (status) status.textContent = "معاينة واجهة فقط — لا توجد سجلات فعلية.";
+  });
+  await page.screenshot({ path: save("09-morning-assembly.png"), fullPage: true, animations: "disabled" });
+
+  await showOnly(page, "substitutionView");
+  await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
+
+  expect(blockedWrites).toEqual([]);
+  expect(errors).toEqual([]);
+  fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
+    css,
+    screenshots: fs.readdirSync(OUT).filter(n => n.endsWith(".png")).sort(),
+    interceptedSupabaseRequests: intercepted.length,
+    blockedWriteAttempts: blockedWrites.length,
+    browserErrors: errors.length,
+    data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
+  }, null, 2));
+  await context.close();
+});
