@@ -11,6 +11,8 @@ on:
       - "tests/app_secure_sensitive_write_routing.mjs"
       - "tests/app-sync-gateway-write-routing.test.mjs"
       - "index.html"
+      - "sw.js"
+      - "tests/pwa-update-policy.test.mjs"
       - ".github/workflows/security-hardening-tests.yml"
   push:
     branches:
@@ -161,6 +163,9 @@ jobs:
 
       - name: Verify least-privilege GitHub Actions token permissions
         run: node tests/workflow_permissions_test.mjs
+
+      - name: Verify PWA security-release update behavior
+        run: node --test tests/pwa-update-policy.test.mjs
 
       - name: Verify sensitive browser reads and writes use app sessions
         run: |
