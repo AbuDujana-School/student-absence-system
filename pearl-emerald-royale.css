@@ -1,0 +1,346 @@
+/*
+ * Pearl & Emerald Royale — Phase 1: authenticated application shell
+ * Visual-only layer. Does not modify application logic, data, permissions,
+ * login artwork/PIN flow, attendance states, reserve workflow or print layouts.
+ * Build: 2026-12-05. Scoped to the signed-in application and screen media only.
+ */
+@media screen {
+  body:not(.login-mode) {
+    --brand-navy: #123f35;
+    --brand-navy-dark: #0b3029;
+    --brand-navy-deep: #08251f;
+    --brand-navy-light: #286453;
+    --brand-turquoise: #0b8067;
+    --brand-turquoise-dk: #08634f;
+    --brand-turquoise-dp: #064b3d;
+    --brand-turquoise-lt: #20a181;
+    --brand-turquoise-ll: #56bfa1;
+    --brand-turquoise-pale: #d8eee5;
+    --brand-turquoise-mist: #edf6f0;
+    --brand-gold: #d7b875;
+    --brand-gold-dark: #ad8747;
+    --brand-gold-light: #ead39b;
+    --brand-gold-pale: #f5ecd8;
+    --brand-gold-mist: #fbf7ed;
+    --brand-bg: #f2f3ed;
+    --brand-card: rgba(255, 255, 252, .88);
+    --brand-surface: #f8f9f4;
+    --brand-border: #dce6dc;
+    --brand-text: #1b3930;
+    --brand-text-muted: #64776d;
+    --shadow-soft: 0 5px 18px -9px rgba(18, 63, 53, .15);
+    --shadow-card: 0 10px 30px -15px rgba(18, 63, 53, .22);
+    --shadow-hero: 0 20px 42px -18px rgba(7, 69, 54, .34);
+    --shadow-gold: 0 9px 24px -10px rgba(173, 135, 71, .36);
+    --shadow-turq: 0 9px 24px -10px rgba(11, 128, 103, .3);
+    color: var(--brand-text);
+    background:
+      radial-gradient(ellipse at 8% 3%, rgba(215, 184, 117, .12), transparent 34%),
+      radial-gradient(ellipse at 92% 14%, rgba(32, 161, 129, .09), transparent 36%),
+      linear-gradient(145deg, #f5f5ef 0%, #eef3ed 54%, #f5f2e9 100%) !important;
+  }
+
+  html.dark body:not(.login-mode) {
+    --brand-navy: #d9eee4;
+    --brand-navy-dark: #102f28;
+    --brand-navy-deep: #081f1a;
+    --brand-navy-light: #8ac5ad;
+    --brand-turquoise: #39b894;
+    --brand-turquoise-dk: #16876b;
+    --brand-turquoise-dp: #0b5d49;
+    --brand-turquoise-lt: #59caa6;
+    --brand-turquoise-ll: #8ddfc2;
+    --brand-turquoise-pale: #183e33;
+    --brand-turquoise-mist: #102d25;
+    --brand-gold: #dfc181;
+    --brand-gold-dark: #b18b4e;
+    --brand-gold-light: #f0d99e;
+    --brand-gold-pale: #3b3220;
+    --brand-gold-mist: #29271f;
+    --brand-bg: #0b1915;
+    --brand-card: rgba(18, 39, 32, .88);
+    --brand-surface: #10221c;
+    --brand-border: rgba(173, 205, 186, .16);
+    --brand-text: #e4f0e9;
+    --brand-text-muted: #a2b8ac;
+    --shadow-soft: 0 6px 22px rgba(0, 0, 0, .16);
+    --shadow-card: 0 12px 32px rgba(0, 0, 0, .22);
+    --shadow-hero: 0 20px 42px rgba(0, 0, 0, .28);
+    --shadow-gold: 0 9px 24px rgba(0, 0, 0, .2);
+    --shadow-turq: 0 9px 24px rgba(0, 0, 0, .2);
+    color: var(--brand-text);
+    background:
+      radial-gradient(ellipse at 9% 4%, rgba(215, 184, 117, .08), transparent 34%),
+      radial-gradient(ellipse at 94% 16%, rgba(32, 161, 129, .10), transparent 38%),
+      linear-gradient(145deg, #0b1915 0%, #10241d 56%, #111e19 100%) !important;
+  }
+
+  /* School header: evergreen glass with a restrained champagne edge. */
+  body:not(.login-mode) > header {
+    background: linear-gradient(112deg, #0b342b 0%, #0d5140 52%, #0a4035 100%) !important;
+    border-bottom: 1px solid rgba(231, 207, 151, .42) !important;
+    box-shadow: 0 9px 28px rgba(6, 39, 31, .22), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) > header {
+    background: linear-gradient(112deg, #071e19 0%, #0a3328 55%, #09271f 100%) !important;
+    border-bottom-color: rgba(215, 184, 117, .34) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  body:not(.login-mode) > header .w-11.bg-emerald-800\/90 {
+    background: linear-gradient(145deg, #e6cd91, #b28c4d) !important;
+    border: 1px solid rgba(255, 255, 255, .42) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .42) !important;
+  }
+
+  body:not(.login-mode) > header #syncIndicator,
+  body:not(.login-mode) > header #currentDateDisplay {
+    background: rgba(255, 255, 255, .09) !important;
+    border: 1px solid rgba(255, 255, 255, .15) !important;
+    color: #f3f7f2 !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) > header button[onclick="toggleDarkMode()"] {
+    border: 1px solid rgba(238, 218, 171, .38) !important;
+    background: rgba(255, 255, 255, .10) !important;
+    color: #f4e5bd !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .15);
+  }
+
+  body:not(.login-mode) > header button[onclick="toggleDarkMode()"]:hover {
+    background: rgba(255, 255, 255, .18) !important;
+  }
+
+  /* Main dashboard welcome surface. */
+  body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+    background:
+      radial-gradient(circle at 5% 0%, rgba(215, 184, 117, .13), transparent 36%),
+      linear-gradient(125deg, rgba(255, 255, 252, .94), rgba(239, 247, 240, .88)) !important;
+    border: 1px solid rgba(196, 216, 198, .8) !important;
+    box-shadow: 0 14px 34px -22px rgba(15, 68, 53, .35), inset 0 1px rgba(255, 255, 255, .9) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  html.dark body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+    background:
+      radial-gradient(circle at 5% 0%, rgba(215, 184, 117, .10), transparent 36%),
+      linear-gradient(125deg, rgba(18, 48, 39, .94), rgba(14, 39, 32, .9)) !important;
+    border-color: rgba(164, 202, 180, .16) !important;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView h2 {
+    color: #174638 !important;
+  }
+
+  html.dark body:not(.login-mode) #dashboardSelectionView h2 {
+    color: #d9eee4 !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView > div:first-child > div:first-child > div:first-child {
+    background: linear-gradient(145deg, #0a7258, #0c4c3d) !important;
+    border: 1px solid rgba(255, 255, 255, .32) !important;
+    box-shadow: 0 8px 20px rgba(8, 84, 64, .24), inset 0 1px rgba(255, 255, 255, .23) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView > div.grid {
+    gap: clamp(14px, 2vw, 22px) !important;
+  }
+
+  /* Consistent finish across all seven existing dashboard cards.
+     Each card keeps its current DOM, order, click handler and visibility logic. */
+  body:not(.login-mode) #dashboardSelectionView .hero-card {
+    min-height: 228px;
+    padding: clamp(20px, 2.1vw, 30px) !important;
+    border-radius: 28px !important;
+    border: 1px solid rgba(236, 226, 194, .54) !important;
+    box-shadow: 0 18px 38px -22px rgba(5, 48, 38, .58), inset 0 1px rgba(255, 255, 255, .22) !important;
+    isolation: isolate;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body:not(.login-mode) #adminRecordsDashboardCard {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(235, 205, 139, .27), transparent 36%),
+      linear-gradient(135deg, #102f2b 0%, #16483c 58%, #1a6753 100%) !important;
+    border-color: rgba(223, 193, 129, .64) !important;
+  }
+
+  body:not(.login-mode) #attendanceDashboardCard {
+    background:
+      radial-gradient(circle at 88% 6%, rgba(255, 255, 255, .16), transparent 33%),
+      linear-gradient(135deg, #087c5d 0%, #086b53 52%, #064b3e 100%) !important;
+    border-color: rgba(168, 232, 205, .42) !important;
+  }
+
+  body:not(.login-mode) #behaviorDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(174, 220, 232, .2), transparent 34%),
+      linear-gradient(135deg, #155c68 0%, #164c59 54%, #18394d 100%) !important;
+    border-color: rgba(177, 222, 222, .42) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsDashboardCard {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(223, 205, 240, .18), transparent 34%),
+      linear-gradient(135deg, #4c466c 0%, #3d4665 54%, #263d55 100%) !important;
+    border-color: rgba(224, 211, 239, .44) !important;
+  }
+
+  body:not(.login-mode) #dutyDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(255, 229, 175, .28), transparent 35%),
+      linear-gradient(135deg, #9a6936 0%, #80552d 56%, #67432a 100%) !important;
+    border-color: rgba(249, 220, 165, .54) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(255, 211, 210, .18), transparent 35%),
+      linear-gradient(135deg, #87505e 0%, #71465f 56%, #4e405a 100%) !important;
+    border-color: rgba(243, 202, 197, .42) !important;
+  }
+
+  body:not(.login-mode) #substitutionDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(174, 227, 236, .20), transparent 35%),
+      linear-gradient(135deg, #174c61 0%, #173f56 56%, #12374b 100%) !important;
+    border-color: rgba(176, 225, 230, .44) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div[class*="w-16"][class*="h-16"] {
+    width: 58px !important;
+    height: 58px !important;
+    border-radius: 19px !important;
+    border: 1px solid rgba(255, 255, 255, .34) !important;
+    background: rgba(255, 255, 255, .15) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .22), 0 7px 18px rgba(0, 0, 0, .10) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card h4 {
+    font-size: clamp(22px, 2.1vw, 27px) !important;
+    letter-spacing: -.015em;
+    line-height: 1.45 !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card p,
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child {
+    line-height: 1.8;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child {
+    border-top-color: rgba(255, 255, 255, .22) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child > div,
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child > span.w-9 {
+    border: 1px solid rgba(255, 255, 255, .24);
+    background: rgba(255, 255, 255, .14);
+    box-shadow: inset 0 1px rgba(255, 255, 255, .18);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    body:not(.login-mode) #dashboardSelectionView .hero-card:hover {
+      transform: translateY(-4px) scale(1.006) !important;
+      box-shadow: 0 23px 42px -20px rgba(5, 48, 38, .62), inset 0 1px rgba(255, 255, 255, .28) !important;
+      filter: saturate(1.04);
+    }
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card:active {
+    transform: translateY(-1px) scale(.995);
+  }
+
+  /* Light/dark glass cards and readable common controls. */
+  body:not(.login-mode) .glass-card {
+    background: rgba(255, 255, 252, .82) !important;
+    border-color: rgba(203, 220, 207, .76) !important;
+    box-shadow: 0 12px 30px -20px rgba(18, 63, 53, .34), inset 0 1px rgba(255, 255, 255, .76) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  html.dark body:not(.login-mode) .glass-card {
+    background: rgba(17, 42, 34, .88) !important;
+    border-color: rgba(166, 202, 181, .16) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .19), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+  body:not(.login-mode) select,
+  body:not(.login-mode) textarea {
+    border-color: #d2dfd5;
+    border-radius: 13px;
+    color: #213b31;
+    background-color: rgba(255, 255, 252, .92);
+  }
+
+  html.dark body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+  html.dark body:not(.login-mode) select,
+  html.dark body:not(.login-mode) textarea {
+    border-color: rgba(159, 194, 173, .24);
+    color: #e4f0e9;
+    background-color: rgba(14, 35, 29, .94);
+  }
+
+  body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]):focus,
+  body:not(.login-mode) select:focus,
+  body:not(.login-mode) textarea:focus {
+    border-color: #159574 !important;
+    box-shadow: 0 0 0 3px rgba(21, 149, 116, .14) !important;
+    outline: none !important;
+  }
+
+  body:not(.login-mode) input[type="checkbox"] {
+    accent-color: #0b8067;
+  }
+
+  body:not(.login-mode) button:focus-visible,
+  body:not(.login-mode) a:focus-visible,
+  body:not(.login-mode) [role="button"]:focus-visible {
+    outline: 3px solid rgba(215, 184, 117, .9) !important;
+    outline-offset: 3px !important;
+  }
+
+  @media (max-width: 640px) {
+    body:not(.login-mode) #dashboardSelectionView > div.grid {
+      gap: 13px !important;
+      margin-top: 14px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card {
+      min-height: 196px;
+      padding: 18px !important;
+      border-radius: 23px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card h4 {
+      font-size: 22px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card > div[class*="w-16"][class*="h-16"] {
+      width: 52px !important;
+      height: 52px !important;
+      border-radius: 17px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:not(.login-mode) #dashboardSelectionView .hero-card,
+    body:not(.login-mode) #dashboardSelectionView .hero-card:hover,
+    body:not(.login-mode) #dashboardSelectionView .hero-card:active {
+      transition: none !important;
+      transform: none !important;
+      animation: none !important;
+    }
+  }
+}
