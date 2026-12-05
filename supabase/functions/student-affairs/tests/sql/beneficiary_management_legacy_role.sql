@@ -28,6 +28,11 @@ values
     jsonb_build_object(
       'attendance', true,
       'behavior', false,
+      'reserve', true,
+      'duty', true,
+      'dutyManagement', true,
+      'schoolwideReserveArchive', true,
+      'reportDutyTeacherLateness', true,
       'admin', true,
       'additionalAdmin', true,
       'mustChangePin', true,
@@ -138,6 +143,13 @@ begin
      or v_teacher.permissions->>'behavior' <> 'true'
      or v_teacher.permissions->>'mustChangePin' <> 'false' then
     raise exception 'The requested ordinary teacher permission fields were not updated';
+  end if;
+  if v_teacher.permissions->>'reserve' <> 'true'
+     or v_teacher.permissions->>'duty' <> 'true'
+     or v_teacher.permissions->>'dutyManagement' <> 'true'
+     or v_teacher.permissions->>'schoolwideReserveArchive' <> 'true'
+     or v_teacher.permissions->>'reportDutyTeacherLateness' <> 'true' then
+    raise exception 'Omitted reserve, duty, archive or reporting permissions were lost';
   end if;
   if v_teacher.permissions->>'studentAffairs' <> 'true'
      or v_teacher.permissions->>'can_view_competition' <> 'true'
