@@ -7614,7 +7614,7 @@ async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors", "duty_reports"]);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -7625,6 +7625,10 @@ function canReadAppDataGatewayTable(tableName) {
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  if (tableName === "duty_reports") {
+    return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true ||
+      (user.type === "teacher" && (permissions.duty === true || permissions.dutyToday !== false));
+  }
   return true;
 }
 
@@ -7786,7 +7790,8 @@ async function persistOfflineState() {
       db: JSON.parse(JSON.stringify(db)),
       dirtySets: serializeDirtySets(),
       pendingDeletes: getPendingDeletes(),
-      cloudSyncManifest: lastLoadedCloudManifest
+      cloudSyncManifest: lastLoadedCloudManifest,
+      privateReadScopeKey: lastPrivateReadScopeKey
     };
     // Store one compact JSON string instead of a nested object graph. Some
     // mobile WebViews stall while IndexedDB clones nested school snapshots,
@@ -7853,6 +7858,8 @@ function restoreLocalStorageOfflineSnapshot() {
     const localDirtySets = localDb.__offlineDirtySets;
     const localPendingDeletes = localDb.__offlinePendingDeletes;
     lastLoadedCloudManifest = normalizeAppSyncManifest(localDb.__offlineCloudSyncManifest);
+    lastPrivateReadScopeKey = typeof localDb.__offlinePrivateReadScopeKey === "string" ? localDb.__offlinePrivateReadScopeKey : "";
+    delete localDb.__offlinePrivateReadScopeKey;
     delete localDb.__offlineDirtySets;
     delete localDb.__offlinePendingDeletes;
     delete localDb.__offlineCloudSyncManifest;
@@ -7869,6 +7876,7 @@ function restoreLocalStorageOfflineSnapshot() {
 }
 async function restoreOfflineState() {
   lastLoadedCloudManifest = null;
+  lastPrivateReadScopeKey = "";
   localStorageFallbackSnapshot = false;
   try {
     // IndexedDB open/read can remain pending on some Android WebViews when an
@@ -7895,6 +7903,7 @@ async function restoreOfflineState() {
       return restoreLocalStorageOfflineSnapshot();
     }
     lastLoadedCloudManifest = normalizeAppSyncManifest(snapshot.cloudSyncManifest);
+    lastPrivateReadScopeKey = typeof snapshot.privateReadScopeKey === "string" ? snapshot.privateReadScopeKey : "";
     db = { ...db, ...snapshot.db };
     if (!db.customUsers) db.customUsers = [];
     if (!db.customCategories) db.customCategories = [];
@@ -8212,7 +8221,7 @@ function saveToLocalStorageSafe() {
     const cutoffStr = formatDateOman(cutoff);
     const dirtyObj = serializeDirtySets();
     const pendingDeletes = getPendingDeletes();
-    const safeDb = { ...db, __offlineDirtySets: dirtyObj, __offlinePendingDeletes: pendingDeletes, __offlineCloudSyncManifest: lastLoadedCloudManifest, attendance: {}, behaviors: {} };
+    const safeDb = { ...db, __offlineDirtySets: dirtyObj, __offlinePendingDeletes: pendingDeletes, __offlineCloudSyncManifest: lastLoadedCloudManifest, __offlinePrivateReadScopeKey: lastPrivateReadScopeKey, attendance: {}, behaviors: {} };
     Object.keys(db.attendance || {}).forEach(k => { const p = parseAttendanceKey(k); if (p.date >= cutoffStr || dirtySets.attendance.has(k)) safeDb.attendance[k] = db.attendance[k]; });
     Object.keys(db.behaviors || {}).forEach(k => { const p = parseAttendanceKey(k); if (p.date >= cutoffStr || dirtySets.behaviors.has(k)) safeDb.behaviors[k] = db.behaviors[k]; });
     try { localStorage.setItem('abuDujana_dirtySets', JSON.stringify(dirtyObj)); } catch(e) { throw e; }
@@ -8388,6 +8397,7 @@ function ensureOfflineSnapshotRestored() {
 let localOnlySession = false;
 const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'];
 let lastLoadedCloudManifest = null;
+let lastPrivateReadScopeKey = "";
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -8400,6 +8410,24 @@ function normalizeAppSyncManifest(value) {
     normalized[table] = revision;
   }
   return normalized;
+}
+
+function stablePrivateScopeValue(value) {
+  if (Array.isArray(value)) return value.map(stablePrivateScopeValue);
+  if (!value || typeof value !== "object") return value;
+  const normalized = {};
+  for (const key of Object.keys(value).sort()) normalized[key] = stablePrivateScopeValue(value[key]);
+  return normalized;
+}
+
+function getPrivateReadScopeKey(user = activeUser) {
+  if (!user?.type || !user?.name) return "";
+  return JSON.stringify({
+    type: user.type,
+    adminScope: user.adminScope || null,
+    name: user.name,
+    permissions: stablePrivateScopeValue(user.permissions || {})
+  });
 }
 
 const APP_LOGIN_TIMEOUT_MS = 120000;
@@ -8490,6 +8518,14 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   const changed = APP_SYNC_TABLES.filter(table =>
     Number(nextManifest[table]) !== Number(lastLoadedCloudManifest[table])
   );
+  // These private tables are scoped by the authenticated principal and current grants.
+  // A manifest alone cannot make one account's cached view valid for another account.
+  const currentPrivateScopeKey = getPrivateReadScopeKey();
+  if (currentPrivateScopeKey && currentPrivateScopeKey !== lastPrivateReadScopeKey) {
+    for (const table of APP_DATA_GATEWAY_READ_TABLES) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  }
   // localStorage intentionally keeps only the latest 14 days of attendance and
   // behavior data. Re-fetch those two complete datasets when it is the active
   // fallback snapshot, while still using revisions for the other five tables.
@@ -8750,6 +8786,9 @@ async function loadSystemDataFromCloud() {
           reviewedAt: r.reviewed_at,
           createdAt: r.created_at
         }));
+    }
+    if ([...APP_DATA_GATEWAY_READ_TABLES].every(table => shouldLoad(table))) {
+      lastPrivateReadScopeKey = getPrivateReadScopeKey();
     }
 
     if (shouldLoad('attendance')) {
