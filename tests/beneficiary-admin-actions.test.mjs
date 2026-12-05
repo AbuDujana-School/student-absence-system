@@ -60,6 +60,8 @@ test("mandatory first-login PIN change keeps its flow but requires the server-ow
 test("legacy NULL-role teacher rows remain valid targets for secure beneficiary update and deletion", () => {
   const predicates = legacyRoleMigration.match(/role = p_principal_role or \(p_principal_role = 'teacher' and role is null\)/g) ?? [];
   assert.equal(predicates.length, 4, "Both update and deletion must match a NULL role only for teacher principals");
+  const adminSessionPredicates = legacyRoleMigration.match(/and \(principal_type = p_principal_role\s+or \(p_principal_role = 'teacher' and principal_type = 'admin'\)\)/g) ?? [];
+  assert.equal(adminSessionPredicates.length, 4, "Teacher PIN rotation or deletion must also invalidate that exact Additional Admin identity's admin-type sessions");
   assert.match(legacyRoleMigration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
   assert.match(legacyRoleMigration, /grant execute on function[\s\S]*to service_role/i);
   assert.doesNotMatch(legacyRoleMigration, /set role\s*=/i, "The migration must not rewrite legacy account role values");
