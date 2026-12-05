@@ -1299,31 +1299,41 @@ async function handle(req: Request) {
       if (!principal || !["teacher", "custom"].includes(principal.type)) {
         return reply(403, { error: "تغيير هذا الرمز يحتاج إلى مسار إداري معتمد." });
       }
-      if (!validPin(body.current_pin)) {
-        return reply(400, { error: "أدخل رمزك الحالي للتحقق قبل تغييره." });
+      // Accounts explicitly marked for a mandatory first-login PIN change have
+      // already passed server-side PIN authentication during this login. Allow
+      // that one guarded flow without asking the teacher to enter the same PIN
+      // twice; all ordinary self-service rotations require current-PIN reauth.
+      const requiredFirstChange = body.force_change === true && principal.mustChangePin === true;
+      if (body.force_change === true && !requiredFirstChange) {
+        return reply(403, { error: "تغيير الرمز الإجباري غير مطلوب لهذا الحساب." });
       }
-      const currentPinAttempt = await rateLimit(req, body.login_device_id);
-      if (currentPinAttempt.unavailable) {
-        return reply(503, { error: "خدمة التحقق الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
-      }
-      if (currentPinAttempt.blocked) {
-        return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
-      }
-      let currentPinPrincipal: AppPrincipal | null;
-      try {
-        currentPinPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
-      } catch (verificationError) {
-        // Do not count an infrastructure failure as a wrong PIN.
+      if (!requiredFirstChange) {
+        if (!validPin(body.current_pin)) {
+          return reply(400, { error: "أدخل رمزك الحالي للتحقق قبل تغييره." });
+        }
+        const currentPinAttempt = await rateLimit(req, body.login_device_id);
+        if (currentPinAttempt.unavailable) {
+          return reply(503, { error: "خدمة التحقق الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+        }
+        if (currentPinAttempt.blocked) {
+          return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+        }
+        let currentPinPrincipal: AppPrincipal | null;
+        try {
+          currentPinPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
+        } catch (verificationError) {
+          // Do not count an infrastructure failure as a wrong PIN.
+          await releaseFailedLogin(currentPinAttempt);
+          throw verificationError;
+        }
+        if (!currentPinPrincipal ||
+            currentPinPrincipal.type !== principal.type ||
+            currentPinPrincipal.name !== principal.name) {
+          // Keep the reservation: a wrong PIN must contribute to the device/IP limit.
+          return reply(403, { error: "الرمز الحالي غير صحيح." });
+        }
         await releaseFailedLogin(currentPinAttempt);
-        throw verificationError;
       }
-      if (!currentPinPrincipal ||
-          currentPinPrincipal.type !== principal.type ||
-          currentPinPrincipal.name !== principal.name) {
-        // Keep the reservation: a wrong PIN must contribute to the device/IP limit.
-        return reply(403, { error: "الرمز الحالي غير صحيح." });
-      }
-      await releaseFailedLogin(currentPinAttempt);
 
       const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
       const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
