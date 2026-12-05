@@ -7807,6 +7807,8 @@ function canReadAppDataGatewayTable(tableName) {
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
+  if (tableName === "attendance" && user.type === "teacher" && permissions.attendance === false) return false;
+  if (tableName === "behaviors" && user.type === "teacher" && permissions.behavior === false) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
   if (tableName === "teachers") {
