@@ -8063,6 +8063,7 @@ function restoreLocalStorageOfflineSnapshot() {
       ? localDb.__offlineActiveScopedDirtyRestoreKey : "";
     delete localDb.__offlinePrivateReadScopeKey;
     delete localDb.__offlinePendingScopedDirtySnapshots;
+    delete localDb.__offlineActiveScopedDirtyRestoreKey;
     delete localDb.__offlineDirtySets;
     delete localDb.__offlinePendingDeletes;
     delete localDb.__offlineCloudSyncManifest;
