@@ -62,8 +62,8 @@ assert.equal(rateLimitHelper.includes("x-forwarded-for"), false,
 assert.equal(rateLimitHelper.includes("x-real-ip"), false,
   "Unverified X-Real-IP must never be trusted");
 const legacyTeacherRoleFilters = edge.match(/\.or\("role\.is\.null,role\.eq\.teacher"\)/g) ?? [];
-assert.equal(legacyTeacherRoleFilters.length, 2,
-  "Self-PIN changes and own offline credential reads must accept legacy teacher rows with a null role");
+assert.equal(legacyTeacherRoleFilters.length, 3,
+  "Self-PIN changes, own offline credential reads and direct teacher administration updates must accept legacy NULL-role teacher rows");
 for (const action of ["app_generate_unique_pins", "app_sync_beneficiaries", "app_change_own_pin", "admin_change_system_pin", "app_duty_report_upsert"]) {
   assert.ok(edge.includes(`action === "${action}"`), `Missing authenticated backend action ${action}`);
 }
