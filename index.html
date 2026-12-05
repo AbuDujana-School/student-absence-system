@@ -8601,6 +8601,12 @@ function ensureOfflineSnapshotRestored() {
 let localOnlySession = false;
 const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'];
 let lastLoadedCloudManifest = null;
+let lastPrivateReadScopeKey = "";
+let privateDataReadyForScope = false;
+let privateCacheScopeTransitionPending = false;
+let privateCacheTransitionTargetScopeKey = "";
+let pendingScopedDirtySnapshots = {};
+let activeScopedDirtyRestoreKey = "";
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -8615,6 +8621,124 @@ function normalizeAppSyncManifest(value) {
   return normalized;
 }
 
+function stablePrivateScopeValue(value) {
+  if (Array.isArray(value)) return value.map(stablePrivateScopeValue);
+  if (!value || typeof value !== "object") return value;
+  const normalized = {};
+  for (const key of Object.keys(value).sort()) normalized[key] = stablePrivateScopeValue(value[key]);
+  return normalized;
+}
+
+function getPrivateReadIdentityKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
+  if (!user?.type || !user?.name) return "";
+  return JSON.stringify({ type: user.type, adminScope: user.adminScope || null, name: user.name });
+}
+
+function getPrivateReadScopeKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
+  if (!user?.type || !user?.name) return "";
+  return JSON.stringify({
+    type: user.type,
+    adminScope: user.adminScope || null,
+    name: user.name,
+    permissions: stablePrivateScopeValue(user.permissions || {})
+  });
+}
+
+function getPrivateReadIdentityFromScopeKey(scopeKey) {
+  if (typeof scopeKey !== "string" || !scopeKey) return "";
+  try {
+    const parsed = JSON.parse(scopeKey);
+    if (!parsed || typeof parsed.type !== "string" || typeof parsed.name !== "string" || !parsed.name) return "";
+    return JSON.stringify({ type: parsed.type, adminScope: parsed.adminScope || null, name: parsed.name });
+  } catch (error) { return ""; }
+}
+
+function hasSerializedDirtyChanges(dirty) {
+  return !!(dirty && (
+    (dirty.classes || []).length || (dirty.teachers || []).length || (dirty.students || []).length ||
+    (dirty.attendance || []).length || (dirty.behaviors || []).length || (dirty.duty_reports || []).length ||
+    dirty.admin_pin || dirty.duty_module || dirty.custom_categories
+  ));
+}
+
+function clearPrivateReadCacheForScopeChange() {
+  // Keep the public class-name directory, but never carry principal-scoped records to a new account.
+  db.teachers = [];
+  db.customUsers = [];
+  db.students = {};
+  db.attendance = {};
+  db.behaviors = {};
+  db.adminPin = null;
+  db.customCategories = [];
+  db.dutyModule = normalizeDutyModule({
+    subjectDays: { ...DEFAULT_SUBJECT_DAYS },
+    graceMinutes: 5,
+    periods: Array.from({ length: 8 }, () => ({ start: "", end: "" })),
+    records: []
+  });
+}
+
+async function preparePrivateCacheForAuthenticatedLogin(user) {
+  const nextIdentityKey = getPrivateReadIdentityKey(user);
+  const nextScopeKey = getPrivateReadScopeKey(user);
+  if (!nextIdentityKey || !nextScopeKey) return false;
+  if (privateCacheScopeTransitionPending && privateCacheTransitionTargetScopeKey === nextScopeKey) return true;
+
+  const previousScopeKey = lastPrivateReadScopeKey;
+  const pendingDeletes = getPendingDeletes().map(item => cloneOfflineValue(item));
+  const dirtySnapshot = captureDirtyLocalState();
+  const hasDirtyState = hasSerializedDirtyChanges(dirtySnapshot.dirty) || pendingDeletes.length > 0;
+  if (previousScopeKey === nextScopeKey && !pendingScopedDirtySnapshots[nextScopeKey]) {
+    privateDataReadyForScope = true;
+    privateCacheScopeTransitionPending = false;
+    privateCacheTransitionTargetScopeKey = "";
+    return true;
+  }
+  if (attendanceDirty || behaviorDirty) {
+    showToast("احفظ تغييرات الرصد الحالية قبل تبديل الحساب؛ لم يتم تبديل البيانات.", "error");
+    return false;
+  }
+
+  if (hasDirtyState) {
+    const quarantineKey = previousScopeKey || "__legacy_unscoped__";
+    pendingScopedDirtySnapshots[quarantineKey] = {
+      state: dirtySnapshot,
+      pendingDeletes,
+      savedAt: new Date().toISOString()
+    };
+    const durableOldState = await persistOfflineStateWithTimeout();
+    const fallbackOldState = saveToLocalStorageSafe();
+    if (!durableOldState && !fallbackOldState) {
+      showToast("تعذر حفظ التعديلات المحلية المعزولة بأمان؛ بقي الحساب السابق كما هو.", "error");
+      return false;
+    }
+  }
+
+  restoreDirtySetsObject({});
+  setPendingDeletes([]);
+  clearPrivateReadCacheForScopeChange();
+  lastPrivateReadScopeKey = "";
+  privateDataReadyForScope = false;
+  privateCacheScopeTransitionPending = true;
+  privateCacheTransitionTargetScopeKey = nextScopeKey;
+  activeScopedDirtyRestoreKey = "";
+
+  const currentBucket = pendingScopedDirtySnapshots[nextScopeKey];
+  if (currentBucket?.state?.db && currentBucket?.state?.dirty) {
+    mergeDirtyLocalState(currentBucket.state);
+    restoreDirtySetsObject(currentBucket.state.dirty);
+    setPendingDeletes(Array.isArray(currentBucket.pendingDeletes) ? currentBucket.pendingDeletes : []);
+    activeScopedDirtyRestoreKey = nextScopeKey;
+  }
+
+  const durableNewState = await persistOfflineStateWithTimeout();
+  const fallbackNewState = saveToLocalStorageSafe();
+  if (!durableNewState && !fallbackNewState && hasDirtyState) {
+    showToast("تعذر تأكيد حفظ التعديلات المعزولة؛ لم يتم فتح بيانات حساب آخر.", "error");
+    return false;
+  }
+  return true;
+}
 const APP_LOGIN_TIMEOUT_MS = 120000;
 const APP_SYNC_MANIFEST_TIMEOUT_MS = 300000;
 const APP_SYNC_TABLES_TIMEOUT_MS = 300000;
