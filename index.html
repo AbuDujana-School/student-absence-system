@@ -6839,6 +6839,46 @@ function saBuildPrintHtml(data){
   color:#f3faf7!important;
 }
 
+
+/* Selected absentee cards: emerald state replaces the legacy rose override. */
+#substitutionView #substitutionAbsenteeList>label:has(input:checked) {
+  border:1.5px solid #087d68!important;
+  background:linear-gradient(135deg,#e6f5ed,#ccebdc)!important;
+  box-shadow:0 0 0 3px rgba(8,125,104,.13),0 12px 26px rgba(6,78,59,.14),inset 0 1px 0 #fff!important;
+  color:#075b50!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
+  color:#064e3b!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
+  color:#176b57!important;
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
+  border-color:rgba(8,125,104,.22)!important;
+  background:rgba(255,255,255,.72)!important;
+  color:#075b50!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked),
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked) {
+  border:1.5px solid #83dfc2!important;
+  background:linear-gradient(135deg,#075b49,#087d68)!important;
+  box-shadow:0 0 0 3px rgba(131,223,194,.14),0 14px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.13)!important;
+  color:#fff!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child {
+  color:#fff!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason],
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason] {
+  color:#d6f5e8!important;
+}
+.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child,
+html.dark #substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child {
+  border-color:rgba(255,255,255,.28)!important;
+  background:rgba(255,255,255,.13)!important;
+  color:#fff!important;
+}
 </style>
 
 
