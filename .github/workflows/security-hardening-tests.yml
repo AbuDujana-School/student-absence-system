@@ -14,6 +14,7 @@ on:
       - "supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts"
       - "tests/app_secure_school_reads_test.mjs"
       - "tests/app_secure_sensitive_write_routing.mjs"
+      - "tests/beneficiary_creation_action_safety_test.mjs"
       - "tests/app-sync-gateway-write-routing.test.mjs"
       - "index.html"
       - "sw.js"
@@ -256,6 +257,7 @@ jobs:
         run: |
           node tests/app_secure_school_reads_test.mjs
           node tests/app_secure_sensitive_write_routing.mjs
+          node tests/beneficiary_creation_action_safety_test.mjs
           node --test tests/app-sync-gateway-write-routing.test.mjs
 
       - name: Set up Deno for authenticated gateway and PIN policies
