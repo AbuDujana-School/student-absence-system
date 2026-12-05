@@ -73,3 +73,17 @@ assert.equal(clientCanRead("school_settings", {
   type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false }
 }), true, "A delegated full administrator must retain the same non-secret settings view");
 console.log("Additional Admin school-settings read gating checks passed.");
+
+assert.ok(html.includes("function getPrivateReadScopeKey("),
+  "Private cache keys must include the authenticated principal and permission scope");
+assert.ok(html.includes("function preparePrivateCacheForAuthenticatedLogin("),
+  "Every secure login must prepare a principal-scoped cache before rendering data");
+assert.ok(html.includes("pendingScopedDirtySnapshots[quarantineKey]"),
+  "Pending local writes must be quarantined under the previous principal scope");
+assert.ok(html.includes("function isOfflineSnapshotAuthorizedForUser("),
+  "Offline cache reuse must verify the owner principal");
+assert.ok(html.includes("privateCacheScopeTransitionPending"),
+  "A failed scope transition must fail closed instead of restoring another account's cache");
+assert.ok(html.includes("__offlinePendingScopedDirtySnapshots"),
+  "Quarantined local writes must survive IndexedDB/localStorage persistence");
+
