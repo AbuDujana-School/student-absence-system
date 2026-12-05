@@ -258,3 +258,32 @@ Deno.test("regular app sessions may read only non-secret duty and category setti
   assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "admin_pin" }), false);
   assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
+Deno.test("teacher directory never exposes another account's PIN-change state", () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional Admin",
+    permissions: { teachers: true },
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "رياضيات" },
+    must_change_pin: true,
+  }, additional), {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "رياضيات" },
+  });
+  assertEquals(projectAppDataRowForPrincipal("teachers", {
+    name: "Additional Admin",
+    role: "teacher",
+    permissions: {},
+    must_change_pin: true,
+  }, additional), {
+    name: "Additional Admin",
+    role: "teacher",
+    permissions: {},
+    must_change_pin: true,
+  });
+});
