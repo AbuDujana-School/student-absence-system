@@ -4,6 +4,7 @@ import {
   canReviewDutyReports,
   isValidDutyReportDraft,
   isPendingSubmissionBy,
+  isPendingDutyReportByPrincipal,
   hasSameDutyReportSource,
   isIdempotentPendingRetry,
   hasValidDutyReportReview,
@@ -34,9 +35,11 @@ Deno.test("ordinary teacher may submit their own new pending duty report", () =>
   assertEquals(isPendingSubmissionBy({ ...draft, reviewed_by: "Manager A" }, teacher), false);
 });
 
-Deno.test("teacher with explicit duty denial cannot submit a duty report", () => {
+Deno.test("teacher with explicit duty denial cannot submit, while the owner identity check remains role-neutral", () => {
   assertEquals(canSubmitDutyReports({ ...teacher, permissions: { duty: false, dutyToday: false } }), false);
   assertEquals(canSubmitDutyReports({ type: "custom", name: "Custom A", permissions: { duty: true } }), false);
+  assertEquals(isPendingDutyReportByPrincipal(draft, { type: "admin", name: "Teacher A" }), true);
+  assertEquals(isPendingDutyReportByPrincipal({ ...draft, reported_by: "Teacher B" }, { type: "admin", name: "Teacher A" }), false);
 });
 
 Deno.test("only management authority can review an existing duty report", () => {
@@ -45,10 +48,18 @@ Deno.test("only management authority can review an existing duty report", () => 
   assertEquals(canReviewDutyReports({ type: "admin", name: "مدير النظام العام" }, true), true);
 });
 
-Deno.test("duty report drafts reject impossible dates, invalid day values, and unknown statuses", () => {
+Deno.test("duty report drafts accept the UI's Arabic weekday label and matching numeric legacy value", () => {
   assertEquals(isValidDutyReportDraft(draft), true);
+  assertEquals(isValidDutyReportDraft({ ...draft, day_num: "الجمعة" }), true);
+  assertEquals(isValidDutyReportDraft({ ...draft, day_num: "الأحد" }), false);
+  assertEquals(isValidDutyReportDraft({ ...draft, day_num: 4 }), false);
+});
+
+Deno.test("duty report drafts reject impossible dates, invalid day values, periods and statuses", () => {
   assertEquals(isValidDutyReportDraft({ ...draft, date_str: "2026-02-30" }), false);
   assertEquals(isValidDutyReportDraft({ ...draft, day_num: 7 }), false);
+  assertEquals(isValidDutyReportDraft({ ...draft, period: 9 }), false);
+  assertEquals(isValidDutyReportDraft({ ...draft, period: "" }), false);
   assertEquals(isValidDutyReportDraft({ ...draft, status: "approved-by-reporter" }), false);
   assertEquals(isValidDutyReportDraft({ ...draft, class_name: "" }), false);
 });
