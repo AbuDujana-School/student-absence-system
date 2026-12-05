@@ -1,0 +1,85 @@
+name: Pearl & Emerald Royale — GitHub visual preview
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "index.html"
+      - "pearl-emerald-royale.css"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - ".github/workflows/pearl-emerald-visual-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pearl-emerald-github-visual-preview-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-preview:
+    name: Capture isolated UI screenshots from the design branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact commit being reviewed
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Start a local static server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/pearl-emerald-preview-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/pearl-emerald-preview-server.log
+          exit 1
+      - name: Capture desktop, mobile, dark and module screenshots
+        env:
+          PEARL_PREVIEW_URL: http://127.0.0.1:4173/index.html
+        run: npx playwright test tests/pearl_emerald_visual_preview.spec.cjs --reporter=line
+      - name: Finalize visual evidence manifest
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const dir = path.join("test-results", "pearl-emerald-visual-preview");
+          const summaryPath = path.join(dir, "evidence-summary.json");
+          if (fs.existsSync(summaryPath)) {
+            const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+            summary.screenshots = fs.existsSync(dir)
+              ? fs.readdirSync(dir).filter(name => name.endsWith(".png")).sort()
+              : [];
+            for (const [key, file] of [
+              ["webkitEvidence", "webkit-evidence.json"],
+              ["chromiumAndroidEvidence", "chromium-android-evidence.json"]
+            ]) {
+              const filePath = path.join(dir, file);
+              if (fs.existsSync(filePath)) {
+                summary[key] = JSON.parse(fs.readFileSync(filePath, "utf8"));
+              }
+            }
+            fs.writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
+          }
+          NODE
+      - name: Upload GitHub visual preview bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pearl-emerald-royale-visual-preview
+          path: |
+            test-results/pearl-emerald-visual-preview/
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,2068 @@
+/*
+ * Pearl & Emerald Royale — Phase 1: authenticated application shell
+ * Visual-only layer. Does not modify application logic, data, permissions,
+ * login artwork/PIN flow, attendance states, reserve workflow or print layouts.
+ * Build: 2026-12-05. Scoped to the signed-in application and screen media only.
+ */
+
+/* Pearl & Emerald Royale — semantic tokens are scoped to the authenticated app only. */
+@media screen {
+  body:not(.login-mode) {
+    --page-bg: #EEF5F5;
+    --glass-bg: rgba(255, 255, 255, .84);
+    --glass-border: rgba(24, 54, 83, .14);
+    --glass-highlight: rgba(255, 255, 255, .84);
+    --glass-shadow: 0 14px 34px -22px rgba(24, 54, 83, .22);
+    --surface-solid: #F8FBFC;
+    --surface-soft: rgba(231, 240, 247, .82);
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --accent-primary: #168C85;
+    --accent-gold: #D5A64A;
+    --focus-ring: #0D766F;
+    /* Compatibility aliases: keep legacy components bound to the same source. */
+    --brand-navy: #183653;
+    --brand-navy-dark: #102D47;
+    --brand-navy-deep: #07192C;
+    --brand-navy-light: #66849B;
+    --brand-turquoise: var(--accent-primary);
+    --brand-turquoise-dk: #0E766F;
+    --brand-turquoise-dp: #0A5D5B;
+    --brand-turquoise-lt: #35A99E;
+    --brand-turquoise-ll: #72C9B8;
+    --brand-turquoise-pale: #D8EFEC;
+    --brand-turquoise-mist: #EDF6F5;
+    --brand-gold: var(--accent-gold);
+    --brand-gold-dark: #A97B2C;
+    --brand-gold-light: #E9CB82;
+    --brand-gold-pale: #F5ECD8;
+    --brand-gold-mist: #FBF7ED;
+    --brand-bg: var(--page-bg);
+    --brand-card: var(--glass-bg);
+    --brand-surface: var(--surface-solid);
+    --brand-border: var(--glass-border);
+    --brand-text: var(--text-primary);
+    --brand-text-muted: var(--text-secondary);
+    --shadow-soft: 0 5px 18px -9px rgba(24, 54, 83, .14);
+    --shadow-card: 0 10px 30px -15px rgba(24, 54, 83, .2);
+    --shadow-hero: 0 20px 42px -18px rgba(7, 25, 44, .35);
+    --shadow-gold: 0 9px 24px -10px rgba(169, 123, 44, .3);
+    --shadow-turq: 0 9px 24px -10px rgba(22, 140, 133, .28);
+    color: var(--text-primary);
+    background:
+      radial-gradient(ellipse at 8% 3%, rgba(213, 166, 74, .10), transparent 34%),
+      radial-gradient(ellipse at 92% 14%, rgba(22, 140, 133, .10), transparent 36%),
+      linear-gradient(145deg, #F5F8F8 0%, #EEF5F5 54%, #E7F0F7 100%) !important;
+  }
+  html.dark body:not(.login-mode) {
+    --page-bg: #04121F;
+    --glass-bg: rgba(15, 32, 54, .78);
+    --glass-border: rgba(148, 163, 184, .22);
+    --glass-highlight: rgba(226, 240, 250, .08);
+    --glass-shadow: 0 18px 42px -22px rgba(0, 0, 0, .48);
+    --surface-solid: #0B1B2D;
+    --surface-soft: rgba(7, 25, 44, .82);
+    --text-primary: #F8FAFC;
+    --text-secondary: #94A3B8;
+    --accent-primary: #45BCA7;
+    --accent-gold: #E2BD70;
+    --focus-ring: #65D0BB;
+    --brand-navy: #07192C;
+    --brand-navy-dark: #051120;
+    --brand-navy-deep: #04121F;
+    --brand-navy-light: #B4C9D9;
+    --brand-turquoise: #45BCA7;
+    --brand-turquoise-dk: #168C85;
+    --brand-turquoise-dp: #0D625F;
+    --brand-turquoise-lt: #65CBB8;
+    --brand-turquoise-ll: #99E0D0;
+    --brand-turquoise-pale: #173D43;
+    --brand-turquoise-mist: #0D2934;
+    --brand-gold: #E2BD70;
+    --brand-gold-dark: #B58B49;
+    --brand-gold-light: #F0D79B;
+    --brand-gold-pale: #3B3220;
+    --brand-gold-mist: #29271F;
+    --brand-bg: var(--page-bg);
+    --brand-card: var(--glass-bg);
+    --brand-surface: var(--surface-solid);
+    --brand-border: var(--glass-border);
+    --brand-text: var(--text-primary);
+    --brand-text-muted: var(--text-secondary);
+    --shadow-soft: 0 6px 22px rgba(0, 0, 0, .2);
+    --shadow-card: 0 12px 32px rgba(0, 0, 0, .28);
+    --shadow-hero: 0 20px 42px rgba(0, 0, 0, .34);
+    --shadow-gold: 0 9px 24px rgba(0, 0, 0, .22);
+    --shadow-turq: 0 9px 24px rgba(0, 0, 0, .22);
+    color: var(--text-primary);
+    background:
+      radial-gradient(ellipse at 9% 4%, rgba(213, 166, 74, .075), transparent 34%),
+      radial-gradient(ellipse at 94% 16%, rgba(22, 140, 133, .11), transparent 38%),
+      linear-gradient(145deg, #04121F 0%, #07192C 56%, #051120 100%) !important;
+  }
+
+  /* The legacy palette reuses navy for both dark surfaces and strong text.
+     Keep surfaces deep in dark mode and restore light ink on text utilities. */
+  html.dark body:not(.login-mode) .text-emerald-900,
+  html.dark body:not(.login-mode) .text-teal-900 {
+    color: #d9eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #behaviorClassesGrid .text-teal-700 {
+    color: #8ac5ad !important;
+  }
+
+  /* School header: evergreen glass with a restrained champagne edge. */
+  body:not(.login-mode) > header {
+    background: linear-gradient(112deg, #183653 0%, #125A66 52%, #0D6F6A 100%) !important;
+    border-bottom: 1px solid rgba(231, 207, 151, .42) !important;
+    box-shadow: 0 9px 28px rgba(6, 39, 31, .22), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) > header {
+    background: linear-gradient(112deg, #04121F 0%, #0B2942 55%, #07192C 100%) !important;
+    border-bottom-color: rgba(215, 184, 117, .34) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  body:not(.login-mode) > header .w-11.bg-emerald-800\/90 {
+    background: linear-gradient(145deg, #e6cd91, #b28c4d) !important;
+    border: 1px solid rgba(255, 255, 255, .42) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .42) !important;
+  }
+
+  body:not(.login-mode) > header #syncIndicator,
+  body:not(.login-mode) > header #currentDateDisplay {
+    background: rgba(255, 255, 255, .09) !important;
+    border: 1px solid rgba(255, 255, 255, .15) !important;
+    color: #f3f7f2 !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) > header button[onclick="toggleDarkMode()"] {
+    border: 1px solid rgba(238, 218, 171, .38) !important;
+    background: rgba(255, 255, 255, .10) !important;
+    color: #f4e5bd !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .15);
+  }
+
+  body:not(.login-mode) > header button[onclick="toggleDarkMode()"]:hover {
+    background: rgba(255, 255, 255, .18) !important;
+  }
+
+  /* Main dashboard welcome surface. */
+  body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+    background:
+      radial-gradient(circle at 5% 0%, rgba(215, 184, 117, .13), transparent 36%),
+      linear-gradient(125deg, rgba(255, 255, 252, .94), rgba(239, 247, 240, .88)) !important;
+    border: 1px solid rgba(196, 216, 198, .8) !important;
+    box-shadow: 0 14px 34px -22px rgba(15, 68, 53, .35), inset 0 1px rgba(255, 255, 255, .9) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  html.dark body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+    background:
+      radial-gradient(circle at 5% 0%, rgba(215, 184, 117, .10), transparent 36%),
+      linear-gradient(125deg, rgba(18, 48, 39, .94), rgba(14, 39, 32, .9)) !important;
+    border-color: rgba(164, 202, 180, .16) !important;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView h2 {
+    color: #174638 !important;
+  }
+
+  html.dark body:not(.login-mode) #dashboardSelectionView h2 {
+    color: #d9eee4 !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView > div:first-child > div:first-child > div:first-child {
+    background: linear-gradient(145deg, #0a7258, #0c4c3d) !important;
+    border: 1px solid rgba(255, 255, 255, .32) !important;
+    box-shadow: 0 8px 20px rgba(8, 84, 64, .24), inset 0 1px rgba(255, 255, 255, .23) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView > div.grid {
+    gap: clamp(14px, 2vw, 22px) !important;
+  }
+
+  /* Consistent finish across all seven existing dashboard cards.
+     Each card keeps its current DOM, order, click handler and visibility logic. */
+  body:not(.login-mode) #dashboardSelectionView .hero-card {
+    min-height: 228px;
+    padding: clamp(20px, 2.1vw, 30px) !important;
+    border-radius: 28px !important;
+    border: 1px solid rgba(236, 226, 194, .54) !important;
+    box-shadow: 0 18px 38px -22px rgba(5, 48, 38, .58), inset 0 1px rgba(255, 255, 255, .22) !important;
+    isolation: isolate;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body:not(.login-mode) #adminRecordsDashboardCard {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(235, 205, 139, .27), transparent 36%),
+      linear-gradient(135deg, #102B45 0%, #183653 58%, #126D70 100%) !important;
+    border-color: rgba(223, 193, 129, .64) !important;
+  }
+
+  body:not(.login-mode) #attendanceDashboardCard {
+    background:
+      radial-gradient(circle at 88% 6%, rgba(255, 255, 255, .16), transparent 33%),
+      linear-gradient(135deg, #087c5d 0%, #086b53 52%, #064b3e 100%) !important;
+    border-color: rgba(168, 232, 205, .42) !important;
+  }
+
+  body:not(.login-mode) #behaviorDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(174, 220, 232, .2), transparent 34%),
+      linear-gradient(135deg, #155c68 0%, #164c59 54%, #18394d 100%) !important;
+    border-color: rgba(177, 222, 222, .42) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsDashboardCard {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(223, 205, 240, .18), transparent 34%),
+      linear-gradient(135deg, #51427F 0%, #3D3F78 54%, #26345B 100%) !important;
+    border-color: rgba(224, 211, 239, .44) !important;
+  }
+
+  body:not(.login-mode) #dutyDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(255, 229, 175, .28), transparent 35%),
+      linear-gradient(135deg, #9a6936 0%, #80552d 56%, #67432a 100%) !important;
+    border-color: rgba(249, 220, 165, .54) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(255, 211, 210, .18), transparent 35%),
+      linear-gradient(135deg, #87486F 0%, #70406F 56%, #493458 100%) !important;
+    border-color: rgba(243, 202, 197, .42) !important;
+  }
+
+  body:not(.login-mode) #substitutionDashboardCard {
+    background:
+      radial-gradient(circle at 88% 5%, rgba(174, 227, 236, .20), transparent 35%),
+      linear-gradient(135deg, #174c61 0%, #173f56 56%, #12374b 100%) !important;
+    border-color: rgba(176, 225, 230, .44) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div[class*="w-16"][class*="h-16"] {
+    width: 58px !important;
+    height: 58px !important;
+    border-radius: 19px !important;
+    border: 1px solid rgba(255, 255, 255, .34) !important;
+    background: rgba(255, 255, 255, .15) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .22), 0 7px 18px rgba(0, 0, 0, .10) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card h4 {
+    font-size: clamp(22px, 2.1vw, 27px) !important;
+    letter-spacing: -.015em;
+    line-height: 1.45 !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card p,
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child {
+    line-height: 1.8;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child {
+    border-top-color: rgba(255, 255, 255, .22) !important;
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child > div,
+  body:not(.login-mode) #dashboardSelectionView .hero-card > div:last-child > span.w-9 {
+    border: 1px solid rgba(255, 255, 255, .24);
+    background: rgba(255, 255, 255, .14);
+    box-shadow: inset 0 1px rgba(255, 255, 255, .18);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    body:not(.login-mode) #dashboardSelectionView .hero-card:hover {
+      transform: translateY(-4px) scale(1.006) !important;
+      box-shadow: 0 23px 42px -20px rgba(5, 48, 38, .62), inset 0 1px rgba(255, 255, 255, .28) !important;
+      filter: saturate(1.04);
+    }
+  }
+
+  body:not(.login-mode) #dashboardSelectionView .hero-card:active {
+    transform: translateY(-1px) scale(.995);
+  }
+
+  /* Light/dark glass cards and readable common controls. */
+  body:not(.login-mode) .glass-card {
+    background: var(--glass-bg) !important;
+    border-color: rgba(203, 220, 207, .76) !important;
+    box-shadow: 0 12px 30px -20px rgba(18, 63, 53, .34), inset 0 1px rgba(255, 255, 255, .76) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  html.dark body:not(.login-mode) .glass-card {
+    background: var(--glass-bg) !important;
+    border-color: rgba(166, 202, 181, .16) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .19), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+  body:not(.login-mode) select,
+  body:not(.login-mode) textarea {
+    border-color: #d2dfd5;
+    border-radius: 13px;
+    color: #213b31;
+    background-color: var(--surface-solid);
+  }
+
+  html.dark body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+  html.dark body:not(.login-mode) select,
+  html.dark body:not(.login-mode) textarea {
+    border-color: rgba(159, 194, 173, .24);
+    color: #e4f0e9;
+    background-color: var(--surface-solid);
+  }
+
+  body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]):focus,
+  body:not(.login-mode) select:focus,
+  body:not(.login-mode) textarea:focus {
+    border-color: #159574 !important;
+    box-shadow: 0 0 0 3px rgba(21, 149, 116, .14) !important;
+    outline: none !important;
+  }
+
+  body:not(.login-mode) input[type="checkbox"] {
+    accent-color: #0b8067;
+  }
+
+  body:not(.login-mode) button:focus-visible,
+  body:not(.login-mode) a:focus-visible,
+  body:not(.login-mode) [role="button"]:focus-visible {
+    outline: 3px solid rgba(215, 184, 117, .9) !important;
+    outline-offset: 3px !important;
+  }
+
+  @media (max-width: 640px) {
+    body:not(.login-mode) #dashboardSelectionView > div.grid {
+      gap: 13px !important;
+      margin-top: 14px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card {
+      min-height: 196px;
+      padding: 18px !important;
+      border-radius: 23px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card h4 {
+      font-size: 22px !important;
+    }
+
+    body:not(.login-mode) #dashboardSelectionView .hero-card > div[class*="w-16"][class*="h-16"] {
+      width: 52px !important;
+      height: 52px !important;
+      border-radius: 17px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:not(.login-mode) #dashboardSelectionView .hero-card,
+    body:not(.login-mode) #dashboardSelectionView .hero-card:hover,
+    body:not(.login-mode) #dashboardSelectionView .hero-card:active {
+      transition: none !important;
+      transform: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 2: working surfaces and shared interactions
+ * Cosmetic only. Does not change component visibility, dimensions/scroll logic,
+ * permission gates, status meaning, event handlers, or printed document output.
+ */
+@media screen {
+  /* Modal backdrops and dynamically created confirm/prompt surfaces. */
+  body:not(.login-mode) .modal-shell {
+    background: rgba(7, 29, 24, .68) !important;
+    backdrop-filter: blur(13px) saturate(112%);
+    -webkit-backdrop-filter: blur(13px) saturate(112%);
+  }
+
+  body:not(.login-mode) .modal-shell > div {
+    border: 1px solid rgba(224, 206, 159, .48) !important;
+    border-radius: 25px !important;
+    box-shadow: 0 28px 76px rgba(4, 28, 22, .34), inset 0 1px rgba(255, 255, 255, .78) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 252, .98), rgba(244, 248, 240, .97)) !important;
+  }
+
+  html.dark body:not(.login-mode) .modal-shell > div {
+    border-color: rgba(215, 184, 117, .3) !important;
+    background: linear-gradient(145deg, rgba(22, 46, 37, .99), rgba(12, 31, 25, .99)) !important;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  /* Keep overlay geometry and z-index rules untouched; only refine the veil. */
+  body:not(.login-mode) #selectPeriodModal:not(.hidden),
+  body:not(.login-mode) #changePinModal:not(.hidden),
+  body:not(.login-mode) #forcePinChangeModal:not(.hidden),
+  body:not(.login-mode) #forceAdminPinModal:not(.hidden),
+  body:not(.login-mode) #pinDisplayModal:not(.hidden),
+  body:not(.login-mode) #teacherPermissionsModal:not(.hidden),
+  body:not(.login-mode) #morningAssemblyResetModal:not(.hidden),
+  body:not(.login-mode) #reserveResetModal:not(.hidden) {
+    background-color: rgba(7, 29, 24, .72) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) #selectPeriodModal > div,
+  body:not(.login-mode) #changePinModal > div,
+  body:not(.login-mode) #forcePinChangeModal > div,
+  body:not(.login-mode) #forceAdminPinModal > div,
+  body:not(.login-mode) #pinDisplayModal > div,
+  body:not(.login-mode) #teacherPermissionsModal > div,
+  body:not(.login-mode) #morningAssemblyResetModal > div,
+  body:not(.login-mode) #reserveResetModal > div {
+    border-color: rgba(204, 220, 205, .82) !important;
+    box-shadow: 0 25px 68px rgba(7, 45, 34, .24), inset 0 1px rgba(255, 255, 255, .85) !important;
+  }
+
+  html.dark body:not(.login-mode) #selectPeriodModal > div,
+  html.dark body:not(.login-mode) #changePinModal > div,
+  html.dark body:not(.login-mode) #forcePinChangeModal > div,
+  html.dark body:not(.login-mode) #forceAdminPinModal > div,
+  html.dark body:not(.login-mode) #pinDisplayModal > div,
+  html.dark body:not(.login-mode) #teacherPermissionsModal > div,
+  html.dark body:not(.login-mode) #morningAssemblyResetModal > div,
+  html.dark body:not(.login-mode) #reserveResetModal > div {
+    border-color: rgba(215, 184, 117, .24) !important;
+    box-shadow: 0 28px 76px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  /* Administrative modal: retain its established layout and universal scroll fixes. */
+  body:not(.login-mode) #adminModal:not(.hidden) {
+    background-color: rgba(5, 29, 23, .76) !important;
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+  }
+
+  body:not(.login-mode) #adminModal > .glass-card {
+    border: 1px solid rgba(213, 184, 117, .38) !important;
+    box-shadow: 0 28px 80px rgba(4, 26, 20, .4), inset 0 1px rgba(255, 255, 255, .65) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 252, .97), rgba(242, 247, 240, .96)) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal > .glass-card {
+    border-color: rgba(215, 184, 117, .28) !important;
+    background: linear-gradient(145deg, #152e25, #0d211b) !important;
+    box-shadow: 0 30px 84px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  body:not(.login-mode) #adminModal > .glass-card > div:first-child {
+    background: linear-gradient(112deg, #0b342b, #0d5945 58%, #0a4035) !important;
+    border-bottom: 1px solid rgba(226, 203, 151, .4);
+  }
+
+  html.dark body:not(.login-mode) #adminModal > .glass-card > div:first-child {
+    background: linear-gradient(112deg, #071f19, #0c3b2e 58%, #092a22) !important;
+  }
+
+  body:not(.login-mode) #adminModal #adminContentSection > div.grid.grid-cols-2 {
+    background: linear-gradient(140deg, rgba(238, 245, 237, .86), rgba(250, 249, 241, .9)) !important;
+    border-color: rgba(202, 218, 201, .85) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .78);
+  }
+
+  html.dark body:not(.login-mode) #adminModal #adminContentSection > div.grid.grid-cols-2 {
+    background: linear-gradient(140deg, rgba(12, 37, 29, .94), rgba(18, 43, 34, .94)) !important;
+    border-color: rgba(171, 204, 181, .16) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .05);
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab {
+    min-height: 44px;
+    border-radius: 13px !important;
+    border-color: rgba(195, 214, 198, .86) !important;
+    box-shadow: 0 4px 12px -8px rgba(9, 56, 41, .36), inset 0 1px rgba(255, 255, 255, .9) !important;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:not(.bg-emerald-50):not(.bg-amber-100) {
+    background: linear-gradient(145deg, #fffefa, #f1f6ef) !important;
+    color: #38574a !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab.bg-emerald-50 {
+    background: linear-gradient(135deg, #d9efe4, #c7e6d7) !important;
+    border-color: #8fc6aa !important;
+    color: #075d45 !important;
+    box-shadow: 0 7px 18px -10px rgba(7, 112, 78, .5), inset 0 1px rgba(255, 255, 255, .8) !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab.bg-amber-100 {
+    background: linear-gradient(135deg, #f6edda, #ecddb8) !important;
+    border-color: #d8bd80 !important;
+    color: #70501f !important;
+    box-shadow: 0 7px 18px -10px rgba(139, 102, 39, .42), inset 0 1px rgba(255, 255, 255, .76) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab:not(.bg-emerald-50):not(.bg-amber-100) {
+    background: linear-gradient(145deg, #1b3b30, #142e25) !important;
+    border-color: rgba(161, 198, 175, .17) !important;
+    color: #d6e8dc !important;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, .14), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab.bg-emerald-50 {
+    background: linear-gradient(135deg, #164e3b, #123d30) !important;
+    border-color: rgba(106, 190, 151, .45) !important;
+    color: #d9f4e4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab.bg-amber-100 {
+    background: linear-gradient(135deg, #564321, #40351f) !important;
+    border-color: rgba(215, 184, 117, .48) !important;
+    color: #f6e8c4 !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:hover {
+    transform: translateY(-1px);
+    border-color: rgba(166, 194, 167, .95) !important;
+    box-shadow: 0 8px 16px -10px rgba(6, 74, 51, .42), inset 0 1px rgba(255, 255, 255, .85) !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:active {
+    transform: scale(.985);
+  }
+
+  /* Student attendance/behavior workspace: refine the surfaces, not status controls. */
+  body:not(.login-mode) #attendanceView > .glass-card:first-child,
+  body:not(.login-mode) #behaviorSessionView > .glass-card:first-child,
+  body:not(.login-mode) #dutyClassesView > .glass-card:first-child {
+    border-color: rgba(199, 217, 201, .86) !important;
+    box-shadow: 0 12px 30px -20px rgba(15, 66, 49, .3), inset 0 1px rgba(255, 255, 255, .75) !important;
+  }
+
+  body:not(.login-mode) #attendanceView > .glass-card:nth-child(2),
+  body:not(.login-mode) #behaviorSessionView > .glass-card:nth-child(2) {
+    border-color: rgba(197, 216, 200, .8) !important;
+    box-shadow: 0 15px 34px -23px rgba(12, 64, 48, .34), inset 0 1px rgba(255, 255, 255, .76) !important;
+  }
+
+  body:not(.login-mode) #attendanceView #studentsListContainer,
+  body:not(.login-mode) #behaviorSessionView #behaviorStudentsListContainer {
+    background: linear-gradient(180deg, rgba(249, 251, 247, .96), rgba(239, 246, 239, .92)) !important;
+    border-color: rgba(208, 222, 207, .78);
+  }
+
+  html.dark body:not(.login-mode) #attendanceView #studentsListContainer,
+  html.dark body:not(.login-mode) #behaviorSessionView #behaviorStudentsListContainer {
+    background: linear-gradient(180deg, rgba(12, 31, 25, .94), rgba(16, 41, 32, .96)) !important;
+    border-color: rgba(151, 190, 166, .16);
+  }
+
+  body:not(.login-mode) #attendanceView .student-row,
+  body:not(.login-mode) #behaviorSessionView .student-row {
+    border-color: rgba(203, 218, 202, .56) !important;
+    transition: background .16s ease, border-color .16s ease !important;
+  }
+
+  body:not(.login-mode) #attendanceView .student-row:hover,
+  body:not(.login-mode) #behaviorSessionView .student-row:hover {
+    background: rgba(220, 239, 226, .54) !important;
+  }
+
+  html.dark body:not(.login-mode) #attendanceView .student-row:hover,
+  html.dark body:not(.login-mode) #behaviorSessionView .student-row:hover {
+    background: rgba(38, 91, 68, .22) !important;
+  }
+
+  /* Keep the semantic state colors and button classes untouched. */
+  body:not(.login-mode) .status-btn,
+  body:not(.login-mode) .status-btn:hover,
+  body:not(.login-mode) .status-btn:active {
+    filter: none;
+  }
+
+  /* Toasts: the success/error/info hues are intentionally preserved. */
+  body:not(.login-mode) #toastContainer > div {
+    border-radius: 17px !important;
+    box-shadow: 0 15px 34px rgba(4, 30, 23, .28), inset 0 1px rgba(255, 255, 255, .12) !important;
+    backdrop-filter: blur(15px) saturate(116%);
+    -webkit-backdrop-filter: blur(15px) saturate(116%);
+  }
+
+  body:not(.login-mode) #toastContainer button {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 9px;
+  }
+
+  @media (max-width: 640px) {
+    body:not(.login-mode) #toastContainer {
+      top: max(10px, env(safe-area-inset-top)) !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      padding-inline: 12px !important;
+    }
+
+    body:not(.login-mode) #adminModal .admin-tab {
+      min-height: 42px;
+      padding: 10px 7px !important;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    body:not(.login-mode) #adminModal .admin-tab i {
+      flex: 0 0 auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:not(.login-mode) #adminModal .admin-tab,
+    body:not(.login-mode) #attendanceView .student-row,
+    body:not(.login-mode) #behaviorSessionView .student-row {
+      transition: none !important;
+    }
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 3: runtime-mounted interface modules
+ * CSS-only harmonization for modules that inject their own styles after load.
+ * The reserve wizard and all official print/PDF templates are intentionally excluded.
+ */
+@media screen {
+  /* Student Affairs: multi-student search and the detailed student profile. */
+  body:not(.login-mode) #saStudentDetailMultiPanel {
+    border-color: rgba(190, 214, 194, .82) !important;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(215, 184, 117, .16), transparent 38%),
+      linear-gradient(135deg, rgba(249, 251, 245, .96), rgba(232, 244, 235, .94), rgba(255, 255, 251, .96)) !important;
+    box-shadow: 0 16px 38px -22px rgba(14, 74, 53, .28), inset 0 1px rgba(255, 255, 255, .86) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel {
+    border-color: rgba(170, 205, 182, .2) !important;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(215, 184, 117, .10), transparent 38%),
+      linear-gradient(135deg, rgba(18, 48, 38, .96), rgba(13, 38, 30, .96), rgba(17, 43, 34, .97)) !important;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-heading {
+    color: #174b3b !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-hint,
+  body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-empty {
+    color: #64786c !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-heading {
+    color: #e1f2e7 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-hint,
+  html.dark body:not(.login-mode) #saStudentDetailMultiPanel .sa-sdm-empty {
+    color: #b3c8ba !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result {
+    border-color: rgba(192, 213, 194, .78) !important;
+    background: rgba(255, 255, 251, .92) !important;
+    color: #28483a !important;
+    box-shadow: 0 5px 15px rgba(17, 65, 46, .06), inset 0 1px rgba(255, 255, 255, .88) !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result.is-selected {
+    border-color: #82b99a !important;
+    background: linear-gradient(135deg, #e2f2e7, #d4eadc) !important;
+    color: #15563f !important;
+    box-shadow: 0 0 0 2px rgba(21, 125, 82, .08), 0 7px 17px rgba(18, 92, 61, .10) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result {
+    border-color: rgba(164, 198, 175, .2) !important;
+    background: rgba(18, 43, 34, .92) !important;
+    color: #e2efe6 !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .04) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSearchResults .sa-sdm-result.is-selected {
+    border-color: rgba(103, 190, 145, .54) !important;
+    background: linear-gradient(135deg, rgba(22, 91, 62, .62), rgba(17, 69, 50, .72)) !important;
+    color: #e6f7eb !important;
+  }
+
+  body:not(.login-mode) #saStudentDetailSelectedList .sa-sdm-chip {
+    border-color: rgba(190, 213, 194, .86) !important;
+    background: linear-gradient(135deg, #edf6ed, #e0eee3) !important;
+    color: #245540 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentDetailSelectedList .sa-sdm-chip {
+    border-color: rgba(158, 197, 171, .24) !important;
+    background: linear-gradient(135deg, #1a4635, #15392c) !important;
+    color: #dcf0e2 !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-card {
+    border-color: rgba(191, 211, 192, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .97), rgba(239, 247, 238, .95)) !important;
+    box-shadow: 0 14px 34px -23px rgba(13, 66, 47, .3), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-card {
+    border-color: rgba(167, 200, 177, .18) !important;
+    background: linear-gradient(145deg, rgba(20, 47, 37, .97), rgba(13, 34, 27, .97)) !important;
+    box-shadow: 0 15px 36px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-profile-head {
+    background: linear-gradient(112deg, #0d5943, #13775a) !important;
+    border-color: rgba(215, 184, 117, .35) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table-wrap {
+    border-color: rgba(192, 213, 194, .72) !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table th {
+    background: #e8f2e8 !important;
+    color: #285440 !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-table th {
+    background: #173c2e !important;
+    color: #d7eadc !important;
+  }
+
+  body:not(.login-mode) #saStudentProfileResult .sa-sdm-table td {
+    border-color: rgba(195, 213, 196, .52) !important;
+  }
+
+  html.dark body:not(.login-mode) #saStudentProfileResult .sa-sdm-table td {
+    border-color: rgba(155, 190, 166, .14) !important;
+  }
+
+  /* Teacher lesson notifications: retain all current controls and activation flow. */
+  body:not(.login-mode) #teacherLessonNoticeLauncher {
+    border-color: rgba(221, 198, 143, .62) !important;
+    background: linear-gradient(135deg, #0d4c3b, #0c6c50) !important;
+    color: #fff8e8 !important;
+    box-shadow: 0 10px 26px rgba(6, 59, 42, .22), inset 0 1px rgba(255, 255, 255, .16) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticeLauncher .tln-launcher-icon {
+    background: rgba(255, 255, 255, .15) !important;
+    color: #f2dfb0 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel {
+    border-color: rgba(213, 184, 117, .52) !important;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(215, 184, 117, .15), transparent 38%),
+      linear-gradient(150deg, rgba(255, 255, 252, .99), rgba(237, 246, 238, .99)) !important;
+    color: #214437 !important;
+    box-shadow: 0 26px 74px rgba(7, 43, 32, .25) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel {
+    border-color: rgba(215, 184, 117, .32) !important;
+    background:
+      radial-gradient(ellipse at 12% 0%, rgba(215, 184, 117, .10), transparent 38%),
+      linear-gradient(150deg, #17372b, #0e271f) !important;
+    color: #e1efe5 !important;
+    box-shadow: 0 28px 78px rgba(0, 0, 0, .46) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-title,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-card-title,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-title {
+    color: #174b39 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-muted,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-status,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-copy {
+    color: #657c70 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-title,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-card-title,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-title {
+    color: #e3f3e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-muted,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-status,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-welcome-copy {
+    color: #b5cbbd !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-card,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-card {
+    border-color: rgba(194, 216, 197, .78) !important;
+    background: rgba(255, 255, 251, .86) !important;
+    box-shadow: 0 7px 20px rgba(18, 73, 51, .06), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-card,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-card {
+    border-color: rgba(165, 202, 178, .18) !important;
+    background: rgba(20, 48, 37, .9) !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .18), inset 0 1px rgba(255, 255, 255, .04) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-brand-icon,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-benefit-icon {
+    border: 1px solid rgba(215, 184, 117, .32) !important;
+    background: linear-gradient(145deg, #e4f1e4, #f5edda) !important;
+    color: #176448 !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-primary-activate,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-push-toggle[aria-pressed="true"] {
+    border: 1px solid rgba(239, 220, 176, .55) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 20px rgba(6, 90, 61, .2), inset 0 1px rgba(255, 255, 255, .16) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-sound-toggle.is-on {
+    background: linear-gradient(135deg, #e3f2e5, #d5eadb) !important;
+    color: #155b40 !important;
+    border: 1px solid #b7d5bd !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-sound-toggle.is-on {
+    background: linear-gradient(135deg, #1b573f, #16422f) !important;
+    color: #ddf5e5 !important;
+    border-color: rgba(120, 195, 153, .36) !important;
+  }
+
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-close,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-later-button,
+  body:not(.login-mode) #teacherLessonNoticePanel .tln-test-sound {
+    border: 1px solid rgba(193, 213, 196, .72) !important;
+    background: #edf4ed !important;
+    color: #385b49 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-close,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-later-button,
+  html.dark body:not(.login-mode) #teacherLessonNoticePanel .tln-test-sound {
+    border-color: rgba(160, 193, 171, .2) !important;
+    background: #1b3a2e !important;
+    color: #d9e9de !important;
+  }
+
+  /* Teacher activity report quick filters: selected/unselected states stay distinct. */
+  body:not(.login-mode) .tac-quick-range-btn {
+    border-color: rgba(192, 213, 195, .9) !important;
+    background: linear-gradient(145deg, #fffefa, #f0f6ef) !important;
+    color: #365b49 !important;
+    box-shadow: 0 4px 12px -9px rgba(14, 73, 52, .3) !important;
+  }
+
+  body:not(.login-mode) .tac-quick-range-btn:hover {
+    border-color: #8ebca0 !important;
+    background: #e7f2e8 !important;
+  }
+
+  body:not(.login-mode) .tac-quick-range-btn.is-active {
+    border-color: #0a7656 !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 0 0 3px rgba(215, 184, 117, .18), 0 7px 16px rgba(8, 94, 63, .18) !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn {
+    border-color: rgba(163, 195, 173, .2) !important;
+    background: linear-gradient(145deg, #19392d, #132f25) !important;
+    color: #dcece2 !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn:hover {
+    border-color: rgba(116, 188, 147, .42) !important;
+    background: #1b4937 !important;
+  }
+
+  html.dark body:not(.login-mode) .tac-quick-range-btn.is-active {
+    border-color: rgba(218, 190, 132, .44) !important;
+    background: linear-gradient(135deg, #14724f, #0c4e38) !important;
+    color: #fff !important;
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 4: Student Affairs and teacher timetable shells
+ * Preserve the four Student Affairs destinations and every timetable cell status:
+ * teaching=green, current period=blue, substitution=pink, empty=white, today=yellow.
+ */
+@media screen {
+  /* Student Affairs shell and four existing destination cards. */
+  body:not(.login-mode) #studentAffairsView {
+    --sa-ink: #1b4537;
+    --sa-muted: #687d70;
+    --sa-line: #dce8dc;
+    --sa-soft: #f1f6ef;
+    --sa-teal: #0b8067;
+    --sa-teal-dark: #08634f;
+    --sa-gold: #c8a765;
+  }
+
+  body:not(.login-mode) #studentAffairsView > div:first-child {
+    border-color: rgba(218, 191, 133, .58) !important;
+    background:
+      radial-gradient(circle at 12% 12%, rgba(86, 191, 161, .22), transparent 29%),
+      radial-gradient(circle at 88% 90%, rgba(215, 184, 117, .20), transparent 26%),
+      linear-gradient(120deg, #092b22 0%, #104a38 56%, #0b5b43 100%) !important;
+    box-shadow: 0 22px 46px -25px rgba(6, 55, 38, .62), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView > div:first-child {
+    background:
+      radial-gradient(circle at 12% 12%, rgba(86, 191, 161, .14), transparent 29%),
+      radial-gradient(circle at 88% 90%, rgba(215, 184, 117, .15), transparent 26%),
+      linear-gradient(120deg, #061e18 0%, #0a392b 56%, #09291f 100%) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView > div:first-child .h-14 {
+    border-color: rgba(232, 211, 162, .62) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .07)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .22), 0 10px 24px rgba(0, 0, 0, .17) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card {
+    border-color: rgba(196, 216, 197, .84) !important;
+    background: linear-gradient(150deg, rgba(255, 255, 251, .98), rgba(237, 246, 237, .96)) !important;
+    color: #28503e !important;
+    box-shadow: 0 13px 28px -19px rgba(13, 71, 49, .42), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card:hover {
+    border-color: rgba(140, 190, 154, .96) !important;
+    box-shadow: 0 17px 31px -19px rgba(13, 82, 54, .48), inset 0 1px rgba(255, 255, 255, .96) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active {
+    border-color: rgba(215, 184, 117, .86) !important;
+    background: linear-gradient(145deg, #0d5942, #0b7656) !important;
+    color: #fff !important;
+    box-shadow: 0 18px 34px -18px rgba(8, 88, 59, .66), inset 0 1px rgba(255, 255, 255, .2) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active .sa-nav-icon {
+    border-color: rgba(247, 226, 181, .72) !important;
+    background: rgba(255, 255, 255, .15) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .2), 0 5px 15px rgba(0, 0, 0, .12);
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card {
+    border-color: rgba(161, 196, 171, .2) !important;
+    background: linear-gradient(150deg, rgba(25, 57, 44, .98), rgba(15, 42, 32, .98)) !important;
+    color: #e1eee4 !important;
+    box-shadow: 0 13px 30px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active {
+    border-color: rgba(215, 184, 117, .64) !important;
+    background: linear-gradient(145deg, #15563c, #0e704d) !important;
+    color: #fff !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView #saSectionBackbar {
+    border-color: rgba(197, 216, 198, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 247, 239, .94)) !important;
+    box-shadow: 0 9px 24px -18px rgba(12, 70, 47, .35), inset 0 1px rgba(255, 255, 255, .88) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSectionBackbar {
+    border-color: rgba(166, 200, 178, .18) !important;
+    background: linear-gradient(145deg, #193a2d, #132e24) !important;
+  }
+
+  /* Student Affairs dark mode: keep report filter headings readable on deep glass panels. */
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saReportClassPicker h4 {
+    color: #F8FAFC;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saReportClassPicker p {
+    color: #B8C7D8;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSec1 #saStatusFilterWrap > div > label {
+    color: #E5F1EF;
+  }
+
+  body:not(.login-mode) #studentAffairsView #saSec1 #saReportPeriodControls .sa-glass-label {
+    color: #28503E;
+  }
+
+  body:not(.login-mode) #studentAffairsView #saSec1 #saReportPeriodControls .sa-glass-label i {
+    color: #0B8067;
+  }
+
+  /* Teacher timetable shell only. Individual cells retain their saved status colors. */
+  body:not(.login-mode) #teacherTimetableView > div:first-child {
+    border: 1px solid rgba(215, 184, 117, .5) !important;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(86, 191, 161, .2), transparent 30%),
+      radial-gradient(circle at 90% 92%, rgba(215, 184, 117, .17), transparent 28%),
+      linear-gradient(120deg, #0a3027 0%, #0d5540 58%, #104d49 100%) !important;
+    box-shadow: 0 18px 40px -22px rgba(7, 55, 39, .55), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableView > div:first-child {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(86, 191, 161, .13), transparent 30%),
+      radial-gradient(circle at 90% 92%, rgba(215, 184, 117, .12), transparent 28%),
+      linear-gradient(120deg, #071f19 0%, #0a3a2d 58%, #0c342f 100%) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableView > div:nth-child(2) {
+    border-color: rgba(198, 216, 199, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 247, 239, .92)) !important;
+    box-shadow: 0 12px 30px -21px rgba(14, 65, 47, .32), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableView > div:nth-child(2) {
+    border-color: rgba(159, 196, 172, .18) !important;
+    background: linear-gradient(145deg, #17392c, #112b22) !important;
+    box-shadow: 0 13px 32px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid > div {
+    border-color: rgba(192, 211, 194, .86) !important;
+    border-radius: 19px !important;
+    box-shadow: 0 12px 28px -20px rgba(12, 62, 45, .34) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid thead th {
+    background: #e8f1e7 !important;
+    color: #315540 !important;
+    border-color: #cbdcc9 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid thead th:first-child {
+    background: #dfeade !important;
+    color: #214a36 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid tbody th:not(.teacher-timetable-current-day-heading) {
+    background: #f5f6ef !important;
+    color: #3d5a48 !important;
+    border-color: #dce5d9 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid tbody th.teacher-timetable-current-day-heading {
+    background: #f5e9c8 !important;
+    color: #735a2d !important;
+    border-color: #d9c28e !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid > div {
+    border-color: rgba(154, 190, 165, .22) !important;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .24) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid thead th {
+    background: #1a4031 !important;
+    color: #d8eadd !important;
+    border-color: rgba(161, 196, 171, .2) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid thead th:first-child {
+    background: #214936 !important;
+    color: #e5f2e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid tbody th:not(.teacher-timetable-current-day-heading) {
+    background: #17382b !important;
+    color: #d9e9dd !important;
+    border-color: rgba(161, 196, 171, .17) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid tbody th.teacher-timetable-current-day-heading {
+    background: #4a3d22 !important;
+    color: #f5e8c5 !important;
+    border-color: rgba(218, 190, 132, .38) !important;
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 5: Administrative records center and reports
+ * Uses the established #0B192C / #064E3B / #FBBF24 identity.
+ * Preserves KPI data, report catalog, permission filtering, and print templates.
+ */
+@media screen {
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-head {
+    background: linear-gradient(112deg, #0B192C 0%, #0B192C 46%, #064E3B 100%) !important;
+    border-bottom: 2px solid #FBBF24 !important;
+    box-shadow: 0 9px 26px rgba(5, 24, 37, .2), inset 0 1px rgba(255, 255, 255, .1) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar {
+    background:
+      radial-gradient(circle at 7% 7%, rgba(251, 191, 36, .2), transparent 29%),
+      linear-gradient(118deg, #0B192C 0%, #102b31 48%, #064E3B 100%) !important;
+    border: 1px solid rgba(251, 191, 36, .58) !important;
+    box-shadow: 0 20px 48px rgba(6, 24, 36, .23), inset 0 1px rgba(255, 255, 255, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-mark {
+    border-color: rgba(251, 191, 36, .55) !important;
+    background: rgba(251, 191, 36, .14) !important;
+    color: #FBBF24 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-kicker,
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-date span,
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-bar-footer i {
+    color: #FBBF24 !important;
+  }
+
+  /* Replace the legacy purple behavior tile with the established warm bronze. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-pulse-card[data-arc-detail="behavior"] {
+    --pulse-start: #80612D !important;
+    --pulse-end: #C9A45D !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card[data-arc-detail="behavior"] {
+    border-color: rgba(251, 217, 145, .78) !important;
+  }
+
+  /* Report catalog: pearl surfaces with emerald selected controls. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-reports-hero {
+    border: 1px solid rgba(215, 184, 117, .48) !important;
+    background:
+      radial-gradient(circle at 8% 5%, rgba(215, 184, 117, .18), transparent 30%),
+      linear-gradient(120deg, #0B192C 0%, #103b32 58%, #064E3B 100%) !important;
+    box-shadow: 0 18px 38px -22px rgba(6, 36, 29, .5), inset 0 1px rgba(255, 255, 255, .13) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-toolbar {
+    border-color: rgba(198, 216, 199, .82) !important;
+    background: linear-gradient(135deg, rgba(255, 255, 251, .95), rgba(239, 246, 238, .92)) !important;
+    box-shadow: 0 10px 24px -19px rgba(14, 70, 49, .34), inset 0 1px rgba(255, 255, 255, .86) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-search {
+    border: 1px solid rgba(193, 213, 195, .82) !important;
+    background: rgba(255, 255, 251, .94) !important;
+    color: #557063 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-search input {
+    color: #234a39 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button {
+    border: 1px solid rgba(191, 212, 194, .78) !important;
+    background: #edf4ec !important;
+    color: #42634f !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button.is-active {
+    border-color: rgba(215, 184, 117, .62) !important;
+    background: linear-gradient(135deg, #0d5943, #0b7656) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 16px rgba(7, 88, 57, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card {
+    border-color: rgba(193, 213, 195, .86) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .98), rgba(239, 246, 238, .96)) !important;
+    box-shadow: 0 13px 30px -22px rgba(15, 68, 48, .32), inset 0 1px rgba(255, 255, 255, .94) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card:hover {
+    border-color: rgba(191, 160, 97, .86) !important;
+    box-shadow: 0 18px 34px -22px rgba(15, 68, 48, .4), inset 0 1px rgba(255, 255, 255, .98) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card > strong {
+    color: #214a38 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-card-foot {
+    color: #0b7354 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-backdrop {
+    background: rgba(5, 25, 20, .72) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog {
+    border-color: rgba(215, 184, 117, .62) !important;
+    background: linear-gradient(145deg, #fffefa, #f0f6ee) !important;
+    box-shadow: 0 30px 82px rgba(4, 31, 23, .34), inset 0 1px rgba(255, 255, 255, .94) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog > header {
+    color: #1d4937 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog h3,
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-fields label {
+    color: #244b3a !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-mark {
+    border-color: rgba(215, 184, 117, .46) !important;
+    background: linear-gradient(145deg, #e8f2e7, #f4ecd9) !important;
+    color: #0e7454 !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal .arc-btn.teal {
+    border-color: rgba(215, 184, 117, .38) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 7px 18px rgba(7, 91, 61, .18) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-toolbar {
+    border-color: rgba(166, 200, 177, .18) !important;
+    background: linear-gradient(135deg, rgba(19, 46, 36, .96), rgba(14, 36, 28, .96)) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-search {
+    border-color: rgba(166, 200, 177, .2) !important;
+    background: rgba(13, 33, 26, .95) !important;
+    color: #b9cfc0 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-search input {
+    color: #e0eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button {
+    border-color: rgba(159, 195, 171, .18) !important;
+    background: #1a3b2e !important;
+    color: #d8e9dd !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-filters button.is-active {
+    border-color: rgba(215, 184, 117, .48) !important;
+    background: linear-gradient(135deg, #176346, #0d704e) !important;
+    color: #fff !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card {
+    border-color: rgba(165, 200, 177, .18) !important;
+    background: linear-gradient(145deg, rgba(24, 54, 42, .97), rgba(14, 39, 30, .97)) !important;
+    box-shadow: 0 13px 28px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card > strong {
+    color: #e2f0e5 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-card-foot {
+    color: #8bd0ad !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog {
+    border-color: rgba(215, 184, 117, .32) !important;
+    background: linear-gradient(145deg, #18392d, #10291f) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-dialog h3,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-report-date-fields label {
+    color: #e2eee5 !important;
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 6: class selection, duty and morning assembly
+ * Visual surface refinements only. Preserve disabled windows, no-teacher red,
+ * morning grade filters' selection behavior, and all student recording actions.
+ */
+@media screen {
+  /* Class selection for attendance and behavior. */
+  body:not(.login-mode) #classesView > div:first-child,
+  body:not(.login-mode) #behaviorClassesView > div:first-child {
+    border-color: rgba(196, 216, 198, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .95), rgba(239, 247, 239, .92)) !important;
+    box-shadow: 0 11px 27px -19px rgba(13, 67, 47, .32), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #classesView > div:first-child,
+  html.dark body:not(.login-mode) #behaviorClassesView > div:first-child {
+    border-color: rgba(162, 197, 174, .18) !important;
+    background: linear-gradient(145deg, #193a2d, #122d23) !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #classesGrid button,
+  body:not(.login-mode) #behaviorClassesGrid button {
+    min-height: 106px;
+    border-radius: 20px !important;
+    border-width: 1px !important;
+    box-shadow: 0 10px 24px -18px rgba(12, 67, 47, .35), inset 0 1px rgba(255, 255, 255, .92) !important;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease !important;
+  }
+
+  body:not(.login-mode) #classesGrid button {
+    border-color: rgba(178, 211, 188, .86) !important;
+    background: linear-gradient(145deg, #fffefa, #eaf4e9) !important;
+  }
+
+  body:not(.login-mode) #behaviorClassesGrid button {
+    border-color: rgba(180, 204, 207, .86) !important;
+    background: linear-gradient(145deg, #fffefa, #eaf2f2) !important;
+  }
+
+  body:not(.login-mode) #classesGrid button > div:first-child,
+  body:not(.login-mode) #behaviorClassesGrid button > div:first-child {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px !important;
+    box-shadow: 0 7px 16px rgba(9, 77, 53, .18), inset 0 1px rgba(255, 255, 255, .24) !important;
+  }
+
+  body:not(.login-mode) #classesGrid button:hover,
+  body:not(.login-mode) #behaviorClassesGrid button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 27px -17px rgba(10, 78, 52, .42), inset 0 1px rgba(255, 255, 255, .96) !important;
+  }
+
+  html.dark body:not(.login-mode) #classesGrid button {
+    border-color: rgba(127, 185, 148, .24) !important;
+    background: linear-gradient(145deg, #1b4331, #153526) !important;
+  }
+
+  html.dark body:not(.login-mode) #behaviorClassesGrid button {
+    border-color: rgba(130, 178, 185, .24) !important;
+    background: linear-gradient(145deg, #1a3d3c, #173330) !important;
+  }
+
+  /* Daily duty surfaces. Keep period button gradients and availability intact. */
+  body:not(.login-mode) #dutyView > .glass-card,
+  body:not(.login-mode) #dutyClassesView > .glass-card {
+    border-color: rgba(199, 216, 193, .82) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .92), rgba(240, 246, 236, .9)) !important;
+    box-shadow: 0 13px 30px -21px rgba(18, 69, 47, .33), inset 0 1px rgba(255, 255, 255, .86) !important;
+  }
+
+  html.dark body:not(.login-mode) #dutyView > .glass-card,
+  html.dark body:not(.login-mode) #dutyClassesView > .glass-card {
+    border-color: rgba(167, 199, 174, .17) !important;
+    background: linear-gradient(145deg, #193a2c, #122c22) !important;
+    box-shadow: 0 13px 32px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #dutyPeriodsGrid .period-btn {
+    min-height: 126px;
+    border: 1px solid rgba(255, 255, 255, .34) !important;
+    border-radius: 21px !important;
+    box-shadow: 0 12px 26px -17px rgba(6, 46, 34, .42), inset 0 1px rgba(255, 255, 255, .22) !important;
+  }
+
+  body:not(.login-mode) #dutyPeriodsGrid button:disabled {
+    border-color: rgba(148, 163, 184, .2) !important;
+    box-shadow: none !important;
+  }
+
+  body:not(.login-mode) #dutyClassesPageGrid button[data-no-teacher="false"] {
+    border-color: rgba(180, 211, 188, .86) !important;
+    background: linear-gradient(145deg, #fffefa, #e8f3e8) !important;
+    box-shadow: 0 10px 23px -18px rgba(13, 77, 52, .36), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  body:not(.login-mode) #dutyClassesPageGrid button[data-no-teacher="false"] > div:first-child {
+    border: 1px solid rgba(255, 255, 255, .36);
+    box-shadow: 0 7px 16px rgba(7, 90, 57, .2), inset 0 1px rgba(255, 255, 255, .24) !important;
+  }
+
+  /* No-teacher is a real status: keep its existing rose/red warning treatment. */
+  body:not(.login-mode) #dutyClassesPageGrid button[data-no-teacher="true"] {
+    border-radius: 20px !important;
+    box-shadow: 0 12px 26px -17px rgba(153, 27, 27, .48), inset 0 1px rgba(255, 255, 255, .18) !important;
+  }
+
+  html.dark body:not(.login-mode) #dutyClassesPageGrid button[data-no-teacher="false"] {
+    border-color: rgba(127, 184, 147, .23) !important;
+    background: linear-gradient(145deg, #1a4330, #143526) !important;
+  }
+
+  /* Morning assembly: premium glass shells without changing immediate-save actions. */
+  body:not(.login-mode) #morningAssemblyLatenessView > .glass-card,
+  body:not(.login-mode) #morningAssemblyLatenessView > section {
+    border-color: rgba(197, 215, 196, .82) !important;
+    background:
+      radial-gradient(ellipse at 4% 0%, rgba(215, 184, 117, .10), transparent 38%),
+      linear-gradient(145deg, rgba(255, 255, 251, .94), rgba(239, 246, 238, .91)) !important;
+    box-shadow: 0 13px 31px -22px rgba(18, 67, 47, .32), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #morningAssemblyLatenessView > .glass-card,
+  html.dark body:not(.login-mode) #morningAssemblyLatenessView > section {
+    border-color: rgba(164, 196, 172, .18) !important;
+    background:
+      radial-gradient(ellipse at 4% 0%, rgba(215, 184, 117, .08), transparent 38%),
+      linear-gradient(145deg, #19382c, #122c23) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  /* Grade filters remain individually distinguishable; selected state is emerald. */
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyGradeFilters button {
+    border-color: rgba(184, 209, 187, .8) !important;
+    border-radius: 13px !important;
+    box-shadow: 0 5px 14px -11px rgba(15, 75, 53, .28) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyGradeFilters button.is-active,
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyGradeFilters button[aria-pressed="true"] {
+    border-color: rgba(215, 184, 117, .65) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 7px 18px -10px rgba(7, 94, 62, .54), 0 0 0 2px rgba(215, 184, 117, .13) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button {
+    border-color: rgba(194, 215, 193, .88) !important;
+    border-radius: 19px !important;
+    box-shadow: 0 10px 23px -18px rgba(17, 72, 49, .32), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button:nth-child(6n+2) {
+    background: linear-gradient(145deg, #e3f0e8, #d4e8de) !important;
+    color: #245b42 !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button:nth-child(6n+3) {
+    background: linear-gradient(145deg, #f4eddc, #eadfbe) !important;
+    color: #765b2a !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button:nth-child(6n+4) {
+    background: linear-gradient(145deg, #dcefeb, #cce5df) !important;
+    color: #236356 !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button:nth-child(6n+5) {
+    background: linear-gradient(145deg, #e7eef1, #d9e6e9) !important;
+    color: #365a65 !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button:nth-child(6n) {
+    background: linear-gradient(145deg, #e7efe3, #dce8d5) !important;
+    color: #426044 !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button[data-selected="true"],
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyClassesGrid button.is-selected {
+    border-color: rgba(215, 184, 117, .72) !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 12px 25px -14px rgba(7, 91, 61, .56), 0 0 0 2px rgba(215, 184, 117, .12) !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyStudentsList button,
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblySearchResults button {
+    border-color: rgba(194, 214, 194, .82) !important;
+    border-radius: 16px !important;
+    background: linear-gradient(135deg, rgba(255, 255, 251, .96), rgba(236, 245, 236, .94)) !important;
+    color: #2c4c3b !important;
+    box-shadow: 0 8px 20px -17px rgba(14, 67, 47, .32), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  html.dark body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblyStudentsList button,
+  html.dark body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblySearchResults button {
+    border-color: rgba(162, 197, 172, .2) !important;
+    background: linear-gradient(135deg, #1b3c2f, #132d23) !important;
+    color: #e0eee4 !important;
+  }
+
+  body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblySearch {
+    border-color: rgba(190, 212, 192, .82) !important;
+    background: rgba(255, 255, 251, .94) !important;
+  }
+
+  html.dark body:not(.login-mode) #morningAssemblyLatenessView #morningAssemblySearch {
+    border-color: rgba(162, 195, 172, .22) !important;
+    background: rgba(15, 37, 29, .94) !important;
+    color: #e2eee5 !important;
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — Phase 7: live staff compliance and duty-lateness reports
+ * Screen-only selectors. KPI meaning/colors remain unchanged; print popups are separate.
+ */
+@media screen {
+  /* Teacher attendance-compliance report. Keep full/partial/zero hues intact. */
+  body:not(.login-mode) #teachersActivityReportHeader {
+    border-color: rgba(199, 216, 198, .88) !important;
+    border-radius: 20px !important;
+    background:
+      radial-gradient(circle at 8% 2%, rgba(215, 184, 117, .16), transparent 36%),
+      linear-gradient(145deg, #fffefa, #edf5ed) !important;
+    color: #214936 !important;
+    box-shadow: 0 12px 29px -20px rgba(13, 67, 47, .32), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  body:not(.login-mode) #teachersActivityReportHeader h2 {
+    color: #15563f !important;
+  }
+
+  body:not(.login-mode) #teachersActivityReportHeader .report-period {
+    color: #64796c !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader {
+    border-color: rgba(164, 196, 172, .2) !important;
+    background:
+      radial-gradient(circle at 8% 2%, rgba(215, 184, 117, .1), transparent 36%),
+      linear-gradient(145deg, #193a2d, #122b22) !important;
+    color: #e0eee4 !important;
+    box-shadow: 0 13px 31px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader h2 {
+    color: #e0eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader .report-period {
+    color: #b3c7b8 !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi {
+    border-radius: 16px !important;
+    box-shadow: 0 8px 18px -14px rgba(14, 64, 45, .28), inset 0 1px rgba(255, 255, 255, .72) !important;
+  }
+
+  /* Existing green / amber / rose status colors remain the source of meaning. */
+  body:not(.login-mode) #teachersActivityKpis .kpi--full {
+    border-color: #a7f3d0 !important;
+    background: #ecfdf5 !important;
+    color: #065f46 !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi--partial {
+    border-color: #fde68a !important;
+    background: #fffbeb !important;
+    color: #92400e !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi--zero {
+    border-color: #fecdd3 !important;
+    background: #fff1f2 !important;
+    color: #9f1239 !important;
+  }
+
+  body:not(.login-mode) .teachers-activity-table-scroll {
+    border: 1px solid rgba(194, 213, 195, .84) !important;
+    border-radius: 16px !important;
+    background: rgba(255, 255, 251, .94) !important;
+    box-shadow: 0 10px 24px -19px rgba(12, 65, 46, .3) !important;
+  }
+
+  body:not(.login-mode) .teachers-activity-table-scroll thead th {
+    border-color: rgba(255, 255, 255, .12) !important;
+    background: #115c45 !important;
+    color: #fff !important;
+  }
+
+  body:not(.login-mode) #teachersActivityTableBody td:first-child {
+    color: #214a38 !important;
+  }
+
+  html.dark body:not(.login-mode) .teachers-activity-table-scroll {
+    border-color: rgba(162, 197, 173, .18) !important;
+    background: #132f25 !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .2) !important;
+  }
+
+  html.dark body:not(.login-mode) .teachers-activity-table-scroll thead th {
+    background: #174b37 !important;
+    color: #e5f2e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityTableBody td:first-child {
+    color: #e0eee4 !important;
+  }
+
+  /* Admin-hosted version of the teacher compliance report. */
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody {
+    color: #294b3a;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody tr {
+    border-color: rgba(194, 213, 195, .55) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody td:first-child {
+    color: #214a38 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody {
+    color: #dcebe0;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody tr {
+    border-color: rgba(157, 192, 169, .16) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody td:first-child {
+    color: #e0eee4 !important;
+  }
+
+  /* Duty-teacher lateness reader is a live on-screen panel; print is a separate popup. */
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) > div {
+    border-color: rgba(195, 214, 196, .82) !important;
+    border-radius: 19px !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 246, 238, .93)) !important;
+    box-shadow: 0 10px 25px -19px rgba(15, 68, 48, .3), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #dtlFrom,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlTo,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlDepartment,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlTeacher {
+    border-color: rgba(188, 211, 190, .9) !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 251, .96) !important;
+    color: #294b3a !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #dtlReload {
+    border: 1px solid rgba(215, 184, 117, .42) !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 7px 17px rgba(8, 93, 62, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) thead th {
+    background: #115c45 !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, .14) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) tbody td {
+    border-color: rgba(193, 213, 195, .5) !important;
+    color: #345443;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) > div {
+    border-color: rgba(162, 196, 173, .2) !important;
+    background: linear-gradient(145deg, #193a2d, #122c23) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlFrom,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlTo,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlDepartment,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlTeacher {
+    border-color: rgba(162, 196, 173, .22) !important;
+    background: #10291f !important;
+    color: #e1eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) tbody td {
+    border-color: rgba(162, 196, 173, .16) !important;
+    color: #dcebe0;
+  }
+}
+
+
+/*
+ * Pearl & Emerald Royale — integration pass
+ * Screen-only finishing rules for existing authenticated screens.
+ * Preserve all IDs, handlers, state colors, visibility rules and print templates.
+ */
+@media screen {
+  /* Functional fields: readable, solid enough, and comfortably tappable. */
+  body:not(.login-mode) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="hidden"]):not(.hidden),
+  body:not(.login-mode) select:not([multiple]):not(.hidden),
+  body:not(.login-mode) textarea:not(.hidden) {
+    min-height: 44px;
+    background-color: var(--surface-solid);
+    color: var(--text-primary);
+    border-color: var(--glass-border);
+  }
+  body:not(.login-mode) select option {
+    background: #F8FBFC;
+    color: #0F172A;
+  }
+  html.dark body:not(.login-mode) select:not(#subxArchiveDepartmentSelect) {
+    color-scheme: dark;
+  }
+  html.dark body:not(.login-mode) select option {
+    background: #0B1B2D;
+    color: #F8FAFC;
+  }
+  body:not(.login-mode) input::placeholder,
+  body:not(.login-mode) textarea::placeholder {
+    color: var(--text-secondary);
+    opacity: .9;
+  }
+  body:not(.login-mode) button:focus-visible,
+  body:not(.login-mode) a:focus-visible,
+  body:not(.login-mode) [role="button"]:focus-visible,
+  body:not(.login-mode) input:focus-visible,
+  body:not(.login-mode) select:focus-visible,
+  body:not(.login-mode) textarea:focus-visible {
+    outline: 3px solid var(--focus-ring) !important;
+    outline-offset: 3px !important;
+  }
+
+  /* Status controls: size and focus only; the existing state colors are untouched. */
+  body:not(.login-mode) #attendanceView .status-btn,
+  body:not(.login-mode) #behaviorSessionView .status-btn {
+    min-height: 44px;
+    border-radius: 13px;
+    touch-action: manipulation;
+  }
+
+
+  /* Administration centre: the modal and its runtime-mounted report shell. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-shell {
+    background: var(--surface-solid) !important;
+    border-color: var(--glass-border) !important;
+    box-shadow: 0 28px 88px rgba(7, 25, 44, .28), inset 0 1px var(--glass-highlight) !important;
+  }
+  body:not(.login-mode) #adminRecordsCenterModal .arc-head {
+    background: linear-gradient(112deg, #183653, #125A66 62%, #0D6F6A) !important;
+    border-bottom-color: var(--accent-gold) !important;
+  }
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-shell {
+    background: #07192C !important;
+    border-color: rgba(148, 163, 184, .22) !important;
+    color: var(--text-primary);
+  }
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-head {
+    background: linear-gradient(112deg, #04121F, #0B2942 62%, #0D4550) !important;
+  }
+  html.dark body:not(.login-mode) #adminRecordsCenterModal .arc-body {
+    color: var(--text-primary);
+  }
+  /* Large observatory figures use the already-loaded Cairo numeral face. */
+  body:not(.login-mode) #adminRecordsCenterModal .arc-pulse-card-value {
+    font-family: 'Cairo', 'Tajawal', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+  }
+
+
+  /* Substitution workspace — warm linen, bronze and sapphire; never alter its workflow. */
+  html body:not(.login-mode) #substitutionView {
+    background:
+      radial-gradient(ellipse at 8% 5%, rgba(213, 166, 74, .12), transparent 31%),
+      radial-gradient(ellipse at 94% 18%, rgba(22, 140, 133, .12), transparent 36%),
+      linear-gradient(145deg, #EEF5F5, #E7F0F7 58%, #EDF4F2) !important;
+    color: #183653 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView {
+    background:
+      radial-gradient(ellipse at 8% 6%, rgba(213, 166, 74, .08), transparent 32%),
+      radial-gradient(ellipse at 92% 18%, rgba(22, 140, 133, .12), transparent 38%),
+      linear-gradient(145deg, #04121F, #07192C 58%, #051120) !important;
+    color: #F8FAFC !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-topbar,
+  html body:not(.login-mode) #substitutionView .subx-glass-card,
+  html body:not(.login-mode) #substitutionView .subx-popup-box,
+  html body:not(.login-mode) #substitutionView .subx-toolbar,
+  html body:not(.login-mode) #substitutionView .subx-rules-drawer,
+  html body:not(.login-mode) #substitutionView .subx-points-panel,
+  html body:not(.login-mode) #substitutionView .subx-date-card {
+    background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(231,240,247,.86)) !important;
+    border-color: rgba(24,54,83,.16) !important;
+    box-shadow: 0 14px 34px -22px rgba(24,54,83,.28), inset 0 1px rgba(255,255,255,.92) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(118%);
+    backdrop-filter: blur(14px) saturate(118%);
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-topbar,
+  html.dark body:not(.login-mode) #substitutionView .subx-glass-card,
+  html.dark body:not(.login-mode) #substitutionView .subx-popup-box,
+  html.dark body:not(.login-mode) #substitutionView .subx-toolbar,
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-drawer,
+  html.dark body:not(.login-mode) #substitutionView .subx-points-panel,
+  html.dark body:not(.login-mode) #substitutionView .subx-date-card {
+    background: linear-gradient(145deg, rgba(15,32,54,.92), rgba(7,25,44,.94)) !important;
+    border-color: rgba(148,163,184,.22) !important;
+    box-shadow: 0 18px 42px -22px rgba(0,0,0,.46), inset 0 1px rgba(226,240,250,.08) !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-main-heading,
+  html body:not(.login-mode) #substitutionView .subx-toolbar h3,
+  html body:not(.login-mode) #substitutionView .subx-rules-head h3 {
+    color: #183653 !important;
+    background: none !important;
+    -webkit-text-fill-color: #183653 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-main-heading,
+  html.dark body:not(.login-mode) #substitutionView .subx-toolbar h3,
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-head h3 {
+    color: #F8FAFC !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-eyebrow,
+  html body:not(.login-mode) #substitutionView .subx-school-tag {
+    color: #0E766F !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-eyebrow,
+  html.dark body:not(.login-mode) #substitutionView .subx-school-tag {
+    color: #73D2BF !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-topbar .subx-school-tag {
+    background: rgba(22,140,133,.12) !important;
+    border-color: rgba(22,140,133,.22) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-topbar .subx-school-tag {
+    background: rgba(69,188,167,.12) !important;
+    border-color: rgba(69,188,167,.24) !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-tab.is-active,
+  html body:not(.login-mode) #substitutionView .subx-step.is-current > span,
+  html body:not(.login-mode) #substitutionView .subx-step.is-done > span,
+  html body:not(.login-mode) #substitutionView .subx-cta-primary,
+  html body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton {
+    background: linear-gradient(120deg, #168C85, #0D625F) !important;
+    border-color: rgba(213,166,74,.48) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 22px rgba(13,98,95,.22), inset 0 1px rgba(255,255,255,.2) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-tab.is-active,
+  html.dark body:not(.login-mode) #substitutionView .subx-step.is-current > span,
+  html.dark body:not(.login-mode) #substitutionView .subx-step.is-done > span,
+  html.dark body:not(.login-mode) #substitutionView .subx-cta-primary,
+  html.dark body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton {
+    background: linear-gradient(120deg, #168C85, #0D625F) !important;
+    color: #fff !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-step.is-current,
+  html body:not(.login-mode) #substitutionView .subx-step.is-done {
+    color: #0E766F !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-step.is-current,
+  html.dark body:not(.login-mode) #substitutionView .subx-step.is-done {
+    color: #73D2BF !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-rules-trigger,
+  html body:not(.login-mode) #substitutionView .subx-btn-gold {
+    background: linear-gradient(135deg, #D5A64A, #A97B2C) !important;
+    border-color: rgba(169,123,44,.42) !important;
+    color: #17263A !important;
+    box-shadow: 0 8px 20px rgba(169,123,44,.22) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-trigger,
+  html.dark body:not(.login-mode) #substitutionView .subx-btn-gold {
+    background: linear-gradient(135deg, #E2BD70, #B58B49) !important;
+    color: #17263A !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-step > span {
+    background: #F8FBFC !important;
+    border-color: rgba(24,54,83,.18) !important;
+    color: #475569 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-step > span {
+    background: #0B1B2D !important;
+    border-color: rgba(148,163,184,.24) !important;
+    color: #CBD5E1 !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-step-line {
+    background: linear-gradient(90deg, rgba(22,140,133,.52), rgba(213,166,74,.36)) !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-search-wrap,
+  html body:not(.login-mode) #substitutionView .subx-back-home {
+    background: rgba(255,255,255,.88) !important;
+    border-color: rgba(24,54,83,.16) !important;
+    color: #183653 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-search-wrap,
+  html.dark body:not(.login-mode) #substitutionView .subx-back-home {
+    background: rgba(7,25,44,.92) !important;
+    border-color: rgba(148,163,184,.22) !important;
+    color: #E2EAF1 !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-search-wrap input,
+  html body:not(.login-mode) #substitutionView .subx-input-field {
+    color: #183653 !important;
+    background: #F8FBFC !important;
+    border-color: rgba(24,54,83,.18) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-search-wrap input,
+  html.dark body:not(.login-mode) #substitutionView .subx-input-field {
+    color: #F8FAFC !important;
+    background: #0B1B2D !important;
+    border-color: rgba(148,163,184,.22) !important;
+  }
+  /* Checked absentee is a selection state, not an attendance status. */
+  html body:not(.login-mode) #substitutionView #substitutionAbsenteeList > label:has(input:checked) {
+    border-color: #168C85 !important;
+    background: linear-gradient(135deg, #E1F3EE, #E7F0F7) !important;
+    color: #0F3D45 !important;
+    box-shadow: 0 0 0 2px rgba(22,140,133,.12), 0 10px 24px rgba(24,54,83,.1) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView #substitutionAbsenteeList > label:has(input:checked) {
+    border-color: #45BCA7 !important;
+    background: linear-gradient(135deg, rgba(22,140,133,.25), rgba(15,32,54,.92)) !important;
+    color: #F8FAFC !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-rules-grid > div,
+  html body:not(.login-mode) #substitutionView .subx-point-chip,
+  html body:not(.login-mode) #substitutionView .subx-hub-rect {
+    border-color: rgba(24,54,83,.14) !important;
+    box-shadow: 0 8px 22px -16px rgba(24,54,83,.24), inset 0 1px rgba(255,255,255,.8) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-grid > div,
+  html.dark body:not(.login-mode) #substitutionView .subx-point-chip,
+  html.dark body:not(.login-mode) #substitutionView .subx-hub-rect {
+    background: rgba(15,32,54,.84) !important;
+    border-color: rgba(148,163,184,.18) !important;
+    color: #F8FAFC !important;
+    box-shadow: 0 12px 26px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.06) !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-rules-grid b,
+  html body:not(.login-mode) #substitutionView .subx-point-chip b,
+  html body:not(.login-mode) #substitutionView .subx-rect-title {
+    color: #183653 !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-rules-grid p,
+  html body:not(.login-mode) #substitutionView .subx-point-chip small,
+  html body:not(.login-mode) #substitutionView .subx-point-chip em,
+  html body:not(.login-mode) #substitutionView .subx-rect-sub {
+    color: #526477 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-grid b,
+  html.dark body:not(.login-mode) #substitutionView .subx-point-chip b,
+  html.dark body:not(.login-mode) #substitutionView .subx-rect-title {
+    color: #F8FAFC !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-rules-grid p,
+  html.dark body:not(.login-mode) #substitutionView .subx-point-chip small,
+  html.dark body:not(.login-mode) #substitutionView .subx-point-chip em,
+  html.dark body:not(.login-mode) #substitutionView .subx-rect-sub {
+    color: #B7C5D3 !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-point-bonus {
+    background: linear-gradient(145deg, #FBF2DE, #F5E5C1) !important;
+    border-color: rgba(213,166,74,.45) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-point-bonus {
+    background: linear-gradient(145deg, rgba(213,166,74,.18), rgba(15,32,54,.9)) !important;
+    border-color: rgba(226,189,112,.34) !important;
+  }
+  html body:not(.login-mode) #substitutionView .subx-floating-bar {
+    background: rgba(255,255,255,.94) !important;
+    border-color: rgba(24,54,83,.16) !important;
+    color: #183653 !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-floating-bar {
+    background: rgba(7,25,44,.96) !important;
+    border-color: rgba(148,163,184,.22) !important;
+    color: #F8FAFC !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView .subx-floating-copy b {
+    color: #F8FAFC !important;
+  }
+  /* Archive department select intentionally remains a light native control for legibility. */
+  html body:not(.login-mode) #substitutionView #subxArchiveDepartmentSelect,
+  html.dark body:not(.login-mode) #substitutionView #subxArchiveDepartmentSelect {
+    background: #FFFFFF !important;
+    color: #132238 !important;
+    -webkit-text-fill-color: #132238 !important;
+    color-scheme: light !important;
+  }
+
+  /* Mobile: lower blur cost and keep the reserve controls inside the viewport. */
+  @media (max-width: 640px) {
+    body:not(.login-mode) #dashboardSelectionView .hero-card {
+      min-height: 188px;
+      border-radius: 23px !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-wrapper {
+      width: 100%;
+      max-width: 100%;
+      padding-inline: 12px !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-rules-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-points-matrix {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-floating-bar {
+      width: calc(100vw - 20px) !important;
+      right: 50% !important;
+      bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+      max-width: calc(100vw - 20px) !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-topbar,
+    html body:not(.login-mode) #substitutionView .subx-glass-card,
+    html body:not(.login-mode) #substitutionView .subx-popup-box,
+    html body:not(.login-mode) #substitutionView .subx-toolbar,
+    html body:not(.login-mode) #substitutionView .subx-rules-drawer,
+    html body:not(.login-mode) #substitutionView .subx-points-panel,
+    html body:not(.login-mode) #substitutionView .subx-date-card {
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:not(.login-mode) #substitutionView *,
+    body:not(.login-mode) #substitutionView *::before,
+    body:not(.login-mode) #substitutionView *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
+  @supports not (backdrop-filter: blur(1px)) {
+    body:not(.login-mode) .glass-card,
+    body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+      background: #F8FBFC !important;
+    }
+    html.dark body:not(.login-mode) .glass-card,
+    html.dark body:not(.login-mode) #dashboardSelectionView > div:first-child.glass-card {
+      background: #0B1B2D !important;
+    }
+    html body:not(.login-mode) #substitutionView .subx-topbar,
+    html body:not(.login-mode) #substitutionView .subx-glass-card,
+    html body:not(.login-mode) #substitutionView .subx-popup-box,
+    html body:not(.login-mode) #substitutionView .subx-toolbar,
+    html body:not(.login-mode) #substitutionView .subx-rules-drawer,
+    html body:not(.login-mode) #substitutionView .subx-points-panel,
+    html body:not(.login-mode) #substitutionView .subx-date-card {
+      background: #F8FBFC !important;
+    }
+    html.dark body:not(.login-mode) #substitutionView .subx-topbar,
+    html.dark body:not(.login-mode) #substitutionView .subx-glass-card,
+    html.dark body:not(.login-mode) #substitutionView .subx-popup-box,
+    html.dark body:not(.login-mode) #substitutionView .subx-toolbar,
+    html.dark body:not(.login-mode) #substitutionView .subx-rules-drawer,
+    html.dark body:not(.login-mode) #substitutionView .subx-points-panel,
+    html.dark body:not(.login-mode) #substitutionView .subx-date-card {
+      background: #0B1B2D !important;
+    }
+  }
+}
+
