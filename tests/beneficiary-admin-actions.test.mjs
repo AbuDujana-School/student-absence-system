@@ -255,14 +255,14 @@ test("attendance and behavior default on for new teachers but can be explicitly 
   assert.doesNotMatch(modal, /متاح لجميع المعلمين/);
 
   const defaults = functionBody(html, "function buildTeacherPermissions(category)", "async function addNewTeacher()");
-  assert.match(defaults, /attendance:\\s*true/);
-  assert.match(defaults, /behavior:\\s*true/);
+  assert.match(defaults, /attendance:\s*true/);
+  assert.match(defaults, /behavior:\s*true/);
 
   const open = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
-  assert.match(open, /p\\.attendance !== false/);
-  assert.match(open, /p\\.behavior !== false/);
+  assert.match(open, /p\.attendance !== false/);
+  assert.match(open, /p\.behavior !== false/);
 
   const save = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
-  assert.match(save, /nextPermissions\\.attendance = document\\.getElementById\\('perm_p_attendance'\\)\\.checked/);
-  assert.match(save, /nextPermissions\\.behavior = document\\.getElementById\\('perm_p_behavior'\\)\\.checked/);
+  assert.match(save, /nextPermissions\.attendance = document\.getElementById\('perm_p_attendance'\)\.checked/);
+  assert.match(save, /nextPermissions\.behavior = document\.getElementById\('perm_p_behavior'\)\.checked/);
 });
