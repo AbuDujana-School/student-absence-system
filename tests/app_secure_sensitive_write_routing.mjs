@@ -85,18 +85,31 @@ assert.ok(supervisorLeaderCheck.includes("resolveTeamLeader("),
 assert.ok(supervisorLeaderCheck.includes("leader.studentAffairs === true"),
   "Fallback team selection must exclude leaders whose Student Affairs membership is disabled");
 
-assert.ok(edge.includes("consumeLoginAttempt(db, key, new Date())"),
-  "Protected PIN actions must reserve a persistent login attempt before verification");
-assert.ok(edge.includes("getLoginRateLimitIdentity(req.headers)"),
+const loginRateLimit = readFileSync("supabase/functions/student-affairs/login_rate_limit.ts", "utf8");
+assert.ok(edge.includes('getLoginRateLimitIdentity(req.headers)'),
   "Login rate limits must use a stable proxy IP identity");
+assert.ok(edge.includes('getLoginRateLimitDeviceIdentity(deviceIdentity)'),
+  "A stable browser identifier may add a secondary per-device limit");
+assert.ok(edge.includes('sha256("ip:" + ipIdentity)') &&
+  edge.includes('sha256("device:" + ipIdentity + ":" + deviceId)'),
+  "Network and device buckets must remain separate and both be tied to the trusted proxy IP");
+assert.ok(loginRateLimit.includes("MAX_DEVICE_FAILED_ATTEMPTS = 6") &&
+  loginRateLimit.includes("MAX_IP_FAILED_ATTEMPTS = 120"),
+  "The device limit must remain six failures while the shared-IP ceiling is substantially higher");
 assert.equal(edge.includes('ip + "|" + (req.headers.get("user-agent")'), false,
   "Caller-controlled User-Agent must not create a separate PIN-attempt bucket");
 assert.ok(!edge.includes('x-forwarded-for') || edge.includes('getLoginRateLimitIdentity(req.headers)'),
   "The edge function must use the hardened client-IP identity helper");
-assert.equal((edge.match(/rateLimit\(req\)/g) ?? []).length, 5,
-  "Application login, Student Affairs login, both reset actions and system-PIN re-verification must share the rate limiter");
+assert.equal((edge.match(/rateLimit\(req,\s*body\.login_device_id\)/g) ?? []).length, 5,
+  "Application login, Student Affairs login, reset actions and system-PIN re-verification must pass the browser identity");
 assert.equal((edge.match(/rate\.unavailable/g) ?? []).length, 5,
   "Every protected PIN action must fail closed when the rate-limit store is unavailable");
+assert.ok(html.includes("abuDujana_login_device_id") &&
+  html.includes("login_device_id: body?.login_device_id || getSchoolLoginClientId()") &&
+  html.includes('body?.action==="login"?{...body,login_device_id:body.login_device_id||getSchoolLoginClientId()}:body'),
+  "Both primary and Student Affairs login clients must send a persistent browser-local throttle ID");
+assert.ok(html.includes('action === "admin_change_system_pin"'),
+  "System PIN re-verification must send the same per-device throttle ID");
 
 const beneficiarySyncStart = edge.indexOf('if (body?.action === "app_sync_beneficiaries")');
 const beneficiarySyncEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', beneficiarySyncStart);
