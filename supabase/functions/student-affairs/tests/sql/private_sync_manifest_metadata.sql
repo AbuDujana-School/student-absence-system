@@ -33,6 +33,17 @@ begin
   if has_schema_privilege('service_role','private','USAGE') then
     raise exception 'service_role must not require direct private schema access for the manifest';
   end if;
+
+  if exists (
+    select 1
+    from pg_policies p
+    cross join lateral unnest(p.roles) role_name
+    where p.schemaname='private'
+      and p.tablename='app_sync_revisions'
+      and role_name::text in ('public','anon','authenticated')
+  ) then
+    raise exception 'The private sync revision table must not retain browser-readable RLS policies';
+  end if;
   if has_function_privilege('anon','private.bump_app_sync_revision()','EXECUTE')
      or has_function_privilege('authenticated','private.bump_app_sync_revision()','EXECUTE')
      or has_function_privilege('service_role','private.bump_app_sync_revision()','EXECUTE') then
