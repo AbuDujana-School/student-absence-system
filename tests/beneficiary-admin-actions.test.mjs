@@ -69,9 +69,9 @@ test("legacy Student Affairs PIN login also recognizes NULL-role teachers withou
 
 test("legacy NULL-role teacher rows remain valid targets for secure beneficiary update and deletion", () => {
   const predicates = legacyRoleMigration.match(/role = p_principal_role or \(p_principal_role = 'teacher' and role is null\)/g) ?? [];
-  assert.equal(predicates.length, 4, "Both update and deletion must match a NULL role only for teacher principals");
+  assert.equal(predicates.length, 6, "Both beneficiary RPCs and the delete path must match a NULL role only for teacher principals");
   const adminSessionPredicates = legacyRoleMigration.match(/and \(principal_type = p_principal_role\s+or \(p_principal_role = 'teacher' and principal_type = 'admin'\)\)/g) ?? [];
-  assert.equal(adminSessionPredicates.length, 4, "Teacher PIN rotation or deletion must also invalidate that exact Additional Admin identity's admin-type sessions");
+  assert.equal(adminSessionPredicates.length, 6, "Teacher PIN rotation or deletion must also invalidate that exact Additional Admin identity's admin-type sessions");
   assert.match(legacyRoleMigration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
   assert.match(legacyRoleMigration, /grant execute on function[\s\S]*to service_role/i);
   assert.doesNotMatch(legacyRoleMigration, /set role\s*=/i, "The migration must not rewrite legacy account role values");
@@ -204,4 +204,32 @@ test("retired local teacher editors stay removed while the active server-first m
   assert.match(renderer, /data-teacher-action="delete"/);
   assert.match(binder, /await showTeacherPin\(idx\)/);
   assert.match(binder, /await deleteTeacher\(idx\)/);
+});
+
+
+test("beneficiary permission and PIN updates use a compare-and-swap server snapshot", () => {
+  const adminStart = edge.indexOf('if (body?.action === "admin_update_beneficiary"');
+  const adminEnd = edge.indexOf('if (body?.action === "app_session")', adminStart);
+  const adminHandler = edge.slice(adminStart, adminEnd);
+  assert.match(adminHandler, /db\.rpc\("admin_update_beneficiary_if_unchanged"/);
+  assert.match(adminHandler, /p_expected_permissions:\s*savedPermissions/);
+  assert.match(adminHandler, /error\.code === "40001"/);
+  assert.match(adminHandler, /db\.rpc\("admin_manage_beneficiary"/, "The legacy RPC remains only for the explicitly requested delete path");
+
+  const batchStart = edge.indexOf('if (body?.action === "app_sync_beneficiaries")');
+  const batchEnd = edge.indexOf('if (body?.action === "app_duty_report_upsert")', batchStart);
+  const batchHandler = edge.slice(batchStart, batchEnd);
+  assert.match(batchHandler, /db\.rpc\("admin_update_beneficiary_if_unchanged"/);
+  assert.match(batchHandler, /p_expected_permissions:\s*row\.existing\.permissions/);
+
+  const ownPinStart = edge.indexOf('if (body?.action === "app_change_own_pin")');
+  const ownPinEnd = edge.indexOf('if (body?.action === "app_get_own_offline_credential")', ownPinStart);
+  const ownPinHandler = edge.slice(ownPinStart, ownPinEnd);
+  assert.match(ownPinHandler, /db\.rpc\("admin_update_beneficiary_if_unchanged"/);
+  assert.match(ownPinHandler, /p_expected_permissions:\s*current\.permissions/);
+
+  assert.match(legacyRoleMigration, /create or replace function public\.admin_update_beneficiary_if_unchanged/);
+  assert.match(legacyRoleMigration, /is distinct from p_expected_permissions/);
+  assert.match(legacyRoleMigration, /using errcode = '40001'/);
+  assert.match(legacyRoleMigration, /v_existing_permissions \|\| p_permissions/);
 });
