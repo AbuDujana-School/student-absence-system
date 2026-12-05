@@ -2003,8 +2003,11 @@ async function handle(req: Request) {
 
         // Always load the canonical permission snapshot before an update. An
         // incomplete/offline browser profile must not revoke grants it omitted.
-        const { data: target, error: targetError } = await db.from("teachers")
-          .select("role,permissions").eq("name", name).eq("role", role).maybeSingle();
+        const targetQuery = db.from("teachers")
+          .select("role,permissions").eq("name", name);
+        if (role === "teacher") targetQuery.or("role.is.null,role.eq.teacher");
+        else targetQuery.eq("role", role);
+        const { data: target, error: targetError } = await targetQuery.maybeSingle();
         if (targetError) throw targetError;
         if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
         const savedPermissions = target.permissions && typeof target.permissions === "object" &&
