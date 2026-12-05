@@ -40,7 +40,7 @@ $manifest_permissions$;
 -- Verify the revision trigger can update the private table under its owner
 -- and that app clients still receive the new counter solely through the RPC.
 set local role service_role;
-insert into public.sync_manifest_trigger_probe default values;
+insert into public.sync_manifest_trigger_probe (id) values (1);
 reset role;
 
 -- Verify that each browser role can still invoke the metadata-only function
