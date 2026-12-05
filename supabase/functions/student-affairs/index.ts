@@ -1894,6 +1894,29 @@ async function handle(req: Request) {
           return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
         }
         permissions = body.permissions as Record<string, unknown>;
+        const containsSecretField = (value: unknown): boolean => {
+          if (Array.isArray(value)) return value.some(containsSecretField);
+          if (!value || typeof value !== "object") return false;
+          return Object.entries(value as Record<string, unknown>).some(([key, nested]) =>
+            (!/^must_?change_?pin$/i.test(key) && !/^mustChangePin$/i.test(key) &&
+              /(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i.test(key)) ||
+            containsSecretField(nested)
+          );
+        };
+        if (containsSecretField(permissions)) {
+          return reply(400, { error: "الصلاحيات تحتوي حقولاً سرية غير مسموح بها." });
+        }
+
+        // Always load the canonical permission snapshot before an update. An
+        // incomplete/offline browser profile must not revoke grants it omitted.
+        const { data: target, error: targetError } = await db.from("teachers")
+          .select("role,permissions").eq("name", name).eq("role", role).maybeSingle();
+        if (targetError) throw targetError;
+        if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
+        const savedPermissions = target.permissions && typeof target.permissions === "object" &&
+          !Array.isArray(target.permissions) ? target.permissions as Record<string, unknown> : {};
+        permissions = preserveStudentAffairsOwnedPermissions(permissions, savedPermissions);
+
         if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
           if (typeof body.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(body.pin_hash) ||
               typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
@@ -1915,17 +1938,14 @@ async function handle(req: Request) {
             return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
           }
         }
+
         // An additional administrator may manage ordinary teacher permissions,
         // but cannot grant administrative elevation or edit another admin profile.
         if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
           if (permissions.admin === true || permissions.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
           }
-          const { data: target, error: targetError } = await db.from("teachers")
-            .select("permissions").eq("name", name).eq("role", role).maybeSingle();
-          if (targetError) throw targetError;
-          if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
-          if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
+          if (savedPermissions.admin === true || savedPermissions.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
           }
         }
