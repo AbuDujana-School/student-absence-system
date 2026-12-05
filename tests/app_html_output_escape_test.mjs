@@ -151,7 +151,7 @@ assert.equal(
 
 const inlineJsonHelper = html.match(/function timetableInlineJson\(value\) \{[\s\S]*?\n\}/);
 assert.ok(inlineJsonHelper, "Timetable inline handlers must use a dedicated JSON-escaping helper");
-const inlineJson = vm.runInNewContext(`${inlineJsonHelper[0]}; timetableInlineJson`);
+const inlineJson = vm.runInNewContext(`${timetableEscapeHelper[0]}; ${inlineJsonHelper[0]}; timetableInlineJson`);
 const hostileInlineValue = `x');alert(1);//\"<tag>&`;
 const encodedInlineValue = inlineJson(hostileInlineValue);
 const decodedInlineValue = encodedInlineValue
