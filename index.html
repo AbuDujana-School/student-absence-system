@@ -9247,17 +9247,21 @@ async function loadSystemDataFromCloud() {
       privateCacheTransitionTargetScopeKey = "";
     }
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
-    if (localSnapshotSaved) {
+    // The private data is authoritative once all session-projected reads have
+    // completed. A local persistence failure must not strand a valid account
+    // without its permitted UI; it only leaves the offline cache unconfirmed.
+    if (privateDataReadyForScope) {
       const attendanceCard = document.getElementById('attendanceDashboardCard');
       const behaviorCard = document.getElementById('behaviorDashboardCard');
       if (attendanceCard) attendanceCard.classList.toggle('hidden', !canAccessAttendance());
       if (behaviorCard) behaviorCard.classList.toggle('hidden', !canAccessBehavior());
       refreshDutyDashboardCard();
+    }
+    if (localSnapshotSaved) {
       // The boot-time restore promise may have resolved to false before the first
-      // successful online sync. Promote that memoized result only after the new
-      // full snapshot and manifest have actually committed to IndexedDB; otherwise
-      // every later refresh would keep believing there is no local snapshot and
-      // download all seven tables again.
+      // successful sync. Promote the memoized result only after the new
+      // full snapshot and manifest have actually committed to durable storage; otherwise
+      // later refreshes could redownload all seven tables.
       offlineSnapshotRestorePromise = Promise.resolve(true);
       offlineSnapshotRestoredAtBoot = true;
       localStorageFallbackSnapshot = false;
