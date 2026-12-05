@@ -13,6 +13,20 @@ test("security release changes the app-shell cache so installed clients activate
   assert.match(serviceWorker, /await self\.clients\.claim\(\)/);
 });
 
+test("a failed required app-shell precache prevents activation and preserves the previous worker", () => {
+  const installStart = serviceWorker.indexOf("self.addEventListener('install'");
+  const installEnd = serviceWorker.indexOf("self.addEventListener('activate'", installStart);
+  const installHandler = serviceWorker.slice(installStart, installEnd);
+  assert.match(installHandler, /await Promise\.race\(\[\s*appShellPrecache,/);
+  assert.match(installHandler, /reject\(new Error\('Required app shell precache timed out'\)\)/);
+  assert.doesNotMatch(installHandler, /appShellPrecache\.catch/);
+  assert.ok(
+    installHandler.indexOf("await Promise.race([") < installHandler.indexOf("await self.skipWaiting()"),
+    "skipWaiting must happen only after the required shell cache completes"
+  );
+  assert.match(installHandler, /startupAssetPrecache\.catch/);
+});
+
 test("activation removes only retired school app-shell caches and keeps the current static runtime cache", () => {
   assert.match(serviceWorker, /key\.startsWith\('abudujana-app-'\) \|\| key\.startsWith\('abudujana-static-'\)/);
   assert.match(serviceWorker, /!\[CACHE_NAME, RUNTIME_CACHE\]\.includes\(key\)/);
