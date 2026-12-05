@@ -1,35 +1,11 @@
 -- Run only in the disposable CI database, after the default ACL migration.
 -- This test verifies only the migration's scope:
---   1. existing public sequences lose browser-role grants;
---   2. newly-created public tables, sequences and functions deny browser roles;
---   3. service_role keeps its server-side defaults.
--- Existing table grants and RLS policies are handled by their dedicated,
--- separately ordered lockdown migrations and tests.
+--   1. newly-created public tables, sequences and functions deny browser roles;
+--   2. service_role keeps its server-side defaults.
+-- Existing table and sequence grants are handled by the final client-cutover
+-- migration and its dedicated regression test.
 
 begin;
-
--- The fixture grants browser access to this pre-existing sequence before the
--- migration. The migration must remove those grants without affecting the
--- service_role access required by server-side operations.
-do $existing_sequence_lockdown$
-begin
-  if has_sequence_privilege('anon','public.existing_sequence_acl_probe','USAGE')
-     or has_sequence_privilege('anon','public.existing_sequence_acl_probe','SELECT')
-     or has_sequence_privilege('anon','public.existing_sequence_acl_probe','UPDATE')
-     or has_sequence_privilege('authenticated','public.existing_sequence_acl_probe','USAGE')
-     or has_sequence_privilege('authenticated','public.existing_sequence_acl_probe','SELECT')
-     or has_sequence_privilege('authenticated','public.existing_sequence_acl_probe','UPDATE') then
-    raise exception 'Existing public sequences must not retain browser-role grants';
-  end if;
-  if not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','USAGE')
-     or not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','SELECT')
-     or not has_sequence_privilege('service_role','public.existing_sequence_acl_probe','UPDATE') then
-    raise exception 'service_role must retain access to existing public sequences';
-  end if;
-end
-$existing_sequence_lockdown$;
-
-drop sequence public.existing_sequence_acl_probe;
 
 -- Objects created after the migration must inherit the tightened defaults.
 create table public.default_acl_probe (
