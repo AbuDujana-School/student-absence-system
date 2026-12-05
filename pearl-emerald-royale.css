@@ -1444,3 +1444,189 @@
     color: #e2eee5 !important;
   }
 }
+
+
+/*
+ * Pearl & Emerald Royale — Phase 7: live staff compliance and duty-lateness reports
+ * Screen-only selectors. KPI meaning/colors remain unchanged; print popups are separate.
+ */
+@media screen {
+  /* Teacher attendance-compliance report. Keep full/partial/zero hues intact. */
+  body:not(.login-mode) #teachersActivityReportHeader {
+    border-color: rgba(199, 216, 198, .88) !important;
+    border-radius: 20px !important;
+    background:
+      radial-gradient(circle at 8% 2%, rgba(215, 184, 117, .16), transparent 36%),
+      linear-gradient(145deg, #fffefa, #edf5ed) !important;
+    color: #214936 !important;
+    box-shadow: 0 12px 29px -20px rgba(13, 67, 47, .32), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  body:not(.login-mode) #teachersActivityReportHeader h2 {
+    color: #15563f !important;
+  }
+
+  body:not(.login-mode) #teachersActivityReportHeader .report-period {
+    color: #64796c !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader {
+    border-color: rgba(164, 196, 172, .2) !important;
+    background:
+      radial-gradient(circle at 8% 2%, rgba(215, 184, 117, .1), transparent 36%),
+      linear-gradient(145deg, #193a2d, #122b22) !important;
+    color: #e0eee4 !important;
+    box-shadow: 0 13px 31px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader h2 {
+    color: #e0eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityReportHeader .report-period {
+    color: #b3c7b8 !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi {
+    border-radius: 16px !important;
+    box-shadow: 0 8px 18px -14px rgba(14, 64, 45, .28), inset 0 1px rgba(255, 255, 255, .72) !important;
+  }
+
+  /* Existing green / amber / rose status colors remain the source of meaning. */
+  body:not(.login-mode) #teachersActivityKpis .kpi--full {
+    border-color: #a7f3d0 !important;
+    background: #ecfdf5 !important;
+    color: #065f46 !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi--partial {
+    border-color: #fde68a !important;
+    background: #fffbeb !important;
+    color: #92400e !important;
+  }
+
+  body:not(.login-mode) #teachersActivityKpis .kpi--zero {
+    border-color: #fecdd3 !important;
+    background: #fff1f2 !important;
+    color: #9f1239 !important;
+  }
+
+  body:not(.login-mode) .teachers-activity-table-scroll {
+    border: 1px solid rgba(194, 213, 195, .84) !important;
+    border-radius: 16px !important;
+    background: rgba(255, 255, 251, .94) !important;
+    box-shadow: 0 10px 24px -19px rgba(12, 65, 46, .3) !important;
+  }
+
+  body:not(.login-mode) .teachers-activity-table-scroll thead th {
+    border-color: rgba(255, 255, 255, .12) !important;
+    background: #115c45 !important;
+    color: #fff !important;
+  }
+
+  body:not(.login-mode) #teachersActivityTableBody td:first-child {
+    color: #214a38 !important;
+  }
+
+  html.dark body:not(.login-mode) .teachers-activity-table-scroll {
+    border-color: rgba(162, 197, 173, .18) !important;
+    background: #132f25 !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .2) !important;
+  }
+
+  html.dark body:not(.login-mode) .teachers-activity-table-scroll thead th {
+    background: #174b37 !important;
+    color: #e5f2e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teachersActivityTableBody td:first-child {
+    color: #e0eee4 !important;
+  }
+
+  /* Admin-hosted version of the teacher compliance report. */
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody {
+    color: #294b3a;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody tr {
+    border-color: rgba(194, 213, 195, .55) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody td:first-child {
+    color: #214a38 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody {
+    color: #dcebe0;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody tr {
+    border-color: rgba(157, 192, 169, .16) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcTeachersActivityTableBody td:first-child {
+    color: #e0eee4 !important;
+  }
+
+  /* Duty-teacher lateness reader is a live on-screen panel; print is a separate popup. */
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) > div {
+    border-color: rgba(195, 214, 196, .82) !important;
+    border-radius: 19px !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 246, 238, .93)) !important;
+    box-shadow: 0 10px 25px -19px rgba(15, 68, 48, .3), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #dtlFrom,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlTo,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlDepartment,
+  body:not(.login-mode) #adminRecordsCenterModal #dtlTeacher {
+    border-color: rgba(188, 211, 190, .9) !important;
+    border-radius: 12px !important;
+    background: rgba(255, 255, 251, .96) !important;
+    color: #294b3a !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #dtlReload {
+    border: 1px solid rgba(215, 184, 117, .42) !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, #0b8060, #07543f) !important;
+    color: #fff !important;
+    box-shadow: 0 7px 17px rgba(8, 93, 62, .18) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) thead th {
+    background: #115c45 !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, .14) !important;
+  }
+
+  body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) tbody td {
+    border-color: rgba(193, 213, 195, .5) !important;
+    color: #345443;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) > div {
+    border-color: rgba(162, 196, 173, .2) !important;
+    background: linear-gradient(145deg, #193a2d, #122c23) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .22), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlFrom,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlTo,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlDepartment,
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #dtlTeacher {
+    border-color: rgba(162, 196, 173, .22) !important;
+    background: #10291f !important;
+    color: #e1eee4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminRecordsCenterModal #arcBody section:has(#dtlFrom) tbody td {
+    border-color: rgba(162, 196, 173, .16) !important;
+    color: #dcebe0;
+  }
+}
