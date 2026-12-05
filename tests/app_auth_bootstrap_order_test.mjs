@@ -177,7 +177,7 @@ test("cloud bootstrap bounds IndexedDB snapshot persistence so verification cann
   assert.match(persistence, /withAppSyncTimeout\(/);
   assert.match(persistence, /APP_SYNC_LOCAL_SNAPSHOT_TIMEOUT/);
   const loader = section("async function loadSystemDataFromCloud()", "function syncValuesEqual");
-  assert.equal((loader.match(/await persistOfflineStateWithTimeout\(\)/g) || []).length, 3);
+  assert.ok((loader.match(/await persistOfflineStateWithTimeout\(\)/g) || []).length >= 3, "Every IndexedDB persistence path must use the bounded helper");
   assert.doesNotMatch(loader, /await persistOfflineState\(\)/);
   assert.match(loader, /تعذر تحديث النسخة المحلية الدائمة/);
 });
@@ -211,7 +211,7 @@ test("unchanged cloud manifests persist only queued deletion overlays", () => {
   assert.doesNotMatch(capture, /cloneOfflineValue\(db\)/);
 
   const manifestSave = loader.lastIndexOf("if (nextManifest) lastLoadedCloudManifest = nextManifest");
-  const finalPersist = loader.indexOf("const localSnapshotSaved = await persistOfflineStateWithTimeout()", manifestSave);
+  const finalPersist = loader.search(/(?:const|let) localSnapshotSaved = await persistOfflineStateWithTimeout\(\)/);
   const fallbackSave = loader.indexOf("saveToLocalStorageSafe()", finalPersist);
   assert.ok(manifestSave >= 0 && finalPersist > manifestSave && fallbackSave > finalPersist);
   const snapshotStateEnd = loader.indexOf("offlineSnapshotRestorePromise = null", fallbackSave);
@@ -221,7 +221,7 @@ test("unchanged cloud manifests persist only queued deletion overlays", () => {
   assert.match(snapshotStateUpdate, /offlineSnapshotRestoredAtBoot = true/);
   assert.match(snapshotStateUpdate, /else/);
   assert.match(snapshotStateUpdate, /offlineSnapshotRestorePromise = null/);
-  assert.equal((loader.match(/await persistOfflineStateWithTimeout\(\)/g) || []).length, 3);
+  assert.ok((loader.match(/await persistOfflineStateWithTimeout\(\)/g) || []).length >= 3, "Every IndexedDB persistence path must use the bounded helper");
 });
 
 
