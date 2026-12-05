@@ -158,17 +158,18 @@ Deno.test("date and pagination validation reject malformed requests before datab
 });
 
 
-Deno.test("teacher attendance and behavior reads ignore legacy per-teacher deny flags", async () => {
+Deno.test("HTTP gateway enforces explicit teacher attendance and behavior revocations", async () => {
   const restricted = { ...teacher, permissions: { attendance: false, behavior: false } };
+
   const attendance = fixture({ principal: restricted });
   const attendanceResponse = await request({ table: "attendance" }, attendance.deps);
-  assertEquals(attendanceResponse.status, 200);
-  assert(attendance.calls.some(([kind, table]) => kind === "from" && table === "attendance"));
+  assertEquals(attendanceResponse.status, 403);
+  assertEquals(attendance.calls.some(([kind, table]) => kind === "from" && table === "attendance"), false);
 
   const behavior = fixture({ principal: restricted });
   const behaviorResponse = await request({ table: "behaviors" }, behavior.deps);
-  assertEquals(behaviorResponse.status, 200);
-  assert(behavior.calls.some(([kind, table]) => kind === "from" && table === "behaviors"));
+  assertEquals(behaviorResponse.status, 403);
+  assertEquals(behavior.calls.some(([kind, table]) => kind === "from" && table === "behaviors"), false);
 });
 
 Deno.test("valid date bounds are applied server-side before the result page is read", async () => {
