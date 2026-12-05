@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 const secureTables = ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"];
@@ -35,3 +36,40 @@ assert.ok(mappingStart >= 0, "Offline teacher credential cache must be preserved
 assert.ok(html.slice(mappingStart, mappingStart + 1600).includes("cached.pin_hash"), "Cached PIN hash must not be erased by a secret-free directory response");
 assert.ok(html.slice(mappingStart, mappingStart + 1600).includes("cached.pin_salt"), "Cached PIN salt must not be erased by a secret-free directory response");
 console.log("Private teacher/settings/duty read routing checks passed.");
+
+
+const canReadStart = html.indexOf("function canReadAppDataGatewayTable(tableName)");
+const canReadEnd = html.indexOf("\\nasync function fetchAllPaginated(", canReadStart);
+assert.ok(canReadStart >= 0 && canReadEnd > canReadStart,
+  "The client-side secure table permission gate must exist");
+const canReadFunction = html.slice(canReadStart, canReadEnd);
+function clientCanRead(tableName, user) {
+  return runInNewContext(
+    `let activeUser = ${JSON.stringify(user)};
+     function isGeneralAdminUser(value) {
+       return value?.type === "admin" && value?.adminScope === "general";
+     }
+     ${canReadFunction}
+     canReadAppDataGatewayTable(${JSON.stringify(tableName)});`
+  );
+}
+const additionalAdmin = {
+  type: "admin",
+  adminScope: "additional",
+  name: "Additional Admin",
+  permissions: { additionalAdmin: true, dutyManagement: true }
+};
+assert.equal(clientCanRead("school_settings", additionalAdmin), false,
+  "Additional Admins must skip the app-settings read denied by the server instead of aborting school sync");
+assert.equal(clientCanRead("duty_reports", additionalAdmin), true,
+  "Skipping app settings must not remove a separately granted duty-management permission");
+assert.equal(clientCanRead("school_settings", {
+  type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: {}
+}), true, "The general administrator must retain the safe settings read");
+assert.equal(clientCanRead("school_settings", {
+  type: "teacher", name: "Teacher A", permissions: {}
+}), true, "Ordinary teacher app-shell settings must remain readable through the filtered gateway");
+assert.equal(clientCanRead("school_settings", {
+  type: "teacher", name: "Delegated Admin", permissions: { admin: true, additionalAdmin: false }
+}), true, "A delegated full administrator must retain the same non-secret settings view");
+console.log("Additional Admin school-settings read gating checks passed.");
