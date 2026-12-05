@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
+const legacyRoleMigration = readFileSync(new URL("../supabase/migrations/20261205110000_admin_manage_beneficiary_legacy_teacher_role.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
   const start = source.indexOf(marker);
@@ -39,10 +40,29 @@ test("beneficiary deletion is server-first and never queues a local-only tombsto
 test("normal teacher PIN change uses the dedicated server action before local cache changes", () => {
   const body = functionBody(html, "async function submitNewTeacherPin()", "/* ============ Navigation ============ */");
   assert.match(body, /pendingOwnPinPlaintext = newPin/);
-  assert.match(body, /await appOwnPinUpsert\(\{ pin_hash: rec\.hash, pin_salt: rec\.salt \}\)/);
+  assert.match(body, /await appOwnPinUpsert\(\{ pin_hash: rec\.hash, pin_salt: rec\.salt \}, currentPin\)/);
   assert.ok(body.indexOf("await appOwnPinUpsert") < body.indexOf("teacher.pin_hash = rec.hash"));
   assert.ok(body.indexOf("await appOwnPinUpsert") < body.indexOf("closeChangePinModal()"));
   assert.doesNotMatch(body, /saveSystemDataToCloud\(\)/);
+});
+
+test("mandatory first-login PIN change keeps its flow but requires the server-owned must-change flag", () => {
+  const body = functionBody(html, "async function submitForcedPinChange()", "async function submitForcedAdminPinChange()");
+  assert.match(body, /appOwnPinUpsert\(\{ pin_hash: rec\.hash, pin_salt: rec\.salt \}, null, true\)/);
+  const helper = functionBody(html, "async function appOwnPinUpsert(", "async function appBeneficiaryBatchUpsert(");
+  assert.match(helper, /current_pin: currentPin/);
+  assert.match(helper, /force_change: true/);
+  const edgeAction = functionBody(edge, 'if (body?.action === "app_change_own_pin")', 'if (body?.action === "app_get_own_offline_credential")');
+  assert.match(edgeAction, /principal\.mustChangePin === true/);
+  assert.match(edgeAction, /if \(body\.force_change === true && !requiredFirstChange\)/);
+});
+
+test("legacy NULL-role teacher rows remain valid targets for secure beneficiary update and deletion", () => {
+  const predicates = legacyRoleMigration.match(/role = p_principal_role or \(p_principal_role = 'teacher' and role is null\)/g) ?? [];
+  assert.equal(predicates.length, 4, "Both update and deletion must match a NULL role only for teacher principals");
+  assert.match(legacyRoleMigration, /revoke all on function[\s\S]*from public, anon, authenticated/i);
+  assert.match(legacyRoleMigration, /grant execute on function[\s\S]*to service_role/i);
+  assert.doesNotMatch(legacyRoleMigration, /set role\s*=/i, "The migration must not rewrite legacy account role values");
 });
 
 test("custom beneficiary permissions and deletion also require server confirmation", () => {
