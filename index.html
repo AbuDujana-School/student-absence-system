@@ -5709,7 +5709,8 @@ async function appAuthRequest(body, token, signal) {
   const requestUrl = action.startsWith("timetable_") || action === "teacher_timetable_get_own" || action === "teacher_substitution_get_today" ? TIMETABLE_API_URL : SA_API_URL;
   const traceLogin = action === "app_login";
   const needsLoginRateLimitIdentity = action === "app_login" ||
-    action === "admin_reset_morning_assembly_lateness" || action === "admin_reset_reserve_records";
+    action === "admin_reset_morning_assembly_lateness" || action === "admin_reset_reserve_records" ||
+    action === "admin_change_system_pin";
   const requestBody = needsLoginRateLimitIdentity
     ? { ...body, login_device_id: body?.login_device_id || getSchoolLoginClientId() }
     : body;
