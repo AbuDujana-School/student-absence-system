@@ -4,6 +4,54 @@
 
 begin;
 
+-- Inventory every existing public relation after lockdown. The isolated CI
+-- fixture contains only server-private school tables; the public classes
+-- read-only lookup is tested separately in the school-data policy suite.
+do $existing_public_relation_lockdown$
+declare
+  v_anon oid;
+  v_authenticated oid;
+begin
+  select oid into v_anon from pg_roles where rolname='anon';
+  select oid into v_authenticated from pg_roles where rolname='authenticated';
+  if v_anon is null or v_authenticated is null then
+    raise exception 'Browser database roles are missing from the isolated security fixture';
+  end if;
+
+  if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(coalesce(
+      c.relacl,
+      acldefault(case when c.relkind='S' then 'S'::"char" else 'r'::"char" end, c.relowner)
+    )) acl
+    where n.nspname='public'
+      and c.relkind in ('r','p','v','m','f','S')
+      and acl.grantee in (0, v_anon, v_authenticated)
+      and (
+        (c.relkind='S' and acl.privilege_type in ('USAGE','SELECT','UPDATE'))
+        or
+        (c.relkind<>'S' and acl.privilege_type in (
+          'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
+        ))
+      )
+  ) then
+    raise exception 'An existing public table, view, foreign table or sequence still grants browser-role access';
+  end if;
+
+  if exists (
+    select 1
+    from pg_policies p
+    cross join lateral unnest(p.roles) role_name
+    where p.schemaname='public'
+      and role_name::text in ('public','anon','authenticated')
+  ) then
+    raise exception 'An existing public policy still targets PUBLIC, anon or authenticated';
+  end if;
+end
+$existing_public_relation_lockdown$;
+
 -- This sequence is created and explicitly granted before the lockdown migration.
 do $existing_sequence_lockdown$
 begin
