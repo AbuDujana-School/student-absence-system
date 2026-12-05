@@ -79,8 +79,10 @@ Deno.test("general teacher sync sends beneficiary batches through the server-own
     "Existing Student Affairs and competition-owned flags must be preserved from canonical server state");
   assert(serverSync.includes("hasStudentAffairsOwnedPermissions(permissions)"),
     "New beneficiary accounts must not acquire Student Affairs or competition membership through general sync");
-  assert(serverSync.includes("admin_manage_beneficiary") && serverSync.includes("admin_create_beneficiary"),
-    "The server must persist each beneficiary through the restricted database procedures");
+  assert(serverSync.includes("admin_update_beneficiary_if_unchanged") && serverSync.includes("admin_create_beneficiary"),
+    "The server must persist existing beneficiaries through the compare-and-swap update and new beneficiaries through the restricted create procedure");
+  assert(serverSync.includes("row.expected_permissions === undefined") && serverSync.includes("permissions = { ...saved }"),
+    "Generic sync must preserve canonical server permissions instead of trusting a cached directory snapshot");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
