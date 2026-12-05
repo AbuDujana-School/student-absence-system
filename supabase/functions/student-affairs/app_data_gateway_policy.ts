@@ -174,6 +174,9 @@ export function projectAppDataRowForPrincipal(
   const isAuthorizedAdditionalAdmin = principal.type === "admin" &&
     principal.adminScope === "additional" &&
     (permissions.teachers === true || permissions.users === true);
+  // Credential lifecycle state is visible only on the signed-in account,
+  // even when an administrator is authorized to manage the teacher directory.
+  if (projected.name !== principal.name) delete projected.must_change_pin;
   if (isGeneralAdmin || isDelegatedAdmin || isAuthorizedAdditionalAdmin ||
       projected.name === principal.name) return projected;
 
@@ -184,9 +187,6 @@ export function projectAppDataRowForPrincipal(
     if (typeof value === "string" && value.length <= 120) safePermissions[key] = value;
   }
   projected.permissions = safePermissions;
-  // The PIN-change requirement belongs to the signed-in account only. Do not
-  // expose another teacher's credential lifecycle state through the directory.
-  delete projected.must_change_pin;
   return projected;
 }
 
