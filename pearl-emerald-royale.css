@@ -5,38 +5,21 @@
  * Build: 2026-12-05. Scoped to the signed-in application and screen media only.
  */
 
-/* Pearl & Emerald Royale — semantic tokens shared by the signed-in app only.
-   Login artwork/PIN UI has independent variables and remains outside this scope. */
-:root {
-  --page-bg: #EEF5F5;
-  --glass-bg: rgba(255, 255, 255, .84);
-  --glass-border: rgba(24, 54, 83, .14);
-  --glass-highlight: rgba(255, 255, 255, .84);
-  --glass-shadow: 0 14px 34px -22px rgba(24, 54, 83, .22);
-  --surface-solid: #F8FBFC;
-  --surface-soft: rgba(231, 240, 247, .82);
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --accent-primary: #168C85;
-  --accent-gold: #D5A64A;
-  --focus-ring: #0D766F;
-}
-html.dark {
-  --page-bg: #04121F;
-  --glass-bg: rgba(15, 32, 54, .78);
-  --glass-border: rgba(148, 163, 184, .22);
-  --glass-highlight: rgba(226, 240, 250, .08);
-  --glass-shadow: 0 18px 42px -22px rgba(0, 0, 0, .48);
-  --surface-solid: #0B1B2D;
-  --surface-soft: rgba(7, 25, 44, .82);
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --accent-primary: #45BCA7;
-  --accent-gold: #E2BD70;
-  --focus-ring: #65D0BB;
-}
+/* Pearl & Emerald Royale — semantic tokens are scoped to the authenticated app only. */
 @media screen {
   body:not(.login-mode) {
+    --page-bg: #EEF5F5;
+    --glass-bg: rgba(255, 255, 255, .84);
+    --glass-border: rgba(24, 54, 83, .14);
+    --glass-highlight: rgba(255, 255, 255, .84);
+    --glass-shadow: 0 14px 34px -22px rgba(24, 54, 83, .22);
+    --surface-solid: #F8FBFC;
+    --surface-soft: rgba(231, 240, 247, .82);
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --accent-primary: #168C85;
+    --accent-gold: #D5A64A;
+    --focus-ring: #0D766F;
     /* Compatibility aliases: keep legacy components bound to the same source. */
     --brand-navy: #183653;
     --brand-navy-dark: #102D47;
@@ -72,6 +55,18 @@ html.dark {
       linear-gradient(145deg, #F5F8F8 0%, #EEF5F5 54%, #E7F0F7 100%) !important;
   }
   html.dark body:not(.login-mode) {
+    --page-bg: #04121F;
+    --glass-bg: rgba(15, 32, 54, .78);
+    --glass-border: rgba(148, 163, 184, .22);
+    --glass-highlight: rgba(226, 240, 250, .08);
+    --glass-shadow: 0 18px 42px -22px rgba(0, 0, 0, .48);
+    --surface-solid: #0B1B2D;
+    --surface-soft: rgba(7, 25, 44, .82);
+    --text-primary: #F8FAFC;
+    --text-secondary: #94A3B8;
+    --accent-primary: #45BCA7;
+    --accent-gold: #E2BD70;
+    --focus-ring: #65D0BB;
     --brand-navy: #07192C;
     --brand-navy-dark: #051120;
     --brand-navy-deep: #04121F;
