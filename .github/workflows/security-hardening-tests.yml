@@ -11,6 +11,7 @@ on:
       - "supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql"
       - "supabase/functions/student-affairs/tests/sql/public_classes_maintain_lockdown.sql"
       - "supabase/functions/student-affairs/beneficiary_permissions_policy.ts"
+      - "supabase/functions/student-affairs/index.ts"
       - "supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts"
       - "tests/app_secure_school_reads_test.mjs"
       - "tests/app_secure_sensitive_write_routing.mjs"
