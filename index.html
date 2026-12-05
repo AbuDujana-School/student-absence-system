@@ -8998,6 +8998,13 @@ async function loadSystemDataFromCloud() {
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0) {
+      // A no-change school manifest must not skip the current account's offline
+      // credential hydration. This matters on shared devices when a newly added
+      // teacher logs in after the device already has a current school snapshot.
+      try { await refreshOwnOfflineCredential(); }
+      catch (credentialError) {
+        console.warn("Own offline credential refresh failed on a no-change sync; existing local credentials were retained.", credentialError);
+      }
       cloudWritesBlockedByManifestFailure = false;
       cloudDataLoadState = 'ready';
       // Keep queued local deletions visible and durable even when the cloud
