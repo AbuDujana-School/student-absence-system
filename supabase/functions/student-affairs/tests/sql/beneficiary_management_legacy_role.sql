@@ -11,6 +11,13 @@ begin
   if not has_function_privilege('service_role', 'public.admin_manage_beneficiary(text,text,text,jsonb,text,text)', 'EXECUTE') then
     raise exception 'service_role must execute beneficiary administration';
   end if;
+  if has_function_privilege('anon', 'public.admin_update_beneficiary_if_unchanged(text,text,jsonb,jsonb,text,text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.admin_update_beneficiary_if_unchanged(text,text,jsonb,jsonb,text,text)', 'EXECUTE') then
+    raise exception 'Browser roles must not execute compare-and-swap beneficiary updates';
+  end if;
+  if not has_function_privilege('service_role', 'public.admin_update_beneficiary_if_unchanged(text,text,jsonb,jsonb,text,text)', 'EXECUTE') then
+    raise exception 'service_role must execute compare-and-swap beneficiary updates';
+  end if;
 end
 $$;
 
@@ -80,12 +87,17 @@ do $$
 declare
   v_result jsonb;
   v_teacher public.teachers%rowtype;
+  v_expected_permissions jsonb;
 begin
   -- Updating a legacy row must work without converting role=NULL into role='teacher'.
-  v_result := public.admin_manage_beneficiary(
-    'update',
+  select permissions into v_expected_permissions
+    from public.teachers
+   where name = 'Legacy Update Teacher';
+
+  v_result := public.admin_update_beneficiary_if_unchanged(
     'Legacy Update Teacher',
     'teacher',
+    v_expected_permissions,
     jsonb_build_object(
       'attendance', false,
       'behavior', true,
@@ -145,6 +157,30 @@ begin
   if not exists (select 1 from public.student_affairs_permissions
                  where principal_type='teacher' and principal_name='Legacy Update Teacher') then
     raise exception 'The teacher Student Affairs permissions row was unexpectedly removed';
+  end if;
+
+  -- A second editor with the old snapshot must not overwrite newer duty/reserve
+  -- or other permission changes after the first transaction has committed.
+  begin
+    perform public.admin_update_beneficiary_if_unchanged(
+      'Legacy Update Teacher',
+      'teacher',
+      v_expected_permissions,
+      jsonb_build_object('attendance', true, 'reserve', false),
+      null,
+      null
+    );
+    raise exception 'A stale beneficiary permission snapshot was accepted';
+  exception
+    when serialization_failure then
+      null;
+  end;
+
+  select * into v_teacher
+    from public.teachers
+   where name = 'Legacy Update Teacher';
+  if v_teacher.permissions->>'attendance' <> 'false' then
+    raise exception 'A stale permission update overwrote the latest teacher settings';
   end if;
 
   -- Deletion uses the same legacy-role match but remains limited to that account.
