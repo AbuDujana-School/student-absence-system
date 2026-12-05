@@ -8673,6 +8673,11 @@ function getPrivateReadScopeKey(user = (typeof activeUser !== "undefined" ? acti
   });
 }
 
+function isOfflineSnapshotAuthorizedForUser(user) {
+  const cachedIdentity = getPrivateReadIdentityFromScopeKey(lastPrivateReadScopeKey);
+  return !!cachedIdentity && cachedIdentity === getPrivateReadIdentityKey(user);
+}
+
 function getPrivateReadIdentityFromScopeKey(scopeKey) {
   if (typeof scopeKey !== "string" || !scopeKey) return "";
   try {
@@ -9146,6 +9151,13 @@ async function loadSystemDataFromCloud() {
         }));
     }
 
+    if ([...APP_DATA_GATEWAY_READ_TABLES].every(table => shouldLoad(table))) {
+      lastPrivateReadScopeKey = getPrivateReadScopeKey();
+      privateDataReadyForScope = true;
+      privateCacheScopeTransitionPending = false;
+      privateCacheTransitionTargetScopeKey = "";
+    }
+
     if (shouldLoad('attendance')) {
       db.attendance = {};
       for (const r of attendanceData) {
@@ -9194,7 +9206,20 @@ async function loadSystemDataFromCloud() {
     // Persist the complete cloud snapshot to IndexedDB first. localStorage writes
     // are synchronous and can freeze Android WebViews with a large school dataset.
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
-    const localSnapshotSaved = await persistOfflineStateWithTimeout();
+    let localSnapshotSaved = await persistOfflineStateWithTimeout();
+    if (!localSnapshotSaved) localSnapshotSaved = saveToLocalStorageSafe();
+    if (localSnapshotSaved && activeScopedDirtyRestoreKey) {
+      const restoredScopeKey = activeScopedDirtyRestoreKey;
+      const restoredBucket = pendingScopedDirtySnapshots[restoredScopeKey];
+      delete pendingScopedDirtySnapshots[restoredScopeKey];
+      activeScopedDirtyRestoreKey = "";
+      const queueCleanupSaved = await persistOfflineStateWithTimeout() || saveToLocalStorageSafe();
+      if (!queueCleanupSaved && restoredBucket) {
+        pendingScopedDirtySnapshots[restoredScopeKey] = restoredBucket;
+        activeScopedDirtyRestoreKey = restoredScopeKey;
+        saveToLocalStorageSafe();
+      }
+    }
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
     if (localSnapshotSaved) {
       // The boot-time restore promise may have resolved to false before the first
@@ -9228,6 +9253,14 @@ async function loadSystemDataFromCloud() {
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
+    if (privateCacheScopeTransitionPending) {
+      // Do not restore the previous principal's cache after a scope transition.
+      // Its dirty rows remain quarantined for the original account.
+      await persistOfflineStateWithTimeout();
+      saveToLocalStorageSafe();
+      updateSyncStatus(false, "تعذر تحميل بيانات هذا الحساب؛ بقيت البيانات الخاصة محجوبة حتى نجاح التحقق.");
+      return false;
+    }
     const saved = localStorage.getItem('abuDujana_db_v30');
     if (offlineSnapshotAvailable || saved) {
       try {
@@ -10099,8 +10132,8 @@ async function finalizeLoginState() {
 
   document.getElementById('changeTeacherPinBtn').classList.toggle('hidden', activeUser.type !== 'teacher');
   const attCard = document.getElementById('attendanceDashboardCard'), behCard = document.getElementById('behaviorDashboardCard');
-  if (attCard) attCard.classList.toggle('hidden', !canAccessAttendance());
-  if (behCard) behCard.classList.toggle('hidden', !canAccessBehavior());
+  if (attCard) attCard.classList.toggle('hidden', !privateDataReadyForScope || !canAccessAttendance());
+  if (behCard) behCard.classList.toggle('hidden', !privateDataReadyForScope || !canAccessBehavior());
   refreshSubstitutionDashboardCard();
   if (!isDistronStagedPilot()) {
     refreshDutyDashboardCard();
@@ -10366,8 +10399,8 @@ async function submitNewTeacherPin() {
 }
 
 /* ============ Navigation ============ */
-function goToAttendanceSection() { if (!canAccessAttendance()) { showToast('لا تملك صلاحية رصد الغياب.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('classesView').classList.remove('hidden'); renderClassesGrid(); }
-function goToBehaviorSection() { if (!canAccessBehavior()) { showToast('لا تملك صلاحية رصد السلوكيات.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
+function goToAttendanceSection() { if (!privateDataReadyForScope && !localOnlySession) { showToast('جارٍ التحقق من بيانات الحساب الحالي؛ لم تُعرض بيانات الحساب السابق.', 'info'); return; } if (!canAccessAttendance()) { showToast('لا تملك صلاحية رصد الغياب.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('classesView').classList.remove('hidden'); renderClassesGrid(); }
+function goToBehaviorSection() { if (!privateDataReadyForScope && !localOnlySession) { showToast('جارٍ التحقق من بيانات الحساب الحالي؛ لم تُعرض بيانات الحساب السابق.', 'info'); return; } if (!canAccessBehavior()) { showToast('لا تملك صلاحية رصد السلوكيات.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 async function backToDashboardSelection() {
   if (attendanceDirty) { const ok = await showConfirm('تغييرات في الحضور. مغادرة؟', { danger: true }); if (!ok) return; }
   if (behaviorDirty) { const ok = await showConfirm('تغييرات في السلوكيات. مغادرة؟', { danger: true }); if (!ok) return; }
@@ -13732,7 +13765,7 @@ function refreshDutyDashboardCard() {
   refreshMorningAssemblyLatenessCard();
   const card = document.getElementById('dutyDashboardCard'); if (!card) return;
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
-  const show = assignedTeacher && !distronDashboardStagePending(10000);
+  const show = privateDataReadyForScope && assignedTeacher && !distronDashboardStagePending(10000);
   card.classList.toggle('hidden', !show);
   if (!show) return;
   const label = document.getElementById('dutyDashboardTime'); if (!label) return;
@@ -13745,6 +13778,10 @@ function refreshDutyDashboardCard() {
   }
 }
 function openDutyView() {
+  if (!privateDataReadyForScope && !localOnlySession) {
+    showToast('جارٍ التحقق من بيانات حسابك؛ لم تُعرض سجلات الحساب السابق.', 'info');
+    return;
+  }
   const adminBypass = canBypassDutyPeriodWindow(activeUser);
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
   if (!adminBypass && !assignedTeacher) {
