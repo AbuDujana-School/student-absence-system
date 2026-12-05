@@ -84,9 +84,13 @@ begin
     -- A PIN rotation invalidates active sessions for this account immediately.
     if p_pin_hash is not null then
       delete from public.app_sessions
-       where principal_type = p_principal_role and principal_name = p_principal_name;
+       where principal_name = p_principal_name
+         and (principal_type = p_principal_role
+              or (p_principal_role = 'teacher' and principal_type = 'admin'));
       delete from public.student_affairs_sessions
-       where principal_type = p_principal_role and principal_name = p_principal_name;
+       where principal_name = p_principal_name
+         and (principal_type = p_principal_role
+              or (p_principal_role = 'teacher' and principal_type = 'admin'));
     end if;
     return jsonb_build_object('ok', true, 'action', 'updated', 'pin_rotated', p_pin_hash is not null);
   end if;
@@ -107,9 +111,13 @@ begin
   -- Remove only authentication material and sessions for the exact account.
   -- Attendance, behavior, duty, student, class, and historical records are untouched.
   delete from public.app_sessions
-   where principal_type = p_principal_role and principal_name = p_principal_name;
+   where principal_name = p_principal_name
+     and (principal_type = p_principal_role
+          or (p_principal_role = 'teacher' and principal_type = 'admin'));
   delete from public.student_affairs_sessions
-   where principal_type = p_principal_role and principal_name = p_principal_name;
+   where principal_name = p_principal_name
+     and (principal_type = p_principal_role
+          or (p_principal_role = 'teacher' and principal_type = 'admin'));
   delete from public.student_affairs_credentials
    where principal_type = p_principal_role and principal_name = p_principal_name;
   delete from public.student_affairs_permissions
