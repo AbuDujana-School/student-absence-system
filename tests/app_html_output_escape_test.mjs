@@ -140,11 +140,11 @@ const timetablePreview = blockBetween(
   "function timetableFindDayInText(sourceText) {",
 );
 assert.ok(
-  timetablePreview.includes('data-day="'+timetableEsc(day.weekday)+'"'),
+  timetablePreview.includes("data-day=\"'+timetableEsc(day.weekday)+'\""),
   "Imported weekday names must be escaped before entering HTML data attributes",
 );
 assert.equal(
-  timetablePreview.includes('data-day="'+day.weekday+'"'),
+  timetablePreview.includes("data-day=\"'+day.weekday+'\""),
   false,
   "Imported weekday names must never be interpolated raw into HTML attributes",
 );
