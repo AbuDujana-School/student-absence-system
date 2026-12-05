@@ -77,6 +77,34 @@ test("legacy NULL-role teacher rows remain valid targets for secure beneficiary 
   assert.doesNotMatch(legacyRoleMigration, /set role\s*=/i, "The migration must not rewrite legacy account role values");
 });
 
+
+test("offline credential hydration is restricted to the authenticated principal", () => {
+  const edgeAction = functionBody(
+    edge,
+    'if (body?.action === "app_get_own_offline_credential")',
+    'if (body?.action === "app_generate_unique_pins")'
+  );
+  assert.match(edgeAction, /readAuthorizedAppSession/);
+  assert.match(edgeAction, /currentAppPrincipal\(session\.principal\.type, session\.principal\.name\)/);
+  assert.match(edgeAction, /db\.from\("teachers"\)\.select\("pin_hash,pin_salt"\)\.eq\("name", principal\.name\)/);
+  assert.match(edgeAction, /credentialQuery\.or\("role\.is\.null,role\.eq\.teacher"\)/);
+  assert.match(edgeAction, /credentialQuery\.eq\("role", role\)/);
+  assert.match(edgeAction, /db\.from\("school_settings"\)[\s\S]*\.eq\("key", "admin_pin"\)/);
+  assert.doesNotMatch(edgeAction, /db\.from\("teachers"\)\.select\("\*"/);
+  assert.doesNotMatch(edgeAction, /db\.from\("teachers"\)\.select\("pin_hash,pin_salt"\)(?!\.eq\("name", principal\.name\))/);
+
+  const refresh = functionBody(
+    html,
+    "async function refreshOwnOfflineCredential()",
+    "async function appAdminPinUpsert("
+  );
+  assert.match(refresh, /action:\s*"app_get_own_offline_credential"/);
+  assert.match(refresh, /result\?\.principal\?\.name !== user\.name/);
+  assert.match(refresh, /result\?\.principal\?\.type !== user\.type/);
+  assert.match(refresh, /find\(item => item\.name === user\.name\)/);
+  assert.match(refresh, /await persistOfflineState\(\)/);
+});
+
 test("custom beneficiary permissions and deletion also require server confirmation", () => {
   const toggle = functionBody(html, "async function toggleCustomMorningAssemblyPermission(idx)", "async function deleteCustomUser(idx)");
   assert.match(toggle, /admin_update_beneficiary/);
