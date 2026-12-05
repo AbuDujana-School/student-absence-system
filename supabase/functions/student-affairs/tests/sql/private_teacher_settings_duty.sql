@@ -23,6 +23,15 @@ begin
     end if;
   end loop;
 
+  -- Preserve the server maintenance capability when running against PostgreSQL 17+.
+  if current_setting('server_version_num')::integer >= 170000 then
+    foreach v_table in array array['teachers','school_settings','duty_reports'] loop
+      if not has_table_privilege('service_role', format('public.%I', v_table), 'MAINTAIN') then
+        raise exception 'service_role must retain MAINTAIN on public.%', v_table;
+      end if;
+    end loop;
+  end if;
+
   if exists (
     select 1
     from pg_class c
