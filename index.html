@@ -7810,7 +7810,7 @@ function canReadAppDataGatewayTable(tableName) {
     return !(user.type === "admin" && permissions.additionalAdmin === true) ||
       permissions.teachers === true || permissions.users === true;
   } // Server strips credential fields and checks Additional Admin grants.
-  if (tableName === "school_settings") return true; // Server returns only non-secret app display settings.
+  if (tableName === "school_settings") return !(user.type === "admin" && permissions.additionalAdmin === true); // Match the server: Additional Admins skip this table but keep their separate granted routes.
   if (tableName === "duty_reports") {
     return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true ||
       (user.type === "teacher" && (permissions.duty === true || permissions.dutyToday !== false));
