@@ -296,6 +296,7 @@ jobs:
           );
           GRANT USAGE ON SCHEMA private TO anon, authenticated;
           GRANT SELECT ON private.app_sync_revisions TO anon, authenticated;
+          ALTER TABLE private.app_sync_revisions ENABLE ROW LEVEL SECURITY;
           CREATE FUNCTION private.bump_app_sync_revision()
           RETURNS trigger
           LANGUAGE plpgsql
