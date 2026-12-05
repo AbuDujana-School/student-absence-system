@@ -24,7 +24,7 @@ test("a failed required app-shell precache prevents activation and preserves the
     installHandler.indexOf("await Promise.race([") < installHandler.indexOf("await self.skipWaiting()"),
     "skipWaiting must happen only after the required shell cache completes"
   );
-  assert.match(installHandler, /const startupAssetPrecache =\\s*\\(async \\(\\) =>[\\s\\S]*?\\}\\)\\(\\)\\.catch/);
+  assert.match(installHandler, /const startupAssetPrecache =\s*\(async \(\) =>[\s\S]*?\}\)\(\)\.catch/);
 });
 
 test("activation removes only retired school app-shell caches and keeps the current static runtime cache", () => {
