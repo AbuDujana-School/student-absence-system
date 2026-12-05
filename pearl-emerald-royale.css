@@ -344,3 +344,258 @@
     }
   }
 }
+
+
+/*
+ * Pearl & Emerald Royale — Phase 2: working surfaces and shared interactions
+ * Cosmetic only. Does not change component visibility, dimensions/scroll logic,
+ * permission gates, status meaning, event handlers, or printed document output.
+ */
+@media screen {
+  /* Modal backdrops and dynamically created confirm/prompt surfaces. */
+  body:not(.login-mode) .modal-shell {
+    background: rgba(7, 29, 24, .68) !important;
+    backdrop-filter: blur(13px) saturate(112%);
+    -webkit-backdrop-filter: blur(13px) saturate(112%);
+  }
+
+  body:not(.login-mode) .modal-shell > div {
+    border: 1px solid rgba(224, 206, 159, .48) !important;
+    border-radius: 25px !important;
+    box-shadow: 0 28px 76px rgba(4, 28, 22, .34), inset 0 1px rgba(255, 255, 255, .78) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 252, .98), rgba(244, 248, 240, .97)) !important;
+  }
+
+  html.dark body:not(.login-mode) .modal-shell > div {
+    border-color: rgba(215, 184, 117, .3) !important;
+    background: linear-gradient(145deg, rgba(22, 46, 37, .99), rgba(12, 31, 25, .99)) !important;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .07) !important;
+  }
+
+  /* Keep overlay geometry and z-index rules untouched; only refine the veil. */
+  body:not(.login-mode) #selectPeriodModal:not(.hidden),
+  body:not(.login-mode) #changePinModal:not(.hidden),
+  body:not(.login-mode) #forcePinChangeModal:not(.hidden),
+  body:not(.login-mode) #forceAdminPinModal:not(.hidden),
+  body:not(.login-mode) #pinDisplayModal:not(.hidden),
+  body:not(.login-mode) #teacherPermissionsModal:not(.hidden),
+  body:not(.login-mode) #morningAssemblyResetModal:not(.hidden),
+  body:not(.login-mode) #reserveResetModal:not(.hidden) {
+    background-color: rgba(7, 29, 24, .72) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  body:not(.login-mode) #selectPeriodModal > div,
+  body:not(.login-mode) #changePinModal > div,
+  body:not(.login-mode) #forcePinChangeModal > div,
+  body:not(.login-mode) #forceAdminPinModal > div,
+  body:not(.login-mode) #pinDisplayModal > div,
+  body:not(.login-mode) #teacherPermissionsModal > div,
+  body:not(.login-mode) #morningAssemblyResetModal > div,
+  body:not(.login-mode) #reserveResetModal > div {
+    border-color: rgba(204, 220, 205, .82) !important;
+    box-shadow: 0 25px 68px rgba(7, 45, 34, .24), inset 0 1px rgba(255, 255, 255, .85) !important;
+  }
+
+  html.dark body:not(.login-mode) #selectPeriodModal > div,
+  html.dark body:not(.login-mode) #changePinModal > div,
+  html.dark body:not(.login-mode) #forcePinChangeModal > div,
+  html.dark body:not(.login-mode) #forceAdminPinModal > div,
+  html.dark body:not(.login-mode) #pinDisplayModal > div,
+  html.dark body:not(.login-mode) #teacherPermissionsModal > div,
+  html.dark body:not(.login-mode) #morningAssemblyResetModal > div,
+  html.dark body:not(.login-mode) #reserveResetModal > div {
+    border-color: rgba(215, 184, 117, .24) !important;
+    box-shadow: 0 28px 76px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  /* Administrative modal: retain its established layout and universal scroll fixes. */
+  body:not(.login-mode) #adminModal:not(.hidden) {
+    background-color: rgba(5, 29, 23, .76) !important;
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+  }
+
+  body:not(.login-mode) #adminModal > .glass-card {
+    border: 1px solid rgba(213, 184, 117, .38) !important;
+    box-shadow: 0 28px 80px rgba(4, 26, 20, .4), inset 0 1px rgba(255, 255, 255, .65) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 252, .97), rgba(242, 247, 240, .96)) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal > .glass-card {
+    border-color: rgba(215, 184, 117, .28) !important;
+    background: linear-gradient(145deg, #152e25, #0d211b) !important;
+    box-shadow: 0 30px 84px rgba(0, 0, 0, .48), inset 0 1px rgba(255, 255, 255, .06) !important;
+  }
+
+  body:not(.login-mode) #adminModal > .glass-card > div:first-child {
+    background: linear-gradient(112deg, #0b342b, #0d5945 58%, #0a4035) !important;
+    border-bottom: 1px solid rgba(226, 203, 151, .4);
+  }
+
+  html.dark body:not(.login-mode) #adminModal > .glass-card > div:first-child {
+    background: linear-gradient(112deg, #071f19, #0c3b2e 58%, #092a22) !important;
+  }
+
+  body:not(.login-mode) #adminModal #adminContentSection > div.grid.grid-cols-2 {
+    background: linear-gradient(140deg, rgba(238, 245, 237, .86), rgba(250, 249, 241, .9)) !important;
+    border-color: rgba(202, 218, 201, .85) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .78);
+  }
+
+  html.dark body:not(.login-mode) #adminModal #adminContentSection > div.grid.grid-cols-2 {
+    background: linear-gradient(140deg, rgba(12, 37, 29, .94), rgba(18, 43, 34, .94)) !important;
+    border-color: rgba(171, 204, 181, .16) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .05);
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab {
+    min-height: 44px;
+    border-radius: 13px !important;
+    border-color: rgba(195, 214, 198, .86) !important;
+    box-shadow: 0 4px 12px -8px rgba(9, 56, 41, .36), inset 0 1px rgba(255, 255, 255, .9) !important;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:not(.bg-emerald-50):not(.bg-amber-100) {
+    background: linear-gradient(145deg, #fffefa, #f1f6ef) !important;
+    color: #38574a !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab.bg-emerald-50 {
+    background: linear-gradient(135deg, #d9efe4, #c7e6d7) !important;
+    border-color: #8fc6aa !important;
+    color: #075d45 !important;
+    box-shadow: 0 7px 18px -10px rgba(7, 112, 78, .5), inset 0 1px rgba(255, 255, 255, .8) !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab.bg-amber-100 {
+    background: linear-gradient(135deg, #f6edda, #ecddb8) !important;
+    border-color: #d8bd80 !important;
+    color: #70501f !important;
+    box-shadow: 0 7px 18px -10px rgba(139, 102, 39, .42), inset 0 1px rgba(255, 255, 255, .76) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab:not(.bg-emerald-50):not(.bg-amber-100) {
+    background: linear-gradient(145deg, #1b3b30, #142e25) !important;
+    border-color: rgba(161, 198, 175, .17) !important;
+    color: #d6e8dc !important;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, .14), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab.bg-emerald-50 {
+    background: linear-gradient(135deg, #164e3b, #123d30) !important;
+    border-color: rgba(106, 190, 151, .45) !important;
+    color: #d9f4e4 !important;
+  }
+
+  html.dark body:not(.login-mode) #adminModal .admin-tab.bg-amber-100 {
+    background: linear-gradient(135deg, #564321, #40351f) !important;
+    border-color: rgba(215, 184, 117, .48) !important;
+    color: #f6e8c4 !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:hover {
+    transform: translateY(-1px);
+    border-color: rgba(166, 194, 167, .95) !important;
+    box-shadow: 0 8px 16px -10px rgba(6, 74, 51, .42), inset 0 1px rgba(255, 255, 255, .85) !important;
+  }
+
+  body:not(.login-mode) #adminModal .admin-tab:active {
+    transform: scale(.985);
+  }
+
+  /* Student attendance/behavior workspace: refine the surfaces, not status controls. */
+  body:not(.login-mode) #attendanceView > .glass-card:first-child,
+  body:not(.login-mode) #behaviorSessionView > .glass-card:first-child,
+  body:not(.login-mode) #dutyClassesView > .glass-card:first-child {
+    border-color: rgba(199, 217, 201, .86) !important;
+    box-shadow: 0 12px 30px -20px rgba(15, 66, 49, .3), inset 0 1px rgba(255, 255, 255, .75) !important;
+  }
+
+  body:not(.login-mode) #attendanceView > .glass-card:nth-child(2),
+  body:not(.login-mode) #behaviorSessionView > .glass-card:nth-child(2) {
+    border-color: rgba(197, 216, 200, .8) !important;
+    box-shadow: 0 15px 34px -23px rgba(12, 64, 48, .34), inset 0 1px rgba(255, 255, 255, .76) !important;
+  }
+
+  body:not(.login-mode) #attendanceView #studentsListContainer,
+  body:not(.login-mode) #behaviorSessionView #behaviorStudentsListContainer {
+    background: linear-gradient(180deg, rgba(249, 251, 247, .96), rgba(239, 246, 239, .92)) !important;
+    border-color: rgba(208, 222, 207, .78);
+  }
+
+  html.dark body:not(.login-mode) #attendanceView #studentsListContainer,
+  html.dark body:not(.login-mode) #behaviorSessionView #behaviorStudentsListContainer {
+    background: linear-gradient(180deg, rgba(12, 31, 25, .94), rgba(16, 41, 32, .96)) !important;
+    border-color: rgba(151, 190, 166, .16);
+  }
+
+  body:not(.login-mode) #attendanceView .student-row,
+  body:not(.login-mode) #behaviorSessionView .student-row {
+    border-color: rgba(203, 218, 202, .56) !important;
+    transition: background .16s ease, border-color .16s ease !important;
+  }
+
+  body:not(.login-mode) #attendanceView .student-row:hover,
+  body:not(.login-mode) #behaviorSessionView .student-row:hover {
+    background: rgba(220, 239, 226, .54) !important;
+  }
+
+  html.dark body:not(.login-mode) #attendanceView .student-row:hover,
+  html.dark body:not(.login-mode) #behaviorSessionView .student-row:hover {
+    background: rgba(38, 91, 68, .22) !important;
+  }
+
+  /* Keep the semantic state colors and button classes untouched. */
+  body:not(.login-mode) .status-btn,
+  body:not(.login-mode) .status-btn:hover,
+  body:not(.login-mode) .status-btn:active {
+    filter: none;
+  }
+
+  /* Toasts: the success/error/info hues are intentionally preserved. */
+  body:not(.login-mode) #toastContainer > div {
+    border-radius: 17px !important;
+    box-shadow: 0 15px 34px rgba(4, 30, 23, .28), inset 0 1px rgba(255, 255, 255, .12) !important;
+    backdrop-filter: blur(15px) saturate(116%);
+    -webkit-backdrop-filter: blur(15px) saturate(116%);
+  }
+
+  body:not(.login-mode) #toastContainer button {
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 9px;
+  }
+
+  @media (max-width: 640px) {
+    body:not(.login-mode) #toastContainer {
+      top: max(10px, env(safe-area-inset-top)) !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      padding-inline: 12px !important;
+    }
+
+    body:not(.login-mode) #adminModal .admin-tab {
+      min-height: 42px;
+      padding: 10px 7px !important;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    body:not(.login-mode) #adminModal .admin-tab i {
+      flex: 0 0 auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body:not(.login-mode) #adminModal .admin-tab,
+    body:not(.login-mode) #attendanceView .student-row,
+    body:not(.login-mode) #behaviorSessionView .student-row {
+      transition: none !important;
+    }
+  }
+}
