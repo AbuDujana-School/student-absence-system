@@ -92,3 +92,16 @@ assert.equal(
   false,
   "Raw HTML from a stored timetable owner name must not reach the details panel",
 );
+const activityStats = blockBetween(
+  "async function loadStudentAffairsActivityStats()",
+  "function printStudentAffairsActivityPdf()",
+);
+assert.ok(
+  activityStats.includes("escapeHtml(error?.message||'تعذر تحميل التقرير.')"),
+  "Server and network errors must be HTML-escaped before rendering in the activity panel",
+);
+assert.equal(
+  activityStats.includes("String(error?.message||'تعذر تحميل التقرير.')"),
+  false,
+  "Raw server error messages must never be inserted into activity-panel HTML",
+);
