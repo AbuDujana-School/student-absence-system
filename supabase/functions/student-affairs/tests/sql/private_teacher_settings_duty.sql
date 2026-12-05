@@ -18,7 +18,11 @@ begin
     end if;
     if not has_table_privilege('service_role', format('public.%I', v_table), 'SELECT')
       or not has_table_privilege('service_role', format('public.%I', v_table), 'INSERT')
-      or not has_table_privilege('service_role', format('public.%I', v_table), 'UPDATE') then
+      or not has_table_privilege('service_role', format('public.%I', v_table), 'UPDATE')
+      or not has_table_privilege('service_role', format('public.%I', v_table), 'DELETE')
+      or not has_table_privilege('service_role', format('public.%I', v_table), 'TRUNCATE')
+      or not has_table_privilege('service_role', format('public.%I', v_table), 'REFERENCES')
+      or not has_table_privilege('service_role', format('public.%I', v_table), 'TRIGGER') then
       raise exception 'service_role must retain required protected access to public.%', v_table;
     end if;
   end loop;
