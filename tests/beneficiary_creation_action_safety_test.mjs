@@ -21,8 +21,7 @@ test("ordinary beneficiary creation cannot elevate accounts or overwrite Student
   const end = edge.indexOf('if (body?.action === "admin_update_beneficiary"', start);
   const handler = edge.slice(start, end);
   assert.ok(handler.includes("permissions.admin === true || permissions.additionalAdmin === true"));
-  assert.ok(handler.includes("studentAffairsOwnedKeys"));
-  assert.ok(handler.includes("hasStudentAffairsOwnedValue(permissions[key])"));
+  assert.ok(handler.includes("hasStudentAffairsOwnedPermissions(permissions)"));
   assert.ok(handler.includes('if (role === "teacher") permissions.mustChangePin = true;'));
   assert.ok(handler.includes("hasSecretField(permissions)"));
 });
