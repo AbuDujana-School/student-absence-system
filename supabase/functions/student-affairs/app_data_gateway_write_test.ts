@@ -51,7 +51,7 @@ async function responseBody(response: Response) { return await response.json(); 
 
 Deno.test("write gateway rejects missing app sessions before touching the database", async () => {
   const { deps, calls } = fixture({ session: null });
-  const response = await request({ table: "attendance", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
+  const response = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   assertEquals(response.status, 401);
   assertEquals(calls.length, 0);
 });
@@ -60,7 +60,7 @@ Deno.test("teacher can upsert attendance in any school class returned by the ser
   const { deps, calls } = fixture();
   const response = await request({
     table: "attendance",
-    rows: [{ record_key: "r1", date_str: "2026-12-03", class_name: "5/1", period: "1", teacher_name: "Teacher A", records: { "Student A": "absent" } }],
+    rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", class_name: "5/1", period: "1", teacher_name: "Teacher A", records: { "Student A": "absent" } }],
   }, deps);
   assertEquals(response.status, 200);
   assertEquals(await responseBody(response), { ok: true, table: "attendance", saved_count: 1 });
@@ -72,31 +72,78 @@ Deno.test("teacher can upsert attendance in any school class returned by the ser
 
 Deno.test("teacher can write both attendance and behavior in any school class but only under their own identity", async () => {
   const otherTeacher = fixture();
-  const other = await request({ table: "attendance", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher B" }] }, otherTeacher.deps);
+  const other = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher B" }] }, otherTeacher.deps);
   assertEquals(other.status, 403);
   assertEquals(otherTeacher.calls.length, 0);
 
   const anyAttendanceClass = fixture();
-  const attendance = await request({ table: "attendance", rows: [{ record_key: "r2", class_name: "6/1", teacher_name: "Teacher A" }] }, anyAttendanceClass.deps);
+  const attendance = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_6/1_p2", date_str: "2026-12-03", period: 2, class_name: "6/1", teacher_name: "Teacher A" }] }, anyAttendanceClass.deps);
   assertEquals(attendance.status, 200);
   assert(anyAttendanceClass.calls.some(([kind]) => kind === "upsert"));
 
-  const anyBehaviorClass = fixture();
-  const behavior = await request({ table: "behaviors", rows: [{ record_key: "r3", class_name: "7/1", teacher_name: "Teacher A" }] }, anyBehaviorClass.deps);
+  const behaviorEnabledTeacher = { ...teacher, permissions: { attendance: true, behavior: true } };
+  const anyBehaviorClass = fixture({ principal: behaviorEnabledTeacher });
+  const behavior = await request({ table: "behaviors", rows: [{ record_key: "2026-12-03_7/1_p1", date_str: "2026-12-03", period: 1, class_name: "7/1", teacher_name: "Teacher A" }] }, anyBehaviorClass.deps);
   assertEquals(behavior.status, 200);
   assert(anyBehaviorClass.calls.some(([kind]) => kind === "upsert"));
 
   const outsideSchool = fixture();
-  const outside = await request({ table: "attendance", rows: [{ record_key: "r4", class_name: "10/1", teacher_name: "Teacher A" }] }, outsideSchool.deps);
+  const outside = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_10/1_p1", date_str: "2026-12-03", period: 1, class_name: "10/1", teacher_name: "Teacher A" }] }, outsideSchool.deps);
   assertEquals(outside.status, 403);
   assertEquals(outsideSchool.calls.length, 0);
+});
+
+Deno.test("a teacher with an explicitly revoked behavior permission cannot write behavior rows", async () => {
+  const restrictedTeacher = { ...teacher, permissions: { attendance: true, behavior: false } };
+  const { deps, calls } = fixture({ principal: restrictedTeacher });
+  const response = await request({
+    table: "behaviors",
+    rows: [{ record_key: "2026-12-03_7/1_p1", date_str: "2026-12-03", period: 1, class_name: "7/1", teacher_name: "Teacher A" }],
+  }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("teacher cannot submit an allowed class while targeting another class's record key", async () => {
+  const { deps, calls } = fixture();
+  const response = await request({
+    table: "attendance",
+    rows: [{
+      record_key: "2026-12-03_6/1_p2",
+      date_str: "2026-12-03",
+      class_name: "5/1",
+      period: 1,
+      teacher_name: "Teacher A",
+      records: { "Student A": "absent" },
+    }],
+  }, deps);
+  assertEquals(response.status, 400);
+  assertEquals(calls.length, 0);
+});
+
+Deno.test("attendance and behavior write keys require a real ISO date and school period", async () => {
+  const malformedDate = fixture();
+  const badDate = await request({
+    table: "attendance",
+    rows: [{ record_key: "2026-02-30_5/1_p1", date_str: "2026-02-30", class_name: "5/1", period: 1, teacher_name: "Teacher A" }],
+  }, malformedDate.deps);
+  assertEquals(badDate.status, 400);
+  assertEquals(malformedDate.calls.length, 0);
+
+  const invalidPeriod = fixture();
+  const badPeriod = await request({
+    table: "behaviors",
+    rows: [{ record_key: "2026-12-03_5/1_p9", date_str: "2026-12-03", class_name: "5/1", period: 9, teacher_name: "Teacher A" }],
+  }, invalidPeriod.deps);
+  assertEquals(badPeriod.status, 400);
+  assertEquals(invalidPeriod.calls.length, 0);
 });
 
 Deno.test("a mixed-scope batch is rejected in full before any row is saved", async () => {
   const { deps, calls } = fixture();
   const response = await request({ table: "attendance", rows: [
-    { record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" },
-    { record_key: "r2", class_name: "10/1", teacher_name: "Teacher A" },
+    { record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" },
+    { record_key: "2026-12-03_10/1_p1", date_str: "2026-12-03", period: 1, class_name: "10/1", teacher_name: "Teacher A" },
   ] }, deps);
   assertEquals(response.status, 403);
   assertEquals(calls.length, 0);
@@ -119,7 +166,7 @@ Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and d
   const credential = await request({ table: "teachers", rows: [{ name: "Teacher B", pin_hash: "secret", pin_salt: "salt" }] }, deps);
   const adminPin = await request({ table: "school_settings", rows: [{ key: "admin_pin", value: { hash: "secret", salt: "salt" } }] }, deps);
   const unknown = await request({ table: "students", rows: [{ class_name: "5/1", student_name: "Student A", is_admin: true }] }, deps);
-  const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
+  const deleteLike = await request({ table: "attendance", operation: "delete", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   const duty = await request({ table: "duty_reports", rows: [{ id: "d1", reported_by: "Teacher A" }] }, deps);
   assertEquals(credential.status, 403);
   assertEquals(adminPin.status, 400);
@@ -131,7 +178,7 @@ Deno.test("PIN hashes, salts, admin PIN settings, unknown columns, deletes and d
 
 Deno.test("database failure returns a safe error without claiming success", async () => {
   const { deps } = fixture({ dbError: { code: "42501", message: "sensitive database detail" } });
-  const response = await request({ table: "attendance", rows: [{ record_key: "r1", class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
+  const response = await request({ table: "attendance", rows: [{ record_key: "2026-12-03_5/1_p1", date_str: "2026-12-03", period: 1, class_name: "5/1", teacher_name: "Teacher A" }] }, deps);
   assertEquals(response.status, 500);
   assertEquals((await responseBody(response)).error.includes("sensitive database detail"), false);
 });

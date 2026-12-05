@@ -7,6 +7,7 @@ import {
   extractAppBearerToken,
   hashAppSessionToken,
   isAppSessionActive,
+  isLinkedStudentAffairsSessionCurrent,
   isValidAppPin,
   isValidAppSessionToken,
   issueAppSession,
@@ -15,6 +16,8 @@ import {
   projectAppPrincipal,
   resolveAppPrincipal,
   appCredentialLookupKey,
+  projectStoredUserAppPrincipal,
+  hasDelegatedFullAdminAccess,
 } from "./app_auth_policy.ts";
 
 Deno.test("general app PIN accepts only 4–10 numeric digits", () => {
@@ -66,6 +69,63 @@ Deno.test("session expiry must be a valid future timestamp", () => {
   if (isAppSessionActive(null, now)) throw new Error("Missing expiry accepted");
 });
 
+
+Deno.test("linked Student Affairs sessions require the exact active parent app session", () => {
+  const hash = "a".repeat(64);
+  const now = Date.parse("2026-12-04T10:00:00.000Z");
+  const linked = { app_session_hash: hash, principal_type: "teacher", principal_name: "Teacher A" };
+  const appRecord: AppSessionRecord = {
+    token_hash: hash,
+    principal_type: "teacher",
+    principal_name: "Teacher A",
+    expires_at: "2026-12-04T11:00:00.000Z",
+  };
+  if (!isLinkedStudentAffairsSessionCurrent(linked, appRecord, { type: "teacher", name: "Teacher A" }, now)) {
+    throw new Error("A valid linked app session was rejected");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, null, { type: "teacher", name: "Teacher A" }, now)) {
+    throw new Error("A revoked or missing parent app session was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, appRecord, { type: "teacher", name: "Teacher B" }, now)) {
+    throw new Error("A parent session for a different principal was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(linked, appRecord, null, now)) {
+    throw new Error("A deleted or invalid canonical principal was accepted");
+  }
+  if (isLinkedStudentAffairsSessionCurrent(
+    linked,
+    { ...appRecord, expires_at: "2026-12-04T09:59:59.000Z" },
+    { type: "teacher", name: "Teacher A" },
+    now,
+  )) throw new Error("An expired parent app session was accepted");
+  if (isLinkedStudentAffairsSessionCurrent(
+    { ...linked, app_session_hash: "invalid" },
+    appRecord,
+    { type: "teacher", name: "Teacher A" },
+    now,
+  )) throw new Error("A malformed parent-session hash was accepted");
+});
+
+Deno.test("linked Additional Admin session preserves canonical reclassification", () => {
+  const hash = "b".repeat(64);
+  const appRecord: AppSessionRecord = {
+    token_hash: hash,
+    principal_type: "teacher",
+    principal_name: "Additional Admin",
+    expires_at: "2026-12-04T11:00:00.000Z",
+  };
+  const linked = {
+    app_session_hash: hash,
+    principal_type: "admin",
+    principal_name: "Additional Admin",
+  };
+  if (!isLinkedStudentAffairsSessionCurrent(
+    linked,
+    appRecord,
+    { type: "admin", name: "Additional Admin" },
+    Date.parse("2026-12-04T10:00:00.000Z"),
+  )) throw new Error("A valid teacher-to-Additional-Admin reclassification was rejected");
+});
 
 Deno.test("server session tokens are opaque 256-bit hex values and hash deterministically", async () => {
   const first = createAppSessionToken();
@@ -298,3 +358,61 @@ Deno.test("single-flight async loader performs one shared legacy-secret lookup f
   }
 });
 
+
+
+Deno.test("an existing teacher session is reclassified when the canonical row becomes an Additional Admin", () => {
+  const principal = projectStoredUserAppPrincipal("teacher", {
+    name: "Additional Admin",
+    role: "teacher",
+    must_change_pin: true,
+    permissions: {
+      admin: true,
+      additionalAdmin: true,
+      studstats: true,
+      additionalAdminOverrides: { studstats: false, security: false },
+    },
+  });
+  if (!principal || principal.type !== "admin" || principal.adminScope !== "additional") {
+    throw new Error("A stale teacher session was not reclassified as an Additional Admin");
+  }
+  if (principal.permissions.admin !== false || principal.permissions.studstats !== false ||
+      principal.permissions.security !== false) {
+    throw new Error("Additional Admin effective permissions or overrides were not applied");
+  }
+  if (principal.mustChangePin !== true) throw new Error("The existing PIN-change requirement was lost");
+  if (hasDelegatedFullAdminAccess(principal)) throw new Error("An Additional Admin received delegated full-admin access");
+});
+
+Deno.test("a normal teacher keeps the teacher identity and explicit delegated-admin behavior", () => {
+  const principal = projectStoredUserAppPrincipal("teacher", {
+    name: "Delegated Teacher Admin",
+    role: "teacher",
+    permissions: { admin: true, studstats: false },
+  });
+  if (!principal || principal.type !== "teacher") throw new Error("A normal teacher was unexpectedly reclassified");
+  if (!hasDelegatedFullAdminAccess(principal)) throw new Error("A delegated full administrator lost its explicit bypass");
+});
+
+Deno.test("custom users cannot be reclassified by an Additional Admin marker", () => {
+  const principal = projectStoredUserAppPrincipal("custom", {
+    name: "Custom User",
+    role: "custom",
+    permissions: { additionalAdmin: true, admin: true, studstats: true },
+  });
+  if (!principal || principal.type !== "custom" || principal.adminScope !== undefined) {
+    throw new Error("A custom account was elevated by an Additional Admin marker");
+  }
+  if (hasDelegatedFullAdminAccess(principal)) throw new Error("A custom account received delegated full-admin access");
+});
+
+Deno.test("stored user principal projection rejects role changes that invalidate the session", () => {
+  if (projectStoredUserAppPrincipal("teacher", { name: "Changed Role", role: "custom", permissions: {} }) !== null) {
+    throw new Error("A teacher session survived a change to the custom role");
+  }
+  if (projectStoredUserAppPrincipal("custom", { name: "Changed Role", role: "teacher", permissions: {} }) !== null) {
+    throw new Error("A custom session survived a change to the teacher role");
+  }
+  if (projectStoredUserAppPrincipal("admin", { name: "Admin", role: "teacher", permissions: {} }) !== null) {
+    throw new Error("An unsupported stored principal type was accepted");
+  }
+});

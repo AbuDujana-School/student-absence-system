@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
+import { AnalyticsIncompleteError, fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 
 type Response = { data: any[] | null; error: Error | null; count?: number | null };
 
@@ -62,8 +62,8 @@ Deno.test("analytics reader skips empty table scopes", async () => {
 
 Deno.test("analytics reader falls back to per-class attendance reads when batch is too large", async () => {
   const classes = ["9/1", "9/2"];
-  const first = [{ class_name: "9/1", record_key: "a-1", date_str: "2026-11-01", records: {} }];
-  const second = [{ class_name: "9/2", record_key: "a-2", date_str: "2026-11-02", records: {} }];
+  const first = Array.from({ length: 11 }, (_, index) => ({ class_name: "9/1", record_key: "a-" + index, date_str: "2026-11-01", records: {} }));
+  const second = Array.from({ length: 22 }, (_, index) => ({ class_name: "9/2", record_key: "b-" + index, date_str: "2026-11-02", records: {} }));
   const db = mockDb([
     { data: Array.from({ length: 5000 }, () => ({ class_name: "9/1" })), error: null, count: 5001 },
     { data: first, error: null, count: 11 },
@@ -72,7 +72,7 @@ Deno.test("analytics reader falls back to per-class attendance reads when batch 
 
   const result = await fetchAnalyticsBatch(db, classes, [], "2026-01-01", "2026-12-31");
 
-  assertEquals(result.attendanceRowsByClass.get("9/1")?.length, 1);
+  assertEquals(result.attendanceRowsByClass.get("9/1")?.length, 11);
   assertEquals(result.attendanceSessionsByClass.get("9/1"), 11);
   assertEquals(result.attendanceSessionsByClass.get("9/2"), 22);
   assertEquals(db.calls.filter((call) => call.table === "attendance").length, 3);
@@ -94,18 +94,19 @@ Deno.test("analytics reader falls back to per-class behavior HEAD counts for lar
   assertEquals(db.calls[1].selectOptions, { count: "exact", head: true });
 });
 
-Deno.test("analytics reader falls back when exact count metadata is missing", async () => {
+Deno.test("analytics reader rejects attendance when the exact per-class count is unavailable", async () => {
   const classes = ["9/1"];
   const rows = [{ class_name: "9/1", record_key: "a-1", date_str: "2026-11-01", records: {} }];
   const db = mockDb([
     { data: rows, error: null, count: null },
-    { data: rows, error: null, count: 1 },
+    { data: rows, error: null, count: null },
   ]);
 
-  const result = await fetchAnalyticsBatch(db, classes, [], "2026-01-01", "2026-12-31");
-
-  assertEquals(result.attendanceRowsByClass.get("9/1")?.length, 1);
-  assertEquals(result.attendanceSessionsByClass.get("9/1"), 1);
+  await assertRejects(
+    () => fetchAnalyticsBatch(db, classes, [], "2026-01-01", "2026-12-31"),
+    AnalyticsIncompleteError,
+    "تعذر احتساب التحليل بدقة للصف 9/1",
+  );
   assertEquals(db.calls.length, 2);
 });
 
@@ -126,5 +127,20 @@ Deno.test("analytics reader propagates database errors", async () => {
     () => fetchAnalyticsBatch(db, ["9/1"], [], "2026-01-01", "2026-12-31"),
     Error,
     "تعذر تحميل التحليلات",
+  );
+});
+
+Deno.test("analytics reader rejects a per-class attendance page that omits rows", async () => {
+  const rows = Array.from({ length: 5000 }, (_, index) => ({
+    class_name: "9/1", record_key: "a-" + index, date_str: "2026-11-01", records: {},
+  }));
+  const db = mockDb([
+    { data: rows, error: null, count: 5001 },
+    { data: rows, error: null, count: 5001 },
+  ]);
+  await assertRejects(
+    () => fetchAnalyticsBatch(db, ["9/1"], [], "2026-01-01", "2026-12-31"),
+    AnalyticsIncompleteError,
+    "تم تحميل 5000 من 5001",
   );
 });

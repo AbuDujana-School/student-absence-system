@@ -4,10 +4,30 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/pending-migrations/**"
       - "supabase/functions/student-affairs/tests/sql/legacy_public_import_rpc_lockdown.sql"
       - "supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql"
+      - "supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql"
+      - "supabase/functions/student-affairs/tests/sql/public_default_privileges.sql"
+      - "supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql"
+      - "supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql"
+      - "supabase/functions/student-affairs/tests/sql/public_classes_maintain_lockdown.sql"
+      - "supabase/functions/student-affairs/beneficiary_permissions_policy.ts"
+      - "supabase/functions/student-affairs/index.ts"
+      - "supabase/functions/student-affairs/duty_report_authorization.ts"
+      - "supabase/functions/student-affairs/duty_report_authorization_test.ts"
+      - "supabase/functions/student-affairs/duty_report_policy.ts"
+      - "supabase/functions/student-affairs/duty_report_policy_test.ts"
+      - "supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/app_credential_migration_safety_test.mjs"
+      - "tests/app_secure_sensitive_write_routing.mjs"
+      - "tests/beneficiary_creation_action_safety_test.mjs"
+      - "tests/beneficiary-admin-actions.test.mjs"
+      - "tests/app-sync-gateway-write-routing.test.mjs"
       - "index.html"
+      - "sw.js"
+      - "tests/pwa-update-policy.test.mjs"
       - ".github/workflows/security-hardening-tests.yml"
   push:
     branches:
@@ -144,3 +164,324 @@ jobs:
 
       - name: Verify browser roles are denied and service role retains reads
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_school_record_reads.sql
+
+  public-classes-maintain-lockdown:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: classes_maintain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d classes_maintain_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: classes_maintain_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Confirm PostgreSQL 17 MAINTAIN support
+        run: test "$(psql -Atqc 'SHOW server_version_num')" -ge 170000
+
+      - name: Prepare PostgreSQL 17 class-directory grants
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE TABLE public.classes (name text PRIMARY KEY);
+          CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY, date_str text NOT NULL, day_num text, period integer,
+            class_name text, subject text, teacher_name text, reported_by text,
+            status text DEFAULT 'pending', reviewed_by text, reviewed_at timestamptz,
+            created_at timestamptz DEFAULT now()
+          );
+          CREATE SEQUENCE public.existing_sequence_acl_probe;
+          GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, MAINTAIN ON public.classes TO anon, authenticated;
+          GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN
+            ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.classes, public.teachers, public.school_settings, public.duty_reports TO service_role;
+          ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY public_read_classes ON public.classes
+            FOR SELECT TO anon, authenticated USING (true);
+          CREATE POLICY public_all_teachers ON public.teachers
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports
+            FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
+          VALUES ('__security_fixture_teacher__','teacher','fixture-pin-hash','fixture-pin-salt','{"category":"علوم"}'::jsonb);
+          INSERT INTO public.school_settings(key, value)
+          VALUES ('admin_pin','{"hash":"fixture-admin-hash","salt":"fixture-admin-salt"}'::jsonb);
+          INSERT INTO public.duty_reports(id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by)
+          VALUES ('__security_fixture_duty__','2026-12-04','5',1,'9/1','رياضيات','معلم تجريبي','مبلّغ تجريبي','pending',NULL);
+          SQL
+
+      - name: Revoke direct browser access to teacher accounts, settings and duty reports
+        run: psql -v ON_ERROR_STOP=1 -f supabase/pending-migrations/20261205120000_private_teacher_settings_duty.sql
+
+      - name: Verify protected teacher/settings/duty tables retain server access and no MAINTAIN
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql
+
+      - name: Revoke browser maintenance privilege without disabling class reads
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205010000_revoke_browser_maintain_classes.sql
+
+      - name: Verify anon and authenticated retain class reads but not MAINTAIN
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_classes_maintain_lockdown.sql
+
+  private-teacher-settings-duty:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: private_teacher_settings_duty_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify least-privilege GitHub Actions token permissions
+        run: node tests/workflow_permissions_test.mjs
+
+      - name: Verify PWA security-release update behavior
+        run: node --test tests/pwa-update-policy.test.mjs
+
+      - name: Verify sensitive browser reads and writes use app sessions
+        run: |
+          node tests/app_secure_school_reads_test.mjs
+          node tests/app_credential_migration_safety_test.mjs
+          node tests/app_secure_sensitive_write_routing.mjs
+          node tests/beneficiary_creation_action_safety_test.mjs
+          node --test tests/beneficiary-admin-actions.test.mjs
+          node --test tests/app-sync-gateway-write-routing.test.mjs
+
+      - name: Set up Deno for authenticated gateway and PIN policies
+        uses: denoland/setup-deno@v2
+
+      - name: Type-check the protected Student Affairs Edge Function
+        run: deno check supabase/functions/student-affairs/index.ts
+
+      - name: Run app-data gateway, HTML output and duty-report policy tests
+        run: |
+          node tests/reserve_html_escape_test.mjs
+          node tests/app_html_output_escape_test.mjs
+          deno test supabase/functions/student-affairs/app_data_gateway_policy_test.ts
+          deno test supabase/functions/student-affairs/app_data_gateway_handler_test.ts
+          deno test supabase/functions/student-affairs/app_data_gateway_write_test.ts
+          deno test supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts
+          deno test supabase/functions/student-affairs/duty_report_policy_test.ts
+          deno test supabase/functions/student-affairs/duty_report_authorization_test.ts
+          deno test supabase/functions/student-affairs/login_rate_limit_test.ts
+          deno test supabase/functions/student-affairs/activity_monitor_policy_test.ts
+          deno test supabase/functions/student-affairs/analytics_batch_fetch_test.ts
+
+      - name: Start isolated PostgreSQL
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb private_teacher_settings_duty_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d private_teacher_settings_duty_test
+
+      - name: Prepare isolated roles and protected school tables
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          -- Mirror the one intentionally public, metadata-only sync manifest RPC.
+          CREATE SCHEMA private;
+          CREATE TABLE private.app_sync_revisions (
+            table_name text PRIMARY KEY,
+            revision bigint NOT NULL,
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          GRANT USAGE ON SCHEMA private TO anon, authenticated;
+          GRANT SELECT ON private.app_sync_revisions TO anon, authenticated;
+          ALTER TABLE private.app_sync_revisions ENABLE ROW LEVEL SECURITY;
+          CREATE FUNCTION private.bump_app_sync_revision()
+          RETURNS trigger
+          LANGUAGE plpgsql
+          SECURITY DEFINER
+          SET search_path TO pg_catalog, private
+          AS $function$
+          BEGIN
+            INSERT INTO private.app_sync_revisions AS current_revision(table_name, revision, updated_at)
+            VALUES (TG_TABLE_NAME, 1, clock_timestamp())
+            ON CONFLICT (table_name) DO UPDATE
+              SET revision = current_revision.revision + 1,
+                  updated_at = EXCLUDED.updated_at;
+            RETURN NULL;
+          END;
+          $function$;
+          REVOKE ALL ON FUNCTION private.bump_app_sync_revision() FROM PUBLIC, anon, authenticated, service_role;
+          CREATE TABLE public.sync_manifest_trigger_probe (id bigint PRIMARY KEY);
+          GRANT INSERT ON public.sync_manifest_trigger_probe TO service_role;
+          CREATE TRIGGER sync_manifest_trigger_probe_after_insert
+          AFTER INSERT ON public.sync_manifest_trigger_probe
+          FOR EACH ROW EXECUTE FUNCTION private.bump_app_sync_revision();
+          CREATE FUNCTION public.get_app_sync_manifest()
+          RETURNS jsonb
+          LANGUAGE sql
+          STABLE
+          SET search_path TO pg_catalog, private
+          AS $function$
+            SELECT COALESCE(jsonb_object_agg(table_name, revision ORDER BY table_name), '{}'::jsonb)
+            FROM private.app_sync_revisions;
+          $function$;
+          REVOKE ALL ON FUNCTION public.get_app_sync_manifest() FROM PUBLIC;
+          GRANT EXECUTE ON FUNCTION public.get_app_sync_manifest() TO anon, authenticated, service_role;
+          CREATE TABLE public.teachers (name text PRIMARY KEY, role text, pin_hash text, pin_salt text, permissions jsonb);
+          CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          CREATE TABLE public.duty_reports (
+            id text PRIMARY KEY,
+            date_str text NOT NULL,
+            day_num text,
+            period integer,
+            class_name text,
+            subject text,
+            teacher_name text,
+            reported_by text,
+            status text DEFAULT 'pending',
+            reviewed_by text,
+            reviewed_at timestamptz,
+            created_at timestamptz DEFAULT now()
+          );
+          CREATE TABLE public.student_affairs_permissions (
+            principal_type text NOT NULL CHECK (principal_type IN ('teacher','custom')),
+            principal_name text NOT NULL,
+            allowed_classes text[] NOT NULL DEFAULT '{}',
+            can_read_attendance boolean NOT NULL DEFAULT false,
+            can_read_behavior boolean NOT NULL DEFAULT false,
+            can_view_analytics boolean NOT NULL DEFAULT false,
+            can_print_attendance boolean NOT NULL DEFAULT false,
+            can_print_behavior boolean NOT NULL DEFAULT false,
+            can_print_combined boolean NOT NULL DEFAULT false,
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            allowed_attendance_classes text[],
+            allowed_behavior_classes text[],
+            attendance_statuses text[] NOT NULL DEFAULT ARRAY['absent','late','escape','outside'],
+            PRIMARY KEY (principal_type, principal_name)
+          );
+          CREATE TABLE public.student_affairs_credentials (
+            principal_type text NOT NULL,
+            principal_name text NOT NULL,
+            pin_salt text,
+            pin_hash text,
+            source_hash text,
+            source_salt text,
+            PRIMARY KEY (principal_type, principal_name)
+          );
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL,
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            app_session_hash text
+          );
+          CREATE TABLE public.app_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL CHECK (principal_type IN ('admin','teacher','custom')),
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.app_sessions ENABLE ROW LEVEL SECURITY;
+          CREATE SEQUENCE public.existing_sequence_acl_probe;
+          GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
+          GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON public.teachers, public.school_settings, public.duty_reports TO anon, authenticated;
+          GRANT ALL ON public.teachers, public.school_settings, public.duty_reports,
+            public.student_affairs_permissions, public.student_affairs_credentials,
+            public.student_affairs_sessions TO service_role;
+          GRANT ALL ON public.app_sessions TO service_role;
+          -- Reproduce the legacy browser defaults observed in production before
+          -- the lockdown migration, then prove the migration actually removes them.
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
+          -- Preserve the server-only defaults required by Edge Functions.
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;
+          ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+          ALTER TABLE public.teachers ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.school_settings ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.duty_reports ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY public_all_teachers ON public.teachers FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY public_all_settings ON public.school_settings FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          CREATE POLICY "Enable all for duty_reports" ON public.duty_reports FOR ALL TO PUBLIC USING (true) WITH CHECK (true);
+          -- Seed disposable sentinel rows so the privilege-only migration proves
+          -- it preserves teacher credentials, admin verifier settings and duty history.
+          INSERT INTO public.teachers(name, role, pin_hash, pin_salt, permissions)
+          VALUES ('__security_fixture_teacher__','teacher','fixture-pin-hash','fixture-pin-salt','{"category":"علوم"}'::jsonb);
+          INSERT INTO public.school_settings(key, value)
+          VALUES ('admin_pin','{"hash":"fixture-admin-hash","salt":"fixture-admin-salt"}'::jsonb);
+          INSERT INTO public.duty_reports(id, date_str, day_num, period, class_name, subject, teacher_name, reported_by, status, reviewed_by)
+          VALUES ('__security_fixture_duty__','2026-12-04','5',1,'9/1','رياضيات','معلم تجريبي','مبلّغ تجريبي','pending',NULL);
+          SQL
+
+      - name: Apply original server-only beneficiary administration RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129180000_admin_beneficiary_management.sql
+
+      - name: Apply atomic duty-report batch RPC
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204230000_atomic_duty_report_batch.sql
+
+      - name: Verify atomic duty-report batches and service-only execution
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
+
+      - name: Apply hardened public default privileges
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205001000_harden_public_default_privileges.sql
+
+      - name: Verify new public objects deny browser roles by default
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
+
+      - name: Apply atomic Student Affairs membership mutation RPCs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205002000_atomic_student_affairs_membership.sql
+
+      - name: Verify Student Affairs membership mutations are atomic
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/student_affairs_membership_atomicity.sql
+
+      - name: Apply atomic general administrator PIN rotation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205003000_atomic_admin_pin_rotation.sql
+
+      - name: Verify PIN rotation and other-session revocation preserve unrelated accounts
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/admin_pin_rotation.sql
+
+      - name: Apply private sync manifest isolation migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205004000_private_sync_manifest_metadata.sql
+
+      - name: Verify metadata-only manifest remains callable without private table access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_sync_manifest_metadata.sql
+
+      - name: Apply legacy NULL-role teacher compatibility correction
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205110000_admin_manage_beneficiary_legacy_teacher_role.sql
+
+      - name: Verify legacy teacher update and deletion preserve unrelated accounts and history
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql
+
+      - name: Verify official notice monitoring-window date boundary
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/notice_period_end_validation.sql
+
+      - name: Apply protected account, settings and duty lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/pending-migrations/20261205120000_private_teacher_settings_duty.sql
+
+      - name: Verify browser roles are denied and service role retains access
+        run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/private_teacher_settings_duty.sql

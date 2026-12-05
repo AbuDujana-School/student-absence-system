@@ -4483,13 +4483,13 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
     <div>
       <div class="text-xs font-black text-slate-800 dark:text-white mb-2 flex items-center gap-2"><i class="fa-solid fa-plus-circle text-blue-600"></i> صلاحيات إضافية للوحة التحكم</div>
       <div class="grid grid-cols-2 gap-2">
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800"><input type="checkbox" id="perm_p_attendance" class="accent-emerald-600 w-4 h-4" checked disabled><span class="text-xs font-bold">📋 رصد الغياب — متاح لجميع المعلمين</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800"><input type="checkbox" id="perm_p_attendance" class="accent-emerald-600 w-4 h-4"><span class="text-xs font-bold">📋 رصد الغياب</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-orange-50 dark:bg-orange-950/30 rounded-2xl border border-orange-200 dark:border-orange-800"><input type="checkbox" id="perm_p_dutyToday" class="accent-orange-600 w-4 h-4"><span class="text-xs font-bold">🕒 المناوبة في يوم التكليف</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-fuchsia-50 dark:bg-fuchsia-950/30 rounded-2xl border border-fuchsia-200 dark:border-fuchsia-800"><input type="checkbox" id="perm_p_morningAssemblyLateness" class="accent-fuchsia-600 w-4 h-4"><span class="text-xs font-bold">⏰ تسجيل التأخر عن الطابور (للمناوبين تلقائياً)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-violet-50 dark:bg-violet-950/30 rounded-2xl border border-violet-200 dark:border-violet-800"><input type="checkbox" id="perm_p_morningAssemblyLatenessNonDuty" class="accent-violet-600 w-4 h-4"><span class="text-xs font-bold">🟣 تسجيل التأخر عن الطابور (لغير المناوبين)</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-cyan-50 dark:bg-cyan-950/30 rounded-2xl border border-cyan-200 dark:border-cyan-800"><input type="checkbox" id="perm_p_reserve" class="accent-cyan-600 w-4 h-4"><span class="text-xs font-bold">📚 توزيع حصص الاحتياط</span></label>
         <label class="flex items-center gap-2 cursor-pointer p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800"><input type="checkbox" id="perm_p_schoolwideReserveArchive" class="accent-indigo-600 w-4 h-4"><span class="text-xs font-bold">🗂️ عرض أرشيف الاحتياط الشامل للمدرسة</span></label>
-        <label class="flex items-center gap-2 cursor-pointer p-3 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800"><input type="checkbox" id="perm_p_behavior" class="accent-teal-600 w-4 h-4" checked disabled><span class="text-xs font-bold">⚖️ رصد السلوكيات — متاح لجميع المعلمين</span></label>
+        <label class="flex items-center gap-2 cursor-pointer p-3 bg-teal-50 dark:bg-teal-950/30 rounded-2xl border border-teal-200 dark:border-teal-800"><input type="checkbox" id="perm_p_behavior" class="accent-teal-600 w-4 h-4"><span class="text-xs font-bold">⚖️ رصد السلوكيات</span></label>
         <div class="col-span-2 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/20 p-4 space-y-3">
           <label class="flex items-start gap-3 cursor-pointer rounded-xl border-2 border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 p-3">
             <input type="checkbox" id="perm_p_dashboard" class="mt-1 accent-indigo-600 w-5 h-5">
@@ -5665,7 +5665,41 @@ async function saRequest(body){
     if(action==="supervision_team")return {teachers:[]};
     if(action==="supervision_trend")return {series:[],class_count:0};
     throw new Error("هذه معاينة واجهات فقط؛ جميع عمليات الحفظ والتعديل والاتصال بالبيانات معطلة.");
-  }const h={"Content-Type":"application/json","apikey":SA_API_KEY};if(saSession?.token)h.Authorization="Bearer "+saSession.token;let r;try{r=await fetch(SA_API_URL,{method:"POST",headers:h,body:JSON.stringify(body),cache:"no-store"});}catch(networkError){const e=new Error("تعذر الاتصال بخدمة شؤون الطلبة. تحقق من الإنترنت ثم أعد المحاولة؛ لم يتم تسجيل خروجك.");e.status=0;throw e;}let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||"تعذر تنفيذ الطلب");e.status=r.status;throw e;}return d;}
+  }const h={"Content-Type":"application/json","apikey":SA_API_KEY};if(saSession?.token)h.Authorization="Bearer "+saSession.token;const requestBody=body?.action==="login"?{...body,login_device_id:body.login_device_id||getSchoolLoginClientId()}:body;let r;try{r=await fetch(SA_API_URL,{method:"POST",headers:h,body:JSON.stringify(requestBody),cache:"no-store"});}catch(networkError){const e=new Error("تعذر الاتصال بخدمة شؤون الطلبة. تحقق من الإنترنت ثم أعد المحاولة؛ لم يتم تسجيل خروجك.");e.status=0;throw e;}let d={};try{d=await r.json()}catch(e){}if(!r.ok){const e=new Error(d.error||"تعذر تنفيذ الطلب");e.status=r.status;throw e;}return d;}
+let cachedSchoolLoginClientId = "";
+function getSchoolLoginClientId() {
+  if (cachedSchoolLoginClientId) return cachedSchoolLoginClientId;
+  const storageKey = "abuDujana_login_device_id";
+  const validId = value => typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  try {
+    const existing = localStorage.getItem(storageKey);
+    if (validId(existing)) {
+      cachedSchoolLoginClientId = existing.toLowerCase();
+      return cachedSchoolLoginClientId;
+    }
+  } catch (error) {}
+  try {
+    const existing = sessionStorage.getItem(storageKey);
+    if (validId(existing)) {
+      cachedSchoolLoginClientId = existing.toLowerCase();
+      return cachedSchoolLoginClientId;
+    }
+  } catch (error) {}
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hexId = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  const id = hexId.slice(0, 8) + "-" + hexId.slice(8, 12) + "-" +
+    hexId.slice(12, 16) + "-" + hexId.slice(16, 20) + "-" + hexId.slice(20);
+  cachedSchoolLoginClientId = id;
+  try { localStorage.setItem(storageKey, id); } catch (error) {
+    try { sessionStorage.setItem(storageKey, id); } catch (ignored) {}
+  }
+  return id;
+}
+
 async function appAuthRequest(body, token, signal) {
   const action = String(body?.action || "");
   if (localOnlySession && action !== "app_login") throw new Error("يلزم تسجيل الدخول الآمن قبل الاتصال بالخدمات.");
@@ -5674,12 +5708,19 @@ async function appAuthRequest(body, token, signal) {
   if (token) headers.Authorization = "Bearer " + token;
   const requestUrl = action.startsWith("timetable_") || action === "teacher_timetable_get_own" || action === "teacher_substitution_get_today" ? TIMETABLE_API_URL : SA_API_URL;
   const traceLogin = action === "app_login";
+  const needsLoginRateLimitIdentity = action === "app_login" ||
+    action === "app_change_own_pin" ||
+    action === "admin_reset_morning_assembly_lateness" || action === "admin_reset_reserve_records" ||
+    action === "admin_change_system_pin";
+  const requestBody = needsLoginRateLimitIdentity
+    ? { ...body, login_device_id: body?.login_device_id || getSchoolLoginClientId() }
+    : body;
   const requestStartedAt = performance.now();
   if (traceLogin) console.info("[AUTH_TRACE] app_login:request-start");
   let response;
   try {
     response = await fetch(requestUrl, {
-      method: "POST", headers, body: JSON.stringify(body), cache: "no-store",
+      method: "POST", headers, body: JSON.stringify(requestBody), cache: "no-store",
       ...(signal ? { signal } : {})
     });
   } catch (networkError) {
@@ -7561,18 +7602,20 @@ const APP_DATA_GATEWAY_WRITE_TABLES = new Set([
   "students",
   "attendance",
   "behaviors",
+  "school_settings",
 ]);
 const APP_DATA_GATEWAY_WRITE_CONFLICTS = {
   classes: "name",
   students: "class_name,student_name",
   attendance: "record_key",
   behaviors: "record_key",
+  school_settings: "key",
 };
 
 /**
- * Send only non-credential school records through the authenticated app-session gateway.
- * Teacher credentials, administrator PIN settings, and duty-report workflows remain on
- * their existing dedicated paths until their server-side replacements are complete.
+ * Send allowlisted non-credential school records through the authenticated app-session gateway.
+ * Teacher credentials, administrator PIN changes, and duty-report workflows use dedicated
+ * session-validated server actions with separate validation and authorization.
  */
 async function appDataGatewayUpsert(table, rows, onConflictCols) {
   if (!APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
@@ -7594,27 +7637,168 @@ async function appDataGatewayUpsert(table, rows, onConflictCols) {
   return result;
 }
 
+let generatedUniquePinPool = [];
+const pendingBeneficiaryPins = new Map();
+let pendingOwnPinPlaintext = null;
+let pendingAdminPinPlaintext = null;
+let pendingAdminPinForceChange = false;
+
+async function generateUniquePin() {
+  if (!generatedUniquePinPool.length) {
+    const token = appAuthSession?.token || readAppAuthToken();
+    if (!token || !hasUnexpiredAppAuthSession()) {
+      throw new Error("يلزم اتصال آمن مع الخادم لتوليد رمز PIN فريد.");
+    }
+    const result = await appAuthRequest({ action: "app_generate_unique_pins", count: 20 }, token);
+    if (result?.ok !== true || !Array.isArray(result.pins) || result.pins.some(pin => !/^\d{4}$/.test(String(pin)))) {
+      throw new Error(result?.error || "لم يؤكد الخادم توليد رموز PIN فريدة.");
+    }
+    generatedUniquePinPool = [...result.pins];
+  }
+  return generatedUniquePinPool.shift();
+}
+
+async function appOwnPinUpsert(row, currentPin = null, forceChange = false) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمزك.");
+  const result = await appAuthRequest({
+    action: "app_change_own_pin",
+    ...(currentPin ? { current_pin: currentPin } : {}),
+    ...(forceChange ? { force_change: true } : {}),
+    pin_hash: row?.pin_hash,
+    pin_salt: row?.pin_salt,
+    ...(pendingOwnPinPlaintext ? { new_pin: pendingOwnPinPlaintext } : {})
+  }, token);
+  if (result?.ok !== true || !result.token || !result.principal || !result.expires_at) {
+    throw new Error(result?.error || "لم يؤكد الخادم تغيير رمزك وتجديد الجلسة.");
+  }
+  saveAppAuthSession({ token: result.token, principal: result.principal, expires_at: result.expires_at });
+  activeUser = result.principal;
+  pendingOwnPinPlaintext = null;
+  return result;
+}
+
+async function appBeneficiaryBatchUpsert(rows) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل مزامنة حسابات المعلمين.");
+  const secureRows = rows.map(row => {
+    const generatedPin = pendingBeneficiaryPins.get(row.name);
+    return generatedPin ? { ...row, new_pin: generatedPin } : row;
+  });
+  const result = await appAuthRequest({ action: "app_sync_beneficiaries", rows: secureRows }, token);
+  if (result?.ok !== true || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم مزامنة جميع حسابات المستفيدين.");
+  }
+  for (const row of rows) pendingBeneficiaryPins.delete(row.name);
+  return result;
+}
+
+async function appDutyReportUpsert(rows) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل حفظ بلاغات المناوبة.");
+  const result = await appAuthRequest({ action: "app_duty_report_upsert", rows }, token);
+  if (result?.ok !== true || result.saved_count !== rows.length) {
+    throw new Error(result?.error || "لم يؤكد الخادم حفظ جميع بلاغات المناوبة.");
+  }
+  return result;
+}
+
+let ownOfflineCredentialSessionToken = null;
+
+async function refreshOwnOfflineCredential() {
+  const token = appAuthSession?.token || readAppAuthToken();
+  const user = activeUser;
+  if (!token || !user || token !== appAuthSession?.token ||
+      ownOfflineCredentialSessionToken === token) return false;
+  const result = await appAuthRequest({ action: "app_get_own_offline_credential" }, token);
+  if (result?.ok !== true || result?.principal?.name !== user.name ||
+      result?.principal?.type !== user.type || !result.credential) {
+    throw new Error(result?.error || "لم يطابق الخادم بيانات الدخول المحلية للحساب الحالي.");
+  }
+  if (isGeneralAdminUser(user)) {
+    const credential = result.credential;
+    if (credential?.hash && credential?.salt) db.adminPin = { hash: credential.hash, salt: credential.salt };
+    else if (credential?.pin) db.adminPin = credential.pin;
+    else throw new Error("بيانات رمز المدير المستعادة غير مكتملة.");
+  } else if (user.type === "custom") {
+    const record = (db.customUsers || []).find(item => item.name === user.name);
+    if (!record || !result.credential.hash || !result.credential.salt) {
+      throw new Error("تعذر ربط بيانات PIN بالحساب المخصص الحالي.");
+    }
+    record.pin_hash = result.credential.hash;
+    record.pin_salt = result.credential.salt;
+  } else {
+    const record = (db.teachers || []).find(item => item.name === user.name);
+    if (!record || !result.credential.hash || !result.credential.salt) {
+      throw new Error("تعذر ربط بيانات PIN بحساب المعلم الحالي.");
+    }
+    record.pin_hash = result.credential.hash;
+    record.pin_salt = result.credential.salt;
+  }
+  ownOfflineCredentialSessionToken = token;
+  saveToLocalStorageSafe();
+  const persisted = await persistOfflineState();
+  if (!persisted && !saveToLocalStorageSafe()) {
+    throw new Error("تعذر حفظ بيانات PIN المحلية على هذا الجهاز.");
+  }
+  return true;
+}
+
+async function appAdminPinUpsert(
+  pinRecord,
+  newPin = pendingAdminPinPlaintext,
+  currentPin = null,
+  forceChange = pendingAdminPinForceChange
+) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) throw new Error("انتهت الجلسة الآمنة؛ أعد تسجيل الدخول قبل تغيير رمز المدير.");
+  const result = await appAuthRequest({
+    action: "admin_change_system_pin",
+    pin_hash: pinRecord?.hash,
+    pin_salt: pinRecord?.salt,
+    ...(newPin ? { new_pin: newPin } : {}),
+    ...(currentPin ? { current_pin: currentPin } : {}),
+    ...(forceChange ? { force_change: true } : {})
+  }, token);
+  if (result?.ok !== true) throw new Error(result?.error || "لم يؤكد الخادم تغيير رمز المدير.");
+  pendingAdminPinPlaintext = null;
+  pendingAdminPinForceChange = false;
+  return result;
+}
+
 async function robustUpsert(table, rows, onConflictCols, chunkSize = 200) {
   if (!rows || rows.length === 0) return;
-  // The four allowlisted roster/record tables use the authenticated app-session gateway.
-  // Credential-bearing and specialized tables retain their dedicated legacy paths for now.
-  // A failed gateway request is never retried through the public anon REST endpoint.
+  // Allowlisted non-credential school tables use the authenticated app-session gateway.
+  // Teacher credentials, administrator PIN changes, and duty reports use dedicated session-validated actions.
+  // A failed secure write is never retried through the public anon REST endpoint.
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
+    if (table === "teachers") {
+      if (["teacher", "custom"].includes(activeUser?.type) &&
+          chunk.length === 1 && chunk[0]?.name === activeUser.name) {
+        await appOwnPinUpsert(chunk[0]);
+      } else {
+        await appBeneficiaryBatchUpsert(chunk);
+      }
+      continue;
+    }
+    if (table === "duty_reports") {
+      await appDutyReportUpsert(chunk);
+      continue;
+    }
     if (APP_DATA_GATEWAY_WRITE_TABLES.has(table)) {
       await appDataGatewayUpsert(table, chunk, onConflictCols);
       continue;
     }
-    const { error } = await sb.from(table).upsert(chunk, { onConflict: onConflictCols });
-    if (error) {
-      const code = String(error?.code || error?.status || 'unknown');
-      console.error(`Cloud upsert failed for ${table}; local dirty state retained (code ${code}).`);
-      throw new Error(`تعذر حفظ البيانات في جدول "${table}" (رمز ${code}).`);
-    }
+    // Every supported school sync table must have an explicit protected writer above.
+    // Never fall through to the public anon REST role, including for a newly added table.
+    throw new Error(`لا يوجد مسار مزامنة آمن معتمد للجدول "${table}". بقيت التعديلات محلياً.`);
   }
 }
 
-const APP_DATA_GATEWAY_READ_TABLES = new Set(["students", "attendance", "behaviors"]);
+const APP_DATA_GATEWAY_READ_TABLES = new Set([
+  "students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"
+]);
 
 function canReadAppDataGatewayTable(tableName) {
   const user = activeUser;
@@ -7623,8 +7807,19 @@ function canReadAppDataGatewayTable(tableName) {
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
+  if (tableName === "attendance" && user.type === "teacher" && !delegatedFullAdmin && permissions.attendance === false) return false;
+  if (tableName === "behaviors" && user.type === "teacher" && !delegatedFullAdmin && permissions.behavior === false) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  if (tableName === "teachers") {
+    return !(user.type === "admin" && permissions.additionalAdmin === true) ||
+      permissions.teachers === true || permissions.users === true;
+  } // Server strips credential fields and checks Additional Admin grants.
+  if (tableName === "school_settings") return !(user.type === "admin" && permissions.additionalAdmin === true); // Match the server: Additional Admins skip this table but keep their separate granted routes.
+  if (tableName === "duty_reports") {
+    return generalAdmin || delegatedFullAdmin || permissions.dutyManagement === true ||
+      (user.type === "teacher" && (permissions.duty === true || permissions.dutyToday !== false));
+  }
   return true;
 }
 
@@ -7661,6 +7856,11 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
     }
     console.info(`[AUTH_TRACE] table-read:${tableName}:gateway-complete`, { count: allRows.length });
     return allRows;
+  }
+  // The class-name directory is the only remaining public read. All other
+  // school sync tables must pass the authenticated gateway above.
+  if (tableName !== "classes") {
+    throw new Error(`لا يوجد مسار قراءة آمن معتمد للجدول "${tableName}".`);
   }
   const all = [];
   let from = 0;
@@ -7786,7 +7986,10 @@ async function persistOfflineState() {
       db: JSON.parse(JSON.stringify(db)),
       dirtySets: serializeDirtySets(),
       pendingDeletes: getPendingDeletes(),
-      cloudSyncManifest: lastLoadedCloudManifest
+      cloudSyncManifest: lastLoadedCloudManifest,
+      privateReadScopeKey: lastPrivateReadScopeKey,
+      pendingScopedDirtySnapshots,
+      activeScopedDirtyRestoreKey
     };
     // Store one compact JSON string instead of a nested object graph. Some
     // mobile WebViews stall while IndexedDB clones nested school snapshots,
@@ -7853,6 +8056,16 @@ function restoreLocalStorageOfflineSnapshot() {
     const localDirtySets = localDb.__offlineDirtySets;
     const localPendingDeletes = localDb.__offlinePendingDeletes;
     lastLoadedCloudManifest = normalizeAppSyncManifest(localDb.__offlineCloudSyncManifest);
+    lastPrivateReadScopeKey = typeof localDb.__offlinePrivateReadScopeKey === "string" ? localDb.__offlinePrivateReadScopeKey : "";
+    pendingScopedDirtySnapshots = localDb.__offlinePendingScopedDirtySnapshots &&
+      typeof localDb.__offlinePendingScopedDirtySnapshots === "object" &&
+      !Array.isArray(localDb.__offlinePendingScopedDirtySnapshots)
+      ? localDb.__offlinePendingScopedDirtySnapshots : {};
+    activeScopedDirtyRestoreKey = typeof localDb.__offlineActiveScopedDirtyRestoreKey === "string"
+      ? localDb.__offlineActiveScopedDirtyRestoreKey : "";
+    delete localDb.__offlinePrivateReadScopeKey;
+    delete localDb.__offlinePendingScopedDirtySnapshots;
+    delete localDb.__offlineActiveScopedDirtyRestoreKey;
     delete localDb.__offlineDirtySets;
     delete localDb.__offlinePendingDeletes;
     delete localDb.__offlineCloudSyncManifest;
@@ -7869,6 +8082,12 @@ function restoreLocalStorageOfflineSnapshot() {
 }
 async function restoreOfflineState() {
   lastLoadedCloudManifest = null;
+  lastPrivateReadScopeKey = "";
+  pendingScopedDirtySnapshots = {};
+  privateDataReadyForScope = false;
+  privateCacheScopeTransitionPending = false;
+  privateCacheTransitionTargetScopeKey = "";
+  activeScopedDirtyRestoreKey = "";
   localStorageFallbackSnapshot = false;
   try {
     // IndexedDB open/read can remain pending on some Android WebViews when an
@@ -7895,6 +8114,13 @@ async function restoreOfflineState() {
       return restoreLocalStorageOfflineSnapshot();
     }
     lastLoadedCloudManifest = normalizeAppSyncManifest(snapshot.cloudSyncManifest);
+    lastPrivateReadScopeKey = typeof snapshot.privateReadScopeKey === "string" ? snapshot.privateReadScopeKey : "";
+    pendingScopedDirtySnapshots = snapshot.pendingScopedDirtySnapshots &&
+      typeof snapshot.pendingScopedDirtySnapshots === "object" &&
+      !Array.isArray(snapshot.pendingScopedDirtySnapshots)
+      ? snapshot.pendingScopedDirtySnapshots : {};
+    activeScopedDirtyRestoreKey = typeof snapshot.activeScopedDirtyRestoreKey === "string"
+      ? snapshot.activeScopedDirtyRestoreKey : "";
     db = { ...db, ...snapshot.db };
     if (!db.customUsers) db.customUsers = [];
     if (!db.customCategories) db.customCategories = [];
@@ -8212,7 +8438,17 @@ function saveToLocalStorageSafe() {
     const cutoffStr = formatDateOman(cutoff);
     const dirtyObj = serializeDirtySets();
     const pendingDeletes = getPendingDeletes();
-    const safeDb = { ...db, __offlineDirtySets: dirtyObj, __offlinePendingDeletes: pendingDeletes, __offlineCloudSyncManifest: lastLoadedCloudManifest, attendance: {}, behaviors: {} };
+    const safeDb = {
+      ...db,
+      __offlineDirtySets: dirtyObj,
+      __offlinePendingDeletes: pendingDeletes,
+      __offlineCloudSyncManifest: lastLoadedCloudManifest,
+      __offlinePrivateReadScopeKey: lastPrivateReadScopeKey,
+      __offlinePendingScopedDirtySnapshots: pendingScopedDirtySnapshots,
+      __offlineActiveScopedDirtyRestoreKey: activeScopedDirtyRestoreKey,
+      attendance: {},
+      behaviors: {}
+    };
     Object.keys(db.attendance || {}).forEach(k => { const p = parseAttendanceKey(k); if (p.date >= cutoffStr || dirtySets.attendance.has(k)) safeDb.attendance[k] = db.attendance[k]; });
     Object.keys(db.behaviors || {}).forEach(k => { const p = parseAttendanceKey(k); if (p.date >= cutoffStr || dirtySets.behaviors.has(k)) safeDb.behaviors[k] = db.behaviors[k]; });
     try { localStorage.setItem('abuDujana_dirtySets', JSON.stringify(dirtyObj)); } catch(e) { throw e; }
@@ -8364,8 +8600,27 @@ function setCurrentDate() {
 
 async function migrateCredentialsIfNeeded() {
   let needsSave = false;
-  if (typeof db.adminPin === 'string' && db.adminPin) { try { const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin; db.adminPin = await createPinRecord(plain); dirtySets.admin_pin = true; needsSave = true; } catch(e) { db.adminPin = null; } }
-  else if (!db.adminPin) { db.adminPin = await createPinRecord('1234'); dirtySets.admin_pin = true; needsSave = true; }
+  // The global administrator PIN may only be migrated by the administrator's
+  // authenticated session. Ordinary teachers keep their existing local snapshot.
+  if (isGeneralAdminUser(activeUser)) {
+    if (typeof db.adminPin === 'string' && db.adminPin) {
+      try {
+        const plain = isBase64(db.adminPin) ? safeAtob(db.adminPin) : db.adminPin;
+        pendingAdminPinPlaintext = plain;
+        pendingAdminPinForceChange = true;
+        db.adminPin = await createPinRecord(plain);
+        dirtySets.admin_pin = true;
+        needsSave = true;
+      } catch (error) {
+        // Keep the existing verifier if local migration fails; never erase or replace
+        // the administrator credential as a side effect of a failed upgrade.
+        console.warn("Administrator PIN migration failed; the stored credential was preserved.");
+      }
+    }
+    // A missing local verifier is not proof that the server has no PIN.
+    // The authenticated offline-credential endpoint hydrates the canonical
+    // server verifier; never replace an existing administrator PIN with 1234.
+  }
   for (const t of (db.teachers || [])) {
     if (t.pin && !t.pin_hash) { const rec = await createPinRecord(t.pin); t.pin_hash = rec.hash; t.pin_salt = rec.salt; delete t.pin; dirtySets.teachers.add(t.name); needsSave = true; }
     if (!t.permissions) t.permissions = {};
@@ -8388,6 +8643,12 @@ function ensureOfflineSnapshotRestored() {
 let localOnlySession = false;
 const APP_SYNC_TABLES = ['classes','students','teachers','attendance','behaviors','school_settings','duty_reports'];
 let lastLoadedCloudManifest = null;
+let lastPrivateReadScopeKey = "";
+let privateDataReadyForScope = false;
+let privateCacheScopeTransitionPending = false;
+let privateCacheTransitionTargetScopeKey = "";
+let pendingScopedDirtySnapshots = {};
+let activeScopedDirtyRestoreKey = "";
 let localStorageFallbackSnapshot = false;
 let cloudWritesBlockedByManifestFailure = false;
 
@@ -8402,6 +8663,135 @@ function normalizeAppSyncManifest(value) {
   return normalized;
 }
 
+function stablePrivateScopeValue(value) {
+  if (Array.isArray(value)) return value.map(stablePrivateScopeValue);
+  if (!value || typeof value !== "object") return value;
+  const normalized = {};
+  for (const key of Object.keys(value).sort()) normalized[key] = stablePrivateScopeValue(value[key]);
+  return normalized;
+}
+
+function getPrivateReadIdentityKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
+  if (!user?.type || !user?.name) return "";
+  const isAdditionalAdmin = user.type === "teacher" && user.permissions?.additionalAdmin === true;
+  return JSON.stringify({
+    type: isAdditionalAdmin ? "admin" : user.type,
+    adminScope: isAdditionalAdmin ? "additional" : (user.adminScope || null),
+    name: user.name
+  });
+}
+
+function getPrivateReadScopeKey(user = (typeof activeUser !== "undefined" ? activeUser : null)) {
+  if (!user?.type || !user?.name) return "";
+  return JSON.stringify({
+    type: user.type,
+    adminScope: user.adminScope || null,
+    name: user.name,
+    permissions: stablePrivateScopeValue(user.permissions || {})
+  });
+}
+
+function isOfflineSnapshotAuthorizedForUser(user) {
+  const cachedIdentity = getPrivateReadIdentityFromScopeKey(lastPrivateReadScopeKey);
+  return !!cachedIdentity && cachedIdentity === getPrivateReadIdentityKey(user);
+}
+
+function getPrivateReadIdentityFromScopeKey(scopeKey) {
+  if (typeof scopeKey !== "string" || !scopeKey) return "";
+  try {
+    const parsed = JSON.parse(scopeKey);
+    if (!parsed || typeof parsed.type !== "string" || typeof parsed.name !== "string" || !parsed.name) return "";
+    return JSON.stringify({ type: parsed.type, adminScope: parsed.adminScope || null, name: parsed.name });
+  } catch (error) { return ""; }
+}
+
+function hasSerializedDirtyChanges(dirty) {
+  return !!(dirty && (
+    (dirty.classes || []).length || (dirty.teachers || []).length || (dirty.students || []).length ||
+    (dirty.attendance || []).length || (dirty.behaviors || []).length || (dirty.duty_reports || []).length ||
+    dirty.admin_pin || dirty.duty_module || dirty.custom_categories
+  ));
+}
+
+function clearPrivateReadCacheForScopeChange() {
+  // Keep the public class-name directory, but never carry principal-scoped records to a new account.
+  db.teachers = [];
+  db.customUsers = [];
+  db.students = {};
+  db.attendance = {};
+  db.behaviors = {};
+  db.adminPin = null;
+  db.customCategories = [];
+  db.dutyModule = normalizeDutyModule({
+    subjectDays: { ...DEFAULT_SUBJECT_DAYS },
+    graceMinutes: 5,
+    periods: Array.from({ length: 8 }, () => ({ start: "", end: "" })),
+    records: []
+  });
+}
+
+async function preparePrivateCacheForAuthenticatedLogin(user) {
+  const nextIdentityKey = getPrivateReadIdentityKey(user);
+  const nextScopeKey = getPrivateReadScopeKey(user);
+  if (!nextIdentityKey || !nextScopeKey) return false;
+  if (privateCacheScopeTransitionPending && privateCacheTransitionTargetScopeKey === nextScopeKey) return true;
+
+  const previousScopeKey = lastPrivateReadScopeKey;
+  const pendingDeletes = getPendingDeletes().map(item => cloneOfflineValue(item));
+  const dirtySnapshot = captureDirtyLocalState();
+  const hasDirtyState = hasSerializedDirtyChanges(dirtySnapshot.dirty) || pendingDeletes.length > 0;
+  if (previousScopeKey === nextScopeKey && !pendingScopedDirtySnapshots[nextScopeKey]) {
+    privateDataReadyForScope = true;
+    privateCacheScopeTransitionPending = false;
+    privateCacheTransitionTargetScopeKey = "";
+    return true;
+  }
+  if (attendanceDirty || behaviorDirty) {
+    showToast("احفظ تغييرات الرصد الحالية قبل تبديل الحساب؛ لم يتم تبديل البيانات.", "error");
+    return false;
+  }
+
+  if (hasDirtyState && activeScopedDirtyRestoreKey !== nextScopeKey) {
+    const quarantineKey = previousScopeKey || "__legacy_unscoped__";
+    pendingScopedDirtySnapshots[quarantineKey] = {
+      state: dirtySnapshot,
+      pendingDeletes,
+      savedAt: new Date().toISOString()
+    };
+    const fallbackOldState = saveToLocalStorageSafe();
+    const durableOldState = fallbackOldState ? false : await persistOfflineStateWithTimeout();
+    if (!durableOldState && !fallbackOldState) {
+      showToast("تعذر حفظ التعديلات المحلية المعزولة بأمان؛ بقي الحساب السابق كما هو.", "error");
+      return false;
+    }
+  }
+
+  restoreDirtySetsObject({});
+  setPendingDeletes([]);
+  clearPrivateReadCacheForScopeChange();
+  lastPrivateReadScopeKey = "";
+  privateDataReadyForScope = false;
+  privateCacheScopeTransitionPending = true;
+  privateCacheTransitionTargetScopeKey = nextScopeKey;
+  activeScopedDirtyRestoreKey = "";
+
+  const currentBucket = pendingScopedDirtySnapshots[nextScopeKey];
+  if (currentBucket?.state?.db && currentBucket?.state?.dirty) {
+    mergeDirtyLocalState(currentBucket.state);
+    restoreDirtySetsObject(currentBucket.state.dirty);
+    setPendingDeletes(Array.isArray(currentBucket.pendingDeletes) ? currentBucket.pendingDeletes : []);
+    activeScopedDirtyRestoreKey = nextScopeKey;
+  }
+
+  const fallbackNewState = saveToLocalStorageSafe();
+  const durableNewState = fallbackNewState ? false : await persistOfflineStateWithTimeout();
+  if (!durableNewState && !fallbackNewState && hasDirtyState) {
+    showToast("تعذر تأكيد حفظ التعديلات المعزولة؛ لم يتم فتح بيانات حساب آخر.", "error");
+    return false;
+  }
+  if (fallbackNewState) void persistOfflineStateWithTimeout();
+  return true;
+}
 const APP_LOGIN_TIMEOUT_MS = 120000;
 const APP_SYNC_MANIFEST_TIMEOUT_MS = 300000;
 const APP_SYNC_TABLES_TIMEOUT_MS = 300000;
@@ -8490,6 +8880,14 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
   const changed = APP_SYNC_TABLES.filter(table =>
     Number(nextManifest[table]) !== Number(lastLoadedCloudManifest[table])
   );
+  // These tables are projected by the authenticated principal and current grants.
+  // A manifest revision alone cannot validate a different account's cached view.
+  const currentPrivateScopeKey = getPrivateReadScopeKey();
+  if (currentPrivateScopeKey && currentPrivateScopeKey !== lastPrivateReadScopeKey) {
+    for (const table of ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  }
   // localStorage intentionally keeps only the latest 14 days of attendance and
   // behavior data. Re-fetch those two complete datasets when it is the active
   // fallback snapshot, while still using revisions for the other five tables.
@@ -8540,6 +8938,11 @@ async function loadSystemDataFromCloud() {
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-start");
   loadDirtySetsFromLocal();
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-done");
+  if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+    cloudDataLoadState = 'failed';
+    updateSyncStatus(false, "تعذر عزل نسخة الحساب الحالية؛ لم تُعرض بيانات الحساب السابق ولم تُرفع تعديلات.");
+    return false;
+  }
   // Capture only dirty local records before any cloud request can yield.
   // Recapture after the table requests as well, so edits made during the fetch
   // window are protected before cloud datasets replace the in-memory records.
@@ -8597,6 +9000,13 @@ async function loadSystemDataFromCloud() {
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
     if (nextManifest && changedTables.length === 0) {
+      // A no-change school manifest must not skip the current account's offline
+      // credential hydration. This matters on shared devices when a newly added
+      // teacher logs in after the device already has a current school snapshot.
+      try { await refreshOwnOfflineCredential(); }
+      catch (credentialError) {
+        console.warn("Own offline credential refresh failed on a no-change sync; existing local credentials were retained.", credentialError);
+      }
       cloudWritesBlockedByManifestFailure = false;
       cloudDataLoadState = 'ready';
       // Keep queued local deletions visible and durable even when the cloud
@@ -8697,23 +9107,36 @@ async function loadSystemDataFromCloud() {
 
     if (shouldLoad('teachers')) {
       console.info('[AUTH_TRACE] sync:map-teachers:start');
+      // The secure directory projection intentionally omits PIN hashes and salts.
+      // Preserve any credential already stored in this device's offline snapshot;
+      // never replace it with null during an authenticated profile refresh.
+      const cachedTeacherCredentials = new Map((db.teachers || []).map(t => [t.name, {
+        pin_hash: t.pin_hash || null, pin_salt: t.pin_salt || null
+      }]));
+      const cachedCustomCredentials = new Map((db.customUsers || []).map(u => [u.name, {
+        pin_hash: u.pin_hash || null, pin_salt: u.pin_salt || null
+      }]));
       db.teachers = teachersData.filter(t => (t.role || 'teacher') === 'teacher').map(t => {
         const p = t.permissions || {};
         const mustChange = p.mustChangePin === true || t.must_change_pin === true;
+        const cached = cachedTeacherCredentials.get(t.name) || {};
         return {
           name: t.name,
-          pin_hash: t.pin_hash || null,
-          pin_salt: t.pin_salt || null,
+          pin_hash: t.pin_hash || cached.pin_hash || null,
+          pin_salt: t.pin_salt || cached.pin_salt || null,
           mustChangePin: mustChange,
           permissions: { ...p, mustChangePin: mustChange }
         };
       });
-      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => ({
-        name: t.name,
-        pin_hash: t.pin_hash || null,
-        pin_salt: t.pin_salt || null,
-        permissions: t.permissions || {}
-      }));
+      db.customUsers = teachersData.filter(t => t.role === 'custom').map(t => {
+        const cached = cachedCustomCredentials.get(t.name) || {};
+        return {
+          name: t.name,
+          pin_hash: t.pin_hash || cached.pin_hash || null,
+          pin_salt: t.pin_salt || cached.pin_salt || null,
+          permissions: t.permissions || {}
+        };
+      });
       console.info('[AUTH_TRACE] sync:map-teachers:done', { teachers: db.teachers.length, customUsers: db.customUsers.length });
     }
 
@@ -8733,6 +9156,13 @@ async function loadSystemDataFromCloud() {
       db.customCategories = catRow?.value && Array.isArray(catRow.value) ? catRow.value : [];
     }
 
+    // Keep offline sign-in available for the current account only. The server
+    // never sends other teachers' PIN hashes through the generic directory.
+    try { await refreshOwnOfflineCredential(); }
+    catch (credentialError) {
+      console.warn("Own offline credential refresh failed; existing local credentials were retained.", credentialError);
+    }
+
     if (shouldLoad('duty_reports')) {
       db.dutyModule.records = drData
         .filter(r => r.class_name !== '__CLEAN__')
@@ -8750,6 +9180,12 @@ async function loadSystemDataFromCloud() {
           reviewedAt: r.reviewed_at,
           createdAt: r.created_at
         }));
+    }
+
+    if ([...APP_DATA_GATEWAY_READ_TABLES].every(table => shouldLoad(table))) {
+      // The new scope key is recorded only after every principal-projected read
+      // has completed; the transition remains blocked until the snapshot is saved.
+      lastPrivateReadScopeKey = getPrivateReadScopeKey();
     }
 
     if (shouldLoad('attendance')) {
@@ -8800,14 +9236,41 @@ async function loadSystemDataFromCloud() {
     // Persist the complete cloud snapshot to IndexedDB first. localStorage writes
     // are synchronous and can freeze Android WebViews with a large school dataset.
     console.info('[AUTH_TRACE] sync:persist-snapshot:start');
-    const localSnapshotSaved = await persistOfflineStateWithTimeout();
+    let localSnapshotSaved = await persistOfflineStateWithTimeout();
+    if (!localSnapshotSaved) localSnapshotSaved = saveToLocalStorageSafe();
+    if (localSnapshotSaved && activeScopedDirtyRestoreKey) {
+      const restoredScopeKey = activeScopedDirtyRestoreKey;
+      const restoredBucket = pendingScopedDirtySnapshots[restoredScopeKey];
+      delete pendingScopedDirtySnapshots[restoredScopeKey];
+      activeScopedDirtyRestoreKey = "";
+      const queueCleanupSaved = await persistOfflineStateWithTimeout() || saveToLocalStorageSafe();
+      if (!queueCleanupSaved && restoredBucket) {
+        pendingScopedDirtySnapshots[restoredScopeKey] = restoredBucket;
+        activeScopedDirtyRestoreKey = restoredScopeKey;
+        saveToLocalStorageSafe();
+      }
+    }
+    if (lastPrivateReadScopeKey && lastPrivateReadScopeKey === getPrivateReadScopeKey()) {
+      privateDataReadyForScope = true;
+      privateCacheScopeTransitionPending = false;
+      privateCacheTransitionTargetScopeKey = "";
+    }
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
+    // The private data is authoritative once all session-projected reads have
+    // completed. A local persistence failure must not strand a valid account
+    // without its permitted UI; it only leaves the offline cache unconfirmed.
+    if (privateDataReadyForScope) {
+      const attendanceCard = document.getElementById('attendanceDashboardCard');
+      const behaviorCard = document.getElementById('behaviorDashboardCard');
+      if (attendanceCard) attendanceCard.classList.toggle('hidden', !canAccessAttendance());
+      if (behaviorCard) behaviorCard.classList.toggle('hidden', !canAccessBehavior());
+      refreshDutyDashboardCard();
+    }
     if (localSnapshotSaved) {
       // The boot-time restore promise may have resolved to false before the first
-      // successful online sync. Promote that memoized result only after the new
-      // full snapshot and manifest have actually committed to IndexedDB; otherwise
-      // every later refresh would keep believing there is no local snapshot and
-      // download all seven tables again.
+      // successful sync. Promote the memoized result only after the new
+      // full snapshot and manifest have actually committed to durable storage; otherwise
+      // later refreshes could redownload all seven tables.
       offlineSnapshotRestorePromise = Promise.resolve(true);
       offlineSnapshotRestoredAtBoot = true;
       localStorageFallbackSnapshot = false;
@@ -8834,6 +9297,14 @@ async function loadSystemDataFromCloud() {
     console.warn('[AUTH_TRACE] sync:caught-error', { message: e?.message || String(e), code: e?.code || null });
     cloudDataLoadState = 'failed';
     console.error('Cloud load failed:', e);
+    if (privateCacheScopeTransitionPending) {
+      // Do not restore the previous principal's cache after a scope transition.
+      // Its dirty rows remain quarantined for the original account.
+      await persistOfflineStateWithTimeout();
+      saveToLocalStorageSafe();
+      updateSyncStatus(false, "تعذر تحميل بيانات هذا الحساب؛ بقيت البيانات الخاصة محجوبة حتى نجاح التحقق.");
+      return false;
+    }
     const saved = localStorage.getItem('abuDujana_db_v30');
     if (offlineSnapshotAvailable || saved) {
       try {
@@ -8950,18 +9421,7 @@ async function saveSystemDataToCloud(options = {}) {
         const u = (syncSnapshotDb.customUsers || []).find(x => x.name === name);
         if (u) rows.push({ name: u.name, pin_hash: u.pin_hash, pin_salt: u.pin_salt, role: 'custom', permissions: u.permissions || {} });
       }
-      if (rows.length) {
-        // Preserve the two permissions managed by Student Affairs.
-        const { data: serverTeachers, error: serverTeachersError } = await sb
-          .from('teachers').select('name,permissions').in('name', rows.map(row => row.name));
-        if (serverTeachersError) throw new Error('teachers_permissions: ' + serverTeachersError.message);
-        const serverPermissionsByName = new Map((serverTeachers || []).map(row => [row.name, row.permissions || {}]));
-        for (const row of rows) {
-          const serverPermissions = serverPermissionsByName.get(row.name);
-          if (serverPermissions) row.permissions = saMergeServerManagedTeacherPermissions(row.permissions, serverPermissions);
-        }
-        await robustUpsert('teachers', rows, 'name', 100);
-      }
+      if (rows.length) await robustUpsert('teachers', rows, 'name', 100);
       clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb);
     }
 
@@ -8993,19 +9453,15 @@ async function saveSystemDataToCloud(options = {}) {
     }
 
     if (syncDirty.admin_pin) {
-      if (syncSnapshotDb.adminPin?.hash) {
-        const { error } = await sb.from('school_settings').upsert({
-          key: 'admin_pin', value: { hash: syncSnapshotDb.adminPin.hash, salt: syncSnapshotDb.adminPin.salt }
-        }, { onConflict: 'key' });
-        if (error) throw new Error('admin_pin: ' + error.message);
+      if (syncSnapshotDb.adminPin?.hash && syncSnapshotDb.adminPin?.salt) {
+        await appAdminPinUpsert(syncSnapshotDb.adminPin);
       }
       clearSyncedDirtyFlag('admin_pin', syncSnapshotDb);
     }
     if (syncDirty.custom_categories) {
-      const { error } = await sb.from('school_settings').upsert({
+      await appDataGatewayUpsert('school_settings', [{
         key: 'custom_categories', value: syncSnapshotDb.customCategories || []
-      }, { onConflict: 'key' });
-      if (error) throw new Error('custom_categories: ' + error.message);
+      }], 'key');
       clearSyncedDirtyFlag('custom_categories', syncSnapshotDb);
     }
 
@@ -9030,8 +9486,7 @@ async function saveSystemDataToCloud(options = {}) {
 
     if (syncDirty.duty_module) {
       const { records: _drop, ...dutySmall } = syncSnapshotDb.dutyModule || {};
-      const { error } = await sb.from('school_settings').upsert({ key: 'duty_module', value: dutySmall }, { onConflict: 'key' });
-      if (error) throw new Error('duty_module: ' + error.message);
+      await appDataGatewayUpsert('school_settings', [{ key: 'duty_module', value: dutySmall }], 'key');
       clearSyncedDirtyFlag('duty_module', syncSnapshotDb);
     }
 
@@ -9145,11 +9600,56 @@ function updateSyncStatus(isSynced, text) {
   }
 }
 
-async function initDefaults() {
-  db = { version: 27, adminPin: await createPinRecord('1234'), customUsers: [], customCategories: [], classes: [...DEFAULT_CLASSES], teachers: [], students: {}, attendance: {}, behaviors: {}, dutyModule: { subjectDays: { ...DEFAULT_SUBJECT_DAYS }, graceMinutes: 5, periods: Array.from({length:8}, () => ({start:"",end:""})), records: [] } };
+async function initDefaults(initialAdminPin) {
+  // Never create a publicly known default PIN or replace a restored school snapshot.
+  const explicitAdminPin = normalizeAppPinDigits(String(initialAdminPin ?? "").trim());
+  if (!/^[0-9]{4,10}$/.test(explicitAdminPin)) {
+    throw new Error("يلزم إدخال رمز مدير صريح من 4 إلى 10 أرقام قبل تهيئة قاعدة جديدة.");
+  }
+  const hasExistingDutySettings =
+    JSON.stringify(db.dutyModule?.subjectDays || {}) !== JSON.stringify(DEFAULT_SUBJECT_DAYS) ||
+    Number(db.dutyModule?.graceMinutes ?? 5) !== 5 ||
+    (db.dutyModule?.periods || []).some(period =>
+      String(period?.start || "").trim() || String(period?.end || "").trim()
+    );
+  const hasExistingSchoolData = !!db.adminPin ||
+    (db.customUsers || []).length > 0 ||
+    (db.customCategories || []).length > 0 ||
+    (db.teachers || []).length > 0 ||
+    (db.classes || []).length > 0 ||
+    Object.keys(db.students || {}).length > 0 ||
+    Object.keys(db.attendance || {}).length > 0 ||
+    Object.keys(db.behaviors || {}).length > 0 ||
+    (db.dutyModule?.records || []).length > 0 ||
+    hasExistingDutySettings ||
+    dirtySets.classes.size > 0 || dirtySets.teachers.size > 0 ||
+    dirtySets.students.size > 0 || dirtySets.attendance.size > 0 ||
+    dirtySets.behaviors.size > 0 || dirtySets.duty_reports.size > 0 ||
+    dirtySets.admin_pin || dirtySets.duty_module || dirtySets.custom_categories;
+  if (hasExistingSchoolData) {
+    throw new Error("تم إيقاف التهيئة لأن قاعدة المدرسة تحتوي بيانات أو تغييرات محفوظة؛ لم يتم استبدال أي سجل.");
+  }
+  db = {
+    version: 27,
+    adminPin: await createPinRecord(explicitAdminPin),
+    customUsers: [],
+    customCategories: [],
+    classes: [...DEFAULT_CLASSES],
+    teachers: [],
+    students: {},
+    attendance: {},
+    behaviors: {},
+    dutyModule: {
+      subjectDays: { ...DEFAULT_SUBJECT_DAYS },
+      graceMinutes: 5,
+      periods: Array.from({ length: 8 }, () => ({ start: "", end: "" })),
+      records: []
+    }
+  };
   sortClassesList(db.classes).forEach(c => { db.students[c] = []; });
   sortClassesList(db.classes).forEach(c => { dirtySets.classes.add(c); dirtySets.students.add(c); });
-  saveToLocalStorageSafe(); await saveSystemDataToCloud();
+  saveToLocalStorageSafe();
+  await saveSystemDataToCloud();
 }
 
 /* ============ Auth ============ */
@@ -9180,6 +9680,11 @@ async function checkExistingSession() {
       if (currentToken !== appToken) return;
       appAuthSession = { token: appToken, expires_at: result.expires_at, principal: result.principal };
       activeUser = result.principal;
+      if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+        clearAppAuthSession();
+        activeUser = null;
+        return;
+      }
       try { saSession = saReadStoredSession(); } catch (error) { saSession = null; }
       await finalizeLoginState();
       return;
@@ -9201,12 +9706,19 @@ async function checkExistingSession() {
       return;
     }
     let user = null;
-    if (token.role === "admin") user = { type: "admin", name: "مدير النظام العام", permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } };
+    if (token.role === "admin") user = { type: "admin", adminScope: "general", name: "مدير النظام العام", permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } };
     else if (token.role === "custom") { const u = (db.customUsers || []).find(x => x.name === token.userName); if (u) user = { type: "custom", name: u.name, permissions: u.permissions || {} }; }
     else if (token.role === "teacher") { const t = (db.teachers || []).find(x => x.name === token.userName); if (t) user = { type: "teacher", name: t.name, permissions: t.permissions || {} }; }
     if (!restoreIsCurrent()) return;
     if (!user) { clearSession(); return; }
+    if (!isOfflineSnapshotAuthorizedForUser(user)) {
+      clearSession();
+      updateSyncStatus(false, "تسجيل الدخول دون اتصال متاح للحساب الذي استُخدمت له آخر نسخة محلية موثقة فقط؛ اتصل بالإنترنت لتحديث الحساب.");
+      return;
+    }
     activeUser = user;
+    privateDataReadyForScope = true;
+    privateCacheScopeTransitionPending = false;
     try { saSession = saReadStoredSession(); } catch(e) { saSession = null; }
     await finalizeLoginState();
   } catch(error) {
@@ -9353,6 +9865,12 @@ async function handleUserLogin(e) {
       cloudDataLoadState = 'not-started';
       cloudWritesBlockedByManifestFailure = false;
       activeUser = serverLogin.principal;
+      if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+        await revokeAppAuthSession();
+        clearAppAuthSession();
+        activeUser = null;
+        throw new Error("تعذر تجهيز نسخة محلية معزولة لهذا الحساب؛ لم تُعرض بيانات الحساب السابق.");
+      }
       document.body.classList.remove("login-mode");
       authenticatedLoginCommitted = true;
       renderAuthenticatedDashboardShell();
@@ -9393,6 +9911,10 @@ async function handleUserLogin(e) {
         document.getElementById("loginError").classList.remove("hidden");
         return;
       }
+      if (!isOfflineSnapshotAuthorizedForUser(found.user)) {
+        throw new Error("لأسباب حماية البيانات، لا يمكن فتح نسخة محلية تخص حساباً آخر. اتصل بالإنترنت وسجّل الدخول مرة واحدة لتحديث بيانات حسابك.");
+      }
+      privateDataReadyForScope = true;
       activeUser = found.user;
       document.body.classList.remove("login-mode");
       loginAttempts = 0; loginLockedUntil = 0;
@@ -9456,7 +9978,7 @@ async function handleUserLogin(e) {
 
 
 async function findUserByPinWithRecord(pin) {
-  if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) return { user: { type: 'admin', name: 'مدير النظام العام', permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } }, record: db.adminPin };
+  if (db.adminPin && await verifyPinAgainstRecord(pin, db.adminPin)) return { user: { type: 'admin', adminScope: 'general', name: 'مدير النظام العام', permissions: { studstats: true, behaviorstats: true, users: true, students: true, teachers: true, duty: true, alerts: true, reports: true, sync: true, security: true } }, record: db.adminPin };
   for (const u of (db.customUsers || [])) if (await verifyPinAgainstRecord(pin, { hash: u.pin_hash, salt: u.pin_salt })) return { user: { type: 'custom', name: u.name, permissions: u.permissions || {} }, record: u };
   for (const t of (db.teachers || [])) if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) return { user: { type: 'teacher', name: t.name, permissions: t.permissions || {} }, record: t };
   return null;
@@ -9467,8 +9989,6 @@ async function refreshActiveUserPermissions() {
   if (!user || isGeneralAdminUser(user)) return;
   const securePrincipal = appAuthSession?.principal;
   if (securePrincipal?.name === user.name && securePrincipal?.type === user.type) {
-    // app_login and app_session already reload the account permissions server-side.
-    // Reuse that verified principal instead of issuing a duplicate gateway request.
     const freshPermissions = securePrincipal.permissions && typeof securePrincipal.permissions === 'object'
       ? securePrincipal.permissions : {};
     user.permissions = freshPermissions;
@@ -9479,52 +9999,25 @@ async function refreshActiveUserPermissions() {
     return;
   }
   try {
-    // Prefer the session-protected gateway. Its teacher projection contains only
-    // the current account's role and permissions, never PIN hashes or salts.
     const token = appAuthSession?.token || readAppAuthToken();
-    let data = null;
-    // Legacy access is allowed only when no app session token exists, or when
-    // the server explicitly reports that this deployment does not know the
-    // gateway action. A successful gateway response with zero rows is a
-    // definitive empty/denied result and must never be bypassed with direct REST.
-    let allowLegacyFallback = !token;
-    if (token) {
-      try {
-        const result = await appAuthRequest({
-          action: 'app_data_gateway_read',
-          table: 'teachers',
-          limit: 1
-        }, token);
-        allowLegacyFallback = false;
-        data = Array.isArray(result?.rows) ? result.rows[0] || null : null;
-      } catch (gatewayError) {
-        // Older deployments do not expose the gateway yet. Keep the existing
-        // permissions-only read as a compatibility bridge only for an explicit
-        // unknown-action/endpoint response, never for denied or expired sessions.
-        if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError;
-        allowLegacyFallback = true;
-      }
+    if (!token) throw new Error("لا توجد جلسة دخول آمنة لتحديث الصلاحيات.");
+    // Refresh the authenticated principal itself. Never fall back to public
+    // PostgREST for a teacher row or its permission object.
+    const result = await appAuthRequest({ action: "app_session" }, token);
+    const principal = result?.principal;
+    if (!principal || principal.name !== user.name || principal.type !== user.type) {
+      throw new Error("لم يطابق الخادم هوية الحساب الحالي.");
     }
-    if (!data && allowLegacyFallback) {
-      const { data: legacyData, error } = await sb.from('teachers')
-        .select('role,permissions')
-        .eq('name', user.name)
-        .maybeSingle();
-      if (error) throw error;
-      data = legacyData;
-    }
-    if (!data) return;
-    if (user.type === 'custom' ? data.role !== 'custom' : data.role === 'custom') return;
-    const freshPermissions = data.permissions && typeof data.permissions === 'object'
-      ? data.permissions : {};
+    const freshPermissions = principal.permissions && typeof principal.permissions === 'object'
+      ? principal.permissions : {};
     user.permissions = freshPermissions;
     const localRecord = user.type === 'custom'
       ? (db.customUsers || []).find(x => x.name === user.name)
       : (db.teachers || []).find(x => x.name === user.name);
     if (localRecord) localRecord.permissions = freshPermissions;
   } catch (error) {
-    // Keep cached permissions for offline continuity; the server still validates
-    // protected gateway and Student Affairs actions independently.
+    // Keep the offline snapshot intact. All protected server actions independently
+    // re-check the live principal and its permissions before accepting a request.
     console.warn('Unable to refresh login permissions:', error);
   }
 }
@@ -9750,8 +10243,8 @@ async function finalizeLoginState() {
 
   document.getElementById('changeTeacherPinBtn').classList.toggle('hidden', activeUser.type !== 'teacher');
   const attCard = document.getElementById('attendanceDashboardCard'), behCard = document.getElementById('behaviorDashboardCard');
-  if (attCard) attCard.classList.toggle('hidden', !canAccessAttendance());
-  if (behCard) behCard.classList.toggle('hidden', !canAccessBehavior());
+  if (attCard) attCard.classList.toggle('hidden', !privateDataReadyForScope || !canAccessAttendance());
+  if (behCard) behCard.classList.toggle('hidden', !privateDataReadyForScope || !canAccessBehavior());
   refreshSubstitutionDashboardCard();
   if (!isDistronStagedPilot()) {
     refreshDutyDashboardCard();
@@ -9833,37 +10326,77 @@ async function checkAndEnforceAdminPinChange() {
 }
 
 async function submitForcedPinChange() {
-  const newPin = document.getElementById('forceNewPin').value.trim(), confirmPin = document.getElementById('forceConfirmPin').value.trim();
-  const errorEl = document.getElementById('forcePinError'); errorEl.classList.add('hidden');
+  const newPin = document.getElementById('forceNewPin').value.trim();
+  const confirmPin = document.getElementById('forceConfirmPin').value.trim();
+  const errorEl = document.getElementById('forcePinError');
+  errorEl.classList.add('hidden');
   if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز 4 أرقام على الأقل.'; errorEl.classList.remove('hidden'); return; }
   if (!/^\d+$/.test(newPin)) { errorEl.textContent = 'أرقام فقط.'; errorEl.classList.remove('hidden'); return; }
   if (newPin !== confirmPin) { errorEl.textContent = 'الرمز غير متطابق.'; errorEl.classList.remove('hidden'); return; }
   const teacher = db.teachers.find(t => t.name === activeUser.name);
   if (!teacher) { errorEl.textContent = 'لم يتم العثور على حسابك.'; errorEl.classList.remove('hidden'); return; }
-  if (await verifyPinAgainstRecord(newPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
-  if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt; teacher.mustChangePin = false;
-  dirtySets.teachers.add(teacher.name);
-  const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
-  const modal = document.getElementById('forcePinChangeModal'); modal.style.display = 'none'; modal.classList.add('hidden');
-  showToast(success ? 'تم تغيير الرمز بنجاح! 🎉' : 'تم محلياً.', success ? 'success' : 'info');
+  if (await verifyPinAgainstRecord(newPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) {
+    errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return;
+  }
+  try {
+    const rec = await createPinRecord(newPin);
+    pendingOwnPinPlaintext = newPin;
+    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt }, null, true);
+    teacher.pin_hash = rec.hash;
+    teacher.pin_salt = rec.salt;
+    teacher.mustChangePin = false;
+    dirtySets.teachers.delete(teacher.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    try {
+      const secret = await deriveSessionSecret(newPin, rec.salt);
+      await createSignedSession(activeUser.name, activeUser.type, secret);
+    } catch (error) {
+      console.warn("The legacy signed-session cache could not be refreshed.", error);
+    }
+    const modal = document.getElementById('forcePinChangeModal');
+    modal.style.display = 'none';
+    modal.classList.add('hidden');
+    showToast('تم تغيير الرمز وتجديد جلسة الدخول بنجاح! 🎉', 'success');
+  } catch (error) {
+    pendingOwnPinPlaintext = null;
+    errorEl.textContent = error?.message || 'تعذر حفظ الرمز الجديد على الخادم.';
+    errorEl.classList.remove('hidden');
+  }
 }
 async function submitForcedAdminPinChange() {
-  const newPin = document.getElementById('forceAdminNewPin').value.trim(), confirmPin = document.getElementById('forceAdminConfirmPin').value.trim();
-  const errorEl = document.getElementById('forceAdminPinError'); errorEl.classList.add('hidden');
+  const newPin = document.getElementById('forceAdminNewPin').value.trim();
+  const confirmPin = document.getElementById('forceAdminConfirmPin').value.trim();
+  const errorEl = document.getElementById('forceAdminPinError');
+  errorEl.classList.add('hidden');
   if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز 4 أرقام على الأقل.'; errorEl.classList.remove('hidden'); return; }
   if (!/^\d+$/.test(newPin)) { errorEl.textContent = 'أرقام فقط.'; errorEl.classList.remove('hidden'); return; }
   if (newPin !== confirmPin) { errorEl.textContent = 'الرمز غير متطابق.'; errorEl.classList.remove('hidden'); return; }
   if (newPin === '1234') { errorEl.textContent = 'اختر رمزاً مختلفاً.'; errorEl.classList.remove('hidden'); return; }
-  if (await isPinTaken(newPin)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  db.adminPin = rec; dirtySets.admin_pin = true;
-  const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
-  const modal = document.getElementById('forceAdminPinModal'); modal.style.display = 'none'; modal.classList.add('hidden');
-  showToast(success ? '✅ تم تأمين رمز المدير!' : 'تم محلياً.', success ? 'success' : 'info');
+  try {
+    const rec = await createPinRecord(newPin);
+    // This is a real PIN change from the verified default, not a legacy re-hash.
+    // Ask the server to verify the current default PIN before accepting the new one.
+    await appAdminPinUpsert(rec, newPin, '1234', false);
+    db.adminPin = rec;
+    dirtySets.admin_pin = false;
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    try {
+      const secret = await deriveSessionSecret(newPin, rec.salt);
+      await createSignedSession(activeUser.name, activeUser.type, secret);
+    } catch (error) {
+      console.warn("The legacy signed-session cache could not be refreshed.", error);
+    }
+    const modal = document.getElementById('forceAdminPinModal');
+    modal.style.display = 'none';
+    modal.classList.add('hidden');
+    showToast('تم تأمين رمز المدير وتأكيده على الخادم!', 'success');
+  } catch (error) {
+    pendingAdminPinPlaintext = null;
+    errorEl.textContent = error?.message || 'تعذر حفظ رمز المدير على الخادم.';
+    errorEl.classList.remove('hidden');
+  }
 }
 
 async function isPinTaken(pin, excludeName = null) {
@@ -9872,16 +10405,19 @@ async function isPinTaken(pin, excludeName = null) {
   for (const t of (db.teachers || [])) { if (excludeName && t.name === excludeName) continue; if (await verifyPinAgainstRecord(pin, { hash: t.pin_hash, salt: t.pin_salt })) return true; }
   return false;
 }
-async function generateUniquePin() {
-  for (let i = 0; i < 200; i++) { const pin = String(Math.floor(1000 + Math.random() * 9000)); if (!await isPinTaken(pin)) return pin; }
-  throw new Error('تعذر توليد رمز فريد');
-}
+// Secure PIN generation is provided by the authenticated app-session helper above.
 
 function logoutUser() {
   if (attendanceDirty || behaviorDirty) { showConfirm('لديك تغييرات غير محفوظة. تسجيل الخروج؟', { danger: true }).then(ok => { if (ok) _performLogout(); }); return; }
   _performLogout();
 }
 function _performLogout() {
+  generatedUniquePinPool = [];
+  pendingBeneficiaryPins.clear();
+  pendingOwnPinPlaintext = null;
+  pendingAdminPinPlaintext = null;
+  pendingAdminPinForceChange = false;
+  ownOfflineCredentialSessionToken = null;
   revokeAppAuthSession();
   clearAppAuthSession();
   // Student Affairs bridge sessions belong to the previous authenticated app login.
@@ -9927,25 +10463,55 @@ function _performLogout() {
 function openChangePinModal() { document.getElementById('currentPinCheck').value = ''; document.getElementById('newPinInput').value = ''; document.getElementById('changePinError').classList.add('hidden'); document.getElementById('changePinModal').classList.remove('hidden'); }
 function closeChangePinModal() { document.getElementById('changePinModal').classList.add('hidden'); }
 async function submitNewTeacherPin() {
-  const currentPin = document.getElementById('currentPinCheck').value.trim(), newPin = document.getElementById('newPinInput').value.trim();
-  const errorEl = document.getElementById('changePinError'); errorEl.classList.add('hidden');
+  const currentPin = document.getElementById('currentPinCheck').value.trim();
+  const newPin = document.getElementById('newPinInput').value.trim();
+  const errorEl = document.getElementById('changePinError');
+  errorEl.classList.add('hidden');
   const teacher = db.teachers.find(t => t.name === activeUser.name);
   if (!teacher) { errorEl.textContent = 'لم يتم العثور على حسابك.'; errorEl.classList.remove('hidden'); return; }
-  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) { errorEl.textContent = 'الرمز الحالي غير صحيح!'; errorEl.classList.remove('hidden'); return; }
-  if (!newPin || newPin.length < 4) { errorEl.textContent = 'الرمز الجديد 4 أرقام على الأقل!'; errorEl.classList.remove('hidden'); return; }
-  if (await isPinTaken(newPin, activeUser.name)) { errorEl.textContent = 'هذا الرمز مستخدم.'; errorEl.classList.remove('hidden'); return; }
-  const rec = await createPinRecord(newPin);
-  teacher.pin_hash = rec.hash; teacher.pin_salt = rec.salt;
-  dirtySets.teachers.add(teacher.name);
-  const success = await saveSystemDataToCloud();
-  try { const ss = await deriveSessionSecret(newPin, rec.salt); await createSignedSession(activeUser.name, activeUser.type, ss); } catch(e) {}
-  closeChangePinModal();
-  showToast(success ? 'تم تغيير الرمز!' : 'تم محلياً.', success ? 'success' : 'info');
+  if (!await verifyPinAgainstRecord(currentPin, { hash: teacher.pin_hash, salt: teacher.pin_salt })) {
+    errorEl.textContent = 'الرمز الحالي غير صحيح!';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (!/^[0-9]{4,10}$/.test(newPin)) {
+    errorEl.textContent = 'أدخل رمزاً جديداً من 4 إلى 10 أرقام.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  if (await isPinTaken(newPin, activeUser.name)) {
+    errorEl.textContent = 'هذا الرمز مستخدم.';
+    errorEl.classList.remove('hidden');
+    return;
+  }
+  try {
+    const rec = await createPinRecord(newPin);
+    pendingOwnPinPlaintext = newPin;
+    await appOwnPinUpsert({ pin_hash: rec.hash, pin_salt: rec.salt }, currentPin);
+    teacher.pin_hash = rec.hash;
+    teacher.pin_salt = rec.salt;
+    teacher.mustChangePin = false;
+    dirtySets.teachers.delete(teacher.name);
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    try {
+      const sessionSecret = await deriveSessionSecret(newPin, rec.salt);
+      await createSignedSession(activeUser.name, activeUser.type, sessionSecret);
+    } catch (error) {
+      console.warn("The legacy signed-session cache could not be refreshed.", error);
+    }
+    closeChangePinModal();
+    showToast('تم تغيير الرمز وحفظه على الخادم بنجاح.', 'success');
+  } catch (error) {
+    pendingOwnPinPlaintext = null;
+    errorEl.textContent = error?.message || 'تعذر حفظ الرمز الجديد على الخادم؛ لم يتم اعتماده.';
+    errorEl.classList.remove('hidden');
+  }
 }
 
 /* ============ Navigation ============ */
-function goToAttendanceSection() { if (!canAccessAttendance()) { showToast('لا تملك صلاحية رصد الغياب.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('classesView').classList.remove('hidden'); renderClassesGrid(); }
-function goToBehaviorSection() { if (!canAccessBehavior()) { showToast('لا تملك صلاحية رصد السلوكيات.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
+function goToAttendanceSection() { if (!privateDataReadyForScope && !localOnlySession) { showToast('جارٍ التحقق من بيانات الحساب الحالي؛ لم تُعرض بيانات الحساب السابق.', 'info'); return; } if (!canAccessAttendance()) { showToast('لا تملك صلاحية رصد الغياب.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('classesView').classList.remove('hidden'); renderClassesGrid(); }
+function goToBehaviorSection() { if (!privateDataReadyForScope && !localOnlySession) { showToast('جارٍ التحقق من بيانات الحساب الحالي؛ لم تُعرض بيانات الحساب السابق.', 'info'); return; } if (!canAccessBehavior()) { showToast('لا تملك صلاحية رصد السلوكيات.', 'error'); return; } document.getElementById('dashboardSelectionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 async function backToDashboardSelection() {
   if (attendanceDirty) { const ok = await showConfirm('تغييرات في الحضور. مغادرة؟', { danger: true }); if (!ok) return; }
   if (behaviorDirty) { const ok = await showConfirm('تغييرات في السلوكيات. مغادرة؟', { danger: true }); if (!ok) return; }
@@ -9965,7 +10531,7 @@ function renderClassesGrid() {
     const btn = document.createElement('button'); btn.type = 'button';
     btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
     btn.onclick = () => openClassAttendance(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">${rec}/8</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${escapeHtml(formatClassName(c))}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">${rec}/8</span>`;
     container.appendChild(btn);
   });
 }
@@ -10545,7 +11111,7 @@ function renderBehaviorClassesGrid() {
     const btn = document.createElement('button'); btn.type = 'button';
     btn.className = 'group relative bg-gradient-to-br from-teal-50 via-cyan-50 to-white dark:from-slate-800 dark:to-teal-950/40 border-2 border-teal-200/50 hover:border-teal-400 shadow-sm hover:shadow-teal-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
     btn.onclick = () => openClassBehavior(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-teal-600 dark:text-teal-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-teal-100">${rec}/8</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-teal-600 dark:text-teal-400">${escapeHtml(formatClassName(c))}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-teal-100">${rec}/8</span>`;
     container.appendChild(btn);
   });
 }
@@ -10667,14 +11233,30 @@ async function loadStudentAffairsActivityStats() {
   if(toEl&&!toEl.value)toEl.value=today;
   const from=fromEl?.value||today,to=toEl?.value||today;
   const summary=document.getElementById('saActivitySummary'),teacherBox=document.getElementById('saActivityTeacherTable'),eventBox=document.getElementById('saActivityEventTable');
+  // Never allow a previous date-range snapshot to be exported after a failed refresh.
+  window.studentAffairsActivitySnapshot=null;
   if(from>to){showToast('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.','error');return;}
   if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-slate-50 p-4 text-xs text-slate-500">جارٍ تحميل سجل الأنشطة...</p>';
   const token=appAuthSession?.token||readAppAuthToken();
   if(!token){if(summary)summary.textContent='انتهت الجلسة. أعد تسجيل الدخول.';return;}
   try{
-    const result=await appAuthRequest({action:'student_affairs_activity_list',from_date:from,to_date:to},token);
-    const teachers=Array.isArray(result.teachers)?result.teachers:[];
-    const events=Array.isArray(result.events)?result.events:[];
+    const events=[];
+    let teachers=[],activityCursor=null,activityHasMore=true,activityPages=0;
+    const activityMaxPages=25;
+    while(activityHasMore&&activityPages<activityMaxPages){
+      const page=await appAuthRequest({
+        action:'student_affairs_activity_list',from_date:from,to_date:to,
+        ...(activityCursor?{cursor:activityCursor}:{})
+      },token);
+      if(activityPages===0)teachers=Array.isArray(page.teachers)?page.teachers:[];
+      if(!Array.isArray(page.events))throw new Error('استجابة سجل النشاط غير مكتملة.');
+      events.push(...page.events);
+      activityHasMore=page.has_more===true;
+      activityCursor=page.next_cursor||null;
+      activityPages++;
+      if(activityHasMore&&!activityCursor)throw new Error('تعذر متابعة صفحات سجل النشاط؛ أعد تحميل التقرير.');
+    }
+    const activityTruncated=activityHasMore;
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const dateKey=v=>{const d=new Date(v);return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Muscat',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);};
     const dateLabel=k=>new Date(k+'T12:00:00+04:00').toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat',year:'numeric',month:'long',day:'numeric'});
@@ -10703,15 +11285,16 @@ async function loadStudentAffairsActivityStats() {
     const total=key=>rows.reduce((sum,r)=>sum+r[key],0);
     const access=total('access');
     const metric=(label,value,icon)=>'<div class="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center gap-2 text-[10px] font-bold text-slate-500"><i class="fa-solid '+icon+'"></i>'+label+'</div><strong class="mt-1 block text-2xl font-black text-slate-900 dark:text-white">'+value+'</strong></div>';
-    if(summary)summary.innerHTML=metric('إجمالي مرات الدخول',access,'fa-door-open')+metric('اطلاع تقارير الغياب',total('absence'),'fa-user-slash')+metric('اطلاع تقارير السلوكيات',total('behavior'),'fa-scale-balanced')+metric('اطلاع على التقريرين معًا',total('combined'),'fa-layer-group')+metric('مرات طباعة التنبيه الرسمي',total('printed'),'fa-print');
+    const activityLimitNotice=activityTruncated?'<p class="col-span-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">تم تحميل أول '+events.length.toLocaleString('ar-OM')+' عملية فقط لحماية سرعة الصفحة. قلّص الفترة الزمنية لعرض جميع العمليات.</p>':'';
+    if(summary)summary.innerHTML=metric('إجمالي مرات الدخول',access,'fa-door-open')+metric('اطلاع تقارير الغياب',total('absence'),'fa-user-slash')+metric('اطلاع تقارير السلوكيات',total('behavior'),'fa-scale-balanced')+metric('اطلاع على التقريرين معًا',total('combined'),'fa-layer-group')+metric('مرات طباعة التنبيه الرسمي',total('printed'),'fa-print')+activityLimitNotice;
     const tableRows=rows.map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-3 text-right font-bold">'+esc(r.name)+'</td><td class="p-3">'+r.access+'</td><td class="p-3">'+r.absence+'</td><td class="p-3">'+r.behavior+'</td><td class="p-3">'+r.combined+'</td><td class="p-3">'+r.printed+'</td></tr>').join('');
     const dailyRows=[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)).map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right">'+esc(r.name)+'</td><td class="p-2">'+esc(dateLabel(r.date))+'</td><td class="p-2 font-bold">'+r.count+'</td></tr>').join('');
     const weeklyRows=[...weekly.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)).map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right">'+esc(r.name)+'</td><td class="p-2">'+esc(dateLabel(r.start))+' – '+esc(dateLabel(r.end))+'</td><td class="p-2 font-bold">'+r.count+'</td></tr>').join('');
     if(teacherBox)teacherBox.innerHTML='<div class="space-y-5"><div><h4 class="mb-2 text-sm font-black">ملخص نشاط كل معلم</h4><div class="overflow-x-auto"><table class="w-full min-w-[760px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-3 text-right">المعلم</th><th class="p-3">مرات الدخول</th><th class="p-3">تقارير الغياب</th><th class="p-3">تقارير السلوك</th><th class="p-3">التقريران معًا</th><th class="p-3">طباعة التنبيه الرسمي</th></tr></thead><tbody>'+(tableRows||'<tr><td colspan="6" class="p-4 text-slate-400">لا يوجد معلمون مضافون إلى شؤون الطلبة.</td></tr>')+'</tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول اليومي</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">اليوم</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(dailyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول الأسبوعي (من الاثنين إلى الأحد)</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">الأسبوع</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(weeklyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div></div>';
     const detail=events.filter(ev=>labels[ev.event_type]).map(ev=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="whitespace-nowrap p-2">'+esc(new Date(ev.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</td><td class="p-2 font-bold">'+esc(ev.actor_name)+'</td><td class="p-2">'+esc(labels[ev.event_type])+'</td></tr>').join('');
-    if(eventBox)eventBox.innerHTML='<h4 class="mb-2 text-sm font-black">سجل العمليات وتواريخ الطباعة</h4><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-2">التاريخ والوقت</th><th class="p-2">المعلم</th><th class="p-2">العملية</th></tr></thead><tbody>'+(detail||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات مسجلة خلال الفترة.</td></tr>')+'</tbody></table></div>';
-    window.studentAffairsActivitySnapshot={from,to,teachers:rows,events,labels,daily:[...daily.values()],weekly:[...weekly.values()]};
-  }catch(error){if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-rose-50 p-4 text-xs font-bold text-rose-700">'+String(error?.message||'تعذر تحميل التقرير.')+'</p>';}
+    if(eventBox)eventBox.innerHTML='<h4 class="mb-2 text-sm font-black">سجل العمليات وتواريخ الطباعة</h4>'+(activityTruncated?'<p class="mb-2 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900">التقرير محدود بأول '+events.length.toLocaleString('ar-OM')+' عملية؛ اختر فترة أقصر لاستكمال السجل.</p>':'')+'<div class="overflow-x-auto"><table class="w-full min-w-[620px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-2">التاريخ والوقت</th><th class="p-2">المعلم</th><th class="p-2">العملية</th></tr></thead><tbody>'+(detail||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات مسجلة خلال الفترة.</td></tr>')+'</tbody></table></div>';
+    window.studentAffairsActivitySnapshot={from,to,teachers:rows,events,labels,daily:[...daily.values()],weekly:[...weekly.values()],truncated:activityTruncated,pagesLoaded:activityPages};
+  }catch(error){if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-rose-50 p-4 text-xs font-bold text-rose-700">'+escapeHtml(error?.message||'تعذر تحميل التقرير.')+'</p>';}
 }
 function printStudentAffairsActivityPdf(){
   const data=window.studentAffairsActivitySnapshot;
@@ -10724,7 +11307,7 @@ function printStudentAffairsActivityPdf(){
   const details=data.events.filter(ev=>labels[ev.event_type]).map(ev=>'<tr><td>'+esc(new Date(ev.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</td><td>'+esc(ev.actor_name)+'</td><td>'+esc(labels[ev.event_type])+'</td></tr>').join('');
   const table=(heads,body)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
   const w=window.open('','_blank');if(!w){showToast('اسمح بفتح نافذة التقرير لطباعة PDF.','error');return;}
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقبة أداء معلمي شؤون الطلبة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:24px}h1{font-size:20px;margin:0 0 8px}p{font-size:12px;color:#526577}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:center}th{background:#eaf1f6}td:first-child{text-align:right}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>تقرير مراقبة أداء معلمي شؤون الطلبة</h1><p>الفترة: '+esc(data.from)+' إلى '+esc(data.to)+' | تاريخ إعداد التقرير: '+esc(new Date().toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</p><h2>ملخص نشاط كل معلم</h2>'+table(['المعلم','مرات الدخول','تقارير الغياب','تقارير السلوك','التقريران معًا','طباعة التنبيه الرسمي'],rows)+'<h2>تفصيل الدخول اليومي</h2>'+table(['المعلم','اليوم','مرات الدخول'],daily)+'<h2>تفصيل الدخول الأسبوعي</h2>'+table(['المعلم','الأسبوع','مرات الدخول'],weekly)+'<h2>سجل العمليات وتواريخ الطباعة</h2>'+table(['التاريخ والوقت','المعلم','العملية'],details)+'<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقبة أداء معلمي شؤون الطلبة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:24px}h1{font-size:20px;margin:0 0 8px}p{font-size:12px;color:#526577}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:center}th{background:#eaf1f6}td:first-child{text-align:right}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>تقرير مراقبة أداء معلمي شؤون الطلبة</h1><p>الفترة: '+esc(data.from)+' إلى '+esc(data.to)+' | تاريخ إعداد التقرير: '+esc(new Date().toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</p>'+(data.truncated?'<p style="color:#92400e;font-weight:bold">تنبيه: التقرير يعرض أول 25,000 عملية فقط. قلّص الفترة الزمنية لاستكمال السجل.</p>':'')+'<h2>ملخص نشاط كل معلم</h2>'+table(['المعلم','مرات الدخول','تقارير الغياب','تقارير السلوك','التقريران معًا','طباعة التنبيه الرسمي'],rows)+'<h2>تفصيل الدخول اليومي</h2>'+table(['المعلم','اليوم','مرات الدخول'],daily)+'<h2>تفصيل الدخول الأسبوعي</h2>'+table(['المعلم','الأسبوع','مرات الدخول'],weekly)+'<h2>سجل العمليات وتواريخ الطباعة</h2>'+table(['التاريخ والوقت','المعلم','العملية'],details)+'<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
 /* ============ Reports ============ */
@@ -12589,6 +13172,7 @@ async function addNewTeacher() {
   if (db.teachers.some(t => t.name === name) || (db.customUsers || []).some(u => u.name === name)) { showToast('الاسم مستخدم.', 'error'); return; }
   try {
     const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    pendingBeneficiaryPins.set(name, pin);
     db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
     dirtySets.teachers.add(name);
     const success = await saveSystemDataToCloud();
@@ -12618,6 +13202,7 @@ async function bulkAddTeachers(evt) {
     for (const name of newNames) {
       try {
         const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+        pendingBeneficiaryPins.set(name, pin);
         db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
         dirtySets.teachers.add(name);
         created.push({ name, pin, category: cat });
@@ -12749,16 +13334,19 @@ async function showTeacherPin(idx) {
   try {
     const pin = await generateUniquePin();
     const rec = await createPinRecord(pin);
-    const nextPermissions = { ...(t.permissions || {}), mustChangePin: true };
+    const expectedPermissions = { ...(t.permissions || {}) };
+    const nextPermissions = { ...expectedPermissions, mustChangePin: true };
     const token = appAuthSession?.token || readAppAuthToken();
     if (!token) throw new Error('يلزم تسجيل الدخول الآمن قبل تدوير رمز الدخول.');
     await appAuthRequest({
       action: 'admin_update_beneficiary',
       principal_name: t.name,
       principal_role: 'teacher',
+      expected_permissions: expectedPermissions,
       permissions: nextPermissions,
       pin_hash: rec.hash,
-      pin_salt: rec.salt
+      pin_salt: rec.salt,
+      new_pin: pin
     }, token);
     t.pin_hash = rec.hash; t.pin_salt = rec.salt; t.mustChangePin = true;
     t.permissions = nextPermissions;
@@ -12826,8 +13414,8 @@ function openPermissionsModal(idx) {
   currentEditingTeacherIndex = idx;
   document.getElementById('permTeacherName').textContent = t.name;
   const p = t.permissions || {};
-  document.getElementById('perm_p_attendance').checked = true;
-  document.getElementById('perm_p_behavior').checked = true;
+  document.getElementById('perm_p_attendance').checked = p.attendance !== false;
+  document.getElementById('perm_p_behavior').checked = p.behavior !== false;
   document.getElementById('perm_p_dutyToday').checked = p.dutyToday !== false;
   document.getElementById('perm_p_morningAssemblyLateness').checked = p.morningAssemblyLateness === true;
   document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked = p.morningAssemblyLatenessNonDuty === true;
@@ -12868,9 +13456,10 @@ function closePermissionsModal() { document.getElementById('teacherPermissionsMo
 async function saveTeacherPermissions() {
   if (currentEditingTeacherIndex === null) return;
   const t = db.teachers[currentEditingTeacherIndex]; if (!t) return;
-  const nextPermissions = { ...(t.permissions || {}) };
-  nextPermissions.attendance = true;
-  nextPermissions.behavior = true;
+  const expectedPermissions = { ...(t.permissions || {}) };
+  const nextPermissions = { ...expectedPermissions };
+  nextPermissions.attendance = document.getElementById('perm_p_attendance').checked;
+  nextPermissions.behavior = document.getElementById('perm_p_behavior').checked;
   nextPermissions.dutyToday = document.getElementById('perm_p_dutyToday').checked;
   nextPermissions.morningAssemblyLateness = document.getElementById('perm_p_morningAssemblyLateness').checked;
   nextPermissions.morningAssemblyLatenessNonDuty = document.getElementById('perm_p_morningAssemblyLatenessNonDuty').checked;
@@ -12931,6 +13520,7 @@ async function saveTeacherPermissions() {
       action: 'admin_update_beneficiary',
       principal_name: t.name,
       principal_role: 'teacher',
+      expected_permissions: expectedPermissions,
       permissions: nextPermissions
     }, token);
     t.permissions = nextPermissions;
@@ -12952,6 +13542,7 @@ async function addCustomUser() {
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
     const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    pendingBeneficiaryPins.set(name, pin);
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -12982,7 +13573,8 @@ function renderCustomUsersList() {
 }
 async function toggleCustomMorningAssemblyPermission(idx) {
   const user = db.customUsers[idx]; if (!user) return;
-  const nextPermissions = { ...(user.permissions || {}) };
+  const expectedPermissions = { ...(user.permissions || {}) };
+  const nextPermissions = { ...expectedPermissions };
   const enable = nextPermissions.morningAssemblyLateness !== true;
   const approved = await showConfirm(enable
     ? 'منح هذا المستخدم صلاحية استثنائية لدخول قسم التأخر عن الطابور وتسجيل الطلاب خارج وقت المناوبة؟'
@@ -12996,6 +13588,7 @@ async function toggleCustomMorningAssemblyPermission(idx) {
       action: 'admin_update_beneficiary',
       principal_name: user.name,
       principal_role: 'custom',
+      expected_permissions: expectedPermissions,
       permissions: nextPermissions
     }, token);
     user.permissions = nextPermissions;
@@ -13038,15 +13631,20 @@ async function saveNewAdminPin() {
   const np = document.getElementById('settingAdminPin').value.trim();
   if (!np) { showToast('أدخل الرمز.', 'error'); return; }
   if (np.length < 4) { showToast('4 أرقام على الأقل.', 'error'); return; }
-  const cp = await showPrompt('أدخل الرمز الحالي للتأكيد:', { title: 'تأكيد', inputMode: 'numeric' });
-  if (cp === null || !cp.trim()) return;
-  if (!await verifyPinAgainstRecord(cp.trim(), db.adminPin)) { showToast('الرمز غير صحيح.', 'error'); return; }
-  if (await isPinTaken(np, 'admin')) { showToast('مستخدم.', 'error'); return; }
-  const rec = await createPinRecord(np);
-  db.adminPin = rec; dirtySets.admin_pin = true;
-  const s = await saveSystemDataToCloud();
-  document.getElementById('settingAdminPin').value = '';
-  showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
+  const currentPin = await showPrompt('أدخل رمز المدير الحالي للتأكيد:', { title: 'تأكيد', inputMode: 'numeric' });
+  if (currentPin === null || !currentPin.trim()) return;
+  try {
+    const rec = await createPinRecord(np);
+    await appAdminPinUpsert(rec, np, currentPin.trim(), false);
+    db.adminPin = rec;
+    dirtySets.admin_pin = false;
+    saveToLocalStorageSafe();
+    await persistOfflineState();
+    document.getElementById('settingAdminPin').value = '';
+    showToast('تم تغيير رمز المدير والتحقق منه على الخادم.', 'success');
+  } catch (error) {
+    showToast(error?.message || 'تعذر تغيير رمز المدير. لم يتم اعتماد الرمز.', 'error');
+  }
 }
 async function executeFullReset() {
   const p1 = document.getElementById('resetPin1').value.trim();
@@ -13284,7 +13882,7 @@ function refreshDutyDashboardCard() {
   refreshMorningAssemblyLatenessCard();
   const card = document.getElementById('dutyDashboardCard'); if (!card) return;
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
-  const show = assignedTeacher && !distronDashboardStagePending(10000);
+  const show = privateDataReadyForScope && assignedTeacher && !distronDashboardStagePending(10000);
   card.classList.toggle('hidden', !show);
   if (!show) return;
   const label = document.getElementById('dutyDashboardTime'); if (!label) return;
@@ -13297,6 +13895,10 @@ function refreshDutyDashboardCard() {
   }
 }
 function openDutyView() {
+  if (!privateDataReadyForScope && !localOnlySession) {
+    showToast('جارٍ التحقق من بيانات حسابك؛ لم تُعرض سجلات الحساب السابق.', 'info');
+    return;
+  }
   const adminBypass = canBypassDutyPeriodWindow(activeUser);
   const assignedTeacher = canTeacherUseDutyModule(activeUser);
   if (!adminBypass && !assignedTeacher) {
@@ -13386,7 +13988,7 @@ function selectDutyPeriod(period) {
     btn.dataset.className = cn;
     btn.dataset.noTeacher = 'false';
     btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${escapeHtml(formatClassName(cn))}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
     btn.onclick = () => toggleDutyClassSelection(btn);
     list.appendChild(btn);
   });
@@ -13402,11 +14004,11 @@ function toggleDutyClassSelection(btn) {
   if (isNoTeacher) {
     btn.dataset.noTeacher = 'false';
     btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${escapeHtml(formatClassName(cn))}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">✔ بمعلم</span>`;
   } else {
     btn.dataset.noTeacher = 'true';
     btn.className = 'duty-class-card no-teacher relative bg-gradient-to-br from-rose-500 to-red-700 hover:from-rose-600 hover:to-red-800 text-white shadow-lg shadow-rose-500/40 border-2 border-rose-300 rounded-3xl p-4 sm:p-5 transition-all duration-300 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1';
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-white/25 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-user-slash text-lg"></i></div><span class="text-lg sm:text-xl font-black text-white pointer-events-none">صف <span dir="ltr" class="text-white">${formatClassName(cn)}</span></span><span class="text-[10px] bg-white/25 text-white px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none">بلا معلم ✖</span>`;
+    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-white/25 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-user-slash text-lg"></i></div><span class="text-lg sm:text-xl font-black text-white pointer-events-none">صف <span dir="ltr" class="text-white">${escapeHtml(formatClassName(cn))}</span></span><span class="text-[10px] bg-white/25 text-white px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none">بلا معلم ✖</span>`;
   }
   updateDutySelectionCount();
 }
@@ -14732,7 +15334,7 @@ function timetableRenderDayPreview() {
     const totalCells = preview.days.reduce((sum,day)=>sum+day.totalCells,0);
     host.innerHTML = '<div class="rounded-2xl border border-cyan-200 dark:border-cyan-900 bg-cyan-50 dark:bg-cyan-950/30 p-3 text-xs font-black text-cyan-900 dark:text-cyan-100">معاينة أسبوع كامل: '+preview.days.length+' أيام · '+first.teachers.length+' معلماً · '+totalCells+' خانة. افتح كل يوم لمراجعة تفاصيله.</div>'+
       preview.days.map(function(day,index) {
-        return '<details '+(index===0?'open':'')+' class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-3"><summary class="cursor-pointer font-black text-xs text-slate-800 dark:text-white">'+timetableEsc(day.weekday)+' — '+day.teachers.length+' معلماً · '+day.totalCells+' خانة</summary><div class="pt-3">'+timetableBuildDayPreviewMarkup(day)+'<div class="flex justify-end mt-3"><button type="button" onclick="timetableSaveSinglePreviewDay(this.dataset.day)" data-day="'+day.weekday+'" class="rounded-xl bg-emerald-700 text-white px-4 py-2 text-xs font-black">حفظ هذا اليوم فقط</button></div></div></details>';
+        return '<details '+(index===0?'open':'')+' class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-3"><summary class="cursor-pointer font-black text-xs text-slate-800 dark:text-white">'+timetableEsc(day.weekday)+' — '+day.teachers.length+' معلماً · '+day.totalCells+' خانة</summary><div class="pt-3">'+timetableBuildDayPreviewMarkup(day)+'<div class="flex justify-end mt-3"><button type="button" onclick="timetableSaveSinglePreviewDay(this.dataset.day)" data-day="'+timetableEsc(day.weekday)+'" class="rounded-xl bg-emerald-700 text-white px-4 py-2 text-xs font-black">حفظ هذا اليوم فقط</button></div></div></details>';
       }).join("");
     const saveButton = document.getElementById("timetableSaveDayButton");
     if (saveButton) {
@@ -16150,7 +16752,7 @@ async function timetableLoadImports(options = {}) {
     host.innerHTML = imports.map(function(item) {
       const date = new Date(item.created_at).toLocaleString("ar-OM");
       const status = item.status === "draft" ? "مسودة" : item.status === "approved" ? "معتمد" : item.status === "active" ? "نشط" : item.status;
-      return '<button type="button" onclick="timetableLoadSavedImport(\''+timetableEsc(item.id)+'\')" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-right hover:border-cyan-400"><div class="flex flex-wrap justify-between gap-2"><strong class="text-xs text-slate-800 dark:text-white">'+timetableEsc(item.file_name)+'</strong><span class="text-[10px] font-bold text-cyan-700 dark:text-cyan-300">'+timetableEsc(status)+' · v'+timetableEsc(item.version)+'</span></div><div class="mt-1 text-[10px] text-slate-500">'+timetableEsc(date)+' · '+timetableEsc(item.imported_by_name)+'</div></button>';
+      return '<button type="button" onclick="timetableLoadSavedImport('+timetableInlineJson(item.id)+')" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-right hover:border-cyan-400"><div class="flex flex-wrap justify-between gap-2"><strong class="text-xs text-slate-800 dark:text-white">'+timetableEsc(item.file_name)+'</strong><span class="text-[10px] font-bold text-cyan-700 dark:text-cyan-300">'+timetableEsc(status)+' · v'+timetableEsc(item.version)+'</span></div><div class="mt-1 text-[10px] text-slate-500">'+timetableEsc(date)+' · '+timetableEsc(item.imported_by_name)+'</div></button>';
     }).join("");
   } catch (error) {
     panel.classList.remove("hidden");
@@ -16302,14 +16904,14 @@ function timetableSelectTeacher(index) {
   const editable = !!(timetableActiveImport && timetableActiveImport.status === "draft");
   const rows = records.map(function(record) {
     const actions = editable && record.dbRecordId
-      ? '<td class="p-3 text-xs whitespace-nowrap"><button type="button" onclick="timetableOpenEditor(\''+timetableEsc(record.dbRecordId)+'\')" class="text-cyan-700 dark:text-cyan-300 font-black ml-2">تعديل</button><button type="button" onclick="timetableDeleteRecord(\''+timetableEsc(record.dbRecordId)+'\')" class="text-red-600 font-black">حذف</button></td>'
+      ? '<td class="p-3 text-xs whitespace-nowrap"><button type="button" onclick="timetableOpenEditor('+timetableInlineJson(record.dbRecordId)+')" class="text-cyan-700 dark:text-cyan-300 font-black ml-2">تعديل</button><button type="button" onclick="timetableDeleteRecord('+timetableInlineJson(record.dbRecordId)+')" class="text-red-600 font-black">حذف</button></td>'
       : editable ? '<td class="p-3 text-xs text-slate-400">—</td>' : "";
     return '<tr class="border-b border-slate-100 dark:border-slate-700"><td class="p-3 text-xs">'+timetableEsc(record.sourceSheet)+'<div class="text-[10px] text-slate-400">صف '+timetableEsc(record.sourceRow)+'</div></td><td class="p-3 text-xs font-bold">'+timetableEsc(record.className || "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.subject || "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.lessonType || "غير محدد")+'</td><td class="p-3 text-xs">'+timetableEsc(record.groupName || "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.duration || "—")+'</td><td class="p-3 text-xs font-black">'+timetableEsc(record.periodsPerWeek ?? "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.weekday || "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.period ?? "—")+'</td><td class="p-3 text-xs">'+timetableEsc(record.rooms || record.availableRooms || "—")+'</td>'+actions+'</tr>';
   }).join("");
   const aliases = (teacher.aliases || []).slice(1).map(timetableEsc).join("، ");
   const actionHeader = editable ? '<th class="p-3 text-[10px]">الإجراءات</th>' : "";
   document.getElementById("timetableTeacherDetails").innerHTML =
-    '<div class="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h3 class="text-base font-black text-slate-800 dark:text-white">'+timetableEsc(teacher.sourceName)+'</h3><p class="text-[10px] text-slate-500 mt-1">'+status+'</p></div><div class="flex items-center gap-2"><span class="rounded-xl bg-cyan-50 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-200 px-3 py-1.5 text-[10px] font-bold">'+records.length+' سجل مستخرج</span>'+(editable?'<button type="button" onclick="timetableOpenOwnerSwitcher()" class="rounded-xl border border-cyan-300 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200 px-3 py-2 text-[10px] font-black">تبديل مالك الجدول</button><button type="button" onclick="timetableOpenEditor(null)" class="rounded-xl bg-emerald-700 px-3 py-2 text-[10px] font-black text-white">+ إضافة حصة</button>':'')+'</div></div>'+
+    '<div class="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h3 class="text-base font-black text-slate-800 dark:text-white">'+timetableEsc(teacher.sourceName)+'</h3><p class="text-[10px] text-slate-500 mt-1">'+timetableEsc(status)+'</p></div><div class="flex items-center gap-2"><span class="rounded-xl bg-cyan-50 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-200 px-3 py-1.5 text-[10px] font-bold">'+records.length+' سجل مستخرج</span>'+(editable?'<button type="button" onclick="timetableOpenOwnerSwitcher()" class="rounded-xl border border-cyan-300 dark:border-cyan-700 text-cyan-800 dark:text-cyan-200 px-3 py-2 text-[10px] font-black">تبديل مالك الجدول</button><button type="button" onclick="timetableOpenEditor(null)" class="rounded-xl bg-emerald-700 px-3 py-2 text-[10px] font-black text-white">+ إضافة حصة</button>':'')+'</div></div>'+
     (aliases?'<p class="text-[10px] text-slate-500 mb-3">الأسماء المختصرة: '+aliases+'</p>':'')+(teacher.matchedTeacherName?'<p class="text-[10px] text-emerald-700 dark:text-emerald-300 mb-3">مالك الجدول المعتمد: '+timetableEsc(teacher.matchedTeacherName)+(teacher.matchedDepartmentName?' — '+timetableEsc(teacher.matchedDepartmentName):'')+'</p>':'<p class="text-[10px] text-amber-700 dark:text-amber-300 mb-3">هذا الجدول محفوظ باسم المصدر، ولم يُحدد مالكه في النظام بعد.</p>')+
     (records.length?'<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"><table class="min-w-[820px] w-full text-right"><thead class="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300"><tr><th class="p-3 text-[10px]">المصدر</th><th class="p-3 text-[10px]">الشعبة</th><th class="p-3 text-[10px]">المادة</th><th class="p-3 text-[10px]">نوع الحصة</th><th class="p-3 text-[10px]">المجموعة</th><th class="p-3 text-[10px]">المدة</th><th class="p-3 text-[10px]">أسبوعياً</th><th class="p-3 text-[10px]">اليوم</th><th class="p-3 text-[10px]">الحصة</th><th class="p-3 text-[10px]">الغرفة</th>'+actionHeader+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-600 p-8 text-center text-xs text-slate-400">لا توجد سجلات حصص مرتبطة بهذا الاسم.</div>');
 }

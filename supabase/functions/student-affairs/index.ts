@@ -4,22 +4,47 @@ import { fetchNoticeRowsForClasses } from "./notice_issue_fetch.ts";
 import { awardWeeklyCompetitionPoints, rankCompetitionTeamsByAccumulatedPoints, buildTeamRates, calculateRelativeCompetitionScores, getSchoolDays, getSchoolWeekRange, isCompleteSchoolWeekRange, isCompetitionWeeklyCutoffReached, getCompetitionMonthRange } from "./competition_policy.ts";
 import { buildCompetitionTeams, findCompetitionClassesOutsidePersonalScope, projectCompetitionTeam } from "./competition_team_policy.ts";
 import { projectCompetitionClassComparison } from "./competition_response_policy.ts";
-import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher } from "./supervision_access_policy.ts";
-import { fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
+import { applyTeamLeaderNoticePrintAccess, buildVisitorAccess, projectSupervisionReportPermissions, resolveSupervisionTeacher, resolveTeamLeader } from "./supervision_access_policy.ts";
+import { AnalyticsIncompleteError, fetchAnalyticsBatch } from "./analytics_batch_fetch.ts";
 import { fetchSupervisionTrendRows } from "./supervision_trend_fetch.ts";
 import {
   resolveAppPrincipal, issueAppSession, readAppSession, revokeAppSession, appCredentialLookupKey, createSingleFlightAsyncLoader,
+  isLinkedStudentAffairsSessionCurrent,
+  projectStoredUserAppPrincipal,
   type AppLoginCandidate, type AppPrincipal,
 } from "./app_auth_policy.ts";
 import { createSupabaseAppSessionStore, type AppSessionDatabaseClient } from "./app_session_store.ts";
 import { type AppDataScope } from "./app_data_gateway_policy.ts";
 import { handleAppDataGatewayRead } from "./app_data_gateway_handler.ts";
 import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
+import {
+  canSubmitDutyReports,
+  canReviewDutyReports,
+  isValidDutyReportDraft,
+  isPendingSubmissionBy,
+  isPendingDutyReportByPrincipal,
+  hasSameDutyReportSource,
+  isIdempotentPendingRetry,
+  hasValidDutyReportReview,
+} from "./duty_report_policy.ts";
+import { canTeacherSubmitAssignedDutyReportNow } from "./duty_report_authorization.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
+import {
+  consumeLoginAttempt,
+  releaseLoginAttempt,
+  getLoginRateLimitIdentity,
+  getLoginRateLimitDeviceIdentity,
+  MAX_DEVICE_FAILED_ATTEMPTS,
+  MAX_IP_FAILED_ATTEMPTS,
+} from "./login_rate_limit.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { canReadStudentAffairsActivity, omanActivityDateRange, omanTodayIsoDate, parseActivityEventCursor } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
+import {
+  hasStudentAffairsOwnedPermissions,
+  preserveStudentAffairsOwnedPermissions,
+} from "./beneficiary_permissions_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
 import { getAbsentTeacherLessons, getAvailableSubstitutionCandidates, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
@@ -30,6 +55,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const PIN_ITERATIONS = 150000;
 const SESSION_HOURS = 8;
+const ACTIVITY_EVENT_PAGE_SIZE = 1000;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 function reply(status: number, body: Record<string, unknown>) { return new Response(JSON.stringify(body), { status, headers: cors }); }
 const enc = new TextEncoder();
@@ -67,6 +93,24 @@ async function verifyExistingPin(pin: string, salt: string, expected: string, le
   return equalHex(await sha256(legacy.sha256 + ":" + salt + ":" + pin), expected);
 }
 function validPin(pin: unknown): pin is string { return typeof pin === "string" && /^[0-9]{4,10}$/.test(pin); }
+
+/**
+ * A retry may legitimately find the same PIN on the same account after the
+ * previous write succeeded but its HTTP response was lost. Treat that as
+ * idempotent, while still rejecting the PIN when it belongs to any other
+ * principal (including a different role stored under the same display name).
+ */
+function pinBelongsToDifferentPrincipal(
+  match: AppPrincipal | null,
+  role: "teacher" | "custom",
+  name: string,
+): boolean {
+  if (!match) return false;
+  if (match.name !== name) return true;
+  if (role === "custom") return match.type !== "custom";
+  return match.type !== "teacher" &&
+    !(match.type === "admin" && match.adminScope === "additional");
+}
 
 const appSessionStore = createSupabaseAppSessionStore(db as unknown as AppSessionDatabaseClient);
 
@@ -144,13 +188,8 @@ async function currentAppPrincipal(type: string, name: string): Promise<AppPrinc
     return { type: "admin", adminScope: name === "مدير النظام العام" ? "general" : "additional", name, permissions: effectivePermissions, mustChangePin: false };
   }
   const { data, error } = await db.from("teachers").select("name,role,permissions,must_change_pin").eq("name", name).maybeSingle();
-  if (error || !data || (type === "custom" ? data.role !== "custom" : data.role === "custom")) return null;
-  return {
-    type: type as "teacher" | "custom",
-    name: data.name,
-    permissions: data.permissions && typeof data.permissions === "object" ? data.permissions : {},
-    mustChangePin: data.must_change_pin === true || data.permissions?.mustChangePin === true,
-  };
+  if (error || !data) return null;
+  return projectStoredUserAppPrincipal(type, data);
 }
 
 function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminScope?: unknown } | null | undefined): boolean {
@@ -159,7 +198,7 @@ function isGeneralAdminPrincipal(value: { type?: unknown; name?: unknown; adminS
 
 function hasFullAdministrativeAccess(value: { type?: unknown; name?: unknown; adminScope?: unknown; permissions?: Record<string, unknown> | null } | null | undefined): boolean {
   // Delegated full administrators keep their teacher identity and do not become Additional Admins.
-  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true);
+  return isGeneralAdminPrincipal(value) || (value?.type === "teacher" && value.permissions?.admin === true && value.permissions?.additionalAdmin !== true);
 }
 
 async function readAuthorizedAppSession(authorization: unknown) {
@@ -173,25 +212,84 @@ async function readAuthorizedAppSession(authorization: unknown) {
   return { ...session, principal };
 }
 
-async function clientKey(req: Request) {
-  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  return await sha256(ip + "|" + (req.headers.get("user-agent") || "unknown"));
-}
-async function rateLimit(req: Request) {
-  const key = await clientKey(req), now = new Date();
-  const { data } = await db.from("student_affairs_login_attempts").select("blocked_until,window_started_at,failed_attempts").eq("client_key", key).maybeSingle();
-  if (data?.blocked_until && new Date(data.blocked_until).getTime() > now.getTime()) return { key, blocked: true };
-  if (data?.window_started_at && now.getTime() - new Date(data.window_started_at).getTime() > 15 * 60 * 1000) {
-    await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: now.toISOString(), failed_attempts: 0, blocked_until: null });
+type LoginRateReservation = {
+  key: string;
+  windowStartedAt: string;
+  maxFailedAttempts: number;
+};
+type LoginRateResult = {
+  blocked: boolean;
+  unavailable: boolean;
+  reservations: LoginRateReservation[];
+};
+
+async function rateLimit(req: Request, deviceIdentity: unknown): Promise<LoginRateResult> {
+  const reservations: LoginRateReservation[] = [];
+  try {
+    const ipIdentity = getLoginRateLimitIdentity(req.headers);
+    // The network-wide ceiling remains the security backstop. It is deliberately
+    // much higher than the per-device ceiling so one teacher's typos do not lock
+    // every teacher who shares the school's public IP.
+    const ipKey = await sha256("ip:" + ipIdentity);
+    const ipReservation = await consumeLoginAttempt(
+      db, ipKey, new Date(), MAX_IP_FAILED_ATTEMPTS
+    );
+    if (ipReservation.blocked) {
+      return { blocked: true, unavailable: false, reservations: [] };
+    }
+    reservations.push({
+      key: ipKey,
+      windowStartedAt: ipReservation.windowStartedAt,
+      maxFailedAttempts: MAX_IP_FAILED_ATTEMPTS,
+    });
+
+    // Browser identity is untrusted and can be rotated, so it is only an
+    // additional per-device fairness limit. The IP bucket above always applies.
+    const deviceId = getLoginRateLimitDeviceIdentity(deviceIdentity);
+    if (deviceId) {
+      const deviceKey = await sha256("device:" + ipIdentity + ":" + deviceId);
+      const deviceReservation = await consumeLoginAttempt(
+        db, deviceKey, new Date(), MAX_DEVICE_FAILED_ATTEMPTS
+      );
+      if (deviceReservation.blocked) {
+        await releaseLoginAttempt(
+          db, ipKey, ipReservation.windowStartedAt, new Date(), MAX_IP_FAILED_ATTEMPTS
+        );
+        return { blocked: true, unavailable: false, reservations: [] };
+      }
+      reservations.push({
+        key: deviceKey,
+        windowStartedAt: deviceReservation.windowStartedAt,
+        maxFailedAttempts: MAX_DEVICE_FAILED_ATTEMPTS,
+      });
+    }
+    return { blocked: false, unavailable: false, reservations };
+  } catch (error) {
+    // Best-effort rollback of reservations created by this request before
+    // failing closed; a cleanup failure is logged without exposing identifiers.
+    for (const reservation of reservations) {
+      try {
+        await releaseLoginAttempt(
+          db, reservation.key, reservation.windowStartedAt, new Date(), reservation.maxFailedAttempts
+        );
+      } catch (releaseError) {
+        console.error("Login rate-limit reservation cleanup failed:", releaseError instanceof Error ? releaseError.message : "unknown error");
+      }
+    }
+    console.error("Persistent login rate-limit check failed:", error instanceof Error ? error.message : "unknown error");
+    return { blocked: false, unavailable: true, reservations: [] };
   }
-  return { key, blocked: false };
 }
-async function failedLogin(key: string) {
-  const { data } = await db.from("student_affairs_login_attempts").select("*").eq("client_key", key).maybeSingle();
-  const count = (data?.failed_attempts || 0) + 1;
-  await db.from("student_affairs_login_attempts").upsert({ client_key: key, window_started_at: data?.window_started_at || new Date().toISOString(), failed_attempts: count, blocked_until: count >= 6 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null });
+async function releaseFailedLogin(rate: LoginRateResult) {
+  if (!rate.reservations.length) {
+    throw new Error("Missing login attempt reservation markers");
+  }
+  await Promise.all(rate.reservations.map(reservation =>
+    releaseLoginAttempt(
+      db, reservation.key, reservation.windowStartedAt, new Date(), reservation.maxFailedAttempts
+    )
+  ));
 }
-async function clearFailedLogin(key: string) { await db.from("student_affairs_login_attempts").delete().eq("client_key", key); }
 type Principal = { type: "admin" | "teacher" | "custom"; name: string; hash: string; salt: string; adminScope?: "general" | "additional" };
 async function findPrincipal(pin: string, pepper: string): Promise<Principal | null> {
   const candidates: Principal[] = [];
@@ -202,7 +300,7 @@ async function findPrincipal(pin: string, pepper: string): Promise<Principal | n
   if (error) throw error;
   for (const u of (users || []).filter((x: any) => isAdditionalAdminTeacher(x))) if (u.pin_hash && u.pin_salt) candidates.push({ type: "admin", adminScope: "additional", name: u.name, hash: u.pin_hash, salt: u.pin_salt });
   for (const u of (users || []).filter((x: any) => x.role === "custom")) if (u.pin_hash && u.pin_salt) candidates.push({ type: "custom", name: u.name, hash: u.pin_hash, salt: u.pin_salt });
-  for (const u of (users || []).filter((x: any) => x.role === "teacher" && !isAdditionalAdminTeacher(x))) if (u.pin_hash && u.pin_salt) candidates.push({ type: "teacher", name: u.name, hash: u.pin_hash, salt: u.pin_salt });
+  for (const u of (users || []).filter((x: any) => (x.role === "teacher" || x.role == null) && !isAdditionalAdminTeacher(x))) if (u.pin_hash && u.pin_salt) candidates.push({ type: "teacher", name: u.name, hash: u.pin_hash, salt: u.pin_salt });
   const { data: upgraded } = await db.from("student_affairs_credentials").select("principal_type,principal_name,pin_salt,pin_hash,source_hash,source_salt");
   const secureMap = new Map((upgraded || []).map((x: any) => [x.principal_type + "|" + x.principal_name, x]));
   let legacy: { pbkdf2: string; sha256: string } | null = null;
@@ -370,6 +468,24 @@ async function getSession(req: Request) {
   const tokenHash = await sha256(token);
   const { data } = await db.from("student_affairs_sessions").select("*").eq("token_hash", tokenHash).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!data) return null;
+  // Bridge sessions are bound to the exact general-app session that created
+  // them. A parent logout, expiry, PIN rotation or revocation invalidates this
+  // bridge immediately. Standalone legacy Student Affairs PIN sessions have
+  // no app_session_hash and retain their independent login lifecycle.
+  if (data.app_session_hash !== null && data.app_session_hash !== undefined) {
+    const linkedHash = typeof data.app_session_hash === "string" ? data.app_session_hash.toLowerCase() : "";
+    const linkedRecord = /^[a-f0-9]{64}$/.test(linkedHash)
+      ? await appSessionStore.findByTokenHash(linkedHash)
+      : null;
+    const linkedPrincipal = linkedRecord
+      ? await currentAppPrincipal(linkedRecord.principal_type, linkedRecord.principal_name)
+      : null;
+    if (!isLinkedStudentAffairsSessionCurrent(data, linkedRecord, linkedPrincipal)) {
+      const { error: cleanupError } = await db.from("student_affairs_sessions").delete().eq("token_hash", tokenHash);
+      if (cleanupError) throw cleanupError;
+      return null;
+    }
+  }
   if (data.principal_type === "admin") {
     if (data.principal_name === "مدير النظام العام") {
       if (!(await adminStudentAffairsAccessEnabled())) return null;
@@ -905,10 +1021,11 @@ async function handle(req: Request) {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
     const loginStartedAt = performance.now();
     const rateLimitStartedAt = performance.now();
-    const rate = await rateLimit(req);
+    const rate = await rateLimit(req, body.login_device_id);
     console.info("Application login rate-limit check completed", {
       durationMs: Math.round(performance.now() - rateLimitStartedAt),
     });
+    if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
       // Load the modern pepper only when the matched credential actually uses
@@ -930,15 +1047,13 @@ async function handle(req: Request) {
         principalType: principal?.type || "none",
         durationMs: Math.round(performance.now() - credentialStartedAt),
       });
-      if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
       const sessionStartedAt = performance.now();
-      // Session insertion and clearing a successful IP attempt counter are
-      // independent writes. Run them together instead of serializing two
-      // Supabase round-trips on the successful login path.
-      const [issued] = await Promise.all([
-        issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS),
-        clearFailedLogin(rate.key),
-      ]);
+      // Clear the reserved attempt after credential verification, before a
+      // session is issued, so a cleanup failure cannot leave a live session
+      // behind a failed response.
+      await releaseFailedLogin(rate);
+      const issued = await issueAppSession(appSessionStore, principal, Date.now(), SESSION_HOURS);
       console.info("Application login session issued", {
         principalType: principal.type,
         durationMs: Math.round(performance.now() - sessionStartedAt),
@@ -967,10 +1082,10 @@ async function handle(req: Request) {
       if (!validPin(pin1) || !validPin(pin2)) {
         return reply(400, { error: "أدخل رمز مدير النظام الصحيح في الحقلين." });
       }
-      const rate = await rateLimit(req);
+      const rate = await rateLimit(req, body.login_device_id);
+      if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
-        await failedLogin(rate.key);
         return reply(400, { error: "الرمزان غير متطابقين." });
       }
 
@@ -996,17 +1111,16 @@ async function handle(req: Request) {
         }
       }
       if (!pinMatches) {
-        await failedLogin(rate.key);
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
+      await releaseFailedLogin(rate);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_morning_assembly_lateness_records",
         { p_actor_name: principal.name }
       );
       if (resetError) throw resetError;
       if (result?.ok !== true) throw new Error("لم يؤكد إجراء قاعدة البيانات اكتمال التصفير.");
-      await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
       console.error("Admin morning-assembly-lateness reset failed:", error instanceof Error ? error.message : "unknown error");
@@ -1031,10 +1145,10 @@ async function handle(req: Request) {
         return reply(400, { error: "أدخل رمز مدير النظام الصحيح في الحقلين." });
       }
 
-      const rate = await rateLimit(req);
+      const rate = await rateLimit(req, body.login_device_id);
+      if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
       if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
       if (pin1 !== pin2) {
-        await failedLogin(rate.key);
         return reply(400, { error: "الرمزان غير متطابقين." });
       }
 
@@ -1063,18 +1177,16 @@ async function handle(req: Request) {
         }
       }
       if (!pinMatches) {
-        await failedLogin(rate.key);
         return reply(401, { error: "رمز مدير النظام غير صحيح." });
       }
 
+      await releaseFailedLogin(rate);
       const { data: result, error: resetError } = await db.rpc(
         "admin_delete_all_timetable_substitution_records",
         { p_actor_name: principal.name }
       );
       if (resetError) throw resetError;
       if (result?.ok !== true) throw new Error("لم يؤكد إجراء قاعدة البيانات اكتمال التصفير.");
-
-      await clearFailedLogin(rate.key);
       return reply(200, { ok: true, result });
     } catch (error) {
       console.error("Admin reserve-record reset failed:", error instanceof Error ? error.message : "unknown error");
@@ -1096,6 +1208,557 @@ async function handle(req: Request) {
       return reply(500, { error: "تعذر حفظ البيانات المطلوبة حالياً." });
     }
   }
+  if (body?.action === "admin_change_system_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      if (!isGeneralAdminPrincipal(principal) || principal.name !== "مدير النظام العام" ||
+          !hasFullAdministrativeAccess(principal)) {
+        return reply(403, { error: "تغيير رمز مدير النظام متاح لمدير النظام العام فقط." });
+      }
+      // Snapshot the current verifier before checking submitted credentials.
+      // The database RPC compares this exact snapshot under a row lock, preventing
+      // two concurrent PIN changes from overwriting one another.
+      const { data: adminPinSnapshot, error: adminPinSnapshotError } = await db.from("school_settings")
+        .select("value").eq("key", "admin_pin").maybeSingle();
+      const expectedAdminPinHash = typeof adminPinSnapshot?.value?.hash === "string"
+        ? adminPinSnapshot.value.hash.toLowerCase() : "";
+      const expectedAdminPinSalt = typeof adminPinSnapshot?.value?.salt === "string"
+        ? adminPinSnapshot.value.salt.toLowerCase() : "";
+      if (adminPinSnapshotError || !/^[a-f0-9]{64,128}$/.test(expectedAdminPinHash) ||
+          !/^[a-f0-9]{16,128}$/.test(expectedAdminPinSalt)) {
+        return reply(409, { error: "تعذر تثبيت بيانات رمز المدير الحالية. أعد تحميل الصفحة والمحاولة مجدداً." });
+      }
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز المدير غير صالحة." });
+      }
+      const forceChange = body.force_change === true;
+      if (!forceChange) {
+        if (!validPin(body.current_pin)) return reply(400, { error: "أدخل رمز المدير الحالي للتحقق قبل تغييره." });
+        const rate = await rateLimit(req, body.login_device_id);
+        if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+        if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+        const currentPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
+        if (!currentPrincipal || currentPrincipal.type !== "admin" || currentPrincipal.name !== principal.name) {
+          return reply(403, { error: "رمز المدير الحالي غير صحيح." });
+        }
+        await releaseFailedLogin(rate);
+      }
+      if (!validPin(body.new_pin)) {
+        return reply(400, { error: "يجب إرسال PIN المدير الجديد للتحقق من مطابقته قبل الحفظ." });
+      }
+      const legacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      const isSameGeneralAdminDuringMigration = forceChange &&
+        duplicate?.type === "admin" &&
+        duplicate.adminScope === "general" &&
+        duplicate.name === principal.name;
+      // The force path exists only to re-hash the exact PIN already verified as
+      // belonging to this general administrator during legacy credential migration.
+      // A different PIN must always pass the normal current-PIN re-verification path.
+      if (forceChange && !isSameGeneralAdminDuringMigration) {
+        return reply(403, { error: "ترحيل رمز المدير يسمح بإعادة تأمين الرمز الحالي فقط؛ أدخل الرمز الحالي لتغييره." });
+      }
+      if (duplicate && !isSameGeneralAdminDuringMigration) {
+        return reply(409, { error: "رمز الدخول مستخدم لحساب آخر." });
+      }
+      const { data: rotation, error } = await db.rpc("app_update_general_admin_pin", {
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+        p_keep_session_hash: session.tokenHash,
+        p_expected_pin_hash: expectedAdminPinHash,
+        p_expected_pin_salt: expectedAdminPinSalt,
+        p_revoke_other_sessions: !isSameGeneralAdminDuringMigration,
+      });
+      if (error?.code === "40001") {
+        return reply(409, { error: "تغير رمز المدير في طلب آخر؛ أعد المحاولة باستخدام الرمز الحالي." });
+      }
+      if (error) throw error;
+      if (rotation?.ok !== true || rotation.kept_current_session !== true) {
+        throw new Error("Administrator PIN rotation was not confirmed by the database.");
+      }
+      return reply(200, {
+        ok: true,
+        revoked_other_sessions: Number(rotation.revoked_other_sessions || 0),
+      });
+    } catch (error) {
+      console.error("Secure administrator PIN update failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر حفظ رمز مدير النظام. لم يتم تأكيد التغيير." });
+    }
+  }
+
+  if (body?.action === "app_change_own_pin") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal || !["teacher", "custom"].includes(principal.type)) {
+        return reply(403, { error: "تغيير هذا الرمز يحتاج إلى مسار إداري معتمد." });
+      }
+      // Accounts explicitly marked for a mandatory first-login PIN change have
+      // already passed server-side PIN authentication during this login. Allow
+      // that one guarded flow without asking the teacher to enter the same PIN
+      // twice; all ordinary self-service rotations require current-PIN reauth.
+      const requiredFirstChange = body.force_change === true && principal.mustChangePin === true;
+      if (body.force_change === true && !requiredFirstChange) {
+        return reply(403, { error: "تغيير الرمز الإجباري غير مطلوب لهذا الحساب." });
+      }
+      if (!requiredFirstChange) {
+        if (!validPin(body.current_pin)) {
+          return reply(400, { error: "أدخل رمزك الحالي للتحقق قبل تغييره." });
+        }
+        const currentPinAttempt = await rateLimit(req, body.login_device_id);
+        if (currentPinAttempt.unavailable) {
+          return reply(503, { error: "خدمة التحقق الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+        }
+        if (currentPinAttempt.blocked) {
+          return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+        }
+        let currentPinPrincipal: AppPrincipal | null;
+        try {
+          currentPinPrincipal = await findAppPrincipal(body.current_pin, () => getPepper());
+        } catch (verificationError) {
+          // Do not count an infrastructure failure as a wrong PIN.
+          await releaseFailedLogin(currentPinAttempt);
+          throw verificationError;
+        }
+        if (!currentPinPrincipal ||
+            currentPinPrincipal.type !== principal.type ||
+            currentPinPrincipal.name !== principal.name) {
+          // Keep the reservation: a wrong PIN must contribute to the device/IP limit.
+          return reply(403, { error: "الرمز الحالي غير صحيح." });
+        }
+        await releaseFailedLogin(currentPinAttempt);
+      }
+
+      const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
+      const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
+        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      }
+      if (!validPin(body.new_pin)) {
+        return reply(400, { error: "يجب إرسال PIN الجديد للتحقق من مطابقته قبل تغيير بيانات الاعتماد." });
+      }
+      const legacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, legacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      if (pinBelongsToDifferentPrincipal(duplicate, (principal.type === "custom" ? "custom" : "teacher"), principal.name)) {
+        return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+      }
+      const role = principal.type === "custom" ? "custom" : "teacher";
+      const currentQuery = db.from("teachers").select("permissions").eq("name", principal.name);
+      if (role === "teacher") currentQuery.or("role.is.null,role.eq.teacher");
+      else currentQuery.eq("role", role);
+      const { data: current, error: readError } = await currentQuery.maybeSingle();
+      if (readError) throw readError;
+      if (!current) return reply(404, { error: "الحساب غير موجود أو تغيرت بياناته." });
+      const permissions = { ...(current.permissions || {}) };
+      permissions.mustChangePin = false;
+      const { data: result, error } = await db.rpc("admin_update_beneficiary_if_unchanged", {
+        p_principal_name: principal.name,
+        p_principal_role: role,
+        p_expected_permissions: current.permissions && typeof current.permissions === "object" && !Array.isArray(current.permissions)
+          ? current.permissions
+          : {},
+        p_permissions: permissions,
+        p_pin_hash: pinHash,
+        p_pin_salt: pinSalt,
+      });
+      if (error?.code === "40001") return reply(409, { error: "تغيرت صلاحيات الحساب أثناء تحديث رمز الدخول؛ حدّث البيانات ثم أعد المحاولة." });
+      if (error) throw error;
+      if (result?.ok !== true) throw new Error("Own PIN update was not confirmed.");
+      // admin_manage_beneficiary revokes sessions for this account on PIN rotation.
+      // Reload the canonical principal so the new session includes the updated PIN state.
+      const refreshedPrincipal = await currentAppPrincipal(principal.type, principal.name);
+      if (!refreshedPrincipal) throw new Error("Updated principal could not be reloaded.");
+      const refreshedSession = await issueAppSession(appSessionStore, refreshedPrincipal, Date.now(), SESSION_HOURS);
+      return reply(200, { ok: true, ...refreshedSession, principal: refreshedPrincipal });
+    } catch (error) {
+      console.error("Secure own PIN update failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر حفظ رمز الدخول الجديد. لم يتم تأكيد التغيير." });
+    }
+  }
+
+  if (body?.action === "app_get_own_offline_credential") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal) return reply(401, { error: "تعذر التحقق من الحساب الحالي." });
+      if (isGeneralAdminPrincipal(principal)) {
+        const { data, error } = await db.from("school_settings")
+          .select("value").eq("key", "admin_pin").maybeSingle();
+        if (error) throw error;
+        if (!data?.value) return reply(404, { error: "بيانات رمز المدير غير متاحة للنسخة المحلية." });
+        return reply(200, { ok: true, principal: { type: principal.type, name: principal.name }, credential: data.value });
+      }
+      if (!["teacher", "admin", "custom"].includes(principal.type)) {
+        return reply(403, { error: "لا يسمح لهذا النوع من الحسابات بإنشاء بيانات دخول محلية." });
+      }
+      const role = principal.type === "custom" ? "custom" : "teacher";
+      const credentialQuery = db.from("teachers").select("pin_hash,pin_salt").eq("name", principal.name);
+      if (role === "teacher") credentialQuery.or("role.is.null,role.eq.teacher");
+      else credentialQuery.eq("role", role);
+      const { data, error } = await credentialQuery.maybeSingle();
+      if (error) throw error;
+      if (!data?.pin_hash || !data?.pin_salt) {
+        return reply(404, { error: "بيانات PIN لهذا الحساب غير متاحة للنسخة المحلية." });
+      }
+      return reply(200, {
+        ok: true,
+        principal: { type: principal.type, name: principal.name },
+        credential: { hash: data.pin_hash, salt: data.pin_salt },
+      });
+    } catch (error) {
+      console.error("Own offline credential fetch failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تحديث بيانات الدخول المحلية لهذا الحساب." });
+    }
+  }
+
+  if (body?.action === "app_generate_unique_pins") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal) return reply(401, { error: "تعذر التحقق من الحساب الحالي." });
+      const canManage = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManage) return reply(403, { error: "توليد رموز حسابات المستفيدين متاح للإدارة المخوّلة فقط." });
+      const count = body.count === undefined ? 20 : Number(body.count);
+      if (!Number.isInteger(count) || count < 1 || count > 40) {
+        return reply(400, { error: "عدد رموز PIN المطلوب غير صالح." });
+      }
+      const loadPepper = createSingleFlightAsyncLoader(getPepper);
+      const pins: string[] = [];
+      const chosen = new Set<string>();
+      for (let attempt = 0; attempt < count * 50 && pins.length < count; attempt++) {
+        const entropy = new Uint16Array(1);
+        crypto.getRandomValues(entropy);
+        const pin = String(1000 + (entropy[0] % 9000));
+        if (chosen.has(pin)) continue;
+        if (await findAppPrincipal(pin, loadPepper)) continue;
+        chosen.add(pin);
+        pins.push(pin);
+      }
+      if (pins.length !== count) {
+        return reply(503, { error: "تعذر توليد مجموعة رموز فريدة حالياً. أعد المحاولة." });
+      }
+      return reply(200, { ok: true, pins });
+    } catch (error) {
+      console.error("Secure unique PIN generation failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر توليد رموز PIN فريدة حالياً." });
+    }
+  }
+
+  if (body?.action === "app_sync_beneficiaries") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      const canManage = hasFullAdministrativeAccess(principal) ||
+        (principal.type === "admin" && principal.adminScope === "additional" && principal.permissions?.teachers === true);
+      if (!canManage) return reply(403, { error: "مزامنة حسابات المعلمين متاحة للإدارة المخوّلة فقط." });
+      const rows = body.rows;
+      if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) {
+        return reply(400, { error: "دفعة حسابات المعلمين غير صالحة." });
+      }
+      const names = rows.map(row => typeof row?.name === "string" ? row.name.trim() : "");
+      if (names.some(name => !name || name.length > 200) || new Set(names).size !== names.length) {
+        return reply(400, { error: "توجد أسماء مكررة أو غير صالحة في دفعة الحسابات." });
+      }
+      const { data: existingRows, error: existingError } = await db.from("teachers")
+        .select("name,role,permissions,pin_hash,pin_salt").in("name", names);
+      if (existingError) throw existingError;
+      const existingByName = new Map((existingRows || []).map(row => [row.name, row]));
+      const roles = new Set(["teacher", "custom"]);
+      const containsSecret = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(containsSecret);
+        if (!value || typeof value !== "object") return false;
+        return Object.entries(value as Record<string, unknown>).some(([key, nested]) =>
+          (!/^must_?change_?pin$/i.test(key) && !/^mustChangePin$/i.test(key) &&
+            /(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i.test(key)) ||
+          containsSecret(nested)
+        );
+      };
+      const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; expectedPermissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
+      // A client may submit a handcrafted batch instead of using the UI PIN pool.
+      // Reserve each submitted PIN in this validation pass so no two new accounts
+      // in the same batch can receive the same credential before any RPC is written.
+      const requestedPins = new Set<string>();
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        const name = String(row.name).trim();
+        const role = row.role;
+        if (!roles.has(role) || !row.permissions || typeof row.permissions !== "object" ||
+            Array.isArray(row.permissions) || containsSecret(row.permissions)) {
+          return reply(400, { error: "بيانات الحساب أو صلاحياته غير صالحة." });
+        }
+        const pinHash = typeof row.pin_hash === "string" ? row.pin_hash.toLowerCase() : "";
+        const pinSalt = typeof row.pin_salt === "string" ? row.pin_salt.toLowerCase() : "";
+        const hasPinHash = !!pinHash;
+        const hasPinSalt = !!pinSalt;
+        if (hasPinHash !== hasPinSalt ||
+            (hasPinHash && (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt))) ||
+            (!hasPinHash && row.new_pin !== undefined)) {
+          return reply(400, { error: "بيانات اعتماد أحد الحسابات غير مكتملة أو غير صالحة." });
+        }
+        const existing = existingByName.get(name) || null;
+        if (existing && (existing.role || "teacher") !== role) {
+          return reply(409, { error: "تغير نوع حساب أحد المستفيدين؛ حدّث بيانات الحساب قبل المزامنة." });
+        }
+        if (!existing && !hasPinHash) {
+          return reply(400, { error: "الحساب الجديد يحتاج إلى بيانات PIN كاملة." });
+        }
+        const rotatesPin = hasPinHash &&
+          (!existing || existing.pin_hash !== pinHash || existing.pin_salt !== pinSalt);
+        if (rotatesPin && !validPin(row.new_pin)) {
+          return reply(400, { error: "الحساب الجديد أو تغيير PIN يحتاج إلى الرمز الأصلي للتحقق من مطابقته وتفرّده." });
+        }
+        if (row.new_pin !== undefined) {
+          if (!validPin(row.new_pin) || !hasPinHash) {
+            return reply(400, { error: "بيانات PIN المقدم غير صالحة أو غير مكتملة." });
+          }
+          if (requestedPins.has(row.new_pin)) {
+            return reply(409, { error: "لا يمكن استخدام رمز PIN نفسه لأكثر من حساب في الدفعة." });
+          }
+          requestedPins.add(row.new_pin);
+          const legacyPeppers = await getLegacyPeppers();
+          if (!await verifyExistingPin(row.new_pin, pinSalt, pinHash, legacyPeppers)) {
+            return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+          }
+          const duplicate = await findAppPrincipal(row.new_pin, () => getPepper());
+          if (pinBelongsToDifferentPrincipal(duplicate, role, name)) {
+            return reply(409, { error: "رمز PIN المختار مستخدم لحساب آخر." });
+          }
+        }
+        let permissions = { ...(row.permissions as Record<string, unknown>) };
+        let expectedPermissions: Record<string, unknown> = {};
+        if (existing) {
+          const saved = existing.permissions && typeof existing.permissions === "object" && !Array.isArray(existing.permissions)
+            ? existing.permissions as Record<string, unknown>
+            : {};
+          if (row.expected_permissions === undefined) {
+            // General data sync may refresh credentials, but must not treat a
+            // cached directory permission object as an intentional edit.
+            permissions = { ...saved };
+            expectedPermissions = saved;
+          } else {
+            if (!row.expected_permissions || typeof row.expected_permissions !== "object" ||
+                Array.isArray(row.expected_permissions) || containsSecret(row.expected_permissions)) {
+              return reply(400, { error: "نسخة الصلاحيات الأصلية غير صالحة." });
+            }
+            expectedPermissions = row.expected_permissions as Record<string, unknown>;
+            permissions = preserveStudentAffairsOwnedPermissions(permissions, saved);
+          }
+          const targetElevated = saved.admin === true || saved.additionalAdmin === true;
+          if (targetElevated && !isGeneralAdminPrincipal(principal)) {
+            return reply(403, { error: "الحساب الإداري المفوض لا يمكن تعديله من هذه الجلسة." });
+          }
+        } else {
+          if (hasStudentAffairsOwnedPermissions(permissions)) {
+            return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
+          }
+          if (permissions.admin === true || permissions.additionalAdmin === true) {
+            return reply(403, { error: "إنشاء حساب إداري مرتفع يحتاج إلى المسار الإداري المستقل." });
+          }
+        }
+        if (!isGeneralAdminPrincipal(principal) &&
+            (permissions.admin === true || permissions.additionalAdmin === true)) {
+          return reply(403, { error: "لا يمكن منح صلاحيات إدارية مرتفعة من هذه الجلسة." });
+        }
+        prepared.push({
+          name, role, permissions, expectedPermissions,
+          pinHash: rotatesPin ? pinHash : null,
+          pinSalt: rotatesPin ? pinSalt : null,
+          existing
+        });
+      }
+      let savedCount = 0;
+      for (const row of prepared) {
+        const { data: result, error } = row.existing
+          ? await db.rpc("admin_update_beneficiary_if_unchanged", {
+              p_principal_name: row.name,
+              p_principal_role: row.role,
+              p_expected_permissions: row.expectedPermissions,
+              p_permissions: row.permissions,
+              p_pin_hash: row.pinHash,
+              p_pin_salt: row.pinSalt,
+            })
+          : await db.rpc("admin_create_beneficiary", {
+              p_principal_name: row.name,
+              p_principal_role: row.role,
+              p_permissions: row.permissions,
+              p_pin_hash: row.pinHash,
+              p_pin_salt: row.pinSalt,
+            });
+        if (error) {
+          console.error("Beneficiary batch row failed", { role: row.role, code: (error as any)?.code || null });
+          return reply(error.code === "23505" ? 409 : error.code === "42501" ? 403 : 409, {
+            error: "تعذر مزامنة أحد حسابات المستفيدين؛ بقيت الدفعة معلّمة للمزامنة وإعادة المحاولة.",
+            saved_count: savedCount,
+          });
+        }
+        if (result?.ok !== true) {
+          return reply(409, { error: "لم يؤكد الخادم مزامنة أحد الحسابات.", saved_count: savedCount });
+        }
+        savedCount++;
+      }
+      return reply(200, { ok: true, saved_count: savedCount });
+    } catch (error) {
+      console.error("Secure beneficiary batch sync failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر مزامنة حسابات المستفيدين حالياً. بقيت التعديلات محلياً." });
+    }
+  }
+
+  if (body?.action === "app_duty_report_upsert") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = await currentAppPrincipal(session.principal.type, session.principal.name);
+      if (!principal) return reply(401, { error: "تعذر التحقق من الحساب الحالي." });
+      const rows = body.rows;
+      if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100) {
+        return reply(400, { error: "دفعة بلاغات المناوبة غير صالحة." });
+      }
+      const ids = rows.map(row => typeof row?.id === "string" ? row.id.trim() : "");
+      if (ids.some(id => !id || id.length > 200) || new Set(ids).size !== ids.length) {
+        return reply(400, { error: "توجد معرفات بلاغات مكررة أو غير صالحة." });
+      }
+      const hasAdminDutyBypass = hasFullAdministrativeAccess(principal);
+      const canManage = canReviewDutyReports(principal, hasAdminDutyBypass);
+      const canSubmit = canSubmitDutyReports(principal);
+      let dutyModuleForSubmission: Record<string, unknown> | null = null;
+      if (!hasAdminDutyBypass && canSubmit) {
+        const { data: dutySetting, error: dutySettingError } = await db.from("school_settings")
+          .select("value").eq("key", "duty_module").maybeSingle();
+        if (dutySettingError) throw dutySettingError;
+        dutyModuleForSubmission = dutySetting?.value && typeof dutySetting.value === "object"
+          ? dutySetting.value as Record<string, unknown>
+          : null;
+      }
+      const normalized: Array<{
+        row: any;
+        operation: "insert" | "update";
+        expectedSource?: Record<string, unknown>;
+      }> = [];
+
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = rows[rowIndex];
+        const id = ids[rowIndex];
+        if (!isValidDutyReportDraft({ ...row, id })) {
+          return reply(400, { error: "بيانات أحد بلاغات المناوبة غير مكتملة أو غير صالحة." });
+        }
+        const { data: existing, error: readError } = await db.from("duty_reports")
+          .select("id,date_str,day_num,period,class_name,subject,teacher_name,reported_by,status,reviewed_by,reviewed_at,created_at")
+          .eq("id", id).maybeSingle();
+        if (readError) throw readError;
+
+        if (!existing) {
+          const isOwnPendingSubmission = isPendingDutyReportByPrincipal(row, principal);
+          const isCurrentOmanDate = row.date_str === omanTodayIsoDate();
+          const hasValidTeacherDutyWindow = canSubmit &&
+            isPendingSubmissionBy(row, principal) &&
+            canTeacherSubmitAssignedDutyReportNow({
+              principal,
+              dutyModule: dutyModuleForSubmission,
+              reportDate: row.date_str,
+              period: row.period,
+            });
+          const mayCreateReport = isOwnPendingSubmission && isCurrentOmanDate &&
+            (hasAdminDutyBypass || hasValidTeacherDutyWindow);
+          if (!mayCreateReport) {
+            return reply(403, { error: "إرسال بلاغ جديد يتطلب أن يكون الحساب مكلفاً بالمناوبة الآن، وفي الحصة المحددة." });
+          }
+          normalized.push({
+            operation: "insert",
+            row: {
+              id,
+              date_str: row.date_str,
+              day_num: String(row.day_num).trim(),
+              period: row.period,
+              class_name: String(row.class_name).trim(),
+              subject: row.subject || null,
+              teacher_name: row.teacher_name || null,
+              reported_by: principal.name,
+              status: "pending",
+              reviewed_by: null,
+              reviewed_at: null,
+              created_at: row.created_at || new Date().toISOString(),
+            },
+          });
+          continue;
+        }
+
+        const sameOriginal = hasSameDutyReportSource(row, existing as Record<string, unknown>);
+        // A retried pending submission by the original reporter is idempotent.
+        // It never grants that reporter permission to edit an existing record.
+        if (isIdempotentPendingRetry(row, existing as Record<string, unknown>, principal)) {
+          continue;
+        }
+        if (!canManage) {
+          return reply(403, { error: "مراجعة بلاغات المناوبة تحتاج إلى صلاحية إدارة المناوبة." });
+        }
+        if (!sameOriginal) {
+          return reply(409, { error: "لا يمكن تغيير بيانات البلاغ الأصلية أثناء المراجعة." });
+        }
+        if (!hasValidDutyReportReview(row, principal)) {
+          return reply(400, { error: "بيانات اعتماد المراجعة غير صالحة." });
+        }
+        normalized.push({
+          operation: "update",
+          expectedSource: {
+            date_str: row.date_str,
+            day_num: row.day_num,
+            period: row.period,
+            class_name: row.class_name,
+            subject: row.subject,
+            teacher_name: row.teacher_name,
+            reported_by: row.reported_by,
+            created_at: row.created_at,
+            status: existing.status,
+            reviewed_by: existing.reviewed_by,
+            reviewed_at: existing.reviewed_at,
+          },
+          row: {
+            id,
+            status: row.status,
+            reviewed_by: principal.name,
+            reviewed_at: row.reviewed_at,
+          },
+        });
+      }
+
+      // The server-side batch RPC writes every insert/review in one PostgreSQL
+      // statement. Any conflict or stale source row aborts the complete batch.
+      if (normalized.length > 0) {
+        const batch = normalized.map(item => ({
+          operation: item.operation,
+          row: item.row,
+          expected_source: item.expectedSource ?? null,
+        }));
+        const { data: result, error } = await db.rpc("app_upsert_duty_report_batch", {
+          p_rows: batch,
+        });
+        if (error) throw error;
+        if (result?.ok !== true || result.saved_count !== normalized.length) {
+          throw new Error("Duty report batch was not confirmed in full.");
+        }
+      }
+      return reply(200, { ok: true, saved_count: rows.length });
+    } catch (error) {
+      console.error("Secure duty report save failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر حفظ بلاغات المناوبة حالياً. بقيت التعديلات محلياً." });
+    }
+  }
+
   if (body?.action === "admin_save_student_roster") {
     try {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
@@ -1217,25 +1880,48 @@ async function handle(req: Request) {
       const appSession = await readAuthorizedAppSession(req.headers.get("authorization"));
       if (!appSession) return reply(401, { error: "انتهت جلسة التطبيق. سجّل الدخول مجدداً." });
       const principal = appSession.principal;
-      const allowed = principal.type === "admin" || principal.permissions?.studstats === true;
+      const allowed = canReadStudentAffairsActivity(principal);
       if (!allowed) return reply(403, { error: "عرض مراقبة أداء شؤون الطلبة يتطلب صلاحية الإحصائيات أو صلاحية الإدارة." });
       const from = body.from_date == null ? omanTodayIsoDate() : String(body.from_date);
       const to = body.to_date == null ? from : String(body.to_date);
       if (!isValidIsoDate(from) || !isValidIsoDate(to) || from > to) return reply(400, { error: "نطاق التاريخ غير صالح." });
+      const cursor = body.cursor == null ? null : parseActivityEventCursor(body.cursor);
+      if (body.cursor != null && !cursor) return reply(400, { error: "مؤشر صفحة سجل النشاط غير صالح." });
       // Date filters are calendar dates in Oman (UTC+04:00), not UTC dates.
       const { startInclusive, endExclusive } = omanActivityDateRange(from, to);
-      const [{ data: teacherRows, error: teacherError }, { data: events, error: eventsError }] = await Promise.all([
-        db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true }),
-        db.from("student_affairs_activity_events").select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
-          .not("session_hash", "is", null)
-          .gte("created_at", startInclusive).lt("created_at", endExclusive)
-          .order("created_at", { ascending: false }).limit(10000),
+      const teacherQuery = cursor
+        ? Promise.resolve({ data: [] as any[], error: null })
+        : db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true });
+      let eventQuery = db.from("student_affairs_activity_events")
+        .select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
+        .not("session_hash", "is", null)
+        .gte("created_at", startInclusive).lt("created_at", endExclusive);
+      if (cursor) {
+        // Stable keyset pagination: timestamp first, bigint event ID as the tie-breaker.
+        eventQuery = eventQuery.or(
+          "created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.created_at + ",id.lt." + cursor.id + ")"
+        );
+      }
+      const [{ data: teacherRows, error: teacherError }, { data: fetchedEvents, error: eventsError }] = await Promise.all([
+        teacherQuery,
+        eventQuery.order("created_at", { ascending: false }).order("id", { ascending: false })
+          .limit(ACTIVITY_EVENT_PAGE_SIZE + 1),
       ]);
       if (teacherError || eventsError) throw new Error("تعذر تحميل سجل مراقبة الأداء.");
       const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true ||
         ["team_leader", "supervisor", "visitor"].includes(String(row.permissions?.student_affairs_role || "")))
         .map((row: any) => ({ name: String(row.name || "") })).filter((row: any) => row.name);
-      return reply(200, { teachers, events: events || [], tracking_started_at: "2026-11-23T00:00:00.000Z" });
+      const fetchedPage: any[] = Array.isArray(fetchedEvents) ? fetchedEvents : [];
+      const hasMore = fetchedPage.length > ACTIVITY_EVENT_PAGE_SIZE;
+      const events = hasMore ? fetchedPage.slice(0, ACTIVITY_EVENT_PAGE_SIZE) : fetchedPage;
+      const lastEvent = events.length ? events[events.length - 1] : null;
+      const nextCursor = hasMore && lastEvent
+        ? { created_at: String(lastEvent.created_at), id: String(lastEvent.id) }
+        : null;
+      return reply(200, {
+        teachers, events, has_more: hasMore, next_cursor: nextCursor,
+        tracking_started_at: "2026-11-23T00:00:00.000Z",
+      });
     } catch (error) {
       console.error("Student Affairs activity report failed:", error);
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
@@ -1264,18 +1950,7 @@ async function handle(req: Request) {
       if (permissions.admin === true || permissions.additionalAdmin === true) {
         return reply(403, { error: "إنشاء الحسابات الإدارية المفوضة يحتاج إلى مسار إداري مستقل." });
       }
-      const studentAffairsOwnedKeys = [
-        "studentAffairs", "can_view_competition", "competition_participant",
-        "competition_team_name", "competition_team_classes", "student_affairs_role",
-        "student_affairs_team_name", "supervisor_team_leader_name",
-      ];
-      const hasStudentAffairsOwnedValue = (value: unknown): boolean => {
-        if (value === true) return true;
-        if (typeof value === "string") return value.trim().length > 0;
-        if (Array.isArray(value)) return value.length > 0;
-        return !!value && typeof value === "object" && Object.keys(value as Record<string, unknown>).length > 0;
-      };
-      if (studentAffairsOwnedKeys.some((key) => hasStudentAffairsOwnedValue(permissions[key]))) {
+      if (hasStudentAffairsOwnedPermissions(permissions)) {
         return reply(403, { error: "صلاحيات شؤون الطلاب تُدار من مسارها المستقل." });
       }
       const hasSecretField = (value: unknown): boolean => {
@@ -1292,9 +1967,16 @@ async function handle(req: Request) {
       }
       const pinHash = typeof body.pin_hash === "string" ? body.pin_hash.toLowerCase() : "";
       const pinSalt = typeof body.pin_salt === "string" ? body.pin_salt.toLowerCase() : "";
-      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt)) {
-        return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
+      if (!/^[a-f0-9]{64,128}$/.test(pinHash) || !/^[a-f0-9]{16,128}$/.test(pinSalt) ||
+          !validPin(body.new_pin)) {
+        return reply(400, { error: "بيانات PIN الجديدة غير مكتملة أو غير صالحة." });
       }
+      const creationLegacyPeppers = await getLegacyPeppers();
+      if (!await verifyExistingPin(body.new_pin, pinSalt, pinHash, creationLegacyPeppers)) {
+        return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+      }
+      const creationDuplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+      if (creationDuplicate) return reply(409, { error: "اختر رمز PIN جديداً غير مستخدم." });
       if (role === "teacher") permissions.mustChangePin = true;
       else delete permissions.mustChangePin;
 
@@ -1341,6 +2023,8 @@ async function handle(req: Request) {
       }
 
       let permissions: Record<string, unknown> | null = null;
+      let savedPermissions: Record<string, unknown> = {};
+      let expectedPermissions: Record<string, unknown> = {};
       let pinHash: string | null = null;
       let pinSalt: string | null = null;
       if (!isDelete) {
@@ -1348,40 +2032,96 @@ async function handle(req: Request) {
           return reply(400, { error: "بيانات الصلاحيات غير صالحة." });
         }
         permissions = body.permissions as Record<string, unknown>;
+        const containsSecretField = (value: unknown): boolean => {
+          if (Array.isArray(value)) return value.some(containsSecretField);
+          if (!value || typeof value !== "object") return false;
+          return Object.entries(value as Record<string, unknown>).some(([key, nested]) =>
+            (!/^must_?change_?pin$/i.test(key) && !/^mustChangePin$/i.test(key) &&
+              /(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i.test(key)) ||
+            containsSecretField(nested)
+          );
+        };
+        if (containsSecretField(permissions)) {
+          return reply(400, { error: "الصلاحيات تحتوي حقولاً سرية غير مسموح بها." });
+        }
+
+        // Always load the canonical permission snapshot before an update. An
+        // incomplete/offline browser profile must not revoke grants it omitted.
+        const targetQuery = db.from("teachers")
+          .select("role,permissions").eq("name", name);
+        if (role === "teacher") targetQuery.or("role.is.null,role.eq.teacher");
+        else targetQuery.eq("role", role);
+        const { data: target, error: targetError } = await targetQuery.maybeSingle();
+        if (targetError) throw targetError;
+        if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
+        savedPermissions = target.permissions && typeof target.permissions === "object" &&
+          !Array.isArray(target.permissions) ? target.permissions as Record<string, unknown> : {};
+        if (body.expected_permissions === undefined) {
+          expectedPermissions = savedPermissions;
+        } else {
+          if (!body.expected_permissions || typeof body.expected_permissions !== "object" ||
+              Array.isArray(body.expected_permissions) || containsSecretField(body.expected_permissions)) {
+            return reply(400, { error: "نسخة الصلاحيات الأصلية غير صالحة." });
+          }
+          expectedPermissions = body.expected_permissions as Record<string, unknown>;
+        }
+        permissions = preserveStudentAffairsOwnedPermissions(permissions, savedPermissions);
+
         if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
           if (typeof body.pin_hash !== "string" || !/^[a-f0-9]{64,128}$/i.test(body.pin_hash) ||
               typeof body.pin_salt !== "string" || !/^[a-f0-9]{16,128}$/i.test(body.pin_salt)) {
             return reply(400, { error: "بيانات رمز الدخول الجديد غير صالحة." });
           }
-          pinHash = body.pin_hash.toLowerCase();
-          pinSalt = body.pin_salt.toLowerCase();
+          const verifiedPinHash = body.pin_hash.toLowerCase();
+          const verifiedPinSalt = body.pin_salt.toLowerCase();
+          pinHash = verifiedPinHash;
+          pinSalt = verifiedPinSalt;
+          if (!validPin(body.new_pin)) {
+            return reply(400, { error: "يجب إرسال PIN الجديد للتحقق من مطابقته قبل تغيير بيانات الاعتماد." });
+          }
+          const legacyPeppers = await getLegacyPeppers();
+          if (!await verifyExistingPin(body.new_pin, verifiedPinSalt, verifiedPinHash, legacyPeppers)) {
+            return reply(400, { error: "بيانات PIN لا تطابق الرمز المرسل." });
+          }
+          const duplicate = await findAppPrincipal(body.new_pin, () => getPepper());
+          if (pinBelongsToDifferentPrincipal(duplicate, role, name)) {
+            return reply(409, { error: "اختر رمزاً جديداً غير مستخدم." });
+          }
         }
+
         // An additional administrator may manage ordinary teacher permissions,
         // but cannot grant administrative elevation or edit another admin profile.
         if (!isGeneralAdminPrincipal(principal) && principal.type === "admin" && principal.adminScope === "additional") {
           if (permissions.admin === true || permissions.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن للحساب الإداري المفوض منح صلاحيات إدارية أعلى." });
           }
-          const { data: target, error: targetError } = await db.from("teachers")
-            .select("permissions").eq("name", name).eq("role", role).maybeSingle();
-          if (targetError) throw targetError;
-          if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
-          if (target.permissions?.admin === true || target.permissions?.additionalAdmin === true) {
+          if (savedPermissions.admin === true || savedPermissions.additionalAdmin === true) {
             return reply(403, { error: "لا يمكن تعديل حساب إداري مفوض من هذه الجلسة." });
           }
         }
       }
 
-      const { data: result, error } = await db.rpc("admin_manage_beneficiary", {
-        p_action: isDelete ? "delete" : "update",
-        p_principal_name: name,
-        p_principal_role: role,
-        p_permissions: permissions,
-        p_pin_hash: pinHash,
-        p_pin_salt: pinSalt,
-      });
+      const mutation = isDelete
+        ? await db.rpc("admin_manage_beneficiary", {
+            p_action: "delete",
+            p_principal_name: name,
+            p_principal_role: role,
+            p_permissions: null,
+            p_pin_hash: null,
+            p_pin_salt: null,
+          })
+        : await db.rpc("admin_update_beneficiary_if_unchanged", {
+            p_principal_name: name,
+            p_principal_role: role,
+            p_expected_permissions: expectedPermissions,
+            p_permissions: permissions || {},
+            p_pin_hash: pinHash,
+            p_pin_salt: pinSalt,
+          });
+      const { data: result, error } = mutation;
       if (error) {
         if (error.code === "P0002") return reply(404, { error: "المستفيد غير موجود أو تم تحديثه من جلسة أخرى." });
+        if (error.code === "40001") return reply(409, { error: "تغيرت صلاحيات الحساب من جلسة أخرى؛ حدّث البيانات ثم أعد المحاولة." });
         if (error.code === "42501") return reply(403, { error: "لا يمكن حذف حساب يملك صلاحيات إدارية قبل إلغاء تلك الصلاحيات." });
         throw error;
       }
@@ -1427,16 +2167,27 @@ async function handle(req: Request) {
   }
   if (body?.action === "login") {
     if (!validPin(body.pin)) return reply(400, { error: "بيانات الدخول غير صحيحة" });
-    const rate = await rateLimit(req);
+    let rate: LoginRateResult;
+    try {
+      rate = await rateLimit(req, body.login_device_id);
+    } catch (error) {
+      console.error("Student Affairs login rate-limit service unavailable:", error instanceof Error ? error.message : "unknown error");
+      return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
+    }
+    if (rate.unavailable) return reply(503, { error: "خدمة الدخول الآمن غير متاحة مؤقتاً. أعد المحاولة لاحقاً." });
     if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
     try {
       const principal = await findPrincipal(body.pin, await getPepper());
-      if (!principal) { await failedLogin(rate.key); return reply(401, { error: "بيانات الدخول غير صحيحة" }); }
+      if (!principal) return reply(401, { error: "بيانات الدخول غير صحيحة" });
+      // A valid PIN is a successful credential check even when the account is
+      // not authorized for Student Affairs; release only this request's slot.
+      await releaseFailedLogin(rate);
       if (hasFullAdministrativeAccess(principal) && !(await adminStudentAffairsAccessEnabled())) {
         return reply(403, { error: "تم تعليق دخول مدير النظام إلى شؤون الطلبة مؤقتاً للاختبار؛ يمكن إعادة الصلاحية دون تغيير الحساب." });
       }
-      if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) { await failedLogin(rate.key); return reply(403, { error: "هذا الحساب غير مخوّل لدخول شؤون الطلبة" }); }
-      await clearFailedLogin(rate.key);
+      if (!hasFullAdministrativeAccess(principal) && !(await hasStudentAffairsAccess(principal))) {
+        return reply(403, { error: "هذا الحساب غير مخوّل لدخول شؤون الطلبة" });
+      }
       const token = hex(crypto.getRandomValues(new Uint8Array(32)));
       const expires = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000).toISOString();
       await db.from("student_affairs_sessions").delete().lt("expires_at", new Date().toISOString());
@@ -2226,35 +2977,19 @@ async function handle(req: Request) {
     const isMember = current.studentAffairs === true || ["team_leader", "supervisor", "visitor"].includes(String(current.student_affairs_role || "")) || !!assignment;
     if (!isMember) return reply(404, { error: "هذا المعلم غير مضاف حالياً إلى شؤون الطلبة." });
 
-    const { error: sessionError } = await db.from("student_affairs_sessions").delete().eq("principal_type", "teacher").eq("principal_name", name);
-    if (sessionError) throw sessionError;
-
-    const cleaned = { ...current, studentAffairs: false };
-    ["student_affairs_role", "student_affairs_team_name", "supervisor_team_leader_name",
-     "can_read_attendance", "can_read_behavior", "can_view_analytics",
-     "can_print_attendance", "can_print_behavior", "can_print_combined",
-     "competition_participant", "competition_team_name", "competition_team_classes"].forEach(key => delete cleaned[key]);
-
-    const { data: updated, error: updateError } = await db.from("teachers").update({ permissions: cleaned }).eq("name", name).select("name").maybeSingle();
-    if (updateError) throw updateError;
-    if (!updated) throw new Error("تعذر إلغاء عضوية المعلم من سجل الحساب.");
-
-    if (current.student_affairs_role === "team_leader") {
-      const { data: linked, error: linkedError } = await db.from("teachers").select("name,permissions").neq("name", name);
-      if (linkedError) throw linkedError;
-      const linkedSupervisors = (linked || []).filter((item: any) => item.permissions?.student_affairs_role === "supervisor"
-        && String(item.permissions?.supervisor_team_leader_name || "").trim() === name);
-      for (const supervisor of linkedSupervisors) {
-        const supervisorPermissions = { ...(supervisor.permissions || {}) };
-        delete supervisorPermissions.supervisor_team_leader_name;
-        const { error: detachError } = await db.from("teachers").update({ permissions: supervisorPermissions }).eq("name", supervisor.name);
-        if (detachError) throw detachError;
-      }
+    const { data: removal, error: removalError } = await db.rpc("app_remove_student_affairs_member", {
+      p_principal_name: name,
+    });
+    if (removalError) throw removalError;
+    if (removal?.not_found === true) {
+      return reply(404, { error: "هذا المعلم غير مضاف حالياً إلى شؤون الطلبة." });
     }
-
-    const { error: deleteError } = await db.from("student_affairs_permissions").delete().eq("principal_type", "teacher").eq("principal_name", name);
-    if (deleteError) throw deleteError;
-    return reply(200, { ok: true, principal_name: name, removed_from: "student_affairs" });
+    return reply(200, {
+      ok: true,
+      principal_name: name,
+      removed_from: "student_affairs",
+      detached_supervisors: Number(removal?.detached_supervisors || 0),
+    });
   }
   if (body?.action === "set_permissions") {
     if (!hasFullAdministrativeAccess(p)) return reply(403, { error: "غير مصرح" });
@@ -2272,14 +3007,21 @@ async function handle(req: Request) {
     if (type === "teacher" && supervisionRole === "supervisor") {
       const { data: leaders, error: leaderError } = await db.from("teachers").select("name,permissions").neq("name", target.name);
       if (leaderError) throw leaderError;
-      const matchedLeader = (leaders || []).find((item: any) => item.name === supervisionLeaderName
-        && item.permissions?.student_affairs_role === "team_leader"
-        && String(item.permissions?.student_affairs_team_name || "").trim())
-        || (!supervisionLeaderName && supervisionTeam ? (leaders || []).find((item: any) => item.permissions?.student_affairs_role === "team_leader"
-          && String(item.permissions?.student_affairs_team_name || "").trim() === supervisionTeam) : null);
-      if (!matchedLeader) return reply(400, { error: "اختر قائداً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
-      supervisionLeaderName = String(matchedLeader.name);
-      supervisionTeam = String(matchedLeader.permissions.student_affairs_team_name || "").trim();
+      const leaderCandidates = (leaders || []).map((item: any) => ({
+        name: String(item.name || ""),
+        role: String(item.permissions?.student_affairs_role || ""),
+        studentAffairs: item.permissions?.studentAffairs === true,
+        teamName: String(item.permissions?.student_affairs_team_name || "").trim(),
+      }));
+      const matchedLeader = supervisionLeaderName
+        ? resolveTeamLeader(supervisionLeaderName, target.name, leaderCandidates)
+        : leaderCandidates.find((leader: any) => leader.name !== target.name
+          && leader.role === "team_leader"
+          && leader.studentAffairs === true
+          && leader.teamName === supervisionTeam) || null;
+      if (!matchedLeader || !matchedLeader.teamName) return reply(400, { error: "اختر قائداً نشطاً محفوظاً في النظام من القائمة قبل ربط المعلم المشرف." });
+      supervisionLeaderName = matchedLeader.name;
+      supervisionTeam = matchedLeader.teamName;
     }
     if (type === "teacher" && supervisionRole !== "supervisor") supervisionLeaderName = "";
     if (type === "teacher" && supervisionRole === "visitor" && supervisionTeam) return reply(400, { error: "المعلم الزائر لا يُربط بفريق إشراف" });
@@ -2323,8 +3065,7 @@ async function handle(req: Request) {
     }
     const visitor = supervisionRole === "visitor";
     const row = { principal_type: type, principal_name: name, allowed_classes: visitor ? [] : allowed, allowed_attendance_classes: visitor ? [] : attendanceClasses, allowed_behavior_classes: visitor ? [] : behaviorClasses, attendance_statuses: visitor ? ["absent", "late", "escape", "outside"] : statuses, can_read_attendance: visitor || asBool(body.can_read_attendance), can_read_behavior: visitor || asBool(body.can_read_behavior), can_view_analytics: visitor || asBool(body.can_view_analytics), can_print_attendance: visitor || asBool(body.can_print_attendance), can_print_behavior: visitor || asBool(body.can_print_behavior), can_print_combined: visitor || asBool(body.can_print_combined), updated_at: new Date().toISOString() };
-    const { error } = await db.from("student_affairs_permissions").upsert(row, { onConflict: "principal_type,principal_name" });
-    if (error) throw error;
+    let teacherPermissionsForAtomicSave: Record<string, unknown> | null = null;
     if (typeof body.studentAffairs === "boolean" || typeof body.can_view_competition === "boolean") {
       const mergedPermissions = { ...(target.permissions || {}) };
       if (supervisionRole) {
@@ -2376,28 +3117,29 @@ async function handle(req: Request) {
         mergedPermissions.competition_team_name = body.competition_participant ? teamName : "";
         mergedPermissions.competition_team_classes = body.competition_participant ? teamClasses : [];
       }
-      const { data: updatedTeacher, error: accessError } = await db
-        .from("teachers")
-        .update({ permissions: mergedPermissions })
-        .eq("name", target.name)
-        .select("name,permissions")
-        .maybeSingle();
-      if (accessError) throw accessError;
-      if (!updatedTeacher) {
-        throw new Error("تعذر حفظ صلاحية سباق التميز: لم يتم تحديث سجل المعلم.");
-      }
-      if (typeof body.can_view_competition === "boolean" &&
-          updatedTeacher.permissions?.can_view_competition !== body.can_view_competition) {
-        throw new Error("لم يتم تأكيد حفظ صلاحية مشاهدة سباق التميز في سجل المعلم.");
-      }
-      if (typeof body.competition_participant === "boolean" &&
-          (updatedTeacher.permissions?.competition_participant !== body.competition_participant ||
-           (body.competition_participant && updatedTeacher.permissions?.competition_team_name !== String(body.competition_team_name || "").trim()))) {
-        throw new Error("لم يتم تأكيد حفظ إعدادات فريق سباق التميز.");
-      }
+      teacherPermissionsForAtomicSave = mergedPermissions;
     }
-    const { error: revokeError } = await db.from("student_affairs_sessions").delete().eq("principal_type", type).eq("principal_name", name);
-    if (revokeError) throw revokeError;
+    const { data: saveResult, error: saveError } = await db.rpc("app_save_student_affairs_member_permissions", {
+      p_principal_type: type,
+      p_principal_name: name,
+      p_permission_row: row,
+      p_update_teacher_permissions: teacherPermissionsForAtomicSave !== null,
+      p_teacher_permissions: teacherPermissionsForAtomicSave || {},
+      p_expected_teacher_permissions: target.permissions || {},
+    });
+    if (saveError) throw saveError;
+    const savedTeacherPermissions = saveResult?.teacher_permissions;
+    if (teacherPermissionsForAtomicSave !== null &&
+        typeof body.can_view_competition === "boolean" &&
+        savedTeacherPermissions?.can_view_competition !== body.can_view_competition) {
+      throw new Error("لم يتم تأكيد حفظ صلاحية مشاهدة سباق التميز في سجل المعلم.");
+    }
+    if (teacherPermissionsForAtomicSave !== null &&
+        typeof body.competition_participant === "boolean" &&
+        (savedTeacherPermissions?.competition_participant !== body.competition_participant ||
+         (body.competition_participant && savedTeacherPermissions?.competition_team_name !== String(body.competition_team_name || "").trim()))) {
+      throw new Error("لم يتم تأكيد حفظ إعدادات فريق سباق التميز.");
+    }
     return reply(200, { ok: true, permissions: row });
   }
   if (body?.action === "competition_settings") {
@@ -2660,7 +3402,16 @@ async function handle(req: Request) {
           body.from || "2000-01-01",
           body.to || "2100-12-31",
         );
-      } catch {
+      } catch (error) {
+        if (error instanceof AnalyticsIncompleteError) {
+          return reply(422, {
+            error: error.message,
+            code: "analytics_incomplete",
+            class_name: error.className,
+            loaded_rows: error.loadedRows,
+            total_rows: error.totalRows,
+          });
+        }
         return reply(500, { error: "تعذر تحميل التحليلات" });
       }
       const analytics: Record<string, unknown> = {};

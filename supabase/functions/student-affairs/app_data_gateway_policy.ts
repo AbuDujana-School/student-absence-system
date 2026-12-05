@@ -85,12 +85,23 @@ export function authorizeAppDataOperation(
   if (operation === "delete") return false;
 
   if (table === "school_settings") {
-    // Only the general administrator can read or change settings; PIN records
-    // remain isolated behind dedicated authentication actions.
-    if (!isGeneralAdmin || (isRecord(row) && row.key === "admin_pin")) return false;
-    if (operation === "read" && row === null) return true;
-    if (operation === "write") return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
-    return true;
+    // The administrator PIN is never exposed through the generic data gateway.
+    // Authenticated school accounts may read only the two non-secret display
+    // settings needed by the normal app shell; only the general administrator
+    // may change those settings.
+    if (operation === "read") {
+      if (isRecord(row) && row.key === "admin_pin") return false;
+      if (isGeneralAdmin) return row === null || (isRecord(row) && row.key !== "admin_pin");
+      // Additional Admin permissions are explicit and do not inherit the
+      // ordinary teacher app-shell settings read path.
+      if (isAdditionalAdmin) return false;
+      return isRecord(row) && (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    if (operation === "write") {
+      return isGeneralAdmin && isRecord(row) &&
+        (row.key === "duty_module" || row.key === "custom_categories");
+    }
+    return false;
   }
 
   if (isFullAdmin) return true;
@@ -109,16 +120,22 @@ export function authorizeAppDataOperation(
   }
 
   if (table === "teachers") {
-    return operation === "read" && (isAdditionalAdmin
-      ? permissions.teachers === true || permissions.users === true
-      : isRecord(row) && String(row.name || "") === principal.name);
+    if (operation !== "read") return false;
+    // The authenticated app uses this non-credential directory for teacher
+    // labels, departments and scheduling. PIN hashes/salts are stripped by
+    // projectAppDataRow before any row reaches the browser. Additional Admin
+    // remains subject to its explicit teacher/user directory permission.
+    return !isAdditionalAdmin || permissions.teachers === true || permissions.users === true;
   }
 
   if (table === "attendance" || table === "behaviors") {
     const permissionKey = table === "attendance" ? "attendance" : "behavior";
-    // Every authenticated school teacher may record/read both domains schoolwide.
-    // Custom accounts and Additional Admin principals remain subject to explicit grants.
-    const enabled = principal.type === "teacher" || permissions[permissionKey] === true;
+    // New/legacy teacher rows with no stored flag retain the established default-on behavior.
+    // An explicit false is an administrator's revocation and must be enforced server-side.
+    // Custom accounts and Additional Admin principals still require an explicit true grant.
+    const enabled = principal.type === "teacher"
+      ? permissions[permissionKey] !== false
+      : permissions[permissionKey] === true;
     const tableClasses = table === "attendance" ? attendanceClasses : behaviorClasses;
     if (!enabled || !isRecord(row) || !tableClasses.has(className)) return false;
     if (operation === "read") return true;
@@ -135,6 +152,42 @@ export function authorizeAppDataOperation(
   }
 
   return false;
+}
+
+/**
+ * Regular accounts need only teacher names, category and duty day for operational
+ * scheduling. Keep the full non-secret permission profile for the signed-in
+ * teacher and for principals explicitly authorized to administer the directory.
+ */
+export function projectAppDataRowForPrincipal(
+  table: AppDataTable,
+  row: unknown,
+  principal: AppDataPrincipal,
+): Record<string, unknown> | null {
+  const projected = projectAppDataRow(table, row);
+  if (!projected || table !== "teachers") return projected;
+
+  const permissions = isRecord(principal.permissions) ? principal.permissions : {};
+  const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
+  const isDelegatedAdmin = principal.type === "teacher" &&
+    permissions.admin === true && permissions.additionalAdmin !== true;
+  const isAuthorizedAdditionalAdmin = principal.type === "admin" &&
+    principal.adminScope === "additional" &&
+    (permissions.teachers === true || permissions.users === true);
+  // Credential lifecycle state is visible only on the signed-in account,
+  // even when an administrator is authorized to manage the teacher directory.
+  if (projected.name !== principal.name) delete projected.must_change_pin;
+  if (isGeneralAdmin || isDelegatedAdmin || isAuthorizedAdditionalAdmin ||
+      projected.name === principal.name) return projected;
+
+  const sourcePermissions = isRecord(projected.permissions) ? projected.permissions : {};
+  const safePermissions: Record<string, unknown> = {};
+  for (const key of ["category", "dutyDay"]) {
+    const value = sourcePermissions[key];
+    if (typeof value === "string" && value.length <= 120) safePermissions[key] = value;
+  }
+  projected.permissions = safePermissions;
+  return projected;
 }
 
 /** Filter both columns and nested secret-like fields before any response reaches a browser. */

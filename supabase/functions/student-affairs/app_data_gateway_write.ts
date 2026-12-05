@@ -6,6 +6,7 @@ import {
   type AppDataScope,
   type AppDataTable,
 } from "./app_data_gateway_policy.ts";
+import { isAppDataGatewayDate } from "./app_data_gateway_validation.ts";
 
 type SessionIdentity = { principal: { type: string; name: string } } | null;
 type GatewayWriteDependencies = {
@@ -34,6 +35,29 @@ const GATEWAY_WRITE_TABLES = new Set<AppDataTable>([
 
 function gatewayWriteReply(status: number, body: Record<string, unknown>, headers: HeadersInit): Response {
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+function normalizeClassRecordKeys(table: AppDataTable, rows: Record<string, unknown>[]): boolean {
+  if (table !== "attendance" && table !== "behaviors") return true;
+  for (const row of rows) {
+    const date = row.date_str;
+    const className = row.class_name;
+    const period = typeof row.period === "number" ? row.period : Number(row.period);
+    // record_key is the conflict key for the upsert. It must encode the same
+    // date/class/period as the row, otherwise a caller could claim an allowed
+    // class while targeting another class's existing primary key.
+    if (!isAppDataGatewayDate(date) ||
+        typeof className !== "string" ||
+        !className.trim() ||
+        className !== className.trim() ||
+        className.length > 120 ||
+        !Number.isInteger(period) || period < 1 || period > 8 ||
+        row.record_key !== `${date}_${className}_p${period}`) {
+      return false;
+    }
+    row.period = period;
+  }
+  return true;
 }
 
 /**
@@ -70,6 +94,9 @@ export async function handleAppDataGatewayWrite(
 
   const rows = validateAppDataWriteRows(table, body?.rows);
   if (!rows) return gatewayWriteReply(400, { error: "بيانات الحفظ غير صالحة أو تحتوي حقولاً غير مسموح بها." }, deps.headers);
+  if (!normalizeClassRecordKeys(table, rows)) {
+    return gatewayWriteReply(400, { error: "مفتاح سجل الحضور أو السلوك لا يطابق تاريخه وصفه وحصته." }, deps.headers);
+  }
 
   const isFullAdmin =
     (principal.type === "admin" && principal.adminScope === "general") ||

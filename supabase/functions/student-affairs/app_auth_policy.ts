@@ -1,3 +1,5 @@
+import { buildAdditionalAdminPermissions, isAdditionalAdminTeacher } from "../_shared/admin_principal_policy.ts";
+
 export type AppPrincipalType = "admin" | "teacher" | "custom";
 export type AppAdminScope = "general" | "additional";
 
@@ -50,6 +52,55 @@ export function projectAppPrincipal(input: AppPrincipalInput): AppPrincipal | nu
   // never trust a caller-supplied scope to elevate an additional administrator.
   const adminScope = inferAppAdminScope(type, name);
   return { type, name, permissions, ...(adminScope ? { adminScope } : {}), mustChangePin: input.mustChangePin === true };
+}
+
+/** Rebuild a teacher/custom principal from the current database row, not stale session role data. */
+export function projectStoredUserAppPrincipal(
+  sessionType: unknown,
+  record: {
+    name?: unknown;
+    role?: unknown;
+    permissions?: unknown;
+    must_change_pin?: unknown;
+  } | null | undefined,
+): AppPrincipal | null {
+  if (!record || typeof record !== "object" ||
+      (sessionType !== "teacher" && sessionType !== "custom")) return null;
+  if (sessionType === "custom" ? record.role !== "custom" : record.role === "custom") return null;
+
+  const storedPermissions = record.permissions && typeof record.permissions === "object" && !Array.isArray(record.permissions)
+    ? record.permissions as Record<string, unknown>
+    : {};
+  const mustChangePin = record.must_change_pin === true || storedPermissions.mustChangePin === true;
+
+  // A teacher may have been designated as an Additional Admin after this app
+  // session was issued. Reclassify from the canonical row and apply overrides
+  // before any endpoint evaluates administrative privileges.
+  if (sessionType === "teacher" && isAdditionalAdminTeacher(record)) {
+    return projectAppPrincipal({
+      type: "admin",
+      name: record.name,
+      permissions: buildAdditionalAdminPermissions(record),
+      mustChangePin,
+    });
+  }
+
+  return projectAppPrincipal({
+    type: sessionType,
+    name: record.name,
+    permissions: storedPermissions,
+    mustChangePin,
+  });
+}
+
+/** Generic delegated-admin grants must never elevate an Additional Admin marker. */
+export function hasDelegatedFullAdminAccess(principal: {
+  type?: unknown;
+  permissions?: Record<string, unknown> | null;
+} | null | undefined): boolean {
+  return principal?.type === "teacher" &&
+    principal.permissions?.admin === true &&
+    principal.permissions?.additionalAdmin !== true;
 }
 
 export function isValidAppSessionToken(value: unknown): value is string {
@@ -167,6 +218,28 @@ export interface AppSessionRecord {
   principal_type: AppPrincipalType;
   principal_name: string;
   expires_at: string;
+}
+
+/**
+ * A Student Affairs bridge session created from the general app must remain
+ * bound to that exact, active parent session. Legacy standalone Student Affairs
+ * PIN sessions have no app_session_hash and are intentionally handled separately.
+ */
+export function isLinkedStudentAffairsSessionCurrent(
+  linkedSession: { app_session_hash?: unknown; principal_type?: unknown; principal_name?: unknown },
+  appSession: AppSessionRecord | null,
+  currentPrincipal: { type?: unknown; name?: unknown } | null,
+  now = Date.now(),
+): boolean {
+  const linkedHash = linkedSession.app_session_hash;
+  if (typeof linkedHash !== "string" || !/^[a-f0-9]{64}$/i.test(linkedHash) ||
+      !appSession || !/^[a-f0-9]{64}$/.test(appSession.token_hash) ||
+      appSession.token_hash !== linkedHash.toLowerCase() ||
+      !isAppSessionActive(appSession.expires_at, now)) return false;
+
+  return !!currentPrincipal &&
+    currentPrincipal.type === linkedSession.principal_type &&
+    currentPrincipal.name === linkedSession.principal_name;
 }
 
 export interface AppSessionStore {

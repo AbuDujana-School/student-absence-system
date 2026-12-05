@@ -10,6 +10,30 @@ const TABLES = [
   "school_settings",
   "duty_reports",
 ];
+const PRIVATE_GATEWAY_TABLES = [
+  "students", "teachers", "attendance", "behaviors", "school_settings", "duty_reports",
+];
+const GATEWAY_COLUMNS = {
+  students: ["class_name", "student_name"],
+  teachers: ["name", "role", "permissions", "must_change_pin"],
+  attendance: ["record_key", "date_str", "class_name", "period", "teacher_name", "records", "updated_at"],
+  behaviors: ["record_key", "date_str", "class_name", "period", "teacher_name", "records", "updated_at"],
+  school_settings: ["key", "value"],
+  duty_reports: ["id", "date_str", "day_num", "period", "class_name", "subject", "teacher_name", "reported_by", "status", "reviewed_by", "reviewed_at", "created_at"],
+};
+function stripGatewaySecrets(value) {
+  if (Array.isArray(value)) return value.map(stripGatewaySecrets);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !/(pin|hash|salt|token|secret|password|credential|api.?key|private.?key)/i.test(key))
+    .map(([key, nested]) => [key, stripGatewaySecrets(nested)]));
+}
+function projectGatewayRow(table, row) {
+  const allowed = GATEWAY_COLUMNS[table] || [];
+  return stripGatewaySecrets(Object.fromEntries(
+    Object.entries(row).filter(([key]) => allowed.includes(key))
+  ));
+}
 
 test("school sync projections and timetable access reads stay isolated and minimal", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -25,9 +49,9 @@ test("school sync projections and timetable access reads stay isolated and minim
     teachers: [{
       name: "QA_ONLY_TEACHER",
       role: "teacher",
-      pin_hash: null,
-      pin_salt: null,
-      permissions: {},
+      pin_hash: "qa-secret-pin-hash",
+      pin_salt: "qa-secret-pin-salt",
+      permissions: { category: "علوم", dutyDay: "Sunday", api_token: "qa-secret-api-token" },
       must_change_pin: false,
     }],
     attendance: [{
@@ -48,7 +72,10 @@ test("school sync projections and timetable access reads stay isolated and minim
       records: { QA_ONLY_STUDENT: ["qa-only"] },
       updated_at: now,
     }],
-    school_settings: [{ key: "custom_categories", value: [] }],
+    school_settings: [
+      { key: "custom_categories", value: [] },
+      { key: "admin_pin", value: { hash: "qa-secret-admin-hash", salt: "qa-secret-admin-salt" } },
+    ],
     duty_reports: [{
       id: "qa-duty-report",
       date_str: "2026-11-22",
@@ -236,26 +263,46 @@ test("school sync projections and timetable access reads stay isolated and minim
       let payload = {};
       try { payload = JSON.parse(request.postData() || "{}"); } catch (_) {}
       const action = String(payload.action || "");
-      if (action !== "app_data_gateway_read") {
-        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
-        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
-        return;
-      }
-      const table = String(payload.table || "");
       const authorization = request.headers().authorization || "";
       const tokenValid = /^Bearer [a-f0-9]{64}$/i.test(authorization);
       if (!tokenValid) {
         await route.fulfill({ status: 401, headers, body: JSON.stringify({ error: "Missing synthetic app session" }) });
         return;
       }
-      if (!["students", "attendance", "behaviors"].includes(table)) {
+      if (action === "app_get_own_offline_credential") {
+        // This is an authenticated, principal-bound response used only to refresh
+        // the current user's offline PIN verifier. Return a synthetic fixture and
+        // never expose any production account credential in this test.
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            ok: true,
+            principal: { type: "admin", name: "مدير النظام العام" },
+            credential: { hash: "a".repeat(64), salt: "b".repeat(32) },
+          }),
+        });
+        return;
+      }
+      if (action !== "app_data_gateway_read") {
+        unexpectedSupabaseTraffic.push({ method, path: url.pathname, action });
+        await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected preview action" }) });
+        return;
+      }
+      const table = String(payload.table || "");
+      if (!PRIVATE_GATEWAY_TABLES.includes(table)) {
         unexpectedSupabaseTraffic.push({ method, path: url.pathname, action, table });
         await route.fulfill({ status: 400, headers, body: JSON.stringify({ error: "Unexpected private table" }) });
         return;
       }
       const offset = Number.isInteger(payload.offset) && payload.offset >= 0 ? payload.offset : 0;
       const limit = Number.isInteger(payload.limit) && payload.limit > 0 && payload.limit <= 500 ? payload.limit : 200;
-      const rows = (fixtures[table] || []).slice(offset, offset + limit);
+      // Match the production handler: project only approved columns, recursively
+      // remove secret-like nested fields, and never return the admin PIN verifier.
+      const rows = (fixtures[table] || [])
+        .filter(row => table !== "school_settings" || row.key !== "admin_pin")
+        .slice(offset, offset + limit)
+        .map(row => projectGatewayRow(table, row));
       const nextOffset = rows.length === limit ? offset + rows.length : null;
       reads.set(table, (reads.get(table) || 0) + 1);
       appDataGatewayReads.push({ table, offset, limit, tokenValid, authorizationPresent: true });
@@ -275,6 +322,11 @@ test("school sync projections and timetable access reads stay isolated and minim
         return;
       }
       const table = url.pathname.split("/").filter(Boolean).pop();
+      if (PRIVATE_GATEWAY_TABLES.includes(table)) {
+        unexpectedSupabaseTraffic.push({ method, url: request.url(), privateTableDirectRead: table });
+        await route.fulfill({ status: 403, headers, body: JSON.stringify({ error: "Private school data requires the app-session gateway." }) });
+        return;
+      }
       if (!TABLES.includes(table)) {
         unexpectedSupabaseTraffic.push({ method, url: request.url() });
         await route.fulfill({ status: 404, headers, body: "{}" });
@@ -449,6 +501,11 @@ test("school sync projections and timetable access reads stay isolated and minim
     return Object.fromEntries(Object.entries(result).map(([table, rows]) => [table, {
       rowCount: rows.length,
       firstRow: rows[0] || null,
+      credentialFieldsPresent: rows.some(row =>
+        ["pin_hash", "pin_salt", "password", "token"].some(key => Object.prototype.hasOwnProperty.call(row, key))
+      ),
+      nestedSecretPresent: JSON.stringify(rows).includes("qa-secret-api-token"),
+      adminPinVerifierPresent: rows.some(row => row.key === "admin_pin"),
     }]));
   });
   browserConsole.push("QA_DIRECT_TABLE_HELPER_PROBE " + JSON.stringify(directTableHelperProbe));
@@ -457,9 +514,12 @@ test("school sync projections and timetable access reads stay isolated and minim
   expect(directTableHelperProbe.students.rowCount).toBe(1);
   expect(directTableHelperProbe.students.firstRow?.student_name).toBe("QA_ONLY_STUDENT");
   expect(directTableHelperProbe.teachers.rowCount).toBe(1);
+  expect(directTableHelperProbe.teachers.credentialFieldsPresent).toBe(false);
+  expect(directTableHelperProbe.teachers.nestedSecretPresent).toBe(false);
   expect(directTableHelperProbe.attendance.rowCount).toBe(1);
   expect(directTableHelperProbe.behaviors.rowCount).toBe(1);
   expect(directTableHelperProbe.school_settings.rowCount).toBe(1);
+  expect(directTableHelperProbe.school_settings.adminPinVerifierPresent).toBe(false);
   expect(directTableHelperProbe.duty_reports.rowCount).toBe(1);
   const idbWriteProbe = await page.evaluate(async () => {
     const database = await openOfflineDatabase();
@@ -720,18 +780,19 @@ test("school sync projections and timetable access reads stay isolated and minim
     JSON.stringify({ actualPersistenceProbe, browserConsole, pageErrors })).toBeFalsy();
   expect(actualPersistenceProbe.settled && actualPersistenceProbe.saved, "Actual persistence helper must save the offline snapshot").toBe(true);
 
-  // Sensitive records must come through the authenticated app-data gateway;
-  // other tables remain on their separately reviewed legacy read paths for now.
+  // Every private school-data table must come through the authenticated app-data
+  // gateway. Only the non-sensitive class-name directory remains on direct REST.
   for (const table of TABLES) {
     expect(reads.get(table) || 0, "Isolated transport read for " + table).toBe(1);
   }
-  for (const table of ["students", "attendance", "behaviors"]) {
+  for (const table of PRIVATE_GATEWAY_TABLES) {
     const gatewayReadsForTable = appDataGatewayReads.filter(item => item.table === table);
     expect(gatewayReadsForTable.length, "Authenticated gateway reads for " + table).toBe(1);
     expect(gatewayReadsForTable[0].tokenValid, "Gateway read must carry a verified app-session bearer token for " + table).toBe(true);
   }
-  for (const table of ["classes", "teachers", "school_settings", "duty_reports"]) {
-    expect(projections.get(table), "Narrow legacy projection for " + table).toBe(expectedSelects[table]);
+  expect(projections.get("classes"), "Class directory remains a narrow non-sensitive projection").toBe(expectedSelects.classes);
+  for (const table of PRIVATE_GATEWAY_TABLES) {
+    expect(projections.has(table), "Private table must never be read through direct PostgREST: " + table).toBe(false);
   }
   const initialOrchestrationReads = await page.evaluate(() => ({ ...window.__qaOrchestrationReads }));
   for (const table of TABLES) {

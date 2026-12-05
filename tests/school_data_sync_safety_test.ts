@@ -11,18 +11,22 @@ function section(startMarker: string, endMarker: string): string {
   return html.slice(start, end);
 }
 
-Deno.test("robust upsert uses only batched writes with verified conflict targets", () => {
+Deno.test("robust upsert routes every supported table through its dedicated protected writer", () => {
   const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("sb.from(table).upsert(chunk, { onConflict: onConflictCols })"), "Writes must stay batched by the verified conflict target");
+  assert(upsert.includes("await appBeneficiaryBatchUpsert(chunk)"), "Teacher records must use the authenticated beneficiary writer");
+  assert(upsert.includes("await appOwnPinUpsert(chunk[0])"), "The signed-in teacher PIN path must remain dedicated");
+  assert(upsert.includes("await appDutyReportUpsert(chunk)"), "Duty reports must use their dedicated session-validated writer");
+  assert(upsert.includes("await appDataGatewayUpsert(table, chunk, onConflictCols)"), "Allowlisted school tables must use the protected gateway and verified conflict target");
+  assert(!upsert.includes("sb.from(table).upsert"), "No generic public REST upsert fallback may remain");
   assert(!upsert.includes(".select(") && !upsert.includes(".update(") && !upsert.includes(".insert("), "A failed batch must not fan out into per-row requests");
-  assert(upsert.includes("if (error)"), "A failed bulk request must enter the fail-closed path");
+  assert(upsert.includes("لا يوجد مسار مزامنة آمن معتمد"), "Unrecognized tables must fail closed while retaining local edits");
 });
 
-Deno.test("robust upsert diagnostics never expose row payloads or raw database messages", () => {
+Deno.test("unrecognized sync writes fail closed without logging row payloads or database messages", () => {
   const upsert = section("async function robustUpsert(", "async function fetchAllPaginated(");
-  assert(upsert.includes("const code = String(error?.code || error?.status || 'unknown')"), "Diagnostics must retain only a safe database error code");
-  assert(upsert.includes("local dirty state retained"), "Failure diagnostics must state that local edits remain available");
-  assert(!upsert.includes("error.message"), "Raw database error messages must not be logged or surfaced");
+  assert(upsert.includes("throw new Error("), "Unrecognized sync tables must stop before database access");
+  assert(!upsert.includes("error.message"), "Raw database error messages must not be surfaced by the sync router");
+  assert(!upsert.includes("console.error") && !upsert.includes("console.log"), "The sync router must not log row payloads or database messages");
   assert(!upsert.includes("rowErr") && !upsert.includes("failures.push"), "Failed row payloads and raw messages must not be retained");
 });
 
@@ -45,13 +49,15 @@ Deno.test("loading does not rename classes or rewrite related school records", (
   assert(!load.includes("dirtySets.duty_reports.add("), "Loading must not create duty report class rewrites");
 });
 
-Deno.test("queued cloud deletions remain inert and require a separate reviewed workflow", () => {
+Deno.test("queued cloud deletions remain local and the server deletion executor is disabled", () => {
   const queue = section("async function queueCloudDelete(", "// Fail-closed protection");
-  const flush = section("async function flushPendingDeletes()", "async function robustUpsert(");
+  const flushStart = html.indexOf("async function flushPendingDeletes()");
+  const flushEnd = html.indexOf("\n", flushStart);
+  const flush = html.slice(flushStart, flushEnd);
   assert(queue.includes("setPendingDeletes(arr)"), "Deletion intent may be retained locally for review");
-  assert(!queue.includes(".delete("), "Queueing must not delete server data");
-  assert(flush.includes("return false"), "Pending deletion executor must remain disabled");
-  assert(!flush.includes(".delete("), "Pending deletion executor must not issue server deletes");
+  assert(!/\.from\([^)]*\)\.delete\s*\(/.test(queue), "Queueing must not issue a server delete");
+  assert(/async function flushPendingDeletes\(\)\s*\{\s*return false;\s*\}/.test(flush),
+    "The server deletion executor must remain a no-op"); 
 });
 
 Deno.test("reconnect retries upload only after explicit approval of an unchanged local snapshot", () => {
@@ -168,7 +174,7 @@ Deno.test("deletion-review queue does not keep ordinary teachers in a false unsy
   const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
   assert(save.includes("updateSyncStatus(!pendingRecords"), "Only actual dirty records may keep a completed cloud save unsynced");
   assert(!save.includes("pendingDeleteCount"), "Deletion-review queue must not be treated as an unsynced record save");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("reviewQueueOnlyForTeacher"), "Teacher-only deletion queue must be treated as synced for display");
   assert(status.includes("effectiveSynced"), "The displayed success state must use the effective sync state");
 });
@@ -176,7 +182,7 @@ Deno.test("deletion-review queue does not keep ordinary teachers in a false unsy
 Deno.test("queued deletion review is visible only to administrators and never runs for teachers", () => {
   const queue = section("async function queueCloudDelete(", "// Fail-closed protection");
   assert(queue.includes("updateSyncStatus(false"), "Queueing must refresh the status immediately");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only authorized admins may see the pending deletion count");
   assert(status.includes("const effectiveSynced = isSynced || reviewQueueOnlyForTeacher"), "Teacher status must ignore a delete-review-only queue");
   const force = section("function forceSyncWithCloud()", "function doForceSync()");
@@ -267,20 +273,27 @@ Deno.test("manual offline sync is explicit, scoped to dirty records, and never e
 });
 
 Deno.test("sync indicator distinguishes upload, review-only deletion requests, and cloud refresh", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("if (hasPendingOfflineRecordChanges()) void syncPendingLocalChanges()"), "Dirty records must route to the explicit upload workflow");
   assert(status.includes("else if (canReviewDeletes && getPendingDeletes().length) openPendingDeleteReview()"), "Only administrators may open delete-only local review");
   assert(status.includes("const reviewOnly = canReviewDeletes && !pendingRecords && pendingDeletes > 0"), "Delete-only review state must be restricted to administrators");
   assert(status.includes("المزامنة مكتملة؛"), "A successful cloud sync with queued deletions must be reported as synced with review pending");
 });
-Deno.test("pending deletion review can cancel one or all local intents without server deletion", () => {
-  const review = section("function pendingDeleteTableLabel(", "async function robustUpsert(");
-  assert(review.includes("async function cancelPendingDeleteAt(index)"), "A single queued deletion must be cancellable");
-  assert(review.includes("async function cancelAllPendingDeletes()"), "All queued deletion intents must be cancellable");
-  assert(review.includes("setPendingDeletes(nextQueue)"), "Cancellation must update only the local deletion queue");
-  assert(review.includes("await persistOfflineState()"), "Cancellation must persist the updated local queue durably");
-  assert(!review.includes(".delete("), "Cancellation must never delete a server record");
-  assert(review.includes("لم يتغير أي سجل على الخادم"), "The user must be told that cancellation changes no server data");
+Deno.test("pending deletion review cancels intents locally without changing server records", () => {
+  const persist = section("async function persistReviewedPendingDeletes(", "async function cancelPendingDeleteAt(index)");
+  const cancelOne = section("async function cancelPendingDeleteAt(index)", "async function cancelAllPendingDeletes()");
+  const cancelAll = section("async function cancelAllPendingDeletes()", "function openPendingDeleteReview()");
+  for (const fragment of [persist, cancelOne, cancelAll]) {
+    assert(!/\.from\([^)]*\)\.delete\s*\(/.test(fragment), "Local review cancellation must not issue a server delete");
+  }
+  assert(cancelOne.includes("getPendingDeletes()") && cancelOne.includes("persistReviewedPendingDeletes"),
+    "A single queued deletion must be cancellable through local persistence");
+  assert(cancelAll.includes("getPendingDeletes()") && cancelAll.includes("persistReviewedPendingDeletes"),
+    "All queued deletion intents must be cancellable through local persistence");
+  assert(persist.includes("setPendingDeletes(nextQueue)"), "Cancellation must update only the local deletion queue");
+  assert(persist.includes("await persistOfflineState()"), "Cancellation must persist the updated local queue durably");
+  assert(cancelOne.includes("لم يتغير أي سجل على الخادم") && cancelAll.includes("لم تُحذف أي سجلات من الخادم"),
+    "The user must be told that cancellation changes no server data");
 });
 
 Deno.test("sync settings button invokes the explicit local upload workflow", () => {
@@ -338,29 +351,33 @@ Deno.test("a newer edit to a setting remains pending after an older snapshot upl
 });
 
 Deno.test("delete-only pending state is review-only and never masquerades as an offline upload", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("!pendingRecords && pendingDeletes > 0"), "Queued deletions without dirty records must use review-only state");
   assert(status.includes("ind.onclick = openPendingDeleteReview"), "Review-only status must expose the local review action");
   assert(status.includes("!pendingRecords && !pendingDeletes"), "Green synced state must require an empty deletion queue");
 });
 Deno.test("mixed dirty edits and queued deletions remain separately visible", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("pendingRecords && pendingDeletes"), "The status must detect simultaneous edits and queued deletions");
   assert(status.includes("طلب حذف للمراجعة"), "The status must disclose queued deletion review alongside pending uploads");
   assert(status.includes("void syncPendingLocalChanges()"), "The primary action must upload dirty records without executing deletions");
 });
 
 
-Deno.test("an empty successful permission-gateway response never falls back to direct teacher REST", () => {
-  const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy fallback must be disabled whenever an app session token exists");
-  assert(refresh.includes("allowLegacyFallback = false"), "A successful gateway response must permanently disable legacy fallback for this request");
-  assert(refresh.includes("allowLegacyFallback = true"), "Only an explicitly unsupported legacy deployment may re-enable fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "A missing teacher row after a successful gateway response must not trigger direct REST");
-  assert(refresh.includes("if (!isLegacyAuthEndpointUnavailable(gatewayError)) throw gatewayError"), "Expired or denied gateway sessions must fail closed without direct REST fallback");
-  const gatewaySuccess = refresh.indexOf("allowLegacyFallback = false");
-  const directRead = refresh.indexOf("sb.from('teachers')");
-  assert(gatewaySuccess >= 0 && directRead > gatewaySuccess, "Direct teacher REST must be gated behind explicit legacy compatibility only");
+Deno.test("permission refresh uses verified app sessions and never falls back to public teacher REST", () => {
+  const refresh = section("async function refreshActiveUserPermissions()", "\nlet distronDashboardStageStartedAt");
+  assert(refresh.includes("const securePrincipal = appAuthSession?.principal"),
+    "The current verified principal must be inspected before any refresh request");
+  assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"),
+    "Server-returned permissions may be reused only for the matching signed-in principal");
+  assert(refresh.includes("action: \"app_session\""),
+    "A permission refresh must query the authenticated app session endpoint");
+  assert(!refresh.includes("action: \"app_data_gateway_read\""),
+    "Permission refresh must not query a public teacher row through the generic data gateway");
+  assert(!refresh.includes("sb.from('teachers')") && !refresh.includes('sb.from("teachers")'),
+    "Permission refresh must never fall back to direct public teacher REST");
+  assert(refresh.includes("principal.name !== user.name || principal.type !== user.type"),
+    "A mismatched server principal must be rejected");
 });
 
 
@@ -422,19 +439,24 @@ Deno.test("online cloud saves without a secure session stay local and never uplo
   assert(noUpload > durableSave && upload > noUpload, "Unauthenticated saves must return before any cloud upload snapshot is created");
 });
 
-Deno.test("verified secure sessions reuse server-returned permissions without a duplicate gateway read", () => {
-  const refresh = section("async function refreshActiveUserPermissions()", "async function finalizeLoginState()");
+Deno.test("verified sessions reuse the matching principal before an app_session permission refresh", () => {
+  const refresh = section("async function refreshActiveUserPermissions()", "\nlet distronDashboardStageStartedAt");
   const securePrincipal = refresh.indexOf("const securePrincipal = appAuthSession?.principal");
-  const gatewayRead = refresh.indexOf("action: 'app_data_gateway_read'");
-  assert(securePrincipal >= 0 && gatewayRead > securePrincipal, "Verified server permissions must be reused before the legacy gateway refresh");
-  assert(refresh.includes("securePrincipal?.name === user.name && securePrincipal?.type === user.type"), "Only the matching verified principal may bypass the duplicate read");
-  assert(refresh.includes("let allowLegacyFallback = !token"), "Legacy sessions must retain their compatibility fallback");
-  assert(refresh.includes("if (!data && allowLegacyFallback)"), "Legacy sessions must retain the existing permissions refresh path");
+  const reuseGuard = refresh.indexOf("if (securePrincipal?.name === user.name && securePrincipal?.type === user.type)");
+  const sessionRefresh = refresh.indexOf("action: \"app_session\"");
+  assert(securePrincipal >= 0 && reuseGuard > securePrincipal && sessionRefresh > reuseGuard,
+    "Verified server permissions must be reused before a fresh app_session request");
+  assert(refresh.includes("user.permissions = freshPermissions"),
+    "The matching server permission profile must be applied to the active principal");
+  assert(!refresh.includes("sb.from('teachers')") && !refresh.includes('sb.from("teachers")'),
+    "Permission reuse and refresh must not access public teacher REST");
 
   const restore = section("async function checkExistingSession()", "async function handleUserLogin(");
-  assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"), "A restored secure session must be verified before permissions are reused");
+  assert(restore.indexOf("appAuthSession = { token: appToken") < restore.indexOf("await finalizeLoginState()"),
+    "A restored secure session must be verified before permissions are reused");
   const login = section("async function handleUserLogin(e)", "async function findUserByPinWithRecord");
-  assert(login.indexOf("saveAppAuthSession(serverLogin)") < login.indexOf("await finalizeLoginState()"), "A new secure login must save its verified principal before permissions are reused");
+  assert(login.indexOf("saveAppAuthSession(serverLogin)") < login.indexOf("await finalizeLoginState()"),
+    "A new secure login must save its verified principal before permissions are reused");
 });
 
 
@@ -545,7 +567,7 @@ Deno.test("pending deletion review is visible only to authenticated administrato
   assert(auth.includes("function isAdditionalAdminUser(user = activeUser)"), "Additional-admin principal must be recognized separately");
   assert(auth.includes("user?.type === 'admin' && user?.adminScope === 'additional'"), "Only the canonical additional-admin principal may use the additional-admin path");
   assert(auth.includes("isGeneralAdminUser() || isAdditionalAdminUser()"), "General and additional administrators may review pending deletions");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const canReviewDeletes = canReviewPendingDeletes()"), "Pending-delete visibility must be gated by administrator authorization");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only admins may display pending-delete counts or review actions");
 });
@@ -556,7 +578,7 @@ Deno.test("pending deletion review and counts are administrator-only", () => {
   assert(auth.includes("function isAdditionalAdminUser(user = activeUser)"), "Additional-admin principal must be recognized separately");
   assert(auth.includes("user?.type === 'admin' && user?.adminScope === 'additional'"), "Additional-admin access must use the canonical principal scope");
   assert(auth.includes("isGeneralAdminUser() || isAdditionalAdminUser()"), "General and additional administrators may review pending deletions");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const canReviewDeletes = canReviewPendingDeletes()"), "Pending-delete visibility must be gated by administrator authorization");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only admins may display the pending-delete count");
   assert(status.includes("if (!canReviewDeletes)"), "Pre-composed deletion counts from callers must be removed for teachers");
@@ -566,7 +588,7 @@ Deno.test("pending deletion review and counts are administrator-only", () => {
 
 
 Deno.test("ordinary teachers see only neutral sync labels while admins retain deletion review", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes('displayText = effectiveSynced && !pendingRecords && cloudDataLoadState === \'ready\' && navigator.onLine'), "Teachers must see synced only after a ready online load with no dirty records");
   assert(status.includes('? "متزامن"\n      : "جار الاتصال"'), "Teacher status must be limited to synced or connecting labels");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only authorized admins may see the pending deletion count");
@@ -581,6 +603,42 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
   assert(auth.includes("isAdminAuthorized()"), "General and additional admins must remain authorized");
   const identity = section("function isGeneralAdminUser(", "function isAdditionalAdminUser(");
   assert(!identity.includes("permissions?.admin"), "The queue-only privilege must not grant the general-admin bypass");
-  const review = section("function openPendingDeleteReview()", "async function initDefaults()");
+  const review = section("function openPendingDeleteReview()", "async function initDefaults(initialAdminPin)");
   assert(review.includes("if (!canReviewPendingDeletes())"), "The review modal must enforce the scoped deletion-review authorization");
+});
+
+
+Deno.test("account-scoped cache transitions quarantine pending edits and never restore another principal's private view", () => {
+  const prepare = section("async function preparePrivateCacheForAuthenticatedLogin(", "const APP_LOGIN_TIMEOUT_MS");
+  assert(prepare.includes('pendingScopedDirtySnapshots[quarantineKey]'), "Pending writes must be quarantined under their previous authenticated scope");
+  assert(prepare.includes('previousScopeKey || "__legacy_unscoped__"'), "Legacy writes without a known owner must remain isolated");
+  assert(prepare.includes('pendingScopedDirtySnapshots[nextScopeKey]'), "Only the exact returning principal scope may restore its queued writes");
+  assert(prepare.includes("clearPrivateReadCacheForScopeChange()"), "Changing principal scope must clear the prior private cache from memory");
+  assert(prepare.includes('lastPrivateReadScopeKey = ""'), "A cleared cache must force a fresh principal-scoped read");
+  const changed = section("function getChangedAppSyncTables(", "async function loadSystemDataFromCloud()");
+  for (const table of ["students", "attendance", "behaviors", "teachers", "school_settings", "duty_reports"]) {
+    assert(changed.includes('"' + table + '"'), table + " must refresh on principal or permission scope change");
+  }
+  const load = section("async function loadSystemDataFromCloud()", "async function saveSystemDataToCloud(");
+  assert(load.includes("await preparePrivateCacheForAuthenticatedLogin(activeUser)"), "Cloud reads must prepare the current principal scope before loading");
+  assert(load.includes("if (privateCacheScopeTransitionPending)"), "A failed scope transition must not restore the previous account's snapshot");
+  assert(load.includes("لم تُعرض بيانات الحساب السابق"), "The failure status must explain that prior-account private data remains hidden");
+});
+
+Deno.test("offline login is restricted to the owner of the last authenticated private cache", () => {
+  assert(html.includes("function isOfflineSnapshotAuthorizedForUser("), "Offline cache owner verification must exist");
+  assert(html.includes("if (!isOfflineSnapshotAuthorizedForUser(found.user))"), "Offline PIN login must reject a different cached principal");
+  assert(html.includes("if (!isOfflineSnapshotAuthorizedForUser(user))"), "Restored legacy offline sessions must also verify cache ownership");
+  assert(html.includes("privateDataReadyForScope && assignedTeacher"), "The daily-duty card must remain hidden while account data is unverified");
+});
+
+Deno.test("first-run initialization cannot generate a known administrator PIN or overwrite school data", () => {
+  const init = section("async function initDefaults(initialAdminPin)", "/* ============ Auth");
+  assert(init.includes("normalizeAppPinDigits(String(initialAdminPin ??" ), "Initialization must require an explicit administrator PIN");
+  assert(init.includes("hasExistingSchoolData"), "Initialization must detect an existing school snapshot before any replacement");
+  assert(init.includes("if (hasExistingSchoolData)"), "Existing school data must block first-run initialization");
+  assert(!init.includes("createPinRecord('1234')") && !init.includes('createPinRecord("1234")'),
+    "No known default administrator PIN may be generated");
+  const migration = section("async function migrateCredentialsIfNeeded()", "let cloudDataLoadState");
+  assert(migration.includes("the stored credential was preserved"), "A failed PIN migration must preserve the stored verifier");
 });

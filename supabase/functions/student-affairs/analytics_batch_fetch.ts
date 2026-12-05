@@ -3,6 +3,26 @@ export type AnalyticsSourceTable = "attendance" | "behaviors";
 
 const BATCH_ROW_LIMIT = 5000;
 
+export class AnalyticsIncompleteError extends Error {
+  readonly className: string;
+  readonly loadedRows: number;
+  readonly totalRows: number | null;
+
+  constructor(className: string, loadedRows: number, totalRows: number | null) {
+    super(
+      "تعذر احتساب التحليل بدقة للصف " + className +
+      "؛ تم تحميل " + loadedRows + " من " +
+      (totalRows === null ? "عدد غير مؤكد" : totalRows) +
+      " سجل غياب. قلّص الفترة الزمنية ثم أعد المحاولة.",
+    );
+    this.name = "AnalyticsIncompleteError";
+    this.className = className;
+    this.loadedRows = loadedRows;
+    this.totalRows = totalRows;
+  }
+}
+
+
 export type AnalyticsBatchResult = {
   attendanceRowsByClass: Map<string, any[]>;
   attendanceSessionsByClass: Map<string, number>;
@@ -66,8 +86,12 @@ async function fetchAttendance(
           .limit(BATCH_ROW_LIMIT);
         if (result.error) throw new Error("تعذر تحميل التحليلات");
         const rows: any[] = Array.isArray(result.data) ? result.data : [];
+        const exactCount = Number.isFinite(result.count) ? Number(result.count) : null;
+        if (exactCount === null || exactCount !== rows.length) {
+          throw new AnalyticsIncompleteError(className, rows.length, exactCount);
+        }
         rowsByClass.set(className, rows);
-        countsByClass.set(className, Number.isFinite(result.count) ? Number(result.count) : rows.length);
+        countsByClass.set(className, exactCount);
       } catch (error) {
         errors.push(error instanceof Error ? error : new Error("تعذر تحميل التحليلات"));
       }
@@ -124,7 +148,8 @@ async function fetchBehaviorCounts(
           .gte("date_str", from)
           .lte("date_str", to);
         if (result.error) throw new Error("تعذر تحميل التحليلات");
-        countsByClass.set(className, Number.isFinite(result.count) ? Number(result.count) : 0);
+        if (!Number.isFinite(result.count)) throw new Error("تعذر تأكيد العدد الكامل لسجلات السلوكيات.");
+        countsByClass.set(className, Number(result.count));
       } catch (error) {
         errors.push(error instanceof Error ? error : new Error("تعذر تحميل التحليلات"));
       }

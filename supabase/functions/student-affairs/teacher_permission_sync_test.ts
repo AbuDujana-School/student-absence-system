@@ -37,14 +37,52 @@ Deno.test("Student Affairs save does not enqueue a stale full teacher overwrite"
   assert(!save.includes("dirtySets.teachers.add(name)"), "Student Affairs save must not enqueue a stale full teacher upsert");
 });
 
-Deno.test("general teacher sync preserves server-managed permissions before full-row upsert", () => {
+Deno.test("general teacher sync sends beneficiary batches through the server-owned permission merge", () => {
   const syncStart = html.indexOf("const teacherKeys = [...(syncDirty.teachers || [])]");
   const syncEnd = html.indexOf("clearSyncedDirtyKeys('teachers', teacherKeys, syncSnapshotDb)", syncStart);
   assert(syncStart >= 0 && syncEnd > syncStart, "Could not locate teacher sync block");
   const sync = html.slice(syncStart, syncEnd);
-  assert(sync.includes(".select('name,permissions')"), "Teacher sync must read canonical server permissions");
-  assert(sync.includes("saMergeServerManagedTeacherPermissions"), "Teacher sync must merge canonical Student Affairs flags");
-  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"), "Teacher sync must keep the existing upsert path");
+  assert(sync.includes("await robustUpsert('teachers', rows, 'name', 100)"),
+    "Teacher rows must retain the existing chunked sync entry point");
+
+  const upsertStart = html.indexOf("async function robustUpsert(");
+  const upsertEnd = html.indexOf("\nconst APP_DATA_GATEWAY_READ_TABLES", upsertStart);
+  assert(upsertStart >= 0 && upsertEnd > upsertStart, "Could not locate the secure upsert router");
+  const upsert = html.slice(upsertStart, upsertEnd);
+  const teacherRoute = upsert.indexOf('if (table === "teachers")');
+  const beneficiaryRoute = upsert.indexOf("await appBeneficiaryBatchUpsert(chunk)", teacherRoute);
+  const teacherContinue = upsert.indexOf("continue;", beneficiaryRoute);
+  const genericFallback = upsert.indexOf("sb.from(table).upsert(chunk");
+  assert(teacherRoute >= 0 && beneficiaryRoute > teacherRoute && teacherContinue > beneficiaryRoute,
+    "Teacher writes must route through the dedicated session-validated beneficiary action and exit that branch");
+  assert(genericFallback === -1,
+    "No public REST write fallback may exist after the dedicated teacher action branch");
+  assert(upsert.includes("لا يوجد مسار مزامنة آمن معتمد"),
+    "Unrecognized tables must fail closed instead of reaching public PostgREST");
+
+  const beneficiaryStart = html.indexOf("async function appBeneficiaryBatchUpsert(rows)");
+  const beneficiaryEnd = html.indexOf("\nasync function appDutyReportUpsert", beneficiaryStart);
+  assert(beneficiaryStart >= 0 && beneficiaryEnd > beneficiaryStart, "Could not locate the beneficiary batch client");
+  const beneficiary = html.slice(beneficiaryStart, beneficiaryEnd);
+  assert(beneficiary.includes('action: "app_sync_beneficiaries"'),
+    "The browser must send teacher updates through the dedicated server action");
+  assert(beneficiary.includes("pendingBeneficiaryPins.get(row.name)") && beneficiary.includes("new_pin: generatedPin"),
+    "Generated PINs must be supplied to the server for uniqueness verification");
+
+  const syncActionStart = edgeIndex.indexOf('if (body?.action === "app_sync_beneficiaries")');
+  const syncActionEnd = edgeIndex.indexOf('if (body?.action === "app_duty_report_upsert")', syncActionStart);
+  assert(syncActionStart >= 0 && syncActionEnd > syncActionStart, "Could not locate the server beneficiary action");
+  const serverSync = edgeIndex.slice(syncActionStart, syncActionEnd);
+  assert(serverSync.includes('.select("name,role,permissions,pin_hash,pin_salt").in("name", names)'),
+    "The server must read canonical teacher permissions and credentials before applying updates");
+  assert(serverSync.includes("preserveStudentAffairsOwnedPermissions(permissions, saved)"),
+    "Existing Student Affairs and competition-owned flags must be preserved from canonical server state");
+  assert(serverSync.includes("hasStudentAffairsOwnedPermissions(permissions)"),
+    "New beneficiary accounts must not acquire Student Affairs or competition membership through general sync");
+  assert(serverSync.includes("admin_update_beneficiary_if_unchanged") && serverSync.includes("admin_create_beneficiary"),
+    "The server must persist existing beneficiaries through the compare-and-swap update and new beneficiaries through the restricted create procedure");
+  assert(serverSync.includes("row.expected_permissions === undefined") && serverSync.includes("permissions = { ...saved }"),
+    "Generic sync must preserve canonical server permissions instead of trusting a cached directory snapshot");
 });
 
 const edgeIndex = await Deno.readTextFile(new URL("./index.ts", import.meta.url));

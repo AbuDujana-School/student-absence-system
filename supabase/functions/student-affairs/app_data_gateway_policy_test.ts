@@ -1,6 +1,7 @@
 import {
   authorizeAppDataOperation,
   projectAppDataRow,
+  projectAppDataRowForPrincipal,
   validateAppDataWriteRows,
 } from "./app_data_gateway_policy.ts";
 import { assertEquals } from "jsr:@std/assert@1";
@@ -25,7 +26,7 @@ Deno.test("teacher reads are constrained to server-resolved class scope", () => 
   assertEquals(authorizeAppDataOperation(teacher, "students", "read", { class_name: "5/1" }, scope), true);
   assertEquals(authorizeAppDataOperation(teacher, "students", "read", { class_name: "6/1" }, scope), false);
   assertEquals(authorizeAppDataOperation(teacher, "attendance", "read", { class_name: "5/1" }, scope), true);
-  assertEquals(authorizeAppDataOperation(teacher, "behaviors", "read", { class_name: "5/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(teacher, "behaviors", "read", { class_name: "5/1" }, scope), false);
 });
 
 Deno.test("teacher writes are limited to own attendance or behavior rows and allowed classes", () => {
@@ -66,17 +67,25 @@ Deno.test("write validation rejects secret columns and unknown columns", () => {
 });
 
 
-Deno.test("every school teacher may read and write attendance and behavior despite legacy per-teacher flags", () => {
+Deno.test("teacher attendance and behavior default on only when no explicit revocation is stored", () => {
   const scope = {
     allowedClasses: ["5/1", "6/1"],
     allowedAttendanceClasses: ["5/1", "6/1"],
     allowedBehaviorClasses: ["5/1", "6/1"],
   };
-  const teachers = [
-    { type: "teacher" as const, name: "Teacher A", permissions: {} },
-    { type: "teacher" as const, name: "Teacher B", permissions: { attendance: false, behavior: false } },
-  ];
-  for (const teacher of teachers) {
+  const legacyTeacher = { type: "teacher" as const, name: "Legacy Teacher", permissions: {} };
+  const restrictedTeacher = {
+    type: "teacher" as const,
+    name: "Restricted Teacher",
+    permissions: { attendance: false, behavior: false },
+  };
+  const enabledTeacher = {
+    type: "teacher" as const,
+    name: "Enabled Teacher",
+    permissions: { attendance: true, behavior: true },
+  };
+
+  for (const teacher of [legacyTeacher, enabledTeacher]) {
     for (const table of ["attendance", "behaviors"] as const) {
       const row = { class_name: "6/1", teacher_name: teacher.name };
       assertEquals(authorizeAppDataOperation(teacher, table, "read", row, scope), true);
@@ -84,8 +93,15 @@ Deno.test("every school teacher may read and write attendance and behavior despi
       assertEquals(authorizeAppDataOperation(teacher, table, "write", { ...row, teacher_name: "Someone Else" }, scope), false);
     }
   }
-  const outsideScope = { class_name: "9/1", teacher_name: "Teacher A" };
-  assertEquals(authorizeAppDataOperation(teachers[0], "attendance", "write", outsideScope, scope), false);
+
+  for (const table of ["attendance", "behaviors"] as const) {
+    const row = { class_name: "6/1", teacher_name: restrictedTeacher.name };
+    assertEquals(authorizeAppDataOperation(restrictedTeacher, table, "read", row, scope), false);
+    assertEquals(authorizeAppDataOperation(restrictedTeacher, table, "write", row, scope), false);
+  }
+
+  const outsideScope = { class_name: "9/1", teacher_name: legacyTeacher.name };
+  assertEquals(authorizeAppDataOperation(legacyTeacher, "attendance", "write", outsideScope, scope), false);
 });
 
 Deno.test("invalid principal and operation values fail closed at runtime", () => {
@@ -127,6 +143,8 @@ Deno.test("additional administrators use explicit data permissions and never inh
   const dutyManager = { ...additional, permissions: { ...additional.permissions, dutyManagement: true } };
   assertEquals(authorizeAppDataOperation(dutyManager, "duty_reports", "read", { class_name: "12/1" }, { allowedClasses: [] }), true);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", null), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "duty_module" }), false);
+  assertEquals(authorizeAppDataOperation(additional, "school_settings", "read", { key: "custom_categories" }), false);
   assertEquals(authorizeAppDataOperation(additional, "school_settings", "write", { key: "duty_module", value: {} }), false);
 });
 
@@ -170,4 +188,102 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   assertEquals(authorizeAppDataOperation(reporter, "duty_reports", "read", other, { allowedClasses: [] }), false);
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
+});
+
+
+Deno.test("regular teachers receive only operational category and duty metadata for other teacher profiles", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const other = {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: {
+      category: "علوم",
+      dutyDay: "Sunday",
+      admin: true,
+      additionalAdmin: true,
+      teachers: true,
+      users: true,
+      studentAffairs: true,
+      student_affairs_role: "team_leader",
+      reserve: true,
+    },
+    pin_hash: "secret", must_change_pin: true,
+    pin_salt: "salt",
+  };
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "read", other), true);
+  assertEquals(projectAppDataRowForPrincipal("teachers", other, teacher), {
+    name: "Teacher B", role: "teacher", permissions: { category: "علوم", dutyDay: "Sunday" },
+  });
+  assertEquals(authorizeAppDataOperation(teacher, "teachers", "write", other), false);
+});
+
+Deno.test("a teacher retains their own non-secret permission profile for the signed-in app session", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  const own = {
+    name: "Teacher A",
+    role: "teacher",
+    permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
+    must_change_pin: true,
+    pin_hash: "secret",
+    pin_salt: "salt",
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", own, teacher), {
+    name: "Teacher A",
+    role: "teacher",
+    permissions: { category: "علوم", dutyDay: "Sunday", studentAffairs: true, reserve: true },
+    must_change_pin: true,
+  });
+});
+
+Deno.test("authorized administrators retain full non-secret teacher directory permissions", () => {
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام" };
+  const other = {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "علوم", admin: true, additionalAdmin: true, studentAffairs: true },
+    pin_hash: "secret",
+    pin_salt: "salt",
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", other, admin), {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "علوم", admin: true, additionalAdmin: true, studentAffairs: true },
+  });
+});
+
+Deno.test("regular app sessions may read only non-secret duty and category settings", () => {
+  const teacher = { type: "teacher" as const, name: "Teacher A", permissions: {} };
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "duty_module" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "custom_categories" }), true);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "read", { key: "admin_pin" }), false);
+  assertEquals(authorizeAppDataOperation(teacher, "school_settings", "write", { key: "duty_module", value: {} }), false);
+});
+Deno.test("teacher directory never exposes another account's PIN-change state", () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Additional Admin",
+    permissions: { teachers: true },
+  };
+  assertEquals(projectAppDataRowForPrincipal("teachers", {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "رياضيات" },
+    must_change_pin: true,
+  }, additional), {
+    name: "Teacher B",
+    role: "teacher",
+    permissions: { category: "رياضيات" },
+  });
+  assertEquals(projectAppDataRowForPrincipal("teachers", {
+    name: "Additional Admin",
+    role: "teacher",
+    permissions: {},
+    must_change_pin: true,
+  }, additional), {
+    name: "Additional Admin",
+    role: "teacher",
+    permissions: {},
+    must_change_pin: true,
+  });
 });

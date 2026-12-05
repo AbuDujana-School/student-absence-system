@@ -60,7 +60,7 @@ test("daily duty applies every school day and does not depend on weekly dutyToda
 test("the home duty card and reporting flow are assignment-only, not management access", () => {
   const refresh = section(html, "function refreshDutyDashboardCard()", "function openDutyView()");
   assert.match(refresh, /const assignedTeacher = canTeacherUseDutyModule\(activeUser\)/);
-  assert.match(refresh, /const show = assignedTeacher/);
+  assert.match(refresh, /const show = privateDataReadyForScope && assignedTeacher/);
   assert.doesNotMatch(refresh, /canManageDuty/);
 
   const open = section(html, "function openDutyView()", "function closeDutyView()");

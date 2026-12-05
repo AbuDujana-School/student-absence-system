@@ -33,6 +33,9 @@ on:
       - "index.html"
       - "tests/student-affairs-readers-isolated.spec.cjs"
       - "tests/**"
+permissions:
+  contents: read
+
 jobs:
 
   # Isolated PostgreSQL 16 integration test; never connects to the school project.
@@ -179,7 +182,7 @@ jobs:
       - name: Apply substitution duty-day database guard
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261114100000_timetable_substitution_duty_guard.sql
       - name: Remove obsolete duty-day substitution restriction
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261116100000_allow_substitution_on_duty_day.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261116014544_allow_substitution_on_duty_day.sql
       - name: Verify duty-day assignments are not blocked
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/timetable-management/tests/sql/substitution_duty_day.sql
       - name: Verify official notice ledger isolation and atomic numbering
@@ -920,6 +923,8 @@ jobs:
         run: deno test supabase/functions/student-affairs/competition_response_policy_test.ts
       - name: Run teacher permission sync regression tests
         run: deno test --allow-read=index.html,supabase/functions/student-affairs/index.ts supabase/functions/student-affairs/teacher_permission_sync_test.ts
+      - name: Run beneficiary Student Affairs permission boundary tests
+        run: deno test supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts
       - name: Run timetable import parser tests
         run: deno test supabase/functions/student-affairs/timetable_import_test.ts
       - name: Run full weekly timetable text parser tests
