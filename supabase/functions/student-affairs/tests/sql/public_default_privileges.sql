@@ -42,6 +42,33 @@ begin
 
   if exists (
     select 1
+    from pg_attribute a
+    join pg_class c on c.oid=a.attrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(a.attacl) acl
+    where n.nspname='public'
+      and a.attnum>0 and not a.attisdropped
+      and c.relkind in ('r','p','v','m','f')
+      and acl.grantee in (0, v_anon, v_authenticated)
+      and acl.privilege_type in ('SELECT','INSERT','UPDATE','REFERENCES')
+  ) then
+    raise exception 'An existing public column still grants browser-role access';
+  end if;
+
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) acl
+    where n.nspname='public'
+      and acl.grantee in (0, v_anon, v_authenticated)
+      and acl.privilege_type='EXECUTE'
+  ) then
+    raise exception 'An existing public function still grants browser-role execution';
+  end if;
+
+  if exists (
+    select 1
     from pg_policies p
     cross join lateral unnest(p.roles) role_name
     where p.schemaname='public'
