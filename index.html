@@ -8919,6 +8919,11 @@ async function loadSystemDataFromCloud() {
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-start");
   loadDirtySetsFromLocal();
   console.info("[AUTH_TRACE] cloud-sync:dirty-sets-done");
+  if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+    cloudDataLoadState = 'failed';
+    updateSyncStatus(false, "تعذر عزل نسخة الحساب الحالية؛ لم تُعرض بيانات الحساب السابق ولم تُرفع تعديلات.");
+    return false;
+  }
   // Capture only dirty local records before any cloud request can yield.
   // Recapture after the table requests as well, so edits made during the fetch
   // window are protected before cloud datasets replace the in-memory records.
@@ -9222,6 +9227,11 @@ async function loadSystemDataFromCloud() {
     }
     console.info('[AUTH_TRACE] sync:persist-snapshot:done', { localSnapshotSaved });
     if (localSnapshotSaved) {
+      const attendanceCard = document.getElementById('attendanceDashboardCard');
+      const behaviorCard = document.getElementById('behaviorDashboardCard');
+      if (attendanceCard) attendanceCard.classList.toggle('hidden', !canAccessAttendance());
+      if (behaviorCard) behaviorCard.classList.toggle('hidden', !canAccessBehavior());
+      refreshDutyDashboardCard();
       // The boot-time restore promise may have resolved to false before the first
       // successful online sync. Promote that memoized result only after the new
       // full snapshot and manifest have actually committed to IndexedDB; otherwise
@@ -9591,6 +9601,11 @@ async function checkExistingSession() {
       if (currentToken !== appToken) return;
       appAuthSession = { token: appToken, expires_at: result.expires_at, principal: result.principal };
       activeUser = result.principal;
+      if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+        clearAppAuthSession();
+        activeUser = null;
+        return;
+      }
       try { saSession = saReadStoredSession(); } catch (error) { saSession = null; }
       await finalizeLoginState();
       return;
@@ -9617,7 +9632,14 @@ async function checkExistingSession() {
     else if (token.role === "teacher") { const t = (db.teachers || []).find(x => x.name === token.userName); if (t) user = { type: "teacher", name: t.name, permissions: t.permissions || {} }; }
     if (!restoreIsCurrent()) return;
     if (!user) { clearSession(); return; }
+    if (!isOfflineSnapshotAuthorizedForUser(user)) {
+      clearSession();
+      updateSyncStatus(false, "تسجيل الدخول دون اتصال متاح للحساب الذي استُخدمت له آخر نسخة محلية موثقة فقط؛ اتصل بالإنترنت لتحديث الحساب.");
+      return;
+    }
     activeUser = user;
+    privateDataReadyForScope = true;
+    privateCacheScopeTransitionPending = false;
     try { saSession = saReadStoredSession(); } catch(e) { saSession = null; }
     await finalizeLoginState();
   } catch(error) {
@@ -9764,6 +9786,12 @@ async function handleUserLogin(e) {
       cloudDataLoadState = 'not-started';
       cloudWritesBlockedByManifestFailure = false;
       activeUser = serverLogin.principal;
+      if (!await preparePrivateCacheForAuthenticatedLogin(activeUser)) {
+        await revokeAppAuthSession();
+        clearAppAuthSession();
+        activeUser = null;
+        throw new Error("تعذر تجهيز نسخة محلية معزولة لهذا الحساب؛ لم تُعرض بيانات الحساب السابق.");
+      }
       document.body.classList.remove("login-mode");
       authenticatedLoginCommitted = true;
       renderAuthenticatedDashboardShell();
@@ -9804,6 +9832,10 @@ async function handleUserLogin(e) {
         document.getElementById("loginError").classList.remove("hidden");
         return;
       }
+      if (!isOfflineSnapshotAuthorizedForUser(found.user)) {
+        throw new Error("لأسباب حماية البيانات، لا يمكن فتح نسخة محلية تخص حساباً آخر. اتصل بالإنترنت وسجّل الدخول مرة واحدة لتحديث بيانات حسابك.");
+      }
+      privateDataReadyForScope = true;
       activeUser = found.user;
       document.body.classList.remove("login-mode");
       loginAttempts = 0; loginLockedUntil = 0;
