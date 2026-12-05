@@ -208,6 +208,8 @@ jobs:
             status text DEFAULT 'pending', reviewed_by text, reviewed_at timestamptz,
             created_at timestamptz DEFAULT now()
           );
+          CREATE SEQUENCE public.existing_sequence_acl_probe;
+          GRANT ALL ON SEQUENCE public.existing_sequence_acl_probe TO anon, authenticated, service_role;
           GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
           GRANT SELECT, MAINTAIN ON public.classes TO anon, authenticated;
           GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN
