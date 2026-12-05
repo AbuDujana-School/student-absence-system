@@ -243,3 +243,26 @@ test("beneficiary permission and PIN updates use a compare-and-swap server snaps
   assert.match(legacyRoleMigration, /using errcode = '40001'/);
   assert.match(legacyRoleMigration, /v_existing_permissions \|\| p_permissions/);
 });
+
+
+test("attendance and behavior default on for new teachers but can be explicitly revoked", () => {
+  const modal = functionBody(html, 'id="teacherPermissionsModal"', 'id="adminModal"');
+  for (const id of ["perm_p_attendance", "perm_p_behavior"]) {
+    const control = modal.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'))?.[0];
+    assert.ok(control, "Missing permission control: " + id);
+    assert.doesNotMatch(control, /disabled/);
+  }
+  assert.doesNotMatch(modal, /متاح لجميع المعلمين/);
+
+  const defaults = functionBody(html, "function buildTeacherPermissions(category)", "async function addNewTeacher()");
+  assert.match(defaults, /attendance:\\s*true/);
+  assert.match(defaults, /behavior:\\s*true/);
+
+  const open = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
+  assert.match(open, /p\\.attendance !== false/);
+  assert.match(open, /p\\.behavior !== false/);
+
+  const save = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
+  assert.match(save, /nextPermissions\\.attendance = document\\.getElementById\\('perm_p_attendance'\\)\\.checked/);
+  assert.match(save, /nextPermissions\\.behavior = document\\.getElementById\\('perm_p_behavior'\\)\\.checked/);
+});
