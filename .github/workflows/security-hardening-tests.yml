@@ -20,6 +20,7 @@ on:
       - "supabase/functions/student-affairs/duty_report_policy_test.ts"
       - "supabase/functions/student-affairs/beneficiary_permissions_policy_test.ts"
       - "tests/app_secure_school_reads_test.mjs"
+      - "tests/app_credential_migration_safety_test.mjs"
       - "tests/app_secure_sensitive_write_routing.mjs"
       - "tests/beneficiary_creation_action_safety_test.mjs"
       - "tests/beneficiary-admin-actions.test.mjs"
@@ -264,6 +265,7 @@ jobs:
       - name: Verify sensitive browser reads and writes use app sessions
         run: |
           node tests/app_secure_school_reads_test.mjs
+          node tests/app_credential_migration_safety_test.mjs
           node tests/app_secure_sensitive_write_routing.mjs
           node tests/beneficiary_creation_action_safety_test.mjs
           node --test tests/beneficiary-admin-actions.test.mjs
