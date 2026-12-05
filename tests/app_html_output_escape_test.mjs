@@ -149,7 +149,7 @@ assert.equal(
   "Imported weekday names must never be interpolated raw into HTML attributes",
 );
 
-const inlineJsonHelper = html.match(/function timetableInlineJson\\(value\\) \\{[\\s\\S]*?\\n\\}/);
+const inlineJsonHelper = html.match(/function timetableInlineJson\(value\) \{[\s\S]*?\n\}/);
 assert.ok(inlineJsonHelper, "Timetable inline handlers must use a dedicated JSON-escaping helper");
 const inlineJson = vm.runInNewContext(`${inlineJsonHelper[0]}; timetableInlineJson`);
 const hostileInlineValue = `x');alert(1);//\"<tag>&`;
