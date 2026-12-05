@@ -30,14 +30,39 @@ export function hasStudentAffairsOwnedPermissions(
 }
 
 /**
- * Preserve canonical Student Affairs state when a generic beneficiary editor
- * saves an existing account. Client-submitted values are never authoritative.
+ * Merge an existing account's permission snapshot with an authorized update.
+ *
+ * Missing keys are preserved from the canonical server row. This is important
+ * when a client is holding a partial/offline directory projection: omission is
+ * not an instruction to revoke reserve, duty, timetable, admin-records,
+ * reporting, or future permission flags. Explicit false values still apply.
+ *
+ * Student Affairs membership/competition keys remain exclusively owned by
+ * their dedicated workflow and are always restored from the server row.
  */
 export function preserveStudentAffairsOwnedPermissions(
   requested: Record<string, unknown>,
   existing: Record<string, unknown>,
 ): Record<string, unknown> {
-  const result = { ...requested };
+  const result: Record<string, unknown> = { ...existing };
+
+  for (const [key, value] of Object.entries(requested)) {
+    if (value !== undefined) result[key] = value;
+  }
+
+  const existingOverrides = existing.additionalAdminOverrides;
+  const requestedOverrides = requested.additionalAdminOverrides;
+  if (existingOverrides && typeof existingOverrides === "object" && !Array.isArray(existingOverrides)) {
+    const safeRequestedOverrides = requestedOverrides && typeof requestedOverrides === "object" &&
+      !Array.isArray(requestedOverrides)
+      ? requestedOverrides as Record<string, unknown>
+      : {};
+    result.additionalAdminOverrides = {
+      ...(existingOverrides as Record<string, unknown>),
+      ...safeRequestedOverrides,
+    };
+  }
+
   for (const key of STUDENT_AFFAIRS_OWNED_PERMISSION_KEYS) {
     if (Object.prototype.hasOwnProperty.call(existing, key)) {
       result[key] = existing[key];
@@ -45,5 +70,6 @@ export function preserveStudentAffairsOwnedPermissions(
       delete result[key];
     }
   }
+
   return result;
 }
