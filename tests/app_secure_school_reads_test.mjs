@@ -39,7 +39,7 @@ console.log("Private teacher/settings/duty read routing checks passed.");
 
 
 const canReadStart = html.indexOf("function canReadAppDataGatewayTable(tableName)");
-const canReadEnd = html.indexOf("\\nasync function fetchAllPaginated(", canReadStart);
+const canReadEnd = html.indexOf("\nasync function fetchAllPaginated(", canReadStart);
 assert.ok(canReadStart >= 0 && canReadEnd > canReadStart,
   "The client-side secure table permission gate must exist");
 const canReadFunction = html.slice(canReadStart, canReadEnd);
