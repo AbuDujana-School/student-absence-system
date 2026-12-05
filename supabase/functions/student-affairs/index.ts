@@ -1488,7 +1488,7 @@ async function handle(req: Request) {
           containsSecret(nested)
         );
       };
-      const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
+      const prepared: Array<{ name: string; role: "teacher" | "custom"; permissions: Record<string, unknown>; expectedPermissions: Record<string, unknown>; pinHash: string | null; pinSalt: string | null; existing: any }> = [];
       // A client may submit a handcrafted batch instead of using the UI PIN pool.
       // Reserve each submitted PIN in this validation pass so no two new accounts
       // in the same batch can receive the same credential before any RPC is written.
@@ -1540,9 +1540,24 @@ async function handle(req: Request) {
           }
         }
         let permissions = { ...(row.permissions as Record<string, unknown>) };
+        let expectedPermissions: Record<string, unknown> = {};
         if (existing) {
-          const saved = existing.permissions && typeof existing.permissions === "object" ? existing.permissions : {};
-          permissions = preserveStudentAffairsOwnedPermissions(permissions, saved);
+          const saved = existing.permissions && typeof existing.permissions === "object" && !Array.isArray(existing.permissions)
+            ? existing.permissions as Record<string, unknown>
+            : {};
+          if (row.expected_permissions === undefined) {
+            // General data sync may refresh credentials, but must not treat a
+            // cached directory permission object as an intentional edit.
+            permissions = { ...saved };
+            expectedPermissions = saved;
+          } else {
+            if (!row.expected_permissions || typeof row.expected_permissions !== "object" ||
+                Array.isArray(row.expected_permissions) || containsSecret(row.expected_permissions)) {
+              return reply(400, { error: "نسخة الصلاحيات الأصلية غير صالحة." });
+            }
+            expectedPermissions = row.expected_permissions as Record<string, unknown>;
+            permissions = preserveStudentAffairsOwnedPermissions(permissions, saved);
+          }
           const targetElevated = saved.admin === true || saved.additionalAdmin === true;
           if (targetElevated && !isGeneralAdminPrincipal(principal)) {
             return reply(403, { error: "الحساب الإداري المفوض لا يمكن تعديله من هذه الجلسة." });
@@ -1560,7 +1575,7 @@ async function handle(req: Request) {
           return reply(403, { error: "لا يمكن منح صلاحيات إدارية مرتفعة من هذه الجلسة." });
         }
         prepared.push({
-          name, role, permissions,
+          name, role, permissions, expectedPermissions,
           pinHash: rotatesPin ? pinHash : null,
           pinSalt: rotatesPin ? pinSalt : null,
           existing
@@ -1572,9 +1587,7 @@ async function handle(req: Request) {
           ? await db.rpc("admin_update_beneficiary_if_unchanged", {
               p_principal_name: row.name,
               p_principal_role: row.role,
-              p_expected_permissions: row.existing.permissions && typeof row.existing.permissions === "object" && !Array.isArray(row.existing.permissions)
-                ? row.existing.permissions
-                : {},
+              p_expected_permissions: row.expectedPermissions,
               p_permissions: row.permissions,
               p_pin_hash: row.pinHash,
               p_pin_salt: row.pinSalt,
