@@ -444,7 +444,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/beneficiary_management_legacy_role.sql
 
       - name: Apply hardened public default privileges
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204240000_harden_public_default_privileges.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205001000_harden_public_default_privileges.sql
 
       - name: Verify new public objects deny browser roles by default
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/public_default_privileges.sql
@@ -462,7 +462,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/atomic_duty_report_batch.sql
 
       - name: Apply atomic Student Affairs membership mutation RPCs
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204250000_atomic_student_affairs_membership.sql
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205002000_atomic_student_affairs_membership.sql
 
       - name: Verify Student Affairs membership mutations are atomic
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/student_affairs_membership_atomicity.sql
