@@ -87,3 +87,17 @@ assert.ok(html.includes("privateCacheScopeTransitionPending"),
 assert.ok(html.includes("__offlinePendingScopedDirtySnapshots"),
   "Quarantined local writes must survive IndexedDB/localStorage persistence");
 
+
+
+const noChangeStart = html.indexOf("if (nextManifest && changedTables.length === 0)");
+const noChangeEnd = html.indexOf("const shouldLoad = table =>", noChangeStart);
+assert.ok(noChangeStart >= 0 && noChangeEnd > noChangeStart,
+  "The no-change manifest path must remain explicit");
+const noChangeBranch = html.slice(noChangeStart, noChangeEnd);
+assert.match(noChangeBranch, /await refreshOwnOfflineCredential\(\)/,
+  "A successful account login must hydrate its own offline PIN verifier even when no school table revision changed");
+assert.ok(
+  noChangeBranch.indexOf("await refreshOwnOfflineCredential()") < noChangeBranch.indexOf("return true;"),
+  "Offline credential hydration must happen before the no-change sync is reported complete"
+);
+console.log("No-change sync current-account offline credential hydration checks passed.");
