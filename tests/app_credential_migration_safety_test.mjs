@@ -31,7 +31,8 @@ assert.doesNotMatch(defaults, /createPinRecord\(['"]1234['"]\)/,
 const migration = section("async function migrateCredentialsIfNeeded()", "\n\nlet cloudDataLoadState");
 assert.match(migration, /typeof db\.adminPin === 'string' && db\.adminPin/);
 assert.match(migration, /Administrator PIN migration failed; the stored credential was preserved/);
-assert.match(migration, /Administrator PIN record is missing; no default credential was generated/);
+assert.match(migration, /A missing local verifier is not proof that the server has no PIN/);
+assert.match(migration, /never replace an existing administrator PIN with 1234/);
 assert.doesNotMatch(migration, /createPinRecord\(['"]1234['"]\)/,
   "Credential migration must never manufacture the known default PIN");
 assert.doesNotMatch(migration, /catch \(error\) \{\s*db\.adminPin = null;/,
