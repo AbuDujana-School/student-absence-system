@@ -63,8 +63,19 @@ begin
     where n.nspname='public'
       and acl.grantee in (0, v_anon, v_authenticated)
       and acl.privilege_type='EXECUTE'
+      -- The sole approved browser-callable public RPC returns only sync revision metadata.
+      and not (
+        p.proname='get_app_sync_manifest'
+        and pg_get_function_identity_arguments(p.oid)=''
+      )
   ) then
     raise exception 'An existing public function still grants browser-role execution';
+  end if;
+
+  if to_regprocedure('public.get_app_sync_manifest()') is null
+     or not has_function_privilege('anon','public.get_app_sync_manifest()','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_app_sync_manifest()','EXECUTE') then
+    raise exception 'The approved metadata-only sync manifest RPC must remain callable by browser roles';
   end if;
 
   if exists (
