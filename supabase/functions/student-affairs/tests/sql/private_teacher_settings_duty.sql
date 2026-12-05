@@ -24,6 +24,24 @@ begin
   end loop;
 
   if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('r',c.relowner))) acl
+    where n.nspname='public'
+      and c.relname in ('teachers','school_settings','duty_reports')
+      and c.relkind in ('r','p')
+      and acl.grantee in (
+        0,
+        (select oid from pg_roles where rolname='anon'),
+        (select oid from pg_roles where rolname='authenticated')
+      )
+      and acl.privilege_type='MAINTAIN'
+  ) then
+    raise exception 'Browser roles must not retain MAINTAIN on protected teacher/settings/duty tables';
+  end if;
+
+  if exists (
     select 1 from pg_policies
     where schemaname='public'
       and tablename in ('teachers','school_settings','duty_reports')
