@@ -144,6 +144,18 @@ begin
     raise exception 'New public tables must not grant any browser-role privilege by default';
   end if;
 
+  -- PostgreSQL 17 introduced MAINTAIN as a separate table privilege.
+  -- Keep it denied to browser roles for future objects while preserving service_role defaults.
+  if current_setting('server_version_num')::integer >= 170000 then
+    if has_table_privilege('anon','public.default_acl_probe','MAINTAIN')
+       or has_table_privilege('authenticated','public.default_acl_probe','MAINTAIN') then
+      raise exception 'New public tables must not grant MAINTAIN to browser roles by default';
+    end if;
+    if not has_table_privilege('service_role','public.default_acl_probe','MAINTAIN') then
+      raise exception 'service_role must retain MAINTAIN in its existing table defaults';
+    end if;
+  end if;
+
   if has_sequence_privilege('anon','public.default_acl_probe_sequence','USAGE')
      or has_sequence_privilege('anon','public.default_acl_probe_sequence','SELECT')
      or has_sequence_privilege('anon','public.default_acl_probe_sequence','UPDATE')
