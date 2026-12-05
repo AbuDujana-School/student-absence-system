@@ -22,7 +22,7 @@ assert.match(defaults, /\(db\.customCategories \|\| \[\]\)\.length > 0/);
 assert.match(defaults, /const hasExistingSchoolData =/);
 assert.match(defaults, /if \(hasExistingSchoolData\)/);
 assert.ok(
-  defaults.indexOf("if (hasExistingSchoolData)") < defaults.indexOf("db = { version: 27"),
+  defaults.indexOf("if (hasExistingSchoolData)") < defaults.indexOf("db = {"),
   "The existing-data guard must run before replacing the database object"
 );
 assert.doesNotMatch(defaults, /createPinRecord\(['"]1234['"]\)/,
