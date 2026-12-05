@@ -6,8 +6,10 @@ on:
       - feature/smart-substitution-system
       - fix/revision-sync-optimization-20261119
       - fix/integrated-school-sync-hardening-final-20261120
+      - design/pearl-emerald-royale-20261205
     paths:
       - "index.html"
+      - "pearl-emerald-royale.css"
       - "manifest.webmanifest"
       - "sw.js"
       - "icons/**"
@@ -43,6 +45,9 @@ jobs:
           grep -q -F 'IS_CLOUDFLARE_BRANCH_PREVIEW ? "https://wawplttrpiinoukpjqqx.supabase.co"' index.html
           grep -q -F 'const SA_API_URL = IS_CLOUDFLARE_BRANCH_PREVIEW' index.html
           grep -q -F 'const TIMETABLE_API_URL = IS_CLOUDFLARE_BRANCH_PREVIEW' index.html
+          grep -q -F 'const IS_UI_REVIEW_PREVIEW = location.hostname.includes("abu-dujana-school-preview")' index.html
+          grep -q -F 'if(IS_UI_REVIEW_PREVIEW){' index.html
+          grep -q -F 'document.getElementById("uiReviewLauncher")?.classList.remove("hidden")' index.html
           grep -q -F 'SUPABASE_URL + "/functions/v1/student-affairs"' index.html
           grep -q -F 'SUPABASE_URL + "/functions/v1/timetable-management"' index.html
           echo "Branch preview routes Supabase client, Student Affairs, and Timetable APIs only to the isolated development project."
@@ -59,9 +64,10 @@ jobs:
           set -euo pipefail
           rm -rf .cloudflare-pages-dist
           mkdir -p .cloudflare-pages-dist/icons
-          cp index.html manifest.webmanifest sw.js .cloudflare-pages-dist/
+          cp index.html pearl-emerald-royale.css manifest.webmanifest sw.js .cloudflare-pages-dist/
           cp icons/icon-192.png icons/icon-512.png icons/icon-512-maskable.png .cloudflare-pages-dist/icons/
           test -s .cloudflare-pages-dist/index.html
+          test -s .cloudflare-pages-dist/pearl-emerald-royale.css
           test -s .cloudflare-pages-dist/manifest.webmanifest
           test -s .cloudflare-pages-dist/sw.js
           test -s .cloudflare-pages-dist/icons/icon-192.png
