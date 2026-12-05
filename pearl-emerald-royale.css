@@ -869,3 +869,179 @@
     color: #fff !important;
   }
 }
+
+
+/*
+ * Pearl & Emerald Royale — Phase 4: Student Affairs and teacher timetable shells
+ * Preserve the four Student Affairs destinations and every timetable cell status:
+ * teaching=green, current period=blue, substitution=pink, empty=white, today=yellow.
+ */
+@media screen {
+  /* Student Affairs shell and four existing destination cards. */
+  body:not(.login-mode) #studentAffairsView {
+    --sa-ink: #1b4537;
+    --sa-muted: #687d70;
+    --sa-line: #dce8dc;
+    --sa-soft: #f1f6ef;
+    --sa-teal: #0b8067;
+    --sa-teal-dark: #08634f;
+    --sa-gold: #c8a765;
+  }
+
+  body:not(.login-mode) #studentAffairsView > div:first-child {
+    border-color: rgba(218, 191, 133, .58) !important;
+    background:
+      radial-gradient(circle at 12% 12%, rgba(86, 191, 161, .22), transparent 29%),
+      radial-gradient(circle at 88% 90%, rgba(215, 184, 117, .20), transparent 26%),
+      linear-gradient(120deg, #092b22 0%, #104a38 56%, #0b5b43 100%) !important;
+    box-shadow: 0 22px 46px -25px rgba(6, 55, 38, .62), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView > div:first-child {
+    background:
+      radial-gradient(circle at 12% 12%, rgba(86, 191, 161, .14), transparent 29%),
+      radial-gradient(circle at 88% 90%, rgba(215, 184, 117, .15), transparent 26%),
+      linear-gradient(120deg, #061e18 0%, #0a392b 56%, #09291f 100%) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView > div:first-child .h-14 {
+    border-color: rgba(232, 211, 162, .62) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .07)) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .22), 0 10px 24px rgba(0, 0, 0, .17) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card {
+    border-color: rgba(196, 216, 197, .84) !important;
+    background: linear-gradient(150deg, rgba(255, 255, 251, .98), rgba(237, 246, 237, .96)) !important;
+    color: #28503e !important;
+    box-shadow: 0 13px 28px -19px rgba(13, 71, 49, .42), inset 0 1px rgba(255, 255, 255, .92) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card:hover {
+    border-color: rgba(140, 190, 154, .96) !important;
+    box-shadow: 0 17px 31px -19px rgba(13, 82, 54, .48), inset 0 1px rgba(255, 255, 255, .96) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active {
+    border-color: rgba(215, 184, 117, .86) !important;
+    background: linear-gradient(145deg, #0d5942, #0b7656) !important;
+    color: #fff !important;
+    box-shadow: 0 18px 34px -18px rgba(8, 88, 59, .66), inset 0 1px rgba(255, 255, 255, .2) !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active .sa-nav-icon {
+    border-color: rgba(247, 226, 181, .72) !important;
+    background: rgba(255, 255, 255, .15) !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .2), 0 5px 15px rgba(0, 0, 0, .12);
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card {
+    border-color: rgba(161, 196, 171, .2) !important;
+    background: linear-gradient(150deg, rgba(25, 57, 44, .98), rgba(15, 42, 32, .98)) !important;
+    color: #e1eee4 !important;
+    box-shadow: 0 13px 30px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView .sa-main-nav .sa-nav-card.is-active {
+    border-color: rgba(215, 184, 117, .64) !important;
+    background: linear-gradient(145deg, #15563c, #0e704d) !important;
+    color: #fff !important;
+  }
+
+  body:not(.login-mode) #studentAffairsView #saSectionBackbar {
+    border-color: rgba(197, 216, 198, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 247, 239, .94)) !important;
+    box-shadow: 0 9px 24px -18px rgba(12, 70, 47, .35), inset 0 1px rgba(255, 255, 255, .88) !important;
+  }
+
+  html.dark body:not(.login-mode) #studentAffairsView #saSectionBackbar {
+    border-color: rgba(166, 200, 178, .18) !important;
+    background: linear-gradient(145deg, #193a2d, #132e24) !important;
+  }
+
+  /* Teacher timetable shell only. Individual cells retain their saved status colors. */
+  body:not(.login-mode) #teacherTimetableView > div:first-child {
+    border: 1px solid rgba(215, 184, 117, .5) !important;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(86, 191, 161, .2), transparent 30%),
+      radial-gradient(circle at 90% 92%, rgba(215, 184, 117, .17), transparent 28%),
+      linear-gradient(120deg, #0a3027 0%, #0d5540 58%, #104d49 100%) !important;
+    box-shadow: 0 18px 40px -22px rgba(7, 55, 39, .55), inset 0 1px rgba(255, 255, 255, .12) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableView > div:first-child {
+    background:
+      radial-gradient(circle at 12% 8%, rgba(86, 191, 161, .13), transparent 30%),
+      radial-gradient(circle at 90% 92%, rgba(215, 184, 117, .12), transparent 28%),
+      linear-gradient(120deg, #071f19 0%, #0a3a2d 58%, #0c342f 100%) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableView > div:nth-child(2) {
+    border-color: rgba(198, 216, 199, .84) !important;
+    background: linear-gradient(145deg, rgba(255, 255, 251, .96), rgba(239, 247, 239, .92)) !important;
+    box-shadow: 0 12px 30px -21px rgba(14, 65, 47, .32), inset 0 1px rgba(255, 255, 255, .9) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableView > div:nth-child(2) {
+    border-color: rgba(159, 196, 172, .18) !important;
+    background: linear-gradient(145deg, #17392c, #112b22) !important;
+    box-shadow: 0 13px 32px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid > div {
+    border-color: rgba(192, 211, 194, .86) !important;
+    border-radius: 19px !important;
+    box-shadow: 0 12px 28px -20px rgba(12, 62, 45, .34) !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid thead th {
+    background: #e8f1e7 !important;
+    color: #315540 !important;
+    border-color: #cbdcc9 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid thead th:first-child {
+    background: #dfeade !important;
+    color: #214a36 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid tbody th:not(.teacher-timetable-current-day-heading) {
+    background: #f5f6ef !important;
+    color: #3d5a48 !important;
+    border-color: #dce5d9 !important;
+  }
+
+  body:not(.login-mode) #teacherTimetableWeekGrid tbody th.teacher-timetable-current-day-heading {
+    background: #f5e9c8 !important;
+    color: #735a2d !important;
+    border-color: #d9c28e !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid > div {
+    border-color: rgba(154, 190, 165, .22) !important;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .24) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid thead th {
+    background: #1a4031 !important;
+    color: #d8eadd !important;
+    border-color: rgba(161, 196, 171, .2) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid thead th:first-child {
+    background: #214936 !important;
+    color: #e5f2e8 !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid tbody th:not(.teacher-timetable-current-day-heading) {
+    background: #17382b !important;
+    color: #d9e9dd !important;
+    border-color: rgba(161, 196, 171, .17) !important;
+  }
+
+  html.dark body:not(.login-mode) #teacherTimetableWeekGrid tbody th.teacher-timetable-current-day-heading {
+    background: #4a3d22 !important;
+    color: #f5e8c5 !important;
+    border-color: rgba(218, 190, 132, .38) !important;
+  }
+}
