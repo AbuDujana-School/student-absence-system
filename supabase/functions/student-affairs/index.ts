@@ -2011,6 +2011,7 @@ async function handle(req: Request) {
 
       let permissions: Record<string, unknown> | null = null;
       let savedPermissions: Record<string, unknown> = {};
+      let expectedPermissions: Record<string, unknown> = {};
       let pinHash: string | null = null;
       let pinSalt: string | null = null;
       if (!isDelete) {
@@ -2042,6 +2043,15 @@ async function handle(req: Request) {
         if (!target) return reply(404, { error: "المستفيد غير موجود أو تغيرت بياناته." });
         savedPermissions = target.permissions && typeof target.permissions === "object" &&
           !Array.isArray(target.permissions) ? target.permissions as Record<string, unknown> : {};
+        if (body.expected_permissions === undefined) {
+          expectedPermissions = savedPermissions;
+        } else {
+          if (!body.expected_permissions || typeof body.expected_permissions !== "object" ||
+              Array.isArray(body.expected_permissions) || containsSecretField(body.expected_permissions)) {
+            return reply(400, { error: "نسخة الصلاحيات الأصلية غير صالحة." });
+          }
+          expectedPermissions = body.expected_permissions as Record<string, unknown>;
+        }
         permissions = preserveStudentAffairsOwnedPermissions(permissions, savedPermissions);
 
         if (body.pin_hash !== undefined || body.pin_salt !== undefined) {
@@ -2090,7 +2100,7 @@ async function handle(req: Request) {
         : await db.rpc("admin_update_beneficiary_if_unchanged", {
             p_principal_name: name,
             p_principal_role: role,
-            p_expected_permissions: savedPermissions,
+            p_expected_permissions: expectedPermissions,
             p_permissions: permissions || {},
             p_pin_hash: pinHash,
             p_pin_salt: pinSalt,
