@@ -335,6 +335,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(disabledGenerateStyle.opacity).toBe("1");
   expect(disabledGenerateStyle.backgroundImage).toContain("linear-gradient");
   expect(disabledGenerateStyle.color).toBe("rgb(255, 255, 255)");
+  const generateIconDisplay = await page.locator("#substitutionGenerateButton > i").evaluate(el => getComputedStyle(el).display);
+  expect(generateIconDisplay).toBe("none");
+  const generateLabel = await page.locator("#substitutionGenerateButton").innerText();
+  expect(generateLabel).toContain("إنشاء التوزيع الذكي المقترح");
   await page.screenshot({ path: save("13-reserve-wizard-smart-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve wizard smart light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
