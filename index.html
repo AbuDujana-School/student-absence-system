@@ -7633,7 +7633,7 @@ function canReadAppDataGatewayTable(tableName) {
   const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
-  const adminRecordsRead = hasAdminRecordsCenterDataPermission(user);
+  const adminRecordsRead = isAdminRecordsCenterScopedAccess(user);
   // The records-center grant is read-only data access for its own portal; it
   // never grants dashboard navigation, data writes, or unrelated control-panel tabs.
   if (tableName === "students" && user.type === "admin" && !generalAdmin &&
