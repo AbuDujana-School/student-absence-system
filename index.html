@@ -3356,6 +3356,8 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 @media(min-width:521px){#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{width:100px!important;height:100px!important;min-height:100px!important}}
 </style>
 <link rel="stylesheet" href="./pearl-emerald-royale.css?v=20261205-4">
+<link rel="stylesheet" href="./reserve-masterpiece.css?v=20261206-1">
+<link rel="stylesheet" href="./reserve-board-v2.css?v=20261206-1">
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -17011,6 +17013,30 @@ async function timetableSaveOwner() {
     if(status)status.textContent=savedReviewEditContext
       ?(savedPlan?'التوزيع المحفوظ جاهز للمشاركة والطباعة. يمكنك تبديل أي معلم احتياط ثم اعتماد التعديل.':'غيّرت أحد البدلاء. اضغط «اعتماد وحفظ التوزيع» لحفظ التعديل على السجلات الموجودة.')
       :savedPlan?'كل التكليفات المحددة محفوظة مسبقاً؛ يمكنك طباعة الكشف أو مشاركته.':'الاقتراح غير محفوظ بعد. يمكنك تغيير أي بديل قبل الحفظ.';
+    // Read-only presentation snapshot; the private mutable plan and its logic stay inside this closure.
+    window.dispatchEvent(new CustomEvent('subx:plan-rendered',{detail:{
+      periodCount:Number(currentPlan?.version?.period_count||currentPlan?.periodCount||0),
+      absentTeacherNames:Array.isArray(currentAbsentNames)?currentAbsentNames.slice():[],
+      assignments:assignments.map(function(item,index){
+        const options=substitutionCandidateOptions(item);
+        const selected=options.find(function(option){return String(option.teacherName||'')===String(item.substituteTeacherName||'');});
+        return {
+          rowIndex:index,absentTeacherName:String(item.absentTeacherName||''),
+          substituteTeacherName:String(item.substituteTeacherName||''),period:Number(item.period)||0,
+          className:String(item.className||''),subject:String(item.subject||''),
+          effortPoints:selected&&selected.effortPoints!=null?Number(selected.effortPoints):(item.points!=null?Number(item.points):null),
+          pointsBalance:selected&&selected.pointsBalance!=null?Number(selected.pointsBalance):(item.pointsBalance!=null?Number(item.pointsBalance):null)
+        };
+      }),
+      existingAssignments:existing.map(function(item){return {
+        absentTeacherName:String(item.absentTeacherName||''),substituteTeacherName:String(item.substituteTeacherName||''),
+        period:Number(item.period)||0,className:String(item.className||''),subject:String(item.subject||'')
+      };}),
+      unassigned:unassignedRows.map(function(item){return {
+        absentTeacherName:String(item.absentTeacherName||''),period:Number(item.period)||0,
+        className:String(item.className||''),subject:String(item.subject||'')
+      };})
+    }}));
   }
   async function fetchSavedReserveReviewState(date,absentTeacherName){
     const weekday=weekdayFor(date),token=getToken();
@@ -17070,10 +17096,10 @@ async function timetableSaveOwner() {
         candidateOptions:[currentOption,...candidates.filter(function(candidate){return candidate.teacherName!==selectedName;})]
       };
     });
-    return {date,weekday,absentTeacherName,includeOtherDepartments,assignments};
+    return {date,weekday,absentTeacherName,includeOtherDepartments,periodCount:Number(preview.version?.period_count||0),assignments};
   }
   function applySavedReserveReviewState(state){
-    currentPlan={active:true,weekday:state.weekday,assignments:state.assignments,existingAssignments:[],unassigned:[],unassignedCount:0};
+    currentPlan={active:true,weekday:state.weekday,version:{period_count:Number(state.periodCount||0)},assignments:state.assignments,existingAssignments:[],unassigned:[],unassignedCount:0};
     currentAbsentNames=[state.absentTeacherName];
     absenceReasonsByTeacher.set(state.absentTeacherName,String(state.assignments[0]?.absenceReason||'-'));
     savedReviewEditContext={
@@ -17320,7 +17346,8 @@ async function timetableSaveOwner() {
     const root=document.getElementById('substitutionStatsContent');
     if(!root)return;
     const date=selectedDate(),weekday=weekdayFor(date);
-    if(!weekday){root.textContent='الإحصائيات اليومية متاحة لأيام الدراسة من الأحد إلى الخميس.';return;}
+    window.dispatchEvent(new CustomEvent('subx:stats-loading'));
+    if(!weekday){root.textContent='الإحصائيات اليومية متاحة لأيام الدراسة من الأحد إلى الخميس.';window.dispatchEvent(new CustomEvent('subx:stats-error'));return;}
     root.innerHTML='<p class="text-xs text-slate-400">جارٍ تحميل الأرصدة والإحصائيات...</p>';
     try{
       const data=await appAuthRequest({action:'timetable_substitution_stats',weekday:weekday,assignmentDate:date,includeOtherDepartments:(typeof substitutionOtherDepartmentsEnabled==='function'?substitutionOtherDepartmentsEnabled():false)},getToken());
@@ -17339,9 +17366,16 @@ async function timetableSaveOwner() {
         list('أكثر حصص احتياط',data.mostSubstitutions,'substitutionCount')+
         list('أيام الغياب المغطاة',data.mostCoveredAbsenceDays,'coveredAbsenceDays')+'</div>';
       const teachers=Array.isArray(data.teachers)?data.teachers:[];
+      // Only the existing authorised statistics response is shared with the visual meter.
+      window.dispatchEvent(new CustomEvent('subx:stats-loaded',{detail:{teachers:teachers.map(function(teacher){return {
+        teacherName:String(teacher.teacherName||''),pointsBalance:Number(teacher.pointsBalance)
+      };})}}));
       const table=teachers.length?'<div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700"><table class="w-full min-w-[760px] text-center text-[10px]"><thead class="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">الرصيد</th><th class="p-2">الاحتياط</th>'+Array.from({length:8},function(_,i){return '<th class="p-2">'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){return '<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right font-bold">'+esc(teacher.teacherName)+'</td><td class="p-2 font-black">'+teacher.pointsBalance+'</td><td class="p-2">'+teacher.substitutionCount+'</td>'+(teacher.periods||[]).map(function(period){return '<td class="p-2">'+period.count+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'<p class="text-[10px] text-slate-400">لا توجد إحصائيات معلمين متاحة.</p>';
       root.innerHTML=ownCard+ranking+'<h4 class="mb-2 text-xs font-black text-slate-800 dark:text-white">توزيع حصص الاحتياط من الأولى إلى الثامنة</h4>'+table+'<p class="mt-3 text-[10px] leading-5 text-slate-400">أيام الغياب المغطاة هنا تُحسب من تكليفات الاحتياط المسجلة، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين.</p>';
-    }catch(error){root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';}
+    }catch(error){
+      window.dispatchEvent(new CustomEvent('subx:stats-error'));
+      root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';
+    }
   };
   // Bind controls on view activation; this is reliable even when navigation occurs after DOMContentLoaded.
 })();
@@ -20495,6 +20529,7 @@ html.dark #substitutionView .subx-date-box-caption{color:#a4efd4}
 html.dark #substitutionView .subx-date-tomorrow-box{border-color:rgba(213,166,74,.58);background:linear-gradient(125deg,#102c42 0%,#075b50 100%);box-shadow:0 12px 28px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.1)}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-date-tomorrow-box{transition:none!important}}
 </style>
+<script src="./reserve-board-v2.js?v=20261206-1" defer></script>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
 

@@ -8,6 +8,9 @@ on:
       - "index.html"
       - "reserve-workflow.js"
       - "pearl-emerald-royale.css"
+      - "reserve-masterpiece.css"
+      - "reserve-board-v2.css"
+      - "reserve-board-v2.js"
       - "tests/pearl_emerald_visual_preview.spec.cjs"
       - ".github/workflows/pearl-emerald-visual-preview.yml"
   workflow_dispatch:

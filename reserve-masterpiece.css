@@ -1,0 +1,1139 @@
+/* ==========================================================================
+   RESERVE MASTERPIECE — دفتر الاحتياط المعماري
+   Visual-only layer. Keeps existing DOM, IDs, events, data and workflow intact.
+   Palette: ink navy · warm ivory · brushed brass · deep teal · soft copper.
+   ========================================================================== */
+
+html #substitutionView {
+  --sx-ink: #172c40;
+  --sx-ink-2: #25465d;
+  --sx-brass: #b78d4b;
+  --sx-brass-light: #ead9b6;
+  --sx-copper: #a96e50;
+  --sx-teal: #176f68;
+  --sx-teal-soft: #dcece5;
+  --sx-paper: #fbf8f1;
+  --sx-paper-2: #f2ecdf;
+  --sx-paper-3: #e9e1d2;
+  --sx-line: #e2d9c8;
+  --sx-muted: #697989;
+  --sx-shadow: 0 18px 48px rgba(26, 43, 57, .10), 0 3px 10px rgba(26, 43, 57, .045);
+  --sx-shadow-deep: 0 24px 60px rgba(17, 38, 55, .17), inset 0 1px 0 rgba(255,255,255,.9);
+  --sx-radius-xl: 28px;
+  --sx-radius-lg: 22px;
+  --sx-radius-md: 16px;
+  color: var(--sx-ink) !important;
+  background:
+    radial-gradient(ellipse at 8% 5%, rgba(183,141,75,.13), transparent 31%),
+    radial-gradient(ellipse at 92% 13%, rgba(23,111,104,.12), transparent 29%),
+    linear-gradient(145deg, #f5f1e8 0%, #eef2ee 48%, #f7f4ed 100%) !important;
+  isolation: isolate;
+}
+html.dark body #substitutionView {
+  --sx-ink: #edf2ef;
+  --sx-ink-2: #d4e1de;
+  --sx-brass: #d5b477;
+  --sx-brass-light: #6b5736;
+  --sx-copper: #c38b6a;
+  --sx-teal: #76c3ad;
+  --sx-teal-soft: #183f3d;
+  --sx-paper: #172b39;
+  --sx-paper-2: #1b3442;
+  --sx-paper-3: #27404b;
+  --sx-line: rgba(194, 211, 207, .16);
+  --sx-muted: #adbfbe;
+  --sx-shadow: 0 18px 48px rgba(0,0,0,.25), 0 3px 10px rgba(0,0,0,.15);
+  --sx-shadow-deep: 0 25px 70px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.045);
+  background:
+    radial-gradient(ellipse at 8% 5%, rgba(183,141,75,.12), transparent 31%),
+    radial-gradient(ellipse at 92% 13%, rgba(23,111,104,.18), transparent 29%),
+    linear-gradient(145deg, #101f2c 0%, #142b37 52%, #1b2c36 100%) !important;
+}
+
+html #substitutionView,
+html #substitutionView * {
+  box-sizing: border-box;
+}
+html #substitutionView .subx-wrapper {
+  width: min(100%, 1120px) !important;
+  max-width: 1120px !important;
+  padding: clamp(12px, 2.4vw, 28px) clamp(10px, 2vw, 22px) 34px !important;
+}
+html #substitutionView .subx-bg-layer {
+  z-index: 0;
+  opacity: .55;
+}
+html #substitutionView .subx-glow {
+  filter: blur(82px);
+  opacity: .18;
+}
+html.dark body #substitutionView .subx-glow {
+  opacity: .13;
+}
+
+/* Top bar — a dark architectural lintel with a thin brass inlay. */
+html #substitutionView .subx-topbar {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 78px;
+  margin-bottom: clamp(18px, 3vw, 28px) !important;
+  padding: 14px clamp(14px, 2vw, 22px) !important;
+  border: 1px solid rgba(234,217,182,.36) !important;
+  border-radius: 25px !important;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(183,141,75,.22), transparent 37%),
+    linear-gradient(112deg, #142a3d 0%, #1d3a50 58%, #1a514f 100%) !important;
+  color: #fbf8f1 !important;
+  box-shadow: 0 18px 42px rgba(17,39,56,.2), inset 0 1px 0 rgba(255,255,255,.16) !important;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+html #substitutionView .subx-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 2px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(90deg, transparent, #d9bd83 24%, #fff0cb 50%, #b88b48 78%, transparent);
+  opacity: .95;
+  pointer-events: none;
+}
+html #substitutionView .subx-topbar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 170px;
+  height: 170px;
+  left: -80px;
+  bottom: -118px;
+  border: 1px solid rgba(234,217,182,.15);
+  border-radius: 50%;
+  box-shadow: 0 0 0 16px rgba(234,217,182,.025), 0 0 0 34px rgba(234,217,182,.018);
+  pointer-events: none;
+}
+html #substitutionView .subx-topbar .subx-main-heading {
+  margin-top: 3px;
+  color: #fffaf0 !important;
+  font-size: clamp(17px, 2vw, 22px) !important;
+  font-weight: 900 !important;
+  letter-spacing: -.02em;
+}
+html #substitutionView .subx-topbar .subx-school-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px !important;
+  border: 1px solid rgba(234,217,182,.28);
+  border-radius: 999px !important;
+  background: rgba(234,217,182,.12) !important;
+  color: #ead9b6 !important;
+  font-size: 10px !important;
+  letter-spacing: .025em;
+}
+html #substitutionView .subx-btn-icon {
+  position: relative;
+  z-index: 1;
+  width: 44px !important;
+  height: 44px !important;
+  flex: 0 0 44px;
+  border: 1px solid rgba(234,217,182,.36) !important;
+  border-radius: 15px !important;
+  background: rgba(255,250,240,.10) !important;
+  color: #f7e7c6 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1);
+  transition: transform .22s ease, background .22s ease, border-color .22s ease;
+}
+html #substitutionView .subx-btn-icon:hover {
+  transform: translateY(-2px);
+  border-color: rgba(234,217,182,.7) !important;
+  background: rgba(234,217,182,.19) !important;
+}
+html #substitutionView .subx-btn-icon:active { transform: scale(.96); }
+html #substitutionView .subx-btn-icon:focus-visible {
+  outline: 3px solid rgba(234,217,182,.7);
+  outline-offset: 3px;
+}
+
+/* Home hub — four distinct rooms arranged as a balanced 2 × 2 gallery. */
+html #substitutionView #subxScreen_hub {
+  display: none !important;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: stretch;
+  gap: clamp(10px, 1.7vw, 18px) !important;
+}
+html #substitutionView #subxScreen_hub.is-visible {
+  display: grid !important;
+}
+html #substitutionView #subxScreen_hub > .subx-hub-rect {
+  position: relative;
+  isolation: isolate;
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  min-width: 0;
+  min-height: clamp(150px, 16vw, 184px);
+  margin: 0 !important;
+  padding: clamp(13px, 1.7vw, 21px) !important;
+  overflow: hidden;
+  border: 1px solid rgba(183,141,75,.27) !important;
+  border-radius: 24px !important;
+  background:
+    linear-gradient(140deg, rgba(255,255,255,.93), rgba(249,245,235,.88)) !important;
+  color: var(--sx-ink) !important;
+  text-align: right;
+  box-shadow: 0 13px 32px rgba(31,48,62,.09), inset 0 1px 0 rgba(255,255,255,.94) !important;
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease, border-color .28s ease !important;
+}
+html #substitutionView #subxScreen_hub > .subx-hub-rect::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, var(--sx-card-accent, #b78d4b), transparent);
+}
+html #substitutionView #subxScreen_hub > .subx-hub-rect::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -36px;
+  bottom: -66px;
+  width: 148px;
+  height: 148px;
+  border: 1px solid color-mix(in srgb, var(--sx-card-accent, #b78d4b) 22%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 13px color-mix(in srgb, var(--sx-card-accent, #b78d4b) 4%, transparent),
+              0 0 0 27px color-mix(in srgb, var(--sx-card-accent, #b78d4b) 3%, transparent);
+  pointer-events: none;
+}
+html #substitutionView #subxScreen_hub > .subx-hub-rect.subx-rect-teal { --sx-card-accent: #176f68; }
+html #substitutionView #subxScreen_hub > .subx-hub-rect.subx-rect-navy { --sx-card-accent: #36566f; }
+html #substitutionView #subxScreen_hub > .subx-hub-rect.subx-rect-gold { --sx-card-accent: #b78d4b; }
+html #substitutionView #subxScreen_hub > .subx-hub-rect.subx-rect-indigo { --sx-card-accent: #53738a; }
+html #substitutionView #subxScreen_hub > .subx-hub-rect:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--sx-card-accent, #b78d4b) 52%, white) !important;
+  box-shadow: 0 20px 42px rgba(31,48,62,.15), inset 0 1px 0 #fff !important;
+}
+html #substitutionView #subxScreen_hub > .subx-hub-rect:active { transform: scale(.985); }
+html #substitutionView #subxScreen_hub > .subx-hub-rect > span:first-child {
+  display: flex !important;
+  align-items: center !important;
+  gap: clamp(9px, 1.2vw, 14px) !important;
+  min-width: 0;
+}
+html #substitutionView .subx-rect-icon {
+  display: grid !important;
+  place-items: center;
+  width: clamp(43px, 4.5vw, 55px) !important;
+  height: clamp(43px, 4.5vw, 55px) !important;
+  flex: 0 0 clamp(43px, 4.5vw, 55px);
+  border: 1px solid rgba(255,255,255,.32);
+  border-radius: 17px !important;
+  color: #fff !important;
+  font-size: 19px !important;
+  box-shadow: 0 9px 18px rgba(16,38,54,.17), inset 0 1px 0 rgba(255,255,255,.24);
+}
+html #substitutionView .subx-rect-icon.bg-grad-teal { background: linear-gradient(145deg,#288a7d,#12564f) !important; }
+html #substitutionView .subx-rect-icon.bg-grad-navy { background: linear-gradient(145deg,#47677e,#203b51) !important; }
+html #substitutionView .subx-rect-icon.bg-grad-gold { background: linear-gradient(145deg,#d2ad68,#947039) !important; }
+html #substitutionView .subx-rect-icon.bg-grad-indigo { background: linear-gradient(145deg,#68859a,#40576a) !important; }
+html #substitutionView .subx-rect-title {
+  display: block;
+  color: #1c3448 !important;
+  font-size: clamp(13px, 1.5vw, 17px) !important;
+  line-height: 1.55;
+  font-weight: 900 !important;
+}
+html #substitutionView .subx-rect-sub {
+  display: block;
+  margin-top: 5px;
+  color: #6a7882 !important;
+  font-size: clamp(9px, .9vw, 11px) !important;
+  font-weight: 700;
+  line-height: 1.65;
+}
+html #substitutionView .subx-rect-arrow {
+  display: grid !important;
+  place-items: center;
+  align-self: flex-end;
+  width: 31px !important;
+  height: 31px !important;
+  border: 1px solid rgba(183,141,75,.23);
+  border-radius: 11px !important;
+  background: rgba(183,141,75,.10) !important;
+  color: #896c3c !important;
+}
+html.dark body #substitutionView #subxScreen_hub > .subx-hub-rect {
+  border-color: rgba(213,180,119,.22) !important;
+  background: linear-gradient(145deg,rgba(31,55,68,.97),rgba(22,43,56,.97)) !important;
+  color: #edf2ef !important;
+  box-shadow: 0 16px 34px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.055) !important;
+}
+html.dark body #substitutionView .subx-rect-title { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-rect-sub { color: #b5c4c2 !important; }
+html.dark body #substitutionView .subx-rect-arrow {
+  border-color: rgba(213,180,119,.24);
+  background: rgba(213,180,119,.1) !important;
+  color: #e4c891 !important;
+}
+
+/* Every step uses the same card grammar without looking like a cloned template. */
+html #substitutionView .subx-screen { min-width: 0; }
+html #substitutionView .subx-screen.is-visible {
+  animation: sxScreenArrive .28s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes sxScreenArrive {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html #substitutionView .subx-glass-card,
+html #substitutionView #substitutionPlanPanel,
+html #substitutionView #substitutionStatsPanel {
+  border: 1px solid var(--sx-line) !important;
+  border-radius: var(--sx-radius-xl) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.93), rgba(249,246,237,.91)) !important;
+  color: #233a4d !important;
+  box-shadow: var(--sx-shadow) !important;
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+}
+html #substitutionView .subx-screen > .subx-glass-card,
+html #substitutionView #subxEditMountArea > article,
+html #substitutionView #subxArchiveMountArea > section:first-child {
+  position: relative;
+}
+html #substitutionView .subx-header-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(234,217,182,.36) !important;
+  border-radius: 23px !important;
+  background:
+    radial-gradient(circle at 94% 0%, rgba(234,217,182,.18), transparent 35%),
+    linear-gradient(115deg,#172e43 0%,#25495d 62%,#176f68 100%) !important;
+  box-shadow: 0 16px 34px rgba(19,43,59,.17) !important;
+}
+html #substitutionView .subx-header-banner::after {
+  content: "";
+  position: absolute;
+  left: -28px;
+  bottom: -70px;
+  width: 150px;
+  height: 150px;
+  border: 1px solid rgba(234,217,182,.16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 14px rgba(234,217,182,.03), 0 0 0 30px rgba(234,217,182,.02);
+}
+html #substitutionView .subx-screen h2,
+html #substitutionView .subx-screen h3,
+html #substitutionView .subx-screen h4 { color: #20394c; }
+html.dark body #substitutionView .subx-glass-card,
+html.dark body #substitutionView #substitutionPlanPanel,
+html.dark body #substitutionView #substitutionStatsPanel {
+  border-color: rgba(194,211,207,.15) !important;
+  background: linear-gradient(145deg,rgba(29,51,64,.97),rgba(21,42,55,.97)) !important;
+  color: #e9f0ed !important;
+  box-shadow: 0 20px 48px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.045) !important;
+}
+html.dark body #substitutionView .subx-screen h2,
+html.dark body #substitutionView .subx-screen h3,
+html.dark body #substitutionView .subx-screen h4 { color: #edf3ef !important; }
+html.dark body #substitutionView .subx-screen p { color: #b7c5c4; }
+
+/* Date selection — keep the real native date input and overlay hit target untouched. */
+html #substitutionView .subx-date-card-enhanced {
+  position: relative;
+  gap: 15px !important;
+  overflow: visible !important;
+  padding: clamp(17px,3vw,30px) !important;
+  border: 1px solid rgba(183,141,75,.35) !important;
+  border-radius: 28px !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(23,111,104,.08), transparent 38%),
+    linear-gradient(145deg,#fffdf8 0%,#f7f2e7 58%,#edf2ec 100%) !important;
+  box-shadow: 0 22px 52px rgba(27,46,60,.12), inset 0 1px 0 #fff !important;
+}
+html #substitutionView .subx-date-card-enhanced::before {
+  inset: 0 22px auto !important;
+  height: 3px !important;
+  background: linear-gradient(90deg,transparent,#b78d4b 22%,#e6d3a8 50%,#176f68 78%,transparent) !important;
+}
+html #substitutionView .subx-date-card-enhanced > .subx-date-card-label {
+  color: #1b3549 !important;
+  font-size: clamp(18px,2.2vw,23px) !important;
+  font-weight: 900 !important;
+  letter-spacing: -.02em;
+}
+html #substitutionView .subx-date-today-box {
+  padding: 17px 19px !important;
+  border: 1px solid rgba(36,69,89,.12) !important;
+  border-radius: 19px !important;
+  background: linear-gradient(130deg,#fffefa,#f0f3ee) !important;
+  box-shadow: 0 9px 22px rgba(30,50,64,.055), inset 0 1px 0 #fff !important;
+}
+html #substitutionView .subx-date-box-caption {
+  color: #99763f !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  letter-spacing: .015em;
+}
+html #substitutionView .subx-date-today-box strong {
+  color: #203b50 !important;
+  font-size: clamp(16px,2vw,20px) !important;
+  font-weight: 900 !important;
+}
+html #substitutionView .subx-date-tomorrow-box {
+  border: 1px solid rgba(234,217,182,.64) !important;
+  border-radius: 21px !important;
+  background:
+    radial-gradient(circle at 100% 0%,rgba(234,217,182,.15),transparent 40%),
+    linear-gradient(120deg,#1a344a 0%,#1d5660 70%,#176f68 100%) !important;
+  box-shadow: 0 15px 30px rgba(21,69,67,.2), inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+html #substitutionView .subx-date-tomorrow-box > strong { color: #f0dba9 !important; }
+html #substitutionView .subx-date-tomorrow-box .subx-date-box-caption { color: #d6e9df !important; }
+html.dark body #substitutionView .subx-date-card-enhanced {
+  border-color: rgba(213,180,119,.28) !important;
+  background:
+    radial-gradient(circle at 100% 0%,rgba(23,111,104,.18),transparent 40%),
+    linear-gradient(145deg,#1d3441 0%,#182f3b 58%,#263b3c 100%) !important;
+}
+html.dark body #substitutionView .subx-date-card-enhanced > .subx-date-card-label { color: #f2eee2 !important; }
+html.dark body #substitutionView .subx-date-today-box {
+  border-color: rgba(194,211,207,.13) !important;
+  background: linear-gradient(130deg,#263e49,#1c3440) !important;
+}
+html.dark body #substitutionView .subx-date-today-box strong { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-date-box-caption { color: #e0c58e !important; }
+
+/* Absentees — warm paper tiles, with teal/brass selection instead of alarm-red. */
+html #substitutionView .subx-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid rgba(183,141,75,.27);
+  border-radius: 15px;
+  background: rgba(255,255,255,.82);
+  color: #8b744d;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 15px rgba(31,48,62,.045);
+}
+html #substitutionView .subx-search-wrap input {
+  min-width: 0;
+  width: 100%;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  color: #20394c !important;
+  font: inherit;
+}
+html #substitutionView .subx-search-wrap input::placeholder { color: #8a969d !important; }
+html #substitutionView .subx-search-wrap kbd {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border: 1px solid #e4dccd;
+  border-radius: 7px;
+  background: #f7f3e9;
+  color: #8a7655;
+  font-size: 9px;
+  font-weight: 900;
+}
+html #substitutionView #substitutionAbsenteeList > label {
+  position: relative;
+  min-width: 0;
+  min-height: 86px !important;
+  padding: 13px !important;
+  border: 1px solid rgba(183,141,75,.23) !important;
+  border-radius: 18px !important;
+  background: linear-gradient(145deg,rgba(255,255,255,.97),rgba(245,241,231,.92)) !important;
+  color: #243d50 !important;
+  box-shadow: 0 8px 20px rgba(25,45,60,.065), inset 0 1px 0 #fff !important;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease !important;
+}
+html #substitutionView #substitutionAbsenteeList > label:hover {
+  transform: translateY(-2px);
+  border-color: rgba(183,141,75,.55) !important;
+  box-shadow: 0 13px 26px rgba(25,45,60,.11), inset 0 1px 0 #fff !important;
+}
+html #substitutionView #substitutionAbsenteeList > label > input {
+  accent-color: #176f68;
+}
+html #substitutionView #substitutionAbsenteeList > label:has(input:checked) {
+  border: 1px solid #b78d4b !important;
+  background: linear-gradient(135deg,#1b3b4d,#176f68) !important;
+  color: #fffaf0 !important;
+  box-shadow: 0 0 0 3px rgba(183,141,75,.14), 0 14px 30px rgba(18,67,66,.24), inset 0 1px 0 rgba(255,255,255,.12) !important;
+}
+html #substitutionView #substitutionAbsenteeList > label:has(input:checked) > span,
+html #substitutionView #substitutionAbsenteeList > label:has(input:checked) strong,
+html #substitutionView #substitutionAbsenteeList > label:has(input:checked) small { color: #fffaf0 !important; }
+html #substitutionView #substitutionAbsenteeList > label:has(input:checked) > span:last-child {
+  border-color: rgba(234,217,182,.28) !important;
+  background: rgba(255,255,255,.14) !important;
+  color: #f0dfba !important;
+}
+html.dark body #substitutionView .subx-search-wrap {
+  border-color: rgba(213,180,119,.2);
+  background: rgba(29,52,65,.92);
+  color: #e0c58e;
+}
+html.dark body #substitutionView .subx-search-wrap input { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-search-wrap kbd {
+  border-color: rgba(194,211,207,.15);
+  background: #29414b;
+  color: #d6c49c;
+}
+html.dark body #substitutionView #substitutionAbsenteeList > label {
+  border-color: rgba(194,211,207,.16) !important;
+  background: linear-gradient(145deg,#263e4b,#1c3440) !important;
+  color: #edf2ef !important;
+  box-shadow: 0 10px 22px rgba(0,0,0,.19), inset 0 1px 0 rgba(255,255,255,.04) !important;
+}
+html.dark body #substitutionView #substitutionAbsenteeList > label:has(input:checked) {
+  border-color: #d5b477 !important;
+  background: linear-gradient(135deg,#21444f,#176f68) !important;
+  color: #fffaf0 !important;
+}
+html.dark body #substitutionView #substitutionAbsenteeList > label:has(input:checked) > span,
+html.dark body #substitutionView #substitutionAbsenteeList > label:has(input:checked) strong,
+html.dark body #substitutionView #substitutionAbsenteeList > label:has(input:checked) small,
+html.dark body #substitutionView #substitutionAbsenteeList > label:has(input:checked) > span:last-child {
+  color: #fffaf0 !important;
+}
+
+/* Buttons — a single tailored action language, without changing their handlers. */
+html #substitutionView .subx-cta-primary,
+html #substitutionView #substitutionGenerateButton,
+html #substitutionView #substitutionSaveButton {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px !important;
+  padding: 12px 19px !important;
+  border: 1px solid rgba(234,217,182,.48) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(115deg,#172f45 0%,#205464 66%,#176f68 100%) !important;
+  color: #fffaf0 !important;
+  font-size: 12px;
+  font-weight: 900 !important;
+  letter-spacing: .005em;
+  box-shadow: 0 10px 22px rgba(24,63,72,.2), inset 0 1px 0 rgba(255,255,255,.16) !important;
+  transition: transform .2s ease, box-shadow .2s ease, filter .2s ease !important;
+}
+html #substitutionView .subx-cta-primary::before,
+html #substitutionView #substitutionGenerateButton::before,
+html #substitutionView #substitutionSaveButton::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(110deg,rgba(255,255,255,.08),transparent 44%,rgba(234,217,182,.08));
+  pointer-events: none;
+}
+html #substitutionView .subx-cta-primary:hover,
+html #substitutionView #substitutionGenerateButton:hover,
+html #substitutionView #substitutionSaveButton:hover {
+  transform: translateY(-2px);
+  filter: saturate(1.08);
+  box-shadow: 0 15px 28px rgba(24,63,72,.25), inset 0 1px 0 rgba(255,255,255,.2) !important;
+}
+html #substitutionView .subx-cta-primary:active,
+html #substitutionView #substitutionGenerateButton:active,
+html #substitutionView #substitutionSaveButton:active { transform: scale(.985); }
+html #substitutionView .subx-cta-primary:focus-visible,
+html #substitutionView #substitutionGenerateButton:focus-visible,
+html #substitutionView #substitutionSaveButton:focus-visible {
+  outline: 3px solid rgba(183,141,75,.55);
+  outline-offset: 3px;
+}
+html #substitutionView button:disabled {
+  cursor: not-allowed !important;
+  filter: grayscale(.16);
+}
+
+/* Smart plan — each period reads as a crafted panel; selected teacher remains obvious. */
+html #substitutionView .subx-review-absent {
+  border: 1px solid rgba(183,141,75,.28) !important;
+  border-radius: 20px !important;
+  background: linear-gradient(145deg,#fffdf8,#f2ede2) !important;
+  box-shadow: 0 10px 24px rgba(28,47,60,.08) !important;
+}
+html #substitutionView .subx-review-absent-name { color: #20394c !important; }
+html #substitutionView .subx-review-slots { gap: 15px !important; padding: clamp(8px,1.5vw,16px) !important; }
+html #substitutionView .subx-review-slot {
+  overflow: hidden;
+  border: 1px solid rgba(183,141,75,.31) !important;
+  border-radius: 22px !important;
+  background: linear-gradient(145deg,#fffdf8,#f0f3ed) !important;
+  box-shadow: 0 12px 28px rgba(28,47,60,.085), inset 0 1px 0 #fff !important;
+}
+html #substitutionView .subx-review-slot[data-period-tone="blue"] { border-top: 3px solid #6e899b !important; background: linear-gradient(145deg,#fffdf8,#eef2ef) !important; }
+html #substitutionView .subx-review-slot[data-period-tone="emerald"] { border-top: 3px solid #287c6b !important; background: linear-gradient(145deg,#fffdf8,#eaf2eb) !important; }
+html #substitutionView .subx-review-slot[data-period-tone="amber"] { border-top: 3px solid #bd9451 !important; background: linear-gradient(145deg,#fffdf8,#f2ecdf) !important; }
+html #substitutionView .subx-review-period-pill {
+  min-height: 42px !important;
+  padding: 9px 15px !important;
+  border: 1px solid rgba(234,217,182,.46) !important;
+  border-radius: 13px !important;
+  background: linear-gradient(135deg,#203d53,#176f68) !important;
+  color: #fffaf0 !important;
+  box-shadow: 0 7px 16px rgba(24,57,68,.18) !important;
+}
+html #substitutionView .subx-review-period-pill b { color: #f0d9a6 !important; }
+html #substitutionView .subx-review-class-pill,
+html #substitutionView .subx-review-subject-pill {
+  border: 1px solid rgba(183,141,75,.2) !important;
+  border-radius: 10px !important;
+  background: rgba(251,248,241,.92) !important;
+  color: #687986 !important;
+}
+html #substitutionView .subx-review-class-pill b,
+html #substitutionView .subx-review-subject-pill b { color: #20394c !important; }
+html body #substitutionView .subx-candidate-card:nth-child(4n+2),
+html body #substitutionView .subx-candidate-card:nth-child(4n+3),
+html body #substitutionView .subx-candidate-card:nth-child(4n+4) {
+  background: linear-gradient(145deg,#fffefa,#f1f2ec) !important;
+}
+html #substitutionView .subx-candidate-card {
+  min-height: 112px;
+  border: 1px solid rgba(183,141,75,.2) !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,#fffefa,#f1f2ec) !important;
+  color: #243d50 !important;
+  box-shadow: 0 8px 19px rgba(28,47,60,.065), inset 0 1px 0 #fff !important;
+}
+html #substitutionView .subx-candidate-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(183,141,75,.6) !important;
+  box-shadow: 0 14px 26px rgba(28,47,60,.12) !important;
+}
+html #substitutionView .subx-candidate-name { color: #20394c !important; }
+html #substitutionView .subx-candidate-rank {
+  border: 1px solid rgba(183,141,75,.34) !important;
+  background: linear-gradient(145deg,#f3e6c9,#e7d4aa) !important;
+  color: #725b35 !important;
+}
+html #substitutionView .subx-candidate-tag {
+  border: 1px solid rgba(23,111,104,.13);
+  background: #e3f0e9 !important;
+  color: #17675f !important;
+}
+html #substitutionView .subx-candidate-action {
+  border: 1px solid rgba(183,141,75,.2) !important;
+  background: rgba(251,248,241,.94) !important;
+  color: #365369 !important;
+}
+html #substitutionView .subx-candidate-card.is-current {
+  border: 2px solid #d2b16e !important;
+  background:
+    radial-gradient(circle at 100% 0%,rgba(234,217,182,.15),transparent 40%),
+    linear-gradient(135deg,#1b3a4e,#176f68) !important;
+  color: #fffaf0 !important;
+  box-shadow: 0 0 0 3px rgba(183,141,75,.14), 0 15px 32px rgba(16,69,66,.26) !important;
+}
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-name,
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-schedule,
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-schedule b,
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-action,
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-rank {
+  color: #fffaf0 !important;
+}
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-action,
+html #substitutionView .subx-candidate-card.is-current .subx-candidate-rank {
+  border-color: rgba(234,217,182,.36) !important;
+  background: rgba(255,255,255,.13) !important;
+}
+html.dark body #substitutionView .subx-review-absent,
+html.dark body #substitutionView .subx-review-slot,
+html.dark body #substitutionView .subx-candidate-card {
+  border-color: rgba(213,180,119,.2) !important;
+  background: linear-gradient(145deg,#263e4b,#1b3440) !important;
+  color: #edf2ef !important;
+  box-shadow: 0 12px 28px rgba(0,0,0,.19), inset 0 1px 0 rgba(255,255,255,.045) !important;
+}
+html.dark body #substitutionView .subx-review-absent-name,
+html.dark body #substitutionView .subx-candidate-name { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-review-class-pill,
+html.dark body #substitutionView .subx-review-subject-pill {
+  border-color: rgba(213,180,119,.17) !important;
+  background: rgba(43,65,74,.94) !important;
+  color: #bdcbc7 !important;
+}
+html.dark body #substitutionView .subx-review-class-pill b,
+html.dark body #substitutionView .subx-review-subject-pill b { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-candidate-schedule { color: #b9c8c5 !important; }
+html.dark body #substitutionView .subx-candidate-schedule b { color: #eff3ed !important; }
+html.dark body #substitutionView .subx-candidate-card:nth-child(4n+2),
+html.dark body #substitutionView .subx-candidate-card:nth-child(4n+3),
+html.dark body #substitutionView .subx-candidate-card:nth-child(4n+4) {
+  background: linear-gradient(145deg,#263e4b,#1b3440) !important;
+}
+html.dark body #substitutionView .subx-review-slot[data-period-tone="blue"],
+html.dark body #substitutionView .subx-review-slot[data-period-tone="emerald"],
+html.dark body #substitutionView .subx-review-slot[data-period-tone="amber"] {
+  background: linear-gradient(145deg,#263e4b,#1b3440) !important;
+}
+html.dark body #substitutionView .subx-candidate-card.is-current {
+  border-color: #d5b477 !important;
+  background: linear-gradient(135deg,#21454f,#176f68) !important;
+}
+
+/* Department and cross-department selection cards. */
+html #substitutionView #substitutionOtherDepartmentsWrap,
+html #substitutionView .subx-department-choice-card,
+html #substitutionView .subx-canonical-department-item,
+html #substitutionView .tt-department-card,
+html #substitutionView .tt-other-teacher-card {
+  border-color: rgba(183,141,75,.24) !important;
+  border-radius: 17px !important;
+  background: linear-gradient(145deg,rgba(255,255,255,.96),rgba(242,239,229,.91)) !important;
+  color: #294257 !important;
+  box-shadow: 0 8px 20px rgba(25,45,60,.055) !important;
+}
+html #substitutionView .subx-department-choice-card:hover,
+html #substitutionView .subx-canonical-department-item:hover,
+html #substitutionView .tt-department-card:hover,
+html #substitutionView .tt-other-teacher-card:hover {
+  border-color: rgba(183,141,75,.56) !important;
+  transform: translateY(-1px);
+}
+html #substitutionView .subx-department-choice-card[aria-pressed="true"],
+html #substitutionView .subx-canonical-department-item[aria-pressed="true"],
+html #substitutionView .subx-canonical-department-item:has(input:checked),
+html #substitutionView .tt-department-card:has(input:checked),
+html #substitutionView .tt-other-teacher-card:has(input:checked) {
+  border-color: #b78d4b !important;
+  background: linear-gradient(135deg,#e8ddc6,#e3eee6) !important;
+  box-shadow: 0 0 0 3px rgba(183,141,75,.11) !important;
+}
+html.dark body #substitutionView #substitutionOtherDepartmentsWrap,
+html.dark body #substitutionView .subx-department-choice-card,
+html.dark body #substitutionView .subx-canonical-department-item,
+html.dark body #substitutionView .tt-department-card,
+html.dark body #substitutionView .tt-other-teacher-card {
+  border-color: rgba(213,180,119,.18) !important;
+  background: linear-gradient(145deg,#263e4a,#1c3440) !important;
+  color: #e5eeea !important;
+}
+html.dark body #substitutionView .subx-department-choice-card[aria-pressed="true"],
+html.dark body #substitutionView .subx-canonical-department-item:has(input:checked),
+html.dark body #substitutionView .tt-department-card:has(input:checked),
+html.dark body #substitutionView .tt-other-teacher-card:has(input:checked) {
+  border-color: #d5b477 !important;
+  background: linear-gradient(135deg,#34483f,#235149) !important;
+}
+
+/* Floating save/print/share dock. */
+html #substitutionView .subx-floating-bar {
+  border: 1px solid rgba(234,217,182,.33) !important;
+  border-radius: 20px !important;
+  background: linear-gradient(110deg,rgba(23,44,64,.97),rgba(30,73,78,.97)) !important;
+  color: #fffaf0 !important;
+  box-shadow: 0 20px 48px rgba(16,35,50,.27), inset 0 1px 0 rgba(255,255,255,.14) !important;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+html #substitutionView .subx-floating-dot {
+  background: #d5b477 !important;
+  box-shadow: 0 0 0 5px rgba(213,180,119,.15) !important;
+}
+html #substitutionView #substitutionPdfButton {
+  border: 1px solid rgba(234,217,182,.28) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg,#3b596d,#243f55) !important;
+  color: #fffaf0 !important;
+}
+html #substitutionView #substitutionWhatsappButton {
+  border-radius: 12px !important;
+  background: linear-gradient(135deg,#1d8a71,#176b62) !important;
+  color: #fff !important;
+}
+html.dark body #substitutionView .subx-floating-bar {
+  border-color: rgba(213,180,119,.23) !important;
+  background: linear-gradient(110deg,rgba(16,32,45,.98),rgba(22,55,59,.98)) !important;
+}
+
+/* Edit screen — active day cards and teacher-level actions. */
+html #substitutionView #subxEditMountArea > article {
+  overflow: hidden;
+  border: 1px solid rgba(183,141,75,.25) !important;
+  border-radius: 22px !important;
+  background: linear-gradient(145deg,#fffdf8,#f2eee5) !important;
+  box-shadow: 0 12px 28px rgba(27,46,60,.08) !important;
+}
+html #substitutionView #subxEditMountArea .subx-edit-open-absent {
+  border: 1px solid rgba(23,111,104,.25) !important;
+  border-radius: 11px !important;
+  background: linear-gradient(135deg,#e5f0e9,#d6e7de) !important;
+  color: #145e57 !important;
+  box-shadow: 0 4px 10px rgba(23,111,104,.08);
+}
+html #substitutionView #subxEditMountArea .subx-edit-delete-group {
+  border: 1px solid rgba(169,110,80,.28) !important;
+  border-radius: 11px !important;
+  background: #f5e9df !important;
+  color: #8e5138 !important;
+}
+html.dark body #substitutionView #subxEditMountArea > article {
+  border-color: rgba(213,180,119,.2) !important;
+  background: linear-gradient(145deg,#263e4a,#1a3340) !important;
+}
+html.dark body #substitutionView #subxEditMountArea .subx-edit-open-absent {
+  border-color: rgba(118,195,173,.24) !important;
+  background: #214a49 !important;
+  color: #d9f1e6 !important;
+}
+html.dark body #substitutionView #subxEditMountArea .subx-edit-delete-group {
+  border-color: rgba(195,139,106,.27) !important;
+  background: #513c36 !important;
+  color: #f0d5c5 !important;
+}
+
+/* Archive — source cards, date filters and result tables; never touch A4 print sheets. */
+html #substitutionView #subxArchiveMountArea > section:first-child {
+  overflow: hidden;
+  border: 1px solid rgba(183,141,75,.26) !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(circle at 100% 0%,rgba(23,111,104,.07),transparent 38%),
+    linear-gradient(145deg,#fffdf8,#f1eee5) !important;
+  box-shadow: var(--sx-shadow) !important;
+}
+html #substitutionView #subxDepartmentArchiveCard,
+html #substitutionView #subxSchoolArchiveCard {
+  border: 1px solid rgba(183,141,75,.27) !important;
+  border-radius: 23px !important;
+  background: linear-gradient(145deg,#fffdf8,#f0eee7) !important;
+  box-shadow: 0 12px 28px rgba(27,46,60,.08) !important;
+}
+html #substitutionView #subxArchiveDepartmentOpen,
+html #substitutionView #subxArchiveSchoolOpen {
+  min-height: 72px;
+  border-radius: 16px;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-date-label {
+  border-color: rgba(183,141,75,.22) !important;
+  border-radius: 14px !important;
+  background: #f8f4ea !important;
+  color: #536878 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-date-input,
+html #substitutionView #subxArchiveMountArea input[type="date"],
+html #substitutionView #subxArchiveMountArea select {
+  min-height: 44px;
+  border: 1px solid rgba(183,141,75,.3) !important;
+  border-radius: 12px !important;
+  background: #fffdf8 !important;
+  color: #263f52 !important;
+  color-scheme: light;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-date-presets {
+  border-color: rgba(183,141,75,.2) !important;
+  border-radius: 14px !important;
+  background: #f4efe4 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-date-preset {
+  border: 1px solid rgba(183,141,75,.24) !important;
+  border-radius: 10px !important;
+  background: #fffdf8 !important;
+  color: #5b6b76 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-date-preset.is-active {
+  border-color: #b78d4b !important;
+  background: linear-gradient(135deg,#24475a,#176f68) !important;
+  color: #fffaf0 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-edit {
+  border: 1px solid rgba(23,111,104,.25) !important;
+  border-radius: 10px !important;
+  background: #e2eee7 !important;
+  color: #155d55 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-archive-delete {
+  border: 1px solid rgba(169,110,80,.25) !important;
+  border-radius: 10px !important;
+  background: #f5e9df !important;
+  color: #914f36 !important;
+}
+html #substitutionView #subxArchiveMountArea .subx-a4-sheet {
+  background: #fff !important;
+  color: #1f2937 !important;
+}
+html.dark body #substitutionView #subxArchiveMountArea > section:first-child,
+html.dark body #substitutionView #subxDepartmentArchiveCard,
+html.dark body #substitutionView #subxSchoolArchiveCard {
+  border-color: rgba(213,180,119,.2) !important;
+  background: linear-gradient(145deg,#263f4a,#1b3440) !important;
+}
+html.dark body #substitutionView #subxArchiveMountArea .subx-archive-date-label,
+html.dark body #substitutionView #subxArchiveMountArea .subx-archive-date-presets {
+  border-color: rgba(213,180,119,.17) !important;
+  background: #203a45 !important;
+  color: #d4e0da !important;
+}
+html.dark body #substitutionView #subxArchiveMountArea .subx-archive-date-input,
+html.dark body #substitutionView #subxArchiveMountArea input[type="date"],
+html.dark body #substitutionView #subxArchiveMountArea select {
+  border-color: rgba(213,180,119,.22) !important;
+  background: #142d3b !important;
+  color: #eff3ed !important;
+  color-scheme: dark;
+}
+html.dark body #substitutionView #subxArchiveMountArea .subx-archive-date-preset {
+  border-color: rgba(213,180,119,.18) !important;
+  background: #28414a !important;
+  color: #d7e1dc !important;
+}
+html.dark body #substitutionView #subxArchiveMountArea .subx-archive-date-preset.is-active {
+  border-color: #d5b477 !important;
+  background: linear-gradient(135deg,#315b60,#176f68) !important;
+  color: #fffaf0 !important;
+}
+html.dark body #substitutionView #subxArchiveMountArea .subx-a4-sheet {
+  background: #fff !important;
+  color: #1f2937 !important;
+}
+
+/* Statistics — calm analytical surfaces, numeric clarity. */
+html #substitutionView #substitutionStatsPanel > * {
+  border-color: rgba(183,141,75,.22) !important;
+  border-radius: 17px !important;
+}
+html #substitutionView #substitutionStatsPanel [class*="rounded-"] {
+  box-shadow: 0 7px 18px rgba(27,46,60,.055);
+}
+html #substitutionView #substitutionStatsPanel table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--sx-line);
+  border-radius: 15px;
+}
+html #substitutionView #substitutionStatsPanel th {
+  background: #e9e2d4 !important;
+  color: #334d60 !important;
+  font-weight: 900;
+}
+html #substitutionView #substitutionStatsPanel td {
+  color: #3b5263;
+}
+html.dark body #substitutionView #substitutionStatsPanel th {
+  background: #29434d !important;
+  color: #f0dfba !important;
+}
+html.dark body #substitutionView #substitutionStatsPanel td { color: #d8e3dd; }
+
+/* Search dialog and rules drawer — match the main visual language. */
+html #substitutionView #substitutionCandidateSearchModal,
+html #timetableDailyAbsenceReasonModal {
+  background: rgba(15,31,44,.76) !important;
+  backdrop-filter: blur(18px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(125%) !important;
+}
+html #substitutionView .subx-candidate-search-dialog,
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog,
+html #substitutionView .subx-popup-box {
+  border: 1px solid rgba(183,141,75,.38) !important;
+  border-radius: 25px !important;
+  background:
+    radial-gradient(circle at 100% 0%,rgba(23,111,104,.07),transparent 40%),
+    linear-gradient(145deg,#fffdf8,#f2eee4) !important;
+  color: #20394c !important;
+  box-shadow: 0 28px 76px rgba(4,16,27,.32), inset 0 1px 0 #fff !important;
+}
+html #substitutionView .subx-candidate-search-row {
+  border: 1px solid rgba(183,141,75,.2) !important;
+  border-radius: 14px !important;
+  background: #fffdf8 !important;
+  color: #284256 !important;
+}
+html #substitutionView .subx-candidate-search-row:hover {
+  border-color: #b78d4b !important;
+  background: #f4efe3 !important;
+}
+html #substitutionView .subx-candidate-search-row strong { color: #20394c !important; }
+html #substitutionView .subx-candidate-search-row small { color: #6c7b86 !important; }
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
+  min-height: 66px;
+  border: 1px solid rgba(183,141,75,.23) !important;
+  border-radius: 16px !important;
+  background: rgba(255,255,255,.86) !important;
+  color: #294257 !important;
+  box-shadow: 0 5px 14px rgba(27,46,60,.05);
+}
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked) {
+  border: 1.5px solid #b78d4b !important;
+  background: linear-gradient(135deg,#e9dfca,#dcece4) !important;
+  box-shadow: 0 0 0 3px rgba(183,141,75,.13), 0 9px 20px rgba(27,46,60,.1) !important;
+}
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #20394c !important; }
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #71808a !important; }
+html #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
+  border-top: 1px solid rgba(183,141,75,.2) !important;
+  background: #fbf8f1 !important;
+  box-shadow: 0 -8px 18px rgba(251,248,241,.9) !important;
+}
+html #timetableDailyAbsenceReasonModal [data-absence-reason-confirm] {
+  border: 1px solid rgba(234,217,182,.4) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(120deg,#1b3a4e,#176f68) !important;
+  color: #fffaf0 !important;
+}
+html #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
+  border: 1px solid rgba(183,141,75,.23) !important;
+  border-radius: 12px !important;
+  background: #f5efe3 !important;
+  color: #4d6170 !important;
+}
+html.dark body #substitutionView .subx-candidate-search-dialog,
+html.dark body #substitutionView .subx-popup-box,
+html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog {
+  border-color: rgba(213,180,119,.23) !important;
+  background: linear-gradient(145deg,#263e4a,#1a3340) !important;
+  color: #edf2ef !important;
+}
+html.dark body #substitutionView .subx-candidate-search-row,
+html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
+  border-color: rgba(213,180,119,.17) !important;
+  background: #203a46 !important;
+  color: #e9f0eb !important;
+}
+html.dark body #substitutionView .subx-candidate-search-row strong,
+html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #f0f2e9 !important; }
+html.dark body #substitutionView .subx-candidate-search-row small,
+html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #b7c6c1 !important; }
+html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
+  border-top-color: rgba(213,180,119,.18) !important;
+  background: #1a3340 !important;
+  box-shadow: 0 -8px 18px rgba(26,51,64,.9) !important;
+}
+html.dark body #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
+  border-color: rgba(213,180,119,.17) !important;
+  background: #28414b !important;
+  color: #e3e9e4 !important;
+}
+
+/* The rules panel is legacy-mounted inside the root. Its visibility state is
+   toggled by the existing class, so this CSS only paints the visible state. */
+html #substitutionView #subxRulesDrawer.subx-rules-drawer:not(.hidden),
+html #substitutionView #subxRulesDrawer.subx-overlay:not(.hidden),
+html #substitutionView #subxRulesDrawer[hidden]:not(.hidden) {
+  position: fixed !important;
+  z-index: 100200 !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom)) !important;
+  overflow-y: auto;
+  background: rgba(15,31,44,.78) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+}
+html #substitutionView #subxRulesDrawer .subx-popup-box,
+html #substitutionView #subxRulesDrawer .subx-rules-head,
+html #substitutionView #subxRulesDrawer .subx-rules-grid {
+  border-color: rgba(183,141,75,.24);
+  color: #263f52;
+}
+html #substitutionView #subxRulesDrawer .subx-rule-card {
+  border: 1px solid rgba(183,141,75,.22);
+  border-radius: 16px;
+  background: #f8f4ea;
+  color: #284256;
+  box-shadow: 0 7px 18px rgba(25,45,60,.055);
+}
+html #substitutionView #subxRulesDrawer .subx-rule-card p { color: #687985; }
+html.dark body #substitutionView #subxRulesDrawer .subx-popup-box,
+html.dark body #substitutionView #subxRulesDrawer .subx-rule-card {
+  border-color: rgba(213,180,119,.2);
+  background: #203a46;
+  color: #edf2ef;
+}
+html.dark body #substitutionView #subxRulesDrawer .subx-rule-card p { color: #b8c7c2; }
+
+/* Keyboard access, tactile controls, motion sensitivity and compact screens. */
+html #substitutionView button:focus-visible,
+html #substitutionView a:focus-visible,
+html #timetableDailyAbsenceReasonModal button:focus-visible,
+html #timetableDailyAbsenceReasonModal label:focus-within {
+  outline: 3px solid rgba(183,141,75,.58) !important;
+  outline-offset: 3px;
+}
+html #substitutionView input:not([type="checkbox"]):not([type="radio"]),
+html #substitutionView select,
+html #substitutionView textarea {
+  border-radius: 12px;
+}
+html #substitutionView ::selection,
+html #timetableDailyAbsenceReasonModal ::selection {
+  background: rgba(183,141,75,.28);
+  color: #172c40;
+}
+@media (max-width: 640px) {
+  html #substitutionView .subx-wrapper { padding: 10px 10px 26px !important; }
+  html #substitutionView .subx-topbar { min-height: 68px; padding: 11px 12px !important; border-radius: 20px !important; }
+  html #substitutionView .subx-btn-icon { width: 40px !important; height: 40px !important; flex-basis: 40px; }
+  html #substitutionView #subxScreen_hub { gap: 10px !important; }
+  html #substitutionView #subxScreen_hub > .subx-hub-rect {
+    min-height: 146px;
+    padding: 12px !important;
+    gap: 12px !important;
+    border-radius: 19px !important;
+  }
+  html #substitutionView #subxScreen_hub > .subx-hub-rect > span:first-child { gap: 8px !important; align-items: flex-start !important; }
+  html #substitutionView .subx-rect-icon { width: 39px !important; height: 39px !important; flex-basis: 39px; border-radius: 13px !important; font-size: 16px !important; }
+  html #substitutionView .subx-rect-title { font-size: 12px !important; line-height: 1.55; }
+  html #substitutionView .subx-rect-sub { font-size: 9px !important; line-height: 1.55; }
+  html #substitutionView .subx-rect-arrow { width: 27px !important; height: 27px !important; }
+  html #substitutionView .subx-date-card-enhanced { padding: 16px !important; border-radius: 22px !important; }
+  html #substitutionView #substitutionAbsenteeList { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
+  html #substitutionView #substitutionAbsenteeList > label { min-height: 82px !important; padding: 10px !important; border-radius: 15px !important; }
+  html #substitutionView .subx-review-slots { padding: 7px !important; gap: 10px !important; }
+  html #substitutionView .subx-review-slot { border-radius: 17px !important; }
+  html #substitutionView .subx-floating-bar { bottom: max(10px,env(safe-area-inset-bottom)) !important; margin-inline: 8px; border-radius: 17px !important; }
+}
+@media (max-width: 360px) {
+  html #substitutionView #subxScreen_hub > .subx-hub-rect { min-height: 138px; padding: 10px !important; }
+  html #substitutionView .subx-rect-title { font-size: 11px !important; }
+  html #substitutionView .subx-rect-sub { font-size: 8px !important; }
+}
+@media (hover: none) and (pointer: coarse) {
+  html #substitutionView .subx-hub-rect:hover,
+  html #substitutionView #substitutionAbsenteeList > label:hover,
+  html #substitutionView .subx-candidate-card:hover { transform: none; }
+  html #substitutionView button,
+  html #timetableDailyAbsenceReasonModal button { -webkit-tap-highlight-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html #substitutionView *,
+  html #timetableDailyAbsenceReasonModal * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media print {
+  html #substitutionView .subx-topbar,
+  html #substitutionView #subxScreen_hub,
+  html #substitutionView .subx-cta-primary,
+  html #substitutionView .subx-floating-bar { display: none !important; }
+  html #substitutionView .subx-a4-sheet,
+  html #substitutionView .subx-a4-sheet * {
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+}

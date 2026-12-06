@@ -77,6 +77,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
         body: JSON.stringify({ active: true, absentTeachers: ["معلم تجريبي"] })
       });
     }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ archive: [] }) });
+    }
     if (method !== "GET" && method !== "HEAD") {
       blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
@@ -91,11 +97,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(response.status()).toBe(200);
   await page.waitForFunction(() => {
     const css = document.querySelector('link[href*="pearl-emerald-royale.css"]');
-    return !!(css && css.sheet);
+    const reserveCss = document.querySelector('link[href*="reserve-masterpiece.css"]');
+    return !!(css && css.sheet && reserveCss && reserveCss.sheet);
   }, undefined, { timeout: 30000 });
 
   const css = await page.evaluate(() => ({
     loaded: !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet,
+    reserveThemeLoaded: !!document.querySelector('link[href*="reserve-masterpiece.css"]')?.sheet,
+    reservePalette: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-brass").trim(),
+    reserveThemeHref: document.querySelector('link[href*="reserve-masterpiece.css"]')?.getAttribute("href") || "",
     href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
     pinType: document.getElementById("schoolLoginPinInput")?.type || "",
     cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length,
@@ -130,6 +140,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     ].map(id => ({ id, count: document.querySelectorAll("#" + id).length }))
   }));
   expect(css.loaded).toBe(true);
+  expect(css.reserveThemeLoaded).toBe(true);
+  expect(css.reservePalette).toBe("#b78d4b");
+  expect(css.reserveThemeHref).toContain("reserve-masterpiece.css");
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
   expect(css.dashboardCardIds.every(item => item.count === 1)).toBe(true);
@@ -308,6 +321,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   const reserveDateCard = page.locator("#substitutionView .subx-date-card-enhanced");
   await expect(reserveDateCard).toHaveCount(1);
+  await expect(page.locator("#subxScreen_hub")).not.toBeVisible();
+  await expect(page.locator("#subxScreen_date")).toBeVisible();
   await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
   await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
   await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
@@ -360,11 +375,54 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("hub", false);
   });
+  const reserveHubVisual = await page.evaluate(() => {
+    const hub = document.getElementById("subxScreen_hub");
+    const firstTile = hub?.querySelector(".subx-hub-rect");
+    return {
+      tiles: hub?.querySelectorAll(".subx-hub-rect").length || 0,
+      columns: getComputedStyle(hub).gridTemplateColumns.split(" ").filter(Boolean).length,
+      tileRadius: firstTile ? getComputedStyle(firstTile).borderRadius : "",
+      palette: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-brass").trim()
+    };
+  });
+  expect(reserveHubVisual.tiles).toBe(4);
+  expect(reserveHubVisual.columns).toBe(2);
+  expect(reserveHubVisual.tileRadius).toBe("24px");
+  expect(reserveHubVisual.palette).toBe("#b78d4b");
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-workspace-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => window.subxNavigateToScreen("edit", false));
+  await expect(page.locator("#subxEditMountArea")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-edit-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-edit-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit dark");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("archive", false);
+  });
+  await expect(page.locator("#subxArchiveMountArea")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-archive-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-archive-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive dark");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("stats", false);
+  });
+  await expect(page.locator("#subxScreen_stats")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-stats-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-stats-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   // The production button now owns its inline SVG; wait for the smart screen to mount
@@ -479,6 +537,60 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
 
+  // Exercise the V2 presentation bridge with synthetic-only data. No teacher directory
+  // or production preview/save call is used by this fixture.
+  await page.evaluate(() => {
+    window.subxNavigateToScreen("smart", false);
+    document.getElementById("substitutionPlanPanel")?.classList.remove("hidden");
+    window.dispatchEvent(new CustomEvent("subx:stats-loaded", { detail: { teachers: [
+      { teacherName: "QA بديل ألف", pointsBalance: 10 },
+      { teacherName: "QA بديل باء", pointsBalance: 18 }
+    ] } }));
+    window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
+      periodCount: 8,
+      absentTeacherNames: ["QA غائب تجريبي"],
+      assignments: [
+        { rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 3, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 3.75, pointsBalance: 10 },
+        { rowIndex: 1, absentTeacherName: "QA غائب تجريبي", period: 6, className: "11/2", subject: "علوم", substituteTeacherName: "QA بديل باء", effortPoints: 6.25, pointsBalance: 18 }
+      ],
+      existingAssignments: [
+        { absentTeacherName: "QA غائب تجريبي", period: 2, className: "11/3", subject: "لغة عربية", substituteTeacherName: "QA محفوظ مسبقاً" }
+      ],
+      unassigned: [
+        { absentTeacherName: "QA غائب تجريبي", period: 8, className: "11/4", subject: "لغة إنجليزية" }
+      ]
+    } }));
+  });
+  await expect(page.locator("#subxBoardV2")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
+  await expect(page.locator("#subxBoardV2Grid")).toContainText("3.75 نقطة جهد");
+  await expect(page.locator("#subxBoardV2Grid")).toContainText("6.25 نقطة جهد");
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-saved")).toContainText("محفوظ مسبقاً");
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-unassigned")).toContainText("بانتظار بديل");
+  await expect(page.locator("#subxBoardV2Fairness .subx-v2-meter-row")).toHaveCount(2);
+  await expect(page.locator("#subxBoardV2Fairness")).toContainText("متوسط المجموعة الظاهرة");
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-dark.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  // The same board must follow the active version's returned period_count, not a fixed eight.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
+    periodCount: 7,
+    absentTeacherNames: ["QA غائب تجريبي"],
+    assignments: [{ rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 7, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 4.5, pointsBalance: 10 }],
+    existingAssignments: [],
+    unassigned: []
+  } })));
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(7);
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(page.locator("#subxBoardV2Mobile")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Mobile .subx-v2-mobile-lesson")).toHaveCount(1);
+  await expect(page.locator("#subxBoardV2MobileActions")).toHaveClass(/is-active/);
+  await expect(page.locator("#subxBoardV2MobileActions #substitutionGenerateButton")).toHaveCount(1);
+  await expect(page.locator("#subxBoardV2MobileActions #substitutionSaveButton")).toHaveCount(1);
+  await expectResponsiveNoOverflow(page, "reserve board V2 with synthetic plan");
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
@@ -489,7 +601,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "reserve hub", "reserve date", "reserve absence reason", "reserve smart", "reserve edit", "reserve archive", "reserve stats"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
