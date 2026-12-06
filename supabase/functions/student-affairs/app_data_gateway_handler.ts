@@ -73,13 +73,14 @@ export async function handleAppDataGatewayRead(
   }
 
   let scope: AppDataScope;
-  if (adminRecordsCenterAccess) {
-    // Resolve the schoolwide class filter from the database, never from request JSON.
-    // This grant is read-only and applies only to students/attendance/behaviors.
+  if (adminRecordsCenterAccess || isGeneralAdmin) {
+    // Resolve the schoolwide class directory from the database for both the
+    // general administrator and the explicitly authorized records-center view.
+    // Never derive this scope from request JSON or an empty client-side scope.
     const { data: classRows, error: classError } = await deps.db.from("classes")
       .select("name").order("name", { ascending: true }).range(0, 999);
     if (classError || !Array.isArray(classRows) || classRows.length >= 1000) {
-      throw new Error("Unable to resolve admin-records-center class scope");
+      throw new Error("Unable to resolve schoolwide class scope");
     }
     const schoolClasses = [...new Set<string>(classRows.map((item: any) =>
       String(item?.name || "").trim()
@@ -88,7 +89,7 @@ export async function handleAppDataGatewayRead(
       allowedClasses: schoolClasses,
       allowedAttendanceClasses: schoolClasses,
       allowedBehaviorClasses: schoolClasses,
-      adminRecordsCenter: true,
+      adminRecordsCenter: adminRecordsCenterAccess,
     };
   } else {
     scope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
