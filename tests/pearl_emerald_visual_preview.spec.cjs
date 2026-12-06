@@ -319,10 +319,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     // Use only a local fixture: no real teacher identity, school records or backend call.
     window.timetableLoadOtherDepartmentOptions = async () => [];
     window.renderSubstitutionOtherTeacherChoices = () => {};
-    window.openSubstitutionAbsenceReasonPicker = (name, current, complete) => {
-      window.__reserveReasonPickerDone = complete;
-      window.__reserveCheckboxDebug.pickerStack = new Error("picker-called").stack || "";
-    };
+    // Keep the production absence-reason picker active; only the teacher list and
+    // timetable response are synthetic and isolated from school data.
     const omanToday = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
     const base = new Date(omanToday + "T00:00:00Z");
     const daysUntilSunday = (7 - base.getUTCDay()) % 7 || 7;
@@ -345,62 +343,19 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await reserveGenerateButton.evaluate(button => button.click());
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(false);
 
-  await absenteeCheckbox.evaluate(input => {
-    window.__reserveOriginalCheckbox = input;
-    window.__reserveCheckboxDebug = { events: [], mutations: [], pickerStack: "" };
-    const record = (where, event, node = input) => {
-      window.__reserveCheckboxDebug.events.push({
-        where, type: event.type, checked: node.checked,
-        disabled: node.disabled, connected: node.isConnected,
-        defaultPrevented: event.defaultPrevented,
-        targetIsOriginal: event.target === input
-      });
-    };
-    ["pointerdown", "pointerup", "click", "input", "change"].forEach(type => {
-      input.addEventListener(type, event => record("target-capture", event), true);
-      document.addEventListener(type, event => {
-        if (event.target?.matches?.('input[name="substitutionAbsentTeacher"]')) {
-          record("document-capture", event, event.target);
-        }
-      }, true);
-      window.addEventListener(type, event => {
-        if (event.target?.matches?.('input[name="substitutionAbsentTeacher"]')) {
-          record("window-bubble", event, event.target);
-        }
-      });
-    });
-    new MutationObserver(records => {
-      for (const mutation of records) {
-        for (const removed of mutation.removedNodes) {
-          if (removed === input || removed.contains?.(input)) {
-            window.__reserveCheckboxDebug.mutations.push("original-checkbox-removed");
-          }
-        }
-      }
-    }).observe(document.getElementById("substitutionAbsenteeList"), { childList: true, subtree: true });
-  });
-  try {
-    await absenteeCheckbox.check();
-  } catch (error) {
-    const debug = await page.evaluate(() => {
-      const input = document.querySelector('input[name="substitutionAbsentTeacher"][value="معلم تجريبي"]');
-      return {
-        events: window.__reserveCheckboxDebug?.events || [],
-        mutations: window.__reserveCheckboxDebug?.mutations || [],
-        pickerStack: window.__reserveCheckboxDebug?.pickerStack || "",
-        sameNode: input === window.__reserveOriginalCheckbox,
-        originalConnected: window.__reserveOriginalCheckbox?.isConnected ?? null,
-        originalChecked: window.__reserveOriginalCheckbox?.checked ?? null,
-        checked: input?.checked ?? null,
-        disabled: input?.disabled ?? null,
-        pickerType: typeof window.openSubstitutionAbsenceReasonPicker,
-        reasonCallbackStored: typeof window.__reserveReasonPickerDone,
-        buttonDisabled: document.getElementById("substitutionGenerateButton")?.disabled ?? null,
-        selectedCount: document.getElementById("substitutionSelectedCount")?.textContent || ""
-      };
-    });
-    throw new Error("Reserve checkbox diagnostic: " + JSON.stringify(debug) + " | " + error.message);
-  }
+  // The first checkbox click is intentionally intercepted by the main reserve
+  // reason guard. It opens the real reason dialog and commits the checkbox only
+  // after the user confirms a reason. Use click(), not check(), for that flow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await absenteeCheckbox.click();
+  const reasonDialog = page.locator("#timetableDailyAbsenceReasonModal");
+  await expect(reasonDialog).toBeVisible();
+  await expect(absenteeCheckbox).not.toBeChecked();
+  await expect(reserveGenerateButton).toBeDisabled();
+  await page.screenshot({ path: save("10-substitution-absence-reason-modal-mobile.png"), fullPage: true, animations: "disabled" });
+  await reasonDialog.locator(".tt-absence-reason-option").filter({ has: reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]') }).click();
+  await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
+  await reasonDialog.locator("[data-absence-reason-confirm]").click();
   await expect(absenteeCheckbox).toBeDisabled();
   await expect(reserveGenerateButton).toBeDisabled();
   await page.evaluate(() => {
@@ -410,7 +365,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.__reserveReasonPickerDone("مرضية");
     delete window.__reserveReasonPickerDone;
   });
+  await expect(absenteeCheckbox).toBeChecked();
   await expect(absenteeCheckbox).toBeEnabled();
+  await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: مرضية");
   await expect(reserveGenerateButton).toBeEnabled();
 
   await page.evaluate(() => {
