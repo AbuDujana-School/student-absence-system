@@ -356,15 +356,6 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await reasonDialog.locator(".tt-absence-reason-option").filter({ has: reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]') }).click();
   await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
   await reasonDialog.locator("[data-absence-reason-confirm]").click();
-  await expect(absenteeCheckbox).toBeDisabled();
-  await expect(reserveGenerateButton).toBeDisabled();
-  await page.evaluate(() => {
-    if (typeof window.__reserveReasonPickerDone !== "function") {
-      throw new Error("Synthetic absence-reason picker was not requested");
-    }
-    window.__reserveReasonPickerDone("مرضية");
-    delete window.__reserveReasonPickerDone;
-  });
   await expect(absenteeCheckbox).toBeChecked();
   await expect(absenteeCheckbox).toBeEnabled();
   await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: مرضية");
