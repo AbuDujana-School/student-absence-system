@@ -1,4 +1,4 @@
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { isConfirmedDeliveredNoticeBatch, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 
 Deno.test("Oman date filter includes the complete local calendar day", () => {
   const range = omanActivityDateRange("2026-11-23", "2026-11-23");
