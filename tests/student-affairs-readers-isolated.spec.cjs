@@ -785,6 +785,8 @@ test("activity monitor lists every enabled Student Affairs teacher and opens acc
   }, { mockTeachers, mockEvents });
 
   await expect(page.locator("#saActivityTeacherTable [data-sa-activity-teacher]")).toHaveCount(3);
+  // Start from an explicitly unfiltered state before asserting zero-activity teachers.
+  await page.locator("#saActivityNameSearch").fill("");
   await expect(page.locator("#saActivityTeacherTable")).toContainText("أحمد العجمي");
   await expect(page.locator("#saActivityTeacherTable")).toContainText("سالم البلوشي");
   await expect(page.locator("#saActivityTeacherTable")).toContainText("معلم بلا نشاط");
