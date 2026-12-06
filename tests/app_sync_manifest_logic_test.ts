@@ -60,6 +60,13 @@ Deno.test("unchanged manifest produces no table downloads", () => {
   assert(changed.length === 0, "No revision changes must produce an empty download list");
 });
 
+Deno.test("opening the records center forces fresh attendance and behavior reads even when the manifest is unchanged", () => {
+  logic.setPrevious({ ...baseline });
+  const changed = logic.changed({ ...baseline }, true, false, ["attendance", "behaviors"]);
+  assert(changed.length === 2, "The records center must refresh its source datasets even after a prior permission-limited sync");
+  assert(changed.includes("attendance") && changed.includes("behaviors"), "Both record datasets must be refreshed together");
+});
+
 Deno.test("a single attendance revision downloads only attendance", () => {
   logic.setPrevious({ ...baseline });
   const changed = logic.changed({ ...baseline, attendance: 2 }, true);
