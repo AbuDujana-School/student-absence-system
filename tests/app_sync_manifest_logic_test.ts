@@ -7,15 +7,18 @@ function loadManifestLogic() {
   const end = html.indexOf("async function loadSystemDataFromCloud()", start);
   assert(start >= 0 && end > start, "Revision manifest helpers must exist before cloud loading");
   const source = html.slice(start, end);
-  const factory = new Function(`${source}
-    return {
-      tables: APP_SYNC_TABLES,
-      normalize: normalizeAppSyncManifest,
-      changed: getChangedAppSyncTables,
-      setPrevious(value) { lastLoadedCloudManifest = value; },
-      setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }
-    };
-  `);
+  const factory = new Function(
+    'let activeUser = {}; let adminRecordsCenterOpen = false; function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; }\\n' +
+    source +
+    '\\nreturn { ' +
+    'tables: APP_SYNC_TABLES, ' +
+    'normalize: normalizeAppSyncManifest, ' +
+    'changed: getChangedAppSyncTables, ' +
+    'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
+    'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
+    'setAdminRecordsCenterOpen(value) { adminRecordsCenterOpen = value === true; } ' +
+    '};'
+  );
   return factory();
 }
 const logic = loadManifestLogic();
