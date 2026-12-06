@@ -306,46 +306,56 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (typeof window.subxNavigateToScreen !== "function") throw new Error("Reserve date screen was not mounted");
     window.subxNavigateToScreen("date", false);
   });
-  const reserveDatePicker = page.locator("#subxCanonicalDatePicker");
-  await expect(reserveDatePicker).toHaveCount(1);
-  await expect(reserveDatePicker.locator("[data-subx-date-display]")).not.toBeEmpty();
-  await expect(reserveDatePicker.locator("[data-date-quick='today']")).toBeVisible();
-  await expect(reserveDatePicker.locator("[data-date-quick='next-school']")).toBeVisible();
-  await reserveDatePicker.locator("[data-date-open]").click();
-  const calendarRules = await page.evaluate(() => {
-    const today = document.getElementById("substitutionDate").min;
-    const buttons = Array.from(document.querySelectorAll("#subxCanonicalDatePicker [data-calendar-date]"));
+  const reserveDateCard = page.locator("#substitutionView .subx-date-card-enhanced");
+  await expect(reserveDateCard).toHaveCount(1);
+  await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
+  await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
+  await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
+  await expect(reserveDateCard.locator("#subxDateRelativeText")).toHaveText("غدًا");
+  await expect(reserveDateCard.locator("#subxDateFullText")).not.toBeEmpty();
+  await expect(page.getByRole("button", { name: /التالي: تحديد المعلم الغائب/ })).toBeVisible();
+  const defaultDateState = await page.evaluate(() => {
+    const today = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(today + "T00:00:00Z");
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const expectedTomorrow = tomorrow.toISOString().slice(0, 10);
+    const input = document.getElementById("substitutionDate");
     return {
-      allPastDatesDisabled: buttons.filter(button => button.dataset.calendarDate < today).every(button => button.disabled),
-      allWeekendsDisabled: buttons.filter(button => {
-        const parts = button.dataset.calendarDate.split("-").map(Number);
-        const weekday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12)).getUTCDay();
-        return weekday > 4;
-      }).every(button => button.disabled),
-      hasSelectableSchoolDay: buttons.some(button => !button.disabled),
-      nativeDateInputPreserved: document.getElementById("substitutionDate")?.type === "date"
+      todayMin: input?.min,
+      selectedDate: input?.value,
+      expectedTomorrow,
+      nativeDateInputPreserved: input?.type === "date",
+      oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions"),
+      visibleDateControls: Array.from(document.querySelectorAll("#substitutionView .subx-screen.is-visible button")).map(button => button.textContent.trim())
     };
   });
-  expect(calendarRules.allPastDatesDisabled).toBe(true);
-  expect(calendarRules.allWeekendsDisabled).toBe(true);
-  expect(calendarRules.hasSelectableSchoolDay).toBe(true);
-  expect(calendarRules.nativeDateInputPreserved).toBe(true);
-  const nextSchoolDate = await page.evaluate(() => {
-    const today = document.getElementById("substitutionDate").min;
-    return Array.from(document.querySelectorAll("#subxCanonicalDatePicker [data-calendar-date]"))
-      .find(button => !button.disabled && button.dataset.calendarDate > today)?.dataset.calendarDate || today;
+  expect(defaultDateState.todayMin).not.toBe("");
+  expect(defaultDateState.selectedDate).toBe(defaultDateState.expectedTomorrow);
+  expect(defaultDateState.nativeDateInputPreserved).toBe(true);
+  expect(defaultDateState.oldCalendarRemoved).toBe(true);
+  expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
+  await page.evaluate(() => {
+    const input = document.getElementById("substitutionDate");
+    input.showPicker = () => { input.dataset.testPickerOpened = "true"; };
   });
-  await page.locator('#subxCanonicalDatePicker [data-calendar-date="' + nextSchoolDate + '"]').click();
-  await expect(page.locator("#substitutionDate")).toHaveValue(nextSchoolDate);
-  await expect(reserveDatePicker.locator("[data-date-open]")).toHaveAttribute("aria-expanded", "false");
-  await reserveDatePicker.locator("[data-date-open]").click();
-  await page.screenshot({ path: save("10-substitution-date-calendar-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await reserveDateCard.locator("#subxDateTomorrowButton").click();
+  await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-picker-opened", "true");
+  await page.screenshot({ path: save("10-substitution-date-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve date light mobile");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.screenshot({ path: save("10-substitution-date-calendar-mobile-dark.png"), fullPage: true, animations: "disabled" });
-  await expectResponsiveNoOverflow(page, "reserve date calendar dark mobile");
+  await page.screenshot({ path: save("10-substitution-date-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve date dark mobile");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => window.subxNavigateToScreen("hub", false));
+  await page.screenshot({ path: save("10-substitution-date-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve date desktop");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-date-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve date desktop dark");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("hub", false);
+  });
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
