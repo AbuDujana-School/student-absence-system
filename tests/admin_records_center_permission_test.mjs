@@ -648,3 +648,46 @@ test("School Day Pulse final cascade keeps KPI context visible and the three req
   assert.match(finalRules, /data-detail-theme="classCoverage"]>section\{[\s\S]*?background:#f7fafb!important[\s\S]*?color:#203a4b!important/);
   assert.match(finalRules, /data-detail-theme="classCoverage"\] \.arc-pulse-class-columns\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
 });
+
+
+test("School Day Pulse manual refresh retrieves current cloud data and never overwrites unsaved local records", () => {
+  assert.match(centerScript, /function pulseCloudRefreshBlockReason\(\)/);
+  assert.match(centerScript, /hasPendingOfflineRecordChanges\(\)/);
+  assert.match(centerScript, /attendanceDirty\|\|behaviorDirty/);
+  assert.match(centerScript, /localOnlySession/);
+  assert.match(centerScript, /async function pulseRefreshCloudSnapshot\(notify\)/);
+  assert.match(centerScript, /refreshCloudDataSilently\(\)/);
+  assert.match(centerScript, /pulseView\(true\)/);
+  assert.match(centerScript, /data-arc-action="refresh"/);
+  assert.match(centerScript, /void pulseRefreshCloudSnapshot\(true\)/);
+  assert.match(centerScript, /pulseRefreshOnOpen\(\)/);
+  assert.match(centerScript, /pulseRefreshOnOpen\(\);/);
+});
+
+test("School Day Pulse teacher data caches expire and retry failed reads", () => {
+  const start = centerScript.indexOf("function pulseSnapshotCacheIsFresh(");
+  const end = centerScript.indexOf("\nfunction pulseCloudRefreshBlockReason", start);
+  assert.ok(start >= 0 && end > start, "Could not locate the cache freshness policy");
+  const helper = centerScript.slice(start, end);
+  const fresh = vm.runInNewContext(helper + "\npulseSnapshotCacheIsFresh", {});
+  const now = Date.parse("2026-12-06T06:00:00.000Z");
+  const loaded = { date: "2026-12-06", state: "loaded", readAt: new Date(now).toISOString() };
+  const failed = { date: "2026-12-06", state: "error", readAt: new Date(now).toISOString() };
+  assert.equal(fresh(loaded, "2026-12-06", now + 119999), true);
+  assert.equal(fresh(loaded, "2026-12-06", now + 120000), false);
+  assert.equal(fresh(failed, "2026-12-06", now + 29999), true);
+  assert.equal(fresh(failed, "2026-12-06", now + 30000), false);
+  assert.equal(fresh(loaded, "2026-12-05", now + 1000), false);
+  assert.match(centerScript, /pulseSnapshotCacheIsFresh\(pulseTeacherLatenessCache,date,Date\.now\(\)\)/);
+  assert.match(centerScript, /pulseSnapshotCacheIsFresh\(pulseTeacherAbsenceCache,date,Date\.now\(\)\)/);
+  assert.match(centerScript, /if\(pulseTeacherLatenessRequest&&pulseTeacherLatenessRequest\.date===date\)return/);
+  assert.match(centerScript, /if\(pulseTeacherAbsenceRequest&&pulseTeacherAbsenceRequest\.date===date\)return/);
+});
+
+test("saving a behavior session immediately refreshes the visible School Day Pulse", () => {
+  const start = html.indexOf("async function saveBehaviorSession()");
+  const end = html.indexOf("\nfunction filterStudentList", start);
+  assert.ok(start >= 0 && end > start, "Could not locate the behavior save routine");
+  const save = html.slice(start, end);
+  assert.match(save, /const success = await saveSystemDataToCloud\(\);\s*if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\);/);
+});
