@@ -7629,6 +7629,10 @@ function canReadAppDataGatewayTable(tableName) {
   const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
+  const adminRecordsCenterRead = ["students", "attendance", "behaviors"].includes(tableName) &&
+    typeof isAdminRecordsCenterScopedAccess === "function" &&
+    isAdminRecordsCenterScopedAccess(user);
+  if (adminRecordsCenterRead) return true;
   if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
   if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
   if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
@@ -7643,8 +7647,11 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
   if (!APP_SYNC_TABLES.includes(tableName)) throw new Error(`Unsupported cloud table: ${tableName}`);
   if (APP_DATA_GATEWAY_READ_TABLES.has(tableName)) {
     // Student names and attendance/behavior records are never fetched from the public PostgREST role.
-    // If this account has no grant for the table, treat it as an empty local view; do not fall back.
-    if (!canReadAppDataGatewayTable(tableName)) return [];
+    // The admin-records-center grant is active only while its authorized portal is open.
+    const adminRecordsCenterRead = ["students", "attendance", "behaviors"].includes(tableName) &&
+      typeof isAdminRecordsCenterScopedAccess === "function" &&
+      isAdminRecordsCenterScopedAccess(activeUser);
+    if (!adminRecordsCenterRead && !canReadAppDataGatewayTable(tableName)) return [];
     const token = appAuthSession?.token || readAppAuthToken();
     if (!token) throw new Error("انتهت جلسة الدخول الآمنة قبل قراءة سجلات المدرسة.");
     const allRows = [];
@@ -7655,7 +7662,8 @@ async function fetchAllPaginated(tableName, selectCols = '*', pageSize = 1000) {
         action: "app_data_gateway_read",
         table: tableName,
         offset,
-        limit: gatewayPageSize
+        limit: gatewayPageSize,
+        ...(adminRecordsCenterRead ? { admin_records_center: true } : {})
       }, token);
       if (!Array.isArray(result?.rows)) throw new Error("استجابة بوابة قراءة بيانات المدرسة غير صالحة.");
       allRows.push(...result.rows);
