@@ -168,7 +168,7 @@ Deno.test("deletion-review queue does not keep ordinary teachers in a false unsy
   const save = section("async function saveSystemDataToCloud(", "function forceSyncWithCloud()");
   assert(save.includes("updateSyncStatus(!pendingRecords"), "Only actual dirty records may keep a completed cloud save unsynced");
   assert(!save.includes("pendingDeleteCount"), "Deletion-review queue must not be treated as an unsynced record save");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("reviewQueueOnlyForTeacher"), "Teacher-only deletion queue must be treated as synced for display");
   assert(status.includes("effectiveSynced"), "The displayed success state must use the effective sync state");
 });
@@ -176,7 +176,7 @@ Deno.test("deletion-review queue does not keep ordinary teachers in a false unsy
 Deno.test("queued deletion review is visible only to administrators and never runs for teachers", () => {
   const queue = section("async function queueCloudDelete(", "// Fail-closed protection");
   assert(queue.includes("updateSyncStatus(false"), "Queueing must refresh the status immediately");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only authorized admins may see the pending deletion count");
   assert(status.includes("const effectiveSynced = isSynced || reviewQueueOnlyForTeacher"), "Teacher status must ignore a delete-review-only queue");
   const force = section("function forceSyncWithCloud()", "function doForceSync()");
@@ -267,7 +267,7 @@ Deno.test("manual offline sync is explicit, scoped to dirty records, and never e
 });
 
 Deno.test("sync indicator distinguishes upload, review-only deletion requests, and cloud refresh", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("if (hasPendingOfflineRecordChanges()) void syncPendingLocalChanges()"), "Dirty records must route to the explicit upload workflow");
   assert(status.includes("else if (canReviewDeletes && getPendingDeletes().length) openPendingDeleteReview()"), "Only administrators may open delete-only local review");
   assert(status.includes("const reviewOnly = canReviewDeletes && !pendingRecords && pendingDeletes > 0"), "Delete-only review state must be restricted to administrators");
@@ -338,13 +338,13 @@ Deno.test("a newer edit to a setting remains pending after an older snapshot upl
 });
 
 Deno.test("delete-only pending state is review-only and never masquerades as an offline upload", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("!pendingRecords && pendingDeletes > 0"), "Queued deletions without dirty records must use review-only state");
   assert(status.includes("ind.onclick = openPendingDeleteReview"), "Review-only status must expose the local review action");
   assert(status.includes("!pendingRecords && !pendingDeletes"), "Green synced state must require an empty deletion queue");
 });
 Deno.test("mixed dirty edits and queued deletions remain separately visible", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("pendingRecords && pendingDeletes"), "The status must detect simultaneous edits and queued deletions");
   assert(status.includes("طلب حذف للمراجعة"), "The status must disclose queued deletion review alongside pending uploads");
   assert(status.includes("void syncPendingLocalChanges()"), "The primary action must upload dirty records without executing deletions");
@@ -545,7 +545,7 @@ Deno.test("pending deletion review is visible only to authenticated administrato
   assert(auth.includes("function isAdditionalAdminUser(user = activeUser)"), "Additional-admin principal must be recognized separately");
   assert(auth.includes("user?.type === 'admin' && user?.adminScope === 'additional'"), "Only the canonical additional-admin principal may use the additional-admin path");
   assert(auth.includes("isGeneralAdminUser() || isAdditionalAdminUser()"), "General and additional administrators may review pending deletions");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const canReviewDeletes = canReviewPendingDeletes()"), "Pending-delete visibility must be gated by administrator authorization");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only admins may display pending-delete counts or review actions");
 });
@@ -556,7 +556,7 @@ Deno.test("pending deletion review and counts are administrator-only", () => {
   assert(auth.includes("function isAdditionalAdminUser(user = activeUser)"), "Additional-admin principal must be recognized separately");
   assert(auth.includes("user?.type === 'admin' && user?.adminScope === 'additional'"), "Additional-admin access must use the canonical principal scope");
   assert(auth.includes("isGeneralAdminUser() || isAdditionalAdminUser()"), "General and additional administrators may review pending deletions");
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes("const canReviewDeletes = canReviewPendingDeletes()"), "Pending-delete visibility must be gated by administrator authorization");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only admins may display the pending-delete count");
   assert(status.includes("if (!canReviewDeletes)"), "Pre-composed deletion counts from callers must be removed for teachers");
@@ -566,7 +566,7 @@ Deno.test("pending deletion review and counts are administrator-only", () => {
 
 
 Deno.test("ordinary teachers see only neutral sync labels while admins retain deletion review", () => {
-  const status = section("function updateSyncStatus(", "async function initDefaults()");
+  const status = section("function updateSyncStatus(", "async function initDefaults(initialAdminPin)");
   assert(status.includes('displayText = effectiveSynced && !pendingRecords && cloudDataLoadState === \'ready\' && navigator.onLine'), "Teachers must see synced only after a ready online load with no dirty records");
   assert(status.includes('? "متزامن"\n      : "جار الاتصال"'), "Teacher status must be limited to synced or connecting labels");
   assert(status.includes("const pendingDeletes = canReviewDeletes ? queuedDeletes : 0"), "Only authorized admins may see the pending deletion count");
@@ -581,6 +581,6 @@ Deno.test("explicit admin permission authorizes pending deletion review without 
   assert(auth.includes("isAdminAuthorized()"), "General and additional admins must remain authorized");
   const identity = section("function isGeneralAdminUser(", "function isAdditionalAdminUser(");
   assert(!identity.includes("permissions?.admin"), "The queue-only privilege must not grant the general-admin bypass");
-  const review = section("function openPendingDeleteReview()", "async function initDefaults()");
+  const review = section("function openPendingDeleteReview()", "async function initDefaults(initialAdminPin)");
   assert(review.includes("if (!canReviewPendingDeletes())"), "The review modal must enforce the scoped deletion-review authorization");
 });
