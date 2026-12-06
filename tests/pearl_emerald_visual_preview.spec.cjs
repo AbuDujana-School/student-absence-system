@@ -311,26 +311,28 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
   await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
   await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
-  await expect(reserveDateCard.locator("#subxDateRelativeText")).toHaveText("غدًا");
   await expect(reserveDateCard.locator("#subxDateFullText")).not.toBeEmpty();
   await expect(page.getByRole("button", { name: /التالي: تحديد المعلم الغائب/ })).toBeVisible();
   const defaultDateState = await page.evaluate(() => {
     const today = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
     const tomorrow = new Date(today + "T00:00:00Z");
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const expectedTomorrow = tomorrow.toISOString().slice(0, 10);
+    while (tomorrow.getUTCDay() > 4) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const expectedDistributionDate = tomorrow.toISOString().slice(0, 10);
     const input = document.getElementById("substitutionDate");
     return {
       todayMin: input?.min,
       selectedDate: input?.value,
-      expectedTomorrow,
+      expectedDistributionDate,
+      relativeLabel: input?.value === today ? "اليوم" : input?.value === new Date(today + "T00:00:00Z").setUTCDate(new Date(today + "T00:00:00Z").getUTCDate() + 1) ? "غدًا" : input?.value === expectedDistributionDate ? "أول يوم دراسي قادم" : "التاريخ المحدد",
       nativeDateInputPreserved: input?.type === "date",
       oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions"),
       visibleDateControls: Array.from(document.querySelectorAll("#substitutionView .subx-screen.is-visible button")).map(button => button.textContent.trim())
     };
   });
   expect(defaultDateState.todayMin).not.toBe("");
-  expect(defaultDateState.selectedDate).toBe(defaultDateState.expectedTomorrow);
+  expect(defaultDateState.selectedDate).toBe(defaultDateState.expectedDistributionDate);
+  await expect(reserveDateCard.locator("#subxDateRelativeText")).toHaveText(defaultDateState.relativeLabel);
   expect(defaultDateState.nativeDateInputPreserved).toBe(true);
   expect(defaultDateState.oldCalendarRemoved).toBe(true);
   expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
@@ -342,6 +344,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-picker-opened", "true");
   await page.screenshot({ path: save("10-substitution-date-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date light mobile");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-date-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date dark mobile");
