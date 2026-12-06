@@ -40,3 +40,26 @@ Deno.test("official print audit rejects empty or unconfirmed batches", () => {
     throw new Error("Empty or unconfirmed batches must not be counted");
   }
 });
+
+Deno.test("historic official print is counted only when every referenced notice was delivered", () => {
+  const delivered = new Map([["101", true], ["102", true]]);
+  if (!areNoticeIdsConfirmedDelivered([101, "102"], delivered)) {
+    throw new Error("A fully delivered historical batch should be retained");
+  }
+});
+
+Deno.test("historic official print is excluded when any notice was not delivered or cannot be verified", () => {
+  const delivered = new Map([["101", true], ["102", false]]);
+  if (areNoticeIdsConfirmedDelivered([101, 102], delivered) ||
+      areNoticeIdsConfirmedDelivered([101, 999], delivered)) {
+    throw new Error("An unconfirmed historical batch must not be counted");
+  }
+});
+
+Deno.test("historic official print is excluded when its notice ID metadata is missing", () => {
+  const delivered = new Map([["101", true]]);
+  if (areNoticeIdsConfirmedDelivered([], delivered) ||
+      areNoticeIdsConfirmedDelivered(null, delivered)) {
+    throw new Error("Missing notice IDs must fail closed");
+  }
+});
