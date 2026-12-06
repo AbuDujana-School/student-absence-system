@@ -18033,7 +18033,7 @@ function pulseShiftDate(date,days){var value=new Date(String(date)+'T12:00:00Z')
 function pulseLatestTimestamp(rows,key){var latest='';(Array.isArray(rows)?rows:[]).forEach(function(row){var value=String(row?.[key]||row?.timestamp||'');if(value&&(!latest||new Date(value)>new Date(latest)))latest=value;});return latest;}
 function pulsePeriodNumber(value){var match=String(value==null?'':value).match(/\d+/);return match?Number(match[0]):0;}
 function pulseMetricAccess(){
- var centerActive=!!(allowed()&&modal&&!modal.classList.contains('hidden'));
+ var centerActive=typeof isAdminRecordsCenterScopedAccess==='function'&&typeof activeUser!=='undefined'&&isAdminRecordsCenterScopedAccess(activeUser);
  return {center:centerActive,attendance:centerActive||tab('studstats'),behavior:centerActive||tab('behaviorstats')};
 }
 function pulseCollectDay(date,access){
