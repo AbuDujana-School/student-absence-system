@@ -784,7 +784,7 @@ test("activity monitor lists every enabled Student Affairs teacher and opens acc
   await expect(page.locator("#saActivityTeacherTable")).toContainText("سالم البلوشي");
   await expect(page.locator("#saActivityTeacherTable")).toContainText("معلم بلا نشاط");
 
-  const zeroTeacherRow = page.locator('#saActivityTeacherTable [data-sa-activity-teacher="معلم بلا نشاط"]').locator("xpath=..");
+  const zeroTeacherRow = page.locator('#saActivityTeacherTable [data-sa-activity-teacher="معلم بلا نشاط"]').locator("xpath=ancestor::tr");
   await expect(zeroTeacherRow).toBeVisible();
   await expect(zeroTeacherRow).toContainText("0");
 
