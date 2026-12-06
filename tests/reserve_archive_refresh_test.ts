@@ -262,22 +262,25 @@ Deno.test("daily and cumulative reserve archive requests time out and release th
 });
 
 
-Deno.test("reserve date navigation is attached to the visible canonical Muscat date picker", async () => {
+Deno.test("reserve date selection uses the visible Arabic Muscat school calendar", async () => {
   const html=await Deno.readTextFile(new URL("../index.html",import.meta.url));
-  assert(!html.includes("shortcuts.className='subx-date-shortcuts'"),"The legacy inline shortcut row must not duplicate the canonical date navigation");
-  assert(source.includes('const distributionDate=$("substitutionDate");'),"The quick navigation must target the visible canonical date picker");
-  assert(source.includes('nav.id="subxCanonicalDateQuickNav"'),"The quick navigation must be mounted in the visible reserve date card");
-  assert(source.includes('nav.setAttribute("aria-label","التنقل السريع بين تواريخ الاحتياط")'),"The visible quick navigation must have an accessible label");
-  assert(source.includes('".tt-premium-date-nav{display:flex'),"The visible date navigation must receive layout styling outside the hidden compatibility panel");
-  assert(!source.includes("ttPremiumDateQuickNav"),"The hidden compatibility panel must not create a second date navigation");
-  assert(!source.includes('data-date-offset="-1"'), "The canonical date navigation must not include yesterday");
-  assert(source.includes('data-date-offset="0"'), "The canonical date navigation must include today");
-  assert(source.includes('data-date-offset="1"'), "The canonical date navigation must include tomorrow");
-  assert(!source.includes("date.min=today"),"Historical reserve dates must remain selectable");
-  assert(source.includes("if(!date.value){date.value=reserveCurrentMuscatDate();"),"The legacy date should default to Muscat today only when empty");
+  assert(source.includes('const distributionDate=$("substitutionDate");'),"The date integration must target the visible canonical date input");
+  assert(source.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"),"The Arabic calendar installer must exist in the canonical reserve workflow");
+  assert(source.includes('picker.id="subxCanonicalDatePicker"'),"The visible reserve date card must contain the custom calendar");
+  assert(source.includes('data-date-quick="today"'),"The calendar must offer today");
+  assert(source.includes('data-date-quick="next-school"'),"The calendar must offer the first upcoming school day");
+  assert(source.includes("weekday>4"),"The calendar must disable Friday and Saturday");
+  assert(source.includes("selected<todayValue()"),"The calendar must refuse past distribution dates");
+  assert(source.includes("distributionDate.min=today"),"The existing date field must keep the no-past guard");
+  assert(source.includes('dateInput.dispatchEvent(new Event("change"'),"Selecting a date must reuse the existing change workflow");
+  assert(source.includes('dateCard.querySelector("#subxCanonicalDateQuickNav")?.remove()'),"The legacy quick-navigation row must be removed before installing the single canonical calendar");
+  assert(!source.includes('data-date-offset="0"'),"The former today/tomorrow offset controls must stay removed");
+  assert(html.includes('id="substitution-date-picker-premium-v1"'),"The calendar must have its dedicated visual treatment");
+  assert(html.includes("grid-template-columns:repeat(7,minmax(0,1fr))"),"The calendar must display a seven-column week");
+  assert(html.includes("html.dark #substitutionView .subx-calendar-panel"),"The calendar must retain dark-mode contrast");
+  assert(html.includes("@media(max-width:760px)"),"The calendar must adapt to mobile screens");
+  assert(html.includes("subxArchiveDatePreset")||html.includes("subx-archive-date-preset"),"Archive historical-date filters must remain separate from the distribution picker");
 });
-
-
 Deno.test("reserve edit tab lists active days and enters editing only from each absent-teacher row", async () => {
   const html = await Deno.readTextFile(new URL("../index.html", import.meta.url));
   assert(html.includes("r.canEdit===true&&['assigned','confirmed'].includes(String(r.status||''))"), "The edit tab must hide expired or non-editable assignments");

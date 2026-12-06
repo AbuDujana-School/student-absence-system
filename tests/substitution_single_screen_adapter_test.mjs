@@ -90,12 +90,19 @@ test('the canonical picker selection is reused by the absentee checkbox handler 
  assert.match(html,/const sharedReason=window\.__mainReserveAbsenceReasons\?\.\[reasonKey\]/);
 });
 
-test('canonical distribution date never permits a past date and quick navigation exposes only today and tomorrow',()=>{
+test('canonical reserve date picker provides an Arabic month calendar with school-day restrictions',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.match(workflow,/distributionDate\.min=today/);
- assert.match(workflow,/distributionDate\.addEventListener\("input",enforceNoPastDistributionDate,true\)/);
- assert.match(workflow,/data-date-offset="0"[\s\S]*data-date-offset="1"/);
- assert.doesNotMatch(workflow,/data-date-offset="-1"/);
+ assert.ok(workflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"));
+ assert.ok(workflow.includes('data-date-quick="today"'));
+ assert.ok(workflow.includes('data-date-quick="next-school"'));
+ assert.ok(workflow.includes("data-calendar-date"));
+ assert.ok(workflow.includes("weekday>4"));
+ assert.ok(workflow.includes("selected<todayValue()"));
+ assert.ok(workflow.includes("distributionDate.min=today"));
+ assert.ok(workflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'));
+ assert.ok(html.includes('id="substitution-date-picker-premium-v1"'));
+ assert.ok(html.includes("subx-calendar-days"));
+ assert.ok(html.includes("html.dark #substitutionView .subx-calendar-panel"));
 });
 test('initial reserve date normalization does not synthesize change events during unrelated app startup',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
@@ -135,16 +142,17 @@ test('midnight refresh avoids background archive requests when the legacy archiv
  assert.match(workflow,/if\(reserveIsDailyArchivePanelVisible\(\)\)await window\.timetableDailyLoadArchive/);
 });
 
-test('the single canonical date navigation is Oman-local and the adapter does not add duplicate shortcuts',()=>{
+test('the canonical date picker uses Muscat-local dates and synchronizes the original date input',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.match(workflow,/data-date-offset="0"[\s\S]*data-date-offset="1"/);
  assert.ok(workflow.includes('timeZone:"Asia/Muscat"'));
- assert.match(workflow,/distributionDate\.min=today/);
- assert.doesNotMatch(workflow,/data-date-offset="-1"/);
+ assert.ok(workflow.includes("distributionDate.min=today"));
+ assert.ok(workflow.includes('dateInput.dispatchEvent(new Event("input"'));
+ assert.ok(workflow.includes('dateInput.dispatchEvent(new Event("change"'));
+ assert.ok(workflow.includes("canonicalLegacyDateSync"));
+ assert.ok(workflow.includes("nextSchoolDay"));
  assert.doesNotMatch(adapter,/data-day="0"|data-day="1"/);
  assert.doesNotMatch(html,/data-day="0"|data-day="1"/);
 });
-
 test('edit and archive screens partition saved assignments at the Oman-local date boundary',()=>{
  assert.match(html,/isEditMount=hostId==='subxEditMountArea'/);
  assert.match(html,/isEditMount\s*\?allRows\.filter\(r=>String\(r\.assignmentDate\|\|''\)>=today&&r\.canEdit===true/);

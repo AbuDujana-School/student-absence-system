@@ -299,7 +299,53 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "morning assembly dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
+  await page.evaluate(() => { window.substitutionLoadStats = async () => {}; });
   await showOnly(page, "substitutionView");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    if (typeof window.subxNavigateToScreen !== "function") throw new Error("Reserve date screen was not mounted");
+    window.subxNavigateToScreen("date", false);
+  });
+  const reserveDatePicker = page.locator("#subxCanonicalDatePicker");
+  await expect(reserveDatePicker).toHaveCount(1);
+  await expect(reserveDatePicker.locator("[data-subx-date-display]")).not.toBeEmpty();
+  await expect(reserveDatePicker.locator("[data-date-quick='today']")).toBeVisible();
+  await expect(reserveDatePicker.locator("[data-date-quick='next-school']")).toBeVisible();
+  await reserveDatePicker.locator("[data-date-open]").click();
+  const calendarRules = await page.evaluate(() => {
+    const today = document.getElementById("substitutionDate").min;
+    const buttons = Array.from(document.querySelectorAll("#subxCanonicalDatePicker [data-calendar-date]"));
+    return {
+      allPastDatesDisabled: buttons.filter(button => button.dataset.calendarDate < today).every(button => button.disabled),
+      allWeekendsDisabled: buttons.filter(button => {
+        const parts = button.dataset.calendarDate.split("-").map(Number);
+        const weekday = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12)).getUTCDay();
+        return weekday > 4;
+      }).every(button => button.disabled),
+      hasSelectableSchoolDay: buttons.some(button => !button.disabled),
+      nativeDateInputPreserved: document.getElementById("substitutionDate")?.type === "date"
+    };
+  });
+  expect(calendarRules.allPastDatesDisabled).toBe(true);
+  expect(calendarRules.allWeekendsDisabled).toBe(true);
+  expect(calendarRules.hasSelectableSchoolDay).toBe(true);
+  expect(calendarRules.nativeDateInputPreserved).toBe(true);
+  const nextSchoolDate = await page.evaluate(() => {
+    const today = document.getElementById("substitutionDate").min;
+    return Array.from(document.querySelectorAll("#subxCanonicalDatePicker [data-calendar-date]"))
+      .find(button => !button.disabled && button.dataset.calendarDate > today)?.dataset.calendarDate || today;
+  });
+  await page.locator('#subxCanonicalDatePicker [data-calendar-date="' + nextSchoolDate + '"]').click();
+  await expect(page.locator("#substitutionDate")).toHaveValue(nextSchoolDate);
+  await expect(reserveDatePicker.locator("[data-date-open]")).toHaveAttribute("aria-expanded", "false");
+  await reserveDatePicker.locator("[data-date-open]").click();
+  await page.screenshot({ path: save("10-substitution-date-calendar-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-date-calendar-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve date calendar dark mobile");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => window.subxNavigateToScreen("hub", false));
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));

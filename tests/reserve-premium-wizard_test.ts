@@ -18,17 +18,20 @@ Deno.test("reserve workspace presents a premium four-step date-first flow", () =
   assert(reserveWorkflow.includes("installPremiumReserveExperience(panel)"), "The premium workflow must be installed on the live reserve panel");
 });
 
-Deno.test("visible canonical date navigation offers only today and tomorrow shortcuts", () => {
-  assert(reserveWorkflow.includes('const distributionDate=$("substitutionDate");'), "Quick navigation must attach to the visible canonical date picker");
-  assert(reserveWorkflow.includes('nav.id="subxCanonicalDateQuickNav"'), "The visible date card must include its own quick navigation");
-  assert(reserveWorkflow.includes('data-date-offset="0"'), "Today shortcut is missing");
-  assert(!reserveWorkflow.includes('data-date-offset="-1"'), "Yesterday shortcut must not be rendered");
-  assert(reserveWorkflow.includes('data-date-offset="1"'), "Tomorrow shortcut is missing");
-  assert(reserveWorkflow.includes('getOmanLocalDate==="function"?getOmanLocalDate()'), "Quick navigation must use the Muscat-local date supplied by the app");
-  assert(reserveWorkflow.includes('if(!date.value)date.value=today;'), "The visible date must default to Muscat today only when empty");
-  assert(reserveWorkflow.includes('distributionDate.dispatchEvent(new Event("change",{bubbles:true}))'), "Changing the visible date must refresh the existing date-driven workflow");
+Deno.test("visible canonical reserve date picker offers Arabic school calendar and valid-day shortcuts", () => {
+  assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date calendar must install inside the canonical reserve integration");
+  assert(reserveWorkflow.includes('picker.id="subxCanonicalDatePicker"'), "The visible date card must include the Arabic calendar");
+  assert(reserveWorkflow.includes('data-date-quick="today"'), "Today shortcut is missing");
+  assert(reserveWorkflow.includes('data-date-quick="next-school"'), "The first-next-school-day shortcut is missing");
+  assert(reserveWorkflow.includes("data-calendar-date"), "The month grid must expose selectable calendar days");
+  assert(reserveWorkflow.includes("weekday>4"), "Friday and Saturday must be disabled");
+  assert(reserveWorkflow.includes("selected<todayValue()"), "Past distribution dates must be rejected");
+  assert(reserveWorkflow.includes("distributionDate.min=today"), "The original date input must preserve its no-past guard");
+  assert(reserveWorkflow.includes('dateInput.dispatchEvent(new Event("change"'), "The calendar must reuse the original date-change workflow");
+  assert(indexHtml.includes('id="substitution-date-picker-premium-v1"'), "The date picker must have its responsive light/dark styles");
+  assert(indexHtml.includes("subx-calendar-days"), "The calendar weekday grid styling is missing");
+  assert(indexHtml.includes("@media(max-width:760px)"), "The mobile calendar layout is missing");
 });
-
 Deno.test("saved reserve cards use a prominent period indicator", () => {
   assert(reserveWorkflow.includes(":is(#timetableSubstitutionPanel,#substitutionView) .tt-period-indicator{display:flex;flex-direction:column"), "The period indicator styles must apply to the visible canonical reserve workspace");
   assert(reserveWorkflow.includes("font-size:2.65rem"), "The period number must be large and visually prominent");

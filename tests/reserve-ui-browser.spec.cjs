@@ -39,7 +39,7 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       <main id="dashboardSelectionView"></main>
       <div id="substitutionDashboardCard" role="button" tabindex="0" onclick="window.openSubstitutionView()">توزيع الاحتياط</div>
       <section id="substitutionView" class="hidden">
-        <div class="subx-stepper"></div><div class="grid"><input id="substitutionDate"></div>
+        <div class="subx-stepper"></div><div class="subx-date-card"><label for="substitutionDate">موعد توزيع الاحتياط</label><input id="substitutionDate" type="date"></div>
         <div class="rounded-3xl"><div id="substitutionAbsenteeList"></div></div>
         <div id="substitutionPlanPanel"></div><div id="subxFloatingBar"></div>
         <div id="substitutionStatsPanel">stats</div><div id="substitutionOtherDepartmentsWrap" class="hidden">other departments</div>
@@ -94,12 +94,32 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
     if (role.allowed) {
       await page.waitForFunction(() => window.calls.options === 1);
       await page.waitForTimeout(0);
-      const quickDateNav = page.locator("#subxCanonicalDateQuickNav");
-      await expect(quickDateNav, role.id + " visible canonical date navigation").toBeVisible();
-      await expect(quickDateNav.locator('[data-date-offset="-1"]')).toHaveCount(0);
-      await quickDateNav.locator('[data-date-offset="0"]').click();
+      const datePicker = page.locator("#subxCanonicalDatePicker");
+      await expect(datePicker, role.id + " visible Arabic reserve calendar").toBeVisible();
+      await expect(datePicker.locator('[data-date-quick="today"]')).toBeVisible();
+      await expect(datePicker.locator('[data-date-quick="next-school"]')).toBeVisible();
+      await datePicker.locator('[data-date-quick="today"]').click();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " today shortcut").toBe("2026-11-24");
-      await expect(quickDateNav.locator('[data-date-offset="1"]')).toHaveCount(1);
+      await datePicker.locator("[data-date-open]").click();
+      const calendarRules = await page.evaluate(() => {
+        const today = document.getElementById("substitutionDate").min;
+        const buttons = Array.from(document.querySelectorAll("#subxCanonicalDatePicker [data-calendar-date]"));
+        return {
+          pastDatesDisabled: buttons.filter(button => button.dataset.calendarDate < today).every(button => button.disabled),
+          weekendsDisabled: buttons.filter(button => {
+            const parts = button.dataset.calendarDate.split("-").map(Number);
+            return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12)).getUTCDay() > 4;
+          }).every(button => button.disabled),
+          nextSchoolDayAvailable: buttons.some(button => !button.disabled && button.dataset.calendarDate > today)
+        };
+      });
+      expect(calendarRules.pastDatesDisabled, role.id + " past dates disabled").toBe(true);
+      expect(calendarRules.weekendsDisabled, role.id + " weekends disabled").toBe(true);
+      expect(calendarRules.nextSchoolDayAvailable, role.id + " future school day available").toBe(true);
+      await datePicker.locator('[data-calendar-date="2026-11-25"]').click();
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " calendar selection").toBe("2026-11-25");
+      await datePicker.locator('[data-date-quick="next-school"]').click();
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " next school day shortcut").toBe("2026-11-25");
       const inFlightCalls = await page.evaluate(() => window.calls.options);
       expect(inFlightCalls, role.id + " duplicate observer open").toBe(1);
       await page.evaluate(() => window.releaseOptions());
