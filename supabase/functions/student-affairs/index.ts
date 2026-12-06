@@ -1227,13 +1227,13 @@ async function handle(req: Request) {
       const [{ data: teacherRows, error: teacherError }, { data: events, error: eventsError }] = await Promise.all([
         db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true }),
         db.from("student_affairs_activity_events").select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
+          .eq("actor_type", "teacher")
           .not("session_hash", "is", null)
           .gte("created_at", startInclusive).lt("created_at", endExclusive)
           .order("created_at", { ascending: false }).limit(10000),
       ]);
       if (teacherError || eventsError) throw new Error("تعذر تحميل سجل مراقبة الأداء.");
-      const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true ||
-        ["team_leader", "supervisor", "visitor"].includes(String(row.permissions?.student_affairs_role || "")))
+      const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true)
         .map((row: any) => ({ name: String(row.name || "") })).filter((row: any) => row.name);
       return reply(200, { teachers, events: events || [], tracking_started_at: "2026-11-23T00:00:00.000Z" });
     } catch (error) {
