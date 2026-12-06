@@ -235,3 +235,28 @@ Deno.test("admin-records-center flag cannot be used for unrelated data routes", 
   assertEquals(response.status, 403);
   assertEquals(calls.some(([name]) => name === "from"), false);
 });
+
+
+Deno.test("general administrator reads schoolwide students, attendance, and behavior records", async () => {
+  const admin = {
+    type: "admin" as const,
+    adminScope: "general" as const,
+    name: "مدير النظام العام",
+    permissions: {},
+  };
+  for (const table of ["students", "attendance", "behaviors"]) {
+    const { deps, calls } = fixture({
+      principal: admin,
+      session: { principal: { type: "admin", name: admin.name } },
+      classes: [{ name: "5/1" }, { name: "6/1" }],
+      rows: [{ class_name: "5/1", student_name: "Student A", record_key: "record-1", teacher_name: "Teacher A", records: {} }],
+    });
+    const response = await request({ table }, deps);
+    assertEquals(response.status, 200);
+    assert(calls.some(([name, source]) => name === "from" && source === "classes"),
+      "general administrator must resolve the school class directory");
+    assert(calls.some(([name, source]) => name === "from" && source === table),
+      `general administrator must query ${table} after resolving the class directory`);
+    assertEquals((await body(response)).rows.length, 1);
+  }
+});
