@@ -39,7 +39,12 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       <main id="dashboardSelectionView"></main>
       <div id="substitutionDashboardCard" role="button" tabindex="0" onclick="window.openSubstitutionView()">توزيع الاحتياط</div>
       <section id="substitutionView" class="hidden">
-        <div class="subx-stepper"></div><div class="grid"><input id="substitutionDate"></div>
+        <div class="subx-stepper"></div>
+        <div class="subx-date-card rounded-3xl">
+          <label for="substitutionDate">اليوم والتاريخ</label>
+          <input id="substitutionDate" type="date">
+          <p id="substitutionWeekdayLabel">—</p>
+        </div>
         <div class="rounded-3xl"><div id="substitutionAbsenteeList"></div></div>
         <div id="substitutionPlanPanel"></div><div id="subxFloatingBar"></div>
         <div id="substitutionStatsPanel">stats</div><div id="substitutionOtherDepartmentsWrap" class="hidden">other departments</div>
@@ -117,6 +122,29 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       }));
       expect(datePresentation.hasIcon, role.id + " selected date summary icon").toBe(true);
       expect(datePresentation.minHeight, role.id + " date summary touch layout").toBeGreaterThanOrEqual(48);
+      const dateFieldStyle = await page.locator("#substitutionDate").evaluate(element => {
+        const style = getComputedStyle(element);
+        return {
+          minHeight: parseFloat(style.minHeight),
+          borderRadius: style.borderRadius,
+          direction: style.direction,
+          backgroundImage: style.backgroundImage
+        };
+      });
+      expect(dateFieldStyle.minHeight, role.id + " large date touch target").toBeGreaterThanOrEqual(58);
+      expect(dateFieldStyle.borderRadius, role.id + " premium date field shape").toBe("17px");
+      expect(dateFieldStyle.direction, role.id + " stable date reading direction").toBe("ltr");
+      expect(dateFieldStyle.backgroundImage, role.id + " date field gradient").toContain("gradient");
+      if (role.id === "general admin") {
+        const previousViewport = page.viewportSize();
+        fs.mkdirSync(path.join(process.cwd(), "test-results"), { recursive: true });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.screenshot({ path: path.join(process.cwd(), "test-results", "reserve-date-picker-mobile-light.png"), fullPage: true, animations: "disabled" });
+        await page.evaluate(() => document.documentElement.classList.add("dark"));
+        await page.screenshot({ path: path.join(process.cwd(), "test-results", "reserve-date-picker-mobile-dark.png"), fullPage: true, animations: "disabled" });
+        await page.evaluate(() => document.documentElement.classList.remove("dark"));
+        await page.setViewportSize(previousViewport);
+      }
       await page.locator("#subxCanonicalDateQuickNav [data-date-offset='1']").click();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " tomorrow shortcut").toBe("2026-11-25");
       await page.locator("#subxCanonicalDateQuickNav [data-date-offset='0']").click();
