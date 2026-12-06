@@ -46,6 +46,9 @@
     const drawer=root.querySelector("#subxRulesDrawer");
     if(!drawer)return;
     state.drawer=drawer;
+    drawer.setAttribute("role","dialog");
+    drawer.setAttribute("aria-modal","true");
+    drawer.setAttribute("aria-hidden",drawer.hidden?"true":"false");
     if(drawer.parentElement!==wrapper)wrapper.appendChild(drawer);
     const panel=drawer.querySelector(".subx-points-panel");
     if(panel){
@@ -95,8 +98,10 @@
     state.dock=dock;
     const sync=()=>{
       const smart=$("subxScreen_smart"),mobile=matchMedia("(max-width:700px)").matches;
-      dock.classList.toggle("is-active",mobile&&!!smart&&smart.classList.contains("is-visible"));
-      if(mobile){if(gen.parentNode!==genSlot)genSlot.appendChild(gen);if(save.parentNode!==saveSlot)saveSlot.appendChild(save);}
+      const dockActive=mobile&&!!smart&&smart.classList.contains("is-visible");
+      dock.classList.toggle("is-active",dockActive);
+      wrapper.classList.toggle("has-v2-mobile-dock",dockActive);
+      if(dockActive){if(gen.parentNode!==genSlot)genSlot.appendChild(gen);if(save.parentNode!==saveSlot)saveSlot.appendChild(save);}
       else{
         if(genPlaceholder.parentNode&&gen.parentNode!==genPlaceholder.parentNode)genPlaceholder.parentNode.insertBefore(gen,genPlaceholder.nextSibling);
         if(savePlaceholder.parentNode&&save.parentNode!==savePlaceholder.parentNode)savePlaceholder.parentNode.insertBefore(save,savePlaceholder.nextSibling);
