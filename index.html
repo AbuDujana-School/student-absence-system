@@ -7321,12 +7321,16 @@ function canManageReserveWorkspace(user = activeUser) {
 function isAdminAuthorized() { if (isGeneralAdminUser() || isAdditionalAdminUser()) return true; try { const until = Number(sessionStorage.getItem('abuDujana_adminAuthUntil') || '0'); return until > Date.now(); } catch(e) { return false; } }
 // A grant to the administrative-records center is deliberately scoped to that modal.
 // It never grants entry to the general admin panel or changes permissions after the center closes.
-function isAdminRecordsCenterScopedAccess(user = activeUser) {
-  if (!user || user !== activeUser) return false;
+function hasAdminRecordsCenterDataPermission(user = activeUser) {
+  if (!user) return false;
   const permissions = user.permissions && typeof user.permissions === 'object' ? user.permissions : {};
-  const granted = isGeneralAdminUser(user) || user.canViewAdminRecords === true ||
+  return isGeneralAdminUser(user) || user.canViewAdminRecords === true ||
     permissions.canViewAdminRecords === true || permissions.adminRecords === true ||
     permissions.additionalAdminOverrides?.adminRecords === true;
+}
+function isAdminRecordsCenterScopedAccess(user = activeUser) {
+  if (!user || user !== activeUser) return false;
+  const granted = hasAdminRecordsCenterDataPermission(user);
   const modal = document.getElementById('adminRecordsCenterModal');
   return granted && !!modal && !modal.classList.contains('hidden');
 }
@@ -7629,9 +7633,15 @@ function canReadAppDataGatewayTable(tableName) {
   const permissions = user.permissions && typeof user.permissions === "object" ? user.permissions : {};
   const generalAdmin = isGeneralAdminUser(user);
   const delegatedFullAdmin = user.type === "teacher" && permissions.admin === true && permissions.additionalAdmin !== true;
-  if (tableName === "students" && user.type === "admin" && !generalAdmin && permissions.students !== true) return false;
-  if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.attendance !== true) return false;
-  if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin && !delegatedFullAdmin && permissions.behavior !== true) return false;
+  const adminRecordsRead = hasAdminRecordsCenterDataPermission(user);
+  // The records-center grant is read-only data access for its own portal; it
+  // never grants dashboard navigation, data writes, or unrelated control-panel tabs.
+  if (tableName === "students" && user.type === "admin" && !generalAdmin &&
+      permissions.students !== true && !adminRecordsRead) return false;
+  if (tableName === "attendance" && user.type !== "teacher" && !generalAdmin &&
+      !delegatedFullAdmin && permissions.attendance !== true && !adminRecordsRead) return false;
+  if (tableName === "behaviors" && user.type !== "teacher" && !generalAdmin &&
+      !delegatedFullAdmin && permissions.behavior !== true && !adminRecordsRead) return false;
   return true;
 }
 
@@ -8492,7 +8502,7 @@ async function fetchAppSyncManifest() {
   }
 }
 
-function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback = localStorageFallbackSnapshot) {
+function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback = localStorageFallbackSnapshot, forceTables = []) {
   if (!hasSnapshot || !lastLoadedCloudManifest) return [...APP_SYNC_TABLES];
   const changed = APP_SYNC_TABLES.filter(table =>
     Number(nextManifest[table]) !== Number(lastLoadedCloudManifest[table])
@@ -8504,6 +8514,13 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
     for (const table of ['attendance', 'behaviors']) {
       if (!changed.includes(table)) changed.push(table);
     }
+  }
+  // The records center may have been opened after a permission-limited login
+  // refresh had already saved the current manifest. Force its record datasets
+  // when the center is explicitly refreshing so a prior empty view is not
+  // mistaken for a complete data snapshot.
+  for (const table of forceTables) {
+    if (APP_SYNC_TABLES.includes(table) && !changed.includes(table)) changed.push(table);
   }
   // Class and student rosters are a coupled view: a class change can affect
   // the visible roster mapping even when the student table itself is unchanged.
@@ -8598,8 +8615,11 @@ async function loadSystemDataFromCloud() {
       }
     }
 
+    const adminRecordsModal = document.getElementById('adminRecordsCenterModal');
+    const forceRecordsCenterTables = adminRecordsModal && !adminRecordsModal.classList.contains('hidden')
+      ? ['attendance', 'behaviors'] : [];
     const changedTables = nextManifest
-      ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)
+      ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable, localStorageFallbackSnapshot, forceRecordsCenterTables)
       : [...APP_SYNC_TABLES];
     const fullSync = changedTables.length === APP_SYNC_TABLES.length;
 
