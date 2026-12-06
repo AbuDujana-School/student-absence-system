@@ -6,6 +6,7 @@ on:
       - ui/reserve-glass-contrast-polish-on-main
     paths:
       - "index.html"
+      - "pearl-emerald-royale.css"
       - "reserve-workflow.js"
       - "tests/reserve-ui-browser.spec.cjs"
       - "tests/reserve-premium-wizard_test.ts"
