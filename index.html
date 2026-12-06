@@ -8513,6 +8513,16 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
       if (!changed.includes(table)) changed.push(table);
     }
   }
+  // An open admin records center may have been entered after the ordinary app
+  // snapshot was loaded with narrower permissions. Always re-read only the
+  // three datasets needed by its six live cards while that authorized portal is open.
+  const adminRecordsCenterOpen = typeof isAdminRecordsCenterScopedAccess === 'function' &&
+    isAdminRecordsCenterScopedAccess(activeUser);
+  if (adminRecordsCenterOpen) {
+    for (const table of ['students', 'attendance', 'behaviors']) {
+      if (!changed.includes(table)) changed.push(table);
+    }
+  }
   // Class and student rosters are a coupled view: a class change can affect
   // the visible roster mapping even when the student table itself is unchanged.
   if (changed.includes('classes') && !changed.includes('students')) changed.push('students');
