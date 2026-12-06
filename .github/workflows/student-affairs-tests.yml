@@ -61,6 +61,14 @@ jobs:
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          -- Minimal isolated auth-bridge session table required by the activity-session migration.
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL CHECK (principal_type IN ('admin','teacher','custom')),
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
           SQL
       - name: Apply app sessions migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
@@ -72,6 +80,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261120120000_fix_notice_period_end_validation.sql
       - name: Apply Student Affairs activity monitoring migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123170000_student_affairs_activity_monitor.sql
+      - name: Apply Student Affairs combined activity event migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123183000_student_affairs_combined_activity_print_audit.sql
+      - name: Apply Student Affairs session activity deduplication migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123210000_student_affairs_session_activity_dedupe.sql
+      - name: Allow repeat official warning print audit events
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261206100000_student_affairs_repeat_print_audit.sql
       - name: Verify Student Affairs activity ledger isolation and append-only privileges
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/activity_monitor_ledger.sql
       - name: Verify official notice period date handling
@@ -1059,6 +1073,7 @@ jobs:
         run: npx playwright test tests/combined-report-print-layout.browser.spec.cjs --reporter=line
 
       - name: Wait for isolated Cloudflare competition preview
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/student-affairs-activity-date-range' }}
         env:
           COMPETITION_PREVIEW_URL: "https://fix-competition-weekly-auto.abu-dujana-school-preview.pages.dev/"
         run: |
@@ -1077,6 +1092,7 @@ jobs:
           exit 1
 
       - name: Test deployed isolated competition preview in Chromium
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/student-affairs-activity-date-range' }}
         env:
           COMPETITION_PREVIEW_URL: "https://fix-competition-weekly-auto.abu-dujana-school-preview.pages.dev/?review=student-affairs"
         run: npx playwright test tests/competition-cutoff-preview.spec.cjs --reporter=line

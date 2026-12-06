@@ -115,16 +115,17 @@ Deno.test("batch save refreshes the edit list and includes the saved assignment 
 
 
 Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout", () => {
-  const start = indexHtml.indexOf("function buildShareMessage(){");
-  const end = indexHtml.indexOf("window.substitutionShareWhatsapp=function()", start);
+  const start = indexHtml.indexOf("async function buildShareMessage(){");
+  const end = indexHtml.indexOf("window.substitutionShareWhatsapp=async function()", start);
   assert(start >= 0 && end > start, "The active saved-plan WhatsApp builder must exist");
   const builder = indexHtml.slice(start, end);
 
   assert(builder.includes('let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\\n";'), "The WhatsApp message must use the approved report title");
-  assert(builder.includes('message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n\\n";'), "The school heading must be included");
-  assert(builder.includes('message+="📚 *المادة:* "+tick+department+tick+"\\n";'), "The selected department must appear as the subject in backticks");
+  assert(builder.includes('message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n";'), "The school heading must be included");
+  assert(builder.includes("getReserveAbsentTeacherDepartmentMap(archiveRows,orderedGroups.map(group=>group.name))"), "The absent teacher's department must be read from the saved assignment archive");
+  assert(builder.includes('message+="📚 *قسم المعلم الغائب:* "+tick+absentTeacherDepartment+tick+"\\n\\n";'), "The WhatsApp summary must show the absent teacher's own department");
   assert(builder.includes('message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";'), "The Arabic weekday and formatted date must be bold");
-  assert(builder.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";'), "Absent teachers must be numbered with Arabic digits and wrapped in backticks");
+  assert(builder.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n";'), "Absent teachers must be numbered with Arabic digits and wrapped in backticks");
   assert(builder.includes('message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||\'غير محدد\')+tick+"\\n";'), "Lessons and classes must use the requested bullet and class formatting");
   assert(builder.includes('message+="   ↳ *الاحتياط:* *"+String(row.substitute||\'لم يحدد\')+"*\\n\\n";'), "Substitute names must be bold on the indented follow-up line");
   assert(builder.includes("━━━━━━━━━━━━━━━━━━"), "The message must include the section dividers");
@@ -133,8 +134,8 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
   assert(builder.includes("group.rows.sort((first,second)=>first.period-second.period)"), "Lessons must be sorted in ascending period order");
   assert(!builder.includes("*توزيع حصص الاحتياط*") && !builder.includes("- الحصة *"), "The previous compact WhatsApp template must not return");
 
-  const shareStart = indexHtml.indexOf("window.substitutionShareWhatsapp=function()");
+  const shareStart = indexHtml.indexOf("window.substitutionShareWhatsapp=async function()");
   const shareEnd = indexHtml.indexOf("window.substitutionPrintPdf=async function()", shareStart);
   assert(shareStart >= 0 && shareEnd > shareStart, "The visible saved-plan WhatsApp action must exist");
-  assert(indexHtml.slice(shareStart, shareEnd).includes("encodeURIComponent(buildShareMessage())"), "The saved-plan WhatsApp action must use the corrected builder");
+  assert(indexHtml.slice(shareStart, shareEnd).includes("await buildShareMessage()") && indexHtml.slice(shareStart, shareEnd).includes("encodeURIComponent(message)"), "The saved-plan WhatsApp action must await and encode the corrected builder output");
 });

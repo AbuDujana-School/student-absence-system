@@ -4739,7 +4739,10 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
             <label class="text-xs font-bold text-slate-700 dark:text-slate-200">إلى تاريخ
               <input id="saActivityTo" type="date" class="mt-1 block rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-600 dark:bg-slate-800">
             </label>
-            <span class="text-[11px] text-slate-500">يشمل جميع معلمي شؤون الطلبة الحاليين، حتى من لم يسجلوا نشاطاً في الفترة.</span>
+            <label class="text-xs font-bold text-slate-700 dark:text-slate-200">بحث باسم المعلم
+              <input id="saActivityNameSearch" type="search" placeholder="اكتب جزءاً من اسم المعلم..." oninput="filterStudentAffairsActivityTeachers()" class="mt-1 block min-w-[220px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs placeholder:text-slate-400 dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+            </label>
+            <span class="text-[11px] text-slate-500">يشمل جميع المعلمين المفعّلين في شؤون الطلبة، حتى من لم يسجلوا نشاطاً في الفترة. اضغط اسم المعلم لعرض تفاصيله.</span>
           </div>
           <div id="saActivitySummary" class="grid grid-cols-2 gap-3">
             <p class="col-span-full rounded-xl bg-slate-50 p-4 text-xs text-slate-400 dark:bg-slate-900">اختر الفترة ثم حدّث التقرير.</p>
@@ -4749,7 +4752,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
             <h5 class="mb-2 text-sm font-black text-slate-800 dark:text-white">سجل العمليات بالتاريخ والوقت</h5>
             <div id="saActivityEventTable" class="overflow-x-auto"></div>
           </div>
-          <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">ملاحظة توثيقية: يبدأ تسجيل الأنشطة من تاريخ تفعيل هذه الميزة؛ لا يمكن استرجاع زيارات أو عمليات سابقة لم تكن مسجلة في النظام. ويعني سجل الطباعة أن نافذة الطباعة الرسمية فُتحت بعد الاعتماد؛ ولا يستطيع المتصفح تأكيد خروج الورق من الطابعة أو معرفة ما إذا ألغى المستخدم نافذة الطباعة.</p>
+          <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">ملاحظة توثيقية: يبدأ تسجيل الأنشطة من تاريخ تفعيل هذه الميزة؛ لا يمكن استرجاع عمليات سابقة لم تكن مسجلة. ولا تُحتسب الطباعة إلا بعد الاعتماد الرسمي وتأكيد تسليم جميع تنبيهات الدفعة للطلبة ثم فتح مسار الطباعة. ولا يستطيع المتصفح التحقق مادياً من خروج الورق من الطابعة.</p>
         </section>
 
       </section>
@@ -6600,6 +6603,7 @@ let saNoticeLastSettings=null;
 let saNoticeGenerationBusy=false;
 let saNoticeCurrentIssueDate="";
 let saNoticeOfficialCommitted=false;
+let saNoticeOfficialDelivered=false;
 const SA_NOTICE_TYPE_GROUPS=[
   {title:"سجلات الحضور",items:["absent","late","escape","outside"]},
   {title:"السلوكيات",items:["eating","talking","tools","chaos","sleeping","homework","other"]}
@@ -6838,7 +6842,7 @@ function saOpenNoticeModal(){
   noticeModal.classList.remove("hidden");
   document.body.classList.remove("sa-notice-print-mode");
   if(typeof noticeModal.showModal==="function" && !noticeModal.open) noticeModal.showModal();
-  saNoticeLastGenerated=[];saNoticeLastHistory=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeLastHistory=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
 }
 function saCloseNoticeModal(){
   if(saNoticeGenerationBusy)return;
@@ -6850,7 +6854,7 @@ function saCloseNoticeModal(){
 function saNoticeBackToConfig(){
   document.getElementById("saNoticePreviewPanel")?.classList.add("hidden");
   document.getElementById("saNoticePrintRoot").innerHTML="";
-  saNoticeLastGenerated=[];saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
 }
 function saNoticePeriodKey(session){
   let value=session?.period;
@@ -7094,7 +7098,7 @@ async function saGenerateAutomaticNotices(){
     for(let year=startYear;year<=currentYear;year++)jobs.push({className,from:year===startYear?rangeFrom:year+"-01-01",to:year===currentYear?rangeTo:year+"-12-31",year,useAttendance,useBehavior});
   });
   if(!jobs.length){saNoticeSetStatus("لا توجد سجلات ضمن الصفوف والأنواع التي اخترتها.",true);return;}
-  saNoticeLastGenerated=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
   document.getElementById("saNoticePrintRoot").innerHTML="";
   document.getElementById("saNoticePreviewPanel").classList.add("hidden");
   saNoticeGenerationBusy=true;
@@ -7155,10 +7159,11 @@ function saNoticeBuildAuthoritativeStudent(row){
 async function saNoticeHandlePrint(){
   if(!saNoticeLastGenerated.length){showToast("لا توجد إشعارات مستحقة للطباعة.","error");return;}
   const official=document.getElementById("saNoticeIssueMode")?.value==="official";
-  if(!official){saNoticeOfficialCommitted=false;saPrintAutomaticNotices();return;}
+  if(!official){saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;saPrintAutomaticNotices();return;}
   if(saNoticeOfficialCommitted){saPrintAutomaticNotices();return;}
   if(!saNoticeLastSettings){showToast("أعد توليد المعاينة قبل الاعتماد الرسمي.","error");return;}
   const delivered=document.getElementById("saNoticeDelivered")?.checked===true;
+  if(!delivered){showToast("للطباعة الرسمية المحتسبة، أكد أولاً تسليم التنبيهات للطلاب. الطباعة التجريبية والمعاينة لا تُحتسبان.", "error");return;}
   const confirmText="سيتم اعتماد "+saNoticeLastGenerated.length+" تنبيهاً رسمياً وحفظ رقم كل تنبيه وتاريخه"+(delivered?" مع تسجيل أنه تم التسليم للطلاب.":" دون تأكيد التسليم.")+" لا يمكن اعتبار هذه العملية تجربة. هل تريد المتابعة؟";
   if(!confirm(confirmText))return;
   saNoticeGenerationBusy=true;const button=document.getElementById("saNoticePrintAction");if(button){button.disabled=true;button.textContent="جارٍ اعتماد التنبيهات رسمياً...";}
@@ -7169,6 +7174,7 @@ async function saNoticeHandlePrint(){
     if(!issued.length)throw new Error(result?.message||"لم يعتمد الخادم أي تنبيه. لم تتم الطباعة الرسمية.");
     saNoticeLastGenerated=issued.map(saNoticeBuildAuthoritativeStudent);
     saNoticeOfficialCommitted=true;
+    saNoticeOfficialDelivered=delivered;
     const pages=saNoticeRenderPreview(saNoticeLastGenerated);
     document.getElementById("saNoticePreviewSummary").textContent="تم الاعتماد الرسمي بنجاح | عدد التنبيهات: "+issued.length+" | صفحات A4 (3 طلاب): "+pages+" | حالة التسليم: "+(delivered?"تم التسليم":"لم يؤكد التسليم")+" | تاريخ الإصدار: "+settings.issuedOn;
     saNoticeSetStatus("تم حفظ التنبيهات رسمياً في سجل الطالب. أصبح لكل طالب رقم تنبيه وتاريخ إصدار محفوظان.",false);
@@ -7190,7 +7196,7 @@ async function saPrintAutomaticNotices(){
       return;
     }
     document.body.classList.add("sa-notice-print-mode");
-    try{window.focus();window.print();if(saNoticeOfficialCommitted){try{await saRequest({action:"reports",report_mode:"activity_event",activity_type:"formal_warning_print"});}catch(auditError){console.warn("Official warning print audit unavailable",auditError);}}}
+    try{window.focus();window.print();if(saNoticeOfficialCommitted&&saNoticeOfficialDelivered){try{await saRequest({action:"reports",report_mode:"activity_event",activity_type:"formal_warning_print"});}catch(auditError){console.warn("Official warning print audit unavailable",auditError);}}}
     catch(error){document.body.classList.remove("sa-notice-print-mode");showToast("تعذرت طباعة الإشعارات.","error");}
   }catch(error){saNoticeSetStatus(error?.message||"تعذر تجهيز معاينة الطباعة.",true);}
 }
@@ -10664,7 +10670,10 @@ async function loadStudentAffairsActivityStats() {
   if(!allowed)return;
   const fromEl=document.getElementById('saActivityFrom'),toEl=document.getElementById('saActivityTo');
   const today=getOmanLocalDate();
-  if(fromEl&&!fromEl.value)fromEl.value=today;
+  // The activity audit began on 2026-11-23; default to the full tracked period,
+  // otherwise a dashboard opened on a quiet day misleadingly shows all zeros.
+  const trackingStart='2026-11-23';
+  if(fromEl&&!fromEl.value)fromEl.value=trackingStart;
   if(toEl&&!toEl.value)toEl.value=today;
   const from=fromEl?.value||today,to=toEl?.value||today;
   const summary=document.getElementById('saActivitySummary'),teacherBox=document.getElementById('saActivityTeacherTable'),eventBox=document.getElementById('saActivityEventTable');
@@ -10675,13 +10684,13 @@ async function loadStudentAffairsActivityStats() {
   try{
     const result=await appAuthRequest({action:'student_affairs_activity_list',from_date:from,to_date:to},token);
     const teachers=Array.isArray(result.teachers)?result.teachers:[];
-    const events=Array.isArray(result.events)?result.events:[];
+    const events=(Array.isArray(result.events)?result.events:[]).filter(ev=>ev?.actor_type==='teacher');
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const dateKey=v=>{const d=new Date(v);return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Muscat',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);};
     const dateLabel=k=>new Date(k+'T12:00:00+04:00').toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat',year:'numeric',month:'long',day:'numeric'});
     const weekStart=k=>{const d=new Date(k+'T12:00:00+04:00');const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10);};
     const weekEnd=k=>{const d=new Date(weekStart(k)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10);};
-    const labels={module_access:'دخول شؤون الطلبة',absence_report_view:'اطلاع على تقارير الغياب',behavior_report_view:'اطلاع على تقارير السلوكيات',combined_report_view:'اطلاع على تقارير الغياب والسلوك معًا',formal_warning_print:'طباعة تنبيه رسمي'};
+    const labels={module_access:'دخول شؤون الطلبة',absence_report_view:'اطلاع على تقارير الغياب',behavior_report_view:'اطلاع على تقارير السلوكيات',combined_report_view:'اطلاع على تقارير الغياب والسلوك معًا',formal_warning_print:'طباعة رسمية مسلّمة للطلبة'};
     const byName=new Map(teachers.map(t=>[t.name,{name:t.name,access:0,absence:0,behavior:0,combined:0,printed:0,events:[]}]));
     const daily=new Map(),weekly=new Map();
     events.forEach(ev=>{
@@ -10705,27 +10714,63 @@ async function loadStudentAffairsActivityStats() {
     const access=total('access');
     const metric=(label,value,icon)=>'<div class="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"><div class="flex items-center gap-2 text-[10px] font-bold text-slate-500"><i class="fa-solid '+icon+'"></i>'+label+'</div><strong class="mt-1 block text-2xl font-black text-slate-900 dark:text-white">'+value+'</strong></div>';
     if(summary)summary.innerHTML=metric('إجمالي مرات الدخول',access,'fa-door-open')+metric('اطلاع تقارير الغياب',total('absence'),'fa-user-slash')+metric('اطلاع تقارير السلوكيات',total('behavior'),'fa-scale-balanced')+metric('اطلاع على التقريرين معًا',total('combined'),'fa-layer-group')+metric('مرات طباعة التنبيه الرسمي',total('printed'),'fa-print');
-    const tableRows=rows.map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-3 text-right font-bold">'+esc(r.name)+'</td><td class="p-3">'+r.access+'</td><td class="p-3">'+r.absence+'</td><td class="p-3">'+r.behavior+'</td><td class="p-3">'+r.combined+'</td><td class="p-3">'+r.printed+'</td></tr>').join('');
+    const activityTotal=r=>r.access+r.absence+r.behavior+r.combined+r.printed;
+    const tableRows=rows.map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/20"><td class="p-3 text-right font-bold"><button type="button" data-sa-activity-teacher="'+esc(r.name)+'" class="rounded-lg px-2 py-1 text-indigo-800 underline decoration-dotted underline-offset-4 hover:text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-indigo-300 dark:hover:text-white" aria-label="عرض تفاصيل نشاط '+esc(r.name)+'">'+esc(r.name)+'</button></td><td class="p-3">'+r.access+'</td><td class="p-3">'+r.absence+'</td><td class="p-3">'+r.behavior+'</td><td class="p-3">'+r.combined+'</td><td class="p-3">'+r.printed+'</td><td class="p-3 font-black">'+activityTotal(r)+'</td></tr>').join('');
     const dailyRows=[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)).map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right">'+esc(r.name)+'</td><td class="p-2">'+esc(dateLabel(r.date))+'</td><td class="p-2 font-bold">'+r.count+'</td></tr>').join('');
     const weeklyRows=[...weekly.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.name.localeCompare(b.name)).map(r=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right">'+esc(r.name)+'</td><td class="p-2">'+esc(dateLabel(r.start))+' – '+esc(dateLabel(r.end))+'</td><td class="p-2 font-bold">'+r.count+'</td></tr>').join('');
-    if(teacherBox)teacherBox.innerHTML='<div class="space-y-5"><div><h4 class="mb-2 text-sm font-black">ملخص نشاط كل معلم</h4><div class="overflow-x-auto"><table class="w-full min-w-[760px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-3 text-right">المعلم</th><th class="p-3">مرات الدخول</th><th class="p-3">تقارير الغياب</th><th class="p-3">تقارير السلوك</th><th class="p-3">التقريران معًا</th><th class="p-3">طباعة التنبيه الرسمي</th></tr></thead><tbody>'+(tableRows||'<tr><td colspan="6" class="p-4 text-slate-400">لا يوجد معلمون مضافون إلى شؤون الطلبة.</td></tr>')+'</tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول اليومي</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">اليوم</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(dailyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول الأسبوعي (من الاثنين إلى الأحد)</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">الأسبوع</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(weeklyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div></div>';
-    const detail=events.filter(ev=>labels[ev.event_type]).map(ev=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="whitespace-nowrap p-2">'+esc(new Date(ev.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</td><td class="p-2 font-bold">'+esc(ev.actor_name)+'</td><td class="p-2">'+esc(labels[ev.event_type])+'</td></tr>').join('');
-    if(eventBox)eventBox.innerHTML='<h4 class="mb-2 text-sm font-black">سجل العمليات وتواريخ الطباعة</h4><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-2">التاريخ والوقت</th><th class="p-2">المعلم</th><th class="p-2">العملية</th></tr></thead><tbody>'+(detail||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات مسجلة خلال الفترة.</td></tr>')+'</tbody></table></div>';
+    if(teacherBox)teacherBox.innerHTML='<div class="space-y-5"><div><h4 class="mb-2 text-sm font-black">ملخص نشاط كل معلم</h4><div class="overflow-x-auto"><table class="w-full min-w-[860px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-3 text-right">المعلم</th><th class="p-3">مرات الدخول</th><th class="p-3">تقارير الغياب</th><th class="p-3">تقارير السلوك</th><th class="p-3">التقريران معًا</th><th class="p-3">طباعة رسمية مسلّمة</th><th class="p-3">المجموع</th></tr></thead><tbody>'+(tableRows||'<tr><td colspan="7" class="p-4 text-slate-400">لا يوجد معلمون مؤهلون حالياً في شؤون الطلبة.</td></tr>')+'<tr id="saActivityNoTeacherMatches" hidden><td colspan="7" class="p-4 text-slate-400">لا يوجد معلم مطابق لعبارة البحث.</td></tr></tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول اليومي</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">اليوم</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(dailyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div><div><h4 class="mb-2 text-sm font-black">تفصيل الدخول الأسبوعي (من الاثنين إلى الأحد)</h4><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-center text-xs"><thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">الأسبوع</th><th class="p-2">عدد مرات الدخول</th></tr></thead><tbody>'+(weeklyRows||'<tr><td colspan="3" class="p-4 text-slate-400">لا توجد عمليات دخول خلال الفترة.</td></tr>')+'</tbody></table></div></div></div>';
     window.studentAffairsActivitySnapshot={from,to,teachers:rows,events,labels,daily:[...daily.values()],weekly:[...weekly.values()]};
+    if(teacherBox){
+      teacherBox.querySelectorAll('[data-sa-activity-teacher]').forEach(button=>button.addEventListener('click',()=>renderStudentAffairsActivityEventDetails(button.dataset.saActivityTeacher||'')));
+    }
+    renderStudentAffairsActivityEventDetails('');
+    filterStudentAffairsActivityTeachers();
   }catch(error){if(summary)summary.innerHTML='<p class="col-span-full rounded-xl bg-rose-50 p-4 text-xs font-bold text-rose-700">'+String(error?.message||'تعذر تحميل التقرير.')+'</p>';}
+}
+
+function filterStudentAffairsActivityTeachers(){
+  const host=document.getElementById('saActivityTeacherTable');
+  if(!host)return;
+  const query=String(document.getElementById('saActivityNameSearch')?.value||'').trim().toLocaleLowerCase('ar');
+  let visible=0;
+  host.querySelectorAll('[data-sa-activity-teacher]').forEach(button=>{
+    const row=button.closest('tr');
+    const match=!query||String(button.dataset.saActivityTeacher||'').toLocaleLowerCase('ar').includes(query);
+    if(row)row.hidden=!match;
+    if(match)visible++;
+  });
+  const empty=host.querySelector('#saActivityNoTeacherMatches');
+  const hasTeachers=Array.isArray(window.studentAffairsActivitySnapshot?.teachers)&&window.studentAffairsActivitySnapshot.teachers.length>0;
+  if(empty)empty.hidden=!hasTeachers||visible!==0||!query;
+}
+function renderStudentAffairsActivityEventDetails(teacherName){
+  const data=window.studentAffairsActivitySnapshot;
+  const host=document.getElementById('saActivityEventTable');
+  if(!data||!host)return;
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const selected=String(teacherName||'');
+  window.studentAffairsActivitySelectedTeacher=selected;
+  const events=(Array.isArray(data.events)?data.events:[]).filter(ev=>
+    ev?.actor_type==='teacher'&&data.labels?.[ev.event_type]&&(!selected||ev.actor_name===selected));
+  const rows=events.map(ev=>'<tr class="border-t border-slate-100 dark:border-slate-800"><td class="whitespace-nowrap p-2">'+esc(new Date(ev.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</td><td class="p-2 font-bold">'+esc(ev.actor_name)+'</td><td class="p-2">'+esc(data.labels[ev.event_type])+'</td></tr>').join('');
+  const title=selected?'تفاصيل نشاط المعلم: '+esc(selected):'سجل العمليات بالتاريخ والوقت لجميع المعلمين';
+  const showAll=selected?'<button type="button" data-sa-activity-show-all class="mb-2 rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200">عرض جميع العمليات</button>':'';
+  const emptyText=selected?'لا توجد عمليات موثقة لهذا المعلم خلال الفترة المحددة.':'لا توجد عمليات موثقة للمعلمين خلال الفترة المحددة.';
+  host.innerHTML=showAll+'<h4 class="mb-2 text-sm font-black">'+title+'</h4><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-center text-xs"><thead class="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><tr><th class="p-2">التاريخ والوقت</th><th class="p-2">المعلم</th><th class="p-2">العملية</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3" class="p-4 text-slate-400">'+emptyText+'</td></tr>')+'</tbody></table></div>';
+  host.querySelector('[data-sa-activity-show-all]')?.addEventListener('click',()=>renderStudentAffairsActivityEventDetails(''));
 }
 function printStudentAffairsActivityPdf(){
   const data=window.studentAffairsActivitySnapshot;
   if(!data){showToast('حدّث التقرير أولاً قبل تصدير PDF.','error');return;}
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const labels=data.labels||{};
-  const rows=data.teachers.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+r.access+'</td><td>'+r.absence+'</td><td>'+r.behavior+'</td><td>'+r.combined+'</td><td>'+r.printed+'</td></tr>').join('');
+  const rows=data.teachers.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+r.access+'</td><td>'+r.absence+'</td><td>'+r.behavior+'</td><td>'+r.combined+'</td><td>'+r.printed+'</td><td>'+(r.access+r.absence+r.behavior+r.combined+r.printed)+'</td></tr>').join('');
   const daily=(data.daily||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.date)+'</td><td>'+r.count+'</td></tr>').join('');
   const weekly=(data.weekly||[]).map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.start+' – '+r.end)+'</td><td>'+r.count+'</td></tr>').join('');
   const details=data.events.filter(ev=>labels[ev.event_type]).map(ev=>'<tr><td>'+esc(new Date(ev.created_at).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</td><td>'+esc(ev.actor_name)+'</td><td>'+esc(labels[ev.event_type])+'</td></tr>').join('');
   const table=(heads,body)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table>';
   const w=window.open('','_blank');if(!w){showToast('اسمح بفتح نافذة التقرير لطباعة PDF.','error');return;}
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقبة أداء معلمي شؤون الطلبة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:24px}h1{font-size:20px;margin:0 0 8px}p{font-size:12px;color:#526577}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:center}th{background:#eaf1f6}td:first-child{text-align:right}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>تقرير مراقبة أداء معلمي شؤون الطلبة</h1><p>الفترة: '+esc(data.from)+' إلى '+esc(data.to)+' | تاريخ إعداد التقرير: '+esc(new Date().toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</p><h2>ملخص نشاط كل معلم</h2>'+table(['المعلم','مرات الدخول','تقارير الغياب','تقارير السلوك','التقريران معًا','طباعة التنبيه الرسمي'],rows)+'<h2>تفصيل الدخول اليومي</h2>'+table(['المعلم','اليوم','مرات الدخول'],daily)+'<h2>تفصيل الدخول الأسبوعي</h2>'+table(['المعلم','الأسبوع','مرات الدخول'],weekly)+'<h2>سجل العمليات وتواريخ الطباعة</h2>'+table(['التاريخ والوقت','المعلم','العملية'],details)+'<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقبة أداء معلمي شؤون الطلبة</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#172b3a;margin:24px}h1{font-size:20px;margin:0 0 8px}p{font-size:12px;color:#526577}h2{font-size:15px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:center}th{background:#eaf1f6}td:first-child{text-align:right}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}}</style></head><body><h1>تقرير مراقبة أداء معلمي شؤون الطلبة</h1><p>الفترة: '+esc(data.from)+' إلى '+esc(data.to)+' | تاريخ إعداد التقرير: '+esc(new Date().toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))+'</p><h2>ملخص نشاط كل معلم</h2>'+table(['المعلم','مرات الدخول','تقارير الغياب','تقارير السلوك','التقريران معًا','طباعة رسمية مسلّمة','المجموع'],rows)+'<h2>تفصيل الدخول اليومي</h2>'+table(['المعلم','اليوم','مرات الدخول'],daily)+'<h2>تفصيل الدخول الأسبوعي</h2>'+table(['المعلم','الأسبوع','مرات الدخول'],weekly)+'<h2>سجل العمليات وتواريخ الطباعة</h2>'+table(['التاريخ والوقت','المعلم','العملية'],details)+'<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
 /* ============ Reports ============ */

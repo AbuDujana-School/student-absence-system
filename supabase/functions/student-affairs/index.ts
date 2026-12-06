@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -1227,15 +1227,37 @@ async function handle(req: Request) {
       const [{ data: teacherRows, error: teacherError }, { data: events, error: eventsError }] = await Promise.all([
         db.from("teachers").select("name,role,permissions").eq("role", "teacher").order("name", { ascending: true }),
         db.from("student_affairs_activity_events").select("id,event_type,actor_type,actor_name,session_hash,created_at,metadata")
+          .eq("actor_type", "teacher")
           .not("session_hash", "is", null)
           .gte("created_at", startInclusive).lt("created_at", endExclusive)
           .order("created_at", { ascending: false }).limit(10000),
       ]);
       if (teacherError || eventsError) throw new Error("تعذر تحميل سجل مراقبة الأداء.");
-      const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true ||
-        ["team_leader", "supervisor", "visitor"].includes(String(row.permissions?.student_affairs_role || "")))
+      const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true)
         .map((row: any) => ({ name: String(row.name || "") })).filter((row: any) => row.name);
-      return reply(200, { teachers, events: events || [], tracking_started_at: "2026-11-23T00:00:00.000Z" });
+
+      // Older versions recorded an official print even when the teacher did not confirm delivery.
+      // Re-check every historic print against the notice IDs and their persisted delivery flags.
+      const rawEvents = events || [];
+      const printNoticeIds = [...new Set(rawEvents
+        .filter((event: any) => event.event_type === "formal_warning_print")
+        .flatMap((event: any) => Array.isArray(event.metadata?.notice_ids)
+          ? event.metadata.notice_ids.map((id: unknown) => String(id))
+          : [])
+        .filter((id: string) => id.length > 0))];
+      const deliveredById = new Map<string, boolean>();
+      for (let offset = 0; offset < printNoticeIds.length; offset += 500) {
+        const batchIds = printNoticeIds.slice(offset, offset + 500);
+        const { data: noticeRows, error: noticeReadError } = await db.from("student_affairs_notice_issues")
+          .select("id,delivered").in("id", batchIds);
+        if (noticeReadError) throw new Error("تعذر التحقق من حالة تسليم التنبيهات الرسمية.");
+        for (const notice of noticeRows || []) deliveredById.set(String(notice.id), notice.delivered === true);
+      }
+      const verifiedEvents = rawEvents.filter((event: any) =>
+        event.event_type !== "formal_warning_print" ||
+        areNoticeIdsConfirmedDelivered(event.metadata?.notice_ids, deliveredById)
+      );
+      return reply(200, { teachers, events: verifiedEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" });
     } catch (error) {
       console.error("Student Affairs activity report failed:", error);
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
@@ -2494,33 +2516,34 @@ async function handle(req: Request) {
       if (eventType === "module_access") {
         if (!hasFullAdministrativeAccess(p) && !(await hasStudentAffairsAccess(p))) return reply(403, { error: "غير مصرح بتسجيل دخول شؤون الطلبة." });
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق النشاط." });
-        const { error } = await db.from("student_affairs_activity_events").upsert({
+        const { error } = await db.from("student_affairs_activity_events").insert({
           event_type: "module_access", actor_type: p.type, actor_name: p.name,
           session_hash: activitySessionHash,
           metadata: { source: "student_affairs_module", audit_version: 3 }
-        }, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
-        if (error) throw error;
-        return reply(200, { ok: true });
+        });
+        if (error && !isActivitySessionDeduplicationConflict(error)) throw error;
+        return reply(200, { ok: true, deduplicated: isActivitySessionDeduplicationConflict(error) });
       }
       if (eventType === "formal_warning_print") {
         if (permissions.can_print_attendance !== true && permissions.can_print_behavior !== true) return reply(403, { error: "لا تملك صلاحية طباعة الإنذارات الرسمية." });
         const { data: recentIssues, error: issueReadError } = await db.from("student_affairs_notice_issues")
-          .select("id,issued_at").eq("issued_by_name", p.name)
+          .select("id,issued_at,delivered").eq("issued_by_name", p.name)
           .order("issued_at", { ascending: false }).limit(1000);
         if (issueReadError) throw issueReadError;
         const latestIssueAt = recentIssues?.[0]?.issued_at;
         const batchRows = latestIssueAt ? (recentIssues || []).filter((row: any) => row.issued_at === latestIssueAt) : [];
         if (!batchRows.length) return reply(409, { error: "لا يوجد إصدار رسمي حديث مرتبط بحسابك لتسجيل طباعته." });
+        if (!isConfirmedDeliveredNoticeBatch(batchRows)) return reply(409, { error: "لا يمكن احتساب الطباعة الرسمية قبل تأكيد تسليم جميع التنبيهات للطلبة." });
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق الطباعة." });
-        const { error } = await db.from("student_affairs_activity_events").upsert({
+        const { error } = await db.from("student_affairs_activity_events").insert({
           event_type: "formal_warning_print", actor_type: p.type, actor_name: p.name,
           session_hash: activitySessionHash,
           metadata: {
-            // One official warning action is one event, irrespective of students, violations, or pages.
+            // Every completed print-dialog action is a separate event, including repeat prints in one login session.
             warning_count: 1, notice_count: batchRows.length, notice_ids: batchRows.map((row: any) => row.id),
-            issue_timestamp: latestIssueAt, source: "official_notice_print", audit_version: 3
+            issue_timestamp: latestIssueAt, source: "official_notice_print", audit_version: 4
           }
-        }, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
+        });
         if (error) throw error;
         return reply(200, { ok: true, warning_count: 1, notice_count: batchRows.length });
       }
@@ -2565,6 +2588,9 @@ async function handle(req: Request) {
       return reply(200, { notices: rows, permissions });
     }
     if (mode === "notice_issue_commit") {
+      if (!hasNoticeDeliveryConfirmation(body.delivered)) {
+        return reply(400, { error: "يجب تأكيد تسليم جميع التنبيهات للطلاب قبل اعتماد الإصدار الرسمي." });
+      }
       const issuedOn = body.issued_on;
       const rangeFrom = body.range_from == null ? "2000-01-01" : String(body.range_from);
       const rangeTo = body.range_to == null ? issuedOn : String(body.range_to);
@@ -2618,7 +2644,7 @@ async function handle(req: Request) {
         selected_types: selectedTypes, threshold, period_end: rangeTo
       });
       if (!candidates.length) return reply(200, { issued: [], candidates: [], message: "لا يوجد طالب تجاوز الحد المحدد خلال الفترة الجديدة." });
-      const delivered = body.delivered === true;
+      const delivered = hasNoticeDeliveryConfirmation(body.delivered);
       const payload = candidates.map(candidate => ({
         class_name: candidate.class_name, student_name: candidate.student_name, issued_on: issuedOn,
         issued_by_type: p.type, issued_by_name: p.name, delivered, threshold,
@@ -2750,10 +2776,9 @@ async function handle(req: Request) {
       }
       if (activityRows.length) {
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق الاطلاع." });
-        const { error: activityError } = await db.from("student_affairs_activity_events")
-          .upsert(activityRows, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
-        if (activityError) {
-          console.error("Student Affairs report-view audit upsert failed:", activityError);
+        const { error: activityError } = await db.from("student_affairs_activity_events").insert(activityRows);
+        if (activityError && !isActivitySessionDeduplicationConflict(activityError)) {
+          console.error("Student Affairs report-view audit insert failed:", activityError);
           return reply(500, { error: "تعذر توثيق عملية الاطلاع؛ لم يتم اعتماد عرض التقرير. حاول مرة أخرى." });
         }
       }

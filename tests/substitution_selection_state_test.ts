@@ -98,8 +98,8 @@ Deno.test("additional teacher search reads the same complete candidate projectio
 });
 
 Deno.test("review redesign preserves the existing atomic save, WhatsApp, and official A4 print pipelines", () => {
-  const save = section("window.substitutionSavePlan=async function(){", "\n  function buildShareMessage(){");
-  const share = section("window.substitutionShareWhatsapp=function(){", "\n  window.substitutionPrintPdf=async function(){");
+  const save = section("window.substitutionSavePlan=async function(){", "\n  async function buildShareMessage(){");
+  const share = section("window.substitutionShareWhatsapp=async function(){", "\n  window.substitutionPrintPdf=async function(){");
   const print = section("window.substitutionPrintPdf=async function(){", "\n  window.substitutionLoadStats=async function(){");
   assert(save.includes("timetable_substitution_batch_save"), "Approval must continue through the existing atomic server action");
   assert(share.includes("buildShareMessage()"), "WhatsApp must use the existing current-plan message builder");
@@ -115,12 +115,12 @@ Deno.test("department options use a softer modern glass treatment and the smart 
 });
 
 Deno.test("WhatsApp uses the requested department/date/absent-teacher/lesson message layout", () => {
-  const share = section("function buildShareMessage(){", "\n  window.substitutionShareWhatsapp=function(){");
-  assert(share.includes("data-reserve-department-title"), "The department title must be read dynamically from the active school department");
+  const share = section("async function buildShareMessage(){", "\n  window.substitutionShareWhatsapp=async function(){");
+  assert(share.includes("getReserveAbsentTeacherDepartmentMap(archiveRows,orderedGroups.map(group=>group.name))"), "Each absent teacher's department must be resolved from the saved assignment archive");
   assert(share.includes("✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨"), "The share must use the approved report title");
-  assert(share.includes('message+="📚 *المادة:* "+tick+department+tick+"\\n";'), "The selected department must be shown as the subject");
+  assert(share.includes('message+="📚 *قسم المعلم الغائب:* "+tick+absentTeacherDepartment+tick+"\\n\\n";'), "The absent teacher's own department must be shown, even when an administrator assigns the reserve lesson");
   assert(share.includes('message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";'), "The Arabic weekday and date must be shown in bold");
-  assert(share.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";'), "Each absent teacher must be numbered in Arabic and shown in inline code");
+  assert(share.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n";'), "Each absent teacher must be numbered in Arabic and shown in inline code");
   assert(share.includes('message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||\'غير محدد\')+tick+"\\n";'), "Each lesson must use the requested bullet and class formatting");
   assert(share.includes('message+="   ↳ *الاحتياط:* *"+String(row.substitute||\'لم يحدد\')+"*\\n\\n";'), "Each substitute must appear bold on its own indented line");
   assert(share.includes("formatArabicDigits(new Intl.NumberFormat('en-US'"), "Period digits must be converted to Arabic digits");
