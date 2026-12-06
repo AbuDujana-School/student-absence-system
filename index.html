@@ -10739,7 +10739,8 @@ function filterStudentAffairsActivityTeachers(){
     if(match)visible++;
   });
   const empty=host.querySelector('#saActivityNoTeacherMatches');
-  if(empty)empty.hidden=visible!==0||!query;
+  const hasTeachers=Array.isArray(window.studentAffairsActivitySnapshot?.teachers)&&window.studentAffairsActivitySnapshot.teachers.length>0;
+  if(empty)empty.hidden=!hasTeachers||visible!==0||!query;
 }
 function renderStudentAffairsActivityEventDetails(teacherName){
   const data=window.studentAffairsActivitySnapshot;
