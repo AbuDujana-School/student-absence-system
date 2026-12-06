@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "index.html"
+      - "reserve-workflow.js"
       - "pearl-emerald-royale.css"
       - "tests/pearl_emerald_visual_preview.spec.cjs"
       - ".github/workflows/pearl-emerald-visual-preview.yml"
