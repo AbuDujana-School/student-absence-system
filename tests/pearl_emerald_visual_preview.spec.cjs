@@ -329,7 +329,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     const dateInput = document.getElementById("substitutionDate");
     if (!dateInput) throw new Error("Reserve assignment date input is missing");
     dateInput.value = base.toISOString().slice(0, 10);
-    dateInput.dispatchEvent(new Event("change", { bubbles: true }));
+    // Set the fixture date without dispatching change: its production handler already
+    // starts a loader, and the explicit awaited call below must be the only request.
     window.subxNavigateToScreen("absentees", false);
     await window.substitutionLoadAbsentees();
   });
