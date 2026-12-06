@@ -90,19 +90,27 @@ test('the canonical picker selection is reused by the absentee checkbox handler 
  assert.match(html,/const sharedReason=window\.__mainReserveAbsenceReasons\?\.\[reasonKey\]/);
 });
 
-test('canonical reserve date picker provides an Arabic month calendar with school-day restrictions',()=>{
+test('reserve date step shows only the today and distribution-date cards with a native date picker',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"));
- assert.ok(workflow.includes('data-date-quick="today"'));
- assert.ok(workflow.includes('data-date-quick="next-school"'));
- assert.ok(workflow.includes("data-calendar-date"));
- assert.ok(workflow.includes("weekday>4"));
- assert.ok(workflow.includes("selected<todayValue()"));
+ assert.ok(workflow.includes('id="subxTodayDateText"'));
+ assert.ok(workflow.includes('id="subxDateTomorrowButton"'));
+ assert.ok(workflow.includes('id="subxDateRelativeText">غدًا</strong>'));
+ assert.ok(workflow.includes('id="subxDateFullText"'));
+ assert.ok(workflow.includes("dateInput.showPicker()"));
+ assert.ok(workflow.includes("dateInput.addEventListener(\"input\","));
+ assert.ok(workflow.includes("dateInput.addEventListener(\"change\",refreshDisplay)"));
+ assert.ok(workflow.includes("schoolDay(selected)"));
+ assert.ok(workflow.includes("initial&&selected===today"));
+ assert.ok(workflow.includes("defaultDistributionDate"));
+ assert.ok(workflow.includes("timeZone:\"Asia/Muscat\""));
  assert.ok(workflow.includes("distributionDate.min=today"));
  assert.ok(workflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'));
  assert.ok(html.includes('id="substitution-date-picker-premium-v1"'));
- assert.ok(html.includes("subx-calendar-days"));
- assert.ok(html.includes("html.dark #substitutionView .subx-calendar-panel"));
+ assert.ok(html.includes(".subx-date-today-box"));
+ assert.ok(html.includes(".subx-date-tomorrow-box"));
+ assert.doesNotMatch(workflow,/subxCanonicalDatePicker|data-date-quick|subx-calendar-panel/);
+ assert.doesNotMatch(html,/subxCanonicalDatePicker|subx-calendar-panel|subx-date-quick-actions/);
 });
 test('initial reserve date normalization does not synthesize change events during unrelated app startup',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
@@ -142,14 +150,17 @@ test('midnight refresh avoids background archive requests when the legacy archiv
  assert.match(workflow,/if\(reserveIsDailyArchivePanelVisible\(\)\)await window\.timetableDailyLoadArchive/);
 });
 
-test('the canonical date picker uses Muscat-local dates and synchronizes the original date input',()=>{
+test('reserve date selection uses Muscat-local dates and keeps the legacy date synchronized',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes('timeZone:"Asia/Muscat"'));
  assert.ok(workflow.includes("distributionDate.min=today"));
- assert.ok(workflow.includes('dateInput.dispatchEvent(new Event("input"'));
- assert.ok(workflow.includes('dateInput.dispatchEvent(new Event("change"'));
+ assert.ok(workflow.includes("defaultDistributionDate"));
+ assert.ok(workflow.includes("dateInput.showPicker()"));
+ assert.ok(workflow.includes('dateInput.addEventListener("change",refreshDisplay)'));
  assert.ok(workflow.includes("canonicalLegacyDateSync"));
  assert.ok(workflow.includes("nextSchoolDay"));
+ const datePicker=workflow.slice(workflow.indexOf("function installCanonicalReserveDatePicker"),workflow.indexOf('const root=$("substitutionView");'));
+ assert.doesNotMatch(datePicker,/dispatchEvent/,"date initialization and native date selection must not synthesize user events");
  assert.doesNotMatch(adapter,/data-day="0"|data-day="1"/);
  assert.doesNotMatch(html,/data-day="0"|data-day="1"/);
 });
