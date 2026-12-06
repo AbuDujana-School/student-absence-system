@@ -214,7 +214,7 @@ test("reserve workspace does not prefetch preview or statistics when the view is
   }, { integration, generalAdminHelper, reserveCapabilityHelper });
   await page.waitForTimeout(0);
   expect(await page.evaluate(() => window.reserveReads), "Visibility at page startup must not trigger reserve network reads").toEqual({ preview: 0, stats: 0 });
-  expect(await page.evaluate(() => ({ value: document.getElementById("substitutionDate").value, changes: window.reserveDateChanges })), "Initial date normalization must be silent").toEqual({ value: "2026-11-25", changes: 0 });
+  expect(await page.evaluate(() => ({ value: document.getElementById("substitutionDate").value, changes: window.reserveDateChanges })), "Initial date normalization must be silent and default to the next date").toEqual({ value: "2026-11-26", changes: 0 });
   await page.locator("#substitutionDashboardCard").click();
   await page.waitForFunction(() => window.reserveReads.preview === 1 && window.reserveReads.stats === 1);
   expect(await page.evaluate(() => window.reserveReads), "Explicit dashboard action must still initialize the reserve workspace").toEqual({ preview: 1, stats: 1 });
