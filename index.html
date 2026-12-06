@@ -4752,7 +4752,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
             <h5 class="mb-2 text-sm font-black text-slate-800 dark:text-white">سجل العمليات بالتاريخ والوقت</h5>
             <div id="saActivityEventTable" class="overflow-x-auto"></div>
           </div>
-          <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">ملاحظة توثيقية: يبدأ تسجيل الأنشطة من تاريخ تفعيل هذه الميزة؛ لا يمكن استرجاع زيارات أو عمليات سابقة لم تكن مسجلة في النظام. ويعني سجل الطباعة أن نافذة الطباعة الرسمية فُتحت بعد الاعتماد؛ ولا يستطيع المتصفح تأكيد خروج الورق من الطابعة أو معرفة ما إذا ألغى المستخدم نافذة الطباعة.</p>
+          <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">ملاحظة توثيقية: يبدأ تسجيل الأنشطة من تاريخ تفعيل هذه الميزة؛ لا يمكن استرجاع عمليات سابقة لم تكن مسجلة. ولا تُحتسب الطباعة إلا بعد الاعتماد الرسمي وتأكيد تسليم جميع تنبيهات الدفعة للطلبة ثم فتح مسار الطباعة. ولا يستطيع المتصفح التحقق مادياً من خروج الورق من الطابعة.</p>
         </section>
 
       </section>
@@ -10689,7 +10689,7 @@ async function loadStudentAffairsActivityStats() {
     const dateLabel=k=>new Date(k+'T12:00:00+04:00').toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat',year:'numeric',month:'long',day:'numeric'});
     const weekStart=k=>{const d=new Date(k+'T12:00:00+04:00');const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10);};
     const weekEnd=k=>{const d=new Date(weekStart(k)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10);};
-    const labels={module_access:'دخول شؤون الطلبة',absence_report_view:'اطلاع على تقارير الغياب',behavior_report_view:'اطلاع على تقارير السلوكيات',combined_report_view:'اطلاع على تقارير الغياب والسلوك معًا',formal_warning_print:'طباعة تنبيه رسمي'};
+    const labels={module_access:'دخول شؤون الطلبة',absence_report_view:'اطلاع على تقارير الغياب',behavior_report_view:'اطلاع على تقارير السلوكيات',combined_report_view:'اطلاع على تقارير الغياب والسلوك معًا',formal_warning_print:'طباعة رسمية مسلّمة للطلبة'};
     const byName=new Map(teachers.map(t=>[t.name,{name:t.name,access:0,absence:0,behavior:0,combined:0,printed:0,events:[]}]));
     const daily=new Map(),weekly=new Map();
     events.forEach(ev=>{
