@@ -1,0 +1,81 @@
+name: Reserve UI quality gate
+
+on:
+  push:
+    branches:
+      - ui/reserve-glass-contrast-polish-on-main
+    paths:
+      - "index.html"
+      - "reserve-workflow.js"
+      - "tests/reserve-ui-browser.spec.cjs"
+      - "tests/reserve-premium-wizard_test.ts"
+      - "tests/reserve_archive_refresh_test.ts"
+      - "tests/substitution_multi_department_ui_test.mjs"
+      - "tests/substitution_selection_state_test.ts"
+      - "tests/substitution_single_screen_adapter_test.mjs"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - ".github/workflows/reserve-ui-quality-gate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reserve-ui-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reserve-regression:
+    name: Reserve behavior and visual regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out tested commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install Playwright
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
+      - name: Run Node regression tests
+        run: |
+          node --test \
+            tests/substitution_multi_department_ui_test.mjs \
+            tests/substitution_single_screen_adapter_test.mjs
+      - name: Run Deno regression tests
+        run: |
+          deno test \
+            tests/reserve-premium-wizard_test.ts \
+            tests/reserve_archive_refresh_test.ts \
+            tests/substitution_selection_state_test.ts
+      - name: Run reserve workspace browser tests
+        run: npx playwright test tests/reserve-ui-browser.spec.cjs --reporter=line
+      - name: Start isolated read-only visual preview
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/reserve-preview.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/reserve-preview.log
+          exit 1
+      - name: Capture desktop, mobile and dark-mode evidence
+        env:
+          PEARL_PREVIEW_URL: http://127.0.0.1:4173/index.html
+        run: npx playwright test tests/pearl_emerald_visual_preview.spec.cjs --reporter=line
+      - name: Upload test reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reserve-ui-quality-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
