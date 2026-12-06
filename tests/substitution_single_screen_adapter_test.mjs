@@ -115,7 +115,7 @@ test('reserve date step shows only the today and distribution-date cards with a 
 test('initial reserve date normalization does not synthesize change events during unrelated app startup',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  const start=workflow.indexOf('const enforceNoPastDistributionDate=()=>{');
- const end=workflow.indexOf('const dateCard=distributionDate.closest',start);
+ const end=workflow.indexOf('let dateCard=distributionDate.closest',start);
  assert.ok(start>=0&&end>start);
  const normalize=workflow.slice(start,end);
  assert.match(normalize,/distributionDate\.value=today/);
