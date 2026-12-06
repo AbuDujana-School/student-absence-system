@@ -5,6 +5,7 @@ import { matchSystemTeacherName, type SystemTeacher } from "../timetable-managem
 import {
   buildLessonNotificationEvents,
   buildLessonNotificationCopy,
+  buildInitialLessonNotificationDeliveryRows,
   substitutionAssignmentsToLessonCells,
   hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
@@ -425,21 +426,14 @@ Deno.serve(async (request: Request) => {
       scheduled_at: event.scheduledAt, class_sections: event.classSections, subject: event.subject,
       is_reserve: event.isReserve,
     }]));
-    const subscriptionByTeacher = new Map<string, typeof subscriptions>();
-    for (const subscription of activeSubscriptions) {
-      const list = subscriptionByTeacher.get(subscription.teacher_name) || [];
-      list.push(subscription);
-      subscriptionByTeacher.set(subscription.teacher_name, list);
-    }
-
-    const deliveryRows = [];
-    // Create rows only for new due events. Older dispatchEvents can only be
-    // retried when a pending delivery row already exists in the ledger.
-    for (const event of dueEvents) {
-      for (const subscription of subscriptionByTeacher.get(event.teacherName) || []) {
-        deliveryRows.push({ event_id: event.id, endpoint: subscription.endpoint });
-      }
-    }
+    // New deliveries use the dispatcher's captured "now" explicitly.
+    // The database default is evaluated after that timestamp and would make
+    // the same-cycle retry_after <= now filter defer delivery until next minute.
+    const deliveryRows = buildInitialLessonNotificationDeliveryRows(
+      dueEvents,
+      activeSubscriptions,
+      now,
+    );
     if (deliveryRows.length) {
       const { error } = await db.from("teacher_lesson_notification_deliveries")
         .upsert(deliveryRows, { onConflict: "event_id,endpoint", ignoreDuplicates: true });
