@@ -364,6 +364,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     // Use only a local fixture: no real teacher identity, school records or backend call.
     window.timetableLoadOtherDepartmentOptions = async () => [];
     window.renderSubstitutionOtherTeacherChoices = () => {};
+    // This is a static design preview: do not issue background statistics reads.
+    window.substitutionLoadStats = async () => {};
     // Keep the production absence-reason picker active; only the teacher list and
     // timetable response are synthetic and isolated from school data.
     const omanToday = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
