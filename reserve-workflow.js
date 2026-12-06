@@ -2403,7 +2403,8 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     });
     dateInput.addEventListener("input",refreshDisplay);
     dateInput.addEventListener("change",refreshDisplay);
-    if(!dateInput.value||dateInput.value<todayValue()||!schoolDay(dateInput.value))dateInput.value=todayValue();
+    const defaultSchoolDate=schoolDay(todayValue())?todayValue():nextSchoolDay();
+    if(!dateInput.value||dateInput.value<todayValue()||!schoolDay(dateInput.value))dateInput.value=defaultSchoolDate;
     setVisibleMonth(dateInput.value);
     refreshDisplay();
   }
