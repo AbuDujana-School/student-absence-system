@@ -72,6 +72,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261120120000_fix_notice_period_end_validation.sql
       - name: Apply Student Affairs activity monitoring migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123170000_student_affairs_activity_monitor.sql
+      - name: Apply Student Affairs combined activity event migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123183000_student_affairs_combined_activity_print_audit.sql
+      - name: Apply Student Affairs session activity deduplication migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261123210000_student_affairs_session_activity_dedupe.sql
+      - name: Allow repeat official warning print audit events
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261206100000_student_affairs_repeat_print_audit.sql
       - name: Verify Student Affairs activity ledger isolation and append-only privileges
         run: psql -v ON_ERROR_STOP=1 -f supabase/functions/student-affairs/tests/sql/activity_monitor_ledger.sql
       - name: Verify official notice period date handling
