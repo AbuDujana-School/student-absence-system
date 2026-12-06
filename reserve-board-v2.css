@@ -105,7 +105,7 @@
  #substitutionView .subx-v2-mobile-action{flex:none;border-radius:999px;padding:6px 8px;background:rgba(22,140,133,.09);color:#0d776e;font-size:9px;font-weight:950}
  #substitutionView .subx-v2-no-lessons{margin:0;color:#84909b;font-size:10px}
  #substitutionView .subx-v2-mobile-actions.is-active{position:fixed!important;z-index:210!important;inset-inline:10px!important;bottom:0!important;display:flex!important;gap:9px;padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px));border:1px solid rgba(183,141,75,.35);border-bottom:0;border-radius:19px 19px 0 0;background:rgba(248,247,240,.96);box-shadow:0 -12px 36px rgba(24,54,83,.16);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
- #substitutionView .subx-wrapper{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
+ #substitutionView .subx-wrapper.has-v2-mobile-dock{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
 }
 @media(max-width:390px){#substitutionView .subx-v2-board-card,#substitutionView .subx-v2-fairness-card{padding:12px;border-radius:20px}#substitutionView .subx-v2-card-heading p{font-size:10px}#substitutionView .subx-v2-metric b{font-size:18px}}
 html.dark #substitutionView .subx-v2-board-card,html.dark #substitutionView .subx-v2-fairness-card{border-color:rgba(213,166,74,.25);background:radial-gradient(circle at 100% 0,rgba(213,166,74,.09),transparent 35%),linear-gradient(145deg,rgba(18,36,52,.97),rgba(13,48,55,.96));box-shadow:0 19px 46px rgba(0,0,0,.23),inset 0 1px 0 rgba(255,255,255,.06)}
