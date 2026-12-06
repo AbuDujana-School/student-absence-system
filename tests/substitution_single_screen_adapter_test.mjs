@@ -113,7 +113,8 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(html.includes(".subx-date-today-box"));
  assert.ok(html.includes(".subx-date-tomorrow-box"));
  assert.ok(html.includes(".subx-date-picker-host"));
- assert.match(html,/subx-date-native-overlay[\\s\\S]*pointer-events:auto!important/);
+ assert.ok(html.includes(".subx-date-card-enhanced .subx-date-native-overlay"));
+ assert.ok(html.includes("pointer-events:auto!important"));
  assert.doesNotMatch(workflow,/subxCanonicalDatePicker|data-date-quick|subx-calendar-panel/);
  assert.doesNotMatch(html,/subxCanonicalDatePicker|subx-calendar-panel|subx-date-quick-actions/);
 });
