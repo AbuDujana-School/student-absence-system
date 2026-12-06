@@ -6600,6 +6600,7 @@ let saNoticeLastSettings=null;
 let saNoticeGenerationBusy=false;
 let saNoticeCurrentIssueDate="";
 let saNoticeOfficialCommitted=false;
+let saNoticeOfficialDelivered=false;
 const SA_NOTICE_TYPE_GROUPS=[
   {title:"سجلات الحضور",items:["absent","late","escape","outside"]},
   {title:"السلوكيات",items:["eating","talking","tools","chaos","sleeping","homework","other"]}
@@ -6838,7 +6839,7 @@ function saOpenNoticeModal(){
   noticeModal.classList.remove("hidden");
   document.body.classList.remove("sa-notice-print-mode");
   if(typeof noticeModal.showModal==="function" && !noticeModal.open) noticeModal.showModal();
-  saNoticeLastGenerated=[];saNoticeLastHistory=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeLastHistory=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
 }
 function saCloseNoticeModal(){
   if(saNoticeGenerationBusy)return;
@@ -6850,7 +6851,7 @@ function saCloseNoticeModal(){
 function saNoticeBackToConfig(){
   document.getElementById("saNoticePreviewPanel")?.classList.add("hidden");
   document.getElementById("saNoticePrintRoot").innerHTML="";
-  saNoticeLastGenerated=[];saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
 }
 function saNoticePeriodKey(session){
   let value=session?.period;
@@ -7094,7 +7095,7 @@ async function saGenerateAutomaticNotices(){
     for(let year=startYear;year<=currentYear;year++)jobs.push({className,from:year===startYear?rangeFrom:year+"-01-01",to:year===currentYear?rangeTo:year+"-12-31",year,useAttendance,useBehavior});
   });
   if(!jobs.length){saNoticeSetStatus("لا توجد سجلات ضمن الصفوف والأنواع التي اخترتها.",true);return;}
-  saNoticeLastGenerated=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;
+  saNoticeLastGenerated=[];saNoticeLastSettings=null;saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;
   document.getElementById("saNoticePrintRoot").innerHTML="";
   document.getElementById("saNoticePreviewPanel").classList.add("hidden");
   saNoticeGenerationBusy=true;
@@ -7155,7 +7156,7 @@ function saNoticeBuildAuthoritativeStudent(row){
 async function saNoticeHandlePrint(){
   if(!saNoticeLastGenerated.length){showToast("لا توجد إشعارات مستحقة للطباعة.","error");return;}
   const official=document.getElementById("saNoticeIssueMode")?.value==="official";
-  if(!official){saNoticeOfficialCommitted=false;saPrintAutomaticNotices();return;}
+  if(!official){saNoticeOfficialCommitted=false;saNoticeOfficialDelivered=false;saPrintAutomaticNotices();return;}
   if(saNoticeOfficialCommitted){saPrintAutomaticNotices();return;}
   if(!saNoticeLastSettings){showToast("أعد توليد المعاينة قبل الاعتماد الرسمي.","error");return;}
   const delivered=document.getElementById("saNoticeDelivered")?.checked===true;
@@ -7169,6 +7170,7 @@ async function saNoticeHandlePrint(){
     if(!issued.length)throw new Error(result?.message||"لم يعتمد الخادم أي تنبيه. لم تتم الطباعة الرسمية.");
     saNoticeLastGenerated=issued.map(saNoticeBuildAuthoritativeStudent);
     saNoticeOfficialCommitted=true;
+    saNoticeOfficialDelivered=delivered;
     const pages=saNoticeRenderPreview(saNoticeLastGenerated);
     document.getElementById("saNoticePreviewSummary").textContent="تم الاعتماد الرسمي بنجاح | عدد التنبيهات: "+issued.length+" | صفحات A4 (3 طلاب): "+pages+" | حالة التسليم: "+(delivered?"تم التسليم":"لم يؤكد التسليم")+" | تاريخ الإصدار: "+settings.issuedOn;
     saNoticeSetStatus("تم حفظ التنبيهات رسمياً في سجل الطالب. أصبح لكل طالب رقم تنبيه وتاريخ إصدار محفوظان.",false);
@@ -7190,7 +7192,7 @@ async function saPrintAutomaticNotices(){
       return;
     }
     document.body.classList.add("sa-notice-print-mode");
-    try{window.focus();window.print();if(saNoticeOfficialCommitted){try{await saRequest({action:"reports",report_mode:"activity_event",activity_type:"formal_warning_print"});}catch(auditError){console.warn("Official warning print audit unavailable",auditError);}}}
+    try{window.focus();window.print();if(saNoticeOfficialCommitted&&saNoticeOfficialDelivered){try{await saRequest({action:"reports",report_mode:"activity_event",activity_type:"formal_warning_print"});}catch(auditError){console.warn("Official warning print audit unavailable",auditError);}}}
     catch(error){document.body.classList.remove("sa-notice-print-mode");showToast("تعذرت طباعة الإشعارات.","error");}
   }catch(error){saNoticeSetStatus(error?.message||"تعذر تجهيز معاينة الطباعة.",true);}
 }
