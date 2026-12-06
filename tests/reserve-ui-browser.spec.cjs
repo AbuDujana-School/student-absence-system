@@ -101,6 +101,12 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " today shortcut").toBe("2026-11-24");
       await expect(quickDateNav.locator('[data-date-offset="1"]')).toHaveCount(1);
       await expect(quickDateNav.locator('[data-date-open="1"]')).toBeVisible();
+      await page.evaluate(() => {
+        const date = document.getElementById("substitutionDate");
+        date.showPicker = () => { window.__reserveNativeDatePickerOpened = true; };
+      });
+      await quickDateNav.locator('[data-date-open="1"]').click();
+      expect(await page.evaluate(() => window.__reserveNativeDatePickerOpened), role.id + " explicit calendar button").toBe(true);
       await expect(page.locator("#subxCanonicalDateSummary")).toBeVisible();
       await expect(page.locator("#subxCanonicalDateValue")).toContainText("٢٤ نوفمبر ٢٠٢٦");
       await expect(page.locator("#subxCanonicalDateWeekday")).toContainText("الثلاثاء");
