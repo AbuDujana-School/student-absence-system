@@ -2244,7 +2244,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         '<strong id="subxTodayDateText" aria-live="polite"></strong>'+
       '</section>'+
       '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
-        '<span class="subx-date-box-caption">تاريخ توزيع الاحتياط</span>'+
         '<strong id="subxDateRelativeText">غدًا</strong>'+
         '<span id="subxDateFullText" class="subx-date-full-text"></span>'+
       '</button>';
