@@ -162,6 +162,9 @@ html #substitutionView #subxScreen_hub {
   align-items: stretch;
   gap: clamp(10px, 1.7vw, 18px) !important;
 }
+html #substitutionView #subxScreen_hub.is-visible {
+  display: grid !important;
+}
 html #substitutionView #subxScreen_hub > .subx-hub-rect {
   position: relative;
   isolation: isolate;
