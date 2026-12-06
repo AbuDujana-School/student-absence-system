@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate, isConfirmedDeliveredNoticeBatch } from "./activity_monitor_policy.ts";
+import { omanActivityDateRange, omanTodayIsoDate, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -1235,7 +1235,29 @@ async function handle(req: Request) {
       if (teacherError || eventsError) throw new Error("تعذر تحميل سجل مراقبة الأداء.");
       const teachers = (teacherRows || []).filter((row: any) => row.permissions?.studentAffairs === true)
         .map((row: any) => ({ name: String(row.name || "") })).filter((row: any) => row.name);
-      return reply(200, { teachers, events: events || [], tracking_started_at: "2026-11-23T00:00:00.000Z" });
+
+      // Older versions recorded an official print even when the teacher did not confirm delivery.
+      // Re-check every historic print against the notice IDs and their persisted delivery flags.
+      const rawEvents = events || [];
+      const printNoticeIds = [...new Set(rawEvents
+        .filter((event: any) => event.event_type === "formal_warning_print")
+        .flatMap((event: any) => Array.isArray(event.metadata?.notice_ids)
+          ? event.metadata.notice_ids.map((id: unknown) => String(id))
+          : [])
+        .filter((id: string) => id.length > 0))];
+      const deliveredById = new Map<string, boolean>();
+      for (let offset = 0; offset < printNoticeIds.length; offset += 500) {
+        const batchIds = printNoticeIds.slice(offset, offset + 500);
+        const { data: noticeRows, error: noticeReadError } = await db.from("student_affairs_notice_issues")
+          .select("id,delivered").in("id", batchIds);
+        if (noticeReadError) throw new Error("تعذر التحقق من حالة تسليم التنبيهات الرسمية.");
+        for (const notice of noticeRows || []) deliveredById.set(String(notice.id), notice.delivered === true);
+      }
+      const verifiedEvents = rawEvents.filter((event: any) =>
+        event.event_type !== "formal_warning_print" ||
+        areNoticeIdsConfirmedDelivered(event.metadata?.notice_ids, deliveredById)
+      );
+      return reply(200, { teachers, events: verifiedEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" });
     } catch (error) {
       console.error("Student Affairs activity report failed:", error);
       return reply(500, { error: error instanceof Error ? error.message : "تعذر تحميل سجل مراقبة الأداء." });
