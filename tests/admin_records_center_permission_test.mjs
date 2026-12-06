@@ -29,14 +29,52 @@ test("the appended administrative center script parses as JavaScript", () => {
   assert.doesNotThrow(() => new vm.Script(centerScript));
 });
 
+test("administrative-records scope grants pulse all attendance and behavior indicators without widening dashboard permissions", () => {
+  const start = centerScript.indexOf("function pulseMetricAccess()");
+  const end = centerScript.indexOf("\nfunction pulseCollectDay", start);
+  assert.ok(start >= 0 && end > start, "Pulse metric access resolver must exist");
+  const helper = centerScript.slice(start, end);
+  const user = { name: "Records Center Reviewer" };
+  const createResolver = new Function("isAdminRecordsCenterScopedAccess", "activeUser", "modal", "tab", helper + "; return pulseMetricAccess;");
+
+  const scoped = createResolver(
+    candidate => candidate === user,
+    user,
+    { classList: { contains: () => false } },
+    () => false
+  )();
+  assert.deepEqual(
+    { center: scoped.center, attendance: scoped.attendance, behavior: scoped.behavior },
+    { center: true, attendance: true, behavior: true }
+  );
+
+  const hiddenCenter = createResolver(
+    () => false,
+    user,
+    { classList: { contains: () => true } },
+    key => key === "studstats"
+  )();
+  assert.deepEqual(
+    { center: hiddenCenter.center, attendance: hiddenCenter.attendance, behavior: hiddenCenter.behavior },
+    { center: false, attendance: true, behavior: false }
+  );
+
+  const denied = createResolver(() => false, user, null, () => false)();
+  assert.deepEqual(
+    { center: denied.center, attendance: denied.attendance, behavior: denied.behavior },
+    { center: false, attendance: false, behavior: false }
+  );
+});
+
 test("School Day Pulse and reserve report match the exact mobile-first brief", () => {
   const fullHtml = html;
   const pulseStart = centerScript.indexOf("function pulseData()");
   const pulseEnd = centerScript.indexOf("\nfunction pulseMetricIcon", pulseStart);
   assert.ok(pulseStart >= 0 && pulseEnd > pulseStart);
   const source = centerScript.slice(pulseStart, pulseEnd);
-  assert.match(centerScript, /tab\(['"]studstats['"]\)\s*&&\s*db\.attendance/);
-  assert.match(centerScript, /tab\(['"]behaviorstats['"]\)\s*&&\s*db\.behaviors/);
+  assert.match(centerScript, /access\.attendance\s*&&\s*db\.attendance/);
+  assert.match(centerScript, /access\.behavior\s*&&\s*db\.behaviors/);
+  assert.match(centerScript, /pulseMetricAccess\(\)/);
   assert.match(centerScript, /normalizeBehaviorRecord/);
   assert.match(source, /attendanceDenominator/);
   assert.match(source, /attendanceComplete/);
@@ -619,11 +657,11 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-06-pulse-live-cards-1");
+  assert.equal(appBuild, "2026-12-06-pulse-kpi-access-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
-  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v92';/);
-  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v86';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v93';/);
+  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v87';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });
 
