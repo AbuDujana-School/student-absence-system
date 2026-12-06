@@ -107,6 +107,23 @@ Deno.test("large timetable query results cannot reduce a teacher's schoolwide re
   assertEquals(scope.allowedClasses, ["5/1", "6/1", "7/1"]);
 });
 
+Deno.test("records-center-only administrators receive server-derived read scope for every school class", async () => {
+  const { db, calls } = fixture();
+  const scope = await resolveAppDataScope({
+    type: "admin", adminScope: "additional", name: "Records Center Admin",
+    permissions: { adminRecords: true },
+  }, db);
+  assertEquals(scope, {
+    allowedClasses: ["5/1", "6/1", "7/1"],
+    allowedAttendanceClasses: ["5/1", "6/1", "7/1"],
+    allowedBehaviorClasses: ["5/1", "6/1", "7/1"],
+    adminRecordsCenterAccess: true,
+  });
+  assert(calls.some(([kind, table]) => kind === "from" && table === "classes"));
+  assert(!calls.some(([kind, table]) => kind === "from" && table === "timetable_weekly_cells"));
+  assert(!calls.some(([kind, table]) => kind === "from" && table === "student_affairs_permissions"));
+});
+
 Deno.test("administrators do not trigger teacher timetable or class-grant queries", async () => {
   const { db, calls } = fixture();
   const scope = await resolveAppDataScope({ type: "admin", name: "Admin", permissions: {} }, db);
