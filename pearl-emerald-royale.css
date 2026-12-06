@@ -2150,3 +2150,17 @@
     position: static !important;
   }
 }
+
+
+/* Remove the legacy shimmer pseudo-layer from the smart CTA: it can appear as an
+   empty square after its decorative icon is hidden. Keep the real button untouched. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton::before,
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton::after {
+    content: none !important;
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    animation: none !important;
+  }
+}
