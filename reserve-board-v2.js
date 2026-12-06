@@ -258,5 +258,5 @@
     state.statsPending=false;renderBoard();
   });
   window.addEventListener("subx:stats-error",()=>{state.statsPending=false;renderFairness();});
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+  if(document.readyState==="complete")init();else document.addEventListener("DOMContentLoaded",init,{once:true});
 })();
