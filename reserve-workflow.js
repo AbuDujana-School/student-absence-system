@@ -2493,7 +2493,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const generateButton=$("substitutionGenerateButton");
       if(generateButton){
         generateButton.classList.add("subx-smart-generate-button");
-        generateButton.innerHTML='<span class="subx-smart-generate-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span><span class="subx-smart-generate-label">التوزيع الذكي للاحتياط</span>';
+        generateButton.innerHTML='<span class="subx-smart-generate-icon" aria-hidden="true"><svg class="subx-smart-generate-svg" viewBox="0 0 24 24" focusable="false"><path d="m4 20 9-9"/><path d="m14 5 1.2-2.5L16.5 5 19 6.2l-2.5 1.3-1.3 2.5L14 7.5l-2.5-1.3L14 5Z"/><path d="m19 14 .8 1.7 1.7.8-1.7.8L19 19l-.8-1.7-1.7-.8 1.7-.8L19 14Z"/><path d="m5 3 .6 1.4L7 5l-1.4.6L5 7l-.6-1.4L3 5l1.4-.6L5 3Z"/></svg></span><span class="subx-smart-generate-label">التوزيع الذكي للاحتياط</span>';
       }
       if(!document.getElementById("subxReserveDepartmentChoiceStyles")){
         const style=document.createElement("style");
