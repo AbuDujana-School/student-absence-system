@@ -2194,3 +2194,23 @@
     box-shadow: none !important;
   }
 }
+
+
+/* Font Awesome replaces the legacy <i> with an inline SVG at runtime.
+   Hide that generated SVG in the reserve CTA as well as its source icon. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton > svg,
+  html body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton .subx-smart-generate-icon,
+  html body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton .subx-smart-generate-icon svg {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
