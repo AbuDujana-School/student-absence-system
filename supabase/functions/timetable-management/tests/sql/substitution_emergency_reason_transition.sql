@@ -45,6 +45,28 @@ begin
     raise exception 'Emergency compensation must acquire its group lock before inserts and updates';
   end if;
 
+  if not has_function_privilege('service_role','public.lock_timetable_emergency_compensation_groups()','EXECUTE')
+    or not has_function_privilege('service_role','public.sync_timetable_emergency_compensation_after_update()','EXECUTE') then
+    raise exception 'service_role is missing execution rights for emergency compensation trigger functions';
+  end if;
+  if has_function_privilege('anon','public.lock_timetable_emergency_compensation_groups()','EXECUTE')
+    or has_function_privilege('authenticated','public.lock_timetable_emergency_compensation_groups()','EXECUTE')
+    or has_function_privilege('anon','public.sync_timetable_emergency_compensation_after_update()','EXECUTE')
+    or has_function_privilege('authenticated','public.sync_timetable_emergency_compensation_after_update()','EXECUTE') then
+    raise exception 'Emergency compensation trigger functions must not be directly executable by client roles';
+  end if;
+  if not (
+    select p.prosecdef
+    from pg_proc p
+    where p.oid='public.lock_timetable_emergency_compensation_groups()'::regprocedure
+  ) or not (
+    select p.prosecdef
+    from pg_proc p
+    where p.oid='public.sync_timetable_emergency_compensation_after_update()'::regprocedure
+  ) then
+    raise exception 'Emergency compensation triggers must run as security-definer functions';
+  end if;
+
   -- Two lessons for one absent teacher/day receive one shared +2.00 bonus.
   insert into public.timetable_assignments(
     version_id,teacher_name,assignment_type,weekday,period,assignment_date,
