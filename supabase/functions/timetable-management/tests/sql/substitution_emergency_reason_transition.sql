@@ -29,6 +29,21 @@ begin
   ) then
     raise exception 'Emergency compensation reason-transition trigger is missing';
   end if;
+  if not exists (
+    select 1 from pg_trigger
+    where tgrelid='public.timetable_assignments'::regclass
+      and tgname='timetable_substitution_emergency_compensation_lock_insert'
+      and not tgisinternal
+      and (tgtype & 2)=2 and (tgtype & 4)=4
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgrelid='public.timetable_assignments'::regclass
+      and tgname='timetable_substitution_emergency_compensation_lock_update'
+      and not tgisinternal
+      and (tgtype & 2)=2 and (tgtype & 16)=16
+  ) then
+    raise exception 'Emergency compensation must acquire its group lock before inserts and updates';
+  end if;
 
   -- Two lessons for one absent teacher/day receive one shared +2.00 bonus.
   insert into public.timetable_assignments(
@@ -116,7 +131,7 @@ begin
 
   -- Changing the date moves the bonus again and leaves the old date at zero.
   update public.timetable_assignments
-  set assignment_date=date '2026-11-30'
+  set assignment_date=date '2026-11-30', weekday='الاثنين'
   where id=v_one_id;
 
   v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-11-29:';
