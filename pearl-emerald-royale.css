@@ -2164,3 +2164,15 @@
     animation: none !important;
   }
 }
+
+
+/* Remove the legacy shimmer pseudo-element from the relocated smart-step CTA.
+   It appears as a stray translucent square over the centered label. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton::before,
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton::after {
+    content: none !important;
+    display: none !important;
+    animation: none !important;
+  }
+}
