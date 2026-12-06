@@ -2512,15 +2512,15 @@ async function handle(req: Request) {
         const batchRows = latestIssueAt ? (recentIssues || []).filter((row: any) => row.issued_at === latestIssueAt) : [];
         if (!batchRows.length) return reply(409, { error: "لا يوجد إصدار رسمي حديث مرتبط بحسابك لتسجيل طباعته." });
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق الطباعة." });
-        const { error } = await db.from("student_affairs_activity_events").upsert({
+        const { error } = await db.from("student_affairs_activity_events").insert({
           event_type: "formal_warning_print", actor_type: p.type, actor_name: p.name,
           session_hash: activitySessionHash,
           metadata: {
-            // One official warning action is one event, irrespective of students, violations, or pages.
+            // Every completed print-dialog action is a separate event, including repeat prints in one login session.
             warning_count: 1, notice_count: batchRows.length, notice_ids: batchRows.map((row: any) => row.id),
-            issue_timestamp: latestIssueAt, source: "official_notice_print", audit_version: 3
+            issue_timestamp: latestIssueAt, source: "official_notice_print", audit_version: 4
           }
-        }, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
+        });
         if (error) throw error;
         return reply(200, { ok: true, warning_count: 1, notice_count: batchRows.length });
       }
