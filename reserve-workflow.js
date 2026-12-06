@@ -2804,7 +2804,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const omanToday=()=>typeof getOmanLocalDate==="function"
         ?String(getOmanLocalDate())
         :new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-      const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
       const dateStyleId="subxCanonicalDatePickerPremiumStyles";
       if(!document.getElementById(dateStyleId)){
         const style=document.createElement("style");
@@ -2861,6 +2860,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         // legacy inline handler and preloads reserve data during unrelated app boot.
         if(!distributionDate.value||distributionDate.value<today)distributionDate.value=today;
       };
+      const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
       const formatIsoDate=(value)=>{
         const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||"").trim());
         if(!match)return null;
