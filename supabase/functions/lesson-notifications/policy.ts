@@ -62,6 +62,39 @@ export type LessonNotificationEvent = {
   subject: string;
   isReserve: boolean;
 };
+/**
+ * Build first-attempt rows with the dispatcher's captured timestamp. The
+ * database default for retry_after is evaluated later than the Edge Function's
+ * captured "now"; leaving it implicit makes the same invocation's
+ * retry_after <= now query miss every new row until the next minute.
+ */
+export function buildInitialLessonNotificationDeliveryRows(
+  events: Array<{ id: string; teacherName: string }>,
+  subscriptions: Array<{ teacher_name?: unknown; endpoint?: unknown }>,
+  now: Date,
+): Array<{ event_id: string; endpoint: string; retry_after: string }> {
+  const retryAfter = now.toISOString();
+  const endpointsByTeacher = new Map<string, string[]>();
+  for (const subscription of subscriptions) {
+    const teacherName = String(subscription.teacher_name ?? "").trim();
+    const endpoint = String(subscription.endpoint ?? "").trim();
+    if (!teacherName || !endpoint) continue;
+    const endpoints = endpointsByTeacher.get(teacherName) || [];
+    endpoints.push(endpoint);
+    endpointsByTeacher.set(teacherName, endpoints);
+  }
+
+  return events.flatMap((event) => {
+    const teacherName = String(event.teacherName ?? "").trim();
+    if (!teacherName || !event.id) return [];
+    return (endpointsByTeacher.get(teacherName) || []).map((endpoint) => ({
+      event_id: event.id,
+      endpoint,
+      retry_after: retryAfter,
+    }));
+  });
+}
+
 
 const VALID_DAYS = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
 const MUSCAT_OFFSET_MINUTES = 4 * 60;
