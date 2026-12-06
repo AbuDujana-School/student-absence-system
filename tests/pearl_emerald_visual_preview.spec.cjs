@@ -344,7 +344,36 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await reserveGenerateButton.evaluate(button => button.click());
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(false);
 
-  await absenteeCheckbox.check();
+  await absenteeCheckbox.evaluate(input => {
+    window.__reserveCheckboxDebug = { events: [] };
+    ["pointerdown", "pointerup", "click", "input", "change"].forEach(type => {
+      input.addEventListener(type, event => {
+        window.__reserveCheckboxDebug.events.push({
+          type,
+          checked: input.checked,
+          disabled: input.disabled,
+          defaultPrevented: event.defaultPrevented
+        });
+      }, true);
+    });
+  });
+  try {
+    await absenteeCheckbox.check();
+  } catch (error) {
+    const debug = await page.evaluate(() => {
+      const input = document.querySelector('input[name="substitutionAbsentTeacher"][value="معلم تجريبي"]');
+      return {
+        events: window.__reserveCheckboxDebug?.events || [],
+        checked: input?.checked ?? null,
+        disabled: input?.disabled ?? null,
+        pickerType: typeof window.openSubstitutionAbsenceReasonPicker,
+        reasonCallbackStored: typeof window.__reserveReasonPickerDone,
+        buttonDisabled: document.getElementById("substitutionGenerateButton")?.disabled ?? null,
+        selectedCount: document.getElementById("substitutionSelectedCount")?.textContent || ""
+      };
+    });
+    throw new Error("Reserve checkbox diagnostic: " + JSON.stringify(debug) + " | " + error.message);
+  }
   await expect(absenteeCheckbox).toBeDisabled();
   await expect(reserveGenerateButton).toBeDisabled();
   await page.evaluate(() => {
