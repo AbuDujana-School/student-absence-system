@@ -2290,25 +2290,37 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
-    const tomorrowValue=()=>nextSchoolDay(todayValue(),false);
+    const calendarTomorrowValue=()=>{
+      const date=dateObject(todayValue());
+      if(!date)return todayValue();
+      date.setUTCDate(date.getUTCDate()+1);
+      return isoFromParts(date);
+    };
+    const defaultDistributionDate=()=>{
+      const tomorrow=calendarTomorrowValue();
+      return schoolDay(tomorrow)?tomorrow:nextSchoolDay(tomorrow,true);
+    };
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
       dateInput.min=today;
       dateInput.setAttribute("min",today);
       const selected=String(dateInput.value||"").trim();
-      if(!selected||selected<today||!schoolDay(selected)||(initial&&selected===today)){
-        dateInput.value=tomorrowValue();
+      if(!selected||selected<today||(initial&&selected===today)){
+        dateInput.value=defaultDistributionDate();
+      }else if(!schoolDay(selected)){
+        dateInput.value=nextSchoolDay(selected,false);
       }
     };
     const refreshDisplay=()=>{
       const today=todayValue();
-      const tomorrow=tomorrowValue();
-      const selected=String(dateInput.value||tomorrow).trim();
+      const tomorrow=calendarTomorrowValue();
+      const firstSchoolDate=defaultDistributionDate();
+      const selected=String(dateInput.value||firstSchoolDate).trim();
       const todayText=dateCard.querySelector("#subxTodayDateText");
       const relativeText=dateCard.querySelector("#subxDateRelativeText");
       const fullText=dateCard.querySelector("#subxDateFullText");
       if(todayText)todayText.textContent=formatDate(today);
-      if(relativeText)relativeText.textContent=selected===tomorrow?"غدًا":selected===today?"اليوم":"التاريخ المحدد";
+      if(relativeText)relativeText.textContent=selected===today?"اليوم":selected===tomorrow&&schoolDay(tomorrow)?"غدًا":selected===firstSchoolDate?"أول يوم دراسي قادم":"التاريخ المحدد";
       if(fullText)fullText.textContent=formatDate(selected);
       if(weekdayLabel)weekdayLabel.textContent=formatDate(selected);
       const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
