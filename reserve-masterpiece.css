@@ -157,7 +157,7 @@ html #substitutionView .subx-btn-icon:focus-visible {
 
 /* Home hub — four distinct rooms arranged as a balanced 2 × 2 gallery. */
 html #substitutionView #subxScreen_hub {
-  display: grid !important;
+  display: none !important;
   grid-template-columns: repeat(2, minmax(0,1fr));
   align-items: stretch;
   gap: clamp(10px, 1.7vw, 18px) !important;
