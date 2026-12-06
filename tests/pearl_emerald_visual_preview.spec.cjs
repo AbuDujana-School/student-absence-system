@@ -282,13 +282,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "substitution dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  // The icon library replaces the original <i> with an inline SVG asynchronously.
-  // Do not test the button until that conversion has completed.
+  // The production button now owns its inline SVG; wait for the smart screen to mount
+  // and become active before asserting layout or activating the synthetic click target.
   const reserveGenerateButton = page.locator("#substitutionGenerateButton");
   await expect(reserveGenerateButton).toHaveCount(1);
   await page.evaluate(() => {
-    document.getElementById("substitutionView")?.classList.remove("hidden");
-    document.getElementById("subxScreen_smart")?.classList.remove("hidden");
+    if (typeof window.subxNavigateToScreen !== "function") {
+      throw new Error("Reserve smart-screen navigator was not initialized");
+    }
+    window.subxNavigateToScreen("smart", false);
     const button = document.getElementById("substitutionGenerateButton");
     if (button) {
       button.disabled = false;
@@ -297,11 +299,39 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await page.waitForFunction(() => {
     const button = document.getElementById("substitutionGenerateButton");
-    return !!button && !!button.querySelector("svg") &&
-      !button.querySelector("i.fa-wand-magic-sparkles");
-  }, undefined, { timeout: 30000 });
-  await expect(reserveGenerateButton.locator("svg")).toHaveCount(1);
+    const icon = button?.querySelector(".subx-smart-generate-icon > svg.subx-smart-generate-svg");
+    const label = button?.querySelector(".subx-smart-generate-label");
+    return !!button && !!icon && !!label &&
+      button.closest("#subxScreen_smart")?.classList.contains("is-visible") &&
+      label.textContent.trim() === "إنشاء التوزيع الذكي المقترح";
+  }, undefined, { timeout: 10000 });
+  await expect(reserveGenerateButton).toBeVisible();
+  await expect(reserveGenerateButton).toBeEnabled();
+  await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
   await expect(reserveGenerateButton).toContainText("إنشاء التوزيع الذكي المقترح");
+
+  const buttonGeometry = await reserveGenerateButton.evaluate(button => {
+    const icon = button.querySelector(".subx-smart-generate-icon").getBoundingClientRect();
+    const label = button.querySelector(".subx-smart-generate-label").getBoundingClientRect();
+    return {
+      overlaps: icon.left < label.right && icon.right > label.left &&
+        icon.top < label.bottom && icon.bottom > label.top,
+      scrollWidth: button.scrollWidth,
+      clientWidth: button.clientWidth
+    };
+  });
+  expect(buttonGeometry.overlaps, "The SVG icon must not overlap the button label").toBe(false);
+  expect(buttonGeometry.scrollWidth, "The button contents must fit without clipping").toBeLessThanOrEqual(buttonGeometry.clientWidth + 1);
+
+  await page.screenshot({ path: save("10-substitution-generate-button-svg.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("10-substitution-generate-button-svg-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-generate-button-svg-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve generate button dark mobile");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   await page.evaluate(() => {
     window.__reservePreviewButtonActivated = false;
     // Replace only the action target in this synthetic visual fixture; never invoke
@@ -310,7 +340,6 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await reserveGenerateButton.click({ force: true });
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
-  await page.screenshot({ path: save("10-substitution-generate-button-svg.png"), fullPage: true, animations: "disabled" });
 
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
