@@ -5,6 +5,8 @@ import { matchSystemTeacherName, type SystemTeacher } from "../timetable-managem
 import {
   buildLessonNotificationEvents,
   buildLessonNotificationCopy,
+  buildInitialLessonNotificationDeliveryRows,
+  substitutionAssignmentsToLessonCells,
   hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
   isLessonNotificationDeliveryForTeacher,
@@ -131,6 +133,7 @@ function notificationPayload(event: {
   scheduled_at: string;
   class_sections: unknown;
   subject?: string;
+  is_reserve?: boolean;
 }) {
   const copy = buildLessonNotificationCopy({
     period: event.period,
@@ -138,6 +141,7 @@ function notificationPayload(event: {
     scheduledAt: event.scheduled_at,
     classSections: event.class_sections,
     subject: event.subject,
+    isReserve: event.is_reserve === true,
   });
   return {
     title: copy.title,
@@ -264,12 +268,28 @@ Deno.serve(async (request: Request) => {
       return reply(200, { ok: true, skipped: "no_lesson_alert_or_retry_due", date, weekday });
     }
 
-    const { data: cells, error: cellsError } = await db.from("timetable_weekly_cells")
-      .select("matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
-      .eq("version_id", version.id).eq("weekday", weekday)
-      .eq("cell_status", "teaching").in("period", [...candidatePeriods]);
+    const [
+      { data: cells, error: cellsError },
+      { data: reserveAssignments, error: reserveAssignmentsError },
+    ] = await Promise.all([
+      db.from("timetable_weekly_cells")
+        .select("matched_teacher_name,teacher_source_name,weekday,period,cell_status,class_sections,subject")
+        .eq("version_id", version.id).eq("weekday", weekday)
+        .eq("cell_status", "teaching").in("period", [...candidatePeriods]),
+      db.from("timetable_assignments")
+        .select("version_id,teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject")
+        .eq("version_id", version.id).eq("assignment_date", date).eq("weekday", weekday)
+        .eq("assignment_type", "substitution").in("status", ["assigned", "confirmed"])
+        .in("period", [...candidatePeriods]),
+    ]);
     if (cellsError) throw cellsError;
-    if (!cells?.length) {
+    if (reserveAssignmentsError) throw reserveAssignmentsError;
+
+    const reserveCells = substitutionAssignmentsToLessonCells(reserveAssignments || [], {
+      date, weekday, scheduleVersionId: String(version.id),
+    });
+    const notificationCells = [...(cells || []), ...reserveCells];
+    if (!notificationCells.length) {
       await closeObsoleteRetryDeliveries([...retryEventIds], now);
       return reply(200, { ok: true, skipped: "no_assigned_teachers", date, weekday });
     }
@@ -283,7 +303,7 @@ Deno.serve(async (request: Request) => {
       .map((row) => ({ name: String(row.name || "").trim() }))
       .filter((row) => row.name);
     const cellsByTeacher = new Map<string, LessonCell[]>();
-    for (const cell of cells) {
+    for (const cell of notificationCells) {
       const name = resolveLessonTeacherName(cell.matched_teacher_name, cell.teacher_source_name, systemTeachers);
       if (!name) continue;
       const group = cellsByTeacher.get(name) || [];
@@ -404,22 +424,16 @@ Deno.serve(async (request: Request) => {
     const eventById = new Map(dispatchEvents.map((event) => [event.id, {
       event_id: event.id, teacher_name: event.teacherName, period: event.period, kind: event.kind,
       scheduled_at: event.scheduledAt, class_sections: event.classSections, subject: event.subject,
+      is_reserve: event.isReserve,
     }]));
-    const subscriptionByTeacher = new Map<string, typeof subscriptions>();
-    for (const subscription of activeSubscriptions) {
-      const list = subscriptionByTeacher.get(subscription.teacher_name) || [];
-      list.push(subscription);
-      subscriptionByTeacher.set(subscription.teacher_name, list);
-    }
-
-    const deliveryRows = [];
-    // Create rows only for new due events. Older dispatchEvents can only be
-    // retried when a pending delivery row already exists in the ledger.
-    for (const event of dueEvents) {
-      for (const subscription of subscriptionByTeacher.get(event.teacherName) || []) {
-        deliveryRows.push({ event_id: event.id, endpoint: subscription.endpoint });
-      }
-    }
+    // New deliveries use the dispatcher's captured "now" explicitly.
+    // The database default is evaluated after that timestamp and would make
+    // the same-cycle retry_after <= now filter defer delivery until next minute.
+    const deliveryRows = buildInitialLessonNotificationDeliveryRows(
+      dueEvents,
+      activeSubscriptions,
+      now,
+    );
     if (deliveryRows.length) {
       const { error } = await db.from("teacher_lesson_notification_deliveries")
         .upsert(deliveryRows, { onConflict: "event_id,endpoint", ignoreDuplicates: true });

@@ -33,11 +33,13 @@ export function isAllowedPushEndpoint(value: unknown): value is string {
 
 export type LessonCell = {
   matched_teacher_name?: unknown;
+  teacher_source_name?: unknown;
   weekday?: unknown;
   period?: unknown;
   cell_status?: unknown;
   class_sections?: unknown;
   subject?: unknown;
+  notification_source?: "timetable" | "substitution";
 };
 
 export type PeriodTiming = string | {
@@ -58,7 +60,41 @@ export type LessonNotificationEvent = {
   scheduledAt: string;
   classSections: string[];
   subject: string;
+  isReserve: boolean;
 };
+/**
+ * Build first-attempt rows with the dispatcher's captured timestamp. The
+ * database default for retry_after is evaluated later than the Edge Function's
+ * captured "now"; leaving it implicit makes the same invocation's
+ * retry_after <= now query miss every new row until the next minute.
+ */
+export function buildInitialLessonNotificationDeliveryRows(
+  events: Array<{ id: string; teacherName: string }>,
+  subscriptions: Array<{ teacher_name?: unknown; endpoint?: unknown }>,
+  now: Date,
+): Array<{ event_id: string; endpoint: string; retry_after: string }> {
+  const retryAfter = now.toISOString();
+  const endpointsByTeacher = new Map<string, string[]>();
+  for (const subscription of subscriptions) {
+    const teacherName = String(subscription.teacher_name ?? "").trim();
+    const endpoint = String(subscription.endpoint ?? "").trim();
+    if (!teacherName || !endpoint) continue;
+    const endpoints = endpointsByTeacher.get(teacherName) || [];
+    endpoints.push(endpoint);
+    endpointsByTeacher.set(teacherName, endpoints);
+  }
+
+  return events.flatMap((event) => {
+    const teacherName = String(event.teacherName ?? "").trim();
+    if (!teacherName || !event.id) return [];
+    return (endpointsByTeacher.get(teacherName) || []).map((endpoint) => ({
+      event_id: event.id,
+      endpoint,
+      retry_after: retryAfter,
+    }));
+  });
+}
+
 
 const VALID_DAYS = new Set(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"]);
 const MUSCAT_OFFSET_MINUTES = 4 * 60;
@@ -210,6 +246,51 @@ function classLabels(value: unknown): string[] {
     return "";
   }).filter(Boolean);
 }
+/**
+ * Convert only current, active substitution assignments into notification
+ * cells. This is a read-only notification adapter: it does not write or alter
+ * the substitution workflow, assignment status, or fairness ledger.
+ */
+export function substitutionAssignmentsToLessonCells(
+  assignments: unknown,
+  context: { date: string; weekday: string; scheduleVersionId: string },
+): LessonCell[] {
+  const parsedDate = parseDate(context.date);
+  const weekday = String(context.weekday || "").trim();
+  const versionId = String(context.scheduleVersionId || "").trim();
+  if (!parsedDate || !VALID_DAYS.has(weekday) ||
+      weekdayForDate(parsedDate) !== weekday || !versionId || !Array.isArray(assignments)) return [];
+
+  return assignments.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const row = value as Record<string, unknown>;
+    const teacherName = String(row.teacher_name ?? "").trim();
+    const assignmentDate = String(row.assignment_date ?? "").slice(0, 10);
+    const assignmentWeekday = String(row.weekday ?? "").trim();
+    const period = Number(row.period);
+    if (
+      row.assignment_type !== "substitution" ||
+      !["assigned", "confirmed"].includes(String(row.status ?? "")) ||
+      String(row.version_id ?? "") !== versionId ||
+      assignmentDate !== context.date ||
+      assignmentWeekday !== weekday ||
+      !teacherName ||
+      !Number.isInteger(period) || period < 1 || period > 8
+    ) return [];
+
+    return [{
+      matched_teacher_name: teacherName,
+      teacher_source_name: teacherName,
+      weekday,
+      period,
+      cell_status: "teaching",
+      class_sections: Array.isArray(row.class_sections) ? row.class_sections : [],
+      subject: String(row.subject ?? "").trim(),
+      notification_source: "substitution" as const,
+    }];
+  });
+}
+
 
 
 /**
@@ -223,12 +304,14 @@ export function buildLessonNotificationCopy(input: {
   scheduledAt: string;
   classSections: unknown;
   subject?: unknown;
+  isReserve?: boolean;
 }): { title: string; body: string } {
   const classes = classLabels(input.classSections);
   const classText = classes.length ? classes.join("، ") : "راجع جدولك";
   const classPhrase = classes.length > 1 ? `للصفوف ${classText}` : `للصف ${classText}`;
   const subject = String(input.subject ?? "").trim();
   const subjectSuffix = subject ? ` — ${subject}` : "";
+  const isReserve = input.isReserve === true;
   const periodName = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"][
     input.period - 1
   ] || String(input.period);
@@ -237,13 +320,13 @@ export function buildLessonNotificationCopy(input: {
       timeZone: "Asia/Muscat", hour: "2-digit", minute: "2-digit", hourCycle: "h12",
     }).format(new Date(Date.parse(input.scheduledAt) + 2 * 60_000));
     return {
-      title: "ستبدأ حصتك بعد دقيقتين",
-      body: `استعد لحصتك ${classPhrase}${subjectSuffix} • الحصة ${periodName} • تبدأ ${time}`,
+      title: isReserve ? "لديك حصة احتياط بعد دقيقتين" : "ستبدأ حصتك بعد دقيقتين",
+      body: `استعد ${isReserve ? "لحصة الاحتياط" : "لحصتك"} ${classPhrase}${subjectSuffix} • الحصة ${periodName} • تبدأ ${time}`,
     };
   }
   return {
-    title: "لا تنس تسجيل الغياب",
-    body: `تبقّت دقيقتان على نهاية الحصة ${classPhrase}${subjectSuffix} • الحصة ${periodName}`,
+    title: isReserve ? "تذكير بنهاية حصة الاحتياط" : "لا تنس تسجيل الغياب",
+    body: `تبقّت دقيقتان على نهاية ${isReserve ? "حصة الاحتياط" : "الحصة"} ${classPhrase}${subjectSuffix} • الحصة ${periodName}`,
   };
 }
 
@@ -287,6 +370,11 @@ export function buildLessonNotificationEvents(input: {
 
     const period = Number(cell.period);
     if (!Number.isInteger(period) || period < 1 || period > 8) continue;
+    const isReserve = cell.notification_source === "substitution";
+    const eventIdentity = [
+      input.scheduleVersionId || "active", teacherName, input.date, period,
+      ...(isReserve ? ["reserve"] : []),
+    ];
     const timing = input.periodTimings[String(period)];
     const timingObject = typeof timing === "string" ? { start: timing } : timing;
     const startMinutes = parseClock(timingObject?.start);
@@ -299,12 +387,13 @@ export function buildLessonNotificationEvents(input: {
     // Never guess a lesson end: the -2 minute reminder requires an explicit or valid duration.
     const startIso = muscatWallTimeToIso(input.date, timingObject?.start);
     if (startIso) {
-      const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "start"].join(":");
+      const id = [...eventIdentity, "start"].join(":");
       addEvent({
         id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "start",
         scheduledAt: new Date(Date.parse(startIso) - 2 * 60_000).toISOString(),
         classSections: classLabels(cell.class_sections),
         subject: String(cell.subject ?? "").trim(),
+        isReserve,
       });
     }
     if (endMinutes !== null && endMinutes > startMinutes) {
@@ -313,11 +402,12 @@ export function buildLessonNotificationEvents(input: {
         String(reminderMinutes % 60).padStart(2, "0");
       const reminderIso = muscatWallTimeToIso(input.date, reminderClock);
       if (reminderIso) {
-        const id = [input.scheduleVersionId || "active", teacherName, input.date, period, "ending_soon"].join(":");
+        const id = [...eventIdentity, "ending_soon"].join(":");
         addEvent({
           id, teacherName, scheduleVersionId: input.scheduleVersionId, date: input.date, weekday, period, kind: "ending_soon",
           scheduledAt: reminderIso, classSections: classLabels(cell.class_sections),
           subject: String(cell.subject ?? "").trim(),
+          isReserve,
         });
       }
     }

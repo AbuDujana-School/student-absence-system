@@ -1,6 +1,8 @@
 import {
   buildLessonNotificationEvents,
   buildLessonNotificationCopy,
+  buildInitialLessonNotificationDeliveryRows,
+  substitutionAssignmentsToLessonCells,
   hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
   isLessonNotificationEventWithinWindow,
@@ -23,6 +25,116 @@ const cells: LessonCell[] = [
   { matched_teacher_name: "سالم", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["10/1"], subject: "العلوم" },
   { matched_teacher_name: "أحمد", weekday: "الأحد", period: 5, cell_status: "free", class_sections: [], subject: "" },
 ];
+Deno.test("new delivery rows are eligible in the same dispatcher cycle", () => {
+  const now = new Date("2026-12-06T03:08:00.120Z");
+  const rows = buildInitialLessonNotificationDeliveryRows(
+    [
+      { id: "event-ahmed-1", teacherName: "أحمد" },
+      { id: "event-saleh-1", teacherName: "صالح" },
+    ],
+    [
+      { teacher_name: "أحمد", endpoint: "https://fcm.googleapis.com/device-a" },
+      { teacher_name: "أحمد", endpoint: "https://fcm.googleapis.com/device-b" },
+      { teacher_name: "سالم", endpoint: "https://fcm.googleapis.com/device-c" },
+      { teacher_name: "صالح", endpoint: "https://fcm.googleapis.com/device-d" },
+    ],
+    now,
+  );
+
+  assert(rows.length === 3, "delivery rows were not limited to subscriptions owned by due-event teachers");
+  assert(rows.filter((row) => row.event_id === "event-ahmed-1").length === 2, "all of the teacher's devices were not included");
+  assert(rows.filter((row) => row.event_id === "event-saleh-1").length === 1, "unrelated devices were incorrectly included");
+  assert(rows.every((row) => row.retry_after === now.toISOString()), "new rows did not reuse the dispatcher's captured timestamp");
+  assert(rows.every((row) => Date.parse(row.retry_after) <= now.getTime()), "a newly inserted delivery could remain ineligible until the next minute");
+});
+
+Deno.test("only assigned or confirmed substitution rows for the active date and timetable version become notification cells", () => {
+  const reserveCells = substitutionAssignmentsToLessonCells([
+    {
+      version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 3,
+      teacher_name: "مجيد العجمي", assignment_type: "substitution", status: "assigned",
+      class_sections: ["4/9"], subject: "اللغة الإنجليزية",
+    },
+    {
+      version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 4,
+      teacher_name: "أحمد", assignment_type: "substitution", status: "confirmed",
+      class_sections: ["5/1"], subject: "الرياضيات",
+    },
+    {
+      version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 5,
+      teacher_name: "ملغى", assignment_type: "substitution", status: "cancelled",
+      class_sections: ["6/1"], subject: "العلوم",
+    },
+    {
+      version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 5,
+      teacher_name: "مكتمل", assignment_type: "substitution", status: "completed",
+      class_sections: ["6/2"], subject: "العلوم",
+    },
+    {
+      version_id: "version-b", assignment_date: "2026-12-06", weekday: "الأحد", period: 5,
+      teacher_name: "نسخة أخرى", assignment_type: "substitution", status: "assigned",
+      class_sections: ["6/3"], subject: "العلوم",
+    },
+    {
+      version_id: "version-a", assignment_date: "2026-12-07", weekday: "الاثنين", period: 5,
+      teacher_name: "يوم آخر", assignment_type: "substitution", status: "assigned",
+      class_sections: ["6/4"], subject: "العلوم",
+    },
+    {
+      version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 5,
+      teacher_name: "مناوبة", assignment_type: "duty", status: "assigned",
+      class_sections: ["6/5"], subject: "—",
+    },
+  ], { date: "2026-12-06", weekday: "الأحد", scheduleVersionId: "version-a" });
+
+  assert(reserveCells.length === 2, "cancelled, completed, stale-version, other-date, or non-substitution rows were included");
+  const majeed = reserveCells.find((cell) => cell.matched_teacher_name === "مجيد العجمي");
+  assert(majeed?.notification_source === "substitution", "reserve source marker was not retained");
+  assert(majeed?.cell_status === "teaching", "an active reserve assignment was not treated as a notification lesson");
+  assert(Array.isArray(majeed?.class_sections) && majeed.class_sections[0] === "4/9", "reserve class was not preserved");
+  assert(majeed?.subject === "اللغة الإنجليزية", "reserve subject was not preserved");
+});
+
+Deno.test("reserve lesson notifications are separate from normal lessons and name the reserve duty", () => {
+  const reserveCells = substitutionAssignmentsToLessonCells([{
+    version_id: "version-a", assignment_date: "2026-12-06", weekday: "الأحد", period: 3,
+    teacher_name: "مجيد العجمي", assignment_type: "substitution", status: "assigned",
+    class_sections: ["4/9"], subject: "اللغة الإنجليزية",
+  }], { date: "2026-12-06", weekday: "الأحد", scheduleVersionId: "version-a" });
+  const events = buildLessonNotificationEvents({
+    teacherName: "مجيد العجمي",
+    date: "2026-12-06",
+    weekday: "الأحد",
+    scheduleVersionId: "version-a",
+    cells: [
+      { matched_teacher_name: "مجيد العجمي", weekday: "الأحد", period: 3, cell_status: "teaching", class_sections: ["1/11"], subject: "اللغة الإنجليزية" },
+      ...reserveCells,
+    ],
+    periodTimings: { "3": { start: "09:00", end: "09:45" } },
+  });
+
+  assert(events.length === 4, "normal and reserve start/end events were not kept distinct");
+  const normalStart = events.find((event) => event.kind === "start" && !event.isReserve);
+  const reserveStart = events.find((event) => event.kind === "start" && event.isReserve);
+  const reserveEnd = events.find((event) => event.kind === "ending_soon" && event.isReserve);
+  assert(normalStart && reserveStart && reserveEnd, "normal or reserve events are missing");
+  assert(!normalStart.id.includes(":reserve:"), "normal lesson event identity changed");
+  assert(reserveStart.id.includes(":reserve:start"), "reserve event identity is not distinct");
+  const startCopy = buildLessonNotificationCopy({
+    period: 3, kind: "start", isReserve: true,
+    scheduledAt: reserveStart.scheduledAt, classSections: reserveStart.classSections, subject: reserveStart.subject,
+  });
+  assert(startCopy.title === "لديك حصة احتياط بعد دقيقتين", "reserve start title is not explicit");
+  assert(startCopy.body.includes("للصف 4/9"), "reserve class is not shown");
+  assert(startCopy.body.includes("اللغة الإنجليزية"), "reserve subject is not shown");
+  const endCopy = buildLessonNotificationCopy({
+    period: 3, kind: "ending_soon", isReserve: true,
+    scheduledAt: reserveEnd.scheduledAt, classSections: reserveEnd.classSections, subject: reserveEnd.subject,
+  });
+  assert(endCopy.title === "تذكير بنهاية حصة الاحتياط", "reserve ending title is not explicit");
+  assert(endCopy.body.includes("تبقّت دقيقتان"), "reserve ending reminder timing is missing");
+});
+
 
 Deno.test("only the authenticated teacher's teaching periods for the selected weekday are included", () => {
   const events = buildLessonNotificationEvents({
