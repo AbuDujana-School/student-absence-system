@@ -691,7 +691,7 @@ test("all six School Day Pulse cards are wired to their authoritative school dat
   assert.match(view, /pulseTeacherLatenessSnapshot\(p\.date,!!forceTeacherRefresh\)/);
   assert.match(view, /pulseTeacherAbsenceSnapshot\(p\.date,!!forceTeacherRefresh\)/);
   for (const key of ["absence","escape","behavior","teacherLate","teacherAbsence","classCoverage"]) {
-    assert.match(centerScript, new RegExp("data-arc-detail=\\"?" + key + "\\"?"));
+    assert.ok(centerScript.includes("key==='" + key + "'"), "Missing detail handler for indicator: " + key);
   }
 });
 
