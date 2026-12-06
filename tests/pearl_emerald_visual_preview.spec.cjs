@@ -341,10 +341,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(generateDecorativeIcon.display).toBe("none");
   expect(generateDecorativeIcon.width).toBe("0px");
   expect(generateDecorativeIcon.height).toBe("0px");
+  const generateSvgDisplays = await page.locator("#substitutionGenerateButton > svg").evaluateAll(els => els.map(el => getComputedStyle(el).display));
+  expect(generateSvgDisplays.every(display => display === "none")).toBe(true);
   const generatePseudoContent = await page.locator("#substitutionGenerateButton").evaluate(el => ["::before", "::after"].map(pseudo => getComputedStyle(el, pseudo).content));
   expect(generatePseudoContent.every(content => content === "none")).toBe(true);
   const reserveStylesheetHref = await page.locator('link[rel="stylesheet"][href*="pearl-emerald-royale.css"]').getAttribute("href");
-  expect(reserveStylesheetHref).toContain("v=20261206-13");
+  expect(reserveStylesheetHref).toContain("v=20261206-14");
   const generateLabel = await page.locator("#substitutionGenerateButton").innerText();
   expect(generateLabel).toContain("التوزيع الذكي");
   await page.screenshot({ path: save("13-reserve-wizard-smart-light.png"), fullPage: true, animations: "disabled" });
