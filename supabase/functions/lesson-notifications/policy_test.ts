@@ -1,6 +1,7 @@
 import {
   buildLessonNotificationEvents,
   buildLessonNotificationCopy,
+  buildInitialLessonNotificationDeliveryRows,
   substitutionAssignmentsToLessonCells,
   hasTeacherRecordedAttendanceForPeriod,
   dueLessonNotificationPeriods,
@@ -24,6 +25,29 @@ const cells: LessonCell[] = [
   { matched_teacher_name: "سالم", weekday: "الأحد", period: 4, cell_status: "teaching", class_sections: ["10/1"], subject: "العلوم" },
   { matched_teacher_name: "أحمد", weekday: "الأحد", period: 5, cell_status: "free", class_sections: [], subject: "" },
 ];
+Deno.test("new delivery rows are eligible in the same dispatcher cycle", () => {
+  const now = new Date("2026-12-06T03:08:00.120Z");
+  const rows = buildInitialLessonNotificationDeliveryRows(
+    [
+      { id: "event-ahmed-1", teacherName: "أحمد" },
+      { id: "event-saleh-1", teacherName: "صالح" },
+    ],
+    [
+      { teacher_name: "أحمد", endpoint: "https://fcm.googleapis.com/device-a" },
+      { teacher_name: "أحمد", endpoint: "https://fcm.googleapis.com/device-b" },
+      { teacher_name: "سالم", endpoint: "https://fcm.googleapis.com/device-c" },
+      { teacher_name: "صالح", endpoint: "https://fcm.googleapis.com/device-d" },
+    ],
+    now,
+  );
+
+  assert(rows.length === 3, "delivery rows were not limited to subscriptions owned by due-event teachers");
+  assert(rows.filter((row) => row.event_id === "event-ahmed-1").length === 2, "all of the teacher's devices were not included");
+  assert(rows.filter((row) => row.event_id === "event-saleh-1").length === 1, "unrelated devices were incorrectly included");
+  assert(rows.every((row) => row.retry_after === now.toISOString()), "new rows did not reuse the dispatcher's captured timestamp");
+  assert(rows.every((row) => Date.parse(row.retry_after) <= now.getTime()), "a newly inserted delivery could remain ineligible until the next minute");
+});
+
 Deno.test("only assigned or confirmed substitution rows for the active date and timetable version become notification cells", () => {
   const reserveCells = substitutionAssignmentsToLessonCells([
     {
