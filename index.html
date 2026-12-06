@@ -17755,8 +17755,8 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
  header.querySelector('#subxOpenRulesBtn').addEventListener('click',()=>{let d=root.querySelector('#subxRulesDrawer');if(!d){d=document.createElement('div');d.id='subxRulesDrawer';d.className='subx-overlay hidden';d.innerHTML='<div class="subx-popup-box"><h3 class="font-black text-lg">قواعد العدالة والنقاط</h3><p class="mt-3 text-sm">يُرتب النظام البدلاء وفق قواعد النقاط والعدالة والجدول المعتمد.</p><button class="subx-cta-primary mt-4" type="button">إغلاق</button></div>';root.append(d);d.querySelector('button').onclick=()=>d.classList.add('hidden');}d.classList.remove('hidden');});
  const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go(window.substitutionArchiveOnlyMode===true?'archive':'hub',false);};
  const deptControl=document.getElementById('substitutionOtherDepartments');if(deptControl&&deptControl.tagName==='INPUT'){const label=deptControl.closest('label'),span=label?.querySelector('span'),box=document.createElement('div');box.id='substitutionOtherDepartments';box.className='text-xs font-extrabold';box.innerHTML=span?.innerHTML||'حدد الأقسام المساندة';label?.replaceWith(box);}
- const date=document.getElementById('substitutionDate');if(date){date.min=window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10);if(!date.value)date.value=date.min;}
- // The reserve workflow installs the only quick-date controls (Today and Tomorrow) using Muscat local time.
+ // The canonical reserve workflow owns the simple date display and native date picker.
+
  const next=document.createElement('button');next.type='button';next.className='subx-cta-primary mt-4';next.textContent='التالي: تحديد المعلم الغائب';next.onclick=async()=>{await window.substitutionLoadAbsentees?.();go('absentees');};screens.date.append(next);
  const gen=document.getElementById('substitutionGenerateButton');if(gen)gen.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();await window.substitutionGeneratePlan?.();if(plan&&!plan.classList.contains('hidden'))go('smart');},true);
  const save=document.getElementById('substitutionSaveButton');if(save)save.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();await window.substitutionSavePlan?.();},true);
@@ -20465,409 +20465,37 @@ html.dark #substitutionView #subxGenerateDock #substitutionGenerateButton.subx-s
 
 
 
+
 <style id="substitution-date-picker-premium-v1">
-/* Clear, spacious date selection for the canonical reserve workflow. */
-#substitutionView .subx-date-layout {
-  display:grid!important;
-  grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr)!important;
-  align-items:stretch;
-}
-#substitutionView .subx-date-layout:has(#substitutionOtherDepartmentsWrap.hidden) {
-  grid-template-columns:minmax(0,1fr)!important;
-}
-#substitutionView .subx-date-card-enhanced {
-  position:relative;
-  overflow:visible!important;
-  min-width:0;
-  padding:clamp(16px,2.4vw,24px)!important;
-  border:1px solid rgba(8,125,104,.2)!important;
-  border-radius:26px!important;
-  background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(235,246,240,.94) 62%,rgba(248,242,225,.82))!important;
-  box-shadow:0 16px 38px rgba(23,54,79,.085),inset 0 1px 0 rgba(255,255,255,.92)!important;
-}
-#substitutionView .subx-date-card-enhanced:before {
-  content:"";
-  position:absolute;
-  inset:0 18px auto;
-  height:3px;
-  border-radius:0 0 8px 8px;
-  background:linear-gradient(90deg,#087d68,#0b9b79,#d5a64a);
-}
-#substitutionView .subx-date-card-enhanced>.subx-date-card-label {
-  display:block;
-  margin:0 0 14px!important;
-  color:#173f45!important;
-  font-size:13px!important;
-  font-weight:1000!important;
-}
-#substitutionView #subxCanonicalDatePicker {
-  display:grid;
-  gap:14px;
-  min-width:0;
-}
-#substitutionView .subx-date-picker-topline {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-}
-#substitutionView .subx-date-picker-topline>span {
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  color:#087d68;
-  font-size:11px;
-  font-weight:1000;
-}
-#substitutionView .subx-date-picker-topline>span i {
-  display:grid;
-  place-items:center;
-  width:28px;
-  height:28px;
-  border-radius:9px;
-  background:linear-gradient(145deg,#dff3e9,#c8e8da);
-  color:#087d68;
-}
-#substitutionView .subx-date-picker-topline>small {
-  color:#718493;
-  font-size:10px;
-  font-weight:800;
-}
-#substitutionView .subx-date-picker-summary {
-  display:grid;
-  grid-template-columns:58px minmax(0,1fr) auto;
-  align-items:center;
-  gap:14px;
-  min-width:0;
-  padding:17px;
-  border:1px solid rgba(8,125,104,.15);
-  border-radius:21px;
-  background:linear-gradient(120deg,rgba(255,255,255,.96),rgba(228,244,235,.88));
-  box-shadow:0 9px 23px rgba(23,54,79,.055),inset 0 1px 0 #fff;
-}
-#substitutionView .subx-date-picker-icon {
-  display:grid;
-  place-items:center;
-  width:58px;
-  height:58px;
-  border:1px solid rgba(213,166,74,.48);
-  border-radius:18px;
-  background:linear-gradient(145deg,#0d9475,#075b50);
-  color:#fff;
-  font-size:24px;
-  box-shadow:0 9px 20px rgba(8,125,104,.2),inset 0 1px 0 rgba(255,255,255,.22);
-}
-#substitutionView .subx-date-picker-copy {
-  display:grid;
-  gap:4px;
-  min-width:0;
-}
-#substitutionView .subx-date-picker-copy>small {
-  color:#67808a;
-  font-size:10px;
-  font-weight:900;
-}
-#substitutionView .subx-date-picker-copy>strong {
-  overflow-wrap:anywhere;
-  color:#173f45;
-  font-size:clamp(16px,2vw,22px);
-  font-weight:1000;
-  line-height:1.55;
-}
-#substitutionView .subx-date-picker-copy>span {
-  color:#718493;
-  font-size:10px;
-  font-weight:700;
-}
-#substitutionView .subx-date-open-calendar {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  min-height:46px;
-  padding:10px 14px;
-  border:1px solid rgba(8,125,104,.24);
-  border-radius:14px;
-  background:linear-gradient(135deg,#087d68,#075b50);
-  color:#fff;
-  font-size:11px;
-  font-weight:1000;
-  box-shadow:0 8px 17px rgba(8,125,104,.17),inset 0 1px 0 rgba(255,255,255,.2);
-  transition:transform .18s ease,box-shadow .18s ease;
-}
-#substitutionView .subx-date-open-calendar:hover {
-  transform:translateY(-2px);
-  box-shadow:0 12px 23px rgba(8,125,104,.22);
-}
-#substitutionView .subx-date-quick-actions {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:9px;
-}
-#substitutionView .subx-date-quick-actions button {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  min-width:0;
-  min-height:44px;
-  padding:9px 12px;
-  border:1px solid rgba(8,125,104,.16);
-  border-radius:13px;
-  background:rgba(255,255,255,.82);
-  color:#365766;
-  font-size:10px;
-  font-weight:900;
-  transition:background .18s ease,border-color .18s ease,transform .18s ease;
-}
-#substitutionView .subx-date-quick-actions button i {color:#087d68}
-#substitutionView .subx-date-quick-actions button:hover:not(:disabled) {
-  transform:translateY(-1px);
-  border-color:rgba(8,125,104,.4);
-  background:#eff9f3;
-}
-#substitutionView .subx-date-quick-actions button.is-selected {
-  border-color:#d5a64a;
-  background:linear-gradient(135deg,#e6f5ec,#d4eddf);
-  color:#075b50;
-  box-shadow:0 0 0 2px rgba(213,166,74,.11);
-}
-#substitutionView .subx-date-quick-actions button:disabled {
-  opacity:.45;
-  cursor:not-allowed;
-}
-#substitutionView .subx-calendar-panel {
-  display:grid;
-  gap:12px;
-  padding:14px;
-  border:1px solid rgba(8,125,104,.2);
-  border-radius:19px;
-  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(237,247,240,.96));
-  box-shadow:0 12px 27px rgba(23,54,79,.075),inset 0 1px 0 #fff;
-  animation:subxDateCalendarIn .18s ease-out;
-}
-#substitutionView .subx-calendar-panel.hidden {display:none!important}
-#substitutionView .subx-calendar-toolbar {
-  display:grid;
-  grid-template-columns:40px minmax(0,1fr) 40px auto;
-  align-items:center;
-  gap:7px;
-}
-#substitutionView .subx-calendar-toolbar>strong {
-  min-width:0;
-  text-align:center;
-  color:#173f45;
-  font-size:14px;
-  font-weight:1000;
-}
-#substitutionView .subx-calendar-toolbar>button {
-  display:grid;
-  place-items:center;
-  min-width:38px;
-  min-height:38px;
-  padding:6px;
-  border:1px solid rgba(8,125,104,.17);
-  border-radius:11px;
-  background:#fff;
-  color:#087d68;
-  font-size:10px;
-  font-weight:900;
-}
-#substitutionView .subx-calendar-toolbar>button:disabled {
-  opacity:.35;
-  cursor:not-allowed;
-}
-#substitutionView .subx-calendar-toolbar>[data-month-current] {
-  padding-inline:10px;
-  background:#edf7f0;
-}
-#substitutionView .subx-calendar-weekdays,
-#substitutionView .subx-calendar-days {
-  display:grid;
-  grid-template-columns:repeat(7,minmax(0,1fr));
-  gap:5px;
-}
-#substitutionView .subx-calendar-weekdays>span {
-  display:grid;
-  place-items:center;
-  min-width:0;
-  padding:7px 1px;
-  color:#70838d;
-  font-size:9px;
-  font-weight:900;
-}
-#substitutionView .subx-calendar-weekdays>span:nth-last-child(-n+2) {color:#b77952}
-#substitutionView .subx-calendar-day {
-  display:grid;
-  place-items:center;
-  min-width:0;
-  min-height:42px;
-  padding:4px;
-  border:1px solid rgba(8,125,104,.13);
-  border-radius:11px;
-  background:rgba(255,255,255,.88);
-  color:#244e55;
-  font-size:12px;
-  font-weight:900;
-  transition:background .16s ease,border-color .16s ease,transform .16s ease;
-}
-#substitutionView .subx-calendar-day:hover:not(:disabled) {
-  transform:translateY(-1px);
-  border-color:#0b9b79;
-  background:#e8f6ee;
-}
-#substitutionView .subx-calendar-day.is-today {
-  border-color:#d5a64a;
-  box-shadow:inset 0 0 0 1px rgba(213,166,74,.25);
-}
-#substitutionView .subx-calendar-day.is-selected {
-  border-color:#d5a64a;
-  background:linear-gradient(145deg,#0d9475,#075b50);
-  color:#fff;
-  box-shadow:0 5px 13px rgba(8,125,104,.2);
-}
-#substitutionView .subx-calendar-day:disabled {
-  border-color:transparent;
-  background:rgba(230,236,232,.46);
-  color:#aab5b1;
-  cursor:not-allowed;
-  opacity:.68;
-}
-#substitutionView .subx-calendar-day.is-weekend:disabled {background:rgba(249,237,229,.65)}
-#substitutionView .subx-calendar-note {
-  display:flex;
-  align-items:flex-start;
-  gap:7px;
-  margin:0;
-  padding:9px 10px;
-  border-radius:11px;
-  background:rgba(8,125,104,.06);
-  color:#627a82;
-  font-size:9px;
-  font-weight:800;
-  line-height:1.65;
-}
-#substitutionView .subx-calendar-note i {color:#087d68}
-#substitutionView .subx-date-card-enhanced #substitutionWeekdayLabel {display:none!important}
-#substitutionView .subx-date-card-enhanced .subx-date-native-sync {
-  position:absolute!important;
-  width:1px!important;
-  height:1px!important;
-  padding:0!important;
-  margin:-1px!important;
-  overflow:hidden!important;
-  clip:rect(0,0,0,0)!important;
-  white-space:nowrap!important;
-  border:0!important;
-  opacity:0!important;
-  pointer-events:none!important;
-}
-#substitutionView #subxCanonicalDatePicker :is(button,input):focus-visible {
-  outline:3px solid rgba(8,125,104,.27);
-  outline-offset:3px;
-}
-@keyframes subxDateCalendarIn {
-  from {opacity:0;transform:translateY(-5px)}
-  to {opacity:1;transform:translateY(0)}
-}
-@media(max-width:760px) {
-  #substitutionView .subx-date-layout,
-  #substitutionView .subx-date-layout:has(#substitutionOtherDepartmentsWrap.hidden) {
-    grid-template-columns:minmax(0,1fr)!important;
-  }
-  #substitutionView .subx-date-picker-summary {
-    grid-template-columns:48px minmax(0,1fr);
-    gap:11px;
-    padding:13px;
-  }
-  #substitutionView .subx-date-picker-icon {width:48px;height:48px;border-radius:15px;font-size:20px}
-  #substitutionView .subx-date-open-calendar {
-    grid-column:1/-1;
-    width:100%;
-    min-height:48px;
-  }
-  #substitutionView .subx-calendar-panel {padding:10px}
-  #substitutionView .subx-calendar-weekdays,
-  #substitutionView .subx-calendar-days {gap:3px}
-  #substitutionView .subx-calendar-day {min-height:40px;border-radius:9px;font-size:11px}
-}
-@media(max-width:380px) {
-  #substitutionView .subx-date-quick-actions {grid-template-columns:1fr}
-  #substitutionView .subx-calendar-toolbar {grid-template-columns:36px minmax(0,1fr) 36px}
-  #substitutionView .subx-calendar-toolbar>[data-month-current] {grid-column:1/-1;min-height:34px}
-}
-@media(prefers-reduced-motion:reduce) {
-  #substitutionView .subx-date-open-calendar,
-  #substitutionView .subx-date-quick-actions button,
-  #substitutionView .subx-calendar-day {transition:none!important}
-  #substitutionView .subx-calendar-panel {animation:none!important}
-}
-html.dark #substitutionView .subx-date-card-enhanced {
-  border-color:rgba(131,223,194,.22)!important;
-  background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98) 68%,rgba(47,42,29,.68))!important;
-  box-shadow:0 16px 38px rgba(0,0,0,.27),inset 0 1px 0 rgba(255,255,255,.07)!important;
-}
-html.dark #substitutionView .subx-date-card-enhanced>.subx-date-card-label {color:#e5f5ed!important}
-html.dark #substitutionView .subx-date-picker-topline>span {color:#a4efd4}
-html.dark #substitutionView .subx-date-picker-topline>small {color:#a8bac4}
-html.dark #substitutionView .subx-date-picker-topline>span i {
-  background:linear-gradient(145deg,#154f46,#123d47);
-  color:#a4efd4;
-}
-html.dark #substitutionView .subx-date-picker-summary {
-  border-color:rgba(131,223,194,.2);
-  background:linear-gradient(120deg,rgba(20,55,61,.96),rgba(12,37,52,.96));
-  box-shadow:0 9px 23px rgba(0,0,0,.19),inset 0 1px 0 rgba(255,255,255,.07);
-}
-html.dark #substitutionView .subx-date-picker-copy>small,
-html.dark #substitutionView .subx-date-picker-copy>span {color:#a8c2c4}
-html.dark #substitutionView .subx-date-picker-copy>strong {color:#f3faf7}
-html.dark #substitutionView .subx-date-open-calendar {
-  border-color:rgba(213,166,74,.55);
-  background:linear-gradient(135deg,#0b8068,#075b50);
-}
-html.dark #substitutionView .subx-date-quick-actions button {
-  border-color:rgba(131,223,194,.17);
-  background:rgba(15,44,53,.92);
-  color:#d7e7e6;
-}
-html.dark #substitutionView .subx-date-quick-actions button i {color:#a4efd4}
-html.dark #substitutionView .subx-date-quick-actions button.is-selected {
-  border-color:#d5a64a;
-  background:linear-gradient(135deg,rgba(12,106,83,.94),rgba(8,65,61,.96));
-  color:#fff;
-}
-html.dark #substitutionView .subx-calendar-panel {
-  border-color:rgba(131,223,194,.2);
-  background:linear-gradient(145deg,rgba(15,44,53,.98),rgba(10,31,47,.98));
-  box-shadow:0 12px 27px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.06);
-}
-html.dark #substitutionView .subx-calendar-toolbar>strong {color:#f3faf7}
-html.dark #substitutionView .subx-calendar-toolbar>button {
-  border-color:rgba(131,223,194,.18);
-  background:rgba(20,55,61,.95);
-  color:#a4efd4;
-}
-html.dark #substitutionView .subx-calendar-toolbar>[data-month-current] {background:rgba(131,223,194,.1)}
-html.dark #substitutionView .subx-calendar-weekdays>span {color:#a9bec5}
-html.dark #substitutionView .subx-calendar-weekdays>span:nth-last-child(-n+2) {color:#d0a181}
-html.dark #substitutionView .subx-calendar-day {
-  border-color:rgba(131,223,194,.16);
-  background:rgba(19,55,62,.85);
-  color:#e7f4ef;
-}
-html.dark #substitutionView .subx-calendar-day:hover:not(:disabled) {border-color:#48bd97;background:#145a4a}
-html.dark #substitutionView .subx-calendar-day.is-selected {
-  border-color:#d5a64a;
-  background:linear-gradient(145deg,#0d9475,#075b50);
-  color:#fff;
-}
-html.dark #substitutionView .subx-calendar-day:disabled {background:rgba(30,47,54,.6);color:#6e8589}
-html.dark #substitutionView .subx-calendar-day.is-weekend:disabled {background:rgba(91,57,38,.18)}
-html.dark #substitutionView .subx-calendar-note {background:rgba(131,223,194,.07);color:#b9cdcf}
-html.dark #substitutionView .subx-calendar-note i {color:#a4efd4}
+#substitutionView .subx-date-layout{display:block!important;grid-template-columns:minmax(0,1fr)!important}
+#substitutionView .subx-date-card-enhanced{position:relative;display:grid;gap:14px;overflow:visible!important;min-width:0;padding:clamp(16px,2.8vw,26px)!important;border:1px solid rgba(22,140,133,.2)!important;border-radius:26px!important;background:linear-gradient(145deg,#fff 0%,#f3f8f6 58%,#f8f2e6 100%)!important;box-shadow:0 16px 38px rgba(24,54,83,.09),inset 0 1px 0 rgba(255,255,255,.95)!important}
+#substitutionView .subx-date-card-enhanced:before{content:"";position:absolute;inset:0 20px auto;height:3px;border-radius:0 0 8px 8px;background:linear-gradient(90deg,#183653,#168c85 58%,#d5a64a)}
+#substitutionView .subx-date-card-enhanced>.subx-date-card-label{display:block;margin:0!important;color:#183653!important;font-size:clamp(17px,2vw,21px)!important;font-weight:950!important;line-height:1.5}
+#substitutionView .subx-date-today-box{display:grid;gap:7px;min-width:0;padding:15px 17px;border:1px solid rgba(24,54,83,.1);border-radius:19px;background:linear-gradient(120deg,rgba(255,255,255,.96),rgba(236,243,246,.9));box-shadow:0 7px 19px rgba(24,54,83,.045),inset 0 1px 0 #fff}
+#substitutionView .subx-date-box-caption{color:#168c85;font-size:11px;font-weight:900}
+#substitutionView .subx-date-today-box strong{color:#183653;font-size:clamp(15px,2vw,19px);font-weight:900;line-height:1.65;overflow-wrap:anywhere}
+#substitutionView .subx-date-tomorrow-box{appearance:none;display:grid;gap:7px;width:100%;min-width:0;padding:17px;border:1px solid rgba(213,166,74,.48);border-radius:21px;background:linear-gradient(125deg,#183653 0%,#126c63 57%,#168c85 100%);box-shadow:0 12px 25px rgba(12,91,82,.18),inset 0 1px 0 rgba(255,255,255,.18);color:#fff;text-align:right;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+#substitutionView .subx-date-tomorrow-box:hover{transform:translateY(-2px);box-shadow:0 16px 30px rgba(12,91,82,.23)}
+#substitutionView .subx-date-tomorrow-box:active{transform:scale(.99)}
+#substitutionView .subx-date-tomorrow-box:focus-visible{outline:3px solid rgba(213,166,74,.45);outline-offset:3px}
+#substitutionView .subx-date-tomorrow-box .subx-date-box-caption{color:#d8f2e8}
+#substitutionView .subx-date-tomorrow-box>strong{color:#f5d995;font-size:clamp(23px,3vw,30px);font-weight:1000;line-height:1.25}
+#substitutionView .subx-date-full-text{color:#fff;font-size:clamp(14px,1.8vw,18px);font-weight:900;line-height:1.7;overflow-wrap:anywhere}
+#substitutionView .subx-date-card-enhanced .subx-date-native-sync{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important}
+@media(min-width:760px){#substitutionView .subx-date-card-enhanced{max-width:760px;margin-inline:auto;padding:24px 28px!important;gap:16px}#substitutionView .subx-date-today-box,#substitutionView .subx-date-tomorrow-box{padding:19px 22px}}
+@media(max-width:420px){#substitutionView .subx-date-card-enhanced{padding:15px!important;gap:11px;border-radius:21px!important}#substitutionView .subx-date-today-box,#substitutionView .subx-date-tomorrow-box{padding:14px;border-radius:17px}}
+html.dark #substitutionView .subx-date-card-enhanced{border-color:rgba(131,223,194,.22)!important;background:linear-gradient(145deg,#102d38 0%,#0d2635 62%,#302d24 100%)!important;box-shadow:0 17px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.07)!important}
+html.dark #substitutionView .subx-date-card-enhanced>.subx-date-card-label{color:#f1f7f5!important}
+html.dark #substitutionView .subx-date-today-box{border-color:rgba(131,223,194,.17);background:linear-gradient(120deg,rgba(22,55,63,.95),rgba(16,43,57,.96));box-shadow:0 8px 22px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06)}
+html.dark #substitutionView .subx-date-today-box strong{color:#f1f7f5}
+html.dark #substitutionView .subx-date-box-caption{color:#a4efd4}
+html.dark #substitutionView .subx-date-tomorrow-box{border-color:rgba(213,166,74,.58);background:linear-gradient(125deg,#102c42 0%,#075b50 100%);box-shadow:0 12px 28px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.1)}
+@media(prefers-reduced-motion:reduce){#substitutionView .subx-date-tomorrow-box{transition:none!important}}
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
+
+
 
 
 
