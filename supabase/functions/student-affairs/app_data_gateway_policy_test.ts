@@ -36,6 +36,27 @@ Deno.test("teacher writes are limited to own attendance or behavior rows and all
   assertEquals(authorizeAppDataOperation(teacher, "attendance", "write", { class_name: "6/1", teacher_name: "Teacher A" }, scope), false);
 });
 
+Deno.test("records-center permission grants read-only access to scoped school records", () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Records Center Admin",
+    permissions: { adminRecords: true },
+  };
+  const scope = {
+    allowedClasses: ["5/1", "6/1"],
+    allowedAttendanceClasses: ["5/1", "6/1"],
+    allowedBehaviorClasses: ["5/1", "6/1"],
+    adminRecordsCenterAccess: true,
+  };
+  for (const table of ["students", "attendance", "behaviors"] as const) {
+    const row = { class_name: "5/1", teacher_name: "Teacher A", student_name: "Student A" };
+    assertEquals(authorizeAppDataOperation(additional, table, "read", row, scope), true);
+    assertEquals(authorizeAppDataOperation(additional, table, "write", row, scope), false);
+    assertEquals(authorizeAppDataOperation(additional, table, "read", { ...row, class_name: "9/1" }, scope), false);
+  }
+});
+
 Deno.test("custom users require explicit attendance and behavior permissions", () => {
   const custom = { type: "custom" as const, name: "Custom A", permissions: { attendance: true } };
   const scope = { allowedClasses: ["5/1"] };
