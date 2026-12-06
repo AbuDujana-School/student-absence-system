@@ -273,7 +273,7 @@ Deno.test("reserve date selection uses the visible Arabic Muscat school calendar
   assert(source.includes("selected<todayValue()"),"The calendar must refuse past distribution dates");
   assert(source.includes("distributionDate.min=today"),"The existing date field must keep the no-past guard");
   assert(source.includes('dateInput.dispatchEvent(new Event("change"'),"Selecting a date must reuse the existing change workflow");
-  assert(!source.includes("subxCanonicalDateQuickNav"),"The removed legacy quick-navigation row must not be recreated");
+  assert(source.includes('dateCard.querySelector("#subxCanonicalDateQuickNav")?.remove()'),"The legacy quick-navigation row must be removed before installing the single canonical calendar");
   assert(!source.includes('data-date-offset="0"'),"The former today/tomorrow offset controls must stay removed");
   assert(html.includes('id="substitution-date-picker-premium-v1"'),"The calendar must have its dedicated visual treatment");
   assert(html.includes("grid-template-columns:repeat(7,minmax(0,1fr))"),"The calendar must display a seven-column week");
