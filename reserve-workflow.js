@@ -2804,6 +2804,55 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const omanToday=()=>typeof getOmanLocalDate==="function"
         ?String(getOmanLocalDate())
         :new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+      const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
+      const dateStyleId="subxCanonicalDatePickerPremiumStyles";
+      if(!document.getElementById(dateStyleId)){
+        const style=document.createElement("style");
+        style.id=dateStyleId;
+        style.textContent=[
+          "#substitutionView .subx-date-card{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:11px;padding:18px!important;border:1px solid rgba(48,112,103,.2)!important;border-radius:25px!important;background:radial-gradient(circle at 100% 0%,rgba(213,166,74,.13),transparent 38%),linear-gradient(145deg,rgba(255,255,255,.98),rgba(235,247,242,.94))!important;box-shadow:0 15px 36px rgba(24,67,62,.09),inset 0 1px 0 rgba(255,255,255,.96)!important}",
+          "#substitutionView .subx-date-card:before{content:'';position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,#d5a64a,#159b7b 46%,#0b6658);pointer-events:none}",
+          "#substitutionView .subx-date-card>label[for='substitutionDate']{display:flex;align-items:center;gap:8px;margin:0!important;color:#17483f!important;font-size:14px!important;font-weight:1000!important;line-height:1.5}",
+          "#substitutionView .subx-date-card>label[for='substitutionDate']:before{content:'';width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#d5a64a;box-shadow:0 0 0 4px rgba(213,166,74,.15)}",
+          "#substitutionView #subxCanonicalDateHelp{margin:-5px 0 0;color:#637d79;font-size:10px;font-weight:700;line-height:1.7}",
+          "#substitutionView #substitutionDate{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:62px;padding:12px 15px!important;border:1.5px solid rgba(15,118,95,.27)!important;border-radius:17px!important;background:linear-gradient(135deg,#fff,#f2fbf7)!important;color:#173f3a!important;font-size:18px!important;font-weight:1000!important;letter-spacing:.035em;text-align:center;direction:ltr;line-height:1.4;box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 7px 18px rgba(20,102,81,.075)!important;accent-color:#0f8b70;color-scheme:light;transition:border-color .18s,box-shadow .18s,transform .18s}",
+          "#substitutionView #substitutionDate:hover{border-color:rgba(15,139,112,.58)!important;box-shadow:0 9px 22px rgba(20,102,81,.11),inset 0 1px 0 #fff!important}",
+          "#substitutionView #substitutionDate:focus-visible{outline:3px solid rgba(15,139,112,.17)!important;outline-offset:3px;border-color:#0b8b70!important}",
+          "#substitutionView #substitutionDate::-webkit-calendar-picker-indicator{width:23px;height:23px;margin-inline-start:4px;padding:4px;border-radius:8px;cursor:pointer;opacity:.92;filter:sepia(.45) saturate(2.5) hue-rotate(112deg)}",
+          "#substitutionView #substitutionDate::-webkit-datetime-edit{padding:0 5px;font-weight:1000}",
+          "#substitutionView #substitutionDate::-webkit-datetime-edit-fields-wrapper{padding:2px}",
+          "#substitutionView #subxCanonicalDateSummary{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 13px;border:1px solid rgba(18,126,94,.14);border-radius:17px;background:linear-gradient(125deg,rgba(225,245,236,.9),rgba(255,255,255,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.92)}",
+          "#substitutionView .subx-date-summary-icon{display:grid;place-items:center;flex:0 0 39px;width:39px;height:39px;border:1px solid rgba(213,166,74,.38);border-radius:13px;background:linear-gradient(145deg,#fff8e8,#f8e9c7);color:#8b6425;box-shadow:0 4px 12px rgba(139,100,37,.08)}",
+          "#substitutionView .subx-date-summary-copy{display:grid;gap:3px;min-width:0;flex:1}",
+          "#substitutionView .subx-date-summary-copy small{color:#628078;font-size:9px;font-weight:900}",
+          "#substitutionView .subx-date-summary-copy strong{color:#17483f;font-size:13px;font-weight:1000;line-height:1.6;overflow-wrap:anywhere}",
+          "#substitutionView #subxCanonicalDateWeekday{flex:0 0 auto;padding:7px 10px;border:1px solid rgba(15,118,95,.17);border-radius:999px;background:rgba(255,255,255,.8);color:#0b735f;font-size:10px;font-weight:1000;white-space:nowrap}",
+          "#substitutionView #subxCanonicalDateQuickNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0;padding:0;border:0;background:transparent}",
+          "#substitutionView #subxCanonicalDateQuickNav button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:43px;padding:9px 8px;border:1px solid rgba(17,117,93,.18);border-radius:13px;background:rgba(255,255,255,.88);color:#286257;font-size:11px;font-weight:1000;box-shadow:0 4px 12px rgba(23,76,65,.045);transition:background .18s,border-color .18s,box-shadow .18s,transform .18s}",
+          "#substitutionView #subxCanonicalDateQuickNav button:hover{transform:translateY(-1px);border-color:rgba(15,139,112,.48);background:#f0fbf6;box-shadow:0 7px 15px rgba(15,118,95,.1)}",
+          "#substitutionView #subxCanonicalDateQuickNav button.is-today{border-color:rgba(213,166,74,.45);background:linear-gradient(135deg,#fffaf0,#fff);color:#896321}",
+          "#substitutionView #subxCanonicalDateQuickNav button.is-selected{border-color:#0b8069;background:linear-gradient(135deg,#11876e,#075d50);color:#fff;box-shadow:0 7px 17px rgba(7,93,80,.18)}",
+          "#substitutionView #subxCanonicalDateQuickNav button svg{width:16px;height:16px;flex:0 0 16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}",
+          "#substitutionView #substitutionWeekdayLabel{margin:0!important;padding-inline-start:2px;color:#637d79!important;font-size:10px!important;font-weight:800!important;line-height:1.7}",
+          "html.dark #substitutionView .subx-date-card{border-color:rgba(131,190,169,.22)!important;background:radial-gradient(circle at 100% 0%,rgba(213,166,74,.1),transparent 38%),linear-gradient(145deg,rgba(20,48,54,.97),rgba(10,31,42,.98))!important;box-shadow:0 16px 38px rgba(0,0,0,.27),inset 0 1px 0 rgba(255,255,255,.07)!important}",
+          "html.dark #substitutionView .subx-date-card>label[for='substitutionDate']{color:#edf8f2!important}",
+          "html.dark #substitutionView #subxCanonicalDateHelp{color:#b0c9c1}",
+          "html.dark #substitutionView #substitutionDate{border-color:rgba(103,207,172,.3)!important;background:linear-gradient(135deg,#122d35,#0c222e)!important;color:#f1faf6!important;color-scheme:dark;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 7px 18px rgba(0,0,0,.18)!important}",
+          "html.dark #substitutionView #substitutionDate::-webkit-calendar-picker-indicator{filter:invert(.86) sepia(.22) saturate(1.7) hue-rotate(105deg)}",
+          "html.dark #substitutionView #subxCanonicalDateSummary{border-color:rgba(103,207,172,.18);background:linear-gradient(125deg,rgba(18,75,61,.72),rgba(16,42,49,.94));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}",
+          "html.dark #substitutionView .subx-date-summary-icon{border-color:rgba(213,166,74,.25);background:linear-gradient(145deg,rgba(98,75,37,.48),rgba(59,49,34,.45));color:#f5d99b}",
+          "html.dark #substitutionView .subx-date-summary-copy small{color:#a9c9bf}",
+          "html.dark #substitutionView .subx-date-summary-copy strong{color:#f0faf5}",
+          "html.dark #substitutionView #subxCanonicalDateWeekday{border-color:rgba(103,207,172,.2);background:rgba(14,67,58,.48);color:#a8ead0}",
+          "html.dark #substitutionView #subxCanonicalDateQuickNav button{border-color:rgba(103,207,172,.18);background:rgba(19,46,53,.9);color:#d8eee5;box-shadow:0 4px 12px rgba(0,0,0,.14)}",
+          "html.dark #substitutionView #subxCanonicalDateQuickNav button.is-today{border-color:rgba(213,166,74,.3);background:rgba(90,67,32,.25);color:#f0d79f}",
+          "html.dark #substitutionView #subxCanonicalDateQuickNav button.is-selected{border-color:#268f75;background:linear-gradient(135deg,#14765f,#0b5149);color:#fff}",
+          "html.dark #substitutionView #substitutionWeekdayLabel{color:#b4cbc3!important}",
+          "@media(max-width:420px){#substitutionView .subx-date-card{padding:15px!important;border-radius:22px!important}#substitutionView #substitutionDate{min-height:58px;font-size:17px!important}#substitutionView #subxCanonicalDateSummary{gap:8px;padding:10px}#substitutionView #subxCanonicalDateWeekday{padding:6px 8px;font-size:9px}#substitutionView #subxCanonicalDateQuickNav{gap:6px}#substitutionView #subxCanonicalDateQuickNav button{min-height:44px;padding:8px 5px;font-size:10px}}",
+          "@media(prefers-reduced-motion:reduce){#substitutionView .subx-date-card *,#substitutionView #subxCanonicalDateQuickNav button{transition:none!important;transform:none!important}}"
+        ].join("\n");
+        document.head.appendChild(style);
+      }
       const enforceNoPastDistributionDate=()=>{
         const today=omanToday();
         distributionDate.min=today;
@@ -2812,37 +2861,96 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         // legacy inline handler and preloads reserve data during unrelated app boot.
         if(!distributionDate.value||distributionDate.value<today)distributionDate.value=today;
       };
+      const formatIsoDate=(value)=>{
+        const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||"").trim());
+        if(!match)return null;
+        const date=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),12));
+        return Number.isFinite(date.getTime())?date:null;
+      };
+      let dateSummary=null,weekdaySummary=null,dateNav=null;
+      if(dateCard){
+        const dateLabel=dateCard.querySelector('label[for="substitutionDate"]');
+        if(dateLabel){
+          dateLabel.classList.add("subx-date-card-label");
+          dateLabel.textContent="تاريخ الاحتياط";
+        }
+        if(!dateCard.querySelector("#subxCanonicalDateHelp")){
+          const help=document.createElement("p");
+          help.id="subxCanonicalDateHelp";
+          help.textContent="اختر يومًا دراسيًا من الأحد إلى الخميس";
+          distributionDate.insertAdjacentElement("beforebegin",help);
+        }
+        if(!dateCard.querySelector("#subxCanonicalDateSummary")){
+          const summary=document.createElement("div");
+          summary.id="subxCanonicalDateSummary";
+          summary.innerHTML='<span class="subx-date-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg></span><span class="subx-date-summary-copy"><small>موعد التكليف المحدد</small><strong id="subxCanonicalDateValue">—</strong></span><span id="subxCanonicalDateWeekday">—</span>';
+          distributionDate.insertAdjacentElement("afterend",summary);
+        }
+        if(!dateCard.querySelector("#subxCanonicalDateQuickNav")){
+          const nav=document.createElement("div");
+          nav.id="subxCanonicalDateQuickNav";
+          nav.className="tt-premium-date-nav";
+          nav.setAttribute("role","group");
+          nav.setAttribute("aria-label","اختصارات اختيار تاريخ الاحتياط");
+          nav.setAttribute("aria-controls","substitutionDate");
+          nav.innerHTML='<button type="button" data-date-offset="0" class="is-today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17"/></svg><span>اليوم</span></button><button type="button" data-date-offset="1"><span>غدًا</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" data-date-open="1" aria-label="فتح تقويم اختيار التاريخ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M12 13v5M9.5 15.5h5"/></svg><span>التقويم</span></button>';
+          dateCard.appendChild(nav);
+          nav.addEventListener("click",event=>{
+            const button=event.target.closest("button");
+            if(!button)return;
+            if(button.dataset.dateOpen==="1"){
+              try{
+                if(typeof distributionDate.showPicker==="function")distributionDate.showPicker();
+                else{distributionDate.focus();distributionDate.click();}
+              }catch(_){distributionDate.focus();}
+              return;
+            }
+            if(!button.hasAttribute("data-date-offset"))return;
+            const base=omanToday();
+            const parts=base.split("-").map(Number);
+            if(parts.length!==3||parts.some(value=>!Number.isFinite(value)))return;
+            const offset=Number(button.dataset.dateOffset);
+            if(!Number.isInteger(offset)||offset<0||offset>1)return;
+            const selected=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+offset,12));
+            distributionDate.value=selected.toISOString().slice(0,10);
+            distributionDate.dispatchEvent(new Event("input",{bubbles:true}));
+            distributionDate.dispatchEvent(new Event("change",{bubbles:true}));
+          });
+        }
+        dateSummary=dateCard.querySelector("#subxCanonicalDateValue");
+        weekdaySummary=dateCard.querySelector("#subxCanonicalDateWeekday");
+        dateNav=dateCard.querySelector("#subxCanonicalDateQuickNav");
+      }
+      const syncDatePickerPresentation=()=>{
+        const parsed=formatIsoDate(distributionDate.value);
+        if(parsed&&dateSummary&&weekdaySummary){
+          const weekday=new Intl.DateTimeFormat("ar-OM",{weekday:"long",timeZone:"UTC"}).format(parsed);
+          const formatted=new Intl.DateTimeFormat("ar-OM",{day:"numeric",month:"long",year:"numeric",calendar:"gregory",timeZone:"UTC"}).format(parsed);
+          dateSummary.textContent=formatted;
+          weekdaySummary.textContent=weekday;
+          dateSummary.setAttribute("dir","auto");
+        }else if(dateSummary){
+          dateSummary.textContent="اختر تاريخًا";
+          if(weekdaySummary)weekdaySummary.textContent="—";
+        }
+        if(dateNav){
+          const today=omanToday(),tomorrow=formatIsoDate(today);
+          const next=tomorrow?new Date(tomorrow.getTime()+86400000).toISOString().slice(0,10):"";
+          dateNav.querySelectorAll("[data-date-offset]").forEach(button=>{
+            const offset=Number(button.dataset.dateOffset);
+            const expected=offset===0?today:offset===1?next:"";
+            button.classList.toggle("is-selected",!!expected&&distributionDate.value===expected);
+          });
+        }
+      };
       enforceNoPastDistributionDate();
+      syncDatePickerPresentation();
       // Capture before the inline onchange handler so an invalid past date is
       // corrected before substitutionDateChanged reads it. No synthetic events.
       distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
       distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
-      const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
-      if(dateCard&&!dateCard.querySelector("#subxCanonicalDateQuickNav")){
-        const nav=document.createElement("div");
-        nav.id="subxCanonicalDateQuickNav";
-        nav.className="tt-premium-date-nav";
-        nav.setAttribute("role","group");
-        nav.setAttribute("aria-label","التنقل السريع بين تواريخ الاحتياط");
-        nav.setAttribute("aria-controls","substitutionDate");
-        nav.innerHTML='<button type="button" data-date-offset="0" class="is-today"><i class="fa-regular fa-calendar-check"></i><span>اليوم</span></button><button type="button" data-date-offset="1"><span>غداً</span><i class="fa-solid fa-chevron-left"></i></button><span class="tt-date-nav-hint">يمكنك اختيار أي تاريخ من التقويم</span>';
-        dateCard.appendChild(nav);
-        nav.addEventListener("click",event=>{
-          const button=event.target.closest("[data-date-offset]");
-          if(!button)return;
-          const base=typeof getOmanLocalDate==="function"
-            ?String(getOmanLocalDate())
-            :new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-          const parts=base.split("-").map(Number);
-          if(parts.length!==3||parts.some(value=>!Number.isFinite(value)))return;
-          const offset=Number(button.dataset.dateOffset);
-          const selected=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+offset,12));
-          distributionDate.value=selected.toISOString().slice(0,10);
-          distributionDate.dispatchEvent(new Event("input",{bubbles:true}));
-          distributionDate.dispatchEvent(new Event("change",{bubbles:true}));
-          nav.querySelectorAll("button").forEach(item=>item.classList.toggle("is-selected",item===button));
-        });
-      }
+      distributionDate.addEventListener("input",syncDatePickerPresentation);
+      distributionDate.addEventListener("change",syncDatePickerPresentation);
       if(distributionDate.dataset.canonicalLegacyDateSync!=="1"){
         distributionDate.dataset.canonicalLegacyDateSync="1";
         distributionDate.addEventListener("change",()=>{
