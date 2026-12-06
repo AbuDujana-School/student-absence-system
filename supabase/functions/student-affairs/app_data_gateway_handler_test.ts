@@ -11,6 +11,7 @@ function fixture(options: {
   principal?: AppDataPrincipal | null;
   scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
   rows?: Record<string, unknown>[];
+  classes?: Record<string, unknown>[];
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
   const data = options.rows ?? [{ class_name: "5/1", student_name: "Student A", pin_hash: "never-return" }];
@@ -22,7 +23,10 @@ function fixture(options: {
     gte(...args: unknown[]) { calls.push(["gte", ...args]); return this; },
     lte(...args: unknown[]) { calls.push(["lte", ...args]); return this; },
     order(...args: unknown[]) { calls.push(["order", ...args]); return this; },
-    async range(...args: unknown[]) { calls.push(["range", ...args]); return { data, error: null }; },
+    async range(...args: unknown[]) {
+      calls.push(["range", ...args]);
+      return { data: args[0] === 0 && args[1] === 999 ? (options.classes ?? [{ name: "5/1" }, { name: "6/1" }]) : data, error: null };
+    },
   };
   const deps = {
     headers,
@@ -184,4 +188,50 @@ Deno.test("empty server-derived class scope returns an empty page without queryi
     assertEquals(await body(response), { rows: [], next_offset: null });
     assertEquals(calls.some(([name]) => name === "from"), false);
   }
+});
+
+Deno.test("admin-records-center read uses server class directory and grants only read access", async () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Records Center Admin",
+    permissions: { canViewAdminRecords: true },
+  };
+  const { deps, calls } = fixture({
+    principal: additional,
+    rows: [{ class_name: "6/1", student_name: "Student B" }],
+    classes: [{ name: "5/1" }, { name: "6/1" }],
+  });
+  const response = await request({ table: "students", admin_records_center: true }, deps);
+  assertEquals(response.status, 200);
+  assert(calls.some(([name, table]) => name === "from" && table === "classes"));
+  assert(calls.some(([name, column, values]) => name === "in" && column === "class_name" &&
+    Array.isArray(values) && values.join() === "5/1,6/1"));
+  assertEquals((await body(response)).rows, [{ class_name: "6/1", student_name: "Student B" }]);
+});
+
+Deno.test("admin-records-center flag without the current permission is rejected before reading", async () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "No Records Grant",
+    permissions: { students: true, attendance: true, behavior: true },
+  };
+  const { deps, calls } = fixture({ principal: additional });
+  const response = await request({ table: "attendance", admin_records_center: true }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([name, table]) => name === "from" && table === "attendance"), false);
+});
+
+Deno.test("admin-records-center flag cannot be used for unrelated data routes", async () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Records Center Admin",
+    permissions: { canViewAdminRecords: true },
+  };
+  const { deps, calls } = fixture({ principal: additional });
+  const response = await request({ table: "duty_reports", admin_records_center: true }, deps);
+  assertEquals(response.status, 403);
+  assertEquals(calls.some(([name]) => name === "from"), false);
 });
