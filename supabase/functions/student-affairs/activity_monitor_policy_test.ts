@@ -1,4 +1,4 @@
-import { areNoticeIdsConfirmedDelivered, isConfirmedDeliveredNoticeBatch, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { areNoticeIdsConfirmedDelivered, hasNoticeDeliveryConfirmation, isConfirmedDeliveredNoticeBatch, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 
 Deno.test("Oman date filter includes the complete local calendar day", () => {
   const range = omanActivityDateRange("2026-11-23", "2026-11-23");
@@ -21,6 +21,17 @@ Deno.test("Oman date filter supports a multi-day inclusive range", () => {
 Deno.test("Oman today uses UTC+04 even when UTC is still on the previous date", () => {
   const today = omanTodayIsoDate(new Date("2026-11-22T21:30:00.000Z"));
   if (today !== "2026-11-23") throw new Error(`Unexpected Oman date: ${today}`);
+});
+
+Deno.test("official notice issuance requires an explicit boolean delivery confirmation", () => {
+  if (!hasNoticeDeliveryConfirmation(true)) {
+    throw new Error("An explicit true confirmation should be accepted");
+  }
+  for (const value of [false, undefined, null, 1, "true", "yes"]) {
+    if (hasNoticeDeliveryConfirmation(value)) {
+      throw new Error("Only the explicit boolean true may confirm delivery");
+    }
+  }
 });
 
 Deno.test("official print audit requires a non-empty fully delivered notice batch", () => {

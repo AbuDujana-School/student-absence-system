@@ -21,6 +21,11 @@ export function omanTodayIsoDate(now: Date = new Date()): string {
   return new Date(now.getTime() + OMAN_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Require an explicit boolean confirmation before officially issuing notices. */
+export function hasNoticeDeliveryConfirmation(value: unknown): boolean {
+  return value === true;
+}
+
 /** An official print audit is valid only for a non-empty batch fully confirmed as delivered. */
 export function isConfirmedDeliveredNoticeBatch(
   rows: ReadonlyArray<{ delivered?: unknown }>,

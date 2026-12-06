@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
+import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -2588,6 +2588,9 @@ async function handle(req: Request) {
       return reply(200, { notices: rows, permissions });
     }
     if (mode === "notice_issue_commit") {
+      if (!hasNoticeDeliveryConfirmation(body.delivered)) {
+        return reply(400, { error: "يجب تأكيد تسليم جميع التنبيهات للطلاب قبل اعتماد الإصدار الرسمي." });
+      }
       const issuedOn = body.issued_on;
       const rangeFrom = body.range_from == null ? "2000-01-01" : String(body.range_from);
       const rangeTo = body.range_to == null ? issuedOn : String(body.range_to);
@@ -2641,7 +2644,7 @@ async function handle(req: Request) {
         selected_types: selectedTypes, threshold, period_end: rangeTo
       });
       if (!candidates.length) return reply(200, { issued: [], candidates: [], message: "لا يوجد طالب تجاوز الحد المحدد خلال الفترة الجديدة." });
-      const delivered = body.delivered === true;
+      const delivered = hasNoticeDeliveryConfirmation(body.delivered);
       const payload = candidates.map(candidate => ({
         class_name: candidate.class_name, student_name: candidate.student_name, issued_on: issuedOn,
         issued_by_type: p.type, issued_by_name: p.name, delivered, threshold,
