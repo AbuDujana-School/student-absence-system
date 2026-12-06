@@ -2940,7 +2940,14 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       // corrected before substitutionDateChanged reads it. No synthetic events.
       distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
       distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
-      const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
+      let dateCard=distributionDate.closest(".subx-date-card");
+      if(!dateCard){
+        // In compact test/embedded mounts, never replace the entire substitution
+        // workspace when the legacy date-card wrapper is absent.
+        dateCard=document.createElement("div");
+        dateCard.className="subx-date-card";
+        distributionDate.insertAdjacentElement("beforebegin",dateCard);
+      }
       installCanonicalReserveDatePicker(distributionDate,dateCard,omanToday);
       if(distributionDate.dataset.canonicalLegacyDateSync!=="1"){
         distributionDate.dataset.canonicalLegacyDateSync="1";
