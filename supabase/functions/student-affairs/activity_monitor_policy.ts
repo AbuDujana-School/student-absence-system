@@ -26,9 +26,15 @@ export function hasNoticeDeliveryConfirmation(value: unknown): boolean {
   return value === true;
 }
 
-/** Treat a unique-index conflict as a previously recorded session action. */
-export function isActivitySessionDeduplicationConflict(errorCode: unknown): boolean {
-  return errorCode === "23505";
+/** Treat only this ledger's session/event unique-index conflict as a previously recorded action. */
+export function isActivitySessionDeduplicationConflict(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const value = error as { code?: unknown; message?: unknown; details?: unknown };
+  if (value.code !== "23505") return false;
+  const message = String(value.message || "");
+  const details = String(value.details || "");
+  return message.includes("student_affairs_activity_events_session_type_uidx") ||
+    details.includes("(session_hash, event_type)");
 }
 
 /** An official print audit is valid only for a non-empty batch fully confirmed as delivered. */

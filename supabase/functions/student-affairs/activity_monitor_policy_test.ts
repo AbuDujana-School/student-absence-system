@@ -34,13 +34,24 @@ Deno.test("official notice issuance requires an explicit boolean delivery confir
   }
 });
 
-Deno.test("session activity insert ignores only PostgreSQL unique conflicts", () => {
-  if (!isActivitySessionDeduplicationConflict("23505")) {
+Deno.test("session activity insert ignores only this ledger's session/event unique conflict", () => {
+  if (!isActivitySessionDeduplicationConflict({
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "student_affairs_activity_events_session_type_uidx"',
+  })) {
     throw new Error("A duplicate session/event pair must be treated as already recorded");
   }
-  for (const code of ["23503", "23514", "42P01", null, undefined]) {
-    if (isActivitySessionDeduplicationConflict(code)) {
-      throw new Error("Non-unique database failures must not be swallowed");
+  const unrelatedFailures = [
+    { code: "23505", message: 'duplicate key value violates unique constraint "student_affairs_activity_events_pkey"' },
+    { code: "23503", message: "foreign key violation" },
+    { code: "23514", message: "check constraint violation" },
+    { code: "42P01", message: "undefined table" },
+    null,
+    undefined,
+  ];
+  for (const error of unrelatedFailures) {
+    if (isActivitySessionDeduplicationConflict(error)) {
+      throw new Error("Only the ledger session/event unique conflict may be swallowed");
     }
   }
 });
