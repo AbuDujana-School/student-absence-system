@@ -90,11 +90,16 @@
     const savePlaceholder=document.createComment("reserve-v2-save-home");
     gen.parentNode.insertBefore(genPlaceholder,gen);
     save.parentNode.insertBefore(savePlaceholder,save);
+    const smartScreen=$("subxScreen_smart");
+    if(!smartScreen)return;
     const dock=document.createElement("div");
     dock.id="subxBoardV2MobileActions";dock.className="subx-v2-mobile-actions";
     dock.setAttribute("role","group");dock.setAttribute("aria-label","إجراءات توزيع الاحتياط");
     const genSlot=document.createElement("div"),saveSlot=document.createElement("div");
-    genSlot.className=saveSlot.className="subx-v2-mobile-action";dock.append(genSlot,saveSlot);wrapper.appendChild(dock);
+    genSlot.className=saveSlot.className="subx-v2-mobile-action";dock.append(genSlot,saveSlot);
+    // Keep the real controls inside the actual smart screen so existing selectors,
+    // accessibility relationships and delegated listeners continue to work.
+    smartScreen.appendChild(dock);
     state.dock=dock;
     const sync=()=>{
       const smart=$("subxScreen_smart"),mobile=matchMedia("(max-width:700px)").matches;
