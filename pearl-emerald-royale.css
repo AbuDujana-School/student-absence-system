@@ -2176,3 +2176,21 @@
     animation: none !important;
   }
 }
+
+
+/* The relocated reserve CTA renders its legacy icon as a span, not an <i>.
+   Hide that decorative tile so it cannot cover the centered action label. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #subxGenerateDock #substitutionGenerateButton .subx-smart-generate-icon {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
