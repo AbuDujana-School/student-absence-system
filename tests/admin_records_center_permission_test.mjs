@@ -628,11 +628,11 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-06-pulse-cache-refresh-1");
+  assert.equal(appBuild, "2026-12-06-pulse-record-gateway-2");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
-  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v91';/);
-  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v85';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v92';/);
+  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v86';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });
 
@@ -671,6 +671,28 @@ test("School Day Pulse manual refresh retrieves current cloud data and never ove
   assert.match(centerScript, /void pulseRefreshCloudSnapshot\(true\)/);
   assert.match(centerScript, /pulseRefreshOnOpen\(\)/);
   assert.match(centerScript, /pulseRefreshOnOpen\(\);/);
+});
+
+test("all six School Day Pulse cards are wired to their authoritative school data sources", () => {
+  const viewStart = centerScript.indexOf("function pulseView(");
+  const viewEnd = centerScript.indexOf("\nfunction pulseDetailMeta", viewStart);
+  assert.ok(viewStart >= 0 && viewEnd > viewStart, "Could not locate the complete School Day Pulse renderer");
+  const view = centerScript.slice(viewStart, viewEnd);
+  for (const card of [
+    "pulseMetricCard('Absence','absence'",
+    "pulseMetricCard('Escape','escape'",
+    "pulseMetricCard('Behavior','behavior'",
+    "pulseMetricCard('TeacherLate','teacherLate'",
+    "pulseMetricCard('TeacherAbsence','teacherAbsence'",
+    "pulseMetricCard('ClassCoverage','classCoverage'"
+  ]) assert.ok(view.includes(card), "Missing wired indicator: " + card);
+  assert.match(centerScript, /tab\('studstats'\)\s*&&\s*db\.attendance/);
+  assert.match(centerScript, /tab\('behaviorstats'\)\s*&&\s*db\.behaviors/);
+  assert.match(view, /pulseTeacherLatenessSnapshot\(p\.date,!!forceTeacherRefresh\)/);
+  assert.match(view, /pulseTeacherAbsenceSnapshot\(p\.date,!!forceTeacherRefresh\)/);
+  for (const key of ["absence","escape","behavior","teacherLate","teacherAbsence","classCoverage"]) {
+    assert.match(centerScript, new RegExp("data-arc-detail=\\"?" + key + "\\"?"));
+  }
 });
 
 test("School Day Pulse teacher data caches expire and retry failed reads", () => {
