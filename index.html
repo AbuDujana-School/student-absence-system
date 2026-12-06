@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-06-pulse-cache-refresh-1">
+<meta name="app-build" content="2026-12-06-pulse-data-link-2">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -18014,9 +18014,14 @@ function pulseFormatTimestamp(value){if(!value)return 'لا يوجد تحديث 
 function pulseShiftDate(date,days){var value=new Date(String(date)+'T12:00:00Z');if(!Number.isFinite(value.getTime()))return '';value.setUTCDate(value.getUTCDate()+Number(days||0));return value.toISOString().slice(0,10);}
 function pulseLatestTimestamp(rows,key){var latest='';(Array.isArray(rows)?rows:[]).forEach(function(row){var value=String(row?.[key]||row?.timestamp||'');if(value&&(!latest||new Date(value)>new Date(latest)))latest=value;});return latest;}
 function pulsePeriodNumber(value){var match=String(value==null?'':value).match(/\d+/);return match?Number(match[0]):0;}
-function pulseCollectDay(date){
+function pulseMetricAccess(){
+ var centerActive=!!(allowed()&&modal&&!modal.classList.contains('hidden'));
+ return {center:centerActive,attendance:centerActive||tab('studstats'),behavior:centerActive||tab('behaviorstats')};
+}
+function pulseCollectDay(date,access){
+ access=access||pulseMetricAccess();
  var absent=new Map(),escape=new Map(),behavior=new Map(),attendanceClasses=new Set(),attendanceSessions=[],behaviorSessions=0,attendanceLastUpdated='',behaviorLastUpdated='';
- if(tab('studstats')&&db.attendance&&typeof db.attendance==='object'){
+ if(access.attendance&&db.attendance&&typeof db.attendance==='object'){
   Object.entries(db.attendance).forEach(function(entry){
    var key=entry[0],session=entry[1];if(!session||!session.records||dateKey(key,session)!==date)return;
    var parsed=parseAttendanceKey(key),className=String(session.className||parsed.className||'');if(!className)return;
@@ -18039,7 +18044,7 @@ function pulseCollectDay(date){
    });
   });
  }
- if(tab('behaviorstats')&&db.behaviors&&typeof db.behaviors==='object'){
+ if(access.behavior&&db.behaviors&&typeof db.behaviors==='object'){
   Object.entries(db.behaviors).forEach(function(entry){
    var key=entry[0],session=entry[1];if(!session||!session.records||dateKey(key,session)!==date)return;
    var parsed=parseAttendanceKey(key),className=String(session.className||parsed.className||'');if(!className)return;behaviorSessions++;
@@ -18055,7 +18060,8 @@ function pulseCollectDay(date){
 }
 function pulseData(){
  var now=omanNowParts(),date=getOmanLocalDate(),yesterday=pulseShiftDate(date,-1),dayMap={Sunday:'الأحد',Monday:'الاثنين',Tuesday:'الثلاثاء',Wednesday:'الأربعاء',Thursday:'الخميس',Friday:'الجمعة',Saturday:'السبت'};
- var day=dayMap[now.weekday]||'',todayData=pulseCollectDay(date),yesterdayData=pulseCollectDay(yesterday);
+ var metricAccess=pulseMetricAccess();
+ var day=dayMap[now.weekday]||'',todayData=pulseCollectDay(date,metricAccess),yesterdayData=pulseCollectDay(yesterday,metricAccess);
  var configuredPeriods=(dutyData().periods||[]).map(function(item,index){var start=toMinutes(item?.start),end=toMinutes(item?.end);if(start===null||end===null||end<=start)return null;return {number:index+1,label:periodNamesMap[index+1]||('الحصة '+(index+1)),start:start,end:end,startLabel:pulseFormatClock(start),endLabel:pulseFormatClock(end)};}).filter(Boolean);
  // Ignore exact duplicate period rows (the current school setting contains a duplicated eighth row).
  var periods=configuredPeriods.filter(function(item,index,list){return !list.slice(0,index).some(function(previous){return previous.start===item.start&&previous.end===item.end;});});
@@ -18081,8 +18087,8 @@ function pulseData(){
  var attendanceComplete=expectedClasses.length>0&&expectedClasses.every(function(name){return todayData.attendanceClasses.has(name);});
  var yesterdayAttendanceComplete=expectedClasses.length>0&&expectedClasses.every(function(name){return yesterdayData.attendanceClasses.has(name);});
  var yesterdayRate=yesterdayData.attendanceReady&&yesterdayData.attendanceDenominator?Number((yesterdayData.absent.length/yesterdayData.attendanceDenominator*100).toFixed(1)):null,absenceRate=todayData.attendanceReady&&todayData.attendanceDenominator?Number((todayData.absent.length/todayData.attendanceDenominator*100).toFixed(1)):null;
- var adminCenterReportScope=typeof isAdminRecordsCenterScopedAccess==='function'&&typeof activeUser!=='undefined'&&isAdminRecordsCenterScopedAccess(activeUser);
- return {date:date,yesterday:yesterday,dateLabel:dateLabel,timeLabel:pulseFormatClock(now.minutes),day:day,isSchoolDay:isSchoolDay,periods:timeline,state:state,absent:todayData.absent,escape:todayData.escape,behavior:todayData.behavior,attendanceSessions:todayData.attendanceSessions.length,attendanceClasses:todayData.attendanceClasses.size,attendanceDenominator:todayData.attendanceDenominator,attendanceReady:todayData.attendanceReady,behaviorSessions:todayData.behaviorSessions,behaviorReady:todayData.behaviorReady,attendanceLastUpdated:todayData.attendanceLastUpdated,behaviorLastUpdated:todayData.behaviorLastUpdated,yesterdayAbsentCount:yesterdayData.absent.length,yesterdayEscapeCount:pulseUniqueStudentCount(yesterdayData.escape),yesterdayBehaviorCount:pulseUniqueStudentCount(yesterdayData.behavior),escapeCount:pulseUniqueStudentCount(todayData.escape),behaviorCount:pulseUniqueStudentCount(todayData.behavior),yesterdayAttendanceDenominator:yesterdayData.attendanceDenominator,yesterdayAttendanceReady:yesterdayData.attendanceReady,yesterdayBehaviorReady:yesterdayData.behaviorReady,yesterdayAttendanceClasses:yesterdayData.attendanceClasses.size,yesterdayAttendanceComplete:yesterdayAttendanceComplete,attendanceComplete:attendanceComplete,attendanceExpectedClasses:expectedClasses.length,yesterdayAbsenceRate:yesterdayRate,absenceRate:absenceRate,attendanceAccess:tab('studstats'),behaviorAccess:tab('behaviorstats'),teacherLatenessAccess:rep('reportDutyTeacherLateness')||adminCenterReportScope,teacherAbsenceAccess:rep('reportSubstitutionDistribution')||adminCenterReportScope,currentAttendance:{periodNumber:periodNo,total:classNames.length,observed:observed,pending:pending,lastUpdated:pulseLatestTimestamp(observed,'timestamp'),ready:classNames.length>0},classDirectory:classNames};
+ var adminCenterReportScope=metricAccess.center;
+ return {date:date,yesterday:yesterday,dateLabel:dateLabel,timeLabel:pulseFormatClock(now.minutes),day:day,isSchoolDay:isSchoolDay,periods:timeline,state:state,absent:todayData.absent,escape:todayData.escape,behavior:todayData.behavior,attendanceSessions:todayData.attendanceSessions.length,attendanceClasses:todayData.attendanceClasses.size,attendanceDenominator:todayData.attendanceDenominator,attendanceReady:todayData.attendanceReady,behaviorSessions:todayData.behaviorSessions,behaviorReady:todayData.behaviorReady,attendanceLastUpdated:todayData.attendanceLastUpdated,behaviorLastUpdated:todayData.behaviorLastUpdated,yesterdayAbsentCount:yesterdayData.absent.length,yesterdayEscapeCount:pulseUniqueStudentCount(yesterdayData.escape),yesterdayBehaviorCount:pulseUniqueStudentCount(yesterdayData.behavior),escapeCount:pulseUniqueStudentCount(todayData.escape),behaviorCount:pulseUniqueStudentCount(todayData.behavior),yesterdayAttendanceDenominator:yesterdayData.attendanceDenominator,yesterdayAttendanceReady:yesterdayData.attendanceReady,yesterdayBehaviorReady:yesterdayData.behaviorReady,yesterdayAttendanceClasses:yesterdayData.attendanceClasses.size,yesterdayAttendanceComplete:yesterdayAttendanceComplete,attendanceComplete:attendanceComplete,attendanceExpectedClasses:expectedClasses.length,yesterdayAbsenceRate:yesterdayRate,absenceRate:absenceRate,attendanceAccess:metricAccess.attendance,behaviorAccess:metricAccess.behavior,teacherLatenessAccess:rep('reportDutyTeacherLateness')||adminCenterReportScope,teacherAbsenceAccess:rep('reportSubstitutionDistribution')||adminCenterReportScope,currentAttendance:{periodNumber:periodNo,total:classNames.length,observed:observed,pending:pending,lastUpdated:pulseLatestTimestamp(observed,'timestamp'),ready:classNames.length>0},classDirectory:classNames};
 }
 function pulseUniqueStudentCount(rows){
  var seen=new Set();
