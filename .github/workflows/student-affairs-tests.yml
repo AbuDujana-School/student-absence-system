@@ -61,6 +61,14 @@ jobs:
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE TABLE public.school_settings (key text PRIMARY KEY, value jsonb);
+          -- Minimal isolated auth-bridge session table required by the activity-session migration.
+          CREATE TABLE public.student_affairs_sessions (
+            token_hash text PRIMARY KEY,
+            principal_type text NOT NULL CHECK (principal_type IN ('admin','teacher','custom')),
+            principal_name text NOT NULL,
+            expires_at timestamptz NOT NULL,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
           SQL
       - name: Apply app sessions migration to isolated PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111140000_general_app_sessions.sql
