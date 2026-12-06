@@ -537,6 +537,60 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
 
+  // Exercise the V2 presentation bridge with synthetic-only data. No teacher directory
+  // or production preview/save call is used by this fixture.
+  await page.evaluate(() => {
+    window.subxNavigateToScreen("smart", false);
+    document.getElementById("substitutionPlanPanel")?.classList.remove("hidden");
+    window.dispatchEvent(new CustomEvent("subx:stats-loaded", { detail: { teachers: [
+      { teacherName: "QA بديل ألف", pointsBalance: 10 },
+      { teacherName: "QA بديل باء", pointsBalance: 18 }
+    ] } }));
+    window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
+      periodCount: 8,
+      absentTeacherNames: ["QA غائب تجريبي"],
+      assignments: [
+        { rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 3, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 3.75, pointsBalance: 10 },
+        { rowIndex: 1, absentTeacherName: "QA غائب تجريبي", period: 6, className: "11/2", subject: "علوم", substituteTeacherName: "QA بديل باء", effortPoints: 6.25, pointsBalance: 18 }
+      ],
+      existingAssignments: [
+        { absentTeacherName: "QA غائب تجريبي", period: 2, className: "11/3", subject: "لغة عربية", substituteTeacherName: "QA محفوظ مسبقاً" }
+      ],
+      unassigned: [
+        { absentTeacherName: "QA غائب تجريبي", period: 8, className: "11/4", subject: "لغة إنجليزية" }
+      ]
+    } }));
+  });
+  await expect(page.locator("#subxBoardV2")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
+  await expect(page.locator("#subxBoardV2Grid")).toContainText("3.75 نقطة جهد");
+  await expect(page.locator("#subxBoardV2Grid")).toContainText("6.25 نقطة جهد");
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-saved")).toContainText("محفوظ مسبقاً");
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-unassigned")).toContainText("بانتظار بديل");
+  await expect(page.locator("#subxBoardV2Fairness .subx-v2-meter-row")).toHaveCount(2);
+  await expect(page.locator("#subxBoardV2Fairness")).toContainText("متوسط المجموعة الظاهرة");
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-dark.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  // The same board must follow the active version's returned period_count, not a fixed eight.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
+    periodCount: 7,
+    absentTeacherNames: ["QA غائب تجريبي"],
+    assignments: [{ rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 7, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 4.5, pointsBalance: 10 }],
+    existingAssignments: [],
+    unassigned: []
+  } })));
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(7);
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(page.locator("#subxBoardV2Mobile")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Mobile .subx-v2-mobile-lesson")).toHaveCount(1);
+  await expect(page.locator("#subxBoardV2MobileActions")).toHaveClass(/is-active/);
+  await expect(page.locator("#subxBoardV2MobileActions #substitutionGenerateButton")).toHaveCount(1);
+  await expect(page.locator("#subxBoardV2MobileActions #substitutionSaveButton")).toHaveCount(1);
+  await expectResponsiveNoOverflow(page, "reserve board V2 with synthetic plan");
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
