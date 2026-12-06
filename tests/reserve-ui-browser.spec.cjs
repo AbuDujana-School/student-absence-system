@@ -100,6 +100,21 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       await quickDateNav.locator('[data-date-offset="0"]').click();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " today shortcut").toBe("2026-11-24");
       await expect(quickDateNav.locator('[data-date-offset="1"]')).toHaveCount(1);
+      await expect(quickDateNav.locator('[data-date-open="1"]')).toBeVisible();
+      await expect(page.locator("#subxCanonicalDateSummary")).toBeVisible();
+      await expect(page.locator("#subxCanonicalDateValue")).toContainText("٢٤ نوفمبر ٢٠٢٦");
+      await expect(page.locator("#subxCanonicalDateWeekday")).toContainText("الثلاثاء");
+      const datePresentation = await page.locator("#subxCanonicalDateSummary").evaluate(element => ({
+        hasIcon: !!element.querySelector(".subx-date-summary-icon svg"),
+        visibleText: element.textContent.trim(),
+        minHeight: Math.round(element.getBoundingClientRect().height)
+      }));
+      expect(datePresentation.hasIcon, role.id + " selected date summary icon").toBe(true);
+      expect(datePresentation.minHeight, role.id + " date summary touch layout").toBeGreaterThanOrEqual(48);
+      await page.locator("#subxCanonicalDateQuickNav [data-date-offset='1']").click();
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " tomorrow shortcut").toBe("2026-11-25");
+      await page.locator("#subxCanonicalDateQuickNav [data-date-offset='0']").click();
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " today shortcut restore").toBe("2026-11-24");
       const inFlightCalls = await page.evaluate(() => window.calls.options);
       expect(inFlightCalls, role.id + " duplicate observer open").toBe(1);
       await page.evaluate(() => window.releaseOptions());
