@@ -123,7 +123,9 @@ Deno.test("cloud refresh uses a manifest gate and guards every full-table reques
   assert(start >= 0 && end > start, "Cloud refresh implementation must exist");
   const load = html.slice(start, end);
   assert(load.includes("nextManifest = await fetchAppSyncManifest()"), "Each refresh must check the small manifest first");
-  assert(load.includes("const changedTables = nextManifest") && load.includes("getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable)"), "A valid manifest must select changed tables");
+  assert(load.includes("const changedTables = nextManifest"), "A valid manifest must select changed tables");
+  assert.match(load, /getChangedAppSyncTables\(nextManifest,\s*offlineSnapshotAvailable,\s*localStorageFallbackSnapshot,\s*forceRecordsCenterTables\)/,
+    "The targeted records-center refresh set must be passed into manifest table selection");
   assert(load.includes(": [...APP_SYNC_TABLES]"), "A missing manifest RPC or first load must retain the compatibility full-sync fallback");
   assert(load.includes("manifestCode === 'PGRST202'") && load.includes("manifestCode === '42883'"), "Only a known missing RPC may trigger legacy full sync after a manifest error");
   assert(load.includes("offlineSnapshotAvailable && lastLoadedCloudManifest && !manifestRpcMissing"), "A transient manifest failure with a trusted snapshot must avoid all full-table downloads");
