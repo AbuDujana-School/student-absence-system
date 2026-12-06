@@ -20,3 +20,10 @@ export function omanActivityDateRange(from: string, to: string): {
 export function omanTodayIsoDate(now: Date = new Date()): string {
   return new Date(now.getTime() + OMAN_UTC_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** An official print audit is valid only for a non-empty batch fully confirmed as delivered. */
+export function isConfirmedDeliveredNoticeBatch(
+  rows: ReadonlyArray<{ delivered?: unknown }>,
+): boolean {
+  return rows.length > 0 && rows.every((row) => row.delivered === true);
+}
