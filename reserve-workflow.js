@@ -2251,7 +2251,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       '</div>'+
       '<div class="subx-date-quick-actions" role="group" aria-label="اختيارات التاريخ السريعة">'+
         '<button type="button" data-date-quick="today"><i class="fa-solid fa-sun" aria-hidden="true"></i><span>اليوم</span></button>'+
-        '<button type="button" data-date-quick="next-school"><i class="fa-solid fa-calendar-arrow-up" aria-hidden="true"></i><span>أول يوم دراسي قادم</span></button>'+
+        '<button type="button" data-date-quick="next-school"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i><span>أول يوم دراسي قادم</span></button>'+
       '</div>'+
       '<div class="subx-calendar-panel hidden" data-calendar-panel>'+
         '<div class="subx-calendar-toolbar">'+
