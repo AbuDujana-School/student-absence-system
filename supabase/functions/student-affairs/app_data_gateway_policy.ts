@@ -1,3 +1,5 @@
+import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
+
 export const APP_DATA_TABLES = [
   "classes",
   "students",
@@ -23,6 +25,8 @@ export type AppDataScope = {
   allowedAttendanceClasses?: readonly string[];
   /** Separate, explicitly granted behavior scope; never accepted from request JSON. */
   allowedBehaviorClasses?: readonly string[];
+  /** Records-center-only schoolwide read grant; never authorizes writes. */
+  adminRecordsCenterAccess?: boolean;
 };
 
 const TABLE_FIELDS: Record<AppDataTable, readonly string[]> = {
@@ -102,7 +106,8 @@ export function authorizeAppDataOperation(
   const className = isRecord(row) ? String(row.class_name || "") : "";
 
   if (table === "classes" || table === "students") {
-    if (operation !== "read" || (isAdditionalAdmin && permissions.students !== true)) return false;
+    if (operation !== "read" ||
+        (isAdditionalAdmin && permissions.students !== true && scope?.adminRecordsCenterAccess !== true)) return false;
     return classes.size > 0 && (table === "classes"
       ? (row === null || (isRecord(row) && classes.has(String(row.name || ""))))
       : (row === null || classes.has(className)));
@@ -117,12 +122,13 @@ export function authorizeAppDataOperation(
   if (table === "attendance" || table === "behaviors") {
     const permissionKey = table === "attendance" ? "attendance" : "behavior";
     // Every authenticated school teacher may record/read both domains schoolwide.
-    // Custom accounts and Additional Admin principals remain subject to explicit grants.
-    const enabled = principal.type === "teacher" || permissions[permissionKey] === true;
+    // Records-center access adds read-only visibility; it never grants record writes.
+    const normalPermission = principal.type === "teacher" || permissions[permissionKey] === true;
+    const readEnabled = normalPermission || scope?.adminRecordsCenterAccess === true;
     const tableClasses = table === "attendance" ? attendanceClasses : behaviorClasses;
-    if (!enabled || !isRecord(row) || !tableClasses.has(className)) return false;
-    if (operation === "read") return true;
-    return operation === "write" && String(row.teacher_name || "") === principal.name;
+    if (!isRecord(row) || !tableClasses.has(className)) return false;
+    if (operation === "read") return readEnabled;
+    return operation === "write" && normalPermission && String(row.teacher_name || "") === principal.name;
   }
 
   if (table === "duty_reports") {
