@@ -2128,3 +2128,16 @@
     transform: none !important;
   }
 }
+
+
+/* The legacy magic icon carries inherited absolute-button styling in the smart step.
+   Keep the action label perfectly centered; the button remains fully functional. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton > i {
+    display: none !important;
+  }
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton {
+    gap: 0 !important;
+    text-align: center !important;
+  }
+}
