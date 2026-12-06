@@ -2085,3 +2085,22 @@
     transform: translateY(-1px);
   }
 }
+
+
+/* Disabled generate action: retain readable contrast without implying availability. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton:disabled {
+    background: linear-gradient(120deg, #397E78, #28645F) !important;
+    border: 1px dashed rgba(213, 166, 74, .62) !important;
+    color: #FFFFFF !important;
+    opacity: 1 !important;
+    box-shadow: none !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView #substitutionGenerateButton:disabled {
+    background: linear-gradient(120deg, #28645F, #1F514D) !important;
+    border-color: rgba(226, 189, 112, .58) !important;
+    color: #F4FBFA !important;
+  }
+}
