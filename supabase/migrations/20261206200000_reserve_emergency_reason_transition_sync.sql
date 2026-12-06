@@ -1,3 +1,88 @@
+-- Acquire the same absence-group lock before any ledger trigger runs.
+-- The legacy points trigger handles INSERT and status UPDATE events; locking
+-- before the row operation makes its read/credit/reversal sequence serializable
+-- with reason corrections made by the AFTER UPDATE synchronizer below.
+create or replace function public.lock_timetable_emergency_compensation_groups()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_old_prefix text;
+  v_new_prefix text;
+  v_first_lock text;
+  v_second_lock text;
+begin
+  if TG_OP='INSERT' then
+    if NEW.assignment_type='substitution'
+      and NEW.status in ('assigned','confirmed','completed')
+      and nullif(btrim(coalesce(NEW.absent_teacher_name,'')),'') is not null
+      and NEW.assignment_date is not null
+      and coalesce(NEW.absence_reason,'') ilike '%طارئ%' then
+      v_new_prefix:='absence-emergency:'||NEW.absent_teacher_name||':'||NEW.assignment_date::text||':';
+      perform pg_advisory_xact_lock(hashtext('timetable-emergency:'||v_new_prefix)::bigint);
+    end if;
+    return NEW;
+  end if;
+
+  if TG_OP='UPDATE'
+    and OLD.assignment_type='substitution'
+    and NEW.assignment_type='substitution' then
+    if OLD.status in ('assigned','confirmed','completed')
+      and nullif(btrim(coalesce(OLD.absent_teacher_name,'')),'') is not null
+      and OLD.assignment_date is not null
+      and coalesce(OLD.absence_reason,'') ilike '%طارئ%' then
+      v_old_prefix:='absence-emergency:'||OLD.absent_teacher_name||':'||OLD.assignment_date::text||':';
+    end if;
+
+    if NEW.status in ('assigned','confirmed','completed')
+      and nullif(btrim(coalesce(NEW.absent_teacher_name,'')),'') is not null
+      and NEW.assignment_date is not null
+      and coalesce(NEW.absence_reason,'') ilike '%طارئ%' then
+      v_new_prefix:='absence-emergency:'||NEW.absent_teacher_name||':'||NEW.assignment_date::text||':';
+    end if;
+
+    if v_old_prefix is not null and v_new_prefix is not null then
+      if v_old_prefix <= v_new_prefix then
+        v_first_lock:=v_old_prefix; v_second_lock:=v_new_prefix;
+      else
+        v_first_lock:=v_new_prefix; v_second_lock:=v_old_prefix;
+      end if;
+    else
+      v_first_lock:=coalesce(v_old_prefix,v_new_prefix);
+    end if;
+
+    if v_first_lock is not null then
+      perform pg_advisory_xact_lock(hashtext('timetable-emergency:'||v_first_lock)::bigint);
+    end if;
+    if v_second_lock is not null and v_second_lock<>v_first_lock then
+      perform pg_advisory_xact_lock(hashtext('timetable-emergency:'||v_second_lock)::bigint);
+    end if;
+  end if;
+
+  return NEW;
+end;
+$function$;
+
+revoke all on function public.lock_timetable_emergency_compensation_groups() from public,anon,authenticated;
+grant execute on function public.lock_timetable_emergency_compensation_groups() to service_role;
+
+drop trigger if exists timetable_substitution_emergency_compensation_lock_insert
+  on public.timetable_assignments;
+create trigger timetable_substitution_emergency_compensation_lock_insert
+before insert on public.timetable_assignments
+for each row
+execute function public.lock_timetable_emergency_compensation_groups();
+
+drop trigger if exists timetable_substitution_emergency_compensation_lock_update
+  on public.timetable_assignments;
+create trigger timetable_substitution_emergency_compensation_lock_update
+before update of absence_reason, absent_teacher_name, assignment_date, status
+on public.timetable_assignments
+for each row
+execute function public.lock_timetable_emergency_compensation_groups();
+
 -- Reconcile the once-per-absent-teacher/day emergency compensation whenever
 -- the saved absence reason or the identity/date of that absence is corrected.
 -- This is additive: existing ledger history and assignment rows are retained.
