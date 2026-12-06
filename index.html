@@ -10664,7 +10664,10 @@ async function loadStudentAffairsActivityStats() {
   if(!allowed)return;
   const fromEl=document.getElementById('saActivityFrom'),toEl=document.getElementById('saActivityTo');
   const today=getOmanLocalDate();
-  if(fromEl&&!fromEl.value)fromEl.value=today;
+  // The activity audit began on 2026-11-23; default to the full tracked period,
+  // otherwise a dashboard opened on a quiet day misleadingly shows all zeros.
+  const trackingStart='2026-11-23';
+  if(fromEl&&!fromEl.value)fromEl.value=trackingStart;
   if(toEl&&!toEl.value)toEl.value=today;
   const from=fromEl?.value||today,to=toEl?.value||today;
   const summary=document.getElementById('saActivitySummary'),teacherBox=document.getElementById('saActivityTeacherTable'),eventBox=document.getElementById('saActivityEventTable');
