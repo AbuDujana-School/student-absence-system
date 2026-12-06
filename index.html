@@ -17130,7 +17130,7 @@ async function timetableSaveOwner() {
   };
   async function getReserveDistributorDepartmentName(token){
     const response=await appAuthRequest({action:'timetable_substitution_departments'},token||getToken());
-    const department=String(response?.actorDepartmentName||'').trim().replace(/^قسم\\s+/u,'').trim();
+    const department=String(response?.actorDepartmentName||'').trim().replace(/^قسم\s+/u,'').trim();
     if(!department)throw new Error('تعذر تحديد قسم منفّذ توزيع الاحتياط من بيانات حسابك. لم يتم إنشاء كشف باسم افتراضي.');
     return department;
   }
@@ -17149,11 +17149,11 @@ async function timetableSaveOwner() {
       return String(value??'').replace(/[0-9]/g,digit=>digits[Number(digit)]);
     };
     const tick=String.fromCharCode(96);
-    let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\\n";
-    message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n\\n";
-    message+="📚 *المادة:* "+tick+department+tick+"\\n";
-    message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";
-    message+="━━━━━━━━━━━━━━━━━━\\n\\n";
+    let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
+    message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
+    message+="📚 *المادة:* "+tick+department+tick+"\n";
+    message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\n\n";
+    message+="━━━━━━━━━━━━━━━━━━\n\n";
     const groups=new Map();
     const addRow=function(item){
       const absentName=String(item?.absentTeacherName||'').trim();
@@ -17165,15 +17165,15 @@ async function timetableSaveOwner() {
     const orderedNames=[...currentAbsentNames,...[...groups.keys()].filter(name=>!currentAbsentNames.includes(name))];
     const orderedGroups=orderedNames.map(name=>({name,rows:groups.get(name)||[]})).filter(group=>group.rows.length);
     orderedGroups.forEach(function(group,index){
-      message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";
+      message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\n\n";
       group.rows.sort((first,second)=>first.period-second.period).forEach(function(row){
         const periodLabel=Number.isFinite(row.period)?formatArabicDigits(new Intl.NumberFormat('en-US',{useGrouping:false}).format(row.period)):'—';
-        message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||'غير محدد')+tick+"\\n";
-        message+="   ↳ *الاحتياط:* *"+String(row.substitute||'لم يحدد')+"*\\n\\n";
+        message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||'غير محدد')+tick+"\n";
+        message+="   ↳ *الاحتياط:* *"+String(row.substitute||'لم يحدد')+"*\n\n";
       });
-      if(index<orderedGroups.length-1)message+="━━━━━━━━━━━━━━━━━━\\n\\n";
+      if(index<orderedGroups.length-1)message+="━━━━━━━━━━━━━━━━━━\n\n";
     });
-    message+="━━━━━━━━━━━━━━━━━━\\n\\n";
+    message+="━━━━━━━━━━━━━━━━━━\n\n";
     message+="🙏 *شكرًا لتعاونكم وحرصكم الدائم، ونتمنى لكم يومًا دراسيًا موفقًا ومثمرًا.* 🌟";
     return message;
   }
