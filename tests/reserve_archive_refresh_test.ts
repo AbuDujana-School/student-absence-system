@@ -262,25 +262,28 @@ Deno.test("daily and cumulative reserve archive requests time out and release th
 });
 
 
-Deno.test("reserve date selection uses the visible Arabic Muscat school calendar", async () => {
+Deno.test("reserve date selection uses the two Arabic date boxes and a Muscat-local school-day guard", async () => {
   const html=await Deno.readTextFile(new URL("../index.html",import.meta.url));
-  assert(source.includes('const distributionDate=$("substitutionDate");'),"The date integration must target the visible canonical date input");
-  assert(source.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"),"The Arabic calendar installer must exist in the canonical reserve workflow");
-  assert(source.includes('picker.id="subxCanonicalDatePicker"'),"The visible reserve date card must contain the custom calendar");
-  assert(source.includes('data-date-quick="today"'),"The calendar must offer today");
-  assert(source.includes('data-date-quick="next-school"'),"The calendar must offer the first upcoming school day");
-  assert(source.includes("weekday>4"),"The calendar must disable Friday and Saturday");
-  assert(source.includes("selected<todayValue()"),"The calendar must refuse past distribution dates");
+  assert(source.includes('const distributionDate=$("substitutionDate");'),"The date integration must target the original reserve date input");
+  assert(source.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"),"The two-card date installer must exist in the canonical reserve workflow");
+  assert(source.includes('id="subxTodayDateText"'),"The automatic today date must be visible");
+  assert(source.includes('id="subxDateTomorrowButton"'),"The distribution date must remain an interactive box");
+  assert(source.includes('id="subxDateFullText"'),"The selected date must include the full Arabic day and date");
+  assert(source.includes("dateInput.showPicker()"),"The date box must open the native date picker");
+  assert(source.includes("defaultDistributionDate"),"The default distribution date must resolve to a school day");
+  assert(source.includes("schoolDay(selected)"),"Friday and Saturday must be normalized to the next school day");
   assert(source.includes("distributionDate.min=today"),"The existing date field must keep the no-past guard");
-  assert(source.includes('dateInput.dispatchEvent(new Event("change"'),"Selecting a date must reuse the existing change workflow");
-  assert(source.includes('dateCard.querySelector("#subxCanonicalDateQuickNav")?.remove()'),"The legacy quick-navigation row must be removed before installing the single canonical calendar");
+  assert(source.includes('dateInput.addEventListener("change",refreshDisplay)'),"A native date change must refresh the visible date");
+  assert(!source.includes("subxCanonicalDatePicker")&&!source.includes("data-date-quick"),"The old custom calendar and quick-date controls must be removed");
+  assert(!html.includes(".subx-calendar-panel")&&!html.includes(".subx-date-quick-actions"),"The old calendar visual controls must be removed");
   assert(!source.includes('data-date-offset="0"'),"The former today/tomorrow offset controls must stay removed");
-  assert(html.includes('id="substitution-date-picker-premium-v1"'),"The calendar must have its dedicated visual treatment");
-  assert(html.includes("grid-template-columns:repeat(7,minmax(0,1fr))"),"The calendar must display a seven-column week");
-  assert(html.includes("html.dark #substitutionView .subx-calendar-panel"),"The calendar must retain dark-mode contrast");
-  assert(html.includes("@media(max-width:760px)"),"The calendar must adapt to mobile screens");
+  assert(html.includes('id="substitution-date-picker-premium-v1"'),"The two date boxes must have a dedicated visual treatment");
+  assert(html.includes(".subx-date-today-box")&&html.includes(".subx-date-tomorrow-box"),"Both date boxes need distinct styling");
+  assert(html.includes("html.dark #substitutionView .subx-date-card-enhanced"),"The date boxes must retain dark-mode contrast");
+  assert(html.includes("@media(max-width:420px)"),"The date boxes must adapt to narrow phones");
   assert(html.includes("subxArchiveDatePreset")||html.includes("subx-archive-date-preset"),"Archive historical-date filters must remain separate from the distribution picker");
 });
+
 Deno.test("reserve edit tab lists active days and enters editing only from each absent-teacher row", async () => {
   const html = await Deno.readTextFile(new URL("../index.html", import.meta.url));
   assert(html.includes("r.canEdit===true&&['assigned','confirmed'].includes(String(r.status||''))"), "The edit tab must hide expired or non-editable assignments");
