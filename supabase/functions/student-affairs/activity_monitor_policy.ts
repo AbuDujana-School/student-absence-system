@@ -26,6 +26,11 @@ export function hasNoticeDeliveryConfirmation(value: unknown): boolean {
   return value === true;
 }
 
+/** Treat a unique-index conflict as a previously recorded session action. */
+export function isActivitySessionDeduplicationConflict(errorCode: unknown): boolean {
+  return errorCode === "23505";
+}
+
 /** An official print audit is valid only for a non-empty batch fully confirmed as delivered. */
 export function isConfirmedDeliveredNoticeBatch(
   rows: ReadonlyArray<{ delivered?: unknown }>,

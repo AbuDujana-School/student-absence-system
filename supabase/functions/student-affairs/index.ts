@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
+import { omanActivityDateRange, omanTodayIsoDate, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, areNoticeIdsConfirmedDelivered } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -2516,13 +2516,13 @@ async function handle(req: Request) {
       if (eventType === "module_access") {
         if (!hasFullAdministrativeAccess(p) && !(await hasStudentAffairsAccess(p))) return reply(403, { error: "غير مصرح بتسجيل دخول شؤون الطلبة." });
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق النشاط." });
-        const { error } = await db.from("student_affairs_activity_events").upsert({
+        const { error } = await db.from("student_affairs_activity_events").insert({
           event_type: "module_access", actor_type: p.type, actor_name: p.name,
           session_hash: activitySessionHash,
           metadata: { source: "student_affairs_module", audit_version: 3 }
-        }, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
-        if (error) throw error;
-        return reply(200, { ok: true });
+        });
+        if (error && !isActivitySessionDeduplicationConflict(error.code)) throw error;
+        return reply(200, { ok: true, deduplicated: isActivitySessionDeduplicationConflict(error?.code) });
       }
       if (eventType === "formal_warning_print") {
         if (permissions.can_print_attendance !== true && permissions.can_print_behavior !== true) return reply(403, { error: "لا تملك صلاحية طباعة الإنذارات الرسمية." });
@@ -2776,10 +2776,9 @@ async function handle(req: Request) {
       }
       if (activityRows.length) {
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق الاطلاع." });
-        const { error: activityError } = await db.from("student_affairs_activity_events")
-          .upsert(activityRows, { onConflict: "session_hash,event_type", ignoreDuplicates: true });
-        if (activityError) {
-          console.error("Student Affairs report-view audit upsert failed:", activityError);
+        const { error: activityError } = await db.from("student_affairs_activity_events").insert(activityRows);
+        if (activityError && !isActivitySessionDeduplicationConflict(activityError.code)) {
+          console.error("Student Affairs report-view audit insert failed:", activityError);
           return reply(500, { error: "تعذر توثيق عملية الاطلاع؛ لم يتم اعتماد عرض التقرير. حاول مرة أخرى." });
         }
       }

@@ -1,4 +1,4 @@
-import { areNoticeIdsConfirmedDelivered, hasNoticeDeliveryConfirmation, isConfirmedDeliveredNoticeBatch, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { areNoticeIdsConfirmedDelivered, hasNoticeDeliveryConfirmation, isActivitySessionDeduplicationConflict, isConfirmedDeliveredNoticeBatch, omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
 
 Deno.test("Oman date filter includes the complete local calendar day", () => {
   const range = omanActivityDateRange("2026-11-23", "2026-11-23");
@@ -30,6 +30,17 @@ Deno.test("official notice issuance requires an explicit boolean delivery confir
   for (const value of [false, undefined, null, 1, "true", "yes"]) {
     if (hasNoticeDeliveryConfirmation(value)) {
       throw new Error("Only the explicit boolean true may confirm delivery");
+    }
+  }
+});
+
+Deno.test("session activity insert ignores only PostgreSQL unique conflicts", () => {
+  if (!isActivitySessionDeduplicationConflict("23505")) {
+    throw new Error("A duplicate session/event pair must be treated as already recorded");
+  }
+  for (const code of ["23503", "23514", "42P01", null, undefined]) {
+    if (isActivitySessionDeduplicationConflict(code)) {
+      throw new Error("Non-unique database failures must not be swallowed");
     }
   }
 });
