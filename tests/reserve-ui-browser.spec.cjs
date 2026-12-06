@@ -39,7 +39,7 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       <main id="dashboardSelectionView"></main>
       <div id="substitutionDashboardCard" role="button" tabindex="0" onclick="window.openSubstitutionView()">توزيع الاحتياط</div>
       <section id="substitutionView" class="hidden">
-        <div class="subx-stepper"></div><div class="grid"><input id="substitutionDate"></div>
+        <div class="subx-stepper"></div><div class="subx-date-card"><label for="substitutionDate">موعد توزيع الاحتياط</label><input id="substitutionDate" type="date"></div>
         <div class="rounded-3xl"><div id="substitutionAbsenteeList"></div></div>
         <div id="substitutionPlanPanel"></div><div id="subxFloatingBar"></div>
         <div id="substitutionStatsPanel">stats</div><div id="substitutionOtherDepartmentsWrap" class="hidden">other departments</div>
