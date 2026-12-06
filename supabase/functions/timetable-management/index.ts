@@ -1950,18 +1950,16 @@ async function handle(req: Request) {
         }
         const withinWindow=isSubstitutionAssignmentEditableUntilDayEnd(editableAssignment.assignment_date,todayInMuscat);
         if(!withinWindow)return reply(409,{error:"انتهى يوم التوزيع؛ يمكن تعديل التوزيع حتى نهاية يومه بتوقيت سلطنة عمان."});
-        const rpcName=absentTeacherName?"reassign_timetable_substitution_absent_with_reason":"replace_timetable_substitution_with_reason";
-        const {data,error}=await db.rpc(rpcName,{p_payload:{
-          assignment_id:assignmentId,absent_teacher_name:absentTeacherName,period:requestedPeriod,
+        const absenceReason=String(body.absenceReason??editableAssignment.absence_reason??"-").trim().slice(0,500)||"-";
+        // The SQL wrapper replaces the assignment and updates the shared absence
+        // reason plus its audit snapshot in one database transaction.
+        const {data,error}=await db.rpc("update_timetable_substitution_with_absence_reason",{p_payload:{
+          assignment_id:assignmentId,absent_teacher_name:targetAbsentForScope,period:requestedPeriod,
           substitute_teacher_name:substituteTeacherName,reserve_reason:reserveReason,
-          actor_name:principal.name,actor_type:principal.type,include_other_departments:includeOtherDepartments,
+          absence_reason:absenceReason,actor_name:principal.name,actor_type:principal.type,
+          include_other_departments:includeOtherDepartments,
         }});
         if(error)throw error;
-        const effectiveAbsentName=absentTeacherName||String(editableAssignment.absent_teacher_name||"");
-        const {error:reasonError}=await db.from("timetable_assignments").update({absence_reason:String(body.absenceReason??editableAssignment.absence_reason??"-").trim().slice(0,500)||"-"})
-          .eq("assignment_type","substitution").eq("assignment_date",String(editableAssignment.assignment_date||""))
-          .eq("absent_teacher_name",effectiveAbsentName).in("status",["assigned","confirmed"]);
-        if(reasonError)throw reasonError;
         return reply(200,{ok:true,result:data});
       }
       const pointsBalanceByTeacher=new Map<string,number>();

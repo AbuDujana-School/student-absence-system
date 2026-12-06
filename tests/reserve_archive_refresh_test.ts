@@ -564,3 +564,23 @@ Deno.test("reserve WhatsApp separates the real department from the actual timeta
   assert(!fallbackDepartmentMessage.includes("📚 *المادة:* "+tick+"العلوم"+tick),
     "A department-only fallback must never be labeled as a subject");
 });
+
+Deno.test("single-record reserve edits update the assignment group reason atomically through one RPC", async () => {
+  const backend = await Deno.readTextFile(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url));
+  const start = backend.indexOf('if(body.action==="timetable_substitution_update"){');
+  const end = backend.indexOf("const pointsBalanceByTeacher=", start);
+  if (start < 0 || end <= start) throw new Error("Single-record reserve edit handler was not found");
+  const handler = backend.slice(start, end);
+  if (!handler.includes('db.rpc("update_timetable_substitution_with_absence_reason"')) {
+    throw new Error("Single-record edits must call the atomic replacement-and-reason RPC");
+  }
+  if (!handler.includes("absence_reason:absenceReason")) {
+    throw new Error("The absent-teacher reason must be included in the atomic RPC payload");
+  }
+  if (handler.includes("db.from(\"timetable_assignments\").update(")) {
+    throw new Error("Single-record reserve edits must not perform a second, separately committed absence-reason update");
+  }
+  if (handler.includes("const rpcName=")) {
+    throw new Error("Single-record reserve edits must not split replace/reassign from the atomic reason update");
+  }
+});

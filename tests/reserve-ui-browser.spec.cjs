@@ -24,6 +24,7 @@ function extractFunction(source, marker) {
 test("canonical reserve UI opens with the correct five role boundaries", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+  const dateStyle = html.match(/<style id="substitution-date-picker-premium-v1">([\s\S]*?)<\/style>/)?.[1] || "";
   const integration = extractFunction(source, "function installMainSubstitutionViewIntegration()");
   const generalAdminHelper = extractFunction(html, "function isGeneralAdminUser(");
   const reserveCapabilityHelper = extractFunction(html, "function canManageReserveWorkspace(");
@@ -51,6 +52,14 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
         <div id="timetableDailyActivePanel">active assignments</div>
         <div id="timetableDailyArchivePanel" class="hidden">archive</div>
       </div></section>`);
+    await page.addStyleTag({ content: dateStyle });
+    // Simulate Safari/iOS engines that do not expose HTMLInputElement.showPicker().
+    await page.evaluate(() => {
+      Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
+        configurable: true,
+        value: undefined
+      });
+    });
     await page.evaluate(({ role, integration, generalAdminHelper, reserveCapabilityHelper }) => {
       const $ = (id) => document.getElementById(id);
       const activeUser = role.user;
@@ -101,12 +110,29 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " default tomorrow").toBe("2026-11-25");
       await expect(page.locator("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions")).toHaveCount(0);
+      const fallbackState = await page.evaluate(() => {
+        const input = document.getElementById("substitutionDate");
+        const button = document.getElementById("subxDateTomorrowButton");
+        const rect = input.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          overlay: input.classList.contains("subx-date-native-overlay"),
+          pointerEvents: getComputedStyle(input).pointerEvents,
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          hitIsInput: hit === input,
+          inputTabIndex: input.tabIndex,
+          buttonHidden: button.getAttribute("aria-hidden") === "true"
+        };
+      });
+      expect(fallbackState, role.id + " native date input must directly cover the visible selection card")
+        .toMatchObject({ overlay: true, pointerEvents: "auto", hitIsInput: true, inputTabIndex: 0, buttonHidden: true });
       await page.evaluate(() => {
         const input = document.getElementById("substitutionDate");
-        input.showPicker = () => { input.dataset.testPickerOpened = "true"; };
+        input.addEventListener("click", () => { input.dataset.testNativeInputClicked = "true"; }, { once: true });
       });
-      await dateCard.locator("#subxDateTomorrowButton").click();
-      await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-picker-opened", "true");
+      await page.locator("#substitutionDate").click();
+      await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-input-clicked", "true");
       await page.evaluate(() => {
         const input = document.getElementById("substitutionDate");
         input.value = "2026-11-27"; // Friday: normalize to the next allowed school day.
