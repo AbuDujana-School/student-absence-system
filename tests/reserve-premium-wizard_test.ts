@@ -18,20 +18,25 @@ Deno.test("reserve workspace presents a premium four-step date-first flow", () =
   assert(reserveWorkflow.includes("installPremiumReserveExperience(panel)"), "The premium workflow must be installed on the live reserve panel");
 });
 
-Deno.test("visible canonical reserve date picker offers Arabic school calendar and valid-day shortcuts", () => {
-  assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date calendar must install inside the canonical reserve integration");
-  assert(reserveWorkflow.includes('picker.id="subxCanonicalDatePicker"'), "The visible date card must include the Arabic calendar");
-  assert(reserveWorkflow.includes('data-date-quick="today"'), "Today shortcut is missing");
-  assert(reserveWorkflow.includes('data-date-quick="next-school"'), "The first-next-school-day shortcut is missing");
-  assert(reserveWorkflow.includes("data-calendar-date"), "The month grid must expose selectable calendar days");
-  assert(reserveWorkflow.includes("weekday>4"), "Friday and Saturday must be disabled");
-  assert(reserveWorkflow.includes("selected<todayValue()"), "Past distribution dates must be rejected");
+Deno.test("visible reserve date step uses the two-card Arabic date layout and a native picker", () => {
+  assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
+  assert(reserveWorkflow.includes('id="subxTodayDateText"'), "The automatic today's date box is missing");
+  assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
+  assert(reserveWorkflow.includes('id="subxDateRelativeText">غدًا</strong>'), "The relative date label must default to tomorrow");
+  assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
+  assert(reserveWorkflow.includes("dateInput.showPicker()"), "The selected-date box must open the native date picker");
+  assert(reserveWorkflow.includes("defaultDistributionDate"), "The default date must be the next valid school day");
+  assert(reserveWorkflow.includes("schoolDay(selected)"), "Friday and Saturday must not be accepted as distribution dates");
+  assert(reserveWorkflow.includes("initial&&selected===today"), "An automatically filled today value must be advanced to tomorrow on first load");
   assert(reserveWorkflow.includes("distributionDate.min=today"), "The original date input must preserve its no-past guard");
-  assert(reserveWorkflow.includes('dateInput.dispatchEvent(new Event("change"'), "The calendar must reuse the original date-change workflow");
-  assert(indexHtml.includes('id="substitution-date-picker-premium-v1"'), "The date picker must have its responsive light/dark styles");
-  assert(indexHtml.includes("subx-calendar-days"), "The calendar weekday grid styling is missing");
-  assert(indexHtml.includes("@media(max-width:760px)"), "The mobile calendar layout is missing");
+  assert(reserveWorkflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'), "The no-past guard must remain active for native date changes");
+  assert(reserveWorkflow.includes('dateInput.addEventListener("change",refreshDisplay)'), "Selecting a date must refresh the visible full-date text");
+  assert(indexHtml.includes('id="substitution-date-picker-premium-v1"'), "The date boxes must have responsive light/dark styles");
+  assert(indexHtml.includes(".subx-date-today-box") && indexHtml.includes(".subx-date-tomorrow-box"), "Both requested date boxes need visual styles");
+  assert(indexHtml.includes("@media(max-width:420px)"), "The two date boxes must adapt to narrow phones");
+  assert(!indexHtml.includes(".subx-calendar-panel") && !indexHtml.includes(".subx-date-quick-actions"), "The old calendar and quick-date controls must be removed");
 });
+
 Deno.test("saved reserve cards use a prominent period indicator", () => {
   assert(reserveWorkflow.includes(":is(#timetableSubstitutionPanel,#substitutionView) .tt-period-indicator{display:flex;flex-direction:column"), "The period indicator styles must apply to the visible canonical reserve workspace");
   assert(reserveWorkflow.includes("font-size:2.65rem"), "The period number must be large and visually prominent");
