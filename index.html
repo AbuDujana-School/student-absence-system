@@ -17128,18 +17128,22 @@ async function timetableSaveOwner() {
       if(button)button.innerHTML='<i class="fa-solid fa-floppy-disk ml-2"></i>اعتماد وحفظ التوزيع';
     }
   };
-  function buildShareMessage(){
+  async function getReserveDistributorDepartmentName(token){
+    const response=await appAuthRequest({action:'timetable_substitution_departments'},token||getToken());
+    const department=String(response?.actorDepartmentName||'').trim().replace(/^قسم\s+/u,'').trim();
+    if(!department)throw new Error('تعذر تحديد قسم منفّذ توزيع الاحتياط من بيانات حسابك. لم يتم إنشاء كشف باسم افتراضي.');
+    return department;
+  }
+  async function buildShareMessage(){
     if(!currentPlan)return '';
+    const token=getToken();
+    if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
+    const department=await getReserveDistributorDepartmentName(token);
     const date=selectedDate(),weekday=weekdayFor(date);
     const parsedDate=new Date(String(date)+'T12:00:00+04:00');
     const formattedDate=Number.isFinite(parsedDate.getTime())
       ? new Intl.DateTimeFormat('ar-OM',{day:'numeric',month:'long',year:'numeric',numberingSystem:'arab',timeZone:'Asia/Muscat'}).format(parsedDate)
       : dateLabel(date);
-    const departmentTitle=document.querySelector('#subxReserveDepartmentChoiceCards [data-reserve-department-title]');
-    const rawDepartment=String(departmentTitle?.dataset.departmentName||departmentTitle?.textContent||'').trim();
-    const department=/التوزيع\s+لمعلمي\s+قسمك/.test(rawDepartment)
-      ? 'قسمك'
-      : rawDepartment.replace(/^التوزيع\s+لمعلمي\s+قسم\s*/,'').trim()||'قسمك';
     const formatArabicDigits=function(value){
       const digits='٠١٢٣٤٥٦٧٨٩';
       return String(value??'').replace(/[0-9]/g,digit=>digits[Number(digit)]);
@@ -17173,10 +17177,17 @@ async function timetableSaveOwner() {
     message+="🙏 *شكرًا لتعاونكم وحرصكم الدائم، ونتمنى لكم يومًا دراسيًا موفقًا ومثمرًا.* 🌟";
     return message;
   }
-  window.substitutionShareWhatsapp=function(){
+  window.substitutionShareWhatsapp=async function(){
     if(!savedPlan){showToast('احفظ التوزيع أولاً قبل مشاركته.','error');return;}
-    const url='https://wa.me/?text='+encodeURIComponent(buildShareMessage());
-    window.open(url,'_blank','noopener,noreferrer');
+    const popup=window.open('about:blank','_blank');
+    if(!popup){showToast('اسمح بالنوافذ المنبثقة لمشاركة كشف واتساب.','error');return;}
+    try{
+      const message=await buildShareMessage();
+      popup.location.href='https://wa.me/?text='+encodeURIComponent(message);
+    }catch(error){
+      popup.close();
+      showToast(error?.message||'تعذر تجهيز رسالة واتساب.','error');
+    }
   };
   window.substitutionPrintPdf=async function(){
     if(!savedPlan||!currentPlan){showToast('احفظ التوزيع أولاً قبل الطباعة.','error');return;}
@@ -17193,7 +17204,7 @@ async function timetableSaveOwner() {
         .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
       if(!records.length)throw new Error('لم يعثر الأرشيف على تكليفات معتمدة لهذا التاريخ؛ لن يتم إنشاء ملف فارغ.');
       if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
-      const departmentName=String(response?.departmentName||'قسمك').trim()||'قسمك';
+      const departmentName=await getReserveDistributorDepartmentName(token);
       window.timetableDailyPrintArchiveRange(records,{
         archiveMode:false,
         showDepartment:false,
