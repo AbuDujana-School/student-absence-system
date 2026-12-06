@@ -17128,17 +17128,22 @@ async function timetableSaveOwner() {
       if(button)button.innerHTML='<i class="fa-solid fa-floppy-disk ml-2"></i>اعتماد وحفظ التوزيع';
     }
   };
-  async function getReserveDistributorDepartmentName(token){
-    const response=await appAuthRequest({action:'timetable_substitution_departments'},token||getToken());
-    const department=String(response?.actorDepartmentName||'').trim().replace(/^قسم\s+/u,'').trim();
-    if(!department)throw new Error('تعذر تحديد قسم منفّذ توزيع الاحتياط من بيانات حسابك. لم يتم إنشاء كشف باسم افتراضي.');
-    return department;
+  function getReserveAbsentTeacherDepartmentMap(rows,teacherNames){
+    const departments=new Map();
+    (Array.isArray(rows)?rows:[]).forEach(function(row){
+      if(!row||row.status==='cancelled')return;
+      const teacherName=String(row.absentTeacherName||'').trim();
+      const department=String(row.absentTeacherDepartment||row.departmentName||row.department||'').trim().replace(/^قسم\s+/u,'').trim();
+      if(teacherName&&department&&!departments.has(teacherName))departments.set(teacherName,department);
+    });
+    const missing=(Array.isArray(teacherNames)?teacherNames:[]).map(name=>String(name||'').trim()).filter(name=>name&&!departments.has(name));
+    if(missing.length)throw new Error('تعذر تحديد قسم المعلم الغائب: '+missing.join('، ')+'. لم يتم إنشاء الكشف حتى لا يظهر قسم غير صحيح.');
+    return departments;
   }
   async function buildShareMessage(){
     if(!currentPlan)return '';
     const token=getToken();
     if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.');
-    const department=await getReserveDistributorDepartmentName(token);
     const date=selectedDate(),weekday=weekdayFor(date);
     const parsedDate=new Date(String(date)+'T12:00:00+04:00');
     const formattedDate=Number.isFinite(parsedDate.getTime())
@@ -17148,10 +17153,11 @@ async function timetableSaveOwner() {
       const digits='٠١٢٣٤٥٦٧٨٩';
       return String(value??'').replace(/[0-9]/g,digit=>digits[Number(digit)]);
     };
+    const archiveResponse=await appAuthRequest({action:'timetable_substitution_archive',dateFrom:date,dateTo:date},token);
+    const archiveRows=(Array.isArray(archiveResponse?.archive)?archiveResponse.archive:[]).filter(row=>String(row.assignmentDate||'')===date&&row.status!=='cancelled');
     const tick=String.fromCharCode(96);
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
-    message+="🏫 *مدرسة أبو دجانة الأنصاري*\n\n";
-    message+="📚 *المادة:* "+tick+department+tick+"\n";
+    message+="🏫 *مدرسة أبو دجانة الأنصاري*\n";
     message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\n\n";
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     const groups=new Map();
@@ -17164,8 +17170,11 @@ async function timetableSaveOwner() {
     [...(currentPlan.existingAssignments||[]),...(currentPlan.assignments||[]),...(currentPlan.unassigned||[])].forEach(addRow);
     const orderedNames=[...currentAbsentNames,...[...groups.keys()].filter(name=>!currentAbsentNames.includes(name))];
     const orderedGroups=orderedNames.map(name=>({name,rows:groups.get(name)||[]})).filter(group=>group.rows.length);
+    const departmentByAbsentTeacher=getReserveAbsentTeacherDepartmentMap(archiveRows,orderedGroups.map(group=>group.name));
     orderedGroups.forEach(function(group,index){
-      message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\n\n";
+      const absentTeacherDepartment=departmentByAbsentTeacher.get(group.name);
+      message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\n";
+      message+="📚 *قسم المعلم الغائب:* "+tick+absentTeacherDepartment+tick+"\n\n";
       group.rows.sort((first,second)=>first.period-second.period).forEach(function(row){
         const periodLabel=Number.isFinite(row.period)?formatArabicDigits(new Intl.NumberFormat('en-US',{useGrouping:false}).format(row.period)):'—';
         message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||'غير محدد')+tick+"\n";
@@ -17204,12 +17213,12 @@ async function timetableSaveOwner() {
         .sort((a,b)=>Number(a.period)-Number(b.period)||String(a.absentTeacherName||'').localeCompare(String(b.absentTeacherName||''),'ar'));
       if(!records.length)throw new Error('لم يعثر الأرشيف على تكليفات معتمدة لهذا التاريخ؛ لن يتم إنشاء ملف فارغ.');
       if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
-      const departmentName=await getReserveDistributorDepartmentName(token);
+      getReserveAbsentTeacherDepartmentMap(records,[...new Set(records.map(row=>String(row.absentTeacherName||'').trim()).filter(Boolean))]);
       window.timetableDailyPrintArchiveRange(records,{
         archiveMode:false,
-        showDepartment:false,
-        pageTitle:'توزيع الاحتياط لمادة '+departmentName,
-        documentTitle:'كشف توزيع الاحتياط — '+departmentName+' — '+date
+        showDepartment:true,
+        pageTitle:'كشف توزيع حصص الاحتياط',
+        documentTitle:'كشف توزيع حصص الاحتياط — '+date
       });
       showToast('تم تجهيز كشف PDF من التوزيع المحفوظ والمعتمد.','success');
     }catch(error){
