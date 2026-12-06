@@ -24,6 +24,7 @@ function extractFunction(source, marker) {
 test("canonical reserve UI opens with the correct five role boundaries", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+  const dateStyle = html.match(/<style id="substitution-date-picker-premium-v1">([\s\S]*?)<\/style>/)?.[1] || "";
   const integration = extractFunction(source, "function installMainSubstitutionViewIntegration()");
   const generalAdminHelper = extractFunction(html, "function isGeneralAdminUser(");
   const reserveCapabilityHelper = extractFunction(html, "function canManageReserveWorkspace(");
@@ -51,6 +52,7 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
         <div id="timetableDailyActivePanel">active assignments</div>
         <div id="timetableDailyArchivePanel" class="hidden">archive</div>
       </div></section>`);
+    await page.addStyleTag({ content: dateStyle });
     // Simulate Safari/iOS engines that do not expose HTMLInputElement.showPicker().
     await page.evaluate(() => {
       Object.defineProperty(HTMLInputElement.prototype, "showPicker", {
