@@ -1,5 +1,3 @@
-import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
-
 export const APP_DATA_TABLES = [
   "classes",
   "students",
