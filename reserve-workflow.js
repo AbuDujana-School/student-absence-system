@@ -2895,7 +2895,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           nav.id="subxCanonicalDateQuickNav";
           nav.className="tt-premium-date-nav";
           nav.setAttribute("role","group");
-          nav.setAttribute("aria-label","اختصارات اختيار تاريخ الاحتياط");
+          nav.setAttribute("aria-label","التنقل السريع بين تواريخ الاحتياط");
           nav.setAttribute("aria-controls","substitutionDate");
           nav.innerHTML='<button type="button" data-date-offset="0" class="is-today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17"/></svg><span>اليوم</span></button><button type="button" data-date-offset="1"><span>غدًا</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" data-date-open="1" aria-label="فتح تقويم اختيار التاريخ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="16" rx="2.5"/><path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M12 13v5M9.5 15.5h5"/></svg><span>التقويم</span></button>';
           dateCard.appendChild(nav);
