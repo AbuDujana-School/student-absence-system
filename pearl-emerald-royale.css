@@ -2141,3 +2141,12 @@
     text-align: center !important;
   }
 }
+
+
+/* Final regression correction: hide every nested legacy icon in the generate CTA. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton i {
+    display: none !important;
+    position: static !important;
+  }
+}
