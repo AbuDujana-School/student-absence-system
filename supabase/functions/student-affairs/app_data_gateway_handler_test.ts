@@ -9,7 +9,7 @@ const session = { principal: { type: "teacher", name: "Teacher A" } };
 function fixture(options: {
   session?: typeof session | null;
   principal?: AppDataPrincipal | null;
-  scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[] };
+  scope?: { allowedClasses: string[]; allowedAttendanceClasses?: string[]; allowedBehaviorClasses?: string[]; adminRecordsCenterAccess?: boolean };
   rows?: Record<string, unknown>[];
 } = {}) {
   const calls: Array<[string, ...unknown[]]> = [];
@@ -85,6 +85,39 @@ Deno.test("attendance and behavior use separate server-side class grants", async
   assertEquals(behaviorResponse.status, 200);
   assertEquals(await body(behaviorResponse), { rows: [], next_offset: null });
   assertEquals(behaviorCalls.some(([name]) => name === "from"), false);
+});
+
+Deno.test("general administrator reads schoolwide attendance and behavior without a class filter", async () => {
+  const admin = { type: "admin" as const, adminScope: "general" as const, name: "مدير النظام العام", permissions: {} };
+  for (const table of ["attendance", "behaviors"]) {
+    const { deps, calls } = fixture({
+      principal: admin,
+      session: { principal: { type: "admin", name: admin.name } },
+      scope: { allowedClasses: [], allowedAttendanceClasses: [], allowedBehaviorClasses: [] },
+      rows: [{ record_key: "today_5_1_p1", class_name: "5/1", records: { sample: "absent" } }],
+    });
+    const response = await request({ table }, deps);
+    assertEquals(response.status, 200);
+    assertEquals((await body(response)).rows.length, 1);
+    assert(calls.some(([kind, name]) => kind === "from" && name === table));
+    assertEquals(calls.some(([kind, column]) => kind === "in" && column === "class_name"), false);
+  }
+});
+
+Deno.test("records-center grant reads its server-derived schoolwide scope without write elevation", async () => {
+  const additional = { type: "admin" as const, adminScope: "additional" as const, name: "Tester1", permissions: { adminRecords: true } };
+  for (const table of ["students", "attendance", "behaviors"]) {
+    const { deps, calls } = fixture({
+      principal: additional,
+      session: { principal: { type: "admin", name: additional.name } },
+      scope: { allowedClasses: ["5/1"], allowedAttendanceClasses: ["5/1"], allowedBehaviorClasses: ["5/1"], adminRecordsCenterAccess: true },
+      rows: [{ class_name: "5/1", student_name: "Student A", record_key: "today_5_1_p1", records: { sample: "absent" } }],
+    });
+    const response = await request({ table }, deps);
+    assertEquals(response.status, 200);
+    assertEquals((await body(response)).rows.length, 1);
+    assert(calls.some(([kind, column, values]) => kind === "in" && column === "class_name" && Array.isArray(values) && values.includes("5/1")));
+  }
 });
 
 Deno.test("admin settings query excludes admin_pin before data is returned", async () => {
