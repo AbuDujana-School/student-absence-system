@@ -2493,7 +2493,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const generateButton=$("substitutionGenerateButton");
       if(generateButton){
         generateButton.classList.add("subx-smart-generate-button");
-        generateButton.innerHTML='<span class="subx-smart-generate-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span><span class="subx-smart-generate-label">التوزيع الذكي للاحتياط</span>';
+        generateButton.innerHTML='<span class="subx-smart-generate-icon" aria-hidden="true"><svg class="subx-smart-generate-svg" viewBox="0 0 24 24" focusable="false"><path d="m4 20 9-9"/><path d="m14 5 1.2-2.5L16.5 5 19 6.2l-2.5 1.3-1.3 2.5L14 7.5l-2.5-1.3L14 5Z"/><path d="m19 14 .8 1.7 1.7.8-1.7.8L19 19l-.8-1.7-1.7-.8 1.7-.8L19 14Z"/><path d="m5 3 .6 1.4L7 5l-1.4.6L5 7l-.6-1.4L3 5l1.4-.6L5 3Z"/></svg></span><span class="subx-smart-generate-label">التوزيع الذكي للاحتياط</span>';
       }
       if(!document.getElementById("subxReserveDepartmentChoiceStyles")){
         const style=document.createElement("style");
@@ -2513,7 +2513,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           "#subxScreen_smart .subx-department-choice-card strong{color:#fff;}",
           "#subxScreen_smart .subx-department-choice-card .tt-reserve-choice-copy small:last-child{line-height:1.7;color:rgba(255,255,255,.92)}",
           "#subxScreen_smart .subx-department-choice-action{padding:8px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.17);font-size:11px;}",
-          "#subxScreen_smart .subx-smart-generate-button{display:flex!important;justify-content:center;align-items:center;width:100%;min-height:56px;margin:0 0 12px!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:18px!important;background:linear-gradient(105deg,#7c3aed,#4f46e5 38%,#0ea5e9 72%,#0d9488)!important;color:#fff!important;box-shadow:0 14px 30px rgba(79,70,229,.25),inset 0 1px 0 rgba(255,255,255,.35)!important;font-size:16px!important;font-weight:1000!important}",
+          "#subxScreen_smart .subx-smart-generate-button{display:flex!important;justify-content:center;align-items:center;width:100%;min-height:56px;margin:0 0 12px!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:18px!important;background:linear-gradient(105deg,#0f766e,#0d9488 48%,#047857)!important;color:#fff!important;box-shadow:0 14px 30px rgba(5,150,105,.22),inset 0 1px 0 rgba(255,255,255,.35)!important;font-size:16px!important;font-weight:1000!important}",
           "#subxScreen_smart #subxReserveDepartmentCards{margin:.5rem 0 .9rem}",
           "#subxScreen_smart .subx-department-card-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:13px 15px;border:1px solid rgba(255,255,255,.72);border-radius:18px;background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(224,242,254,.76));box-shadow:0 9px 24px rgba(15,23,42,.07);font-size:12px;color:#17324d;backdrop-filter:blur(14px)}",
           "#subxScreen_smart .subx-department-card-toolbar>div:first-child{display:grid;gap:4px}#subxScreen_smart .subx-department-card-toolbar>div:first-child small{font-size:10px;color:#64748b;line-height:1.6}",

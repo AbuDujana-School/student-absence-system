@@ -44,6 +44,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const page = await context.newPage();
   const intercepted = [];
   const blockedWrites = [];
+  const readOnlyFixtureRequests = [];
   const errors = [];
 
   // Supabase requests are intercepted before reaching either project.
@@ -52,8 +53,32 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     intercepted.push({ method, host: url.hostname, path: url.pathname });
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json", "content-range": "*/0" };
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    let payload = null;
+    try { payload = req.postDataJSON(); } catch (_) {}
+    // This endpoint uses POST as an RPC transport, but this exact action only reads
+    // the available departments. Return a synthetic fixture and never reach Supabase.
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_departments") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({ departments: [], actorDepartmentName: "قسم تجريبي" })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_preview") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({ active: true, absentTeachers: ["معلم تجريبي"] })
+      });
+    }
     if (method !== "GET" && method !== "HEAD") {
-      blockedWrites.push({ method, host: url.hostname, path: url.pathname });
+      blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
     }
     return route.fulfill({ status: 200, headers, body: method === "HEAD" ? "" : "[]" });
@@ -282,12 +307,125 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "substitution dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
+  // The production button now owns its inline SVG; wait for the smart screen to mount
+  // and become active before asserting layout or activating the synthetic click target.
+  const reserveGenerateButton = page.locator("#substitutionGenerateButton");
+  await expect(reserveGenerateButton).toHaveCount(1);
+  await page.evaluate(async () => {
+    if (typeof window.subxNavigateToScreen !== "function" ||
+        typeof window.substitutionLoadAbsentees !== "function") {
+      throw new Error("Reserve workflow navigation or absentee loader was not initialized");
+    }
+    // Use only a local fixture: no real teacher identity, school records or backend call.
+    window.timetableLoadOtherDepartmentOptions = async () => [];
+    window.renderSubstitutionOtherTeacherChoices = () => {};
+    // Keep the production absence-reason picker active; only the teacher list and
+    // timetable response are synthetic and isolated from school data.
+    const omanToday = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
+    const base = new Date(omanToday + "T00:00:00Z");
+    const daysUntilSunday = (7 - base.getUTCDay()) % 7 || 7;
+    base.setUTCDate(base.getUTCDate() + daysUntilSunday);
+    const dateInput = document.getElementById("substitutionDate");
+    if (!dateInput) throw new Error("Reserve assignment date input is missing");
+    dateInput.value = base.toISOString().slice(0, 10);
+    // Set the fixture date without dispatching change: its production handler already
+    // starts a loader, and the explicit awaited call below must be the only request.
+    window.subxNavigateToScreen("absentees", false);
+    await window.substitutionLoadAbsentees();
+  });
+  const absenteeCheckbox = page.locator('input[name="substitutionAbsentTeacher"][value="معلم تجريبي"]');
+  await expect(absenteeCheckbox).toHaveCount(1);
+  await expect(reserveGenerateButton).toBeDisabled();
+  await page.evaluate(() => {
+    window.__reservePreviewButtonActivated = false;
+    window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
+  });
+  await reserveGenerateButton.evaluate(button => button.click());
+  await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(false);
+
+  // The first checkbox click is intentionally intercepted by the main reserve
+  // reason guard. It opens the real reason dialog and commits the checkbox only
+  // after the user confirms a reason. Use click(), not check(), for that flow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await absenteeCheckbox.click();
+  const reasonDialog = page.locator("#timetableDailyAbsenceReasonModal");
+  await expect(reasonDialog).toBeVisible();
+  await expect(absenteeCheckbox).not.toBeChecked();
+  await expect(reserveGenerateButton).toBeDisabled();
+  await page.screenshot({ path: save("10-substitution-absence-reason-modal-mobile.png"), fullPage: true, animations: "disabled" });
+  const sickReasonOption = reasonDialog.locator('label.tt-absence-reason-option:has(input[name="ttAbsenceReasonChoice"][value="مرضية"])');
+  await expect(sickReasonOption).toHaveCount(1);
+  await sickReasonOption.click();
+  await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
+  await reasonDialog.locator("[data-absence-reason-confirm]").click();
+  await expect(absenteeCheckbox).toBeChecked();
+  await expect(absenteeCheckbox).toBeEnabled();
+  await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: مرضية");
+  await expect(reserveGenerateButton).toBeEnabled();
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen("smart", false);
+    document.getElementById("substitutionGenerateButton")?.scrollIntoView({ block: "center" });
+  });
+  await page.waitForFunction(() => {
+    const button = document.getElementById("substitutionGenerateButton");
+    const icon = button?.querySelector(".subx-smart-generate-icon > svg.subx-smart-generate-svg");
+    const label = button?.querySelector(".subx-smart-generate-label");
+    return !!button && !!icon && !!label &&
+      button.closest("#subxScreen_smart")?.classList.contains("is-visible") &&
+      label.textContent.trim() === "التوزيع الذكي للاحتياط";
+  }, undefined, { timeout: 10000 });
+  await expect(reserveGenerateButton).toBeVisible();
+  await expect(reserveGenerateButton).toBeEnabled();
+  await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
+  await expect(reserveGenerateButton).toContainText("التوزيع الذكي للاحتياط");
+
+  const buttonGeometry = await reserveGenerateButton.evaluate(button => {
+    const icon = button.querySelector(".subx-smart-generate-icon").getBoundingClientRect();
+    const label = button.querySelector(".subx-smart-generate-label").getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      overlaps: icon.left < label.right && icon.right > label.left &&
+        icon.top < label.bottom && icon.bottom > label.top,
+      scrollWidth: button.scrollWidth,
+      clientWidth: button.clientWidth,
+      width: rect.width,
+      height: rect.height,
+      tagName: button.tagName,
+      centerHitIsButton: hit === button || button.contains(hit)
+    };
+  });
+  expect(buttonGeometry.overlaps, "The SVG icon must not overlap the button label").toBe(false);
+  expect(buttonGeometry.scrollWidth, "The button contents must fit without clipping").toBeLessThanOrEqual(buttonGeometry.clientWidth + 1);
+  expect(buttonGeometry.tagName, "The generate action must remain a semantic button").toBe("BUTTON");
+  expect(buttonGeometry.width, "The generate button must retain a usable pointer target").toBeGreaterThanOrEqual(44);
+  expect(buttonGeometry.height, "The generate button must retain a usable touch target").toBeGreaterThanOrEqual(44);
+  expect(buttonGeometry.centerHitIsButton, "The visible center of the generate button must receive pointer input").toBe(true);
+
+  await page.screenshot({ path: save("10-substitution-generate-button-svg.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("10-substitution-generate-button-svg-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-generate-button-svg-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve generate button dark mobile");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Invoke the visible control through a normal Playwright pointer click. The planner
+  // remains stubbed, so this verifies the real button handler without calculating or
+  // saving any substitution plan.
+  await reserveGenerateButton.click();
+  await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
+  expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
     css,
     screenshots: fs.readdirSync(OUT).filter(n => n.endsWith(".png")).sort(),
     interceptedSupabaseRequests: intercepted.length,
+    readOnlyFixtureRequests,
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
