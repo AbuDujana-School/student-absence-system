@@ -78,7 +78,7 @@ execute function public.lock_timetable_emergency_compensation_groups();
 drop trigger if exists timetable_substitution_emergency_compensation_lock_update
   on public.timetable_assignments;
 create trigger timetable_substitution_emergency_compensation_lock_update
-before update of absence_reason, absent_teacher_name, assignment_date, status
+before update
 on public.timetable_assignments
 for each row
 execute function public.lock_timetable_emergency_compensation_groups();
