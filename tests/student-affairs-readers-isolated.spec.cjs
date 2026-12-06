@@ -775,7 +775,12 @@ test("activity monitor lists every enabled Student Affairs teacher and opens acc
       }
       return { teachers: mockTeachers, events: mockEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" };
     };
-    document.getElementById("studentAffairsActivityMonitor")?.classList.remove("hidden");
+    const activityPanel = document.getElementById("studentAffairsActivityMonitor");
+    activityPanel?.classList.remove("hidden");
+    // Reveal the containing admin dashboard panes in this isolated DOM-only test.
+    for (let parent = activityPanel?.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      parent.classList.remove("hidden");
+    }
     await loadStudentAffairsActivityStats();
   }, { mockTeachers, mockEvents });
 
