@@ -8,7 +8,9 @@ function loadManifestLogic() {
   assert(start >= 0 && end > start, "Revision manifest helpers must exist before cloud loading");
   const source = html.slice(start, end);
   const factory = new Function(
-    'let activeUser = {}; let adminRecordsCenterOpen = false; function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; }\n' +
+    'let activeUser = {}; let db = { classes: ["5/1"], students: {} }; let adminRecordsCenterOpen = false; ' +
+    'function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; } ' +
+    'function isGeneralAdminUser(user = activeUser) { return user?.type === "admin" && (user.adminScope === "general" || user.name === "مدير النظام العام"); }\n' +
     source +
     '\nreturn { ' +
     'tables: APP_SYNC_TABLES, ' +
@@ -16,7 +18,9 @@ function loadManifestLogic() {
     'changed: getChangedAppSyncTables, ' +
     'setPrevious(value) { lastLoadedCloudManifest = value; }, ' +
     'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
-    'setAdminRecordsCenterOpen(value) { adminRecordsCenterOpen = value === true; } ' +
+    'setAdminRecordsCenterOpen(value) { adminRecordsCenterOpen = value === true; }, ' +
+    'setActiveUser(value) { activeUser = value; }, ' +
+    'setRoster(value) { db.students = value; }, ' +
     '};'
   );
   return factory();
@@ -198,4 +202,33 @@ Deno.test("opening admin records center refreshes all of its source datasets eve
   assert(changed.length === 3, "The open records center must refresh exactly three source datasets");
   assert(["students", "attendance", "behaviors"].every(table => changed.includes(table)), "Every student-monitoring source dataset must be re-read");
   assert(!changed.includes("teachers") && !changed.includes("school_settings") && !changed.includes("duty_reports"), "Unrelated datasets must not be refreshed for the records center");
+});
+
+
+Deno.test("empty schoolwide local roster forces a student refresh even when revisions are unchanged", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setLocalStorageFallback(false);
+  logic.setAdminRecordsCenterOpen(false);
+  logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
+  logic.setRoster({});
+  const changed = logic.changed({ ...baseline }, true);
+  assert(changed.length === 1 && changed[0] === "students",
+    "A general administrator with an empty local roster must re-fetch students despite unchanged revisions");
+});
+
+Deno.test("schoolwide teacher with an empty local roster also triggers safe roster recovery", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setActiveUser({ type: "teacher", name: "Teacher A" });
+  logic.setRoster({ "5/1": [], "6/1": [] });
+  const changed = logic.changed({ ...baseline }, true);
+  assert(changed.length === 1 && changed[0] === "students",
+    "A teacher with no locally cached student names must re-fetch the roster");
+});
+
+Deno.test("a healthy schoolwide local roster does not trigger unnecessary student downloads", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
+  logic.setRoster({ "5/1": ["Student A"] });
+  const changed = logic.changed({ ...baseline }, true);
+  assert(changed.length === 0, "A healthy local roster with unchanged revisions must remain a no-op");
 });

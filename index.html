@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-06-pulse-live-cards-1">
+<meta name="app-build" content="2026-12-06-student-roster-recovery-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -8523,6 +8523,18 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
       if (!changed.includes(table)) changed.push(table);
     }
   }
+  // Recover a missing local roster even when the server revision did not change.
+  // This can happen after a previous incomplete/empty read or an interrupted
+  // local refresh. Only schoolwide roster readers are eligible; the gateway
+  // still enforces the authenticated server-side class scope.
+  const rosterHasNames = Object.values(db?.students || {}).some(list =>
+    Array.isArray(list) && list.some(name => String(name || '').trim())
+  );
+  const canRecoverSchoolwideRoster = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
+  if (!rosterHasNames && (db?.classes || []).length > 0 && canRecoverSchoolwideRoster &&
+      !changed.includes('students')) {
+    changed.push('students');
+  }
   // Class and student rosters are a coupled view: a class change can affect
   // the visible roster mapping even when the student table itself is unchanged.
   if (changed.includes('classes') && !changed.includes('students')) changed.push('students');
@@ -8665,6 +8677,15 @@ async function loadSystemDataFromCloud() {
     })(), APP_SYNC_TABLES_TIMEOUT_MS, 'تأخر تحميل بيانات المدرسة من الخادم.', 'APP_SYNC_TABLES_TIMEOUT');
 
     console.info('[AUTH_TRACE] sync:tables-loaded', { changedTables, fullSync });
+
+    // A schoolwide reader must never replace a non-empty class directory with
+    // an empty student roster response. Treat it as a read/scope failure and
+    // keep the previous local snapshot intact; never interpret it as deletions.
+    const rosterReadExpected = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
+    const loadedClassCount = shouldLoad('classes') ? classesData.length : (db.classes || []).length;
+    if (shouldLoad('students') && rosterReadExpected && loadedClassCount > 0 && studentsData.length === 0) {
+      throw new Error('لم تصل أسماء الطلاب من الخادم؛ احتفظ النظام بالقائمة المحلية ولم يغيّر أي سجل غياب أو سلوك.');
+    }
 
     if (fullSync) {
       const empty = classesData.length === 0 && studentsData.length === 0 &&
@@ -13817,7 +13838,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261206-pulse-live-cards-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261206-student-roster-recovery-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
