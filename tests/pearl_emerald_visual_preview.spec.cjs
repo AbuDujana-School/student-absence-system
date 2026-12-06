@@ -303,12 +303,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     const label = button?.querySelector(".subx-smart-generate-label");
     return !!button && !!icon && !!label &&
       button.closest("#subxScreen_smart")?.classList.contains("is-visible") &&
-      label.textContent.trim() === "إنشاء التوزيع الذكي المقترح";
+      label.textContent.trim() === "التوزيع الذكي للاحتياط";
   }, undefined, { timeout: 10000 });
   await expect(reserveGenerateButton).toBeVisible();
   await expect(reserveGenerateButton).toBeEnabled();
   await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
-  await expect(reserveGenerateButton).toContainText("إنشاء التوزيع الذكي المقترح");
+  await expect(reserveGenerateButton).toContainText("التوزيع الذكي للاحتياط");
 
   const buttonGeometry = await reserveGenerateButton.evaluate(button => {
     const icon = button.querySelector(".subx-smart-generate-icon").getBoundingClientRect();
