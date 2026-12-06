@@ -80,8 +80,8 @@
 #substitutionView #subxScreen_stats{min-height:180px!important}
 #substitutionView #subxScreen_stats>#substitutionStatsPanel{min-height:160px}
 #substitutionView #subxRulesDrawer[hidden]{display:none!important}
-#substitutionView #subxRulesDrawer:not([hidden]){position:fixed!important;z-index:220!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow-y:auto!important;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))!important;background:rgba(9,22,38,.67)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-#substitutionView #subxRulesDrawer:not([hidden])>div{width:min(100%,780px)!important;max-height:min(88dvh,900px)!important;overflow-y:auto!important;border:1px solid rgba(213,166,74,.35)!important;border-radius:24px!important;padding:clamp(16px,3vw,28px)!important;background:linear-gradient(145deg,#fffdf7,#f4f7f3)!important;color:#183653!important;box-shadow:0 28px 80px rgba(0,0,0,.3)!important}
+#substitutionView #subxRulesDrawer:not([hidden]){position:fixed!important;z-index:220!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;display:block!important;width:min(calc(100vw - 24px),780px)!important;max-height:88dvh!important;overflow-y:auto!important;padding:clamp(16px,3vw,28px)!important;border:1px solid rgba(213,166,74,.35)!important;border-radius:24px!important;background:linear-gradient(145deg,#fffdf7,#f4f7f3)!important;color:#183653!important;box-shadow:0 28px 80px rgba(0,0,0,.3),0 0 0 100vmax rgba(9,22,38,.67)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#substitutionView #subxRulesDrawer:not([hidden])>div{width:auto!important;max-height:none!important;overflow:visible!important;border:0!important;border-radius:0!important;padding:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important}
 #substitutionView #subxRulesDrawer:not([hidden]) h3{color:#183653!important}
 #substitutionView #subxRulesDrawer:not([hidden]) p{line-height:1.8}
 #substitutionView #subxOpenRulesBtn:focus-visible,#substitutionView .subx-v2-mobile-actions button:focus-visible,#substitutionView .subx-v2-lesson:focus-visible,#substitutionView .subx-v2-mobile-lesson:focus-visible,#substitutionView .subx-v2-candidate-details>summary:focus-visible{outline:3px solid #d5a64a!important;outline-offset:3px!important}
@@ -132,7 +132,7 @@ html.dark #substitutionView .subx-v2-mean-caption b{color:#8ee0c2}
 html.dark #substitutionView .subx-v2-empty-state,html.dark #substitutionView .subx-v2-rule-empty{color:#bdcbd2}
 html.dark #substitutionView .subx-v2-candidate-details{border-color:rgba(213,166,74,.28);background:rgba(12,30,44,.82)}
 html.dark #substitutionView .subx-v2-mobile-actions.is-active{border-color:rgba(213,166,74,.34);background:rgba(13,34,48,.96)}
-html.dark #substitutionView #subxRulesDrawer:not([hidden])>div{border-color:rgba(213,166,74,.38)!important;background:linear-gradient(145deg,#132b3b,#102f35)!important;color:#edf4f1!important}
+html.dark #substitutionView #subxRulesDrawer:not([hidden]){border-color:rgba(213,166,74,.38)!important;background:linear-gradient(145deg,#132b3b,#102f35)!important;color:#edf4f1!important}
 html.dark #substitutionView #subxRulesDrawer:not([hidden]) h3{color:#f5dfaa!important}
 html.dark #substitutionView #subxRulesDrawer:not([hidden]) p{color:#c4d4d7!important}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-v2-lesson.is-assigned,#substitutionView .subx-v2-details-chevron{transition:none!important}#substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned{animation:none!important}}
