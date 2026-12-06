@@ -8523,15 +8523,19 @@ function getChangedAppSyncTables(nextManifest, hasSnapshot, localStorageFallback
       if (!changed.includes(table)) changed.push(table);
     }
   }
-  // Recover a missing local roster even when the server revision did not change.
-  // This can happen after a previous incomplete/empty read or an interrupted
-  // local refresh. Only schoolwide roster readers are eligible; the gateway
-  // still enforces the authenticated server-side class scope.
-  const rosterHasNames = Object.values(db?.students || {}).some(list =>
-    Array.isArray(list) && list.some(name => String(name || '').trim())
-  );
+  // Recover an incomplete local roster even when the server revision did not change.
+  // Checking for at least one name anywhere is insufficient: one populated class
+  // must not mask missing/empty rosters in the other school classes. Every current
+  // school class must have a non-empty local name list before we trust this snapshot.
+  // Only schoolwide roster readers are eligible; the gateway still enforces the
+  // authenticated server-side class scope.
+  const schoolClasses = Array.isArray(db?.classes) ? db.classes : [];
+  const rosterCompleteForEveryClass = schoolClasses.length > 0 && schoolClasses.every(className => {
+    const names = db?.students?.[className];
+    return Array.isArray(names) && names.some(name => String(name || '').trim());
+  });
   const canRecoverSchoolwideRoster = isGeneralAdminUser(activeUser) || activeUser?.type === 'teacher';
-  if (!rosterHasNames && (db?.classes || []).length > 0 && canRecoverSchoolwideRoster &&
+  if (!rosterCompleteForEveryClass && schoolClasses.length > 0 && canRecoverSchoolwideRoster &&
       !changed.includes('students')) {
     changed.push('students');
   }

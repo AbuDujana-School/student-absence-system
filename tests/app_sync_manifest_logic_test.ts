@@ -8,7 +8,7 @@ function loadManifestLogic() {
   assert(start >= 0 && end > start, "Revision manifest helpers must exist before cloud loading");
   const source = html.slice(start, end);
   const factory = new Function(
-    'let activeUser = {}; let db = { classes: ["5/1"], students: {} }; let adminRecordsCenterOpen = false; ' +
+    'let activeUser = {}; let db = { classes: ["5/1", "6/1"], students: {} }; let adminRecordsCenterOpen = false; ' +
     'function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; } ' +
     'function isGeneralAdminUser(user = activeUser) { return user?.type === "admin" && (user.adminScope === "general" || user.name === "مدير النظام العام"); }\n' +
     source +
@@ -20,6 +20,7 @@ function loadManifestLogic() {
     'setLocalStorageFallback(value) { localStorageFallbackSnapshot = value; }, ' +
     'setAdminRecordsCenterOpen(value) { adminRecordsCenterOpen = value === true; }, ' +
     'setActiveUser(value) { activeUser = value; }, ' +
+    'setClasses(value) { db.classes = value; }, ' +
     'setRoster(value) { db.students = value; }, ' +
     '};'
   );
@@ -225,10 +226,34 @@ Deno.test("schoolwide teacher with an empty local roster also triggers safe rost
     "A teacher with no locally cached student names must re-fetch the roster");
 });
 
+Deno.test("a partially populated local roster triggers a student refresh even when another class has names", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setLocalStorageFallback(false);
+  logic.setAdminRecordsCenterOpen(false);
+  logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
+  logic.setClasses(["5/1", "6/1", "7/1"]);
+  logic.setRoster({ "5/1": ["Student A"], "6/1": [], "7/1": ["Student C"] });
+  const changed = logic.changed({ ...baseline }, true);
+  assert(changed.length === 1 && changed[0] === "students",
+    "A missing/empty class roster must trigger a full students refresh even when another class has names");
+});
+
+Deno.test("a local roster missing a class key triggers a student refresh", () => {
+  logic.setPrevious({ ...baseline });
+  logic.setLocalStorageFallback(false);
+  logic.setAdminRecordsCenterOpen(false);
+  logic.setActiveUser({ type: "teacher", name: "Teacher A" });
+  logic.setClasses(["5/1", "6/1"]);
+  logic.setRoster({ "5/1": ["Student A"] });
+  const changed = logic.changed({ ...baseline }, true);
+  assert(changed.length === 1 && changed[0] === "students",
+    "A cached roster missing a current class key must be refreshed");
+});
+
 Deno.test("a healthy schoolwide local roster does not trigger unnecessary student downloads", () => {
   logic.setPrevious({ ...baseline });
   logic.setActiveUser({ type: "admin", adminScope: "general", name: "مدير النظام العام" });
-  logic.setRoster({ "5/1": ["Student A"] });
+  logic.setRoster({ "5/1": ["Student A"], "6/1": ["Student B"] });
   const changed = logic.changed({ ...baseline }, true);
   assert(changed.length === 0, "A healthy local roster with unchanged revisions must remain a no-op");
 });
