@@ -286,6 +286,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.evaluate(() => {
     const root = document.getElementById("substitutionView");
     root?.classList.remove("hidden");
+    // Keep visual-only screens fully offline: navigation must not invoke real cloud reads.
+    window.timetableLoadOtherDepartmentOptions = async () => {};
+    window.renderSubstitutionOtherTeacherChoices = () => {};
+    window.substitutionLoadStats = () => {};
+    window.substitutionLoadAbsentees = async () => {};
     window.subxNavigateToScreen?.("date", false);
     const date = document.getElementById("substitutionDate");
     if (date && !date.value) date.value = "2026-12-06";
