@@ -2104,3 +2104,27 @@
     color: #F4FBFA !important;
   }
 }
+
+
+/* Keep the reserve generate icon in normal inline flow; avoid overlap from inherited
+   icon-button treatments on the legacy control. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: .65rem !important;
+    min-height: 3.25rem;
+    line-height: 1.35 !important;
+    white-space: normal;
+    text-align: center;
+  }
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton > i {
+    position: static !important;
+    inset: auto !important;
+    display: inline-block !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+}
