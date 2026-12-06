@@ -22,3 +22,21 @@ Deno.test("Oman today uses UTC+04 even when UTC is still on the previous date", 
   const today = omanTodayIsoDate(new Date("2026-11-22T21:30:00.000Z"));
   if (today !== "2026-11-23") throw new Error(`Unexpected Oman date: ${today}`);
 });
+
+Deno.test("official print audit requires a non-empty fully delivered notice batch", () => {
+  if (!isConfirmedDeliveredNoticeBatch([{ delivered: true }, { delivered: true }])) {
+    throw new Error("A fully delivered batch should be eligible for an official print audit");
+  }
+});
+
+Deno.test("official print audit rejects a batch with any undelivered notice", () => {
+  if (isConfirmedDeliveredNoticeBatch([{ delivered: true }, { delivered: false }])) {
+    throw new Error("A batch containing an undelivered notice must not be counted");
+  }
+});
+
+Deno.test("official print audit rejects empty or unconfirmed batches", () => {
+  if (isConfirmedDeliveredNoticeBatch([]) || isConfirmedDeliveredNoticeBatch([{}])) {
+    throw new Error("Empty or unconfirmed batches must not be counted");
+  }
+});
