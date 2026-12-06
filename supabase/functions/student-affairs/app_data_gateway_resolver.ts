@@ -1,4 +1,5 @@
 import { mergeAppDataClassScopes, projectAssignedClassScope } from "./app_data_gateway_scope.ts";
+import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import type { AppDataScope } from "./app_data_gateway_policy.ts";
 
 export type AppDataScopePrincipal = {
@@ -17,6 +18,23 @@ export async function resolveAppDataScope(
   db: ScopeDatabase,
 ): Promise<AppDataScope> {
   const principalType = principal.type === "admin" && principal.adminScope === "additional" ? "teacher" : principal.type;
+  const adminRecordsCenterAccess = hasAdminRecordsCenterAccess(
+    principal.type,
+    principal.permissions,
+    principal.type === "admin" && principal.adminScope === "general",
+  );
+  if (adminRecordsCenterAccess) {
+    const { data: classes, error: classesError } = await db.from("classes").select("name").limit(1000) as QueryResult;
+    if (classesError) throw new Error("Unable to resolve records-center schoolwide class scope");
+    if ((classes || []).length >= 1000) throw new Error("Records-center class scope exceeded safe result limit");
+    const allClasses: string[] = [...new Set<string>((classes || []).map((item: any) => String(item.name || "").trim()).filter(Boolean))];
+    return {
+      allowedClasses: allClasses,
+      allowedAttendanceClasses: allClasses,
+      allowedBehaviorClasses: allClasses,
+      adminRecordsCenterAccess: true,
+    };
+  }
   if (principalType !== "teacher" && principalType !== "custom") return { allowedClasses: [] };
 
   // A teacher with the explicit full-administrator capability receives the
