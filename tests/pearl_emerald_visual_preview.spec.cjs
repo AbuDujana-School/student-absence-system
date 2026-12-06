@@ -353,7 +353,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(absenteeCheckbox).not.toBeChecked();
   await expect(reserveGenerateButton).toBeDisabled();
   await page.screenshot({ path: save("10-substitution-absence-reason-modal-mobile.png"), fullPage: true, animations: "disabled" });
-  await reasonDialog.locator(".tt-absence-reason-option").filter({ has: reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]') }).click();
+  const sickReasonOption = reasonDialog.locator('label.tt-absence-reason-option:has(input[name="ttAbsenceReasonChoice"][value="مرضية"])');
+  await expect(sickReasonOption).toHaveCount(1);
+  await sickReasonOption.click();
   await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
   await reasonDialog.locator("[data-absence-reason-confirm]").click();
   await expect(absenteeCheckbox).toBeChecked();
