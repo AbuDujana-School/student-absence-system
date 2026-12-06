@@ -444,6 +444,16 @@ test("administrative-records access unlocks the center only while its modal is o
   assert.ok(centerScript.includes("function close(){if(!modal)return;delete window.__arcReportRange;window.__arcReportHostPrefix='';restoreRepPanel();modal.classList.add('hidden');document.body.style.overflow='';document.getElementById('dashboardSelectionView')?.classList.remove('hidden');view='hub';if(typeof refreshReportPanelsVisibility==='function')refreshReportPanelsVisibility();}"));
 });
 
+test("records-center data grant enables only the read gateway and keeps unrelated dashboard access scoped", () => {
+  assert.match(html, /function hasAdminRecordsCenterDataPermission\(user = activeUser\)/);
+  assert.match(html, /const adminRecordsRead = hasAdminRecordsCenterDataPermission\(user\)/);
+  assert.match(html, /adminRecordsCenterReadAccess: false|adminRecords: false/);
+  const panelStart = html.indexOf("function hasAdminPanelAccess(user = activeUser)");
+  const panelEnd = html.indexOf("function getSingleAdminPanelPermission", panelStart);
+  const panelAccess = html.slice(panelStart, panelEnd);
+  assert.doesNotMatch(panelAccess, /hasAdminRecordsCenterDataPermission|adminRecords/);
+});
+
 test("Student Affairs and morning-assembly reports retain their independent access checks", () => {
   assert.ok(centerScript.includes("allowed:rep('reportStudentAffairs')"));
   assert.ok(centerScript.includes("allowed:rep('reportMorningAssemblyLateness')"));
