@@ -321,6 +321,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.renderSubstitutionOtherTeacherChoices = () => {};
     window.openSubstitutionAbsenceReasonPicker = (name, current, complete) => {
       window.__reserveReasonPickerDone = complete;
+      window.__reserveCheckboxDebug.pickerStack = new Error("picker-called").stack || "";
     };
     const omanToday = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
     const base = new Date(omanToday + "T00:00:00Z");
@@ -345,17 +346,38 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(false);
 
   await absenteeCheckbox.evaluate(input => {
-    window.__reserveCheckboxDebug = { events: [] };
+    window.__reserveOriginalCheckbox = input;
+    window.__reserveCheckboxDebug = { events: [], mutations: [], pickerStack: "" };
+    const record = (where, event, node = input) => {
+      window.__reserveCheckboxDebug.events.push({
+        where, type: event.type, checked: node.checked,
+        disabled: node.disabled, connected: node.isConnected,
+        defaultPrevented: event.defaultPrevented,
+        targetIsOriginal: event.target === input
+      });
+    };
     ["pointerdown", "pointerup", "click", "input", "change"].forEach(type => {
-      input.addEventListener(type, event => {
-        window.__reserveCheckboxDebug.events.push({
-          type,
-          checked: input.checked,
-          disabled: input.disabled,
-          defaultPrevented: event.defaultPrevented
-        });
+      input.addEventListener(type, event => record("target-capture", event), true);
+      document.addEventListener(type, event => {
+        if (event.target?.matches?.('input[name="substitutionAbsentTeacher"]')) {
+          record("document-capture", event, event.target);
+        }
       }, true);
+      window.addEventListener(type, event => {
+        if (event.target?.matches?.('input[name="substitutionAbsentTeacher"]')) {
+          record("window-bubble", event, event.target);
+        }
+      });
     });
+    new MutationObserver(records => {
+      for (const mutation of records) {
+        for (const removed of mutation.removedNodes) {
+          if (removed === input || removed.contains?.(input)) {
+            window.__reserveCheckboxDebug.mutations.push("original-checkbox-removed");
+          }
+        }
+      }
+    }).observe(document.getElementById("substitutionAbsenteeList"), { childList: true, subtree: true });
   });
   try {
     await absenteeCheckbox.check();
@@ -364,6 +386,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
       const input = document.querySelector('input[name="substitutionAbsentTeacher"][value="معلم تجريبي"]');
       return {
         events: window.__reserveCheckboxDebug?.events || [],
+        mutations: window.__reserveCheckboxDebug?.mutations || [],
+        pickerStack: window.__reserveCheckboxDebug?.pickerStack || "",
+        sameNode: input === window.__reserveOriginalCheckbox,
+        originalConnected: window.__reserveOriginalCheckbox?.isConnected ?? null,
+        originalChecked: window.__reserveOriginalCheckbox?.checked ?? null,
         checked: input?.checked ?? null,
         disabled: input?.disabled ?? null,
         pickerType: typeof window.openSubstitutionAbsenceReasonPicker,
