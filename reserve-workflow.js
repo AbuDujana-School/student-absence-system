@@ -2229,6 +2229,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       return result;
     };
   }
+  // Integrate absence reasons and post-approval controls into the actual home
+  // substitution workflow (#substitutionView), not only the timetable sub-panel.
+  function installMainSubstitutionViewIntegration(){
   function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday){
     if(!dateInput||!dateCard||dateCard.querySelector("#subxCanonicalDatePicker"))return;
     dateCard.querySelector("#subxCanonicalDateQuickNav")?.remove();
@@ -2408,9 +2411,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     setVisibleMonth(dateInput.value);
     refreshDisplay();
   }
-  // Integrate absence reasons and post-approval controls into the actual home
-  // substitution workflow (#substitutionView), not only the timetable sub-panel.
-  function installMainSubstitutionViewIntegration(){
+
     const root=$("substitutionView");
     if(!root)return;
     // The current single-screen adapter moves the real distribution flow into
