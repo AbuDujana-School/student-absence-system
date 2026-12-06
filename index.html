@@ -10649,6 +10649,7 @@ async function saveBehaviorSession() {
     db.behaviors[key] = { teacher: activeUser.name, className: selectedBehaviorClass, period: parseInt(period), records: Object.fromEntries(Object.entries(currentBehaviorRecord).map(([student,record])=>{const n=normalizeBehaviorRecord(record);return [student,{types:n.types,type:n.type,note:n.note}];})), timestamp: getTrustedDate().toISOString() };
     dirtySets.behaviors.add(key);
     const success = await saveSystemDataToCloud();
+    if (typeof window.refreshSchoolDayPulse === 'function') window.refreshSchoolDayPulse();
     if (success) { behaviorDirty = false; behaviorUndoStack = []; document.getElementById('unsavedBehaviorStatusIndicator').textContent = "تم الحفظ"; showToast("تم حفظ السلوكيات!", 'success'); renderBehaviorClassesGrid(); loadSessionBehavior(); saRefreshCompetitionAfterRecordSave(); }
     else document.getElementById('unsavedBehaviorStatusIndicator').textContent = "فشل الحفظ السحابي، حُفظ محلياً";
   } catch(e) { console.error(e); showToast('حدث خطأ.', 'error'); }
@@ -17726,7 +17727,7 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
    authenticated state and existing report functions without changing auth. */
 (function(){
 'use strict';
-var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null,pulseClockTimer=null,pulseTeacherLatenessCache=null,pulseTeacherLatenessRequest=null,pulseTeacherAbsenceCache=null,pulseTeacherAbsenceRequest=null,pulseLastDetailTrigger=null,pulseLastDetailKey=null,pulseTermSettingsCache=null,pulseTermSettingsRequest=null;
+var modal=null,view='hub',pulse=null,repPanelHome=null,teacherActivityHome=null,pulseClockTimer=null,pulseTeacherLatenessCache=null,pulseTeacherLatenessRequest=null,pulseTeacherAbsenceCache=null,pulseTeacherAbsenceRequest=null,pulseLastDetailTrigger=null,pulseLastDetailKey=null,pulseTermSettingsCache=null,pulseTermSettingsRequest=null,pulseCloudRefreshRequest=null;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function canViewAdminRecords(user=activeUser){if(!user)return false;var p=user.permissions||{};return isGeneralAdminUser(user)||user.canViewAdminRecords===true||p.canViewAdminRecords===true||p.adminRecords===true||p.additionalAdminOverrides?.adminRecords===true;}
 function allowed(){return canViewAdminRecords(activeUser);}
@@ -17947,6 +17948,55 @@ function head(t,s,b,pulseHeader){var title=modal.querySelector('#arcTitle'),subt
 function hub(){if(!allowed())return close();delete window.__arcReportRange;window.__arcReportHostPrefix='';pulseStopClock();restoreRepPanel();view='hub';head('القسم الإداري','مركز القيادة والمتابعة المدرسية',false);modal.querySelector('#arcBody').innerHTML='<section class="arc-welcome mb-7 overflow-hidden rounded-[30px] p-5 sm:p-7 text-white" style="position:relative;background:radial-gradient(circle at 8% 12%,rgba(240,198,108,.38),transparent 31%),radial-gradient(circle at 92% 88%,rgba(22,140,133,.48),transparent 38%),linear-gradient(125deg,#102b45 0%,#183653 56%,#126d70 100%);box-shadow:0 24px 55px -32px rgba(16,43,69,.75)"><div class="relative z-10 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4"><div class="min-w-0"><div class="text-[10px] font-black tracking-[.22em] text-amber-200">SCHOOL EXECUTIVE CENTER</div><h3 class="mt-2 text-2xl sm:text-3xl font-black text-white">القسم الإداري</h3><p class="mt-2 text-sm font-semibold leading-7 text-slate-100">أهلاً '+esc(activeUser.name||'بك')+'، كل ما تحتاجه لقيادة يوم مدرسي أكثر وضوحاً وانسيابية.</p></div><div class="inline-flex w-fit items-center gap-2 rounded-2xl border border-white/25 bg-white/12 px-4 py-3 text-xs font-black text-amber-100 backdrop-blur-xl"><i class="fa-regular fa-calendar-check"></i><span>'+esc(getOmanLocalDate())+'</span></div></div><div class="relative z-10 mt-5 flex items-center gap-2 text-[11px] font-bold text-white/80"><span class="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_12px_#6ee7b7]"></span> بوابة القيادة المدرسية <span class="mx-1 text-white/40">•</span> رؤية أوضح، قرار أسرع</div><div aria-hidden="true" style="position:absolute;left:-34px;bottom:-88px;width:220px;height:220px;border:1px solid rgba(255,255,255,.15);border-radius:50%;box-shadow:0 0 0 24px rgba(255,255,255,.035),0 0 0 48px rgba(255,255,255,.025)"></div></section><div class="mb-4 flex items-center justify-between gap-3"><div><div class="text-[10px] font-black tracking-widest text-teal-700">مساحات العمل</div><p class="arc-muted mt-1">اختر الوجهة التي تريد فتحها</p></div><span class="text-xs font-black text-slate-400">01 — 03</span></div><div class="arc-grid"><button class="arc-portal" data-arc-view="pulse"><div><span class="arc-icon"><i class="fa-solid fa-heart-pulse"></i></span><div><h3>نبض اليوم المدرسي</h3><p class="arc-muted">رحلة اليوم والحصة الجارية ومواعيد الحصص، دون إحصاءات أو تقارير.</p></div></div><div><i class="fa-solid fa-arrow-left-long"></i></div></button><button class="arc-portal" data-arc-view="reports"><div><span class="arc-icon"><i class="fa-solid fa-file-circle-check"></i></span><div><h3>مركز التقارير والطباعة</h3><p class="arc-muted">تقارير منظمة ومخرجات رسمية جاهزة للعرض والطباعة.</p></div></div><div><i class="fa-solid fa-arrow-left-long"></i></div></button><button class="arc-portal" data-arc-view="stats"><div><span class="arc-icon"><i class="fa-solid fa-chart-line"></i></span><div><h3>مرصد الإحصاء والاتجاهات</h3><p class="arc-muted">قراءات تحليلية ومقارنات تساعد على رؤية الاتجاهات.</p></div></div><div><i class="fa-solid fa-arrow-left-long"></i></div></button></div>';var statsPortal=modal.querySelector('[data-arc-view="stats"]');var statsAllowed=tab('studstats');if(statsPortal)statsPortal.classList.toggle('hidden',!statsAllowed);}
 function table(rows,cols){if(!rows.length)return '<div class="arc-muted p-6 text-center border border-dashed rounded-xl">لا توجد سجلات متاحة لهذه الفئة.</div>';return '<div class="arc-table"><table><thead><tr>'+cols.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(c){return '<td>'+esc(r[c[1]]||'—')+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';}
 function pulseStopClock(){if(pulseClockTimer!==null){clearInterval(pulseClockTimer);pulseClockTimer=null;}}
+function pulseSnapshotCacheIsFresh(snapshot,date,now){
+ if(!snapshot||snapshot.date!==date)return false;
+ var readAt=Date.parse(snapshot.readAt||''),current=Number(now);
+ if(!Number.isFinite(readAt)||!Number.isFinite(current)||current<readAt)return false;
+ return current-readAt<(snapshot.state==='error'?30000:120000);
+}
+function pulseCloudRefreshBlockReason(){
+ if(typeof localOnlySession!=='undefined'&&localOnlySession)return 'هذه الجلسة محلية فقط؛ أعد تسجيل الدخول الآمن لتحديث بيانات المدرسة من الخادم.';
+ if(!navigator.onLine)return 'لا يوجد اتصال بالإنترنت؛ تعرض اللوحة آخر نسخة محلية متاحة.';
+ if(!activeUser)return 'سجّل الدخول أولاً لتحديث بيانات المدرسة.';
+ if(attendanceDirty||behaviorDirty||hasPendingOfflineRecordChanges())return 'توجد تعديلات رصد محلية غير متزامنة؛ احفظها أو أكمل مزامنتها أولاً حفاظاً عليها.';
+ if(cloudSaveInProgress||manualOfflineSyncInProgress||cloudRefreshInProgress)return 'توجد عملية حفظ أو مزامنة جارية بالفعل؛ سيظهر التحديث بعد اكتمالها.';
+ if(cloudDataLoadState!=='ready')return 'بيانات المدرسة ليست جاهزة للمزامنة حالياً؛ أعد المحاولة بعد اكتمال التحميل.';
+ return '';
+}
+async function pulseRefreshCloudSnapshot(notify){
+ if(pulseCloudRefreshRequest){
+  if(notify)showToast('تحديث بيانات نبض اليوم جارٍ بالفعل.','info');
+  return false;
+ }
+ var blocked=pulseCloudRefreshBlockReason();
+ if(blocked){if(notify)showToast(blocked,'error');return false;}
+ var request=Promise.resolve().then(function(){return refreshCloudDataSilently();});
+ pulseCloudRefreshRequest=request;
+ try{
+  var refreshed=await request;
+  if(!refreshed){
+   if(notify)showToast('لم يكتمل تحديث بيانات نبض اليوم؛ تحقق من حالة المزامنة ثم أعد المحاولة.','error');
+   return false;
+  }
+  if(modal&&!modal.classList.contains('hidden')&&view==='pulse'){
+   var sheet=modal.querySelector('#arcDetailDialog'),detailOpen=!!(sheet&&!sheet.classList.contains('hidden')),detailKey=pulseLastDetailKey;
+   pulseView(true);
+   if(detailOpen&&detailKey)detail(detailKey,true);
+  }
+  if(notify)showToast('تم تحديث مؤشرات اليوم من بيانات المدرسة المحفوظة.','success');
+  return true;
+ }catch(error){
+  console.error('School Day Pulse refresh failed.',error);
+  if(notify)showToast(error?.message||'تعذر تحديث مؤشرات اليوم من الخادم.','error');
+  return false;
+ }finally{
+  if(pulseCloudRefreshRequest===request)pulseCloudRefreshRequest=null;
+ }
+}
+function pulseRefreshOnOpen(){
+ if(!modal||modal.classList.contains('hidden')||view!=='pulse')return;
+ void pulseRefreshCloudSnapshot(false);
+}
 function pulseStartClock(){
  if(pulseClockTimer!==null)return;
  pulseClockTimer=setInterval(function(){
@@ -18119,8 +18169,8 @@ function pulseTeacherLatenessSnapshot(date,force){
   var unavailable={date:date,state:'error',message:'وحدة قراءة سجل المناوبة غير محمّلة.',readAt:new Date().toISOString()};
   pulseTeacherLatenessCache=unavailable;pulseApplyTeacherLatenessCard(unavailable);return;
  }
- if(!force&&pulseTeacherLatenessCache&&pulseTeacherLatenessCache.date===date){pulseApplyTeacherLatenessCard(pulseTeacherLatenessCache);return;}
- if(!force&&pulseTeacherLatenessRequest&&pulseTeacherLatenessRequest.date===date)return;
+ if(!force&&pulseSnapshotCacheIsFresh(pulseTeacherLatenessCache,date,Date.now())){pulseApplyTeacherLatenessCard(pulseTeacherLatenessCache);return;}
+ if(pulseTeacherLatenessRequest&&pulseTeacherLatenessRequest.date===date)return;
  var request={date:date,state:'loading',readAt:new Date().toISOString()};pulseTeacherLatenessRequest=request;pulseApplyTeacherLatenessCard(request);
  window.DutyTeacherLatenessReport.api({dateFrom:date,dateTo:date}).then(function(data){if(pulseTeacherLatenessRequest!==request)return;
   var teachers=Array.isArray(data?.teachers)?data.teachers:[],rows=Array.isArray(data?.rows)?data.rows:[],total=new Set(teachers.map(function(x){return String(x?.name||'').trim();}).filter(Boolean)).size;if(!total)throw new Error('قائمة المعلمين غير متاحة لهذا التاريخ.');
@@ -18138,8 +18188,8 @@ function pulseApplyTeacherLatenessCard(s){
 }
 function pulseTeacherAbsenceSnapshot(date,force){
  if(!pulse||!pulse.teacherAbsenceAccess)return;
- if(!force&&pulseTeacherAbsenceCache&&pulseTeacherAbsenceCache.date===date){pulseApplyTeacherAbsenceCard(pulseTeacherAbsenceCache);return;}
- if(!force&&pulseTeacherAbsenceRequest&&pulseTeacherAbsenceRequest.date===date)return;
+ if(!force&&pulseSnapshotCacheIsFresh(pulseTeacherAbsenceCache,date,Date.now())){pulseApplyTeacherAbsenceCard(pulseTeacherAbsenceCache);return;}
+ if(pulseTeacherAbsenceRequest&&pulseTeacherAbsenceRequest.date===date)return;
  var req={date:date,state:'loading',readAt:new Date().toISOString()};pulseTeacherAbsenceRequest=req;pulseApplyTeacherAbsenceCard(req);
  var token=(typeof appAuthSession!=='undefined'&&appAuthSession?.token)||(typeof readAppAuthToken==='function'?readAppAuthToken():'');
  if(!token){pulseTeacherAbsenceCache={date:date,state:'error',message:'جلسة الدخول غير متاحة لتقرير الاحتياط.',readAt:new Date().toISOString()};pulseTeacherAbsenceRequest=null;pulseApplyTeacherAbsenceCard(pulseTeacherAbsenceCache);return;}
@@ -18181,7 +18231,7 @@ function pulseView(forceTeacherRefresh){
  b.innerHTML='<section class="arc-pulse-bar" aria-label="شريط الحصة الجارية"><div class="arc-pulse-bar-heading"><span class="arc-pulse-bar-mark"><i class="fa-solid fa-bolt"></i></span><div class="arc-pulse-bar-copy"><span class="arc-pulse-bar-kicker">'+esc(barState)+'</span><h3>'+esc(barTitle)+'</h3><p>'+esc(s.description||'')+'</p></div><div class="arc-pulse-bar-date"><span>'+esc(p.day||'اليوم')+'</span><strong>'+esc(p.dateLabel)+'</strong><small dir="ltr">'+esc(p.timeLabel)+'</small></div></div>'+
  '<div class="arc-pulse-bar-info"><div class="arc-pulse-time-box"><span>البداية</span><strong dir="ltr">'+esc(s.period?.startLabel||'—')+'</strong></div><div class="arc-pulse-time-box"><span>النهاية</span><strong dir="ltr">'+esc(s.period?.endLabel||s.next?.startLabel||'—')+'</strong></div><div class="arc-pulse-remaining"><span>'+esc(remaining)+'</span><strong>'+esc(interval)+'</strong></div></div>'+
  '<div class="arc-pulse-bar-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><div class="arc-pulse-bar-progress-head"><span>تقدم الفترة الحالية</span><strong>'+progress.toLocaleString('ar-OM')+'%</strong></div><div class="arc-pulse-bar-track"><i style="width:'+progress+'%"></i></div></div>'+
- '<div class="arc-pulse-bar-footer"><span><i class="fa-solid fa-calendar-check"></i> جدول الحصص المحفوظ</span><span><i class="fa-solid fa-circle-dot"></i> تحديث تلقائي للحالة والساعة</span></div></section>'+
+ '<div class="arc-pulse-bar-footer"><span><i class="fa-solid fa-calendar-check"></i> جدول الحصص المحفوظ</span><span><i class="fa-solid fa-circle-dot"></i> تحديث تلقائي للحالة والساعة</span><button type="button" class="arc-btn teal" data-arc-action="refresh"><i class="fa-solid fa-rotate"></i><span>تحديث البيانات الآن</span></button></div></section>'+
  '<section class="arc-pulse-kpi-section"><div class="arc-pulse-section-head"><div><span>LIVE SCHOOL MONITOR</span><h3>مؤشرات المتابعة المدرسية</h3><p>ست بطاقات تفاعلية مرتبطة بمصادر النظام الفعلية.</p></div><span class="arc-pulse-section-mark"><i class="fa-solid fa-heart-pulse"></i> نبض المدرسة</span></div><div class="arc-pulse-grid">'+
  pulseMetricCard('Absence','absence','الغياب الطلابي',absenceValue,pulseMetricRateMarkup(absenceRate,'نسبة الغياب اليوم',p.attendanceDenominator),absenceComparison,absenceStatus,'عدد الطلاب الغائبين الفريدين من إجمالي طلاب المدرسة.','fa-user-xmark','#315F77','#5B91A1','سجل الحضور اليومي',attUpdated,!p.attendanceAccess,'طالباً غائباً')+
  pulseMetricCard('Escape','escape','حالات التسرب',escapeValue,pulseMetricRateMarkup(escapeRate,'نسبة التسرب اليوم',p.attendanceDenominator),escapeComparison,escapeStatus,'عدد الطلاب الفريدين المسجل لديهم تسرب اليوم.','fa-person-running','#864B58','#B56E79','سجل الحضور اليومي',attUpdated,!p.attendanceAccess,'طالباً')+
@@ -18476,14 +18526,14 @@ function action(e){
  var sheet=modal.querySelector('#arcDetailDialog');
  if(sheet&&e.target===sheet){sheet.classList.add('hidden');if(pulseLastDetailTrigger)pulseLastDetailTrigger.focus({preventScroll:true});return;}
  var closeSheet=e.target.closest('[data-detail-close]');if(closeSheet){if(sheet)sheet.classList.add('hidden');if(pulseLastDetailTrigger)pulseLastDetailTrigger.focus({preventScroll:true});return;}
- var v=e.target.closest('[data-arc-view]');if(v){if(v.dataset.arcView==='pulse')pulseView();if(v.dataset.arcView==='reports')reportsView();if(v.dataset.arcView==='stats')statsView();return;}
+ var v=e.target.closest('[data-arc-view]');if(v){if(v.dataset.arcView==='pulse'){pulseView();pulseRefreshOnOpen();}if(v.dataset.arcView==='reports')reportsView();if(v.dataset.arcView==='stats')statsView();return;}
  var f=e.target.closest('[data-arc-filter]');if(f){modal.querySelectorAll('[data-arc-filter]').forEach(function(x){x.classList.toggle('is-active',x===f);});filterArcReports();return;}
  var sh=e.target.closest('[data-arc-date-shortcut]');if(sh){setReportDateShortcut(sh.dataset.arcDateShortcut);return;}
  var cancel=e.target.closest('[data-arc-date-cancel]');if(cancel){closeReportDateDialog();return;}
  var confirm=e.target.closest('[data-arc-date-confirm]');if(confirm){var from=modal.querySelector('#arcReportFrom').value,to=modal.querySelector('#arcReportTo').value,err=modal.querySelector('#arcReportDateError');if(!from||!to||from>to){err.textContent='تأكد من إدخال التاريخين وأن تاريخ البداية لا يتجاوز النهاية.';return;}var key=modal.querySelector('#arcReportDateDialog').dataset.reportKey;closeReportDateDialog();reportAction(key,from,to);return;}
  var d=e.target.closest('[data-arc-detail]');if(d){detail(d.dataset.arcDetail);return;}
  var r=e.target.closest('[data-arc-report]');if(r){openReportDateDialog(r.dataset.arcReport);return;}
- var a=e.target.closest('[data-arc-action]');if(!a)return;if(a.dataset.arcAction==='refresh'){pulseTermSettingsCache=null;pulseTermSettingsRequest=null;pulseView(true);}
+ var a=e.target.closest('[data-arc-action]');if(!a)return;if(a.dataset.arcAction==='refresh'){pulseTermSettingsCache=null;pulseTermSettingsRequest=null;void pulseRefreshCloudSnapshot(true);}
 }
 window.openAdminRecordsCenter=open;
 window.closeAdminRecordsCenter=close;
