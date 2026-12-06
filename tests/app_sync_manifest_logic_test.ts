@@ -60,11 +60,14 @@ Deno.test("unchanged manifest produces no table downloads", () => {
   assert(changed.length === 0, "No revision changes must produce an empty download list");
 });
 
-Deno.test("opening the records center forces fresh attendance and behavior reads even when the manifest is unchanged", () => {
+Deno.test("opening the records center forces all source tables required by its six indicators", () => {
   logic.setPrevious({ ...baseline });
-  const changed = logic.changed({ ...baseline }, true, false, ["attendance", "behaviors"]);
-  assert(changed.length === 2, "The records center must refresh its source datasets even after a prior permission-limited sync");
-  assert(changed.includes("attendance") && changed.includes("behaviors"), "Both record datasets must be refreshed together");
+  const required = ["classes", "students", "attendance", "behaviors"];
+  const changed = logic.changed({ ...baseline }, true, false, required);
+  assert(changed.length === 4, "All roster and record sources must refresh for a complete schoolwide snapshot");
+  assert(required.every(table => changed.includes(table)), "Classes, students, attendance, and behavior must all refresh together");
+  assert(!changed.includes("teachers") && !changed.includes("school_settings") && !changed.includes("duty_reports"),
+    "Unrelated data tables must not be downloaded by this targeted refresh");
 });
 
 Deno.test("a single attendance revision downloads only attendance", () => {
