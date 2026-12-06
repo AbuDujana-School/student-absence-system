@@ -8,6 +8,7 @@ import {
   type AppDataTable,
 } from "./app_data_gateway_policy.ts";
 import { isAppDataGatewayDate } from "./app_data_gateway_validation.ts";
+import { hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 
 type SessionIdentity = { principal: { type: string; name: string; adminScope?: "general" | "additional" } } | null;
 type GatewayDependencies = {
@@ -40,6 +41,9 @@ export async function handleAppDataGatewayRead(
   const table = tableValue as AppDataTable;
   const isGeneralAdmin = principal.type === "admin" && principal.adminScope === "general";
   const isAdditionalAdmin = principal.type === "admin" && principal.adminScope === "additional";
+  const isDelegatedAdmin = principal.type === "teacher" && principal.permissions?.admin === true &&
+    principal.permissions?.additionalAdmin !== true;
+  const isFullAdmin = isGeneralAdmin || isDelegatedAdmin;
   const isDutyManager = isGeneralAdmin || principal.permissions?.admin === true ||
     principal.permissions?.dutyManagement === true;
   if (body?.offset !== undefined && (!Number.isInteger(body.offset) || body.offset < 0 || body.offset > 100000)) {
@@ -48,6 +52,15 @@ export async function handleAppDataGatewayRead(
   if (body?.limit !== undefined && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 500)) {
     return gatewayReply(400, { error: "حجم الصفحة غير صالح." }, deps.headers);
   }
+  const adminRecordsCenterRequested = body?.admin_records_center === true;
+  const adminRecordsCenterAccess = adminRecordsCenterRequested && (
+    isFullAdmin || hasAdminRecordsCenterAccess(principal.type, principal.permissions, isGeneralAdmin)
+  );
+  if (adminRecordsCenterRequested && (!adminRecordsCenterAccess ||
+      !["students", "attendance", "behaviors"].includes(table))) {
+    return gatewayReply(403, { error: "لا تملك صلاحية قراءة بيانات مركز السجلات الإدارية." }, deps.headers);
+  }
+
   const offset = body?.offset ?? 0;
   const limit = body?.limit ?? 200;
   const fromDate = body?.from_date;
@@ -59,10 +72,30 @@ export async function handleAppDataGatewayRead(
     return gatewayReply(400, { error: "نطاق التاريخ غير صالح." }, deps.headers);
   }
 
-  const scope: AppDataScope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
-      (table === "duty_reports" && isDutyManager)
-    ? { allowedClasses: [] }
-    : await deps.resolveScope(principal);
+  let scope: AppDataScope;
+  if (adminRecordsCenterAccess) {
+    // Resolve the schoolwide class filter from the database, never from request JSON.
+    // This grant is read-only and applies only to students/attendance/behaviors.
+    const { data: classRows, error: classError } = await deps.db.from("classes")
+      .select("name").order("name", { ascending: true }).range(0, 999);
+    if (classError || !Array.isArray(classRows) || classRows.length >= 1000) {
+      throw new Error("Unable to resolve admin-records-center class scope");
+    }
+    const schoolClasses = [...new Set<string>(classRows.map((item: any) =>
+      String(item?.name || "").trim()
+    ).filter(Boolean))];
+    scope = {
+      allowedClasses: schoolClasses,
+      allowedAttendanceClasses: schoolClasses,
+      allowedBehaviorClasses: schoolClasses,
+      adminRecordsCenter: true,
+    };
+  } else {
+    scope = isGeneralAdmin || table === "teachers" || table === "school_settings" ||
+        (table === "duty_reports" && isDutyManager)
+      ? { allowedClasses: [] }
+      : await deps.resolveScope(principal);
+  }
   const tableClasses = table === "attendance" ? (scope.allowedAttendanceClasses || scope.allowedClasses) :
     table === "behaviors" ? (scope.allowedBehaviorClasses || scope.allowedClasses) : scope.allowedClasses;
   if (["classes", "students", "attendance", "behaviors"].includes(table) && tableClasses.length === 0) {

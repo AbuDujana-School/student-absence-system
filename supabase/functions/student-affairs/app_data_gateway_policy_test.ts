@@ -171,3 +171,26 @@ Deno.test("permanent/weekly duty can read only the teacher's own duty reports, n
   const manager = { ...reporter, permissions: { dutyManagement: true, duty: false } };
   assertEquals(authorizeAppDataOperation(manager, "duty_reports", "read", other, { allowedClasses: [] }), true);
 });
+
+Deno.test("admin-records-center grant enables schoolwide read-only student, attendance, and behavior access", () => {
+  const additional = {
+    type: "admin" as const,
+    adminScope: "additional" as const,
+    name: "Records Center Admin",
+    permissions: { canViewAdminRecords: true },
+  };
+  const scope = {
+    allowedClasses: ["5/1", "6/1"],
+    allowedAttendanceClasses: ["5/1", "6/1"],
+    allowedBehaviorClasses: ["5/1", "6/1"],
+    adminRecordsCenter: true,
+  };
+  assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "attendance", "read", { class_name: "6/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "behaviors", "read", { class_name: "5/1" }, scope), true);
+  assertEquals(authorizeAppDataOperation(additional, "attendance", "read", { class_name: "9/1" }, scope), false);
+  assertEquals(authorizeAppDataOperation(additional, "behaviors", "read", { class_name: "9/1" }, scope), false);
+  assertEquals(authorizeAppDataOperation(additional, "students", "read", { class_name: "5/1" }, { ...scope, adminRecordsCenter: false }), false);
+  assertEquals(authorizeAppDataOperation(additional, "attendance", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
+  assertEquals(authorizeAppDataOperation(additional, "behaviors", "write", { class_name: "5/1", teacher_name: additional.name }, scope), false);
+});
