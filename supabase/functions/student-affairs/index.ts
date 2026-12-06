@@ -18,7 +18,7 @@ import { handleAppDataGatewayWrite } from "./app_data_gateway_write.ts";
 import { resolveAppDataScope } from "./app_data_gateway_resolver.ts";
 import { canAccessReportPermission, hasAdminRecordsCenterAccess } from "../_shared/report_access_policy.ts";
 import { isAdminStudentAffairsAccessEnabled } from "./admin_student_affairs_access_policy.ts";
-import { omanActivityDateRange, omanTodayIsoDate } from "./activity_monitor_policy.ts";
+import { omanActivityDateRange, omanTodayIsoDate, isConfirmedDeliveredNoticeBatch } from "./activity_monitor_policy.ts";
 import { isAdditionalAdminTeacher, buildAdditionalAdminPermissions } from "../_shared/admin_principal_policy.ts";
 import { parseTimetableWorkbook, matchSystemTeacherName, type SystemTeacher } from "./timetable_import.ts";
 import { parseTimetableDay, validateSchoolTeacherCount } from "./timetable_grid.ts";
@@ -2511,7 +2511,7 @@ async function handle(req: Request) {
         const latestIssueAt = recentIssues?.[0]?.issued_at;
         const batchRows = latestIssueAt ? (recentIssues || []).filter((row: any) => row.issued_at === latestIssueAt) : [];
         if (!batchRows.length) return reply(409, { error: "لا يوجد إصدار رسمي حديث مرتبط بحسابك لتسجيل طباعته." });
-        if (!batchRows.every((row: any) => row.delivered === true)) return reply(409, { error: "لا يمكن احتساب الطباعة الرسمية قبل تأكيد تسليم جميع التنبيهات للطلبة." });
+        if (!isConfirmedDeliveredNoticeBatch(batchRows)) return reply(409, { error: "لا يمكن احتساب الطباعة الرسمية قبل تأكيد تسليم جميع التنبيهات للطلبة." });
         if (!activitySessionHash) return reply(401, { error: "تعذر تحديد جلسة تسجيل الدخول لتوثيق الطباعة." });
         const { error } = await db.from("student_affairs_activity_events").insert({
           event_type: "formal_warning_print", actor_type: p.type, actor_name: p.name,
