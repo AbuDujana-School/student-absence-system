@@ -17755,51 +17755,8 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
  header.querySelector('#subxOpenRulesBtn').addEventListener('click',()=>{let d=root.querySelector('#subxRulesDrawer');if(!d){d=document.createElement('div');d.id='subxRulesDrawer';d.className='subx-overlay hidden';d.innerHTML='<div class="subx-popup-box"><h3 class="font-black text-lg">قواعد العدالة والنقاط</h3><p class="mt-3 text-sm">يُرتب النظام البدلاء وفق قواعد النقاط والعدالة والجدول المعتمد.</p><button class="subx-cta-primary mt-4" type="button">إغلاق</button></div>';root.append(d);d.querySelector('button').onclick=()=>d.classList.add('hidden');}d.classList.remove('hidden');});
  const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go(window.substitutionArchiveOnlyMode===true?'archive':'hub',false);};
  const deptControl=document.getElementById('substitutionOtherDepartments');if(deptControl&&deptControl.tagName==='INPUT'){const label=deptControl.closest('label'),span=label?.querySelector('span'),box=document.createElement('div');box.id='substitutionOtherDepartments';box.className='text-xs font-extrabold';box.innerHTML=span?.innerHTML||'حدد الأقسام المساندة';label?.replaceWith(box);}
- const date=document.getElementById('substitutionDate');
- const dateCard=date?.closest('.subx-date-card')||oldDate;
- const weekdayLabel=document.getElementById('substitutionWeekdayLabel');
- if(date){
-   const today=window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10);
-   const tomorrow=subxArchiveShiftDate(today,1)||today;
-   date.min=today;
-   if(!date.value||date.value===today)date.value=tomorrow;
-   if(dateCard){
-     dateCard.classList.add('subx-date-card-enhanced');
-     date.classList.add('subx-date-native-sync');
-     date.setAttribute('aria-label','تاريخ توزيع الاحتياط');
-     dateCard.innerHTML='<div class="subx-date-card-label">تاريخ توزيع الاحتياط</div>'+
-       '<section class="subx-date-today-box" aria-label="تاريخ اليوم"><span class="subx-date-box-caption">تاريخ اليوم</span><strong id="subxTodayDateText"></strong></section>'+
-       '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط"><span class="subx-date-box-caption">تاريخ توزيع الاحتياط</span><strong id="subxDateRelativeText">غدًا</strong><span id="subxDateFullText" class="subx-date-full-text"></span></button>';
-     dateCard.append(date);
-     if(weekdayLabel){weekdayLabel.classList.add('subx-date-native-sync');dateCard.append(weekdayLabel);}
-     const formatDate=value=>{
-       if(!value)return '—';
-       const parsed=new Date(String(value)+'T12:00:00+04:00');
-       return Number.isFinite(parsed.getTime())?new Intl.DateTimeFormat('ar-OM',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Muscat'}).format(parsed):String(value);
-     };
-     const refreshDateDisplay=()=>{
-       const currentToday=window.getOmanLocalDate?.()||today;
-       const selected=date.value||subxArchiveShiftDate(currentToday,1)||currentToday;
-       const tomorrowDate=subxArchiveShiftDate(currentToday,1);
-       const todayText=dateCard.querySelector('#subxTodayDateText');
-       const relativeText=dateCard.querySelector('#subxDateRelativeText');
-       const fullText=dateCard.querySelector('#subxDateFullText');
-       if(todayText)todayText.textContent=formatDate(currentToday);
-       if(relativeText)relativeText.textContent=selected===tomorrowDate?'غدًا':selected===currentToday?'اليوم':'التاريخ المحدد';
-       if(fullText)fullText.textContent=formatDate(selected);
-       if(weekdayLabel)weekdayLabel.textContent=formatDate(selected);
-     };
-     const dateButton=dateCard.querySelector('#subxDateTomorrowButton');
-     dateButton?.addEventListener('click',()=>{
-       try{if(typeof date.showPicker==='function')date.showPicker();else{date.focus({preventScroll:true});date.click();}}
-       catch(_){date.focus({preventScroll:true});date.click();}
-     });
-     date.addEventListener('change',refreshDateDisplay);
-     window.addEventListener('reserve:muscat-day-changed',refreshDateDisplay);
-     refreshDateDisplay();
-   }
- }
- // The date card is intentionally limited to today's date, the selected distribution date, and the next-step action.
+ // The canonical reserve workflow owns the simple date display and native date picker.
+
  const next=document.createElement('button');next.type='button';next.className='subx-cta-primary mt-4';next.textContent='التالي: تحديد المعلم الغائب';next.onclick=async()=>{await window.substitutionLoadAbsentees?.();go('absentees');};screens.date.append(next);
  const gen=document.getElementById('substitutionGenerateButton');if(gen)gen.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();await window.substitutionGeneratePlan?.();if(plan&&!plan.classList.contains('hidden'))go('smart');},true);
  const save=document.getElementById('substitutionSaveButton');if(save)save.addEventListener('click',async e=>{e.preventDefault();e.stopImmediatePropagation();await window.substitutionSavePlan?.();},true);
