@@ -566,7 +566,7 @@ Deno.test("reserve WhatsApp separates the real department from the actual timeta
 });
 
 Deno.test("single-record reserve edits update the assignment group reason atomically through one RPC", async () => {
-  const backend = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
+  const backend = await Deno.readTextFile(new URL("../supabase/functions/timetable-management/index.ts", import.meta.url));
   const start = backend.indexOf('if(body.action==="timetable_substitution_update"){');
   const end = backend.indexOf("const pointsBalanceByTeacher=", start);
   if (start < 0 || end <= start) throw new Error("Single-record reserve edit handler was not found");
