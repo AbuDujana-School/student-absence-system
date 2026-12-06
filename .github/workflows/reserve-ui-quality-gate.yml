@@ -50,7 +50,7 @@ jobs:
             tests/substitution_single_screen_adapter_test.mjs
       - name: Run Deno regression tests
         run: |
-          deno test \
+          deno test --allow-read \
             tests/reserve-premium-wizard_test.ts \
             tests/reserve_archive_refresh_test.ts \
             tests/substitution_selection_state_test.ts
