@@ -33,6 +33,7 @@ export function isAllowedPushEndpoint(value: unknown): value is string {
 
 export type LessonCell = {
   matched_teacher_name?: unknown;
+  teacher_source_name?: unknown;
   weekday?: unknown;
   period?: unknown;
   cell_status?: unknown;
