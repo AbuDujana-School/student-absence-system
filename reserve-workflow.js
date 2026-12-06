@@ -2291,12 +2291,12 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       }).format(date):"—";
     };
     const tomorrowValue=()=>nextSchoolDay(todayValue(),false);
-    const normalizeSelectedDate=()=>{
+    const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
       dateInput.min=today;
       dateInput.setAttribute("min",today);
       const selected=String(dateInput.value||"").trim();
-      if(!selected||selected<today||!schoolDay(selected)){
+      if(!selected||selected<today||!schoolDay(selected)||(initial&&selected===today)){
         dateInput.value=tomorrowValue();
       }
     };
@@ -2314,7 +2314,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
       if(dateButton)dateButton.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
     };
-    normalizeSelectedDate();
+    normalizeSelectedDate(true);
     refreshDisplay();
 
     dateInput.addEventListener("input",()=>{
