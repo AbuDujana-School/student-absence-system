@@ -121,11 +121,11 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
   const builder = indexHtml.slice(start, end);
 
   assert(builder.includes('let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\\n";'), "The WhatsApp message must use the approved report title");
-  assert(builder.includes('message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n\\n";'), "The school heading must be included");
+  assert(builder.includes('message+="🏫 *مدرسة أبو دجانة الأنصاري*\\n";'), "The school heading must be included");
   assert(builder.includes("getReserveAbsentTeacherDepartmentMap(archiveRows,orderedGroups.map(group=>group.name))"), "The absent teacher's department must be read from the saved assignment archive");
   assert(builder.includes('message+="📚 *قسم المعلم الغائب:* "+tick+absentTeacherDepartment+tick+"\\n\\n";'), "The WhatsApp summary must show the absent teacher's own department");
   assert(builder.includes('message+="🗓️ *التاريخ:* *"+weekday+"، "+formattedDate+"*\\n\\n";'), "The Arabic weekday and formatted date must be bold");
-  assert(builder.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n\\n";'), "Absent teachers must be numbered with Arabic digits and wrapped in backticks");
+  assert(builder.includes('message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\\n";'), "Absent teachers must be numbered with Arabic digits and wrapped in backticks");
   assert(builder.includes('message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||\'غير محدد\')+tick+"\\n";'), "Lessons and classes must use the requested bullet and class formatting");
   assert(builder.includes('message+="   ↳ *الاحتياط:* *"+String(row.substitute||\'لم يحدد\')+"*\\n\\n";'), "Substitute names must be bold on the indented follow-up line");
   assert(builder.includes("━━━━━━━━━━━━━━━━━━"), "The message must include the section dividers");
