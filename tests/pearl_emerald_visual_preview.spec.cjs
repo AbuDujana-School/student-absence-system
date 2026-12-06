@@ -67,6 +67,16 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
         body: JSON.stringify({ departments: [], actorDepartmentName: "قسم تجريبي" })
       });
     }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_preview") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({ active: true, absentTeachers: ["معلم تجريبي"] })
+      });
+    }
     if (method !== "GET" && method !== "HEAD") {
       blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
@@ -301,20 +311,54 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   // and become active before asserting layout or activating the synthetic click target.
   const reserveGenerateButton = page.locator("#substitutionGenerateButton");
   await expect(reserveGenerateButton).toHaveCount(1);
-  await page.evaluate(() => {
-    if (typeof window.subxNavigateToScreen !== "function") {
-      throw new Error("Reserve smart-screen navigator was not initialized");
+  await page.evaluate(async () => {
+    if (typeof window.subxNavigateToScreen !== "function" ||
+        typeof window.substitutionLoadAbsentees !== "function") {
+      throw new Error("Reserve workflow navigation or absentee loader was not initialized");
     }
-    // The preview has no authenticated teacher session. Supply a local read-only
-    // fixture for the navigation helper so it cannot show a misleading login toast.
+    // Use only a local fixture: no real teacher identity, school records or backend call.
     window.timetableLoadOtherDepartmentOptions = async () => [];
     window.renderSubstitutionOtherTeacherChoices = () => {};
-    window.subxNavigateToScreen("smart", false);
-    const button = document.getElementById("substitutionGenerateButton");
-    if (button) {
-      button.disabled = false;
-      button.scrollIntoView({ block: "center" });
+    window.openSubstitutionAbsenceReasonPicker = (name, current, complete) => {
+      window.__reserveReasonPickerDone = complete;
+    };
+    const omanToday = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
+    const base = new Date(omanToday + "T00:00:00Z");
+    const daysUntilSunday = (7 - base.getUTCDay()) % 7 || 7;
+    base.setUTCDate(base.getUTCDate() + daysUntilSunday);
+    const dateInput = document.getElementById("substitutionDate");
+    if (!dateInput) throw new Error("Reserve assignment date input is missing");
+    dateInput.value = base.toISOString().slice(0, 10);
+    dateInput.dispatchEvent(new Event("change", { bubbles: true }));
+    window.subxNavigateToScreen("absentees", false);
+    await window.substitutionLoadAbsentees();
+  });
+  const absenteeCheckbox = page.locator('input[name="substitutionAbsentTeacher"][value="معلم تجريبي"]');
+  await expect(absenteeCheckbox).toHaveCount(1);
+  await expect(reserveGenerateButton).toBeDisabled();
+  await page.evaluate(() => {
+    window.__reservePreviewButtonActivated = false;
+    window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
+  });
+  await reserveGenerateButton.evaluate(button => button.click());
+  await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(false);
+
+  await absenteeCheckbox.check();
+  await expect(absenteeCheckbox).toBeDisabled();
+  await expect(reserveGenerateButton).toBeDisabled();
+  await page.evaluate(() => {
+    if (typeof window.__reserveReasonPickerDone !== "function") {
+      throw new Error("Synthetic absence-reason picker was not requested");
     }
+    window.__reserveReasonPickerDone("مرضية");
+    delete window.__reserveReasonPickerDone;
+  });
+  await expect(absenteeCheckbox).toBeEnabled();
+  await expect(reserveGenerateButton).toBeEnabled();
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen("smart", false);
+    document.getElementById("substitutionGenerateButton")?.scrollIntoView({ block: "center" });
   });
   await page.waitForFunction(() => {
     const button = document.getElementById("substitutionGenerateButton");
@@ -361,14 +405,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 1440, height: 1000 });
 
-  await page.evaluate(() => {
-    window.__reservePreviewButtonActivated = false;
-    // Replace only the action target in this synthetic visual fixture; never invoke
-    // the real substitution planner or any school-data/backend operation.
-    window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
-  });
+  // Invoke the visible control through a normal Playwright pointer click. The planner
+  // remains stubbed, so this verifies the real button handler without calculating or
+  // saving any substitution plan.
   await reserveGenerateButton.click();
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
+  expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
 
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
