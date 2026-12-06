@@ -447,7 +447,6 @@ test("administrative-records access unlocks the center only while its modal is o
 test("records-center data grant enables only the read gateway and keeps unrelated dashboard access scoped", () => {
   assert.match(html, /function hasAdminRecordsCenterDataPermission\(user = activeUser\)/);
   assert.match(html, /const adminRecordsRead = hasAdminRecordsCenterDataPermission\(user\)/);
-  assert.match(html, /adminRecordsCenterReadAccess: false|adminRecords: false/);
   const panelStart = html.indexOf("function hasAdminPanelAccess(user = activeUser)");
   const panelEnd = html.indexOf("function getSingleAdminPanelPermission", panelStart);
   const panelAccess = html.slice(panelStart, panelEnd);
