@@ -19,6 +19,7 @@ test('installed PWA checks for a fresh service worker immediately on startup', (
 });
 
 test('service worker updates rotate both application caches', () => {
+  const appBuildVersion = html.match(/<meta name="app-build" content="([^"]+)"/)?.[1];
   assert.match(sw, /const CACHE_NAME = 'abudujana-app-v\d+';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v\d+';/);
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
