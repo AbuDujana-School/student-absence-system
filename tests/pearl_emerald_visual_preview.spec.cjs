@@ -305,6 +305,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (typeof window.subxNavigateToScreen !== "function") {
       throw new Error("Reserve smart-screen navigator was not initialized");
     }
+    // The preview has no authenticated teacher session. Supply a local read-only
+    // fixture for the navigation helper so it cannot show a misleading login toast.
+    window.timetableLoadOtherDepartmentOptions = async () => [];
+    window.renderSubstitutionOtherTeacherChoices = () => {};
     window.subxNavigateToScreen("smart", false);
     const button = document.getElementById("substitutionGenerateButton");
     if (button) {
