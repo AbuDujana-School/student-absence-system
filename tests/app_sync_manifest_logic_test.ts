@@ -8,9 +8,9 @@ function loadManifestLogic() {
   assert(start >= 0 && end > start, "Revision manifest helpers must exist before cloud loading");
   const source = html.slice(start, end);
   const factory = new Function(
-    'let activeUser = {}; let adminRecordsCenterOpen = false; function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; }\\n' +
+    'let activeUser = {}; let adminRecordsCenterOpen = false; function isAdminRecordsCenterScopedAccess() { return adminRecordsCenterOpen; }\n' +
     source +
-    '\\nreturn { ' +
+    '\nreturn { ' +
     'tables: APP_SYNC_TABLES, ' +
     'normalize: normalizeAppSyncManifest, ' +
     'changed: getChangedAppSyncTables, ' +
