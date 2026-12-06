@@ -332,15 +332,25 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const buttonGeometry = await reserveGenerateButton.evaluate(button => {
     const icon = button.querySelector(".subx-smart-generate-icon").getBoundingClientRect();
     const label = button.querySelector(".subx-smart-generate-label").getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return {
       overlaps: icon.left < label.right && icon.right > label.left &&
         icon.top < label.bottom && icon.bottom > label.top,
       scrollWidth: button.scrollWidth,
-      clientWidth: button.clientWidth
+      clientWidth: button.clientWidth,
+      width: rect.width,
+      height: rect.height,
+      tagName: button.tagName,
+      centerHitIsButton: hit === button || button.contains(hit)
     };
   });
   expect(buttonGeometry.overlaps, "The SVG icon must not overlap the button label").toBe(false);
   expect(buttonGeometry.scrollWidth, "The button contents must fit without clipping").toBeLessThanOrEqual(buttonGeometry.clientWidth + 1);
+  expect(buttonGeometry.tagName, "The generate action must remain a semantic button").toBe("BUTTON");
+  expect(buttonGeometry.width, "The generate button must retain a usable pointer target").toBeGreaterThanOrEqual(44);
+  expect(buttonGeometry.height, "The generate button must retain a usable touch target").toBeGreaterThanOrEqual(44);
+  expect(buttonGeometry.centerHitIsButton, "The visible center of the generate button must receive pointer input").toBe(true);
 
   await page.screenshot({ path: save("10-substitution-generate-button-svg.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -357,7 +367,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     // the real substitution planner or any school-data/backend operation.
     window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
   });
-  await reserveGenerateButton.click({ force: true });
+  await reserveGenerateButton.click();
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
 
   expect(blockedWrites).toEqual([]);
