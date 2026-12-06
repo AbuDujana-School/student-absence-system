@@ -282,6 +282,90 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "substitution dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
+  // Deep reserve workspace coverage: real production adapter + synthetic, in-memory-only content.
+  await page.evaluate(() => {
+    const root = document.getElementById("substitutionView");
+    root?.classList.remove("hidden");
+    window.subxNavigateToScreen?.("date", false);
+    const date = document.getElementById("substitutionDate");
+    if (date && !date.value) date.value = "2026-12-06";
+  });
+  await page.screenshot({ path: save("11-reserve-wizard-date-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard date light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("11-reserve-wizard-date-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard date dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen?.("absentees", false);
+    const list = document.getElementById("substitutionAbsenteeList");
+    if (list) list.innerHTML = [
+      ["معلم تجريبي أول","قسم العلوم","مرضية"],
+      ["معلم تجريبي ثان","قسم الرياضيات","موعد مستشفى"],
+      ["معلم تجريبي ثالث","قسم اللغة العربية","طارئة"]
+    ].map((x,i) => '<label class="subx-absentee-card flex items-center gap-3 rounded-2xl border p-4"><input type="checkbox" name="substitutionAbsentTeacher" value="'+x[0]+'" '+(i===0?'checked':'')+'><span class="min-w-0 flex-1"><b class="block">'+x[0]+'</b><small class="block text-slate-500">'+x[1]+'</small><span data-subx-absence-reason class="text-xs font-bold text-emerald-700">'+x[2]+'</span></span></label>').join("");
+  });
+  await page.screenshot({ path: save("12-reserve-wizard-absentees-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard absentees light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("12-reserve-wizard-absentees-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard absentees dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen?.("smart", false);
+    const panel = document.getElementById("substitutionPlanPanel");
+    if (panel) panel.innerHTML = '<div class="subx-glass-card p-4"><h3 class="font-black text-lg">التوزيع المقترح</h3><p class="text-xs text-slate-500">بيانات تجريبية للمعاينة فقط</p><div class="mt-3 grid gap-3 sm:grid-cols-2"><article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4"><b>الحصة الأولى</b><p class="mt-2 text-sm font-black">معلم بديل تجريبي</p><small>12/1 · العلوم</small></article><article class="rounded-2xl border border-amber-200 bg-amber-50 p-4"><b>الحصة الثالثة</b><p class="mt-2 text-sm font-black">معلم بديل آخر</p><small>11/2 · الرياضيات</small></article></div></div>';
+    const dept = document.getElementById("substitutionOtherDepartmentsWrap");
+    dept?.classList.remove("hidden");
+  });
+  await page.screenshot({ path: save("13-reserve-wizard-smart-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard smart light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("13-reserve-wizard-smart-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve wizard smart dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen?.("edit", false);
+    const mount = document.getElementById("subxEditMountArea");
+    if (mount) mount.innerHTML = '<article class="subx-glass-card p-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><b>معلم غائب تجريبي</b><p class="text-xs text-slate-500">الأحد · الحصة الثانية · الصف 12/1</p></div><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">معتمد</span></div><div class="mt-3 flex flex-wrap gap-2"><button class="subx-archive-edit">تعديل البديل</button><button class="subx-archive-delete">إلغاء التكليف</button></div></article>';
+  });
+  await page.screenshot({ path: save("14-reserve-edit-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("14-reserve-edit-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen?.("archive", false);
+    ["subxDepartmentArchiveCard","subxSchoolArchiveCard"].forEach(id => document.getElementById(id)?.classList.remove("hidden"));
+    const status = document.getElementById("subxArchiveStatus");
+    if (status) status.textContent = "معاينة شكلية بسجلات تجريبية — لا توجد بيانات حقيقية.";
+    const result = document.getElementById("subxArchiveDepartmentResults");
+    if (result) result.innerHTML = '<article class="subx-glass-card rounded-2xl p-4"><div class="flex justify-between gap-2"><b>الأحد · 6 ديسمبر</b><span class="text-xs font-bold text-emerald-700">مكتمل</span></div><p class="mt-2 text-sm">معلم غائب تجريبي ← معلم بديل تجريبي</p><p class="text-xs text-slate-500">الحصة الثانية · الصف 12/1</p></article>';
+  });
+  await page.screenshot({ path: save("15-reserve-archive-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("15-reserve-archive-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => {
+    window.subxNavigateToScreen?.("stats", false);
+    const stats = document.getElementById("substitutionStatsContent");
+    if (stats) stats.innerHTML = '<div class="grid grid-cols-2 gap-3 sm:grid-cols-4"><div class="rounded-2xl bg-emerald-50 p-3 text-center"><b class="block text-2xl text-emerald-800">12</b><small>إجمالي الاحتياط</small></div><div class="rounded-2xl bg-sky-50 p-3 text-center"><b class="block text-2xl text-sky-800">4</b><small>حصص هذا الأسبوع</small></div><div class="rounded-2xl bg-amber-50 p-3 text-center"><b class="block text-2xl text-amber-800">8</b><small>رصيد النقاط</small></div><div class="rounded-2xl bg-indigo-50 p-3 text-center"><b class="block text-2xl text-indigo-800">3</b><small>الترتيب</small></div></div><div class="mt-4 rounded-2xl border p-4"><b>توزيع الحصص</b><div class="mt-3 grid grid-cols-4 gap-2">'+Array.from({length:8},(_,i)=>'<div class="rounded-xl bg-slate-100 p-2 text-center"><b class="block">'+(i+1)+'</b><small>'+(i%3)+'</small></div>').join("")+'</div></div>';
+  });
+  await page.screenshot({ path: save("16-reserve-stats-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("16-reserve-stats-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
