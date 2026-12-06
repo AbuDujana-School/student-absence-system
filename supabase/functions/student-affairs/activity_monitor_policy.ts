@@ -27,3 +27,12 @@ export function isConfirmedDeliveredNoticeBatch(
 ): boolean {
   return rows.length > 0 && rows.every((row) => row.delivered === true);
 }
+
+/** Validate historic print events against every notice ID in their original batch. */
+export function areNoticeIdsConfirmedDelivered(
+  noticeIds: unknown,
+  deliveredById: ReadonlyMap<string, boolean>,
+): boolean {
+  if (!Array.isArray(noticeIds) || noticeIds.length === 0) return false;
+  return noticeIds.every((id) => deliveredById.get(String(id)) === true);
+}
