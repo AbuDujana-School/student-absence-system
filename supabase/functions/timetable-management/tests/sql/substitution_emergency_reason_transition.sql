@@ -35,7 +35,7 @@ begin
     version_id,teacher_name,assignment_type,weekday,period,assignment_date,
     absent_teacher_name,absence_reason,status,created_by
   ) values (
-    v_version_id,'__emergency_cover_one__','substitution','الأحد',1,date '2026-12-01',
+    v_version_id,'__emergency_cover_one__','substitution','الأحد',1,date '2026-11-29',
     '__emergency_absent_shared__','طارئة','assigned','emergency-transition-test'
   ) returning id into v_one_id;
 
@@ -43,11 +43,11 @@ begin
     version_id,teacher_name,assignment_type,weekday,period,assignment_date,
     absent_teacher_name,absence_reason,status,created_by
   ) values (
-    v_version_id,'__emergency_cover_two__','substitution','الأحد',2,date '2026-12-01',
+    v_version_id,'__emergency_cover_two__','substitution','الأحد',2,date '2026-11-29',
     '__emergency_absent_shared__','طارئة','assigned','emergency-transition-test'
   ) returning id into v_two_id;
 
-  v_prefix:='absence-emergency:__emergency_absent_shared__:2026-12-01:';
+  v_prefix:='absence-emergency:__emergency_absent_shared__:2026-11-29:';
   select coalesce(sum(points_delta),0) into v_net
   from public.timetable_substitution_points_ledger
   where teacher_name='__emergency_absent_shared__'
@@ -105,7 +105,7 @@ begin
     raise exception 'Old absent-teacher group must be fully reversed, got %',v_net;
   end if;
 
-  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-12-01:';
+  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-11-29:';
   select coalesce(sum(points_delta),0) into v_net
   from public.timetable_substitution_points_ledger
   where teacher_name='__emergency_absent_reassigned__'
@@ -116,10 +116,10 @@ begin
 
   -- Changing the date moves the bonus again and leaves the old date at zero.
   update public.timetable_assignments
-  set assignment_date=date '2026-12-02'
+  set assignment_date=date '2026-11-30'
   where id=v_one_id;
 
-  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-12-01:';
+  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-11-29:';
   select coalesce(sum(points_delta),0) into v_net
   from public.timetable_substitution_points_ledger
   where teacher_name='__emergency_absent_reassigned__'
@@ -128,7 +128,7 @@ begin
     raise exception 'Old date group must be fully reversed, got %',v_net;
   end if;
 
-  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-12-02:';
+  v_prefix:='absence-emergency:__emergency_absent_reassigned__:2026-11-30:';
   select coalesce(sum(points_delta),0) into v_net
   from public.timetable_substitution_points_ledger
   where teacher_name='__emergency_absent_reassigned__'
