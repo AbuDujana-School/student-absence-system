@@ -317,6 +317,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     const today = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
     const tomorrow = new Date(today + "T00:00:00Z");
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const calendarTomorrow = tomorrow.toISOString().slice(0, 10);
     while (tomorrow.getUTCDay() > 4) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     const expectedDistributionDate = tomorrow.toISOString().slice(0, 10);
     const input = document.getElementById("substitutionDate");
@@ -324,7 +325,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
       todayMin: input?.min,
       selectedDate: input?.value,
       expectedDistributionDate,
-      relativeLabel: input?.value === today ? "اليوم" : input?.value === new Date(today + "T00:00:00Z").setUTCDate(new Date(today + "T00:00:00Z").getUTCDate() + 1) ? "غدًا" : input?.value === expectedDistributionDate ? "أول يوم دراسي قادم" : "التاريخ المحدد",
+      relativeLabel: input?.value === today ? "اليوم" : input?.value === calendarTomorrow ? "غدًا" : input?.value === expectedDistributionDate ? "أول يوم دراسي قادم" : "التاريخ المحدد",
       nativeDateInputPreserved: input?.type === "date",
       oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions"),
       visibleDateControls: Array.from(document.querySelectorAll("#substitutionView .subx-screen.is-visible button")).map(button => button.textContent.trim())
