@@ -2243,17 +2243,31 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         '<span class="subx-date-box-caption">تاريخ اليوم</span>'+
         '<strong id="subxTodayDateText" aria-live="polite"></strong>'+
       '</section>'+
-      '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
-        '<strong id="subxDateRelativeText">غدًا</strong>'+
-        '<span id="subxDateFullText" class="subx-date-full-text"></span>'+
-      '</button>';
-    dateCard.append(dateInput);
+      '<div class="subx-date-picker-host">'+
+        '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
+          '<strong id="subxDateRelativeText">غدًا</strong>'+
+          '<span id="subxDateFullText" class="subx-date-full-text"></span>'+
+        '</button>'+
+      '</div>';
+    const datePickerHost=dateCard.querySelector(".subx-date-picker-host");
+    datePickerHost?.append(dateInput);
+    if(!datePickerHost)dateCard.append(dateInput);
     if(weekdayLabel)dateCard.append(weekdayLabel);
     dateInput.classList.add("subx-date-native-sync");
     dateInput.setAttribute("aria-label","تاريخ توزيع الاحتياط");
     dateInput.removeAttribute("aria-hidden");
     dateInput.tabIndex=-1;
     weekdayLabel?.classList.add("subx-date-native-sync");
+    const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
+    const enableDirectNativePicker=()=>{
+      // iOS Safari does not implement HTMLInputElement.showPicker(). Keep the
+      // real date input as the transparent hit target over the visible date card.
+      dateInput.classList.add("subx-date-native-overlay");
+      dateInput.tabIndex=0;
+      dateButton?.setAttribute("aria-hidden","true");
+      if(dateButton)dateButton.tabIndex=-1;
+    };
+    if(typeof dateInput.showPicker!=="function")enableDirectNativePicker();
 
     const numberFormat=new Intl.NumberFormat("ar-OM");
     const dateParts=value=>String(value||"").split("-").map(Number);
@@ -2324,6 +2338,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       if(weekdayLabel)weekdayLabel.textContent=formatDate(selected);
       const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
       if(dateButton)dateButton.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
+      dateInput.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
     };
     normalizeSelectedDate(true);
     refreshDisplay();
@@ -2337,16 +2352,15 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       refreshDisplay();
     },true);
     dateInput.addEventListener("change",refreshDisplay);
-    dateCard.querySelector("#subxDateTomorrowButton")?.addEventListener("click",()=>{
+    dateButton?.addEventListener("click",()=>{
       try{
         if(typeof dateInput.showPicker==="function")dateInput.showPicker();
-        else{
-          dateInput.focus({preventScroll:true});
-          dateInput.click();
-        }
+        else enableDirectNativePicker();
       }catch(_){
+        // If a browser exposes but cannot open showPicker(), enable a direct
+        // native input hit target for the next touch rather than fake-clicking it.
+        enableDirectNativePicker();
         dateInput.focus({preventScroll:true});
-        dateInput.click();
       }
     });
     window.addEventListener("reserve:muscat-day-changed",()=>{
