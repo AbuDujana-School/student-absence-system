@@ -2066,3 +2066,22 @@
   }
 }
 
+/* Final reserve CTA correction: the legacy generate control is moved into the smart
+   screen at runtime, so style its stable ID as well as the new workflow classes. */
+@media screen {
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton {
+    background: linear-gradient(120deg, #168C85, #0D625F) !important;
+    border: 1px solid rgba(213, 166, 74, .52) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 8px 22px rgba(13, 98, 95, .22), inset 0 1px rgba(255,255,255,.2) !important;
+  }
+  html.dark body:not(.login-mode) #substitutionView #substitutionGenerateButton {
+    background: linear-gradient(120deg, #168C85, #0D625F) !important;
+    border-color: rgba(226, 189, 112, .58) !important;
+    color: #FFFFFF !important;
+  }
+  html body:not(.login-mode) #substitutionView #substitutionGenerateButton:not(:disabled):hover {
+    background: linear-gradient(120deg, #0F766E, #084F4B) !important;
+    transform: translateY(-1px);
+  }
+}
