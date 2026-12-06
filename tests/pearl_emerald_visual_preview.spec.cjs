@@ -321,6 +321,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   const reserveDateCard = page.locator("#substitutionView .subx-date-card-enhanced");
   await expect(reserveDateCard).toHaveCount(1);
+  await expect(page.locator("#subxScreen_hub")).not.toBeVisible();
+  await expect(page.locator("#subxScreen_date")).toBeVisible();
   await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
   await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
   await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
