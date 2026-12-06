@@ -77,6 +77,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
         body: JSON.stringify({ active: true, absentTeachers: ["معلم تجريبي"] })
       });
     }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ archive: [] }) });
+    }
     if (method !== "GET" && method !== "HEAD") {
       blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
@@ -91,11 +97,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(response.status()).toBe(200);
   await page.waitForFunction(() => {
     const css = document.querySelector('link[href*="pearl-emerald-royale.css"]');
-    return !!(css && css.sheet);
+    const reserveCss = document.querySelector('link[href*="reserve-masterpiece.css"]');
+    return !!(css && css.sheet && reserveCss && reserveCss.sheet);
   }, undefined, { timeout: 30000 });
 
   const css = await page.evaluate(() => ({
     loaded: !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet,
+    reserveThemeLoaded: !!document.querySelector('link[href*="reserve-masterpiece.css"]')?.sheet,
+    reservePalette: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-brass").trim(),
+    reserveThemeHref: document.querySelector('link[href*="reserve-masterpiece.css"]')?.getAttribute("href") || "",
     href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
     pinType: document.getElementById("schoolLoginPinInput")?.type || "",
     cards: document.querySelectorAll("#dashboardSelectionView .hero-card").length,
@@ -130,6 +140,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     ].map(id => ({ id, count: document.querySelectorAll("#" + id).length }))
   }));
   expect(css.loaded).toBe(true);
+  expect(css.reserveThemeLoaded).toBe(true);
+  expect(css.reservePalette).toBe("#b78d4b");
+  expect(css.reserveThemeHref).toContain("reserve-masterpiece.css");
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
   expect(css.dashboardCardIds.every(item => item.count === 1)).toBe(true);
@@ -360,11 +373,54 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("hub", false);
   });
+  const reserveHubVisual = await page.evaluate(() => {
+    const hub = document.getElementById("subxScreen_hub");
+    const firstTile = hub?.querySelector(".subx-hub-rect");
+    return {
+      tiles: hub?.querySelectorAll(".subx-hub-rect").length || 0,
+      columns: getComputedStyle(hub).gridTemplateColumns.split(" ").filter(Boolean).length,
+      tileRadius: firstTile ? getComputedStyle(firstTile).borderRadius : "",
+      palette: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-brass").trim()
+    };
+  });
+  expect(reserveHubVisual.tiles).toBe(4);
+  expect(reserveHubVisual.columns).toBe(2);
+  expect(reserveHubVisual.tileRadius).toBe("24px");
+  expect(reserveHubVisual.palette).toBe("#b78d4b");
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-workspace-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  await page.evaluate(() => window.subxNavigateToScreen("edit", false));
+  await expect(page.locator("#subxEditMountArea")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-edit-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-edit-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit dark");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("archive", false);
+  });
+  await expect(page.locator("#subxArchiveMountArea")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-archive-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-archive-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive dark");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("stats", false);
+  });
+  await expect(page.locator("#subxScreen_stats")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-stats-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-stats-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
   // The production button now owns its inline SVG; wait for the smart screen to mount
@@ -489,7 +545,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "reserve hub", "reserve date", "reserve absence reason", "reserve smart", "reserve edit", "reserve archive", "reserve stats"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
