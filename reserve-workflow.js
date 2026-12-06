@@ -2860,6 +2860,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         // legacy inline handler and preloads reserve data during unrelated app boot.
         if(!distributionDate.value||distributionDate.value<today)distributionDate.value=today;
       };
+      enforceNoPastDistributionDate();
+      // Capture before the inline onchange handler; normalization stays silent.
+      distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
+      distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
       const dateCard=distributionDate.closest(".subx-date-card")||distributionDate.parentElement;
       const formatIsoDate=(value)=>{
         const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value||"").trim());
@@ -2943,12 +2947,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           });
         }
       };
-      enforceNoPastDistributionDate();
       syncDatePickerPresentation();
-      // Capture before the inline onchange handler so an invalid past date is
-      // corrected before substitutionDateChanged reads it. No synthetic events.
-      distributionDate.addEventListener("input",enforceNoPastDistributionDate,true);
-      distributionDate.addEventListener("change",enforceNoPastDistributionDate,true);
       distributionDate.addEventListener("input",syncDatePickerPresentation);
       distributionDate.addEventListener("change",syncDatePickerPresentation);
       if(distributionDate.dataset.canonicalLegacyDateSync!=="1"){
