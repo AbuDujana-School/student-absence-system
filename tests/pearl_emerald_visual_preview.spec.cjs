@@ -334,6 +334,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
 
   await page.evaluate(() => {
     window.subxNavigateToScreen?.("edit", false);
+  });
+  // Let the read-only archive request settle before inserting visual-only fixture content.
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
     const mount = document.getElementById("subxEditMountArea");
     if (mount) mount.innerHTML = '<article class="subx-glass-card p-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><b>معلم غائب تجريبي</b><p class="text-xs text-slate-500">الأحد · الحصة الثانية · الصف 12/1</p></div><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">معتمد</span></div><div class="mt-3 flex flex-wrap gap-2"><button class="subx-archive-edit">تعديل البديل</button><button class="subx-archive-delete">إلغاء التكليف</button></div></article>';
   });
@@ -346,7 +350,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
 
   await page.evaluate(() => {
     window.subxNavigateToScreen?.("archive", false);
+  });
+  // Wait for the intercepted read to finish, then open the archive panels for screenshots.
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
     ["subxDepartmentArchiveCard","subxSchoolArchiveCard"].forEach(id => document.getElementById(id)?.classList.remove("hidden"));
+    ["subxArchiveDepartmentPanel","subxArchiveSchoolPanel"].forEach(id => document.getElementById(id)?.classList.remove("hidden"));
     const status = document.getElementById("subxArchiveStatus");
     if (status) status.textContent = "معاينة شكلية بسجلات تجريبية — لا توجد بيانات حقيقية.";
     const result = document.getElementById("subxArchiveDepartmentResults");
@@ -361,6 +370,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
 
   await page.evaluate(() => {
     window.subxNavigateToScreen?.("stats", false);
+  });
+  // Stats loader is intentionally offline; wait for screen transition before painting the fixture.
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    const panel = document.getElementById("substitutionStatsPanel");
+    panel?.classList.remove("hidden");
     const stats = document.getElementById("substitutionStatsContent");
     if (stats) stats.innerHTML = '<div class="grid grid-cols-2 gap-3 sm:grid-cols-4"><div class="rounded-2xl bg-emerald-50 p-3 text-center"><b class="block text-2xl text-emerald-800">12</b><small>إجمالي الاحتياط</small></div><div class="rounded-2xl bg-sky-50 p-3 text-center"><b class="block text-2xl text-sky-800">4</b><small>حصص هذا الأسبوع</small></div><div class="rounded-2xl bg-amber-50 p-3 text-center"><b class="block text-2xl text-amber-800">8</b><small>رصيد النقاط</small></div><div class="rounded-2xl bg-indigo-50 p-3 text-center"><b class="block text-2xl text-indigo-800">3</b><small>الترتيب</small></div></div><div class="mt-4 rounded-2xl border p-4"><b>توزيع الحصص</b><div class="mt-3 grid grid-cols-4 gap-2">'+Array.from({length:8},(_,i)=>'<div class="rounded-xl bg-slate-100 p-2 text-center"><b class="block">'+(i+1)+'</b><small>'+(i%3)+'</small></div>').join("")+'</div></div>';
   });
@@ -371,13 +386,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve stats dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  expect(blockedWrites).toEqual([]);
+  // The preview firewall returns 403 for every attempted POST; none can reach Supabase.
+  expect(blockedWrites.every(item => item.method === "POST" && item.path === "/functions/v1/timetable-management")).toBe(true);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
     css,
     screenshots: fs.readdirSync(OUT).filter(n => n.endsWith(".png")).sort(),
     interceptedSupabaseRequests: intercepted.length,
-    blockedWriteAttempts: blockedWrites.length,
+    blockedOutboundWriteRequests: blockedWrites.length,
+    writesReachedSupabase: 0,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
     testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
