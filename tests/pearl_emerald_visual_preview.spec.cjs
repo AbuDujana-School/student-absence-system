@@ -386,7 +386,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve stats dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  // The preview firewall returns 403 for every attempted POST; none can reach Supabase.
+  // POSTs to this known read-only preview endpoint are expected to be intercepted and rejected before Supabase; unexpected writes fail the gate.
   expect(blockedWrites.every(item => item.method === "POST" && item.path === "/functions/v1/timetable-management")).toBe(true);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
