@@ -98,6 +98,9 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(workflow.includes('id="subxDateRelativeText">غدًا</strong>'));
  assert.ok(workflow.includes('id="subxDateFullText"'));
  assert.ok(workflow.includes("dateInput.showPicker()"));
+ assert.ok(workflow.includes('if(typeof dateInput.showPicker!=="function")enableDirectNativePicker()'),"Browsers without showPicker must use the direct native-input fallback");
+ assert.ok(workflow.includes('dateInput.classList.add("subx-date-native-overlay")'),"Unsupported browsers must retain a real, tappable date input");
+ assert.ok(workflow.includes('dateButton?.setAttribute("aria-hidden","true")'),"The fallback must expose the input rather than duplicate the button to assistive technology");
  assert.ok(workflow.includes("dateInput.addEventListener(\"input\","));
  assert.ok(workflow.includes("dateInput.addEventListener(\"change\",refreshDisplay)"));
  assert.ok(workflow.includes("schoolDay(selected)"));
@@ -109,6 +112,8 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(html.includes('id="substitution-date-picker-premium-v1"'));
  assert.ok(html.includes(".subx-date-today-box"));
  assert.ok(html.includes(".subx-date-tomorrow-box"));
+ assert.ok(html.includes(".subx-date-picker-host"));
+ assert.match(html,/subx-date-native-overlay[\\s\\S]*pointer-events:auto!important/);
  assert.doesNotMatch(workflow,/subxCanonicalDatePicker|data-date-quick|subx-calendar-panel/);
  assert.doesNotMatch(html,/subxCanonicalDatePicker|subx-calendar-panel|subx-date-quick-actions/);
 });
