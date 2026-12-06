@@ -44,6 +44,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const page = await context.newPage();
   const intercepted = [];
   const blockedWrites = [];
+  const readOnlyFixtureRequests = [];
   const errors = [];
 
   // Supabase requests are intercepted before reaching either project.
@@ -52,8 +53,22 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     intercepted.push({ method, host: url.hostname, path: url.pathname });
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json", "content-range": "*/0" };
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    let payload = null;
+    try { payload = req.postDataJSON(); } catch (_) {}
+    // This endpoint uses POST as an RPC transport, but this exact action only reads
+    // the available departments. Return a synthetic fixture and never reach Supabase.
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_departments") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({ departments: [], actorDepartmentName: "قسم تجريبي" })
+      });
+    }
     if (method !== "GET" && method !== "HEAD") {
-      blockedWrites.push({ method, host: url.hostname, path: url.pathname });
+      blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
     }
     return route.fulfill({ status: 200, headers, body: method === "HEAD" ? "" : "[]" });
@@ -347,6 +362,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     css,
     screenshots: fs.readdirSync(OUT).filter(n => n.endsWith(".png")).sort(),
     interceptedSupabaseRequests: intercepted.length,
+    readOnlyFixtureRequests,
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
