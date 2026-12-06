@@ -741,3 +741,77 @@ test("student detailed record finds names when the standalone ibn token is omitt
   expect(traffic.unexpected).toEqual([]);
   expect(traffic.pageErrors).toEqual([]);
 });
+
+
+test("activity monitor lists every enabled Student Affairs teacher and opens accurate per-teacher details", async ({ page }) => {
+  const traffic = await openIsolatedApp(page);
+  const mockTeachers = [
+    { name: "أحمد العجمي" },
+    { name: "سالم البلوشي" },
+    { name: "معلم بلا نشاط" },
+  ];
+  const mockEvents = [
+    {
+      id: "qa-activity-1", actor_type: "teacher", actor_name: "أحمد العجمي",
+      event_type: "module_access", created_at: "2026-12-05T06:10:00.000Z", metadata: {},
+    },
+    {
+      id: "qa-activity-2", actor_type: "teacher", actor_name: "أحمد العجمي",
+      event_type: "absence_report_view", created_at: "2026-12-05T06:15:00.000Z", metadata: {},
+    },
+    {
+      id: "qa-activity-3", actor_type: "teacher", actor_name: "سالم البلوشي",
+      event_type: "behavior_report_view", created_at: "2026-12-04T07:20:00.000Z", metadata: {},
+    },
+  ];
+
+  await page.evaluate(async ({ mockTeachers, mockEvents }) => {
+    activeUser = { name: "QA_ACTIVITY_ADMIN", permissions: { studstats: true } };
+    appAuthSession = { token: "qa-activity-session-token" };
+    window.canAccessAdminTab = (key) => key === "studstats";
+    window.appAuthRequest = async (payload, token) => {
+      if (payload?.action !== "student_affairs_activity_list" || token !== "qa-activity-session-token") {
+        throw new Error("Unexpected isolated activity request");
+      }
+      return { teachers: mockTeachers, events: mockEvents, tracking_started_at: "2026-11-23T00:00:00.000Z" };
+    };
+    document.getElementById("studentAffairsActivityMonitor")?.classList.remove("hidden");
+    await loadStudentAffairsActivityStats();
+  }, { mockTeachers, mockEvents });
+
+  await expect(page.locator("#saActivityTeacherTable [data-sa-activity-teacher]")).toHaveCount(3);
+  await expect(page.locator("#saActivityTeacherTable")).toContainText("أحمد العجمي");
+  await expect(page.locator("#saActivityTeacherTable")).toContainText("سالم البلوشي");
+  await expect(page.locator("#saActivityTeacherTable")).toContainText("معلم بلا نشاط");
+
+  const zeroTeacherRow = page.locator('#saActivityTeacherTable [data-sa-activity-teacher="معلم بلا نشاط"]').locator("xpath=..");
+  await expect(zeroTeacherRow).toBeVisible();
+  await expect(zeroTeacherRow).toContainText("0");
+
+  await page.locator("#saActivityNameSearch").fill("أحمد");
+  await expect(page.locator('#saActivityTeacherTable [data-sa-activity-teacher="أحمد العجمي"]')).toBeVisible();
+  await expect(page.locator('#saActivityTeacherTable [data-sa-activity-teacher="سالم البلوشي"]')).toBeHidden();
+  await expect(page.locator('#saActivityTeacherTable [data-sa-activity-teacher="معلم بلا نشاط"]')).toBeHidden();
+
+  await page.locator("#saActivityNameSearch").fill("");
+  await page.locator('#saActivityTeacherTable [data-sa-activity-teacher="أحمد العجمي"]').click();
+  await expect(page.locator("#saActivityEventTable")).toContainText("تفاصيل نشاط المعلم: أحمد العجمي");
+  await expect(page.locator("#saActivityEventTable")).toContainText("دخول شؤون الطلبة");
+  await expect(page.locator("#saActivityEventTable")).toContainText("اطلاع على تقارير الغياب");
+  await expect(page.locator("#saActivityEventTable")).not.toContainText("سالم البلوشي");
+
+  await page.locator("#saActivityTeacherTable [data-sa-activity-teacher=\"معلم بلا نشاط\"]").click();
+  await expect(page.locator("#saActivityEventTable")).toContainText("تفاصيل نشاط المعلم: معلم بلا نشاط");
+  await expect(page.locator("#saActivityEventTable")).toContainText("لا توجد عمليات موثقة لهذا المعلم");
+
+  const snapshot = await page.evaluate(() => ({
+    teacherCount: window.studentAffairsActivitySnapshot?.teachers?.length,
+    eventCount: window.studentAffairsActivitySnapshot?.events?.length,
+    selectedTeacher: window.studentAffairsActivitySelectedTeacher,
+  }));
+  expect(snapshot).toEqual({ teacherCount: 3, eventCount: 3, selectedTeacher: "معلم بلا نشاط" });
+  expect(traffic.functionCalls).toEqual([]);
+  expect(traffic.blockedWrites).toEqual([]);
+  expect(traffic.unexpected).toEqual([]);
+  expect(traffic.pageErrors).toEqual([]);
+});
