@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-06-pulse-cache-refresh-1">
+<meta name="app-build" content="2026-12-06-pulse-record-gateway-2">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -8617,7 +8617,7 @@ async function loadSystemDataFromCloud() {
 
     const adminRecordsModal = document.getElementById('adminRecordsCenterModal');
     const forceRecordsCenterTables = adminRecordsModal && !adminRecordsModal.classList.contains('hidden')
-      ? ['attendance', 'behaviors'] : [];
+      ? ['classes', 'students', 'attendance', 'behaviors'] : [];
     const changedTables = nextManifest
       ? getChangedAppSyncTables(nextManifest, offlineSnapshotAvailable, localStorageFallbackSnapshot, forceRecordsCenterTables)
       : [...APP_SYNC_TABLES];
@@ -13819,7 +13819,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261206-pulse-cache-refresh-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261206-pulse-record-gateway-2", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
