@@ -2290,7 +2290,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
-    // Never preselect Friday or Saturday, even when the calendar is opened on a weekend.
+    // Never preselect Friday or Saturday, even when the calendar is opened on a weekend. Keep the original date field and downstream handlers as the single source of truth.
     const defaultDistributionDate=()=>schoolDay(todayValue())?todayValue():nextSchoolDay(todayValue(),false);
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
