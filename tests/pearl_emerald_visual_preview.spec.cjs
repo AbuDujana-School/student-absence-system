@@ -489,6 +489,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.substitutionLoadStats = window.__subxOriginalStatsLoader;
     window.subxNavigateToScreen("stats", false);
   });
+  await expect(page.locator("#substitutionStatsPanel")).toBeVisible();
+  await expect(page.locator("#substitutionStatsContent")).toBeVisible();
   await expect(page.locator("#substitutionStatsContent .subx-fairness-panel")).toHaveCount(1);
   await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
   await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
@@ -628,9 +630,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     await window.substitutionGeneratePlan();
   });
   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-fairness")).toHaveCount(2);
-  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-main")).toContainText("6.25");
-  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-chip.is-effort")).toHaveCount(2);
-  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-chip.is-streak")).toHaveCount(2);
+  const scoredCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card").filter({ hasText: "6.25" });
+  await expect(scoredCandidate).toHaveCount(1);
+  await expect(scoredCandidate.locator(".subx-candidate-score-main")).toContainText("6.25");
+  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-effort")).toHaveCount(1);
+  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-streak")).toHaveCount(1);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: true, animations: "disabled" });
