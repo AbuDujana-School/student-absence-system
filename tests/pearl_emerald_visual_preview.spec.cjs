@@ -632,6 +632,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxArchiveStatus")).toContainText("اختر أرشيف القسم أو الأرشيف الشامل للمدرسة.", { timeout: 10000 });
   await expect(page.locator("#subxDepartmentArchiveCard")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
+  await expect(page.locator("#subxDepartmentArchiveCard")).toHaveCSS("align-self", "start");
+  await expect(page.locator("#subxSchoolArchiveCard")).toHaveCSS("align-self", "start");
   await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
   const archiveHeaderSkin = await page.locator("#subxScreen_archive #subxArchiveMountArea > section:first-child > div.relative h2").evaluate(node => ({
     color: getComputedStyle(node).color,
@@ -649,6 +651,18 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(page.viewportSize()).toEqual({ width: 1440, height: 1000 });
   await page.screenshot({ path: save("10-substitution-archive-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const archiveDateDarkSkin = await page.evaluate(() => {
+    const input = document.querySelector("#subxArchiveDepartmentFrom");
+    const label = input?.closest("label");
+    return {
+      textFill: input ? getComputedStyle(input).webkitTextFillColor : "",
+      opacity: input ? getComputedStyle(input).opacity : "",
+      labelColor: label ? getComputedStyle(label).color : ""
+    };
+  });
+  expect(archiveDateDarkSkin.textFill).toBe("rgb(240, 248, 244)");
+  expect(archiveDateDarkSkin.opacity).toBe("1");
+  expect(archiveDateDarkSkin.labelColor).toBe("rgb(194, 215, 209)");
   const archiveDarkContrast = await page.evaluate(() => {
     const root = document.querySelector("#subxArchiveDepartmentResults");
     const row = root?.querySelector("article>div>section .grid.rounded-xl");
