@@ -546,6 +546,24 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-not-proposed")).toHaveCount(2);
   await expect(page.locator("#subxBoardV2Grid")).toContainText("بانتظار الاقتراح العادل");
   await expectResponsiveNoOverflow(page, "reserve board before proposal");
+  await page.evaluate(() => {
+    window.__reserveConfirmResult = null;
+    window.subxConfirmReserveAction("تأكيد تجريبي دون أي عملية حفظ.", {
+      title: "تأكيد الإجراء", confirmText: "تأكيد"
+    }).then(value => { window.__reserveConfirmResult = value; });
+  });
+  await expect(page.locator("#substitutionView + #subxReserveConfirmModal")).toBeVisible();
+  await expect(page.locator("#subxReserveConfirmModal")).toContainText("تأكيد تجريبي دون أي عملية حفظ");
+  await page.locator("#subxReserveConfirmModal .subx-reserve-confirm-cancel").click();
+  await expect.poll(() => page.evaluate(() => window.__reserveConfirmResult)).toBe(false);
+  await page.evaluate(() => {
+    window.__reserveConfirmResult = null;
+    window.subxConfirmReserveAction("تأكيد تجريبي دون أي عملية حفظ.", {
+      title: "تأكيد الإجراء", confirmText: "تأكيد"
+    }).then(value => { window.__reserveConfirmResult = value; });
+  });
+  await page.locator("#subxReserveConfirmModal .subx-reserve-confirm-accept").click();
+  await expect.poll(() => page.evaluate(() => window.__reserveConfirmResult)).toBe(true);
   await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
   await expect(reserveGenerateButton).toContainText("التوزيع الذكي للاحتياط");
 
