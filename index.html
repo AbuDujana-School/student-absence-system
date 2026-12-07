@@ -16785,13 +16785,13 @@ async function timetableSaveOwner() {
     const count=Number(option?.dailyTeachingCount);
     return Number.isFinite(count)?(count===0?'فاضي طوال اليوم':'عدد حصص التدريس: '+new Intl.NumberFormat('en-US').format(count)):'بيانات الجدول غير متاحة';
   }
-  function reserveCandidateTeachingMarkup(option){
+  function reserveCandidateTeachingMarkup(option,fallbackText){
     if(Array.isArray(option?.teachingPeriods)){
       const periods=Array.from(new Set(option.teachingPeriods.map(Number).filter(period=>Number.isInteger(period)&&period>0))).sort((a,b)=>a-b);
       if(!periods.length)return '<span class="subx-candidate-period-empty">فاضي طوال اليوم</span>';
       return '<span class="subx-candidate-period-list" dir="rtl">'+periods.map(period=>'<b dir="ltr">'+new Intl.NumberFormat('en-US',{useGrouping:false}).format(period)+'</b>').join('')+'</span>';
     }
-    return '<b class="subx-candidate-period-fallback">'+esc(reserveCandidateTeachingText(option))+'</b>';
+    return '<b class="subx-candidate-period-fallback">'+esc(fallbackText||'بيانات الجدول غير متاحة')+'</b>';
   }
   function selectSubstitutionPlanCandidate(rowIndex,teacherName){
     const item=currentPlan?.assignments?.[rowIndex];
@@ -17028,7 +17028,7 @@ async function timetableSaveOwner() {
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank '+(rankIndex===0?'is-best-fit':'')+'">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
-              '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span>'+reserveCandidateTeachingMarkup(option)+'</span>'+
+              '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span>'+reserveCandidateTeachingMarkup(option,reserveCandidateTeachingText(option))+'</span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
           }).join('');
