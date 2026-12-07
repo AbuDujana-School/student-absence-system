@@ -96,7 +96,10 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(workflow.includes('id="subxDateTomorrowButton"'));
  assert.ok(workflow.includes('id="subxDateFullText"'));
  assert.ok(workflow.includes("enableDirectNativePicker();"));
- assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target, not only a fallback");
+ assert.ok(workflow.includes('typeof dateInput.showPicker==="function"'));
+ assert.ok(workflow.includes("dateInput.showPicker();"));
+ assert.ok(workflow.includes('dateInput.classList.add("subx-date-native-api-target")'));
+ assert.ok(workflow.includes("// Some embedded/older browser shells expose the method but cannot"));
  assert.ok(workflow.includes('dateInput.classList.add("subx-date-native-overlay")'),"Unsupported browsers must retain a real, tappable date input");
  assert.ok(workflow.includes('dateButton?.setAttribute("aria-hidden","true")'),"The fallback must expose the input rather than duplicate the button to assistive technology");
  assert.ok(workflow.includes("dateInput.addEventListener(\"input\","));
@@ -111,6 +114,8 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(html.includes(".subx-date-tomorrow-box"));
  assert.ok(html.includes(".subx-date-picker-host"));
  assert.ok(html.includes(".subx-date-card-enhanced .subx-date-native-overlay"));
+ assert.ok(html.includes(".subx-date-card-enhanced .subx-date-native-api-target"));
+ assert.ok(html.includes("pointer-events:none!important"),"The API target must leave the visible button clickable");
  assert.ok(html.includes("pointer-events:auto!important"));
  assert.doesNotMatch(workflow,/subxCanonicalDatePicker|data-date-quick|subx-calendar-panel/);
  assert.doesNotMatch(html,/subxCanonicalDatePicker|subx-calendar-panel|subx-date-quick-actions/);
@@ -159,7 +164,9 @@ test('reserve date selection uses Muscat-local dates and keeps the legacy date s
  assert.ok(workflow.includes("distributionDate.min=today"));
  assert.ok(workflow.includes("defaultDistributionDate"));
  assert.ok(workflow.includes("enableDirectNativePicker();"));
- assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target");
+ assert.ok(workflow.includes('dateButton?.addEventListener("click",()=>{'));
+ assert.ok(workflow.includes("dateInput.showPicker();"));
+ assert.ok(workflow.includes("enableDirectNativePicker();"));
  assert.ok(workflow.includes('dateInput.addEventListener("change",refreshDisplay)'));
  assert.ok(workflow.includes("canonicalLegacyDateSync"));
  assert.ok(workflow.includes("nextSchoolDay"));
