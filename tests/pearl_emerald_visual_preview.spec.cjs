@@ -364,6 +364,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve date light mobile");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await reserveDateCard.locator("#subxDateTomorrowButton").click();
+  await expect(page.locator("#subxReserveCalendarDialog .subx-calendar-panel")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-calendar-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#subxReserveCalendarDialog [data-calendar-close]").click();
   await page.screenshot({ path: save("10-substitution-date-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date dark mobile");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
