@@ -161,7 +161,8 @@ test('reserve date selection uses Muscat-local dates and keeps the legacy date s
  assert.ok(workflow.includes('timeZone:"Asia/Muscat"'));
  assert.ok(workflow.includes("distributionDate.min=today"));
  assert.ok(workflow.includes("defaultDistributionDate"));
- assert.ok(workflow.includes("dateInput.showPicker()"));
+ assert.ok(workflow.includes("enableDirectNativePicker();"));
+ assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target");
  assert.ok(workflow.includes('dateInput.addEventListener("change",refreshDisplay)'));
  assert.ok(workflow.includes("canonicalLegacyDateSync"));
  assert.ok(workflow.includes("nextSchoolDay"));
