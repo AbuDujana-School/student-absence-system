@@ -422,7 +422,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(reserveHubVisual.tiles).toBe(4);
   expect(reserveHubVisual.columns).toBe(2);
   expect(reserveHubVisual.tileRadius).toBe("24px");
-  expect(reserveHubVisual.palette).toBe("#b78d4b");
+  expect(reserveHubVisual.palette).toBe("#E0A21A");
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
