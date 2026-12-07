@@ -296,7 +296,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(executiveNav.locator('[data-arc-view]')).toHaveCount(3);
   await expect(executiveNav.locator('[data-arc-view="pulse"]')).toHaveAttribute("aria-current", "page");
   await expect(hub.locator(".arc-portal")).toHaveCount(0);
-  await expect(hub.locator(".arc-pulse-mode")).toBeVisible();
+  await expect(hub).toHaveClass(/arc-pulse-mode/);
   await page.screenshot({ path: save("04-administration-pulse.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "administration pulse light");
 
