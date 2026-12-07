@@ -19,9 +19,12 @@ export function isSubstitutionDayOpen(assignmentDate: unknown, now = Date.now())
 export function canAssignExpiredSubstitutionPeriodToday(
   assignmentDate: unknown,
   todayInMuscat: unknown,
+  periodDeadlineMs: number | null,
   now = Date.now(),
 ): boolean {
   const date = String(assignmentDate ?? "").trim();
   const today = String(todayInMuscat ?? "").trim();
-  return date !== "" && date === today && isSubstitutionDayOpen(date, now);
+  return date !== "" && date === today
+    && typeof periodDeadlineMs === "number" && Number.isFinite(periodDeadlineMs)
+    && now >= periodDeadlineMs && isSubstitutionDayOpen(date, now);
 }
