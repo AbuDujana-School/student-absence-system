@@ -256,7 +256,7 @@ test('native PIN input does not alter lazy chart loading or application script d
   assert.ok(html.includes('Chart.js is loaded on demand when a chart view is opened.'));
   assert.equal(html.includes('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>'), false);
   assert.ok(html.includes('<script defer src="./timetable-pdf-import.js"></script>'));
-  assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261125-reserve-saved-review-edit-1"></script>'));
+  assert.ok(html.includes('<script defer src="./reserve-workflow.js?v=20261207-native-date-picker-showpicker-2"></script>'));
   assert.ok(html.includes('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'));
 });
 
