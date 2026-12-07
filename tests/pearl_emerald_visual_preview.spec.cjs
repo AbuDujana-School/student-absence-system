@@ -292,12 +292,35 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   const hub = page.locator("#adminRecordsCenterModal");
   await expect(hub).toBeVisible();
-  await expect(hub.locator(".arc-portal")).toHaveCount(3);
-  await page.screenshot({ path: save("04-administration-hub.png"), fullPage: true, animations: "disabled" });
-  await expectResponsiveNoOverflow(page, "administration hub light");
+  const executiveNav = hub.locator(".arc-executive-nav");
+  await expect(executiveNav.locator('[data-arc-view]')).toHaveCount(3);
+  await expect(executiveNav.locator('[data-arc-view="pulse"]')).toHaveAttribute("aria-current", "page");
+  await expect(hub.locator(".arc-portal")).toHaveCount(0);
+  await expect(hub).toHaveClass(/arc-pulse-mode/);
+  await page.screenshot({ path: save("04-administration-pulse.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration pulse light");
+
+  await executiveNav.locator('[data-arc-view="reports"]').click();
+  await expect(executiveNav.locator('[data-arc-view="reports"]')).toHaveAttribute("aria-current", "page");
+  await expect(hub.locator("#arcReportsGrid")).toBeVisible();
+  await page.screenshot({ path: save("04-administration-reports.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration reports light");
+
+  await executiveNav.locator('[data-arc-view="stats"]').click();
+  await expect(executiveNav.locator('[data-arc-view="stats"]')).toHaveAttribute("aria-current", "page");
+  await expect(hub.locator("#advancedAnalyticsSection")).toBeVisible();
+  await page.screenshot({ path: save("04-administration-analytics.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration analytics light");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await executiveNav.locator('[data-arc-view="pulse"]').click();
+  await expect(executiveNav.locator('[data-arc-view="pulse"]')).toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: save("04-administration-mobile.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration mobile tabs");
+
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.screenshot({ path: save("04-administration-hub-dark.png"), fullPage: true, animations: "disabled" });
-  await expectResponsiveNoOverflow(page, "administration hub dark");
+  await page.screenshot({ path: save("04-administration-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "administration dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.evaluate(() => window.closeAdminRecordsCenter?.());
 
