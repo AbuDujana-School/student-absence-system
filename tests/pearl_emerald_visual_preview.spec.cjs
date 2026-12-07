@@ -338,15 +338,21 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const reserveCalendar = page.locator("#subxReserveCalendarDialog .subx-calendar-panel");
   await expect(reserveCalendar).toBeVisible();
   await expect(reserveCalendar.locator(".subx-calendar-weekdays span")).toHaveText(["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]);
-  const calendarStates = await page.locator("#subxReserveCalendarDialog .subx-calendar-day").evaluateAll(days => ({
-    weekends: days.filter(day => day.classList.contains("weekend")),
-    expired: days.filter(day => day.classList.contains("past")),
-    school: days.filter(day => day.classList.contains("school"))
-  }));
-  expect(calendarStates.weekends.length).toBeGreaterThan(0);
-  expect(calendarStates.weekends.every(day => day.disabled && getComputedStyle(day).color !== "rgba(0, 0, 0, 0)")).toBe(true);
-  expect(calendarStates.expired.every(day => day.disabled)).toBe(true);
-  expect(calendarStates.school.some(day => !day.disabled)).toBe(true);
+  const calendarStates = await page.locator("#subxReserveCalendarDialog .subx-calendar-day").evaluateAll(days => {
+    const weekends = days.filter(day => day.classList.contains("weekend"));
+    const expired = days.filter(day => day.classList.contains("past"));
+    const school = days.filter(day => day.classList.contains("school"));
+    return {
+      weekendCount: weekends.length,
+      weekendsDisabledAndWhite: weekends.every(day => day.disabled && getComputedStyle(day).color === "rgb(255, 255, 255)"),
+      expiredDisabled: expired.every(day => day.disabled),
+      schoolSelectable: school.some(day => !day.disabled)
+    };
+  });
+  expect(calendarStates.weekendCount).toBeGreaterThan(0);
+  expect(calendarStates.weekendsDisabledAndWhite).toBe(true);
+  expect(calendarStates.expiredDisabled).toBe(true);
+  expect(calendarStates.schoolSelectable).toBe(true);
   await page.screenshot({ path: save("10-substitution-calendar-mobile-light.png"), fullPage: true, animations: "disabled" });
   const enabledSchoolDay = reserveCalendar.locator(".subx-calendar-day.school:not([disabled])").first();
   const chosenSchoolDate = await enabledSchoolDay.getAttribute("data-calendar-date");
