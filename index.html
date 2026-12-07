@@ -16862,9 +16862,9 @@ async function timetableSaveOwner() {
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!candidateSearchModal.classList.contains('hidden'))window.subxCloseCandidateSearch();});
   }
   function buildSubstitutionFairnessPanel(assignments){
-    if(savedReviewEditContext)return '';
+    if(savedReviewEditContext)return {html:'',entries:[]};
     const rows=Array.isArray(assignments)?assignments:[];
-    if(!rows.length)return '';
+    if(!rows.length)return {html:'',entries:[]};
     const candidateSets=rows.map(item=>substitutionCandidateOptions(item));
     const openingBalances=new Map();
     // The first appearance of a candidate in the ordered preview is before
@@ -16907,7 +16907,10 @@ async function timetableSaveOwner() {
       };
     }).sort((a,b)=>a.projectedBalance-b.projectedBalance||a.name.localeCompare(b.name,'ar'));
     if(!entries.length){
-      return '<aside class="subx-plan-overview-fairness subx-live-fairness-panel" aria-label="ميزان العدالة للتوزيع المقترح"><div class="subx-live-fairness-heading"><span class="subx-live-fairness-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span><div><b>ميزان العدالة</b><small>التوزيع المقترح</small></div></div><p class="subx-live-fairness-empty">لا تتوفر حالياً قيم جهد مكتملة للبدلاء المختارين؛ لم تُقدّر أي نقاط بديلة.</p></aside>';
+      return {
+        html:'<aside class="subx-plan-overview-fairness subx-live-fairness-panel" aria-label="ميزان العدالة للتوزيع المقترح"><div class="subx-live-fairness-heading"><span class="subx-live-fairness-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span><div><b>ميزان العدالة</b><small>التوزيع المقترح</small></div></div><p class="subx-live-fairness-empty">لا تتوفر حالياً قيم جهد مكتملة للبدلاء المختارين؛ لم تُقدّر أي نقاط بديلة.</p></aside>',
+        entries:[]
+      };
     }
     const periodHues=[165,185,205,225,250,278,308,338];
     const maxUnits=Math.max(1,Math.ceil(Math.max(...entries.map(item=>item.meterAmount),0)));
@@ -16932,7 +16935,30 @@ async function timetableSaveOwner() {
       const aria='الرصيد السابق '+fmtSigned(item.openingBalance)+' نقطة، والجهد المقترح '+fmt(item.proposedEffort)+' نقطة، والرصيد المتوقع '+fmtSigned(item.projectedBalance)+' نقطة';
       return '<article class="subx-live-fairness-row"><div class="subx-live-fairness-row-head"><span class="subx-live-fairness-rank">'+fmt(index+1)+'</span><strong>'+esc(item.name)+'</strong><b>'+fmtSigned(item.projectedBalance)+' <small>نقطة</small></b></div><div class="subx-live-fairness-track" style="--meter-units:'+maxUnits+';--average-position:'+averagePosition.toFixed(3)+'%" role="img" aria-label="'+aria+'"><span class="subx-live-fairness-balance '+(item.openingBalance<0?'is-negative':'')+'" style="width:'+balanceWidth.toFixed(3)+'%" aria-hidden="true"></span>'+segments+'<i class="subx-live-fairness-average" aria-hidden="true"></i></div><div class="subx-live-fairness-row-meta"><span>الرصيد السابق <b>'+fmtSigned(item.openingBalance)+'</b></span><span>الجهد المقترح <b>+'+fmt(item.proposedEffort)+'</b></span></div><div class="subx-live-fairness-periods">'+chips+'</div></article>';
     }).join('');
-    return '<aside class="subx-plan-overview-fairness subx-live-fairness-panel" aria-label="ميزان العدالة للتوزيع المقترح"><div class="subx-live-fairness-heading"><span class="subx-live-fairness-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span><div><b>ميزان العدالة</b><small>الرصيد المتوقع بعد المقترح · '+fmt(entries.length)+' معلم</small></div></div><p class="subx-live-fairness-explain">الرمادي هو رصيد الجهد التراكمي السابق، وألوان الحصص هي قيم الجهد الفعلية التي أعادها محرك الاحتياط. يتحدث الميزان عند تغيير البديل. غرامات التتابع والترتيب لا تُضاف إلى الرصيد.</p><div class="subx-live-fairness-legend"><span><i class="is-balance"></i>الرصيد السابق</span><span><i class="is-period"></i>جهد الحصص المقترحة</span><span><i class="is-average"></i>متوسط المقدار</span></div><div class="subx-live-fairness-list">'+teacherRows+'</div><p class="subx-live-fairness-footnote">تقسيمات الميزان بوحدة نقطة واحدة. المتوسط يوضح متوسط مقدار الرصيد السابق مع الجهد المقترح ضمن البدلاء المختارين.</p>'+(omittedAssignments?'<p class="subx-live-fairness-footnote">لم تُعرض '+fmt(omittedAssignments)+' حصة لعدم توفر قيمة جهد صريحة لها في بيانات المحرك.</p>':'')+'</aside>';
+    const html='<aside class="subx-plan-overview-fairness subx-live-fairness-panel" aria-label="ميزان العدالة للتوزيع المقترح"><div class="subx-live-fairness-heading"><span class="subx-live-fairness-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span><div><b>ميزان العدالة</b><small>الرصيد المتوقع بعد المقترح · '+fmt(entries.length)+' معلم</small></div></div><p class="subx-live-fairness-explain">الرمادي هو رصيد الجهد التراكمي السابق، وألوان الحصص هي قيم الجهد الفعلية التي أعادها محرك الاحتياط. يتحدث الميزان عند تغيير البديل. غرامات التتابع والترتيب لا تُضاف إلى الرصيد.</p><div class="subx-live-fairness-legend"><span><i class="is-balance"></i>الرصيد السابق</span><span><i class="is-period"></i>جهد الحصص المقترحة</span><span><i class="is-average"></i>متوسط المقدار</span></div><div class="subx-live-fairness-list">'+teacherRows+'</div><p class="subx-live-fairness-footnote">تقسيمات الميزان بوحدة نقطة واحدة. المتوسط يوضح متوسط مقدار الرصيد السابق مع الجهد المقترح ضمن البدلاء المختارين.</p>'+(omittedAssignments?'<p class="subx-live-fairness-footnote">لم تُعرض '+fmt(omittedAssignments)+' حصة لعدم توفر قيمة جهد صريحة لها في بيانات المحرك.</p>':'')+'</aside>';
+    return {html,entries};
+  }
+  function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames,fairnessEntries){
+    const planned=Array.isArray(assignments)?assignments:[];
+    const saved=Array.isArray(existing)?existing:[];
+    const unassigned=Array.isArray(unassignedRows)?unassignedRows:[];
+    const names=new Set((Array.isArray(absentNames)?absentNames:[]).map(name=>String(name||'').trim()).filter(Boolean));
+    [...planned,...saved,...unassigned].forEach(item=>{
+      const name=String(item?.absentTeacherName||'').trim();
+      if(name)names.add(name);
+    });
+    const coveredCount=planned.length+saved.length;
+    const totalCount=coveredCount+unassigned.length;
+    if(!totalCount)return '';
+    const entries=Array.isArray(fairnessEntries)?fairnessEntries:[];
+    const balances=entries.map(item=>Number(item.projectedBalance)).filter(Number.isFinite);
+    const spread=balances.length?Math.max(...balances)-Math.min(...balances):null;
+    const fmt=value=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(value);
+    const spreadText=spread===null?'—':fmt(spread);
+    const note=unassigned.length
+      ?'<p class="subx-plan-live-metrics-note">توجد '+fmt(unassigned.length)+' حصة دون بديل حتى الآن؛ لا تدخل في فارق الأرصدة المتوقع.</p>'
+      :'<p class="subx-plan-live-metrics-note">فارق الأرصدة مؤشر وصفي بين البدلاء المختارين فقط، ولا يغيّر ترتيب الترشيح أو نتيجة المحرك.</p>';
+    return '<section class="subx-plan-live-metrics" role="status" aria-live="polite" aria-label="المؤشرات الحية لخطة الاحتياط"><article class="subx-plan-live-metric" data-metric="absentees"><span>المعلمون الغائبون</span><strong>'+fmt(names.size)+'</strong><small>ضمن الخطة الحالية</small></article><article class="subx-plan-live-metric" data-metric="periods"><span>حصص الخطة</span><strong>'+fmt(totalCount)+'</strong><small>'+fmt(coveredCount)+' لها تكليف · '+fmt(unassigned.length)+' دون بديل</small></article><article class="subx-plan-live-metric" data-metric="spread"><span>فارق الأرصدة</span><strong>'+spreadText+'</strong><small>نقطة · بين البدلاء المختارين</small></article>'+note+'</section>';
   }
   function renderPlan(){
     const panel=document.getElementById('substitutionPlanPanel');
@@ -17073,10 +17099,11 @@ async function timetableSaveOwner() {
       ?'تم العثور على '+unassignedRows.length+' حصة تحتاج إلى تغطية، لكن لم يتوفر بديل مستوفٍ لشروط الجدول لهذه الحصص. راجع قائمة الحصص أدناه أو فعّل الاستعانة بقسم مساند.'
       :'لا توجد حصص جديدة للتوزيع في التاريخ المحدد. تحقق من التاريخ والمعلمين المختارين؛ قد تكون حصصهم موزعة مسبقاً أو لا توجد لهم حصص تدريس في ذلك اليوم.';
     const planContentHtml=existingHtml+(html||(existing.length?'':'<div class="rounded-2xl bg-amber-50 p-4 text-xs font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">'+esc(noPlanMessage)+'</div>'));
-    const liveFairnessPanel=buildSubstitutionFairnessPanel(assignments);
-    root.innerHTML=liveFairnessPanel
-      ?'<div class="subx-plan-overview-grid">'+liveFairnessPanel+'<div class="subx-plan-overview-main">'+planContentHtml+'</div></div>'
-      :planContentHtml;
+    const fairnessOverview=buildSubstitutionFairnessPanel(assignments);
+    const livePlanMetrics=buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,currentAbsentNames,fairnessOverview.entries);
+    root.innerHTML=livePlanMetrics+(fairnessOverview.html
+      ?'<div class="subx-plan-overview-grid">'+fairnessOverview.html+'<div class="subx-plan-overview-main">'+planContentHtml+'</div></div>'
+      :planContentHtml);
     if(typeof window.timetableDailyRegisterExternalAssignments==='function')window.timetableDailyRegisterExternalAssignments(existing);
     root.querySelectorAll('[data-subx-existing-edit]').forEach(function(button){
       button.addEventListener('click',function(){
@@ -21491,6 +21518,23 @@ html.dark #substitutionView .subx-live-fairness-period-chip b{color:color-mix(in
 html.dark #substitutionView .subx-live-fairness-footnote,html.dark #substitutionView .subx-live-fairness-empty{color:#b5cbc4}
 @media(max-width:900px){#substitutionView .subx-plan-overview-grid{grid-template-columns:minmax(0,1fr);gap:12px}#substitutionView .subx-plan-overview-main{grid-column:1;grid-row:1}#substitutionView .subx-plan-overview-fairness{grid-column:1;grid-row:2;position:relative;top:auto}}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-live-fairness-track,#substitutionView .subx-live-fairness-segment{transition:none!important}}
+
+#substitutionView .subx-plan-live-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 13px;direction:rtl}
+#substitutionView .subx-plan-live-metric{position:relative;isolation:isolate;display:grid;min-width:0;gap:4px;overflow:hidden;padding:12px;border:1px solid rgba(213,173,89,.25);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(230,243,237,.68));box-shadow:0 9px 22px rgba(18,55,67,.07),inset 0 1px 0 rgba(255,255,255,.88);-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}
+#substitutionView .subx-plan-live-metric:after{content:"";position:absolute;z-index:-1;top:-34px;left:-28px;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle,rgba(213,173,89,.2),transparent 70%);pointer-events:none}
+#substitutionView .subx-plan-live-metric>span{color:#526b75;font-size:10px;font-weight:850}
+#substitutionView .subx-plan-live-metric>strong{color:#08715e;font-size:23px;font-weight:950;line-height:1.15;font-variant-numeric:tabular-nums}
+#substitutionView .subx-plan-live-metric[data-metric="absentees"]>strong{color:#315a86}
+#substitutionView .subx-plan-live-metric[data-metric="spread"]>strong{color:#946d28}
+#substitutionView .subx-plan-live-metric>small{color:#526b75;font-size:9px;line-height:1.6}
+#substitutionView .subx-plan-live-metrics-note{grid-column:1/-1;margin:0;padding:8px 11px;border:1px solid rgba(8,125,104,.12);border-radius:12px;background:rgba(255,255,255,.48);color:#526b75;font-size:10px;line-height:1.7}
+html.dark #substitutionView .subx-plan-live-metric{border-color:rgba(213,173,89,.22);background:linear-gradient(145deg,rgba(16,48,56,.92),rgba(9,31,47,.95));box-shadow:0 10px 24px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.07)}
+html.dark #substitutionView .subx-plan-live-metric>span,html.dark #substitutionView .subx-plan-live-metric>small{color:#c0d3cd}
+html.dark #substitutionView .subx-plan-live-metric>strong{color:#8dd9bf}
+html.dark #substitutionView .subx-plan-live-metric[data-metric="absentees"]>strong{color:#b5d4f4}
+html.dark #substitutionView .subx-plan-live-metric[data-metric="spread"]>strong{color:#f0d08b}
+html.dark #substitutionView .subx-plan-live-metrics-note{border-color:rgba(132,218,188,.14);background:rgba(0,0,0,.16);color:#c0d3cd}
+@media(max-width:520px){#substitutionView .subx-plan-live-metrics{gap:6px;margin-bottom:10px}#substitutionView .subx-plan-live-metric{padding:9px 8px;border-radius:14px}#substitutionView .subx-plan-live-metric>strong{font-size:20px}#substitutionView .subx-plan-live-metric>span{font-size:9px}#substitutionView .subx-plan-live-metric>small{font-size:8px;line-height:1.4}}
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
