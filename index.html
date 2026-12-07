@@ -17876,7 +17876,8 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    if(!state.records.length||state.from!==from||state.to!==to||(!modeIsSchool(mode)&&state.departmentId!==selectedDepartment)){subxArchiveSetStatus(mode,'اعرض السجلات للفترة المحددة أولاً قبل إنشاء ملف PDF.',true);return;}
    if(typeof window.timetableDailyPrintArchiveRange!=='function'){subxArchiveSetStatus(mode,'قالب كشف الاحتياط الرسمي غير جاهز. حدّث الصفحة وحاول مجدداً.',true);return;}
    const isSchool=mode==='school',departmentName=state.departmentName||'القسم المحدد',title=isSchool?'أرشيف احتياط المدرسة':'أرشيف توزيع الاحتياط للقسم/المادة — '+departmentName;
-   const pageTitle=isSchool?title:(window.reserveArchiveSubjectTitle?.(state.records,title)||title);
+   const subjectTitle=window.reserveArchiveSubjectTitle?.(state.records,title)||title;
+   const pageTitle=isSchool?title:(subjectTitle===title?title:subjectTitle+' — '+departmentName);
    window.timetableDailyPrintArchiveRange(state.records,{archiveMode:true,showDepartment:isSchool,pageTitle,documentTitle:pageTitle});
  }
  function modeIsSchool(mode){return mode==='school';}
