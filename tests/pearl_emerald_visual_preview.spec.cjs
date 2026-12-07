@@ -69,6 +69,29 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     }
     if (method === "POST" &&
         url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_stats") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      const periods = counts => Array.from({ length: 8 }, (_, index) => ({ period: index + 1, count: counts[index] || 0 }));
+      const teachers = [
+        { teacherName: "معلم تجريبي", pointsBalance: 8.5, substitutionCount: 5, coveredAbsenceDays: 2, periods: periods([1, 1, 0, 1, 1, 0, 1, 0]) },
+        { teacherName: "معلم تجريبي ثانٍ", pointsBalance: 3.25, substitutionCount: 3, coveredAbsenceDays: 1, periods: periods([0, 1, 1, 0, 0, 1, 0, 0]) },
+        { teacherName: "معلمة تجريبية", pointsBalance: -1.5, substitutionCount: 2, coveredAbsenceDays: 0, periods: periods([1, 0, 0, 0, 0, 0, 0, 1]) }
+      ];
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          ok: true,
+          ownStats: teachers[0],
+          teachers,
+          topPoints: teachers.slice().sort((a, b) => b.pointsBalance - a.pointsBalance),
+          mostSubstitutions: teachers.slice().sort((a, b) => b.substitutionCount - a.substitutionCount),
+          mostCoveredAbsenceDays: teachers.slice().sort((a, b) => b.coveredAbsenceDays - a.coveredAbsenceDays)
+        })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
         payload?.action === "timetable_substitution_preview") {
       readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
       return route.fulfill({
@@ -299,7 +322,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "morning assembly dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  await page.evaluate(() => { window.substitutionLoadStats = async () => {}; });
+  await page.evaluate(() => {
+    if (typeof window.substitutionLoadStats !== "function") throw new Error("Reserve statistics loader was not initialized");
+    window.__subxOriginalStatsLoader = window.substitutionLoadStats;
+    window.substitutionLoadStats = async () => {};
+  });
   await showOnly(page, "substitutionView");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
@@ -433,6 +460,31 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "substitution dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
+  // Render the actual statistics loader against a read-only synthetic response.
+  await page.evaluate(() => {
+    if (typeof window.__subxOriginalStatsLoader !== "function") throw new Error("Original reserve statistics loader was not preserved");
+    window.substitutionLoadStats = window.__subxOriginalStatsLoader;
+    window.subxNavigateToScreen("stats", false);
+  });
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-panel")).toHaveCount(1);
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
+  await expect(page.locator("#substitutionStatsContent .subx-stats-own-card")).toContainText("8.5");
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-row.is-negative, #substitutionStatsContent .subx-fairness-row .is-negative")).toHaveCount(1);
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.substitutionLoadStats = async () => {};
+    window.subxNavigateToScreen("hub", false);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // The production button now owns its inline SVG; wait for the smart screen to mount
   // and become active before asserting layout or activating the synthetic click target.
   const reserveGenerateButton = page.locator("#substitutionGenerateButton");
@@ -555,7 +607,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
