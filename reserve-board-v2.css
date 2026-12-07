@@ -184,11 +184,11 @@ html.dark #substitutionView #subxRulesDrawer:not([hidden]) p{color:#c4d4d7!impor
 #substitutionView .subx-v2-mobile-actions #substitutionGenerateButton{background:#E0A21A!important;color:#1B1500!important}
 
 /* Reference desktop geometry. Tablets switch to vertical lesson cards before overflow can occur. */
-@media(min-width:1261px){
+@media(min-width:1330px){
   #substitutionView .subx-v2-dashboard{grid-template-columns:minmax(0,1fr) 330px}
   #substitutionView .subx-v2-board-grid{grid-template-columns:minmax(118px,.85fr) repeat(var(--subx-period-count,7),minmax(92px,1fr))}
 }
-@media(max-width:1260px){
+@media(max-width:1329px){
   #substitutionView .subx-v2-dashboard{grid-template-columns:minmax(0,1fr)}
   #substitutionView .subx-v2-fairness-card{position:static}
   #substitutionView .subx-v2-grid-wrap{display:none}
@@ -272,4 +272,14 @@ html.dark #substitutionView .subx-v2-pending-label{color:#F0C85E}
 #substitutionView .subx-v2-candidate-details>summary{min-height:58px}
 @media(prefers-reduced-motion:reduce){
   #substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned{animation:none!important}
+}
+
+#substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned,
+#substitutionView .subx-v2-plan-arrived .subx-v2-mobile-lesson.is-assigned{
+  animation:subxV2Fill .34s ease-out both;
+  animation-delay:calc(var(--subx-fill-index,0) * 70ms);
+}
+@media(prefers-reduced-motion:reduce){
+  #substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned,
+  #substitutionView .subx-v2-plan-arrived .subx-v2-mobile-lesson.is-assigned{animation:none!important}
 }
