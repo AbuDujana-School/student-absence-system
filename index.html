@@ -17382,6 +17382,13 @@ async function timetableSaveOwner() {
     );
     return String(savedRow?.subject||'').trim()||'المادة غير محددة في السجل';
   }
+  window.reserveArchiveSubjectTitle=function(records,fallback){
+    const subjects=[...new Set((Array.isArray(records)?records:[])
+      .map(row=>String(row?.subject||'').trim()).filter(Boolean))];
+    if(subjects.length===1)return 'توزيع احتياط مادة '+subjects[0];
+    if(subjects.length>1)return 'توزيع احتياط مواد: '+subjects.join('، ');
+    return String(fallback||'كشف توزيع حصص الاحتياط').trim();
+  };
   async function buildShareMessage(){
     if(!currentPlan)return '';
     const token=getToken();
@@ -17460,11 +17467,12 @@ async function timetableSaveOwner() {
       if(!records.length)throw new Error('لم يعثر الأرشيف على تكليفات معتمدة لهذا التاريخ؛ لن يتم إنشاء ملف فارغ.');
       if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
       getReserveAbsentTeacherDepartmentMap(records,[...new Set(records.map(row=>String(row.absentTeacherName||'').trim()).filter(Boolean))]);
+      const pageTitle=window.reserveArchiveSubjectTitle(records,'كشف توزيع حصص الاحتياط');
       window.timetableDailyPrintArchiveRange(records,{
         archiveMode:false,
         showDepartment:true,
-        pageTitle:'كشف توزيع حصص الاحتياط',
-        documentTitle:'كشف توزيع حصص الاحتياط — '+date
+        pageTitle,
+        documentTitle:pageTitle+' — '+date
       });
       showToast('تم تجهيز كشف PDF من التوزيع المحفوظ والمعتمد.','success');
     }catch(error){
@@ -17805,11 +17813,12 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
      }
      if(typeof window.timetableDailyPrintArchiveRange!=='function')throw new Error('قالب PDF الرسمي غير جاهز. حدّث الصفحة ثم حاول مجدداً.');
      const departmentName=String(response?.departmentName||state.departmentName||access.departmentName||'القسم المحدد').trim();
+     const pageTitle=window.reserveArchiveSubjectTitle?.(records,'توزيع الاحتياط — '+departmentName)||'توزيع الاحتياط — '+departmentName;
      window.timetableDailyPrintArchiveRange(records,{
        archiveMode:false,
-       showDepartment:false,
-       pageTitle:'توزيع الاحتياط لمادة '+departmentName,
-       documentTitle:'ملف توزيع الاحتياط — '+departmentName+' — '+date
+       showDepartment:true,
+       pageTitle,
+       documentTitle:pageTitle+' — '+date
      });
      if(status)status.textContent='تم تجهيز PDF من '+records.length+' تكليف محفوظ. عند أي تعديل لاحق، اضغط الزر مجدداً لجلب النسخة المحدّثة.';
    }catch(error){
@@ -17867,7 +17876,8 @@ html.dark #substitutionView .subx-topbar .subx-main-heading{color:#f1f6fa!import
    if(!state.records.length||state.from!==from||state.to!==to||(!modeIsSchool(mode)&&state.departmentId!==selectedDepartment)){subxArchiveSetStatus(mode,'اعرض السجلات للفترة المحددة أولاً قبل إنشاء ملف PDF.',true);return;}
    if(typeof window.timetableDailyPrintArchiveRange!=='function'){subxArchiveSetStatus(mode,'قالب كشف الاحتياط الرسمي غير جاهز. حدّث الصفحة وحاول مجدداً.',true);return;}
    const isSchool=mode==='school',departmentName=state.departmentName||'القسم المحدد',title=isSchool?'أرشيف احتياط المدرسة':'أرشيف توزيع الاحتياط للقسم/المادة — '+departmentName;
-   window.timetableDailyPrintArchiveRange(state.records,{archiveMode:true,showDepartment:isSchool,pageTitle:title,documentTitle:isSchool?'أرشيف احتياط المدرسة':'أرشيف احتياط '+departmentName});
+   const pageTitle=isSchool?title:(window.reserveArchiveSubjectTitle?.(state.records,title)||title);
+   window.timetableDailyPrintArchiveRange(state.records,{archiveMode:true,showDepartment:isSchool,pageTitle,documentTitle:pageTitle});
  }
  function modeIsSchool(mode){return mode==='school';}
  async function loadArchiveDashboard(){
