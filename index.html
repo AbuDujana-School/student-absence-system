@@ -15487,7 +15487,7 @@ function timetableRenderSubstitutionLessons(response) {
 async function timetableCancelSubstitution(assignmentId) {
   const context=timetableSubstitutionContext;
   if(!context||!assignmentId)return;
-  if(!window.confirm("هل تريد إلغاء تكليف الاحتياط المحدد؟"))return;
+  if(typeof window.subxConfirmReserveAction!=="function"||!(await window.subxConfirmReserveAction("هل تريد إلغاء تكليف الاحتياط المحدد؟",{title:"تأكيد إلغاء تكليف الاحتياط",confirmText:"إلغاء التكليف",danger:true})))return;
   try{
     const token=appAuthSession?.token||readAppAuthToken();
     await appAuthRequest({action:"timetable_substitution_cancel",weekday:context.weekday,assignmentDate:context.date,assignmentId},token);
@@ -15723,7 +15723,8 @@ async function timetableDailySaveSubstitution(absentTeacherName,period,substitut
 
 async function timetableDailyCancelSubstitution(assignmentId) {
   if (timetableDailyBusy) return;
-  if (!assignmentId || !window.confirm("هل تريد إلغاء تكليف الاحتياط المحدد؟")) return;
+  if (!assignmentId || typeof window.subxConfirmReserveAction!=="function" ||
+      !(await window.subxConfirmReserveAction("هل تريد إلغاء تكليف الاحتياط المحدد؟",{title:"تأكيد إلغاء تكليف الاحتياط",confirmText:"إلغاء التكليف",danger:true}))) return;
   try {
     const {date,weekday} = timetableSubstitutionGetDate();
     const token = appAuthSession?.token || readAppAuthToken();
