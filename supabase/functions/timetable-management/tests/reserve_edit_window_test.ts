@@ -1,22 +1,21 @@
-import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "../reserve_edit_window.ts";
+import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "../reserve_edit_window.ts";
 
-Deno.test("saved reserve assignments remain editable until Muscat midnight", () => {
+Deno.test("saved reserve assignments remain editable on today and future dates, but never in the past", () => {
   const today = "2026-11-25";
   const beforeMidnightMuscat = Date.parse("2026-11-25T19:59:59.999Z");
   const atMidnightMuscat = Date.parse("2026-11-25T20:00:00.000Z");
-  if (!isSubstitutionDayOpen(today, beforeMidnightMuscat)) throw new Error("Today must remain editable before Muscat midnight");
-  if (isSubstitutionDayOpen(today, atMidnightMuscat)) throw new Error("Today's edit window must close at Muscat midnight");
-  if (isSubstitutionDayOpen("2026-11-26", beforeMidnightMuscat)) throw new Error("A future assignment must not be editable before its distribution day");
-  if (!isSubstitutionDayOpen("2026-11-26", atMidnightMuscat)) throw new Error("A future-dated assignment becomes editable only when its own Muscat day begins");
-  if (isSubstitutionDayOpen("2026-11-24", beforeMidnightMuscat)) throw new Error("Past assignments must be read-only");
-  if (isSubstitutionDayOpen("2026-02-30", beforeMidnightMuscat)) throw new Error("Invalid dates must never be editable");
+  if (!isSubstitutionAssignmentDateOpen(today, beforeMidnightMuscat)) throw new Error("Today's saved assignment must remain editable before Muscat midnight");
+  if (!isSubstitutionAssignmentDateOpen(today, atMidnightMuscat)) throw new Error("Today's saved assignment must close when the Muscat day ends");
+  if (!isSubstitutionAssignmentDateOpen("2026-11-26", beforeMidnightMuscat)) throw new Error("A future saved assignment must remain editable until its own date has passed");
+  if (isSubstitutionAssignmentDateOpen("2026-11-24", beforeMidnightMuscat)) throw new Error("Past assignments must be read-only");
+  if (isSubstitutionAssignmentDateOpen("2026-02-30", beforeMidnightMuscat)) throw new Error("Invalid dates must never be editable");
 });
 
 Deno.test("saved reserve edit preview is separate from the per-period new-assignment gate", async () => {
   const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
-  const importPresent = source.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "./reserve_edit_window.ts";');
-  if (!importPresent) throw new Error("The timetable edge function must use the shared Muscat-day edit-window helper");
-  if (!source.includes("return isSubstitutionDayOpen(assignmentDate);")) throw new Error("The saved-assignment edit predicate must use the exact Muscat day window");
+  const importPresent = source.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "./reserve_edit_window.ts";');
+  if (!importPresent) throw new Error("The timetable edge function must use the shared saved-assignment date window");
+  if (!source.includes("return isSubstitutionAssignmentDateOpen(assignmentDate);")) throw new Error("Saved-assignment edit predicate must allow today/future dates and reject past dates");
   if (!source.includes("const forEdit=body.forEdit===true;")) throw new Error("Only explicit saved-edit preview requests may open candidate suggestions after lesson time");
   if (!source.includes(":isSubstitutionPeriodOpen(date,lesson.period,periodTimings)")) throw new Error("Ordinary previews must keep the existing lesson-end deadline");
   if (!source.includes("const editTeacherDirectory=forEdit?directory.filter")) throw new Error("The other-teachers search directory must be created only for saved edits and filtered by scope");
@@ -81,14 +80,14 @@ Deno.test("new reserve preview and save paths share the current-day expired-peri
 });
 
 
-Deno.test("saved assignment editing is restricted to its exact Muscat distribution day", () => {
+Deno.test("late new-assignment exception remains restricted to the current Muscat day", () => {
   const distributionDate = "2026-11-25";
   const beforeMidnight = Date.parse("2026-11-25T19:59:59.999Z");
   const midnight = Date.parse("2026-11-25T20:00:00.000Z");
-  if (!isSubstitutionDayOpen(distributionDate, beforeMidnight)) throw new Error("The distribution date must remain editable until its own Muscat midnight");
-  if (isSubstitutionDayOpen("2026-11-24", beforeMidnight)) throw new Error("A past distribution date must never be editable");
-  if (isSubstitutionDayOpen("2026-11-26", beforeMidnight)) throw new Error("A future distribution date must not be editable early");
-  if (isSubstitutionDayOpen(distributionDate, midnight)) throw new Error("Editing must close at Muscat midnight");
+  if (!isSubstitutionDayOpen(distributionDate, beforeMidnight)) throw new Error("The same-day late-addition exception remains open until Muscat midnight");
+  if (isSubstitutionDayOpen("2026-11-24", beforeMidnight)) throw new Error("Past dates must never use the late-addition exception");
+  if (isSubstitutionDayOpen("2026-11-26", beforeMidnight)) throw new Error("Future dates must not use the late-addition exception");
+  if (isSubstitutionDayOpen(distributionDate, midnight)) throw new Error("The late-addition exception must close at Muscat midnight");
 });
 
 
