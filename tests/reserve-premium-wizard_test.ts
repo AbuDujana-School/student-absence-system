@@ -22,7 +22,7 @@ Deno.test("visible reserve date step uses one clickable Arabic date card and the
   assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
   assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
   assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
-  assert(reserveWorkflow.includes("defaultDistributionDate=()=>todayValue()"), "The default distribution date must be today in Muscat time");
+  assert(reserveWorkflow.includes("defaultDistributionDate=()=>schoolDay(todayValue())?todayValue():nextSchoolDay(todayValue(),false)"), "The default date must be today on school days and the next school day on weekends");
   assert(reserveWorkflow.includes("const schoolDay=value=>"), "The calendar must preserve the Sunday-to-Thursday school-day rule");
   assert(reserveWorkflow.includes('dateInput.setAttribute("min",today)'), "The original date input must preserve its no-past guard");
   assert(reserveWorkflow.includes('dateInput.addEventListener("change"'), "Selecting a date must refresh the visible full-date text");
