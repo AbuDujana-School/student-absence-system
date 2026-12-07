@@ -4,7 +4,7 @@
 (function(){
   "use strict";
   const HUES=[165,185,205,225,250,278,308,338];
-  const state={plan:null,stats:null,statsPending:false,drawer:null,dock:null};
+  const state={plan:null,stats:null,statsPending:false,drawer:null,dock:null,sheet:null};
   const $=id=>document.getElementById(id);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const num=v=>(v===null||v===undefined||v===""||!Number.isFinite(Number(v)))?null:Number(v);
@@ -122,6 +122,7 @@
     const count=num(detail?.periodCount);
     return {
       periodCount:Number.isInteger(count)&&count>=1&&count<=8?count:0,
+      animate:detail?.animate===true,
       absentTeacherNames:Array.isArray(detail?.absentTeacherNames)?detail.absentTeacherNames.map(String):[],
       assignments:Array.isArray(detail?.assignments)?detail.assignments:[],
       existingAssignments:Array.isArray(detail?.existingAssignments)?detail.existingAssignments:[],
@@ -232,16 +233,85 @@
         return '<section class="subx-v2-mobile-teacher"><h4>'+esc(absent)+'</h4>'+(lessons.length?lessons.join(""):'<p class="subx-v2-no-lessons">لا توجد حصص مسجلة لهذا المعلم في نطاق الاقتراح.</p>')+'</section>';
       }).join("");
     }
+    const board=$("subxBoardV2");
+    if(board){
+      board.classList.remove("subx-v2-plan-arrived");
+      if(plan.animate){
+        board.querySelectorAll(".subx-v2-lesson.is-assigned").forEach((el,index)=>el.style.setProperty("--subx-fill-index",String(index)));
+        board.offsetWidth;
+        board.classList.add("subx-v2-plan-arrived");
+      }
+    }
     if(note)note.textContent=plan.unassigned.length?"توجد حصص لم يجد لها المحرك بديلاً مستوفياً للشروط؛ أُبقيت ظاهرة دون اختراع مرشحين.":plan.existingAssignments.length?"التكليفات المحفوظة للتمييز فقط ولا تضاف مرة أخرى إلى الجهد المقترح.":"القيم من استجابة الاقتراح الحالية؛ افتح تفاصيل المرشحين لتغيير البديل بالطريقة الأصلية.";
     renderMetrics(plan);renderFairness();renderRuleValues(plan);
   }
 
-  function openOriginalRow(index){
+  function refreshCandidateSheet(){
+    const sheet=state.sheet,details=$("subxCandidateDetailsV2");
+    if(!sheet||!details)return;
+    const row=details.querySelector('[data-subx-review-row="'+sheet.rowIndex+'"]');
+    if(!row){closeCandidateSheet();return;}
+    details.querySelectorAll(".subx-review-absent").forEach(group=>{
+      const active=group.contains(row);
+      group.classList.toggle("subx-v2-sheet-hidden",!active);
+      if(active)group.querySelectorAll("[data-subx-review-row]").forEach(item=>item.classList.toggle("subx-v2-sheet-hidden",item!==row));
+    });
+    $("substitutionUnassigned")?.classList.add("subx-v2-sheet-hidden");
+  }
+
+  function closeCandidateSheet(){
+    const details=$("subxCandidateDetailsV2"),trigger=state.sheet?.trigger;
+    if(details){
+      details.classList.remove("is-sheet-open");
+      delete details.dataset.openRow;
+      details.open=false;
+      details.removeAttribute("aria-modal");
+      details.removeAttribute("aria-label");
+      details.removeAttribute("role");
+      details.querySelectorAll(".subx-v2-sheet-hidden").forEach(item=>item.classList.remove("subx-v2-sheet-hidden"));
+    }
+    $("substitutionUnassigned")?.classList.remove("subx-v2-sheet-hidden");
+    $("subxBoardV2CandidateBackdrop")?.remove();
+    const closeButton=$("subxCandidateDetailsV2Content")?.querySelector(".subx-v2-sheet-close");
+    if(closeButton)closeButton.hidden=true;
+    state.sheet=null;
+    if(trigger?.isConnected)trigger.focus({preventScroll:true});
+  }
+
+  function openOriginalRow(index,trigger){
     if(index===""||index==null||!Number.isInteger(Number(index)))return;
-    const details=$("subxCandidateDetailsV2"),row=document.querySelector('[data-subx-review-row="'+Number(index)+'"]');
-    if(details)details.open=true;
-    if(row){row.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"});row.classList.add("subx-v2-row-highlight");setTimeout(()=>row.classList.remove("subx-v2-row-highlight"),1200);}
-    else details?.scrollIntoView({behavior:"smooth",block:"start"});
+    const details=$("subxCandidateDetailsV2"),root=$("substitutionView");
+    const row=details?.querySelector('[data-subx-review-row="'+Number(index)+'"]');
+    if(!details||!row||!root)return;
+    closeCandidateSheet();
+    const backdrop=document.createElement("button");
+    backdrop.type="button";backdrop.id="subxBoardV2CandidateBackdrop";
+    backdrop.className="subx-v2-candidate-backdrop";
+    backdrop.setAttribute("aria-label","إغلاق خيارات البديل");
+    backdrop.addEventListener("click",closeCandidateSheet);
+    root.appendChild(backdrop);
+    details.open=true;
+    details.classList.add("is-sheet-open");
+    details.dataset.openRow=String(index);
+    details.setAttribute("role","dialog");
+    details.setAttribute("aria-modal","true");
+    details.setAttribute("aria-label","اختيار بديل للحصة");
+    state.sheet={rowIndex:Number(index),trigger:trigger||null};
+    const content=$("subxCandidateDetailsV2Content");
+    if(content){
+      let closeButton=content.querySelector(".subx-v2-sheet-close");
+      if(!closeButton){
+        closeButton=document.createElement("button");
+        closeButton.type="button";closeButton.className="subx-v2-sheet-close";
+        closeButton.textContent="إغلاق خيارات البديل";
+        closeButton.addEventListener("click",closeCandidateSheet);
+        content.insertBefore(closeButton,content.firstChild);
+      }
+      closeButton.hidden=false;
+    }
+    refreshCandidateSheet();
+    row.scrollIntoView({behavior:"auto",block:"start"});
+    row.querySelector("[data-subx-select-candidate]")?.focus({preventScroll:true});
   }
 
   function init(){
@@ -250,13 +320,13 @@
     root.dataset.reserveBoardV2Ready="1";
     buildDashboard(panel);wrapOriginalCandidates();mountRealRulesDrawer(root,wrapper);mountMobileDock(wrapper);
     $("subxOpenRulesBtn")?.addEventListener("click",openRules,true);
-    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&state.drawer&&!state.drawer.hidden)closeRules();});
-    $("subxBoardV2Grid")?.addEventListener("click",e=>{const button=e.target.closest("[data-subx-v2-open-row]");if(button)openOriginalRow(button.getAttribute("data-subx-v2-open-row"));});
-    $("subxBoardV2Mobile")?.addEventListener("click",e=>{const button=e.target.closest("[data-subx-v2-open-row]");if(button)openOriginalRow(button.getAttribute("data-subx-v2-open-row"));});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&state.sheet)closeCandidateSheet();else if(e.key==="Escape"&&state.drawer&&!state.drawer.hidden)closeRules();});
+    $("subxBoardV2Grid")?.addEventListener("click",e=>{const button=e.target.closest("[data-subx-v2-open-row]");if(button)openOriginalRow(button.getAttribute("data-subx-v2-open-row"),button);});
+    $("subxBoardV2Mobile")?.addEventListener("click",e=>{const button=e.target.closest("[data-subx-v2-open-row]");if(button)openOriginalRow(button.getAttribute("data-subx-v2-open-row"),button);});
     window.dispatchEvent(new CustomEvent("subx:board-v2-ready",{detail:{version:2}}));
   }
 
-  window.addEventListener("subx:plan-rendered",e=>{state.plan=normalise(e.detail||{});renderBoard();});
+  window.addEventListener("subx:plan-rendered",e=>{state.plan=normalise(e.detail||{});if(state.plan.animate)closeCandidateSheet();renderBoard();if(state.sheet)refreshCandidateSheet();});
   window.addEventListener("subx:stats-loading",()=>{state.statsPending=true;renderFairness();});
   window.addEventListener("subx:stats-loaded",e=>{
     state.stats=(Array.isArray(e.detail?.teachers)?e.detail.teachers:[]).map(t=>({teacherName:String(t.teacherName||"").trim(),pointsBalance:num(t.pointsBalance)})).filter(t=>t.teacherName&&t.pointsBalance!==null);
