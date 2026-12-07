@@ -9,7 +9,7 @@ Deno.test("reserve server permissions follow each lesson's configured end time",
   assert(source.includes("function isSubstitutionPeriodOpen"), "The server must expose a shared per-period open-window check");
   assert(source.includes("loadSubstitutionPeriodTimings"), "The server must read the school's configured period timings");
   assert(source.includes("isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)"), "Single new assignments must be blocked after the lesson deadline");
-  assert(source.includes("normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings))"), "Batch additions must validate every proposed lesson deadline");
+  assert(source.includes("normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,item.period,periodTimings)))"), "Batch additions must use the current-day-only exception for ended lessons");
   assert(source.includes('if(principal.type!=="admin"&&!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday('), "Single additions after the lesson deadline must use the current-day-only exception");
   assert(source.includes("planningTimetable=principal.type===\"admin\"?timetable:"), "Batch preview must not suggest new assignments for expired lessons");
   assert(source.includes('blockReason:periodOpen?null:"period_passed"'), "Single preview must explain that an expired lesson cannot receive a new assignment");
