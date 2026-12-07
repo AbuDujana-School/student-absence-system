@@ -16920,11 +16920,14 @@ async function timetableSaveOwner() {
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
             const rankLabel=rankIndex===0?'1 · الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1);
+            const balanceValue=Number(option.pointsBalance),effortValue=Number(option.effortPoints);
+            const pointsMeta='<span class="subx-candidate-effort"><span>الرصيد الحالي <b>'+(Number.isFinite(balanceValue)?balanceValue.toFixed(2):'—')+'</b></span><span>جهد الحصة <b>'+(Number.isFinite(effortValue)?effortValue.toFixed(2):'—')+'</b></span></span>';
             const tag=isSelected
               ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ تم اختياره للاحتياط</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
+              pointsMeta+
               '<span class="subx-candidate-schedule"><span>شغال:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option))+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
@@ -17019,6 +17022,7 @@ async function timetableSaveOwner() {
     window.dispatchEvent(new CustomEvent('subx:plan-rendered',{detail:{
       periodCount:Number(currentPlan?.version?.period_count||currentPlan?.periodCount||0),
       animate:reserveBoardAnimateNextRender,
+      periodPointsByPeriod:Array.isArray(currentPlan?.periodPointsByPeriod)?currentPlan.periodPointsByPeriod.map(function(item){return {period:Number(item.period)||0,points:Number(item.points)};}):[],
       absentTeacherNames:Array.isArray(currentAbsentNames)?currentAbsentNames.slice():[],
       assignments:assignments.map(function(item,index){
         const options=substitutionCandidateOptions(item);
