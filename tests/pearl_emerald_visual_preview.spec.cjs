@@ -561,7 +561,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxEditMountArea article")).toHaveCount(2);
   await expect(page.locator("#subxEditMountArea .subx-edit-open-absent")).toHaveCount(2);
   await expect(page.locator("#subxEditMountArea .subx-edit-delete-group")).toHaveCount(2);
-  await expect(page.locator("#subxEditMountArea")).toContainText("توزيعات نشطة");
+  await expect(page.locator("#subxEditMountArea")).toContainText("توزيع نشط");
   await page.screenshot({ path: save("10-substitution-edit-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectResponsiveNoOverflow(page, "reserve edit screen mobile");
