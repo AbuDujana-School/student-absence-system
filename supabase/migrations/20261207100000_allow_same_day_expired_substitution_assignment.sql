@@ -41,9 +41,14 @@ begin
   end if;
 
   if v_actor_type<>'admin'
-    and not public.timetable_substitution_period_is_open(v_date,v_period)
     and coalesce(current_setting('app.allow_saved_substitution_replacement',true),'false')<>'true'
-    and v_date is distinct from (now() at time zone 'Asia/Muscat')::date then
+    and (
+      public.timetable_substitution_period_edit_deadline(v_date,v_period) is null
+      or (
+        now() >= public.timetable_substitution_period_edit_deadline(v_date,v_period)
+        and v_date is distinct from (now() at time zone 'Asia/Muscat')::date
+      )
+    ) then
     raise exception 'لا يمكن إضافة تكليف بعد انتهاء وقت الحصة المحدد في الجدول.';
   end if;
 
