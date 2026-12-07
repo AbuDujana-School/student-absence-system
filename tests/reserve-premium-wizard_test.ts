@@ -18,22 +18,24 @@ Deno.test("reserve workspace presents a premium four-step date-first flow", () =
   assert(reserveWorkflow.includes("installPremiumReserveExperience(panel)"), "The premium workflow must be installed on the live reserve panel");
 });
 
-Deno.test("visible reserve date step uses the two-card Arabic date layout and a native picker", () => {
+Deno.test("visible reserve date step uses one clickable Arabic date card and a native picker", () => {
   assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
-  assert(reserveWorkflow.includes('id="subxTodayDateText"'), "The automatic today's date box is missing");
   assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
-  assert(reserveWorkflow.includes('id="subxDateRelativeText">غدًا</strong>'), "The relative date label must default to tomorrow");
   assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
-  assert(reserveWorkflow.includes("dateInput.showPicker()"), "The selected-date box must open the native date picker");
-  assert(reserveWorkflow.includes("defaultDistributionDate"), "The default date must be the next valid school day");
-  assert(reserveWorkflow.includes("schoolDay(selected)"), "Friday and Saturday must not be accepted as distribution dates");
-  assert(reserveWorkflow.includes("initial&&selected===today"), "An automatically filled today value must be advanced to tomorrow on first load");
+  assert(reserveWorkflow.includes("enableDirectNativePicker();"), "Browsers without showPicker must retain the direct native hit target");
+  assert(reserveWorkflow.includes("typeof dateInput.showPicker===\"function\""), "Modern browsers must use the native showPicker API");
+  assert(reserveWorkflow.includes("dateInput.showPicker();"), "The date card must open the native picker from a real button click");
+  assert(reserveWorkflow.includes("subx-date-native-api-target"), "The API target must remain rendered without intercepting clicks");
+  assert(reserveWorkflow.includes("defaultDistributionDate=()=>todayValue()"), "The default distribution date must be today in Muscat time");
+  assert(reserveWorkflow.includes("schoolDay(selected)"), "Manually selected Friday and Saturday dates must still be normalized");
   assert(reserveWorkflow.includes("distributionDate.min=today"), "The original date input must preserve its no-past guard");
   assert(reserveWorkflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'), "The no-past guard must remain active for native date changes");
   assert(reserveWorkflow.includes('dateInput.addEventListener("change",refreshDisplay)'), "Selecting a date must refresh the visible full-date text");
   assert(indexHtml.includes('id="substitution-date-picker-premium-v1"'), "The date boxes must have responsive light/dark styles");
-  assert(indexHtml.includes(".subx-date-today-box") && indexHtml.includes(".subx-date-tomorrow-box"), "Both requested date boxes need visual styles");
-  assert(indexHtml.includes("@media(max-width:420px)"), "The two date boxes must adapt to narrow phones");
+  assert(!reserveWorkflow.includes("subx-date-today-box")&&!reserveWorkflow.includes("subxTodayDateText"), "The duplicate white today card must not be rendered");
+  assert(reserveWorkflow.includes('<span class="subx-date-box-caption">اضغط لاختيار التاريخ</span>'), "The single date card must clearly invite date selection");
+  assert(indexHtml.includes(".subx-date-tomorrow-box"), "The single clickable date card needs responsive visual styles");
+  assert(indexHtml.includes("@media(max-width:420px)"), "The single date card must adapt to narrow phones");
   assert(!indexHtml.includes(".subx-calendar-panel") && !indexHtml.includes(".subx-date-quick-actions"), "The old calendar and quick-date controls must be removed");
 });
 
@@ -103,11 +105,11 @@ Deno.test("the custom absence reason may be left empty", () => {
 });
 
 
-Deno.test("saved reserve assignments remain editable on their assignment day and future dates, but not past dates", () => {
+Deno.test("saved reserve assignments remain editable through the Muscat assignment day", () => {
   assert(timetableEndpoint.includes("isSubstitutionAssignmentEditableUntilDayEnd"), "The API must use the assignment-day edit window");
-  assert(timetableEndpoint.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "./reserve_edit_window.ts";'), "The API must use the shared saved-assignment Muscat date helper and keep the same-day late-addition helper separate");
-  assert(timetableEndpoint.includes("return isSubstitutionAssignmentDateOpen(assignmentDate);"), "Saved-assignment editing must remain open through the assigned date and future dates, but reject past dates");
-  assert(timetableEndpoint.includes('if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن توزيع أو تعديل احتياط بتاريخ فائت."});'), "Coordinators cannot preview or distribute reserve plans for past dates");
+  assert(timetableEndpoint.includes('import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";'), "The edit window must use the shared Muscat-day helper");
+  assert(timetableEndpoint.includes("return isSubstitutionDayOpen(assignmentDate);"), "The edit window must include the full valid assignment day and future dates");
+  assert(timetableEndpoint.includes("لا يمكن لمنسق الاحتياط اختيار تاريخ سابق"), "Coordinators must not create or preview reserve plans for past dates");
 });
 
 

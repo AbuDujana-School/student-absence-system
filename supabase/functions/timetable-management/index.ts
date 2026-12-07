@@ -11,7 +11,7 @@ import { selectTeacherTimetableCells, TEACHER_TIMETABLE_FALLBACK_FILTER } from "
 import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeacherLessons, getAvailableSubstitutionCandidates, getSubstitutionPeriodPoints, getVisibleAbsentTeachers, isValidSubstitutionDate, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
-import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "./reserve_edit_window.ts";
+import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -81,7 +81,7 @@ function isSubstitutionPeriodOpen(assignmentDate: unknown, period: unknown, timi
   return deadline !== null && now < deadline;
 }
 function isSubstitutionAssignmentEditableUntilDayEnd(assignmentDate: unknown, _todayInMuscat: string): boolean {
-  return isSubstitutionAssignmentDateOpen(assignmentDate);
+  return isSubstitutionDayOpen(assignmentDate);
 }
 async function loadSubstitutionPeriodTimings(): Promise<Record<string, unknown>> {
   const { data, error } = await db.from("school_settings").select("value").eq("key", "period_timings").maybeSingle();
@@ -1829,8 +1829,8 @@ async function handle(req: Request) {
       if(body.action==="timetable_substitution_save") {
         const period=Number(body.period), assignmentDate=String(body.assignmentDate||""), substitute=String(body.substituteTeacherName||"").trim();
         if(!absentTeacherName||!substitute||!Number.isInteger(period)||period<1||period>Number(activeVersion.period_count||7)||!/^\d{4}-\d{2}-\d{2}$/.test(assignmentDate))return reply(400,{error:"حدد التاريخ والمعلم الغائب والبديل والحصة."});
-        if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن إضافة احتياط لتاريخ فائت؛ اختر تاريخ اليوم أو تاريخاً مستقبلياً."});
-        if(principal.type!=="admin"&&!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,period,periodTimings)))return reply(409,{error:"لا يمكن إضافة تكليف لهذه الحصة بعد انتهاء وقتها المحدد في الجدول."});
+        if(principal.type!=="admin"&&assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اختيار تاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});
+        if(principal.type!=="admin"&&!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings))return reply(409,{error:"لا يمكن إضافة تكليف لهذه الحصة بعد انتهاء وقتها المحدد في الجدول."});
         const substituteTeacher=directory.find((teacher:any)=>teacher.name===substitute&&teacher.role==="teacher");
         if(!substituteTeacher||!activeTeachingTeacherNames.has(substituteTeacher.name))return reply(404,{error:"المعلم البديل غير موجود ضمن معلمي التدريس في الجدول النشط."});
         const absentDepartmentId=directory.find((teacher:any)=>teacher.name===absentTeacherName&&teacher.role==="teacher")?.departmentId||"";
@@ -1843,7 +1843,7 @@ async function handle(req: Request) {
       }
       const date=String(body.assignmentDate||"");
       if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return reply(400,{error:"تاريخ الغياب غير صالح."});
-      if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن توزيع أو تعديل احتياط بتاريخ فائت."});
+      if(date&&principal.type!=="admin"&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن لمنسق الاحتياط اختيار تاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});
       const absentTeachers=getVisibleAbsentTeachers(dayCells.map((c:any)=>({matchedTeacherName:c.matched_teacher_name?String(c.matched_teacher_name):null,status:String(c.cell_status||"")})),directory,actorDepartmentId,principal.type==="admin");
       if(!absentTeacherName && !["timetable_substitution_batch_preview","timetable_substitution_batch_save","timetable_substitution_stats","timetable_substitution_archive","timetable_substitution_update","timetable_substitution_update_batch"].includes(String(body.action||""))){
         const lessonsByAbsentTeacher=absentTeachers.map((teacherName:string)=>({
@@ -2025,7 +2025,7 @@ async function handle(req: Request) {
         if(!isValidSubstitutionDate(assignmentDate)||!selectedNames.length||!proposed.length||proposed.length>500){
           return reply(400,{error:"حدد تاريخ الغياب والمعلمين الغائبين وتوزيع الحصص قبل الحفظ."});
         }
-        if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن اعتماد توزيع احتياط بتاريخ فائت."});
+        if(principal.type!=="admin"&&assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اعتماد توزيع بتاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});
         if(selectedNames.some((name:string)=>!absentTeachers.includes(name))){
           return reply(403,{error:"تتضمن القائمة معلماً خارج نطاق صلاحيتك أو لا توجد له حصة تدريس في هذا اليوم."});
         }
@@ -2039,7 +2039,7 @@ async function handle(req: Request) {
         if(normalized.some((item:any)=>!selectedNames.includes(item.absentTeacherName)||!item.substituteTeacherName||!Number.isInteger(item.period)||item.period<1||item.period>Number(activeVersion.period_count||7))){
           return reply(400,{error:"توجد حصة غير مكتملة أو معلم بديل غير صالح في التوزيع المقترح."});
         }
-        if(principal.type!=="admin"&&normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,item.period,periodTimings)))){
+        if(principal.type!=="admin"&&normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings))){
           return reply(409,{error:"يتضمن التوزيع حصة انتهى وقتها؛ لا يمكن إضافة تكليف لها بعد نهاية وقتها المحدد في الجدول."});
         }
         for(const item of normalized){
@@ -2077,7 +2077,7 @@ async function handle(req: Request) {
         const scopedCandidates=candidates.filter((teacher:any)=>selectedAbsentDepartmentIds.has(teacher.departmentId)||
           (includeOtherDepartments&&otherDepartmentIds.includes(String(teacher.departmentId||""))&&otherTeacherNames.includes(teacher.name)));
         const planningTimetable=principal.type==="admin"?timetable:
-          timetable.filter((cell:any)=>isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,cell.period,periodTimings)));
+          timetable.filter((cell:any)=>isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings));
         const plan=buildBatchSubstitutionPlan({
           teachers:scopedCandidates,timetable:planningTimetable,assignments,absentTeachers:selectedAbsent,weekday,
           assignmentDate,versionId:activeVersion.id,includeOtherDepartments:includeOtherDepartments||false,
@@ -2108,7 +2108,7 @@ async function handle(req: Request) {
           className:Array.isArray(row.class_sections)?row.class_sections.join("، "):"",
           subject:String(row.subject||""),reason:String(row.reserve_reason||"-"),absenceReason:String(row.absence_reason||"-"),status:String(row.status||"assigned"),
         }));
-        return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,periodPointsByPeriod:Array.from({length:Number(activeVersion.period_count||7)},(_,index)=>({period:index+1,points:getSubstitutionPeriodPoints(index+1)})),...plan});
+        return reply(200,{ok:true,active:true,version:activeVersion,weekday,assignmentDate,absentTeachers:selectedNames,existingAssignments,...plan});
       }
       if(body.action==="timetable_substitution_stats"){
         if(principal.type!=="admin"&&!String(actorDepartmentId||"").trim()){
@@ -2134,7 +2134,7 @@ async function handle(req: Request) {
       const lessonOptions=lessons.map((lesson)=>{
         const periodOpen=principal.type==="admin"||(forEdit
           ?isSubstitutionAssignmentEditableUntilDayEnd(date,todayInMuscat)
-          :isSubstitutionPeriodOpen(date,lesson.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(date,todayInMuscat,substitutionPeriodDeadlineMs(date,lesson.period,periodTimings)));
+          :isSubstitutionPeriodOpen(date,lesson.period,periodTimings));
         const eligibleRaw=periodOpen?getAvailableSubstitutionCandidates({teachers:candidates,timetable,assignments,absentTeacherId:absentTeacherName,weekday,period:lesson.period,departmentId:absent?.departmentId||"",includeOtherDepartments:includeOtherDepartments||false,otherDepartmentTeacherIds:includeOtherDepartments?otherTeacherNames:[],assignmentDate:date||undefined,versionId:activeVersion.id}):[];
         const eligible=eligibleRaw.map((candidate:any)=>{
           const teacherName=String(candidate.name||candidate.id||"");
