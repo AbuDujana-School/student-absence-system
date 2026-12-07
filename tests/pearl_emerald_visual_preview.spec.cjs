@@ -600,6 +600,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxDepartmentArchiveCard")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
   await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
+  const archiveHeaderSkin = await page.locator("#subxScreen_archive #subxArchiveMountArea > section:first-child > div.relative h2").evaluate(node => ({
+    color: getComputedStyle(node).color,
+    fill: getComputedStyle(node).webkitTextFillColor
+  }));
+  expect(archiveHeaderSkin.color).toBe("rgb(255, 248, 232)");
+  expect(archiveHeaderSkin.fill).toBe("rgb(255, 248, 232)");
   await page.locator("#subxArchiveDepartmentOpen").click();
   await expect(page.locator("#subxArchiveDepartmentPanel")).toBeVisible();
   await expect(page.locator("#subxArchiveDepartmentFrom")).toBeVisible();
