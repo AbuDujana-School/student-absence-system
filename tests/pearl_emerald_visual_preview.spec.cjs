@@ -582,9 +582,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.substitutionArchiveOnlyMode = false;
     window.subxNavigateToScreen("archive", false);
   });
-  await expect(page.locator("#subxArchiveStatus")).toContainText("تعرض هذه البطاقة سجلات قسمك فقط", { timeout: 10000 }).catch(async () => {
-    await expect(page.locator("#subxArchiveStatus")).toContainText("اختر أرشيف القسم أو الأرشيف الشامل", { timeout: 10000 });
-  });
+  await expect(page.locator("#subxArchiveStatus")).toContainText("اختر أرشيف القسم أو الأرشيف الشامل للمدرسة.", { timeout: 10000 });
   await expect(page.locator("#subxDepartmentArchiveCard")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
   await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
