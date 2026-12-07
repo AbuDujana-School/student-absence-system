@@ -597,3 +597,27 @@ test('WhatsApp message builder uses saved department and the exact archived subj
  assert.match(message,/الصف `9\/2`[\s\S]*بديل العلوم/);
  assert.doesNotMatch(message,/اللغة العربية/);
 });
+
+test('official reserve PDF titles use the actual archived lesson subjects and keep the department visible',()=>{
+ const helperStart=html.indexOf('window.reserveArchiveSubjectTitle=function(records,fallback){');
+ const helperEnd=html.indexOf('async function buildShareMessage(){',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart,'The shared archive subject title resolver must exist');
+ const browserWindow={};
+ const resolve=new Function('window',html.slice(helperStart,helperEnd)+'; return window.reserveArchiveSubjectTitle;')(browserWindow);
+ assert.equal(resolve([{subject:'الرياضيات'},{subject:'الرياضيات'}],'fallback'),'توزيع احتياط مادة الرياضيات');
+ assert.equal(resolve([{subject:'الرياضيات'},{subject:'العلوم'}],'fallback'),'توزيع احتياط مواد: الرياضيات، العلوم');
+ assert.equal(resolve([{subject:''},{}],'كشف عام'),'كشف عام');
+ const dailyPdf=html.slice(html.indexOf('window.substitutionPrintPdf=async function'),html.indexOf('window.substitutionLoadStats=async function'));
+ assert.match(dailyPdf,/reserveArchiveSubjectTitle\(records,'كشف توزيع حصص الاحتياط'\)/);
+ assert.match(dailyPdf,/showDepartment:true/);
+ const todayStart=html.indexOf('async function subxArchivePrintToday');
+ const todayEnd=html.indexOf('function subxArchiveMountLegacyTools',todayStart);
+ assert.ok(todayStart>=0&&todayEnd>todayStart);
+ const todayPdf=html.slice(todayStart,todayEnd);
+ assert.match(todayPdf,/reserveArchiveSubjectTitle\?\.\(records/);
+ assert.match(todayPdf,/showDepartment:true/);
+ const rangeStart=html.indexOf('function subxArchivePrintMode(mode){');
+ const rangeEnd=html.indexOf('function modeIsSchool(mode)',rangeStart);
+ assert.ok(rangeStart>=0&&rangeEnd>rangeStart);
+ assert.match(html.slice(rangeStart,rangeEnd),/reserveArchiveSubjectTitle\?\.\(state\.records/);
+});
