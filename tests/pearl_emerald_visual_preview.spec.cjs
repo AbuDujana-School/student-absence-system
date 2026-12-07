@@ -468,6 +468,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     await window.substitutionDateChanged();
     if (typeof window.__reserveOriginalLoadStats === "function") window.substitutionLoadStats = window.__reserveOriginalLoadStats;
     window.subxNavigateToScreen("stats", false);
+    // Isolated visual fixture: expose the existing stats panel for responsive inspection
+    // without changing the production role/permission visibility logic.
+    document.getElementById("substitutionStatsPanel")?.classList.remove("hidden");
   });
   await expect(page.locator("#subxScreen_stats")).toBeVisible();
   await expect.poll(() => readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_stats");
