@@ -248,7 +248,7 @@
       }
       return html;
     }).join("");
-    if(grid){grid.innerHTML=head+rows;grid.style.setProperty("--subx-period-count",String(plan.periodCount));}
+    if(grid){grid.innerHTML=head+rows;grid.style.setProperty("--subx-period-count",String(plan.periodCount));grid.style.minWidth=(108+plan.periodCount*92+(plan.periodCount+1)*5)+"px";}
     if(mobile){
       mobile.innerHTML=plan.absentTeacherNames.map(absent=>{
         const lessons=[];

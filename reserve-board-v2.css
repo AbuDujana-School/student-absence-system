@@ -332,3 +332,11 @@ html.dark #substitutionView .subx-v2-fairness-legend,
 html.dark #substitutionView .subx-v2-meter-top span,
 html.dark #substitutionView .subx-v2-fairness-foot,
 html.dark #substitutionView .subx-v2-board-note{color:#C2CDD5}
+
+
+/* Desktop board follows the supplied reference's 92px minimum period tiles. */
+@media(min-width:1360px){
+  #substitutionView .subx-v2-grid-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  #substitutionView .subx-v2-board-grid{grid-template-columns:minmax(108px,.9fr) repeat(var(--subx-period-count,7),minmax(92px,1fr))}
+}
+#substitutionView .subx-wrapper{width:min(100%,1200px)!important;max-width:1200px!important}

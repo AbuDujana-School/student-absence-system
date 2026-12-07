@@ -480,6 +480,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-cards")).toBeVisible();
   await page.screenshot({ path: save("10-substitution-stats-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve stats mobile cards");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(390);
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-stats-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve stats mobile dark");
@@ -571,6 +573,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(reserveGenerateButton).toBeEnabled();
   await expect(page.locator("#subxBoardV2")).toBeVisible();
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
+  await expect(page.locator("#subxBoardV2Grid")).toHaveCSS("min-width", "889px");
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-not-proposed")).toHaveCount(2);
   await expect(page.locator("#subxBoardV2Grid")).toContainText("بانتظار الاقتراح العادل");
   await expectResponsiveNoOverflow(page, "reserve board before proposal");
@@ -702,6 +705,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxBoardV2MobileActions")).toHaveClass(/is-active/);
   await page.screenshot({ path: save("11-reserve-board-eight-periods-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve board eight-periods mobile light");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(390);
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("11-reserve-board-eight-periods-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve board eight-periods mobile dark");
@@ -724,6 +729,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     unassigned: []
   } })));
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(7);
+  await expect(page.locator("#subxBoardV2Grid")).toHaveCSS("min-width", "792px");
   await page.setViewportSize({ width: 360, height: 844 });
   await expect(page.locator("#subxBoardV2Mobile")).toBeVisible();
   await expect(page.locator("#subxBoardV2Mobile .subx-v2-mobile-lesson")).toHaveCount(1);
