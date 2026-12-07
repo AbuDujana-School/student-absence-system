@@ -1308,7 +1308,7 @@ html #substitutionView .subx-stats-mobile-periods small{display:block;margin-top
   html #substitutionView .subx-archive-desktop,
   html #substitutionView .subx-stats-desktop{display:none!important}
   html #substitutionView .subx-archive-mobile,
-  html #substitutionView .subx-stats-mobile-cards{display:grid;grid-template-columns:1fr;gap:10px}
+  html #substitutionView .subx-stats-mobile-cards{display:grid!important;grid-template-columns:1fr;gap:10px}
   html #substitutionView .subx-archive-mobile-card{padding:12px}
   html #substitutionView .subx-archive-mobile-meta{font-size:12px}
   html #substitutionView .subx-archive-dialog{align-items:end;padding:0}
