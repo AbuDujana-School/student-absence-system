@@ -17414,7 +17414,7 @@ async function timetableSaveOwner() {
       const tableDetails='<details class="subx-stats-table-details"><summary>فتح الجدول التفصيلي للمعلمين والفترات</summary>'+table+'</details>';
       root.innerHTML='<div class="subx-stats-dashboard">'+ownCard+teamSummary+fairness+periodPanel+activityRanking+tableDetails+'<p class="subx-stats-disclaimer">مصدر الأرقام: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان. أيام الغياب المغطاة تُحسب من التكليفات المسجلة بحسب المعلم الغائب، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين. لا تُضاف أي نقاط من هذه الشاشة.</p></div>';
     }catch(error){root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';}
-  };;
+  };
   // Bind controls on view activation; this is reliable even when navigation occurs after DOMContentLoaded.
 })();
 </script>
@@ -20819,7 +20819,7 @@ html.dark body #substitutionView header.subx-topbar{
 #substitutionView .subx-fairness-row-top>b{flex:0 0 auto;color:#08715e;font-size:11px;font-weight:950;font-variant-numeric:tabular-nums}
 #substitutionView .subx-fairness-row-top>b.is-negative{color:#b45355}
 #substitutionView .subx-fairness-row-top>b small{font-size:8px}
-#substitutionView .subx-fairness-track,.subx-period-track{height:8px;overflow:hidden;border-radius:999px;background:rgba(148,163,184,.2)}
+#substitutionView .subx-fairness-track,#substitutionView .subx-period-track{height:8px;overflow:hidden;border-radius:999px;background:rgba(148,163,184,.2)}
 #substitutionView .subx-fairness-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#087d68,#75b99a,#d5ad59);transition:width .3s ease}
 #substitutionView .subx-fairness-track>span.is-negative{background:linear-gradient(90deg,#c76b70,#e5aa79)}
 #substitutionView .subx-fairness-row-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;color:#7b8e98;font-size:8px;font-weight:750}
