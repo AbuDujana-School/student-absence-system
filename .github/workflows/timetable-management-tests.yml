@@ -19,6 +19,11 @@ on:
       - "supabase/functions/student-affairs/**"
       - ".github/workflows/timetable-management-tests.yml"
       - "index.html"
+      - "reserve-board-v2.js"
+      - "reserve-board-v2.css"
+      - "reserve-masterpiece.css"
+      - "tests/reserve-premium-wizard_test.ts"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
       - "reserve-workflow.js"
       - "tests/reserve_archive_refresh_test.ts"
       - "tests/substitution_single_screen_adapter_test.mjs"
@@ -33,6 +38,11 @@ on:
       - "supabase/functions/student-affairs/**"
       - "index.html"
       - "reserve-workflow.js"
+      - "reserve-board-v2.js"
+      - "reserve-board-v2.css"
+      - "reserve-masterpiece.css"
+      - "tests/reserve-premium-wizard_test.ts"
+      - "tests/pearl_emerald_visual_preview.spec.cjs"
       - "tests/substitution_single_screen_adapter_test.mjs"
       - "timetable-text.worker.js"
       - "timetable_pdf_import.js"
@@ -175,6 +185,8 @@ jobs:
         run: node --check timetable-text.worker.js
       - name: Check reserve workflow JavaScript syntax
         run: node --check reserve-workflow.js
+      - name: Check Reserve Board V2 JavaScript syntax
+        run: node --check reserve-board-v2.js
       - name: Run canonical reserve UI regression tests
         run: node --test tests/substitution_single_screen_adapter_test.mjs
       - name: Verify permanent, weekly, and management duty permissions stay separate
