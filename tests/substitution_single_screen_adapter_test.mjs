@@ -545,7 +545,7 @@ test('WhatsApp reserve rows display the actual lesson subject from saved archive
  const end=html.indexOf('async function buildShareMessage(){',start);
  assert.ok(start>=0&&end>start,'The pure saved-subject resolver must exist before the WhatsApp builder');
  const helper=html.slice(start,end);
- const resolve=new Function(helper+'; return resolveReserveShareSubject;')();
+ const resolve=new Function('window',helper+'; return resolveReserveShareSubject;')({});
  const archive=[
   {absentTeacherName:'معلم أ',period:2,className:'9/1',subject:'الرياضيات'},
   {absentTeacherName:'معلم أ',period:3,className:'9/2',subject:'العلوم'},
@@ -585,9 +585,9 @@ test('WhatsApp message builder uses saved department and the exact archived subj
   existingAssignments:[],
   unassigned:[]
  };
- const factory=new Function('currentPlan','currentAbsentNames','getToken','selectedDate','weekdayFor','appAuthRequest','dateLabel',
+ const factory=new Function('window','currentPlan','currentAbsentNames','getToken','selectedDate','weekdayFor','appAuthRequest','dateLabel',
    shareHelpers+'; return buildShareMessage;');
- const build=factory(currentPlan,['معلم أ'],()=> 'synthetic-session',()=> '2026-12-07',()=> 'الاثنين',
+ const build=factory({},currentPlan,['معلم أ'],()=> 'synthetic-session',()=> '2026-12-07',()=> 'الاثنين',
    async()=>({archive}),()=> '7 ديسمبر 2026');
  const message=await build();
  assert.match(message,/قسم المعلم الغائب:\s+`الرياضيات`/);
