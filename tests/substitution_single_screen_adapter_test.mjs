@@ -392,6 +392,11 @@ test('Royal presentation leaves the canonical reserve workflow, save, WhatsApp a
  assert.match(html,/id="substitution-royal-twilight-glass-adapter-v1"/);
 });
 
+
+test('the mounted reserve statistics panel is unhidden when its single-screen route is activated',()=>{
+ assert.match(html,/if\(stats\)\{screens\.stats\.append\(stats\);stats\.classList\.remove\('hidden'\);\}/);
+});
+
 test('live fairness dashboard uses scoped server statistics without recalculating points or changing ranking',()=>{
  const start=html.indexOf('window.substitutionLoadStats=async function(){');
  const end=html.indexOf('// Bind controls on view activation;',start);
