@@ -53,7 +53,7 @@
     const panel=drawer.querySelector(".subx-points-panel");
     if(panel){
       const heading=panel.querySelector(".subx-points-heading span");
-      if(heading)heading.textContent="قيم الجهد الفعلية في الاقتراح الحالي";
+      if(heading)heading.textContent="وزن الحصة وجهد البديل الفعلي";
       const matrix=panel.querySelector(".subx-points-matrix");
       if(matrix){
         matrix.id="subxBoardV2RuleValues";
