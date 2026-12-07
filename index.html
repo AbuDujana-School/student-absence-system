@@ -19659,6 +19659,41 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <span id="analyticsReserveTrend" class="trend-direction">بانتظار البيانات</span>
   </section>
   <div class="trend-footnote"><i class="fa-solid fa-circle-info"></i><span>الارتفاع والانخفاض يعكسان حجم الحالات المسجلة خلال الفترة، ولا يُفسّران سبب الحالة. عند غياب صلاحية مصدر معيّن، يُعرض تنبيه بدلاً من إظهار قيمة تقديرية.</span></div>
+</div>
+<style id="executive-analytics-polish-v1">
+#advancedAnalyticsSection.trend-observatory{--to-ink:#17364b;--to-muted:#5a7180;--to-line:rgba(40,91,103,.16);--to-card:rgba(255,255,255,.84);--to-bg:linear-gradient(135deg,#edf5f5 0%,#f6f7f2 52%,#edf4f7 100%);border:1px solid rgba(75,125,129,.18);box-shadow:0 18px 48px -34px rgba(16,43,69,.34)}
+#advancedAnalyticsSection .trend-hero{background:radial-gradient(circle at 8% 12%,rgba(251,191,36,.25),transparent 30%),radial-gradient(circle at 92% 88%,rgba(22,140,133,.30),transparent 38%),linear-gradient(120deg,#0b192c 0%,#123a4b 52%,#07564b 100%);border:1px solid rgba(255,255,255,.16)}
+#advancedAnalyticsSection .trend-icon-behavior{background:linear-gradient(145deg,#d8eee9,#b8ddd2);color:#126b5d}
+#advancedAnalyticsSection .trend-icon-class{background:linear-gradient(145deg,#dcebf2,#bfd8e4);color:#285e78}
+#advancedAnalyticsSection .trend-icon-reserve{background:linear-gradient(145deg,#fbefd1,#f1d99f);color:#8a6725}
+#advancedAnalyticsSection .dot-absence{background:#b85c54}
+#advancedAnalyticsSection .dot-escape{background:#d5a64a}
+#advancedAnalyticsSection .trend-executive-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:0 0 18px}
+#advancedAnalyticsSection .trend-executive-kpi{display:flex;align-items:center;gap:12px;min-width:0;padding:15px;border:1px solid rgba(63,111,119,.16);border-radius:19px;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(233,244,241,.86));box-shadow:0 10px 25px -20px rgba(19,57,70,.35),inset 0 1px 0 #fff}
+#advancedAnalyticsSection .trend-kpi-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#0f766e,#2c9a87);color:#fff;font-size:16px;box-shadow:0 7px 16px rgba(15,118,110,.18)}
+#advancedAnalyticsSection .trend-executive-kpi:nth-child(2) .trend-kpi-icon{background:linear-gradient(145deg,#a94f4a,#d17b6e)}
+#advancedAnalyticsSection .trend-executive-kpi:nth-child(3) .trend-kpi-icon{background:linear-gradient(145deg,#a77a2d,#d6aa55)}
+#advancedAnalyticsSection .trend-executive-kpi:nth-child(4) .trend-kpi-icon{background:linear-gradient(145deg,#28647d,#4b91a5)}
+#advancedAnalyticsSection .trend-executive-kpi small,#advancedAnalyticsSection .trend-executive-kpi em{display:block;color:#5a7180;font-size:9px;font-style:normal;font-weight:850;line-height:1.6}
+#advancedAnalyticsSection .trend-executive-kpi strong{display:block;margin:2px 0;color:#17364b;font-size:25px;font-weight:1000;line-height:1.2;font-variant-numeric:tabular-nums}
+#advancedAnalyticsSection .trend-chart-card{border-color:rgba(63,111,119,.17);background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(238,246,244,.86));box-shadow:0 12px 30px -23px rgba(19,57,70,.34),inset 0 1px 0 #fff}
+#advancedAnalyticsSection .trend-chart-card:hover{box-shadow:0 18px 36px -23px rgba(19,57,70,.4)}
+#advancedAnalyticsSection .trend-card-head h4{color:#17364b}
+#advancedAnalyticsSection .trend-footnote{background:linear-gradient(110deg,rgba(255,248,231,.94),rgba(239,247,243,.94));color:#526a70;border-color:rgba(190,151,74,.24)}
+#advancedAnalyticsSection[data-theme=dark]{--to-ink:#edf5f6;--to-muted:#c0d1d5;--to-line:rgba(171,211,207,.17);--to-card:rgba(20,45,58,.90);--to-bg:linear-gradient(135deg,#0b192c 0%,#123b43 54%,#123448 100%);border-color:rgba(155,205,194,.20)}
+#advancedAnalyticsSection[data-theme=dark] .trend-executive-kpi{background:linear-gradient(145deg,rgba(30,65,75,.94),rgba(17,48,59,.94));border-color:rgba(164,208,198,.2);box-shadow:0 10px 25px rgba(0,0,0,.14),inset 0 1px rgba(255,255,255,.06)}
+#advancedAnalyticsSection[data-theme=dark] .trend-executive-kpi small,#advancedAnalyticsSection[data-theme=dark] .trend-executive-kpi em{color:#c0d1d5}
+#advancedAnalyticsSection[data-theme=dark] .trend-executive-kpi strong{color:#fff}
+#advancedAnalyticsSection[data-theme=dark] .trend-chart-card{background:linear-gradient(145deg,rgba(27,57,68,.96),rgba(17,43,55,.96));border-color:rgba(164,208,198,.18);box-shadow:0 12px 30px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.05)}
+#advancedAnalyticsSection[data-theme=dark] .trend-card-head h4{color:#f2f8f8}
+#advancedAnalyticsSection[data-theme=dark] .trend-card-head p,#advancedAnalyticsSection[data-theme=dark] .trend-chart-note{color:#bfd1d4}
+#advancedAnalyticsSection[data-theme=dark] .trend-icon-class{background:#244b5e;color:#a8d7e5}
+#advancedAnalyticsSection[data-theme=dark] .trend-icon-reserve{background:#5d4a25;color:#f6d78e}
+#advancedAnalyticsSection[data-theme=dark] .trend-footnote{background:rgba(213,166,74,.11);color:#e9dfc7;border-color:rgba(213,166,74,.22)}
+@media(max-width:760px){#advancedAnalyticsSection .trend-executive-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#advancedAnalyticsSection .trend-executive-kpi{padding:11px;gap:9px;border-radius:15px}#advancedAnalyticsSection .trend-kpi-icon{flex-basis:36px;width:36px;height:36px;border-radius:12px;font-size:14px}#advancedAnalyticsSection .trend-executive-kpi strong{font-size:22px}#advancedAnalyticsSection .trend-executive-kpi small,#advancedAnalyticsSection .trend-executive-kpi em{font-size:8px}}
+@media(max-width:360px){#advancedAnalyticsSection .trend-executive-kpi{padding:9px 7px;gap:6px}#advancedAnalyticsSection .trend-executive-kpi strong{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#advancedAnalyticsSection .trend-executive-kpi{transition:none!important}}
+</style>
 <style id="substitution-absentee-dark-contrast-fix">
 html.dark #substitutionView #substitutionAbsenteeList>label,
 .dark #substitutionView #substitutionAbsenteeList>label{color:#f8fafc!important}
