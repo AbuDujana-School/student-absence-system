@@ -11,7 +11,7 @@ import { selectTeacherTimetableCells, TEACHER_TIMETABLE_FALLBACK_FILTER } from "
 import { buildBatchSubstitutionPlan, countTeacherTeachingPeriods, getAbsentTeacherLessons, getAvailableSubstitutionCandidates, getSubstitutionPeriodPoints, getVisibleAbsentTeachers, isValidSubstitutionDate, type TimetableEntry, type SubstitutionAssignment, type SubstitutionTeacher } from "./substitution_policy.ts";
 import { canAccessTeacherTimetablePortal, canIncludeOtherDepartments, canUseTimetableAction, resolveTimetablePrincipal, type TimetableAuthStore, type TimetablePrincipal } from "./session_auth.ts";
 import { canCustomCoordinatorManageDepartment, canViewSchoolwideReserveArchive, canViewReserveStatsForDepartment } from "./reserve_authorization.ts";
-import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "./reserve_edit_window.ts";
+import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "./reserve_edit_window.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -81,7 +81,7 @@ function isSubstitutionPeriodOpen(assignmentDate: unknown, period: unknown, timi
   return deadline !== null && now < deadline;
 }
 function isSubstitutionAssignmentEditableUntilDayEnd(assignmentDate: unknown, _todayInMuscat: string): boolean {
-  return isSubstitutionDayOpen(assignmentDate);
+  return isSubstitutionAssignmentDateOpen(assignmentDate);
 }
 async function loadSubstitutionPeriodTimings(): Promise<Record<string, unknown>> {
   const { data, error } = await db.from("school_settings").select("value").eq("key", "period_timings").maybeSingle();
