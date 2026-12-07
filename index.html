@@ -11528,7 +11528,7 @@ function setAdvancedAnalyticsTheme(theme) {
     button.setAttribute('aria-pressed', String(button.dataset.trendTheme === value))
   );
   const axisColor = value === 'dark' ? '#d7e2ec' : '#526579';
-  ['analyticsAttendanceChart','analyticsBehaviorChart','analyticsGradeChart','analyticsTeacherChart'].forEach(id => {
+  ['analyticsAttendanceChart','analyticsBehaviorChart','analyticsGradeChart','analyticsTeacherChart','analyticsClassChart','analyticsReserveChart'].forEach(id => {
     const chart = chartInstances[id];
     if (!chart) return;
     if (chart.options?.scales?.x?.ticks) chart.options.scales.x.ticks.color = axisColor;
@@ -11544,9 +11544,9 @@ function updateAdvancedAnalyticsTrendBadge(id, values) {
   if (valid.length < 2) { node.textContent = 'بيانات غير كافية'; node.dataset.direction = 'flat'; return; }
   const first = valid[0], last = valid[valid.length - 1];
   const delta = last - first;
-  if (delta > 0) { node.textContent = '↑ ارتفاع'; node.dataset.direction = 'up'; }
-  else if (delta < 0) { node.textContent = '↓ انخفاض'; node.dataset.direction = 'down'; }
-  else { node.textContent = '→ مستقر'; node.dataset.direction = 'flat'; }
+  if (delta > 0) { node.textContent = '↑ حالات أكثر'; node.dataset.direction = 'up'; }
+  else if (delta < 0) { node.textContent = '↓ حالات أقل'; node.dataset.direction = 'down'; }
+  else { node.textContent = '→ دون تغير'; node.dataset.direction = 'flat'; }
 }
 function updateAdvancedAnalyticsChart(id, config) {
   if (chartInstances[id]) {
@@ -11566,6 +11566,13 @@ async function updateAdvancedAnalytics() {
   const behaviorCard = document.getElementById('analyticsBehaviorChart')?.closest('.trend-chart-card');
   if (attendanceCard) attendanceCard.classList.toggle('hidden', !canReadAttendance);
   if (behaviorCard) behaviorCard.classList.toggle('hidden', !canReadBehavior);
+  const classCard = document.getElementById('analyticsClassChart')?.closest('.trend-chart-card');
+  if (classCard) classCard.classList.toggle('hidden', !canReadAttendance);
+  const reserveCard = document.getElementById('analyticsReserveChart')?.closest('.trend-chart-card');
+  const canReadReserve = typeof canAccessReport === 'function' && canAccessReport('reportSubstitutionDistribution');
+  if (reserveCard) reserveCard.classList.toggle('hidden', !canReadReserve);
+  document.querySelectorAll('[data-summary-source="attendance"]').forEach(node => node.classList.toggle('hidden', !canReadAttendance));
+  document.querySelectorAll('[data-summary-source="behavior"]').forEach(node => node.classList.toggle('hidden', !canReadBehavior));
   const attendanceNote = document.getElementById('analyticsAttendanceDataNote');
   const behaviorNote = document.getElementById('analyticsBehaviorDataNote');
   if (!canReadAttendance && attendanceNote) attendanceNote.textContent = 'يتطلب هذا المؤشر صلاحية الاطلاع على إحصائيات الحضور والغياب.';
@@ -11634,6 +11641,22 @@ async function updateAdvancedAnalytics() {
   const escape = visibleDates.map(date => daily.get(date).escape.size);
   const behavior = visibleDates.map(date => daily.get(date).behavior);
   const teacherActivity = visibleDates.map(date => daily.get(date).recordedPeriods.size);
+  const sumValues = values => values.reduce((sum, value) => sum + Number(value || 0), 0);
+  const summaryDays = document.getElementById('analyticsSummaryDays');
+  const summaryAbsence = document.getElementById('analyticsSummaryAbsence');
+  const summaryEscape = document.getElementById('analyticsSummaryEscape');
+  const summaryBehavior = document.getElementById('analyticsSummaryBehavior');
+  if (summaryDays) summaryDays.textContent = visibleDates.length.toLocaleString('ar-OM');
+  if (summaryAbsence) summaryAbsence.textContent = canReadAttendance ? sumValues(absent).toLocaleString('ar-OM') : '—';
+  if (summaryEscape) summaryEscape.textContent = canReadAttendance ? sumValues(escape).toLocaleString('ar-OM') : '—';
+  if (summaryBehavior) summaryBehavior.textContent = canReadBehavior ? sumValues(behavior).toLocaleString('ar-OM') : '—';
+  const classAbsenceTotals = new Map();
+  visibleDates.forEach(date => daily.get(date).absent.forEach(key => {
+    const separator = key.indexOf('::');
+    const className = separator >= 0 ? key.slice(0, separator) : 'غير محدد';
+    classAbsenceTotals.set(className, (classAbsenceTotals.get(className) || 0) + 1);
+  }));
+  const topClasses = [...classAbsenceTotals.entries()].sort((a,b) => b[1]-a[1]).slice(0,10);
   const note = document.getElementById('advancedAnalyticsDataNote');
   if (note) note.textContent = 'الفترة المعروضة: ' + visibleDates[0] + ' إلى ' + visibleDates[visibleDates.length - 1] + ' · ' + visibleDates.length + ' يوماً دراسياً · آخر 15 يوماً كحد أقصى.';
   const axisColor = section.dataset.theme === 'dark' ? '#d7e2ec' : '#526579';
@@ -11651,14 +11674,14 @@ async function updateAdvancedAnalytics() {
   const attendanceConfig = {
     type: 'bar',
     data: { labels, datasets: [
-      { label: 'الغياب', data: absent, backgroundColor: '#000000', borderColor: '#000000', borderWidth: 1, borderRadius: 7, maxBarThickness: 22 },
-      { label: 'التسرب', data: escape, backgroundColor: '#e5484d', borderColor: '#e5484d', borderWidth: 1, borderRadius: 7, maxBarThickness: 22 }
+      { label: 'الغياب', data: absent, backgroundColor: 'rgba(190,91,83,.82)', borderColor: '#b85c54', borderWidth: 1, borderRadius: 7, maxBarThickness: 22 },
+      { label: 'التسرب', data: escape, backgroundColor: 'rgba(213,166,74,.86)', borderColor: '#bd9140', borderWidth: 1, borderRadius: 7, maxBarThickness: 22 }
     ] },
     options: { ...commonOptions, scales: { ...commonOptions.scales, x: { ...commonOptions.scales.x, stacked: false }, y: { ...commonOptions.scales.y, stacked: false } } }
   };
   const behaviorConfig = {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'السلوكيات المسجلة', data: behavior, backgroundColor: 'rgba(109,93,252,.78)', borderColor: '#6d5dfc', borderWidth: 1, borderRadius: 7, maxBarThickness: 24 }] },
+    data: { labels, datasets: [{ label: 'السلوكيات المسجلة', data: behavior, backgroundColor: 'rgba(22,140,133,.78)', borderColor: '#168c85', borderWidth: 1, borderRadius: 7, maxBarThickness: 24 }] },
     options: commonOptions
   };
   const teacherConfig = {
@@ -11673,6 +11696,16 @@ async function updateAdvancedAnalytics() {
   updateAdvancedAnalyticsChart('analyticsAttendanceChart', attendanceConfig);
   updateAdvancedAnalyticsChart('analyticsBehaviorChart', behaviorConfig);
   updateAdvancedAnalyticsChart('analyticsTeacherChart', teacherConfig);
+  updateAdvancedAnalyticsChart('analyticsClassChart', {
+    type: 'bar',
+    data: { labels: topClasses.map(item => item[0]), datasets: [{ label: 'حالات الغياب (طالب/يوم)', data: topClasses.map(item => item[1]), backgroundColor: 'rgba(61,117,144,.82)', borderColor: '#3d7590', borderWidth: 1, borderRadius: 8, maxBarThickness: 24 }] },
+    options: { ...commonOptions, indexAxis: 'y', plugins: { ...commonOptions.plugins, legend: { display: false } }, scales: { x: { ...commonOptions.scales.y, title: { display: true, text: 'حالات غياب (طالب/يوم)', color: axisColor, font: chartFont(10) } }, y: { ...commonOptions.scales.x } } }
+  });
+  updateAdvancedAnalyticsChart('analyticsReserveChart', {
+    type: 'line',
+    data: { labels, datasets: [{ label: 'حصص الاحتياط المسندة', data: visibleDates.map(() => null), borderColor: '#d5a64a', backgroundColor: 'rgba(213,166,74,.18)', fill: true, borderWidth: 3, tension: .32, pointRadius: 4 }] },
+    options: commonOptions
+  });
   updateAdvancedAnalyticsChart('analyticsGradeChart', blankConfig('تأخر الطابور'));
   updateAdvancedAnalyticsTrendBadge('analyticsAttendanceTrend', absent.map((value,index) => value + escape[index]));
   updateAdvancedAnalyticsTrendBadge('analyticsBehaviorTrend', behavior);
@@ -11732,6 +11765,12 @@ async function updateAdvancedAnalytics() {
         const reserveTotalNode = document.getElementById('analyticsReserveTotal');
         if (reserveTotalNode) reserveTotalNode.textContent = reserveTotal.toLocaleString('en-US') + ' حصة';
         updateAdvancedAnalyticsTrendBadge('analyticsReserveTrend', reserveValues);
+        updateAdvancedAnalyticsChart('analyticsReserveChart', {
+          type: 'line',
+          data: { labels, datasets: [{ label: 'حصص الاحتياط المسندة', data: reserveValues, borderColor: '#d5a64a', backgroundColor: 'rgba(213,166,74,.20)', fill: true, borderWidth: 3, tension: .32, pointRadius: 4, pointHoverRadius: 6 }] },
+          options: commonOptions
+        });
+        updateAdvancedAnalyticsTrendBadge('analyticsReserveChartTrend', reserveValues);
         if (reserveNote) {
           const total = reserveValues.reduce((sum,value) => sum + value, 0);
           const absentTotal = visibleDates.reduce((sum,date) => sum + daily.get(date).reserveAbsentees.size, 0);
@@ -11744,6 +11783,7 @@ async function updateAdvancedAnalytics() {
     })());
   } else if (reserveNote) {
     reserveNote.textContent = 'يتطلب هذا المؤشر صلاحية تقرير توزيع الاحتياط؛ لا تُحتسب حالات الغياب غير المؤثرة في التوزيع.';
+    updateAdvancedAnalyticsChart('analyticsReserveChart', blankConfig('حصص الاحتياط'));
   }
   await Promise.allSettled(jobs);
 }
@@ -19574,6 +19614,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <div class="trend-hero-foot"><span><i class="fa-solid fa-calendar-check"></i> أيام الدراسة فقط · الأحد إلى الخميس</span><span><i class="fa-solid fa-shield-halved"></i> مؤشرات من السجلات المعتمدة والصلاحيات الحالية</span></div>
   </div>
   <div class="trend-section-heading"><div><span class="trend-section-kicker">لوحة المؤشرات الأربعة</span><h3>اتجاهات اليوم الدراسي</h3></div><span class="trend-period-chip" id="advancedAnalyticsDataNote">تُعرض البيانات المسجلة فعلياً فقط.</span></div>
+  <section class="trend-executive-kpis" aria-label="الملخص التنفيذي للفترة">
+    <article class="trend-executive-kpi"><span class="trend-kpi-icon"><i class="fa-solid fa-calendar-check"></i></span><div><small>أيام الدراسة المشمولة</small><strong id="analyticsSummaryDays">—</strong><em>ضمن الفترة المختارة</em></div></article>
+    <article class="trend-executive-kpi" data-summary-source="attendance"><span class="trend-kpi-icon"><i class="fa-solid fa-user-xmark"></i></span><div><small>حالات الغياب</small><strong id="analyticsSummaryAbsence">—</strong><em>طالب / يوم · مجموع يومي</em></div></article>
+    <article class="trend-executive-kpi" data-summary-source="attendance"><span class="trend-kpi-icon"><i class="fa-solid fa-person-running"></i></span><div><small>حالات التسرب</small><strong id="analyticsSummaryEscape">—</strong><em>طالب / يوم · مجموع يومي</em></div></article>
+    <article class="trend-executive-kpi" data-summary-source="behavior"><span class="trend-kpi-icon"><i class="fa-solid fa-scale-balanced"></i></span><div><small>السجلات السلوكية</small><strong id="analyticsSummaryBehavior">—</strong><em>السجلات غير الطبيعية</em></div></article>
+  </section>
   <div class="trend-chart-grid">
     <article class="trend-chart-card trend-chart-feature">
       <div class="trend-card-head"><div class="trend-icon trend-icon-absence"><i class="fa-solid fa-scale-balanced"></i></div><div class="min-w-0"><span class="trend-index">01 · الطلاب</span><h4>الانضباط في الحضور والغياب</h4><p>مقارنة الغياب والتسرب يومياً دون إدخال التأخر أو الخروج</p></div><span id="analyticsAttendanceTrend" class="trend-direction">—</span></div>
@@ -19595,6 +19641,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       <div class="trend-card-head"><div class="trend-icon trend-icon-teacher"><i class="fa-solid fa-chalkboard-user"></i></div><div class="min-w-0"><span class="trend-index">04 · المعلمون</span><h4>مؤشر تفاعل المعلمين</h4><p>حجم حصص الرصد المسجلة في الحضور والسلوكيات</p></div><span id="analyticsTeacherTrend" class="trend-direction">—</span></div>
       <div class="trend-chart-canvas"><canvas id="analyticsTeacherChart"></canvas></div>
       <p class="trend-chart-note">يقيس جلسات الرصد الفعلية، وليس مجرد عدد مرات تسجيل الدخول.</p>
+    </article>
+    <article class="trend-chart-card" data-chart-source="attendance">
+      <div class="trend-card-head"><div class="trend-icon trend-icon-class"><i class="fa-solid fa-layer-group"></i></div><div class="min-w-0"><span class="trend-index">05 · الصفوف</span><h4>مقارنة الغياب بين الصفوف</h4><p>ترتيب الصفوف بحسب مجموع حالات الغياب اليومية</p></div></div>
+      <div class="trend-chart-canvas"><canvas id="analyticsClassChart"></canvas></div>
+      <p id="analyticsClassDataNote" class="trend-chart-note">حالات غياب (طالب/يوم)، وليست عدد الطلاب الفريدين خلال الفترة.</p>
+    </article>
+    <article class="trend-chart-card" data-chart-source="reserve">
+      <div class="trend-card-head"><div class="trend-icon trend-icon-reserve"><i class="fa-solid fa-people-arrows-left-right"></i></div><div class="min-w-0"><span class="trend-index">06 · التشغيل</span><h4>حركة حصص الاحتياط</h4><p>تغير التكليفات المحفوظة عبر أيام الدراسة</p></div><span id="analyticsReserveChartTrend" class="trend-direction">—</span></div>
+      <div class="trend-chart-canvas"><canvas id="analyticsReserveChart"></canvas></div>
+      <p class="trend-chart-note">يعرض التكليفات المعتمدة فقط، ولا يقيس وحده عدالة توزيع الأعباء.</p>
     </article>
   </div>
   <section class="trend-reserve-kpi" aria-label="مؤشر مساعد لضغط الاحتياط">
