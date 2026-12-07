@@ -449,9 +449,9 @@ test('candidate cards display rank, teacher name and only concise occupied-perio
  assert.match(cards,/rankLabel=rankIndex===0\?'الأنسب':new Intl\.NumberFormat\('en-US'/);
  assert.match(cards,/esc\(option\.teacherName\)/);
  assert.match(cards,/reserveCandidateTeachingText\(option\)/);
- assert.match(cards,/reserveCandidateTeachingMarkup\\(option,reserveCandidateTeachingText\\(option\\)\\)/);
+ assert.match(cards,/reserveCandidateTeachingMarkup\(option,reserveCandidateTeachingText\(option\)\)/);
  assert.match(html,/subx-candidate-period-list/);
- assert.match(html,/periods\\.map\\(period=>new Intl\\.NumberFormat\\('en-US'/);
+ assert.match(html,/periods\.map\(period=>new Intl\.NumberFormat\('en-US'/);
  assert.match(cards,/اختيار هذا المعلم/);
  assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
  assert.doesNotMatch(cards,/مؤشر ترتيب الترشيح|رصيد الجهد السابق|غرامة التتابع/);
