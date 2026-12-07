@@ -16457,6 +16457,7 @@ async function timetableSaveOwner() {
 (function(){
   let currentPlan=null;
   let currentAbsentNames=[];
+  let reserveBoardAnimateNextRender=false;
   let savedPlan=false;
   let expandedPlanRows=new Set();
   let planExpansionInitialized=false;
@@ -16736,6 +16737,7 @@ async function timetableSaveOwner() {
       currentAbsentNames=names.slice();
       savedPlan=false;savedReviewEditContext=null;
       expandedPlanRows.clear();planExpansionInitialized=false;
+      reserveBoardAnimateNextRender=true;
       renderPlan();
       setStatus('اكتمل الاقتراح. راجع البدلاء وعدّل ما تراه مناسباً قبل الحفظ.');
     }catch(error){
@@ -17016,6 +17018,7 @@ async function timetableSaveOwner() {
     // Read-only presentation snapshot; the private mutable plan and its logic stay inside this closure.
     window.dispatchEvent(new CustomEvent('subx:plan-rendered',{detail:{
       periodCount:Number(currentPlan?.version?.period_count||currentPlan?.periodCount||0),
+      animate:reserveBoardAnimateNextRender,
       absentTeacherNames:Array.isArray(currentAbsentNames)?currentAbsentNames.slice():[],
       assignments:assignments.map(function(item,index){
         const options=substitutionCandidateOptions(item);
@@ -17037,6 +17040,7 @@ async function timetableSaveOwner() {
         className:String(item.className||''),subject:String(item.subject||'')
       };})
     }}));
+    reserveBoardAnimateNextRender=false;
   }
   async function fetchSavedReserveReviewState(date,absentTeacherName){
     const weekday=weekdayFor(date),token=getToken();
