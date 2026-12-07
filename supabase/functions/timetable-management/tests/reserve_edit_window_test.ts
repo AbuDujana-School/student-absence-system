@@ -62,16 +62,16 @@ Deno.test("expired lesson assignment is allowed only on the current Muscat schoo
 
 Deno.test("new reserve preview and save paths share the current-day expired-period exception", async () => {
   const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
-  if (!source.includes("!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat)")) {
+  if (!source.includes("!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,period,periodTimings))")) {
     throw new Error("Single assignment save must allow ended lessons only on today's Muscat date");
   }
-  if (!source.includes("normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat))")) {
+  if (!source.includes("normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,item.period,periodTimings)))")) {
     throw new Error("Batch save must apply the same current-day exception");
   }
-  if (!source.includes("isSubstitutionPeriodOpen(date,lesson.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(date,todayInMuscat)")) {
+  if (!source.includes("isSubstitutionPeriodOpen(date,lesson.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(date,todayInMuscat,substitutionPeriodDeadlineMs(date,lesson.period,periodTimings))")) {
     throw new Error("Single preview must expose candidates for today's ended lessons");
   }
-  if (!source.includes("isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat)")) {
+  if (!source.includes("isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat,substitutionPeriodDeadlineMs(assignmentDate,cell.period,periodTimings))")) {
     throw new Error("Batch preview must include today's ended lessons");
   }
   const migration = await Deno.readTextFile(new URL("../../../migrations/20261207100000_allow_same_day_expired_substitution_assignment.sql", import.meta.url));
@@ -94,7 +94,7 @@ Deno.test("saved assignment editing is restricted to its exact Muscat distributi
 
 Deno.test("old reserve dates are rejected for preview and saving for every role", async () => {
   const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
-  const pastDateGuards = source.match(/if\\(assignmentDate<todayInMuscat\\)return reply\\(409/g) || [];
+  const pastDateGuards = source.match(/if\(assignmentDate<todayInMuscat\)return reply\(409/g) || [];
   if (pastDateGuards.length !== 2) {
     throw new Error("Single and batch saves must both reject past dates for every role");
   }
