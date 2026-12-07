@@ -691,3 +691,48 @@ test("saving a behavior session immediately refreshes the visible School Day Pul
   const save = html.slice(start, end);
   assert.match(save, /const success = await saveSystemDataToCloud\(\);\s*if \(typeof window\.refreshSchoolDayPulse === 'function'\) window\.refreshSchoolDayPulse\(\);/);
 });
+
+test("executive center opens on School Day Pulse with persistent permission-aware top navigation", () => {
+  assert.match(centerScript, /<nav class="arc-executive-nav" aria-label="التنقل في القسم الإداري">/);
+  for (const [key, label] of [["pulse","نبض اليوم"],["reports","التقارير"],["stats","الإحصائيات"]]) {
+    assert.match(centerScript, new RegExp('data-arc-view="' + key + '"'));
+    assert.ok(centerScript.includes(label), "Missing executive navigation label: " + label);
+  }
+  const hubStart = centerScript.indexOf("function hub(){");
+  const hubEnd = centerScript.indexOf("\nfunction table(rows,cols)", hubStart);
+  assert.ok(hubStart >= 0 && hubEnd > hubStart, "Could not isolate the administrative center entry view");
+  const hub = centerScript.slice(hubStart, hubEnd);
+  assert.match(hub, /pulseView\(\);pulseRefreshOnOpen\(\)/);
+  assert.doesNotMatch(hub, /arc-portal|مساحات العمل/);
+  assert.match(centerScript, /nav\.querySelectorAll\('\[data-arc-view\]'\)/);
+  assert.match(centerScript, /button\.setAttribute\('aria-current',active\?'page':'false'\)/);
+  assert.match(centerScript, /stats\.classList\.toggle\('hidden',!tab\('studstats'\)\)/);
+  assert.match(centerScript, /@media\(max-width:560px\)/);
+  assert.match(centerScript, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+});
+
+test("analytics trend labels distinguish adverse changes from neutral activity volume", () => {
+  const start = html.indexOf("function updateAdvancedAnalyticsTrendBadge(");
+  const end = html.indexOf("\nfunction updateAdvancedAnalyticsChart", start);
+  assert.ok(start >= 0 && end > start, "Could not isolate the analytics trend helper");
+  const helper = html.slice(start, end);
+  const run = (values, options) => {
+    const node = { textContent: "", dataset: {} };
+    vm.runInNewContext(helper + "\nupdateAdvancedAnalyticsTrendBadge('trend', values, options);", {
+      document: { getElementById: () => node }, values, options, node
+    });
+    return node;
+  };
+  const fewerAbsences = run([8, 5], { label: "حالات الغياب", higherIsBetter: false });
+  assert.equal(fewerAbsences.dataset.direction, "good");
+  assert.match(fewerAbsences.textContent, /حالات الغياب أقل/);
+  const moreAbsences = run([5, 8], { label: "حالات الغياب", higherIsBetter: false });
+  assert.equal(moreAbsences.dataset.direction, "bad");
+  assert.match(moreAbsences.textContent, /حالات الغياب أكثر/);
+  const moreRecording = run([10, 14], { label: "جلسات الرصد" });
+  assert.equal(moreRecording.dataset.direction, "neutral");
+  assert.match(moreRecording.textContent, /جلسات الرصد أكثر/);
+  const insufficient = run([7], { label: "سجلات" });
+  assert.equal(insufficient.dataset.direction, "flat");
+  assert.match(insufficient.textContent, /بيانات غير كافية/);
+});
