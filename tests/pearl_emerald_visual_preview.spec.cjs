@@ -449,6 +449,13 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve archive dark");
   await page.evaluate(async () => {
     document.documentElement.classList.remove("dark");
+    const dateInput = document.getElementById("substitutionDate");
+    const omanToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date());
+    const studyDate = new Date(omanToday + "T12:00:00Z");
+    while (studyDate.getUTCDay() > 4) studyDate.setUTCDate(studyDate.getUTCDate() + 1);
+    if (dateInput) dateInput.value = studyDate.toISOString().slice(0, 10);
     window.subxNavigateToScreen("stats", false);
     if (typeof window.substitutionLoadStats !== "function") throw new Error("Reserve statistics loader is unavailable");
     await window.substitutionLoadStats();
