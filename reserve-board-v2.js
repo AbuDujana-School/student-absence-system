@@ -237,7 +237,7 @@
     if(board){
       board.classList.remove("subx-v2-plan-arrived");
       if(plan.animate){
-        board.querySelectorAll(".subx-v2-lesson.is-assigned").forEach((el,index)=>el.style.setProperty("--subx-fill-index",String(index)));
+        board.querySelectorAll(".subx-v2-lesson.is-assigned,.subx-v2-mobile-lesson.is-assigned").forEach((el,index)=>el.style.setProperty("--subx-fill-index",String(index)));
         board.offsetWidth;
         board.classList.add("subx-v2-plan-arrived");
       }
