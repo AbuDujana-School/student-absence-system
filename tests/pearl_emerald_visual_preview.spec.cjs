@@ -642,10 +642,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const selectedCandidateSkin = await selectedCandidate.evaluate(card => ({
     backgroundImage: getComputedStyle(card).backgroundImage,
     color: getComputedStyle(card).color,
+    opacity: getComputedStyle(card).opacity,
     scoreColor: getComputedStyle(card.querySelector(".subx-candidate-score-main strong")).color
   }));
-  expect(selectedCandidateSkin.backgroundImage).toContain("linear-gradient");
+  expect(selectedCandidateSkin.backgroundImage).toContain("rgb(6, 78, 59)");
   expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
+  expect(selectedCandidateSkin.opacity).toBe("1");
   expect(selectedCandidateSkin.scoreColor).toBe("rgb(255, 248, 232)");
   const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
   await candidateReview.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
