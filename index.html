@@ -16938,7 +16938,7 @@ async function timetableSaveOwner() {
     const html='<aside class="subx-plan-overview-fairness subx-live-fairness-panel" aria-label="ميزان العدالة للتوزيع المقترح"><div class="subx-live-fairness-heading"><span class="subx-live-fairness-icon"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i></span><div><b>ميزان العدالة</b><small>الرصيد المتوقع بعد المقترح · '+fmt(entries.length)+' معلم</small></div></div><p class="subx-live-fairness-explain">الرمادي هو رصيد الجهد التراكمي السابق، وألوان الحصص هي قيم الجهد الفعلية التي أعادها محرك الاحتياط. يتحدث الميزان عند تغيير البديل. غرامات التتابع والترتيب لا تُضاف إلى الرصيد.</p><div class="subx-live-fairness-legend"><span><i class="is-balance"></i>الرصيد السابق</span><span><i class="is-period"></i>جهد الحصص المقترحة</span><span><i class="is-average"></i>متوسط المقدار</span></div><div class="subx-live-fairness-list">'+teacherRows+'</div><p class="subx-live-fairness-footnote">تقسيمات الميزان بوحدة نقطة واحدة. المتوسط يوضح متوسط مقدار الرصيد السابق مع الجهد المقترح ضمن البدلاء المختارين.</p>'+(omittedAssignments?'<p class="subx-live-fairness-footnote">لم تُعرض '+fmt(omittedAssignments)+' حصة لعدم توفر قيمة جهد صريحة لها في بيانات المحرك.</p>':'')+'</aside>';
     return {html,entries};
   }
-  function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames,fairnessEntries){
+  function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames){
     const planned=Array.isArray(assignments)?assignments:[];
     const saved=Array.isArray(existing)?existing:[];
     const unassigned=Array.isArray(unassignedRows)?unassignedRows:[];
@@ -16947,18 +16947,17 @@ async function timetableSaveOwner() {
       const name=String(item?.absentTeacherName||'').trim();
       if(name)names.add(name);
     });
-    const coveredCount=planned.length+saved.length;
-    const totalCount=coveredCount+unassigned.length;
+    const assignedCount=planned.length+saved.length;
+    const totalCount=assignedCount+unassigned.length;
     if(!totalCount)return '';
-    const entries=Array.isArray(fairnessEntries)?fairnessEntries:[];
-    const balances=entries.map(item=>Number(item.projectedBalance)).filter(Number.isFinite);
-    const spread=balances.length?Math.max(...balances)-Math.min(...balances):null;
-    const fmt=value=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(value);
-    const spreadText=spread===null?'—':fmt(spread);
-    const note=unassigned.length
-      ?'<p class="subx-plan-live-metrics-note">توجد '+fmt(unassigned.length)+' حصة دون بديل حتى الآن؛ لا تدخل في فارق الأرصدة المتوقع.</p>'
-      :'<p class="subx-plan-live-metrics-note">فارق الأرصدة مؤشر وصفي بين البدلاء المختارين فقط، ولا يغيّر ترتيب الترشيح أو نتيجة المحرك.</p>';
-    return '<section class="subx-plan-live-metrics" role="status" aria-live="polite" aria-label="المؤشرات الحية لخطة الاحتياط"><article class="subx-plan-live-metric" data-metric="absentees"><span>المعلمون الغائبون</span><strong>'+fmt(names.size)+'</strong><small>ضمن الخطة الحالية</small></article><article class="subx-plan-live-metric" data-metric="periods"><span>حصص الخطة</span><strong>'+fmt(totalCount)+'</strong><small>'+fmt(coveredCount)+' لها تكليف · '+fmt(unassigned.length)+' دون بديل</small></article><article class="subx-plan-live-metric" data-metric="spread"><span>فارق الأرصدة</span><strong>'+spreadText+'</strong><small>نقطة · بين البدلاء المختارين</small></article>'+note+'</section>';
+    const fmt=value=>new Intl.NumberFormat('ar-OM',{maximumFractionDigits:0}).format(value);
+    const coverage=totalCount?Math.round(assignedCount/totalCount*100):0;
+    return '<section class="subx-plan-live-metrics" role="status" aria-live="polite" aria-label="ملخص خطة الاحتياط">'+
+      '<article class="subx-plan-live-metric" data-metric="absentees"><span>المعلمون الغائبون</span><strong>'+fmt(names.size)+'</strong><small>في الخطة الحالية</small></article>'+
+      '<article class="subx-plan-live-metric" data-metric="assigned"><span>حصص تمت تغطيتها</span><strong>'+fmt(assignedCount)+'</strong><small>بتكليفات محفوظة أو مقترحة</small></article>'+
+      '<article class="subx-plan-live-metric" data-metric="unassigned"><span>حصص دون بديل</span><strong>'+fmt(unassigned.length)+'</strong><small>تحتاج إلى مراجعة</small></article>'+
+      '<div class="subx-plan-live-coverage"><div><span>نسبة التغطية</span><strong>'+fmt(coverage)+'٪</strong></div><div class="subx-plan-live-coverage-track"><span style="width:'+coverage+'%"></span></div></div>'+
+    '</section>';
   }
   function renderPlan(){
     const panel=document.getElementById('substitutionPlanPanel');
@@ -17014,51 +17013,13 @@ async function timetableSaveOwner() {
           const candidateCards=candidates.map(function(option,rankIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const rankLabel=rankIndex===0?'1 · الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1);
+            const rankLabel=rankIndex===0?'١ · الأنسب':new Intl.NumberFormat('ar-OM').format(rankIndex+1);
             const tag=isSelected
-              ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ تم اختياره للاحتياط</span>'
+              ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
-            const scoreNumber=value=>{
-              if(value===null||value===undefined||value==='')return '';
-              const number=Number(value);
-              return Number.isFinite(number)?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(number):'';
-            };
-            const scoreMetrics=[
-              ['جهد الحصة',option.effortPoints,'effort'],
-              ['رصيد الجهد السابق',option.pointsBalance,'balance'],
-              ['غرامة التتابع',option.streakPenalty,'streak'],
-              ['غرامة احتياط اليوم',option.sameDayPenalty,'daily'],
-              ['تعويض طارئ متبقٍ',option.compensationBalance,'compensation'],
-              ['نصاب التدريس اليومي',option.dailyTeachingCount,'teaching'],
-              ['احتياط سابق اليوم',option.dailySubstitutionCount,'reserve']
-            ].filter(([,value])=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value)));
-            const meterOptions=candidates.map(candidate=>({
-              balance:Math.abs(Number(candidate.pointsBalance)||0),
-              effort:Math.max(0,Number(candidate.effortPoints)||0)
-            }));
-            const averageEffort=meterOptions.length
-              ?meterOptions.reduce((sum,item)=>sum+item.effort,0)/meterOptions.length:0;
-            const averageProjected=meterOptions.length
-              ?meterOptions.reduce((sum,item)=>sum+item.balance+item.effort,0)/meterOptions.length:0;
-            const meterUnits=Math.max(1,Math.ceil(Math.max(...meterOptions.map(item=>item.balance+item.effort),0,averageProjected)));
-            const meterStepPercent=(100/meterUnits).toFixed(3)+'%';
-            const previousBalance=Math.abs(Number(option.pointsBalance)||0);
-            const proposedEffort=Math.max(0,Number(option.effortPoints)||0);
-            const balanceWidth=Math.min(100,previousBalance/meterUnits*100);
-            const effortWidth=Math.min(100-balanceWidth,proposedEffort/meterUnits*100);
-            const averageMarker=Math.min(100,averageProjected/meterUnits*100);
-            const periodHues=[165,185,205,225,250,278,308,338];
-            const periodHue=periodHues[(periodNumber-1)%periodHues.length];
-            const previousBalanceText=(Number(option.pointsBalance)>0?'+':'')+scoreNumber(option.pointsBalance);
-            const proposedEffortText=scoreNumber(option.effortPoints);
-            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter '+(Number(option.pointsBalance)<0?'is-negative':'')+'" style="--meter-units:'+meterUnits+';--meter-step:'+meterStepPercent+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الرصيد المتوقع '+scoreNumber(averageProjected)+' نقطة مقدار"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: متوسط مقدار الرصيد بعد جهد الحصة بين البدلاء المتاحين ('+scoreNumber(averageProjected)+' نقطة)</small></div>';
-            const scoreDetails=scoreNumber(option.candidateScore)!==''
-              ?'<div class="subx-candidate-fairness"><div class="subx-candidate-score-main"><span>مؤشر ترتيب الترشيح</span><strong>'+scoreNumber(option.candidateScore)+' <small>نقطة</small></strong></div>'+candidateMeter+'<div class="subx-candidate-score-metrics">'+scoreMetrics.map(([label,value,kind])=>'<span class="subx-candidate-score-chip is-'+kind+'"><small>'+label+'</small><b>'+scoreNumber(value)+'</b></span>').join('')+'</div></div>'
-              :'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
-              '<span class="subx-candidate-schedule"><span>شغال:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option))+'</b></span>'+
-              scoreDetails+
+              '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
           }).join('');
@@ -17099,11 +17060,8 @@ async function timetableSaveOwner() {
       ?'تم العثور على '+unassignedRows.length+' حصة تحتاج إلى تغطية، لكن لم يتوفر بديل مستوفٍ لشروط الجدول لهذه الحصص. راجع قائمة الحصص أدناه أو فعّل الاستعانة بقسم مساند.'
       :'لا توجد حصص جديدة للتوزيع في التاريخ المحدد. تحقق من التاريخ والمعلمين المختارين؛ قد تكون حصصهم موزعة مسبقاً أو لا توجد لهم حصص تدريس في ذلك اليوم.';
     const planContentHtml=existingHtml+(html||(existing.length?'':'<div class="rounded-2xl bg-amber-50 p-4 text-xs font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">'+esc(noPlanMessage)+'</div>'));
-    const fairnessOverview=buildSubstitutionFairnessPanel(assignments);
-    const livePlanMetrics=buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,currentAbsentNames,fairnessOverview.entries);
-    root.innerHTML=livePlanMetrics+(fairnessOverview.html
-      ?'<div class="subx-plan-overview-grid">'+fairnessOverview.html+'<div class="subx-plan-overview-main">'+planContentHtml+'</div></div>'
-      :planContentHtml);
+    const livePlanMetrics=buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,currentAbsentNames);
+    root.innerHTML=livePlanMetrics+planContentHtml;
     if(typeof window.timetableDailyRegisterExternalAssignments==='function')window.timetableDailyRegisterExternalAssignments(existing);
     root.querySelectorAll('[data-subx-existing-edit]').forEach(function(button){
       button.addEventListener('click',function(){
@@ -17486,87 +17444,91 @@ async function timetableSaveOwner() {
     if(!root)return;
     const date=selectedDate(),weekday=weekdayFor(date);
     if(!weekday){root.textContent='الإحصائيات اليومية متاحة لأيام الدراسة من الأحد إلى الخميس.';return;}
-    root.innerHTML='<div class="subx-stats-loading"><span class="subx-stats-loading-mark"></span><span>جارٍ قراءة مؤشرات الجهد والتوزيع من السجل المعتمد...</span></div>';
+    root.innerHTML='<div class="subx-stats-loading"><span class="subx-stats-loading-mark"></span><span>جارٍ تحميل بيانات الاحتياط المعتمدة...</span></div>';
     try{
-      const data=await appAuthRequest({action:'timetable_substitution_stats',weekday:weekday,assignmentDate:date,includeOtherDepartments:(typeof substitutionOtherDepartmentsEnabled==='function'?substitutionOtherDepartmentsEnabled():false)},getToken());
-      const own=data.ownStats||null;
+      const data=await appAuthRequest({
+        action:'timetable_substitution_stats',
+        weekday:weekday,
+        assignmentDate:date,
+        includeOtherDepartments:(typeof substitutionOtherDepartmentsEnabled==='function'?substitutionOtherDepartmentsEnabled():false)
+      },getToken());
       const teachers=(Array.isArray(data.teachers)?data.teachers:[]).filter(item=>item&&String(item.teacherName||'').trim());
-      const fmt=function(value){
+      const format=new Intl.NumberFormat('ar-OM',{maximumFractionDigits:1});
+      const fmt=value=>Number.isFinite(Number(value))?format.format(Number(value)):'—';
+      const fmtSigned=value=>{
         const number=Number(value);
-        return Number.isFinite(number)?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(number):'—';
+        return Number.isFinite(number)?(number>0?'+':'')+fmt(number):'—';
       };
-      const fmtSigned=function(value){
-        const number=Number(value);
-        if(!Number.isFinite(number))return '—';
-        return (number>0?'+':'')+fmt(number);
-      };
-      const ownPeriods=Array.isArray(own?.periods)?own.periods:[];
-      const ownPeriodCount=ownPeriods.reduce((sum,item)=>sum+(Number(item?.count)||0),0);
-      const ownCard=own
-        ?'<section class="subx-stats-own-card"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-user-check"></i></span><div><b>ملخص رصيدك وجهدك</b><small>رصيدك التراكمي المسجل في دفتر الاحتياط</small></div></div><div class="subx-stats-own-grid">'+
-          '<article class="subx-stats-own-metric is-gold"><span>رصيد الجهد التراكمي</span><strong>'+fmtSigned(own.pointsBalance)+'</strong><small>نقطة</small></article>'+
-          '<article class="subx-stats-own-metric is-emerald"><span>تكليفات الاحتياط</span><strong>'+fmt(own.substitutionCount)+'</strong><small>تكليف مسجل</small></article>'+
-          '<article class="subx-stats-own-metric is-blue"><span>أيام غيابك المغطاة</span><strong>'+fmt(own.coveredAbsenceDays)+'</strong><small>يوم مميز</small></article>'+
-          '<article class="subx-stats-own-metric is-rose"><span>حصص الاحتياط</span><strong>'+fmt(ownPeriodCount)+'</strong><small>حصة عبر الفترات</small></article>'+
-        '</div></section>'
-        :'';
-      const totalAssignments=teachers.reduce((sum,item)=>sum+(Number(item.substitutionCount)||0),0);
-      const totalEffortBalance=teachers.reduce((sum,item)=>sum+(Number(item.pointsBalance)||0),0);
-      const teamSummary='<section class="subx-stats-team-summary"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-chart-simple"></i></span><div><b>مؤشرات النطاق الظاهر</b><small>تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم</small></div></div><div class="subx-stats-team-grid">'+
-        '<article><span>المعلمون ضمن النطاق</span><strong>'+fmt(teachers.length)+'</strong></article>'+
-        '<article><span>تكليفات الاحتياط التراكمية</span><strong>'+fmt(totalAssignments)+'</strong></article>'+
-        '<article><span>مجموع أرصدة الجهد</span><strong>'+fmtSigned(totalEffortBalance)+'</strong><small>نقطة</small></article>'+
-      '</div><p class="subx-stats-footnote">هذه مجاميع للبيانات الظاهرة ضمن نطاق الصلاحية، وليست نقاطاً جديدة ولا تعيد حساب أولوية الترشيح.</p></section>';
-      const balances=teachers.slice().sort((a,b)=>(Number(b.pointsBalance)||0)-(Number(a.pointsBalance)||0));
-      const maxBalanceMagnitude=Math.max(0,...balances.map(item=>Math.abs(Number(item.pointsBalance)||0)));
-      const balanceRow=function(item,index){
-        const points=Number(item.pointsBalance)||0;
-        const width=maxBalanceMagnitude>0?Math.max(0,Math.min(100,Math.abs(points)/maxBalanceMagnitude*100)):0;
-        return '<div class="subx-fairness-row"><div class="subx-fairness-row-top"><span class="subx-fairness-rank">'+fmt(index+1)+'</span><strong>'+esc(item.teacherName)+'</strong><b class="'+(points<0?'is-negative':'is-positive')+'">'+fmtSigned(points)+' <small>نقطة</small></b></div><div class="subx-fairness-track" role="img" aria-label="مقدار رصيد الجهد مقارنة بأعلى مقدار ظاهر"><span class="'+(points<0?'is-negative':'is-positive')+'" style="width:'+width.toFixed(2)+'%"></span></div><div class="subx-fairness-row-meta"><span>تكليفات: '+fmt(item.substitutionCount)+'</span><span>أيام الغياب المغطاة: '+fmt(item.coveredAbsenceDays)+'</span></div></div>';
-      };
-      const visibleBalanceRows=balances.slice(0,8).map(balanceRow).join('');
-      const remainingBalanceRows=balances.slice(8).map((item,index)=>balanceRow(item,index+8)).join('');
-      const fairness=balances.length
-        ?'<section class="subx-fairness-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-gold"><i class="fa-solid fa-scale-balanced"></i></span><div><b>ميزان الجهد التراكمي</b><small>الأعلى رصيداً من الجهد السابق يظهر أولاً</small></div><span class="subx-stats-count">'+fmt(balances.length)+' معلم</span></div><p class="subx-fairness-explain">الرصيد الأعلى يعكس جهداً فعلياً مسجلاً في تكليفات سابقة، ويدخل ضمن معايير ترتيب المرشحين الحالية. هذا المؤشر للقراءة فقط ولا يغيّر نتيجة الخوارزمية.</p><div class="subx-fairness-list">'+visibleBalanceRows+'</div>'+
-          (remainingBalanceRows?'<details class="subx-fairness-more"><summary>عرض بقية المعلمين ('+fmt(balances.length-8)+')</summary><div class="subx-fairness-list">'+remainingBalanceRows+'</div></details>':'')+
-        '</section>'
-        :'<section class="subx-fairness-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-gold"><i class="fa-solid fa-scale-balanced"></i></span><div><b>ميزان الجهد التراكمي</b><small>لا توجد أرصدة ظاهرة لهذا النطاق حتى الآن</small></div></div></section>';
-      const activePeriodCount=Number(data.periodCount)===8?8:7;
-      const periodHues=[165,185,205,225,250,278,308,338];
-      const periodTotals=Array.from({length:activePeriodCount},(_,index)=>{
-        const period=index+1;
-        const count=teachers.reduce((sum,item)=>sum+(Array.isArray(item.periods)?(Number(item.periods.find(value=>Number(value.period)===period)?.count)||0):0),0);
-        return {period,count};
-      });
-      const maxPeriodCount=Math.max(1,...periodTotals.map(item=>item.count));
-      const periodBars=periodTotals.map(item=>{
-        const width=Math.max(0,Math.min(100,item.count/maxPeriodCount*100));
-        const hue=periodHues[item.period-1]??periodHues[0];
-        return '<div class="subx-period-stat"><span class="subx-period-number">'+fmt(item.period)+'</span><div class="subx-period-track"><span style="width:'+width.toFixed(2)+'%;background:linear-gradient(90deg,hsl('+hue+' 60% 40%),hsl('+hue+' 60% 55%))"></span></div><strong>'+fmt(item.count)+'</strong></div>';
-      }).join('');
-      const periodLabel=activePeriodCount===8?'الثماني حصص':'السبع حصص';
-      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجاميع تراكمية للفترات الفعلية في الجدول النشط ('+periodLabel+')</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
-      function list(title,items,field,caption){
-        const rows=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.teacherName||'').trim());
-        const content=rows.length?rows.map(function(item,index){
-          return '<div class="subx-ranking-row"><span class="subx-ranking-rank">'+fmt(index+1)+'</span><span class="subx-ranking-name">'+esc(item.teacherName)+'</span><strong>'+fmt(item[field])+'</strong></div>';
-        }).join(''):'<p class="subx-stats-empty">لا توجد بيانات بعد.</p>';
-        return '<section class="subx-ranking-card"><h4>'+title+'</h4><p>'+caption+'</p>'+content+'</section>';
-      }
-      const activityRanking='<div class="subx-ranking-grid">'+
-        list('أكثر المعلمين تكليفاً بالاحتياط',data.mostSubstitutions,'substitutionCount','وفق عدد التكليفات المسجلة')+
-        list('أيام الغياب المغطاة',data.mostCoveredAbsenceDays,'coveredAbsenceDays','أيام غياب كل معلم التي تمت تغطيتها')+
-      '</div>';
-      const table=teachers.length?'<div class="subx-teacher-table-wrap"><table class="subx-teacher-table"><thead><tr><th>المعلم</th><th>رصيد الجهد</th><th>الاحتياط</th>'+Array.from({length:activePeriodCount},function(_,i){return '<th>'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){
+      const reserveLessons=teacher=>{
         const periods=Array.isArray(teacher.periods)?teacher.periods:[];
-        return '<tr><td>'+esc(teacher.teacherName)+'</td><td class="is-balance">'+fmtSigned(teacher.pointsBalance)+'</td><td>'+fmt(teacher.substitutionCount)+'</td>'+Array.from({length:activePeriodCount},function(_,index){
-          const item=periods.find(value=>Number(value.period)===index+1);
-          return '<td>'+fmt(item?.count)+'</td>';
-        }).join('')+'</tr>';
-      }).join('')+'</tbody></table></div>':'<p class="subx-stats-empty">لا توجد إحصائيات معلمين متاحة.</p>';
-      const tableDetails='<details class="subx-stats-table-details"><summary>فتح الجدول التفصيلي للمعلمين والفترات</summary>'+table+'</details>';
-      root.innerHTML='<div class="subx-stats-dashboard">'+ownCard+teamSummary+fairness+periodPanel+activityRanking+tableDetails+'<p class="subx-stats-disclaimer">مصدر الأرقام: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان. الأرقام تراكمية عبر السجل وليست إحصاءات لليوم المحدد. أيام الغياب المغطاة تُحسب من التكليفات المسجلة بحسب المعلم الغائب، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين. لا تُضاف أي نقاط من هذه الشاشة.</p></div>';
-    }catch(error){root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';}
+        return periods.reduce((sum,item)=>sum+(Number(item?.count)||0),0);
+      };
+      const coveredDays=teacher=>Math.max(0,Number(teacher.coveredAbsenceDays)||0);
+      const points=teacher=>Number(teacher.pointsBalance)||0;
+      const totalLessons=teachers.reduce((sum,teacher)=>sum+reserveLessons(teacher),0);
+      const totalCoveredDays=teachers.reduce((sum,teacher)=>sum+coveredDays(teacher),0);
+      const totalPoints=teachers.reduce((sum,teacher)=>sum+points(teacher),0);
+      const averageCoveredDays=teachers.length?totalCoveredDays/teachers.length:0;
+      const byCoveredDays=teachers.slice().sort((a,b)=>coveredDays(b)-coveredDays(a));
+      const mostCovered=byCoveredDays[0]||null;
+      const leastCovered=byCoveredDays.length?byCoveredDays[byCoveredDays.length-1]:null;
+      const summary='<section class="subx-stats-kpis" aria-label="ملخص الإحصائيات">'+
+        '<article class="subx-stats-kpi is-emerald"><span>المعلمون ضمن النطاق</span><strong>'+fmt(teachers.length)+'</strong><small>معلم</small></article>'+
+        '<article class="subx-stats-kpi is-blue"><span>حصص الاحتياط</span><strong>'+fmt(totalLessons)+'</strong><small>حصة مسندة في السجل</small></article>'+
+        '<article class="subx-stats-kpi is-gold"><span>مجموع أرصدة الجهد</span><strong>'+fmtSigned(totalPoints)+'</strong><small>نقطة تراكمية</small></article>'+
+        '<article class="subx-stats-kpi is-rose"><span>أيام الغياب المغطاة</span><strong>'+fmt(totalCoveredDays)+'</strong><small>متوسط '+fmt(averageCoveredDays)+' يوم لكل معلم</small></article>'+
+      '</section>';
+      const chart=function(title,subtitle,rows,valueFor,unit,kind){
+        if(!rows.length)return '<section class="subx-column-chart-panel"><div class="subx-chart-heading"><h4>'+title+'</h4><p>'+subtitle+'</p></div><p class="subx-chart-empty">لا توجد بيانات متاحة للرسم حالياً.</p></section>';
+        const sorted=rows.slice().sort((a,b)=>Number(valueFor(b))-Number(valueFor(a)));
+        const maxValue=Math.max(1,...sorted.map(item=>Math.abs(Number(valueFor(item))||0)));
+        const columns=sorted.map(function(item){
+          const value=Number(valueFor(item))||0;
+          const height=value===0?0:Math.max(5,Math.abs(value)/maxValue*100);
+          const valueText=kind==='points'?fmtSigned(value):fmt(value);
+          const name=String(item.teacherName||'');
+          return '<div class="subx-chart-column" title="'+esc(name)+' · '+valueText+' '+unit+'">'+
+            '<strong class="subx-chart-value">'+valueText+'</strong>'+
+            '<div class="subx-chart-track"><span class="subx-chart-bar '+(kind==='points'?'is-gold':kind==='days'?'is-rose':'is-emerald')+(value<0?' is-negative':'')+'" style="height:'+height.toFixed(2)+'%"></span></div>'+
+            '<span class="subx-chart-name" title="'+esc(name)+'">'+esc(name)+'</span>'+
+          '</div>';
+        }).join('');
+        return '<section class="subx-column-chart-panel">'+
+          '<div class="subx-chart-heading"><h4>'+title+'</h4><p>'+subtitle+'</p></div>'+
+          '<div class="subx-chart-scroll" role="region" aria-label="'+title+'" tabindex="0"><div class="subx-column-grid" style="--chart-columns:'+sorted.length+'">'+columns+'</div></div>'+
+        '</section>';
+      };
+      const lessonsChart=chart(
+        'حصص الاحتياط لكل معلم',
+        'عدد الحصص المسندة فعلياً، مرتبة من الأعلى إلى الأقل',
+        teachers,reserveLessons,'حصة','lessons'
+      );
+      const pointsChart=chart(
+        'رصيد نقاط الجهد لكل معلم',
+        'الرصيد التراكمي كما هو محفوظ في دفتر النقاط؛ القيم السالبة تظهر بإشارة ناقص',
+        teachers,points,'نقطة','points'
+      );
+      const daysChart=chart(
+        'أيام الغياب المغطاة لكل معلم',
+        'أيام الغياب التي ظهرت لها تكليفات احتياط في السجل المتاح',
+        teachers,coveredDays,'يوم','days'
+      );
+      const absenceHighlights=teachers.length
+        ?'<section class="subx-stats-highlights"><article><span>الأكثر أياماً مغطاة</span><strong>'+esc(mostCovered?.teacherName||'—')+'</strong><b>'+fmt(mostCovered?coveredDays(mostCovered):0)+' يوم</b></article><article><span>الأقل أياماً مغطاة</span><strong>'+esc(leastCovered?.teacherName||'—')+'</strong><b>'+fmt(leastCovered?coveredDays(leastCovered):0)+' يوم</b></article></section>'
+        :'';
+      const detailRows=teachers.slice().sort((a,b)=>reserveLessons(b)-reserveLessons(a)).map(function(teacher){
+        return '<tr><td>'+esc(teacher.teacherName)+'</td><td>'+fmt(reserveLessons(teacher))+'</td><td>'+fmtSigned(points(teacher))+'</td><td>'+fmt(coveredDays(teacher))+'</td></tr>';
+      }).join('');
+      const details=teachers.length
+        ?'<details class="subx-stats-details"><summary>عرض الجدول التفصيلي للمعلمين</summary><div class="subx-stats-table-scroll"><table><thead><tr><th>المعلم</th><th>حصص الاحتياط</th><th>رصيد النقاط</th><th>أيام الغياب المغطاة</th></tr></thead><tbody>'+detailRows+'</tbody></table></div></details>'
+        :'';
+      root.innerHTML='<div class="subx-stats-dashboard">'+
+        summary+lessonsChart+pointsChart+absenceHighlights+daysChart+details+
+        '<p class="subx-stats-disclaimer">مصدر البيانات: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان، ضمن نطاق صلاحيتك. جميع المؤشرات تراكمية عبر السجل وليست لفترة زمنية مستقلة. «أيام الغياب المغطاة» تعني الأيام التي ظهر لها تكليف احتياط؛ ولا تمثل حصر جميع أيام غياب المعلمين، ولا يُستنتج منها غياب لم يظهر في سجل التوزيع.</p>'+
+      '</div>';
+    }catch(error){
+      root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';
+    }
   };
   // Bind controls on view activation; this is reliable even when navigation occurs after DOMContentLoaded.
 })();
@@ -17983,9 +17945,9 @@ window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')vo
  function go(n,push=true){if(n!=='hub'&&!screens[n])return;if(push&&n!==current)history.push(current);current=n;hub.classList.toggle('is-visible',n==='hub');Object.entries(screens).forEach(([k,e])=>e.classList.toggle('is-visible',k===n));document.getElementById('subxScreenHeading').textContent=names[n];if(n==='date')document.getElementById('substitutionDate')?.setAttribute('min',window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10));if(n==='smart')window.timetableLoadOtherDepartmentOptions?.('substitutionOtherDepartments','substitutionOtherDepartmentSelect').then(()=>window.renderSubstitutionOtherTeacherChoices?.()).catch(error=>showToast(error?.message||'تعذر تحميل الأقسام المساندة.','error'));if(n==='stats')window.substitutionLoadStats?.();if(n==='archive')loadArchive('subxArchiveMountArea');if(n==='edit')loadArchive('subxEditMountArea');window.scrollTo({top:0,behavior:'smooth'});}
  window.subxNavigateToScreen=function(name,push){go(name,push!==false);};
  hub.querySelectorAll('[data-subx-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.subxGo)));
- header.querySelector('#subxMasterBackBtn').addEventListener('click',()=>{if(window.substitutionArchiveOnlyMode===true||current==='hub'){window.closeSubstitutionView?.();return;}go(history.pop()||'hub',false);});
+ header.querySelector('#subxMasterBackBtn').addEventListener('click',()=>{if(window.substitutionArchiveOnlyMode===true||current==='hub'||current==='date'){window.closeSubstitutionView?.();return;}go(history.pop()||'date',false);});
  header.querySelector('#subxOpenRulesBtn').addEventListener('click',()=>{let d=root.querySelector('#subxRulesDrawer');if(!d){d=document.createElement('div');d.id='subxRulesDrawer';d.className='subx-overlay hidden';d.innerHTML='<div class="subx-popup-box"><h3 class="font-black text-lg">قواعد العدالة والنقاط</h3><p class="mt-3 text-sm">يُرتب النظام البدلاء وفق قواعد النقاط والعدالة والجدول المعتمد.</p><button class="subx-cta-primary mt-4" type="button">إغلاق</button></div>';root.append(d);d.querySelector('button').onclick=()=>d.classList.add('hidden');}d.classList.remove('hidden');});
- const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go(window.substitutionArchiveOnlyMode===true?'archive':'hub',false);};
+ const originalOpen=window.openSubstitutionView;window.openSubstitutionView=async function(){await originalOpen?.();go(window.substitutionArchiveOnlyMode===true?'archive':'date',false);};
  const deptControl=document.getElementById('substitutionOtherDepartments');if(deptControl&&deptControl.tagName==='INPUT'){const label=deptControl.closest('label'),span=label?.querySelector('span'),box=document.createElement('div');box.id='substitutionOtherDepartments';box.className='text-xs font-extrabold';box.innerHTML=span?.innerHTML||'حدد الأقسام المساندة';label?.replaceWith(box);}
  // The canonical reserve workflow owns the simple date display and native date picker.
 
@@ -21461,7 +21423,7 @@ html body #substitutionView #subxScreen_archive #subxArchiveMountArea>section:fi
   nav.className='subx-primary-nav';
   nav.setAttribute('role','tablist');
   nav.setAttribute('aria-label','التنقل في قسم توزيع الاحتياط');
-  const navItems=[['daily','hub','التوزيع','fa-calendar-days'],['edit','edit','التعديل','fa-pen-to-square'],['archive','archive','الأرشيف','fa-box-archive'],['stats','stats','الإحصائيات','fa-chart-column']];
+  const navItems=[['daily','date','التوزيع','fa-calendar-days'],['edit','edit','التعديل','fa-pen-to-square'],['archive','archive','الأرشيف','fa-box-archive'],['stats','stats','الإحصائيات','fa-chart-column']];
   nav.innerHTML=navItems.map(([tab,target,label,icon])=>'<button type="button" role="tab" data-subx-tab="'+tab+'" data-royal-target="'+target+'" aria-selected="false"><i class="fa-solid '+icon+'" aria-hidden="true"></i><span>'+label+'</span></button>').join('');
   wrapper.insertBefore(nav,hub);
   function syncRoyalNav(){
@@ -21591,7 +21553,180 @@ html.dark #substitutionView #subxArchiveSchoolResults>article>div>section .grid.
  color:#b8ccc5!important;-webkit-text-fill-color:#b8ccc5!important;
 }
 </style>
+<style id="reserve-royal-clarity-v1">
+#substitutionView #subxScreen_hub{display:none!important}
+#substitutionView .subx-primary-nav{margin-bottom:16px!important}
+#substitutionView #substitutionAbsenteeList>label{
+ display:grid!important;grid-template-columns:24px minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;
+ min-height:82px!important;padding:14px 15px!important;border:1px solid rgba(15,74,83,.18)!important;border-radius:19px!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(239,248,244,.94))!important;
+ box-shadow:0 9px 22px rgba(17,54,67,.08),inset 0 1px 0 #fff!important;
+}
+#substitutionView #substitutionAbsenteeList>label>input{grid-column:1!important;grid-row:1!important;width:20px!important;height:20px!important;accent-color:#087d68!important}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1){grid-column:2!important;grid-row:1!important;display:block!important;min-width:0!important}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span:first-child{
+ display:block!important;margin:0!important;color:#102d43!important;font-size:16px!important;font-weight:950!important;line-height:1.65!important;
+ letter-spacing:0!important;overflow-wrap:anywhere!important;text-shadow:none!important;-webkit-text-fill-color:#102d43!important
+}
+#substitutionView #substitutionAbsenteeList>label>span:nth-of-type(1)>span[data-subx-absence-reason]{
+ display:block!important;margin-top:5px!important;color:#526a78!important;font-size:11px!important;font-weight:800!important;line-height:1.5!important
+}
+#substitutionView #substitutionAbsenteeList>label>span:last-child{
+ grid-column:3!important;grid-row:1!important;align-self:center!important;padding:6px 9px!important;
+ border:1px solid rgba(213,173,89,.38)!important;border-radius:10px!important;background:#fff7df!important;
+ color:#805d24!important;font-size:10px!important;font-weight:950!important
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked){
+ border:1.5px solid rgba(213,173,89,.9)!important;background:linear-gradient(135deg,#064e3b,#087d68)!important;
+ box-shadow:0 0 0 3px rgba(8,125,104,.14),0 12px 26px rgba(6,78,59,.2)!important;color:#fff!important
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span:first-child,
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:nth-of-type(1)>span[data-subx-absence-reason]{
+ color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.16)!important
+}
+#substitutionView #substitutionAbsenteeList>label:has(input:checked)>span:last-child{background:rgba(255,255,255,.15)!important;border-color:rgba(255,255,255,.32)!important;color:#fff!important}
+#substitutionView .subx-review-absent-head{
+ align-items:center!important;gap:16px!important;padding:18px 20px!important;
+ background:linear-gradient(118deg,#09172b 0%,#123b50 58%,#075b50 100%)!important;
+ border-bottom:1px solid rgba(213,173,89,.42)!important
+}
+#substitutionView .subx-review-absent-name{
+ display:block!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+ font-family:'Cairo','Tajawal',sans-serif!important;font-size:19px!important;font-weight:950!important;
+ line-height:1.55!important;letter-spacing:0!important;text-shadow:0 1px 2px rgba(0,0,0,.2)!important
+}
+#substitutionView .subx-review-absent-label{color:#f0d99e!important;font-size:11px!important;font-weight:900!important}
+#substitutionView .subx-review-period-summary{
+ border-color:rgba(255,255,255,.26)!important;background:rgba(255,255,255,.12)!important;
+ color:#ffe5a5!important;white-space:normal!important;justify-content:center!important
+}
+#substitutionView .subx-review-period-summary span[dir=ltr]{color:#fff!important}
+#substitutionView .subx-candidate-fairness{display:none!important}
+#substitutionView .subx-review-candidates{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}
+#substitutionView .subx-candidate-card{
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"top top" "schedule action"!important;
+ align-items:center!important;gap:7px 10px!important;min-height:0!important;padding:11px 13px!important;
+ border:1px solid rgba(8,125,104,.2)!important;border-radius:15px!important;background:linear-gradient(145deg,#fff,#f0f8f4)!important;
+ box-shadow:0 5px 14px rgba(17,54,67,.06)!important
+}
+#substitutionView .subx-candidate-top{grid-area:top!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important}
+#substitutionView .subx-candidate-rank{
+ display:inline-grid!important;place-items:center!important;min-width:33px!important;height:33px!important;padding:0 8px!important;
+ border:1px solid rgba(213,173,89,.62)!important;border-radius:11px!important;
+ background:linear-gradient(145deg,#fff2c9,#e3c47a)!important;color:#17364b!important;font-size:13px!important;font-weight:950!important
+}
+#substitutionView .subx-candidate-name{color:#102d43!important;font-size:15px!important;font-weight:950!important;line-height:1.55!important}
+#substitutionView .subx-candidate-tag{margin-inline-start:auto!important;padding:5px 8px!important;font-size:9px!important}
+#substitutionView .subx-candidate-schedule{grid-area:schedule!important;display:flex!important;align-items:center!important;gap:5px!important;margin:0!important;color:#647886!important;font-size:10px!important;line-height:1.5!important}
+#substitutionView .subx-candidate-schedule b{color:#294b5b!important;font-size:11px!important;font-weight:900!important}
+#substitutionView .subx-candidate-action{
+ grid-area:action!important;min-height:31px!important;padding:6px 10px!important;border:1px solid rgba(8,125,104,.18)!important;
+ border-radius:10px!important;background:#e8f5ef!important;color:#075b50!important;font-size:10px!important;white-space:nowrap!important
+}
+#substitutionView .subx-candidate-card.is-current{
+ border:2px solid rgba(213,173,89,.95)!important;background:linear-gradient(135deg,#064e3b,#087d68)!important;
+ box-shadow:0 0 0 3px rgba(213,173,89,.13),0 11px 24px rgba(6,78,59,.22)!important
+}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-name,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-schedule,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-schedule b{color:#fff!important;-webkit-text-fill-color:#fff!important}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-action{background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.3)!important;color:#fff!important}
+#substitutionView .subx-plan-live-metrics{
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important;margin:0 0 14px!important;padding:12px!important;
+ border:1px solid rgba(213,173,89,.3)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(255,255,255,.84),rgba(230,244,237,.76))!important;
+ box-shadow:0 10px 24px rgba(17,54,67,.07)!important
+}
+#substitutionView .subx-plan-live-metric{min-width:0!important;padding:11px!important;border:1px solid rgba(8,125,104,.13)!important;border-radius:14px!important;background:rgba(255,255,255,.76)!important}
+#substitutionView .subx-plan-live-metric>span{color:#486474!important;font-size:10px!important;font-weight:900!important}
+#substitutionView .subx-plan-live-metric>strong{display:block!important;margin-top:5px!important;color:#075b50!important;font-size:24px!important;font-weight:950!important;line-height:1.2!important}
+#substitutionView .subx-plan-live-metric>small{display:block!important;margin-top:4px!important;color:#6b7e88!important;font-size:9px!important;line-height:1.5!important}
+#substitutionView .subx-plan-live-coverage{grid-column:1/-1!important;padding:4px 2px 1px!important}
+#substitutionView .subx-plan-live-coverage>div:first-child{display:flex!important;justify-content:space-between!important;gap:10px!important;color:#36576a!important;font-size:10px!important;font-weight:900!important}
+#substitutionView .subx-plan-live-coverage>div:first-child strong{color:#075b50!important}
+#substitutionView .subx-plan-live-coverage-track{height:8px!important;margin-top:7px!important;overflow:hidden!important;border-radius:99px!important;background:rgba(8,125,104,.12)!important}
+#substitutionView .subx-plan-live-coverage-track>span{display:block!important;height:100%!important;border-radius:inherit!important;background:linear-gradient(90deg,#087d68,#d5ad59)!important}
+#substitutionView .subx-stats-dashboard{display:grid!important;gap:15px!important;min-width:0!important}
+#substitutionView .subx-stats-kpis{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important}
+#substitutionView .subx-stats-kpi{min-width:0!important;padding:14px!important;border:1px solid rgba(8,125,104,.16)!important;border-radius:17px!important;background:linear-gradient(145deg,#fff,#edf7f2)!important;box-shadow:0 8px 20px rgba(17,54,67,.06)!important}
+#substitutionView .subx-stats-kpi>span{display:block!important;color:#526b78!important;font-size:10px!important;font-weight:900!important;line-height:1.5!important}
+#substitutionView .subx-stats-kpi>strong{display:block!important;margin-top:6px!important;color:#102d43!important;font-size:clamp(21px,3vw,30px)!important;font-weight:950!important;line-height:1.15!important;font-variant-numeric:tabular-nums!important;overflow-wrap:anywhere!important}
+#substitutionView .subx-stats-kpi>small{display:block!important;margin-top:4px!important;color:#6b7e88!important;font-size:9px!important;line-height:1.5!important}
+#substitutionView .subx-stats-kpi.is-emerald{border-top:3px solid #087d68!important}
+#substitutionView .subx-stats-kpi.is-blue{border-top:3px solid #3178a4!important}
+#substitutionView .subx-stats-kpi.is-gold{border-top:3px solid #d5ad59!important}
+#substitutionView .subx-stats-kpi.is-rose{border-top:3px solid #c45d73!important}
+#substitutionView .subx-column-chart-panel{min-width:0!important;padding:16px!important;border:1px solid rgba(8,125,104,.16)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(235,246,240,.92))!important;box-shadow:0 10px 24px rgba(17,54,67,.07)!important}
+#substitutionView .subx-chart-heading h4{color:#133b4a!important;font-size:15px!important;font-weight:950!important;line-height:1.5!important}
+#substitutionView .subx-chart-heading p{margin-top:4px!important;color:#617783!important;font-size:10px!important;line-height:1.7!important}
+#substitutionView .subx-chart-scroll{max-width:100%!important;margin-top:14px!important;overflow-x:auto!important;overscroll-behavior-x:contain!important;padding:3px 1px 8px!important}
+#substitutionView .subx-column-grid{display:grid!important;grid-template-columns:repeat(var(--chart-columns),minmax(58px,1fr))!important;gap:8px!important;min-width:max(100%,calc(var(--chart-columns)*66px))!important;align-items:end!important}
+#substitutionView .subx-chart-column{display:grid!important;grid-template-rows:auto 132px auto!important;gap:6px!important;min-width:0!important;text-align:center!important}
+#substitutionView .subx-chart-value{display:block!important;color:#294b5b!important;font-size:11px!important;font-weight:950!important;font-variant-numeric:tabular-nums!important}
+#substitutionView .subx-chart-track{display:flex!important;align-items:flex-end!important;justify-content:center!important;height:132px!important;padding:0 12px!important;border-bottom:1px solid rgba(83,115,127,.28)!important;background:repeating-linear-gradient(to top,transparent 0,transparent 32px,rgba(83,115,127,.09) 33px,transparent 34px)!important}
+#substitutionView .subx-chart-bar{display:block!important;width:min(100%,34px)!important;min-height:0!important;border-radius:9px 9px 3px 3px!important;box-shadow:0 5px 12px rgba(8,125,104,.14)!important;background:linear-gradient(180deg,#39b89a,#087d68)!important;transition:height .25s ease!important}
+#substitutionView .subx-chart-bar.is-gold{background:linear-gradient(180deg,#f1d58f,#b7832d)!important;box-shadow:0 5px 12px rgba(183,131,45,.16)!important}
+#substitutionView .subx-chart-bar.is-rose{background:linear-gradient(180deg,#e69aa7,#b84f68)!important;box-shadow:0 5px 12px rgba(184,79,104,.14)!important}
+#substitutionView .subx-chart-bar.is-negative{background:linear-gradient(180deg,#f09ba3,#be334b)!important}
+#substitutionView .subx-chart-name{display:block!important;min-height:34px!important;color:#405d6c!important;font-size:9px!important;font-weight:850!important;line-height:1.45!important;overflow-wrap:anywhere!important}
+#substitutionView .subx-chart-empty{padding:22px!important;text-align:center!important;color:#758791!important;font-size:11px!important}
+#substitutionView .subx-stats-highlights{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#substitutionView .subx-stats-highlights article{display:grid!important;gap:6px!important;min-width:0!important;padding:13px!important;border:1px solid rgba(213,173,89,.32)!important;border-radius:16px!important;background:linear-gradient(145deg,#fff9e9,#fff)!important}
+#substitutionView .subx-stats-highlights span{color:#81652f!important;font-size:10px!important;font-weight:900!important}
+#substitutionView .subx-stats-highlights strong{color:#18384d!important;font-size:14px!important;font-weight:950!important;overflow-wrap:anywhere!important}
+#substitutionView .subx-stats-highlights b{color:#087d68!important;font-size:12px!important}
+#substitutionView .subx-stats-details{overflow:hidden!important;border:1px solid rgba(8,125,104,.17)!important;border-radius:17px!important;background:rgba(255,255,255,.84)!important}
+#substitutionView .subx-stats-details>summary{padding:14px!important;color:#17485a!important;font-size:12px!important;font-weight:950!important;cursor:pointer!important}
+#substitutionView .subx-stats-table-scroll{max-width:100%!important;overflow-x:auto!important}
+#substitutionView .subx-stats-details table{width:100%!important;border-collapse:collapse!important;font-size:11px!important}
+#substitutionView .subx-stats-details th,#substitutionView .subx-stats-details td{padding:10px!important;border-top:1px solid rgba(83,115,127,.12)!important;text-align:right!important;white-space:nowrap!important}
+#substitutionView .subx-stats-details th{background:#edf6f1!important;color:#325867!important;font-weight:950!important}
+#substitutionView .subx-stats-disclaimer{padding:12px 14px!important;border-right:3px solid #d5ad59!important;border-radius:10px!important;background:rgba(213,173,89,.08)!important;color:#627781!important;font-size:10px!important;line-height:1.9!important}
+html.dark #substitutionView .subx-plan-live-metrics{background:linear-gradient(145deg,rgba(20,49,61,.96),rgba(10,31,47,.98))!important;border-color:rgba(213,173,89,.28)!important}
+html.dark #substitutionView .subx-plan-live-metric{background:rgba(255,255,255,.05)!important;border-color:rgba(131,223,194,.16)!important}
+html.dark #substitutionView .subx-plan-live-metric>span,html.dark #substitutionView .subx-plan-live-coverage>div:first-child{color:#c6dbd5!important}
+html.dark #substitutionView .subx-plan-live-metric>strong,html.dark #substitutionView .subx-plan-live-coverage>div:first-child strong{color:#a6e8d0!important}
+html.dark #substitutionView .subx-plan-live-metric>small{color:#a9c0c9!important}
+html.dark #substitutionView .subx-stats-kpi,html.dark #substitutionView .subx-column-chart-panel{background:linear-gradient(145deg,rgba(20,49,61,.97),rgba(10,31,47,.98))!important;border-color:rgba(131,223,194,.2)!important}
+html.dark #substitutionView .subx-stats-kpi>span,html.dark #substitutionView .subx-chart-heading p,html.dark #substitutionView .subx-chart-name{color:#c7d9d6!important}
+html.dark #substitutionView .subx-stats-kpi>strong,html.dark #substitutionView .subx-chart-heading h4,html.dark #substitutionView .subx-chart-value{color:#f4f8f2!important}
+html.dark #substitutionView .subx-stats-kpi>small,html.dark #substitutionView .subx-chart-empty{color:#a9c0c9!important}
+html.dark #substitutionView .subx-chart-track{border-color:rgba(255,255,255,.2)!important;background:repeating-linear-gradient(to top,transparent 0,transparent 32px,rgba(255,255,255,.08) 33px,transparent 34px)!important}
+html.dark #substitutionView .subx-stats-highlights article{background:linear-gradient(145deg,rgba(73,55,27,.42),rgba(20,49,61,.96))!important;border-color:rgba(213,173,89,.32)!important}
+html.dark #substitutionView .subx-stats-highlights span{color:#ecd79b!important}
+html.dark #substitutionView .subx-stats-highlights strong{color:#f3f8f4!important}
+html.dark #substitutionView .subx-stats-highlights b{color:#a6e8d0!important}
+html.dark #substitutionView .subx-stats-details{background:rgba(10,31,47,.96)!important;border-color:rgba(131,223,194,.18)!important}
+html.dark #substitutionView .subx-stats-details>summary{color:#e6f4ee!important}
+html.dark #substitutionView .subx-stats-details th{background:#163c45!important;color:#e6f4ee!important}
+html.dark #substitutionView .subx-stats-details td{color:#dce9e4!important}
+html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.08)!important;color:#c3d1d3!important}
+@media(max-width:760px){
+ #substitutionView .subx-plan-live-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;padding:9px!important}
+ #substitutionView .subx-plan-live-metric{padding:9px 7px!important}
+ #substitutionView .subx-plan-live-metric>span{font-size:9px!important}
+ #substitutionView .subx-plan-live-metric>strong{font-size:20px!important}
+ #substitutionView .subx-plan-live-metric>small{font-size:8px!important}
+ #substitutionView .subx-stats-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #substitutionView .subx-chart-column{grid-template-rows:auto 118px auto!important}
+ #substitutionView .subx-chart-track{height:118px!important}
+ #substitutionView .subx-review-absent-head{align-items:center!important;flex-direction:row!important;padding:15px!important}
+ #substitutionView .subx-review-period-summary{width:auto!important;flex:0 0 auto!important}
+ #substitutionView .subx-candidate-card{grid-template-columns:minmax(0,1fr) auto!important}
+}
+@media(max-width:440px){
+ #substitutionView #substitutionAbsenteeList>label{grid-template-columns:22px minmax(0,1fr)!important;min-height:78px!important}
+ #substitutionView #substitutionAbsenteeList>label>span:last-child{grid-column:2!important;grid-row:2!important;justify-self:start!important}
+ #substitutionView .subx-review-absent-head{align-items:flex-start!important;flex-direction:column!important}
+ #substitutionView .subx-review-period-summary{width:100%!important;justify-content:flex-start!important}
+ #substitutionView .subx-candidate-card{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"top" "schedule" "action"!important}
+ #substitutionView .subx-candidate-action{justify-self:stretch!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #substitutionView .subx-chart-bar{transition:none!important}
+}
+</style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
 
 
 

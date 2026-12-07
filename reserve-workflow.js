@@ -207,7 +207,7 @@
   function reserveCurrentMuscatDate(){
     return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   }
-  const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","دورة تدريبية","أخرى"];
+  const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","دورة تدريبية","مهمة رسمية","مناسبة مدرسية","أخرى"];
   // One illustrated reason picker is shared by both reserve flows; «أخرى» remains valid without extra text.
   function openAbsenceReasonPicker(absentName,onConfirm,initialValue){
     const old=document.getElementById("timetableDailyAbsenceReasonModal");if(old)old.remove();
@@ -219,10 +219,12 @@
     modal.className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm";
     Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"100000",display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",overscrollBehavior:"contain",webkitOverflowScrolling:"touch",boxSizing:"border-box",padding:"max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom))"});
     const reasonPresentation={
-      "طارئة":{label:"طارئة",icon:"fa-bolt",hint:"حالة طارئة"},
-      "موعد مستشفى":{label:"موعد مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
+      "طارئة":{label:"ظرف طارئ",icon:"fa-bolt",hint:"حالة طارئة تستدعي الغياب"},
+      "موعد مستشفى":{label:"موعد طبي / مراجعة مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
       "مرضية":{label:"إجازة مرضية",icon:"fa-kit-medical",hint:"إجازة أو عذر مرضي"},
       "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"مشاركة في دورة أو تدريب معتمد"},
+      "مهمة رسمية":{label:"مهمة رسمية / تكليف مدرسي",icon:"fa-briefcase",hint:"تكليف رسمي أو مهمة معتمدة من المدرسة"},
+      "مناسبة مدرسية":{label:"مناسبة مدرسية / حفل تخرج",icon:"fa-flag",hint:"مشاركة في فعالية أو مناسبة مدرسية"},
       "أخرى":{label:"أخرى",icon:"fa-pen-to-square",hint:"يمكنك كتابة التفاصيل أو تركها فارغة"}
     };
     modal.innerHTML='<section class="tt-absence-reason-dialog w-full max-w-lg space-y-5 rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" dir="rtl">'+
@@ -251,11 +253,15 @@
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى']){background:rgba(2,132,199,.14)!important;border-color:rgba(2,132,199,.45)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية']){background:rgba(190,18,60,.14)!important;border-color:rgba(190,18,60,.45)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية']){background:rgba(5,150,105,.14)!important;border-color:rgba(5,150,105,.45)!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مهمة رسمية']){background:rgba(180,120,35,.14)!important;border-color:rgba(180,120,35,.45)!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مناسبة مدرسية']){background:rgba(124,58,237,.12)!important;border-color:rgba(124,58,237,.4)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى']){background:rgba(124,58,237,.14)!important;border-color:rgba(124,58,237,.45)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='طارئة'])>span:first-of-type{background:rgba(234,88,12,.20)!important;color:#ea580c!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى'])>span:first-of-type{background:rgba(2,132,199,.20)!important;color:#0284c7!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية'])>span:first-of-type{background:rgba(190,18,60,.20)!important;color:#be123c!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية'])>span:first-of-type{background:rgba(5,150,105,.20)!important;color:#059669!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مهمة رسمية'])>span:first-of-type{background:rgba(180,120,35,.20)!important;color:#946b20!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مناسبة مدرسية'])>span:first-of-type{background:rgba(124,58,237,.18)!important;color:#7c3aed!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى'])>span:first-of-type{background:rgba(124,58,237,.20)!important;color:#7c3aed!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){border:2px solid rgba(213,166,74,.88)!important;box-shadow:0 0 0 3px rgba(213,166,74,.16),0 10px 22px rgba(15,23,42,.12)!important;transform:translateY(-1px)}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked):after{content:'✓';position:absolute;left:10px;top:10px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#064E3B;color:#fff;font-size:14px;font-weight:1000;box-shadow:0 4px 12px rgba(6,78,59,.24)}",
