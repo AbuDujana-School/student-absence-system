@@ -474,10 +474,16 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await expect(page.locator("#subxScreen_stats")).toBeVisible();
   await expect.poll(() => readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_stats");
+  await expect(page.locator("#substitutionStatsPanel")).toBeVisible();
   await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-card")).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-cards")).toBeVisible();
+  await page.screenshot({ path: save("10-substitution-stats-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve stats mobile cards");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-stats-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve stats mobile dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: save("10-substitution-stats-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve stats light");
@@ -682,10 +688,21 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.keyboard.press("Escape");
   await expect(page.locator("#subxCandidateDetailsV2")).not.toHaveClass(/is-sheet-open/);
   await expect(page.locator("#subxBoardV2CandidateBackdrop")).toHaveCount(0);
-  await page.screenshot({ path: save("11-reserve-board-eight-periods-light.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.screenshot({ path: save("11-reserve-board-eight-periods-dark.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await expect(page.locator("#subxBoardV2Mobile")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Mobile .subx-v2-mobile-lesson")).toHaveCount(4);
+  await expect(page.locator("#subxBoardV2MobileActions")).toHaveClass(/is-active/);
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve board eight-periods mobile light");
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("11-reserve-board-eight-periods-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve board eight-periods mobile dark");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   // The same board must follow the active version's returned period_count, not a fixed eight.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
@@ -709,6 +726,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxBoardV2MobileActions")).toHaveClass(/is-active/);
   await expect(page.locator("#subxBoardV2MobileActions #substitutionGenerateButton")).toHaveCount(1);
   await expect(page.locator("#subxBoardV2MobileActions #substitutionSaveButton")).toHaveCount(1);
+  await page.screenshot({ path: save("11-reserve-board-seven-periods-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("11-reserve-board-seven-periods-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await expectResponsiveNoOverflow(page, "reserve board V2 with synthetic plan");
 
   expect(blockedWrites).toEqual([]);
@@ -721,7 +742,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "reserve hub", "reserve date", "reserve absence reason", "reserve smart", "reserve edit", "reserve archive", "reserve stats"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "reserve hub", "reserve date", "reserve absence reason", "reserve smart", "reserve board 7 and 8 periods desktop/mobile light/dark", "reserve edit", "reserve archive", "reserve stats desktop/mobile light/dark"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
