@@ -16990,7 +16990,7 @@ async function timetableSaveOwner() {
       const countLabel=periodCount===1?'حصة':periodCount===2?'حصتان':periodCount<=10?'حصص':'حصة';
       html+='<section class="subx-review-absent">'+
         '<header class="subx-review-absent-head">'+
-          '<div class="subx-review-absent-identity"><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4><span class="subx-review-absent-subject">'+esc(rows[0]?.item?.subject||'')+'</span></div>'+
+          '<div class="subx-review-absent-identity"><span class="subx-review-absent-label">المعلم الغائب</span><div class="subx-review-absent-mainline"><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4><span class="subx-review-absent-subject">'+esc(rows[0]?.item?.subject||'')+'</span></div></div>'+
           '<div class="subx-review-period-summary"><strong>'+periodCount+' '+countLabel+'</strong><span dir="ltr">('+periodNumbers+')</span></div>'+
         '</header><div class="subx-review-slots">';
       rows.slice().sort((a,b)=>Number(a.item.period)-Number(b.item.period)).forEach(function(row){
@@ -21745,6 +21745,9 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 @media(max-width:560px){#substitutionView .subx-review-absent-head{align-items:flex-start!important;gap:10px!important;padding:16px 14px!important}#substitutionView .subx-review-absent-name{font-size:20px!important}#substitutionView .subx-review-period-summary{max-width:42%;padding:7px 8px!important;font-size:10px!important}#substitutionView .subx-review-period-summary span[dir="ltr"]{font-size:11px!important}#substitutionView .subx-review-period-pill{flex:1 1 60%!important;min-width:130px!important;min-height:52px!important;padding:9px 13px!important}#substitutionView .subx-review-period-pill b{font-size:22px!important}}
 html.dark #substitutionView .subx-review-slot{border-color:hsl(var(--royal-period-hue,165) 52% 55% / .42)!important;background:linear-gradient(145deg,hsl(var(--royal-period-hue,165) 43% 18% / .76),rgba(9,31,47,.94))!important}
 html.dark #substitutionView .subx-review-slot-head{border-color:hsl(var(--royal-period-hue,165) 45% 55% / .26)!important;background:linear-gradient(110deg,hsl(var(--royal-period-hue,165) 42% 22% / .8),rgba(11,39,52,.75))!important}
+
+#substitutionView .subx-review-absent-mainline{display:flex;align-items:center;justify-content:flex-start;gap:11px;flex-wrap:wrap;min-width:0}
+#substitutionView .subx-review-absent-subject{margin-top:0!important;flex:0 0 auto}
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
