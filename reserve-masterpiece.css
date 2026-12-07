@@ -937,13 +937,13 @@ html.dark body #substitutionView #substitutionStatsPanel td { color: #d8e3dd; }
 
 /* Search dialog and rules drawer — match the main visual language. */
 html #substitutionView #substitutionCandidateSearchModal,
-html #timetableDailyAbsenceReasonModal {
+html #substitutionView + #timetableDailyAbsenceReasonModal {
   background: rgba(15,31,44,.76) !important;
   backdrop-filter: blur(18px) saturate(125%) !important;
   -webkit-backdrop-filter: blur(18px) saturate(125%) !important;
 }
 html #substitutionView .subx-candidate-search-dialog,
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog,
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog,
 html #substitutionView .subx-popup-box {
   border: 1px solid rgba(183,141,75,.38) !important;
   border-radius: 25px !important;
@@ -965,7 +965,7 @@ html #substitutionView .subx-candidate-search-row:hover {
 }
 html #substitutionView .subx-candidate-search-row strong { color: #20394c !important; }
 html #substitutionView .subx-candidate-search-row small { color: #6c7b86 !important; }
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
   min-height: 66px;
   border: 1px solid rgba(183,141,75,.23) !important;
   border-radius: 16px !important;
@@ -973,25 +973,25 @@ html #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
   color: #294257 !important;
   box-shadow: 0 5px 14px rgba(27,46,60,.05);
 }
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked) {
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked) {
   border: 1.5px solid #b78d4b !important;
   background: linear-gradient(135deg,#e9dfca,#dcece4) !important;
   box-shadow: 0 0 0 3px rgba(183,141,75,.13), 0 9px 20px rgba(27,46,60,.1) !important;
 }
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #20394c !important; }
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #71808a !important; }
-html #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #20394c !important; }
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #71808a !important; }
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
   border-top: 1px solid rgba(183,141,75,.2) !important;
   background: #fbf8f1 !important;
   box-shadow: 0 -8px 18px rgba(251,248,241,.9) !important;
 }
-html #timetableDailyAbsenceReasonModal [data-absence-reason-confirm] {
+html #substitutionView + #timetableDailyAbsenceReasonModal [data-absence-reason-confirm] {
   border: 1px solid rgba(234,217,182,.4) !important;
   border-radius: 12px !important;
   background: linear-gradient(120deg,#1b3a4e,#176f68) !important;
   color: #fffaf0 !important;
 }
-html #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
+html #substitutionView + #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
   border: 1px solid rgba(183,141,75,.23) !important;
   border-radius: 12px !important;
   background: #f5efe3 !important;
@@ -999,27 +999,27 @@ html #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
 }
 html.dark body #substitutionView .subx-candidate-search-dialog,
 html.dark body #substitutionView .subx-popup-box,
-html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog {
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog {
   border-color: rgba(213,180,119,.23) !important;
   background: linear-gradient(145deg,#263e4a,#1a3340) !important;
   color: #edf2ef !important;
 }
 html.dark body #substitutionView .subx-candidate-search-row,
-html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option {
   border-color: rgba(213,180,119,.17) !important;
   background: #203a46 !important;
   color: #e9f0eb !important;
 }
 html.dark body #substitutionView .subx-candidate-search-row strong,
-html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #f0f2e9 !important; }
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option strong { color: #f0f2e9 !important; }
 html.dark body #substitutionView .subx-candidate-search-row small,
-html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #b7c6c1 !important; }
-html.dark body #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option small { color: #b7c6c1 !important; }
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-actions {
   border-top-color: rgba(213,180,119,.18) !important;
   background: #1a3340 !important;
   box-shadow: 0 -8px 18px rgba(26,51,64,.9) !important;
 }
-html.dark body #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal [data-absence-reason-cancel] {
   border-color: rgba(213,180,119,.17) !important;
   background: #28414b !important;
   color: #e3e9e4 !important;
@@ -1066,8 +1066,8 @@ html.dark body #substitutionView #subxRulesDrawer .subx-rule-card p { color: #b8
 /* Keyboard access, tactile controls, motion sensitivity and compact screens. */
 html #substitutionView button:focus-visible,
 html #substitutionView a:focus-visible,
-html #timetableDailyAbsenceReasonModal button:focus-visible,
-html #timetableDailyAbsenceReasonModal label:focus-within {
+html #substitutionView + #timetableDailyAbsenceReasonModal button:focus-visible,
+html #substitutionView + #timetableDailyAbsenceReasonModal label:focus-within {
   outline: 3px solid rgba(183,141,75,.58) !important;
   outline-offset: 3px;
 }
@@ -1077,7 +1077,7 @@ html #substitutionView textarea {
   border-radius: 12px;
 }
 html #substitutionView ::selection,
-html #timetableDailyAbsenceReasonModal ::selection {
+html #substitutionView + #timetableDailyAbsenceReasonModal ::selection {
   background: rgba(183,141,75,.28);
   color: #172c40;
 }
@@ -1114,11 +1114,11 @@ html #timetableDailyAbsenceReasonModal ::selection {
   html #substitutionView #substitutionAbsenteeList > label:hover,
   html #substitutionView .subx-candidate-card:hover { transform: none; }
   html #substitutionView button,
-  html #timetableDailyAbsenceReasonModal button { -webkit-tap-highlight-color: transparent; }
+  html #substitutionView + #timetableDailyAbsenceReasonModal button { -webkit-tap-highlight-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
   html #substitutionView *,
-  html #timetableDailyAbsenceReasonModal * {
+  html #substitutionView + #timetableDailyAbsenceReasonModal * {
     scroll-behavior: auto !important;
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
@@ -1367,3 +1367,68 @@ html #substitutionView .subx-v2-rule-heading:first-child{margin-top:0}
 html.dark body #substitutionView .subx-candidate-effort{background:#1F2D3B;border-color:#2A3846;color:#C2CDD5}
 html.dark body #substitutionView .subx-candidate-effort b,
 html.dark body #substitutionView .subx-v2-rule-heading{color:#E8EEF3}
+
+
+/* The shared absence reason picker is inserted immediately after #substitutionView. */
+html #substitutionView + #timetableDailyAbsenceReasonModal{
+  position:fixed!important;inset:0!important;z-index:260!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;
+  padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))!important;
+  background:rgba(10,20,31,.66)!important;backdrop-filter:blur(8px)!important;
+  -webkit-backdrop-filter:blur(8px)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{
+  width:min(100%,560px)!important;max-height:calc(100dvh - 16px)!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;
+  border:1px solid #DDE2DC!important;border-radius:22px!important;
+  background:#FFFFFF!important;color:#16202B!important;
+  box-shadow:0 24px 64px rgba(10,20,31,.25)!important;
+  font-family:'Tajawal','Cairo',sans-serif!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option{
+  min-height:64px!important;border:1px solid #DDE2DC!important;
+  border-radius:15px!important;background:#FFFFFF!important;color:#16202B!important;
+  touch-action:manipulation!important;-webkit-tap-highlight-color:transparent;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){
+  border:2px solid #E0A21A!important;box-shadow:0 0 0 3px rgba(224,162,26,.15)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{
+  min-height:90px!important;border:1px solid #A6B0B7!important;border-radius:12px!important;
+  background:#FFFFFF!important;color:#16202B!important;font-size:16px!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-actions{
+  position:sticky;bottom:0;z-index:5;margin-top:8px;padding:12px 0 max(4px,env(safe-area-inset-bottom));
+  border-top:1px solid #DDE2DC;background:#FFFFFF!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-actions button{
+  min-height:44px!important;border-radius:12px!important;font-size:13px!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal [data-absence-reason-confirm]{
+  background:#0E8A6B!important;color:#FFFFFF!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal button:focus-visible,
+html #substitutionView + #timetableDailyAbsenceReasonModal label:focus-within{
+  outline:3px solid #E0A21A!important;outline-offset:3px!important;
+}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{
+  border-color:#2A3846!important;background:#17222E!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option{
+  border-color:#2A3846!important;background:#1F2D3B!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option small{color:#C2CDD5!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{
+  border-color:#40515F!important;background:#1F2D3B!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-actions{
+  border-color:#2A3846;background:#17222E!important;
+}
+@media(max-width:640px){
+  html #substitutionView + #timetableDailyAbsenceReasonModal{align-items:flex-end!important;padding:0 8px max(0px,env(safe-area-inset-bottom))!important}
+  html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{
+    width:100%!important;max-width:none!important;max-height:calc(100dvh - 8px)!important;
+    border-radius:22px 22px 0 0!important;padding:18px 16px max(16px,env(safe-area-inset-bottom))!important;
+  }
+}
