@@ -446,13 +446,33 @@ test('candidate cards display rank, teacher name and only concise occupied-perio
  const end=html.indexOf("}).join('');",start);
  assert.ok(start>=0&&end>start);
  const cards=html.slice(start,end);
- assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+ assert.match(cards,/rankLabel=rankIndex===0\?'الأنسب':new Intl\.NumberFormat\('en-US'/);
  assert.match(cards,/esc\(option\.teacherName\)/);
  assert.match(cards,/reserveCandidateTeachingText\(option\)/);
+ assert.match(cards,/reserveCandidateTeachingMarkup\\(option,reserveCandidateTeachingText\\(option\\)\\)/);
+ assert.match(html,/subx-candidate-period-list/);
+ assert.match(html,/periods\\.map\\(period=>new Intl\\.NumberFormat\\('en-US'/);
  assert.match(cards,/اختيار هذا المعلم/);
  assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
  assert.doesNotMatch(cards,/مؤشر ترتيب الترشيح|رصيد الجهد السابق|غرامة التتابع/);
-});test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
+});
+test('candidate occupied periods are rendered as ascending English-number chips and remain independent of candidate ranking',()=>{
+ const helperStart=html.indexOf('function reserveCandidateTeachingMarkup(option,fallbackText){');
+ const helperEnd=html.indexOf('function selectSubstitutionPlanCandidate',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart);
+ const helper=html.slice(helperStart,helperEnd);
+ assert.match(helper,/\.sort\(\(a,b\)=>a-b\)/);
+ assert.match(helper,/new Intl\.NumberFormat\('en-US'/);
+ assert.match(helper,/subx-candidate-period-list/);
+ const renderStart=html.indexOf('function renderPlan(){');
+ const renderEnd=html.indexOf('window.substitutionSavePlan',renderStart);
+ const render=html.slice(renderStart,renderEnd);
+ assert.match(render,/rows\.sort\(\(a,b\)=>Number\(a\.item\.period\)-Number\(b\.item\.period\)\)/);
+ assert.match(render,/\['burgundy','emerald','blue','bronze'\]\[slotIndex%4\]/);
+ assert.match(render,/const candidates=substitutionCandidateOptions\(item\)/);
+ assert.doesNotMatch(render,/candidates\.sort\(/);
+}); 
+test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
  assert.match(royalStyle,/#substitutionView #subxEditMountArea/);
  assert.match(royalStyle,/#substitutionView #subxArchiveMountArea/);
  assert.match(royalStyle,/#subxDepartmentArchiveCard/);
@@ -511,7 +531,7 @@ test('reserve statistics use persisted teacher period counts without rendering t
  const cards=html.slice(cardsStart,cardsEnd);
  assert.ok(cardsStart>=0&&cardsEnd>cardsStart);
  assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
- assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+ assert.match(cards,/rankLabel=rankIndex===0\?'الأنسب':new Intl\.NumberFormat\('en-US'/);
 });test('reserve plan summary removes the fairness visualization and keeps operational coverage counts',()=>{
  const metricsStart=html.indexOf('function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames){');
  const metricsEnd=html.indexOf('function renderPlan(){',metricsStart);
