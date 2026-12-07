@@ -139,6 +139,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     loaded: !!document.querySelector('link[href*="pearl-emerald-royale.css"]')?.sheet,
     reserveThemeLoaded: !!document.querySelector('link[href*="reserve-masterpiece.css"]')?.sheet,
     reservePalette: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-brass").trim(),
+    reserveSurface: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-paper").trim(),
+    reserveMuted: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-muted").trim(),
+    reserveTeal: getComputedStyle(document.getElementById("substitutionView")).getPropertyValue("--sx-teal").trim(),
     reserveThemeHref: document.querySelector('link[href*="reserve-masterpiece.css"]')?.getAttribute("href") || "",
     href: document.querySelector('link[href*="pearl-emerald-royale.css"]')?.getAttribute("href") || "",
     pinType: document.getElementById("schoolLoginPinInput")?.type || "",
@@ -176,6 +179,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(css.loaded).toBe(true);
   expect(css.reserveThemeLoaded).toBe(true);
   expect(css.reservePalette).toBe("#E0A21A");
+  expect(css.reserveSurface).toBe("#F1F3EF");
+  expect(css.reserveMuted).toBe("#66727F");
+  expect(css.reserveTeal).toBe("#0E8A6B");
   expect(css.reserveThemeHref).toContain("reserve-masterpiece.css");
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
