@@ -28,27 +28,34 @@ Deno.test("saved reserve edit preview is separate from the per-period new-assign
 
 Deno.test("expired lesson assignment is allowed only on the current Muscat school day", () => {
   const today = "2026-11-25";
+  const lessonDeadline = Date.parse("2026-11-25T11:00:00.000Z");
   const afterLessonEnd = Date.parse("2026-11-25T12:00:00.000Z");
   const beforeMuscatMidnight = Date.parse("2026-11-25T19:59:59.999Z");
   const atMuscatMidnight = Date.parse("2026-11-25T20:00:00.000Z");
 
-  if (!canAssignExpiredSubstitutionPeriodToday(today, today, afterLessonEnd)) {
+  if (!canAssignExpiredSubstitutionPeriodToday(today, today, lessonDeadline, afterLessonEnd)) {
     throw new Error("An expired lesson must remain recordable during the same Muscat school day");
   }
-  if (!canAssignExpiredSubstitutionPeriodToday(today, today, beforeMuscatMidnight)) {
+  if (!canAssignExpiredSubstitutionPeriodToday(today, today, lessonDeadline, beforeMuscatMidnight)) {
     throw new Error("The exception must remain available until Muscat midnight");
   }
-  if (canAssignExpiredSubstitutionPeriodToday("2026-11-24", today, afterLessonEnd)) {
+  if (canAssignExpiredSubstitutionPeriodToday("2026-11-24", today, lessonDeadline, afterLessonEnd)) {
     throw new Error("Past school days must remain blocked");
   }
-  if (canAssignExpiredSubstitutionPeriodToday("2026-11-26", today, afterLessonEnd)) {
+  if (canAssignExpiredSubstitutionPeriodToday("2026-11-26", today, lessonDeadline, afterLessonEnd)) {
     throw new Error("Future dates must not use the expired-period exception");
   }
-  if (canAssignExpiredSubstitutionPeriodToday(today, "2026-11-26", atMuscatMidnight)) {
+  if (canAssignExpiredSubstitutionPeriodToday(today, "2026-11-26", lessonDeadline, atMuscatMidnight)) {
     throw new Error("The previous day's exception must close exactly at Muscat midnight");
   }
-  if (canAssignExpiredSubstitutionPeriodToday("2026-02-30", "2026-02-30", afterLessonEnd)) {
+  if (canAssignExpiredSubstitutionPeriodToday("2026-02-30", "2026-02-30", lessonDeadline, afterLessonEnd)) {
     throw new Error("Invalid calendar dates must never be accepted");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday(today, today, null, afterLessonEnd)) {
+    throw new Error("Missing or invalid period timings must fail closed");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday(today, today, afterLessonEnd + 60_000, afterLessonEnd)) {
+    throw new Error("A lesson whose deadline has not passed must not use the expired-period exception");
   }
 });
 
