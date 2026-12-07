@@ -17354,7 +17354,7 @@ async function timetableSaveOwner() {
       const ownPeriods=Array.isArray(own?.periods)?own.periods:[];
       const ownPeriodCount=ownPeriods.reduce((sum,item)=>sum+(Number(item?.count)||0),0);
       const ownCard=own
-        ?'<section class="subx-stats-own-card"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-user-check"></i></span><div><b>ملخص رصيدك وجهدك</b><small>القيم المسجلة لحسابك في دفتر الاحتياط</small></div></div><div class="subx-stats-own-grid">'+
+        ?'<section class="subx-stats-own-card"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-user-check"></i></span><div><b>ملخص رصيدك وجهدك</b><small>رصيدك التراكمي المسجل في دفتر الاحتياط</small></div></div><div class="subx-stats-own-grid">'+
           '<article class="subx-stats-own-metric is-gold"><span>رصيد الجهد التراكمي</span><strong>'+fmtSigned(own.pointsBalance)+'</strong><small>نقطة</small></article>'+
           '<article class="subx-stats-own-metric is-emerald"><span>تكليفات الاحتياط</span><strong>'+fmt(own.substitutionCount)+'</strong><small>تكليف مسجل</small></article>'+
           '<article class="subx-stats-own-metric is-blue"><span>أيام غيابك المغطاة</span><strong>'+fmt(own.coveredAbsenceDays)+'</strong><small>يوم مميز</small></article>'+
@@ -17365,7 +17365,7 @@ async function timetableSaveOwner() {
       const totalEffortBalance=teachers.reduce((sum,item)=>sum+(Number(item.pointsBalance)||0),0);
       const teamSummary='<section class="subx-stats-team-summary"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-chart-simple"></i></span><div><b>مؤشرات النطاق الظاهر</b><small>تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم</small></div></div><div class="subx-stats-team-grid">'+
         '<article><span>المعلمون ضمن النطاق</span><strong>'+fmt(teachers.length)+'</strong></article>'+
-        '<article><span>تكليفات الاحتياط المسجلة</span><strong>'+fmt(totalAssignments)+'</strong></article>'+
+        '<article><span>تكليفات الاحتياط التراكمية</span><strong>'+fmt(totalAssignments)+'</strong></article>'+
         '<article><span>مجموع أرصدة الجهد</span><strong>'+fmtSigned(totalEffortBalance)+'</strong><small>نقطة</small></article>'+
       '</div><p class="subx-stats-footnote">هذه مجاميع للبيانات الظاهرة ضمن نطاق الصلاحية، وليست نقاطاً جديدة ولا تعيد حساب أولوية الترشيح.</p></section>';
       const balances=teachers.slice().sort((a,b)=>(Number(b.pointsBalance)||0)-(Number(a.pointsBalance)||0));
@@ -17392,7 +17392,7 @@ async function timetableSaveOwner() {
         const width=Math.max(0,Math.min(100,item.count/maxPeriodCount*100));
         return '<div class="subx-period-stat"><span class="subx-period-number">'+fmt(item.period)+'</span><div class="subx-period-track"><span style="width:'+width.toFixed(2)+'%"></span></div><strong>'+fmt(item.count)+'</strong></div>';
       }).join('');
-      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجموع التكليفات الظاهرة لكل فترة من الأولى إلى الثامنة</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
+      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجموع التكليفات التراكمية الظاهرة لكل فترة من الأولى إلى الثامنة</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
       function list(title,items,field,caption){
         const rows=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.teacherName||'').trim());
         const content=rows.length?rows.map(function(item,index){
@@ -17412,7 +17412,7 @@ async function timetableSaveOwner() {
         }).join('')+'</tr>';
       }).join('')+'</tbody></table></div>':'<p class="subx-stats-empty">لا توجد إحصائيات معلمين متاحة.</p>';
       const tableDetails='<details class="subx-stats-table-details"><summary>فتح الجدول التفصيلي للمعلمين والفترات</summary>'+table+'</details>';
-      root.innerHTML='<div class="subx-stats-dashboard">'+ownCard+teamSummary+fairness+periodPanel+activityRanking+tableDetails+'<p class="subx-stats-disclaimer">مصدر الأرقام: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان. أيام الغياب المغطاة تُحسب من التكليفات المسجلة بحسب المعلم الغائب، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين. لا تُضاف أي نقاط من هذه الشاشة.</p></div>';
+      root.innerHTML='<div class="subx-stats-dashboard">'+ownCard+teamSummary+fairness+periodPanel+activityRanking+tableDetails+'<p class="subx-stats-disclaimer">مصدر الأرقام: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان. الأرقام تراكمية عبر السجل وليست إحصاءات لليوم المحدد. أيام الغياب المغطاة تُحسب من التكليفات المسجلة بحسب المعلم الغائب، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين. لا تُضاف أي نقاط من هذه الشاشة.</p></div>';
     }catch(error){root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';}
   };
   // Bind controls on view activation; this is reliable even when navigation occurs after DOMContentLoaded.
