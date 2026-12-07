@@ -637,9 +637,22 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-streak")).toHaveCount(1);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: true, animations: "disabled" });
+  const selectedCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current");
+  await expect(selectedCandidate).toHaveCount(1);
+  const selectedCandidateSkin = await selectedCandidate.evaluate(card => ({
+    backgroundImage: getComputedStyle(card).backgroundImage,
+    color: getComputedStyle(card).color,
+    scoreColor: getComputedStyle(card.querySelector(".subx-candidate-score-main strong")).color
+  }));
+  expect(selectedCandidateSkin.backgroundImage).toContain("linear-gradient");
+  expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
+  expect(selectedCandidateSkin.scoreColor).toBe("rgb(255, 248, 232)");
+  const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
+  await candidateReview.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(candidateReview).toBeInViewport();
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-dark.png"), fullPage: false, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve candidate scoring dark mobile");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 1440, height: 1000 });
