@@ -36,6 +36,10 @@ begin
     raise exception 'بيانات تكليف الاحتياط غير مكتملة أو غير صالحة.';
   end if;
 
+  if v_date < (now() at time zone 'Asia/Muscat')::date then
+    raise exception 'لا يمكن إضافة تكليف احتياط لتاريخ فائت.';
+  end if;
+
   if v_actor_type<>'admin'
     and not public.timetable_substitution_period_is_open(v_date,v_period)
     and v_date is distinct from (now() at time zone 'Asia/Muscat')::date then
@@ -134,3 +138,18 @@ begin
     'weekday',v_assignment.weekday,'period',v_assignment.period,'assignment_date',v_assignment.assignment_date);
 end;
 $function$;
+
+
+-- A saved reserve record may be corrected only on its actual distribution date.
+-- This blocks both past-day and future-day changes, and closes at Muscat midnight.
+CREATE OR REPLACE FUNCTION public.timetable_substitution_assignment_editable_until_day_end(p_assignment_date date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+ SELECT coalesce(p_assignment_date = (now() AT TIME ZONE 'Asia/Muscat')::date,false);
+$function$;
+
+REVOKE ALL ON FUNCTION public.timetable_substitution_assignment_editable_until_day_end(date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.timetable_substitution_assignment_editable_until_day_end(date) TO service_role;
