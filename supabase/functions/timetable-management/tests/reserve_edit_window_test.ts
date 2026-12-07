@@ -6,7 +6,8 @@ Deno.test("saved reserve assignments remain editable until Muscat midnight", () 
   const atMidnightMuscat = Date.parse("2026-11-25T20:00:00.000Z");
   if (!isSubstitutionDayOpen(today, beforeMidnightMuscat)) throw new Error("Today must remain editable before Muscat midnight");
   if (isSubstitutionDayOpen(today, atMidnightMuscat)) throw new Error("Today's edit window must close at Muscat midnight");
-  if (!isSubstitutionDayOpen("2026-11-26", atMidnightMuscat)) throw new Error("Future assignments must remain editable during their own day");
+  if (isSubstitutionDayOpen("2026-11-26", beforeMidnightMuscat)) throw new Error("A future assignment must not be editable before its distribution day");
+  if (!isSubstitutionDayOpen("2026-11-26", atMidnightMuscat)) throw new Error("A future-dated assignment becomes editable only when its own Muscat day begins");
   if (isSubstitutionDayOpen("2026-11-24", beforeMidnightMuscat)) throw new Error("Past assignments must be read-only");
   if (isSubstitutionDayOpen("2026-02-30", beforeMidnightMuscat)) throw new Error("Invalid dates must never be editable");
 });
@@ -69,5 +70,30 @@ Deno.test("new reserve preview and save paths share the current-day expired-peri
   const migration = await Deno.readTextFile(new URL("../../../migrations/20261207100000_allow_same_day_expired_substitution_assignment.sql", import.meta.url));
   if (!migration.includes("v_date is distinct from (now() at time zone 'Asia/Muscat')::date")) {
     throw new Error("The SQL creation RPC migration must enforce the same strict Muscat-day boundary");
+  }
+});
+
+
+Deno.test("saved assignment editing is restricted to its exact Muscat distribution day", () => {
+  const distributionDate = "2026-11-25";
+  const beforeMidnight = Date.parse("2026-11-25T19:59:59.999Z");
+  const midnight = Date.parse("2026-11-25T20:00:00.000Z");
+  if (!isSubstitutionDayOpen(distributionDate, beforeMidnight)) throw new Error("The distribution date must remain editable until its own Muscat midnight");
+  if (isSubstitutionDayOpen("2026-11-24", beforeMidnight)) throw new Error("A past distribution date must never be editable");
+  if (isSubstitutionDayOpen("2026-11-26", beforeMidnight)) throw new Error("A future distribution date must not be editable early");
+  if (isSubstitutionDayOpen(distributionDate, midnight)) throw new Error("Editing must close at Muscat midnight");
+});
+
+
+Deno.test("old reserve dates are rejected for preview and saving for every role", async () => {
+  const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
+  if (!source.includes('if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اختيار تاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});')) {
+    throw new Error("Single save must reject a past assignment date for every role");
+  }
+  if (!source.includes('if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اعتماد توزيع بتاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});')) {
+    throw new Error("Batch save must reject a past assignment date for every role");
+  }
+  if (!source.includes('if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))')) {
+    throw new Error("Past dates must not expose new-assignment candidate previews");
   }
 });
