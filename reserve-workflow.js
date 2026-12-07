@@ -2290,7 +2290,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
-    const defaultDistributionDate=()=>todayValue();
+    const defaultDistributionDate=()=>schoolDay(todayValue())?todayValue():nextSchoolDay(todayValue(),false);
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
       dateInput.min=today;
