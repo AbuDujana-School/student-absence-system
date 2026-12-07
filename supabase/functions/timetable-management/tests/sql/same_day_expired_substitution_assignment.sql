@@ -19,6 +19,9 @@ BEGIN
   IF position('app.allow_saved_substitution_replacement' IN v_create_definition) = 0 THEN
     RAISE EXCEPTION 'The protected saved-assignment replacement path was not preserved';
   END IF;
+  IF position('timetable_substitution_period_edit_deadline(v_date,v_period) is null' IN v_create_definition) = 0 THEN
+    RAISE EXCEPTION 'Unknown period timings must fail closed';
+  END IF;
 
   SELECT pg_get_functiondef('public.timetable_substitution_period_is_open(date,integer)'::regprocedure)
     INTO v_period_definition;
