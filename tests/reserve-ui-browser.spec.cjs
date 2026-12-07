@@ -406,12 +406,13 @@ test("the restored illustrated absence picker is the only modal and preserves le
     const esc = value => String(value ?? "").replace(/[&<>\\"']/g, c => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     }[c]));
-    const normalizeReason = new Function(reasonNormalizer + "; return normalizeAbsenceReasonPickerValue;")();
+    const reasonOptions = ["مراجعة مستشفى", "دورة تدريبية", "طارئة", "إجازة مرضية", "أخرى"];
+    const normalizeReason = new Function("ABSENCE_REASON_OPTIONS", reasonNormalizer + "; return normalizeAbsenceReasonPickerValue;")(reasonOptions);
     window.__openReason = new Function(
       "ABSENCE_REASON_OPTIONS", "reserveAbsenceReasons", "esc", "document",
       "normalizeAbsenceReasonPickerValue",
       modalFunction + "; return openAbsenceReasonPicker;"
-    )(["مراجعة مستشفى", "دورة تدريبية", "طارئة", "إجازة مرضية", "أخرى"], {}, esc, document, normalizeReason);
+    )(reasonOptions, {}, esc, document, normalizeReason);
     window.__reasonResult = undefined;
   }, { modalFunction, reasonNormalizer });
 
