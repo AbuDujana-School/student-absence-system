@@ -628,12 +628,15 @@ test('WhatsApp message builder uses saved department and the exact archived subj
 test('daily and archive WhatsApp reserve messages include the selected absence reason for each teacher',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.match(workflow,/absenceReason:String\(rows\.find\(row=>row\.absenceReason&&row\.absenceReason!==\"-\"&&row\.absenceReason!==\"—\"\)\?\.absenceReason\|\|\"\"\)/);
+ const formatterStart=workflow.indexOf('function formatReserveAbsenceReason(value){');
+ const formatterEnd=workflow.indexOf('// One illustrated reason picker',formatterStart);
  const start=workflow.indexOf('function buildReserveWhatsAppMessage(groups,date,weekday,subject){');
  const end=workflow.indexOf('function formatReservePrintPeriod',start);
- assert.ok(start>=0&&end>start);
- const build=new Function('formatReserveWeekdayArabic','formatReserveDateArabic','formatReserveWhatsAppDigits',
+ assert.ok(formatterStart>=0&&formatterEnd>formatterStart&&start>formatterEnd&&end>start);
+ const formatReason=new Function(workflow.slice(formatterStart,formatterEnd)+'; return formatReserveAbsenceReason;')();
+ const build=new Function('formatReserveWeekdayArabic','formatReserveDateArabic','formatReserveWhatsAppDigits','formatReserveAbsenceReason',
    workflow.slice(start,end)+'; return buildReserveWhatsAppMessage;')(
-   (date,weekday)=>weekday||'الاثنين',date=>'7 ديسمبر 2026',value=>String(value)
+   (date,weekday)=>weekday||'الاثنين',date=>'7 ديسمبر 2026',value=>String(value),formatReason
  );
  const message=build([{absentName:'المعلمة س',absenceReason:'أخرى: ظرف عائلي',rows:[{period:2,className:'9/1',substitute:'معلمة بديلة'}]}],'2026-12-07','الاثنين','قسم الرياضيات');
  assert.match(message,/سبب الغياب:\* `أخرى: ظرف عائلي`/);
