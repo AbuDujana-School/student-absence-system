@@ -545,6 +545,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-not-proposed")).toHaveCount(2);
   await expect(page.locator("#subxBoardV2Grid")).toContainText("بانتظار الاقتراح العادل");
+  await expectResponsiveNoOverflow(page, "reserve board before proposal");
   await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
   await expect(reserveGenerateButton).toContainText("التوزيع الذكي للاحتياط");
 
