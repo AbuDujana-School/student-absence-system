@@ -810,6 +810,14 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
    await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
+  const liveFairness = page.locator("#substitutionPlanAssignments .subx-live-fairness-panel");
+  await expect(liveFairness).toHaveCount(1);
+  await expect(liveFairness).toContainText("بديل تجريبي ثانٍ");
+  await expect(liveFairness).toContainText("13.25");
+  await expect(liveFairness.locator(".subx-live-fairness-segment")).toHaveCount(1);
+  await expect(liveFairness.locator(".subx-live-fairness-average")).toHaveCount(1);
+  await expect(liveFairness.locator(".subx-live-fairness-period-chip")).toContainText("ح1");
+  await page.screenshot({ path: save("10-substitution-live-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
   const selectedTagSkin = await alternativeCandidate.locator(".subx-candidate-selected-tag").evaluate(tag => ({
     color: getComputedStyle(tag).color,
     backgroundImage: getComputedStyle(tag).backgroundImage
