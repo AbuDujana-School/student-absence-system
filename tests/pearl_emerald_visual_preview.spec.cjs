@@ -74,7 +74,25 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
       return route.fulfill({
         status: 200,
         headers,
-        body: JSON.stringify({ active: true, absentTeachers: ["معلم تجريبي"] })
+        body: JSON.stringify({
+          active: true,
+          periodCount: 8,
+          version: { period_count: 8 },
+          absentTeachers: ["معلم تجريبي"],
+          periodPointsByPeriod: [
+            { period: 1, points: 1 }, { period: 2, points: 1 },
+            { period: 3, points: 1.5 }, { period: 4, points: 1.5 },
+            { period: 5, points: 3 }, { period: 6, points: 2.5 },
+            { period: 7, points: 4 }, { period: 8, points: 5 }
+          ],
+          lessonsByAbsentTeacher: [{
+            absentTeacherName: "معلم تجريبي",
+            lessons: [
+              { period: 1, className: "10/1", subject: "رياضيات" },
+              { period: 4, className: "10/2", subject: "علوم" }
+            ]
+          }]
+        })
       });
     }
     if (method === "POST" &&
@@ -523,6 +541,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   }, undefined, { timeout: 10000 });
   await expect(reserveGenerateButton).toBeVisible();
   await expect(reserveGenerateButton).toBeEnabled();
+  await expect(page.locator("#subxBoardV2")).toBeVisible();
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-not-proposed")).toHaveCount(2);
+  await expect(page.locator("#subxBoardV2Grid")).toContainText("بانتظار الاقتراح العادل");
   await expect(reserveGenerateButton.locator("svg.subx-smart-generate-svg")).toHaveCount(1);
   await expect(reserveGenerateButton).toContainText("التوزيع الذكي للاحتياط");
 
