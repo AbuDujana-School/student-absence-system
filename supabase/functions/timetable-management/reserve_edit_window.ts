@@ -7,7 +7,7 @@ export function isSubstitutionDayOpen(assignmentDate: unknown, now = Date.now())
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date(now));
-  if (date < today) return false;
+  if (date !== today) return false;
   const endOfAssignmentDay = Date.UTC(year, month - 1, day + 1, 0, 0, 0) - 4 * 60 * 60 * 1000;
   return now < endOfAssignmentDay;
 }
