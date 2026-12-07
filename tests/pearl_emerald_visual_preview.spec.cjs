@@ -69,6 +69,29 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     }
     if (method === "POST" &&
         url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_batch_preview") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      const candidateOptions = [
+        { teacherName: "بديل تجريبي", pointsBalance: 5.25, effortPoints: 1, streakPenalty: 0, sameDayPenalty: 0, compensationBalance: 0, candidateScore: 6.25, dailyTeachingCount: 2, teachingPeriods: [1, 3], occupiedPeriods: [1, 3], loadLabel: "نصاب خفيف" },
+        { teacherName: "بديل تجريبي ثانٍ", pointsBalance: 12, effortPoints: 1.25, streakPenalty: 15, sameDayPenalty: 10, compensationBalance: 2, candidateScore: 37.5, dailyTeachingCount: 3, teachingPeriods: [1, 2, 3], occupiedPeriods: [1, 2, 3], loadLabel: "نصاب متوسط" }
+      ];
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          ok: true,
+          active: true,
+          weekday: payload.weekday,
+          assignmentDate: payload.assignmentDate,
+          assignments: [{ absentTeacherName: "معلم تجريبي", substituteTeacherName: "بديل تجريبي", systemSuggestedSubstituteTeacherName: "بديل تجريبي", period: 1, className: "9/1", subject: "رياضيات", candidateOptions, additionalCandidateOptions: [] }],
+          existingAssignments: [],
+          unassigned: [],
+          unassignedCount: 0
+        })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
         payload?.action === "timetable_substitution_stats") {
       readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
       const periods = counts => Array.from({ length: 8 }, (_, index) => ({ period: index + 1, count: counts[index] || 0 }));
@@ -516,6 +539,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(reserveGenerateButton).toBeDisabled();
   await page.evaluate(() => {
     window.__reservePreviewButtonActivated = false;
+    if (typeof window.substitutionGeneratePlan !== "function") throw new Error("Canonical reserve planner is not available");
+    window.__reserveOriginalGeneratePlan = window.substitutionGeneratePlan;
     window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
   });
   await reserveGenerateButton.evaluate(button => button.click());
@@ -597,6 +622,24 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
 
+  // Re-enable the canonical planner once against the read-only synthetic batch-preview fixture.
+  await page.evaluate(async () => {
+    window.substitutionGeneratePlan = window.__reserveOriginalGeneratePlan;
+    await window.substitutionGeneratePlan();
+  });
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-fairness")).toHaveCount(2);
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-main")).toContainText("6.25");
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-chip.is-effort")).toHaveCount(2);
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-chip.is-streak")).toHaveCount(2);
+  expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve candidate scoring dark mobile");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
@@ -607,7 +650,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard", "reserve candidate scoring"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
