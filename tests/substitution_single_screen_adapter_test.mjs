@@ -503,3 +503,35 @@ test('candidate fairness meter uses the server balance and effort values with on
  assert.match(css,/border-left:2px dashed/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+
+test('live plan fairness panel projects only the persisted balance plus the selected engine effort',()=>{
+ const start=html.indexOf('function buildSubstitutionFairnessPanel(assignments){');
+ const end=html.indexOf('function renderPlan(){',start);
+ assert.ok(start>=0&&end>start,'The live fairness renderer must exist before the plan renderer');
+ const helper=html.slice(start,end);
+ assert.match(helper,/openingBalances/);
+ assert.match(helper,/selected\?\.effortPoints/);
+ assert.match(helper,/teacher\.openingBalance\+proposedEffort/);
+ assert.match(helper,/periodHues=\[165,185,205,225,250,278,308,338\]/);
+ assert.match(helper,/subx-live-fairness-segment/);
+ assert.match(helper,/subx-live-fairness-average/);
+ assert.doesNotMatch(helper,/candidateScore|streakPenalty|sameDayPenalty/);
+ assert.match(html,/const liveFairnessPanel=buildSubstitutionFairnessPanel\(assignments\)/);
+ assert.match(html,/subx-plan-overview-grid/);
+});
+
+test('changing a selected reserve candidate re-renders the live fairness projection without altering ranking logic',()=>{
+ const start=html.indexOf('function selectSubstitutionPlanCandidate(rowIndex,teacherName){');
+ const end=html.indexOf('function reopenSubstitutionCandidateOptions',start);
+ assert.ok(start>=0&&end>start);
+ const handler=html.slice(start,end);
+ assert.match(handler,/item\.substituteTeacherName=selected\.teacherName/);
+ assert.match(handler,/renderPlan\(\)/);
+ const css=html.match(/<style id="subx-live-plan-fairness-board-v1">([\s\S]*?)<\/style>/)?.[1]||'';
+ assert.match(css,/#substitutionView \.subx-live-fairness-track/);
+ assert.match(css,/html\.dark #substitutionView \.subx-live-fairness-track/);
+ assert.match(css,/repeating-linear-gradient/);
+ assert.match(css,/grid-template-columns:320px minmax\(0,1fr\)/);
+ assert.match(css,/@media\(max-width:900px\)/);
+});
