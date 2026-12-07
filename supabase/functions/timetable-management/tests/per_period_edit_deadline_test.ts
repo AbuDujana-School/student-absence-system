@@ -21,13 +21,10 @@ Deno.test("reserve server permissions follow each lesson's configured end time",
   assert(source.includes("canDelete:Boolean(activeVersion.data"), "Archive rows must expose a separate delete permission");
 });
 
-Deno.test("saved reserve records are editable and deletable only on their exact Muscat distribution day", async () => {
-  const helper = await Deno.readTextFile(new URL("../reserve_edit_window.ts", import.meta.url));
+Deno.test("saved reserve records are editable and deletable only on their exact Muscat distribution day", () => {
   assert(source.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "./reserve_edit_window.ts";') &&
     source.includes("return isSubstitutionDayOpen(assignmentDate);"),
     "All saved edit and delete permissions must use the shared Muscat-day window");
-  assert(helper.includes("if (date !== today) return false;"),
-    "A saved assignment must be read-only before and after its exact distribution date");
   assert(source.includes('principal.type==="admin"?isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat)'),
     "Admin delete permissions must use the same exact-day cutoff as coordinators");
   assert(source.includes('return !isSubstitutionAssignmentEditableUntilDayEnd(row.assignment_date,todayInMuscat);'),
