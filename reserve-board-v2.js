@@ -184,6 +184,8 @@
       const points=num(item.effortPoints);if(points!==null)row.parts.push({period:Number(item.period),points});
     });
     rows.forEach(row=>{row.proposed=row.parts.reduce((a,p)=>a+p.points,0);row.total=row.base+row.proposed;});
+    // Display-only ordering to mirror the approved fairness meter.
+    rows.sort((a,b)=>a.total-b.total||a.name.localeCompare(b.name,"ar"));
     const totals=rows.map(row=>row.total);
     return {rows,mean:totals.length?totals.reduce((a,b)=>a+b,0)/totals.length:null,spread:totals.length?Math.max(...totals)-Math.min(...totals):null};
   }

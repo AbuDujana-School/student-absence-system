@@ -321,3 +321,14 @@ html.dark #substitutionView .subx-v2-mobile-lesson.is-not-proposed{
 html.dark #substitutionView .subx-v2-lesson.is-not-proposed b,
 html.dark #substitutionView .subx-v2-mobile-lesson.is-not-proposed small,
 html.dark #substitutionView .subx-v2-pending-label{color:#F0C85E}
+
+
+@media(max-width:700px){#substitutionView .subx-v2-mobile-period{width:48px;height:48px;min-width:48px;min-height:48px;flex:0 0 48px}}
+#substitutionView .subx-v2-fairness-legend,
+#substitutionView .subx-v2-meter-top span,
+#substitutionView .subx-v2-fairness-foot,
+#substitutionView .subx-v2-board-note{color:#596670}
+html.dark #substitutionView .subx-v2-fairness-legend,
+html.dark #substitutionView .subx-v2-meter-top span,
+html.dark #substitutionView .subx-v2-fairness-foot,
+html.dark #substitutionView .subx-v2-board-note{color:#C2CDD5}

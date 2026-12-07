@@ -296,10 +296,15 @@ test('PDF removes only the generic other-reason label and preserves custom text'
  assert.ok(workflow.includes('printAbsenceReason=formatReserveAbsenceReasonForPrint(rawAbsenceReason)'));
 });
 
+test('reference finish keeps the rules control accessible and the mobile period marker 48px',()=>{
+ assert.ok(html.includes('aria-label="قواعد العدالة والنقاط"'));
+ assert.ok(fs.readFileSync(new URL('../reserve-board-v2.css',import.meta.url),'utf8').includes('width:48px;height:48px;min-width:48px'));
+});
 test('custom absence input is forced white and confirm remains visible with mobile keyboards',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(reserveTheme.includes("background:#FFFFFF!important;color:#16202B!important"));
   assert.ok(reserveTheme.includes("position:sticky;bottom:0"));
+  assert.ok(reserveTheme.includes("env(safe-area-inset-bottom)"));
  assert.ok(reserveTheme.includes("max-height:calc(100dvh - 16px)"));
  assert.ok(reserveTheme.includes("overflow-y:auto"));
  assert.ok(workflow.includes("data-absence-reason-confirm"));

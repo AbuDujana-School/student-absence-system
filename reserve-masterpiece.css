@@ -5,49 +5,33 @@
    ========================================================================== */
 
 html #substitutionView {
-  --sx-ink: #172c40;
-  --sx-ink-2: #25465d;
-  --sx-brass: #b78d4b;
-  --sx-brass-light: #ead9b6;
-  --sx-copper: #a96e50;
-  --sx-teal: #176f68;
-  --sx-teal-soft: #dcece5;
-  --sx-paper: #fbf8f1;
-  --sx-paper-2: #f2ecdf;
-  --sx-paper-3: #e9e1d2;
-  --sx-line: #e2d9c8;
-  --sx-muted: #697989;
-  --sx-shadow: 0 18px 48px rgba(26, 43, 57, .10), 0 3px 10px rgba(26, 43, 57, .045);
-  --sx-shadow-deep: 0 24px 60px rgba(17, 38, 55, .17), inset 0 1px 0 rgba(255,255,255,.9);
-  --sx-radius-xl: 28px;
-  --sx-radius-lg: 22px;
-  --sx-radius-md: 16px;
-  color: var(--sx-ink) !important;
+  --sx-ink:#16202B; --sx-ink-2:#34414B;
+  --sx-brass:#E0A21A; --sx-brass-light:#FFF6DC;
+  --sx-copper:#A64B3C; --sx-teal:#0E8A6B; --sx-teal-soft:#E9F3EF;
+  --sx-paper:#F1F3EF; --sx-paper-2:#E8ECE6; --sx-paper-3:#DDE2DC;
+  --sx-line:#DDE2DC; --sx-muted:#66727F;
+  --sx-shadow:0 18px 48px rgba(22,32,43,.09),0 3px 10px rgba(22,32,43,.035);
+  --sx-shadow-deep:0 24px 60px rgba(15,23,32,.14),inset 0 1px 0 rgba(255,255,255,.92);
+  --sx-radius-xl:28px; --sx-radius-lg:22px; --sx-radius-md:16px;
+  color:var(--sx-ink)!important;
   background:
-    radial-gradient(ellipse at 8% 5%, rgba(183,141,75,.13), transparent 31%),
-    radial-gradient(ellipse at 92% 13%, rgba(23,111,104,.12), transparent 29%),
-    linear-gradient(145deg, #f5f1e8 0%, #eef2ee 48%, #f7f4ed 100%) !important;
-  isolation: isolate;
+    radial-gradient(ellipse at 8% 5%,rgba(224,162,26,.07),transparent 31%),
+    radial-gradient(ellipse at 92% 13%,rgba(14,138,107,.08),transparent 29%),
+    linear-gradient(145deg,#F1F3EF 0%,#E8ECE6 52%,#F1F3EF 100%)!important;
+  isolation:isolate;
 }
 html.dark body #substitutionView {
-  --sx-ink: #edf2ef;
-  --sx-ink-2: #d4e1de;
-  --sx-brass: #d5b477;
-  --sx-brass-light: #6b5736;
-  --sx-copper: #c38b6a;
-  --sx-teal: #76c3ad;
-  --sx-teal-soft: #183f3d;
-  --sx-paper: #172b39;
-  --sx-paper-2: #1b3442;
-  --sx-paper-3: #27404b;
-  --sx-line: rgba(194, 211, 207, .16);
-  --sx-muted: #adbfbe;
-  --sx-shadow: 0 18px 48px rgba(0,0,0,.25), 0 3px 10px rgba(0,0,0,.15);
-  --sx-shadow-deep: 0 25px 70px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.045);
+  --sx-ink:#E8EEF3; --sx-ink-2:#C2CDD5;
+  --sx-brass:#F0B429; --sx-brass-light:#2B2410;
+  --sx-copper:#D69A77; --sx-teal:#76D1B3; --sx-teal-soft:#1D3B35;
+  --sx-paper:#17222E; --sx-paper-2:#1F2D3B; --sx-paper-3:#2A3846;
+  --sx-line:#2A3846; --sx-muted:#C2CDD5;
+  --sx-shadow:0 18px 48px rgba(0,0,0,.25),0 3px 10px rgba(0,0,0,.15);
+  --sx-shadow-deep:0 25px 70px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.045);
   background:
-    radial-gradient(ellipse at 8% 5%, rgba(183,141,75,.12), transparent 31%),
-    radial-gradient(ellipse at 92% 13%, rgba(23,111,104,.18), transparent 29%),
-    linear-gradient(145deg, #101f2c 0%, #142b37 52%, #1b2c36 100%) !important;
+    radial-gradient(ellipse at 8% 5%,rgba(240,180,41,.07),transparent 31%),
+    radial-gradient(ellipse at 92% 13%,rgba(14,138,107,.15),transparent 29%),
+    linear-gradient(145deg,#0F1720 0%,#17222E 56%,#1F2D3B 100%)!important;
 }
 
 html #substitutionView,
@@ -1687,3 +1671,35 @@ html.dark body #substitutionView .subx-topbar .subx-school-tag{
 html.dark body #substitutionView .subx-btn-icon{
   border-color:#40515F!important;background:#1F2D3B!important;color:#E8EEF3!important;
 }
+
+
+/* Approved reserve reference palette: neutral surfaces with emerald and gold accents. */
+html #substitutionView .subx-topbar{border:1px solid #DDE2DC!important;background:radial-gradient(circle at 92% 0%,rgba(240,180,41,.16),transparent 38%),linear-gradient(112deg,#0B6D52 0%,#0E8A6B 62%,#126F60 100%)!important;color:#FFFFFF!important;box-shadow:0 16px 36px rgba(14,138,107,.16),inset 0 1px 0 rgba(255,255,255,.22)!important}
+html #substitutionView .subx-topbar::before{background:linear-gradient(90deg,transparent,#F0B429 24%,#FFF6DC 50%,#E0A21A 78%,transparent)}
+html #substitutionView .subx-topbar .subx-main-heading{color:#FFFFFF!important}
+html #substitutionView .subx-topbar .subx-school-tag{border-color:rgba(255,246,220,.34)!important;background:rgba(255,246,220,.14)!important;color:#FFF6DC!important}
+html #substitutionView .subx-btn-icon{border-color:rgba(255,246,220,.42)!important;background:rgba(255,255,255,.12)!important;color:#FFF6DC!important}
+html.dark body #substitutionView .subx-topbar{border-color:#2A3846!important;background:linear-gradient(112deg,#123B32 0%,#0B5E49 62%,#173A36 100%)!important;color:#E8EEF3!important}
+html.dark body #substitutionView .subx-topbar .subx-main-heading{color:#E8EEF3!important}
+html.dark body #substitutionView .subx-topbar .subx-school-tag{color:#F0B429!important}
+html.dark body #substitutionView .subx-btn-icon{border-color:rgba(240,180,41,.32)!important;background:rgba(31,45,59,.72)!important;color:#F0B429!important}
+html #substitutionView #subxScreen_hub>.subx-hub-rect{border-color:#DDE2DC!important;background:linear-gradient(145deg,#FFFFFF,#F1F3EF)!important}
+html #substitutionView #subxScreen_hub>.subx-hub-rect.subx-rect-teal{--sx-card-accent:#0E8A6B}
+html #substitutionView #subxScreen_hub>.subx-hub-rect.subx-rect-navy{--sx-card-accent:#34414B}
+html #substitutionView #subxScreen_hub>.subx-hub-rect.subx-rect-gold{--sx-card-accent:#E0A21A}
+html #substitutionView #subxScreen_hub>.subx-hub-rect.subx-rect-indigo{--sx-card-accent:#66727F}
+html.dark body #substitutionView #subxScreen_hub>.subx-hub-rect{border-color:#2A3846!important;background:linear-gradient(145deg,#1F2D3B,#17222E)!important}
+
+/* Distinct semantic glass tints for each absence reason. */
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="طارئة"]){border-color:#EA580C66!important;background:linear-gradient(135deg,rgba(234,88,12,.14),#FFFFFF)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="طارئة"]){background:linear-gradient(135deg,rgba(234,88,12,.20),#1F2D3B)!important}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="موعد مستشفى"]){border-color:#0284C766!important;background:linear-gradient(135deg,rgba(2,132,199,.14),#FFFFFF)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="موعد مستشفى"]){background:linear-gradient(135deg,rgba(2,132,199,.20),#1F2D3B)!important}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="مرضية"]){border-color:#BE123C66!important;background:linear-gradient(135deg,rgba(190,18,60,.14),#FFFFFF)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="مرضية"]){background:linear-gradient(135deg,rgba(190,18,60,.20),#1F2D3B)!important}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="دورة تدريبية"]){border-color:#05966966!important;background:linear-gradient(135deg,rgba(5,150,105,.14),#FFFFFF)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="دورة تدريبية"]){background:linear-gradient(135deg,rgba(5,150,105,.20),#1F2D3B)!important}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){border-color:#7C3AED66!important;background:linear-gradient(135deg,rgba(124,58,237,.14),#FFFFFF)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){background:linear-gradient(135deg,rgba(124,58,237,.20),#1F2D3B)!important}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){outline:2px solid #0E8A6B!important;outline-offset:1px!important;box-shadow:0 0 0 3px rgba(14,138,107,.15)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){outline-color:#76D1B3!important;box-shadow:0 0 0 3px rgba(118,209,179,.18)!important}
