@@ -549,7 +549,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionStatsContent")).toContainText("أيام الغياب المغطاة لكل معلم");
   await expect(page.locator("#substitutionStatsContent")).toContainText("معلم تجريبي");
   await expect(page.locator("#substitutionStatsContent .subx-fairness-panel, #substitutionStatsContent .subx-period-panel")).toHaveCount(0);
-  await expect(page.locator("#substitutionStatsContent .subx-stats-kpi").nth(1)).toContainText("10");
+  await expect(page.locator("#substitutionStatsContent .subx-stats-kpi").nth(1)).toContainText(/10|١٠/);
   await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-10"; });
   await page.evaluate(() => window.substitutionLoadStats());
   await expect(page.locator("#substitutionStatsContent .subx-column-chart-panel")).toHaveCount(3);
