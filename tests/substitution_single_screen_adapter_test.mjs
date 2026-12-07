@@ -57,6 +57,13 @@ test('absentee selection card is made visible after moving it into its dedicated
  assert.match(adapter,/if\(absentee\)\{screens\.absentees\.append\(absentee\);absentee\.classList\.remove\('hidden'\);\}/);
 });
 
+test('absence picker offers official school tasks and events while retaining legacy reasons',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ assert.match(workflow,/ABSENCE_REASON_OPTIONS=\["طارئة","موعد مستشفى","مرضية","دورة تدريبية","مهمة رسمية","مناسبة مدرسية","أخرى"\]/);
+ assert.match(workflow,/"مهمة رسمية":\{label:"مهمة رسمية \/ تكليف مدرسي"/);
+ assert.match(workflow,/"مناسبة مدرسية":\{label:"مناسبة مدرسية \/ حفل تخرج"/);
+ assert.match(workflow,/"مرضية":\{label:"إجازة مرضية"/);
+});
 test('the restored absence modal retains its selected-state and accessible choice styling',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.match(workflow,/#timetableDailyAbsenceReasonModal \.tt-absence-reason-option:has\(input:checked\)/);
@@ -397,24 +404,41 @@ test('the mounted reserve statistics panel is unhidden when its single-screen ro
  assert.match(html,/if\(stats\)\{screens\.stats\.append\(stats\);stats\.classList\.remove\('hidden'\);\}/);
 });
 
-test('live fairness dashboard uses scoped server statistics without recalculating points or changing ranking',()=>{
+test('reserve statistics render real teacher columns for lessons, effort points and covered absence days',()=>{
  const start=html.indexOf('window.substitutionLoadStats=async function(){');
  const end=html.indexOf('// Bind controls on view activation;',start);
  assert.ok(start>=0&&end>start);
  const loader=html.slice(start,end);
  assert.match(loader,/action:'timetable_substitution_stats'/);
  assert.match(loader,/data\.teachers/);
- assert.match(loader,/item\.pointsBalance/);
- assert.match(loader,/item\.substitutionCount/);
- assert.match(loader,/item\.coveredAbsenceDays/);
- assert.match(loader,/item\.periods/);
- assert.match(loader,/data\.periodCount/);
- assert.match(loader,/const activePeriodCount=Number\(data\.periodCount\)===8\?8:7/);
- assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
- assert.match(loader,/subx-fairness-panel/);
- assert.match(loader,/subx-period-panel/);
- assert.match(loader,/تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم/);
- assert.doesNotMatch(loader,/getSubstitutionPeriodPoints|calculateSubstitutionWorkloadScore|candidateScore\s*=/);
+ assert.match(loader,/teacher\.pointsBalance/);
+ assert.match(loader,/teacher\.coveredAbsenceDays/);
+ assert.match(loader,/teacher\.periods/);
+ assert.match(loader,/item\?\.count/);
+ assert.match(loader,/حصص الاحتياط لكل معلم/);
+ assert.match(loader,/رصيد نقاط الجهد لكل معلم/);
+ assert.match(loader,/أيام الغياب المغطاة لكل معلم/);
+ assert.match(loader,/new Intl\.NumberFormat\('ar-OM'/);
+ assert.match(loader,/لا تمثل حصر جميع أيام غياب المعلمين/);
+ assert.doesNotMatch(loader,/calculateSubstitutionWorkloadScore|candidateScore\s*=|getSubstitutionPeriodPoints/);
+});
+test('reserve navigation opens the date-first workflow and suppresses the duplicate section hub',()=>{
+ assert.match(html,/const navItems=\[\['daily','date','التوزيع'/);
+ assert.match(html,/go\(window\.substitutionArchiveOnlyMode===true\?'archive':'date',false\)/);
+ assert.match(html,/#substitutionView #subxScreen_hub\{display:none!important\}/);
+ assert.match(html,/go\(history\.pop\(\)\|\|'date',false\)/);
+});
+test('candidate cards keep rank and name visible while hiding internal scoring detail',()=>{
+ assert.match(html,/#substitutionView \.subx-candidate-fairness\{display:none!important\}/);
+ assert.match(html,/#substitutionView \.subx-candidate-name\{color:#102d43!important;font-size:15px/);
+ assert.match(html,/subx-candidate-rank/);
+ assert.match(html,/reserveCandidateTeachingText\(option\)/);
+});
+test('the generated plan summary shows coverage counts without the removed fairness board',()=>{
+ assert.match(html,/حصص تمت تغطيتها/);
+ assert.match(html,/حصص دون بديل/);
+ assert.match(html,/نسبة التغطية/);
+ assert.doesNotMatch(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
 });
 
 test('candidate cards display only the server-provided proposed effort and ranking breakdown',()=>{
