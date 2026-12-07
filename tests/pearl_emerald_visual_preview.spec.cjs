@@ -24,6 +24,7 @@ async function showOnly(page, id) {
 
 
 async function expectResponsiveNoOverflow(page, section) {
+  const originalViewport = page.viewportSize() || { width: 1440, height: 1000 };
   for (const width of [360, 390, 430, 768, 1440]) {
     const height = width === 768 ? 1024 : width === 1440 ? 1000 : 844;
     await page.setViewportSize({ width, height });
@@ -36,7 +37,7 @@ async function expectResponsiveNoOverflow(page, section) {
       `${section}: horizontal overflow at ${width}px (${dimensions.document}px > ${dimensions.viewport}px)`
     ).toBeLessThanOrEqual(dimensions.viewport + 1);
   }
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize(originalViewport);
 }
 
 test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ browser }) => {
@@ -554,8 +555,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
   await page.evaluate(() => {
@@ -771,8 +774,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
    await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
+  const selectedTagSkin = await alternativeCandidate.locator(".subx-candidate-selected-tag").evaluate(tag => ({
+    color: getComputedStyle(tag).color,
+    backgroundImage: getComputedStyle(tag).backgroundImage
+  }));
+  expect(selectedTagSkin.color).toBe("rgb(23, 61, 66)");
+  expect(selectedTagSkin.backgroundImage).toContain("linear-gradient");
+  await page.locator("#toastContainer").evaluate(node => node.replaceChildren());
   const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
-  await candidateReview.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await candidateReview.evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect(candidateReview).toBeInViewport();
   await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
