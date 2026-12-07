@@ -18471,7 +18471,7 @@ function pulseMetricComparisonMarkup(todayCount,yesterdayCount,todayRate,yesterd
    var countPart=Math.abs(deltaCount)>0?Math.abs(deltaCount).toLocaleString('en-US')+' '+unit:'';
    var ratePart=Math.abs(deltaRate).toFixed(1)+' نقطة مئوية';
    var relativePart=Number(yesterdayCount)>0?' · '+(Math.abs(deltaCount)/Number(yesterdayCount)*100).toFixed(1)+'% '+(isUp?'أعلى من أمس':'أقل من أمس'):'';
-   trendLine='<span class="arc-pulse-trend '+direction+'">'+(isUp?'↑ ':'↓ ')+verb+(countPart?' '+countPart:'')+(countPart?' · ':'')+ratePart+relativePart+'</span>';
+   trendLine='<span class="arc-pulse-trend '+direction+'">'+(isUp?'↑ ارتفاع ':'↓ انخفاض ')+(Number(yesterdayCount)>0?(Math.abs(deltaCount)/Number(yesterdayCount)*100).toFixed(1)+'% مقارنة بأمس':(Math.abs(deltaCount)>0?'حالات جديدة مقارنة بأمس':'لا تغيير'))+'</span>';
   }
  }
  return '<span class="arc-pulse-yesterday-line">'+yesterdayLine+'</span>'+trendLine+(!complete&&hasToday?'<span class="arc-pulse-partial-note">مقارنة أولية وفق الرصد المحفوظ حتى الآن</span>':'');
@@ -21970,5 +21970,139 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-review-slot,#substitutionView .subx-candidate-card{transition:none!important}}
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
+<style id="arcExecutiveRoyale">
+/* Pearl & Emerald Royale — isolated visual layer for the executive administration center. */
+#adminRecordsCenterModal{
+ --arc-ink:#17382f;--arc-muted:#687b72;--arc-emerald:#0b4938;--arc-emerald-2:#176b52;
+ --arc-gold:#c89d4c;--arc-champagne:#f2dfb4;--arc-pearl:#faf8f3;--arc-line:rgba(17,78,58,.12);
+ color:var(--arc-ink);
+}
+#adminRecordsCenterModal #arcBody{
+ background:radial-gradient(ellipse at 8% 0%,rgba(224,202,151,.20),transparent 32%),linear-gradient(160deg,#fbfaf6 0%,#f4f2e9 48%,#eef4ed 100%);
+ border-radius:26px;
+}
+#adminRecordsCenterModal .arc-pulse-bar{
+ position:relative;overflow:hidden;border:1px solid rgba(222,195,133,.48)!important;border-radius:26px!important;
+ background:radial-gradient(circle at 7% 0%,rgba(231,199,129,.22),transparent 35%),linear-gradient(120deg,#082b22 0%,#0b4938 55%,#176b52 100%)!important;
+ box-shadow:0 20px 42px rgba(10,55,41,.19),inset 0 1px 0 rgba(255,255,255,.15)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar:after{
+ content:"";position:absolute;left:-95px;bottom:-150px;width:290px;height:290px;border:1px solid rgba(244,221,173,.16);border-radius:50%;
+ box-shadow:0 0 0 24px rgba(244,221,173,.035),0 0 0 50px rgba(244,221,173,.025);pointer-events:none;
+}
+#adminRecordsCenterModal .arc-pulse-bar-heading{position:relative;z-index:1}
+#adminRecordsCenterModal .arc-pulse-bar-mark{background:linear-gradient(145deg,#f4dfb4,#c89d4c)!important;color:#17382f!important;box-shadow:0 8px 20px rgba(0,0,0,.16)}
+#adminRecordsCenterModal .arc-pulse-bar-kicker{color:#f2dfb4!important;letter-spacing:.04em}
+#adminRecordsCenterModal .arc-pulse-bar-copy h3{color:#fff!important;font-size:clamp(20px,2.5vw,29px)!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-pulse-bar-copy p{display:none!important}
+#adminRecordsCenterModal .arc-pulse-bar-date{border:1px solid rgba(242,223,180,.2);border-radius:17px;background:rgba(255,255,255,.09);padding:10px 14px}
+#adminRecordsCenterModal .arc-pulse-bar-date strong{color:#fff!important;font-size:18px!important}
+#adminRecordsCenterModal .arc-pulse-bar-date small{color:#f3dfb4!important}
+#adminRecordsCenterModal .arc-pulse-time-box,#adminRecordsCenterModal .arc-pulse-remaining{
+ border:1px solid rgba(242,223,180,.17)!important;border-radius:16px!important;background:rgba(255,255,255,.075)!important;
+}
+#adminRecordsCenterModal .arc-pulse-time-box span,#adminRecordsCenterModal .arc-pulse-remaining span{color:#e9d9b5!important}
+#adminRecordsCenterModal .arc-pulse-time-box strong,#adminRecordsCenterModal .arc-pulse-remaining strong{color:#fff!important}
+#adminRecordsCenterModal .arc-pulse-bar-progress-head{color:#f7e9c9!important}
+#adminRecordsCenterModal .arc-pulse-bar-track{background:rgba(255,255,255,.16)!important}
+#adminRecordsCenterModal .arc-pulse-bar-track i{background:linear-gradient(90deg,#c89d4c,#f4dfb4,#d6e8bd)!important;box-shadow:0 0 18px rgba(230,195,120,.4)!important}
+#adminRecordsCenterModal .arc-pulse-bar-footer{color:#e8e4d5!important}
+#adminRecordsCenterModal .arc-pulse-bar-footer span:nth-child(2){display:none!important}
+#adminRecordsCenterModal .arc-pulse-bar-footer .arc-btn{background:linear-gradient(120deg,#f2dfb4,#c89d4c)!important;color:#183b2e!important;border:0!important;box-shadow:0 7px 18px rgba(0,0,0,.14)}
+#adminRecordsCenterModal .arc-pulse-section-head{align-items:center!important;margin:25px 0 15px!important}
+#adminRecordsCenterModal .arc-pulse-section-head>div>span{display:none!important}
+#adminRecordsCenterModal .arc-pulse-section-head h3{color:#174b39!important;font-size:clamp(17px,2vw,21px)!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-pulse-section-head p{display:none!important}
+#adminRecordsCenterModal .arc-pulse-section-mark{border:1px solid rgba(200,157,76,.35)!important;background:linear-gradient(130deg,#fff8e9,#f3e7cb)!important;color:#795b25!important;border-radius:99px!important}
+#adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:15px!important}
+#adminRecordsCenterModal .arc-pulse-card{
+ min-height:188px!important;padding:17px 18px!important;gap:8px!important;border:1px solid rgba(255,255,255,.32)!important;
+ border-radius:23px!important;box-shadow:0 13px 28px rgba(20,52,40,.14),inset 0 1px 0 rgba(255,255,255,.25)!important;
+ transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease!important;
+}
+#adminRecordsCenterModal .arc-pulse-card:hover:not(:disabled){transform:translateY(-4px)!important;box-shadow:0 20px 34px rgba(20,52,40,.20)!important;border-color:rgba(255,232,184,.75)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(1){background:linear-gradient(145deg,#0b4938,#176b52)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(2){background:linear-gradient(145deg,#28566a,#397e88)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(3){background:linear-gradient(145deg,#73532b,#a47b3d)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(4){background:linear-gradient(145deg,#59413a,#91644e)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(5){background:linear-gradient(145deg,#315b45,#568267)!important}
+#adminRecordsCenterModal .arc-pulse-card:nth-child(6){background:linear-gradient(145deg,#365b61,#56878a)!important}
+#adminRecordsCenterModal .arc-pulse-card-icon{width:41px!important;height:41px!important;flex-basis:41px!important;border-radius:14px!important;background:rgba(255,255,255,.15)!important;border-color:rgba(255,255,255,.3)!important;color:#fff!important}
+#adminRecordsCenterModal .arc-pulse-card-title{font-size:13px!important;font-weight:900!important;letter-spacing:.01em}
+#adminRecordsCenterModal .arc-pulse-card-value{margin:1px 0!important;font-size:clamp(28px,3vw,37px)!important;line-height:1.08!important;font-weight:1000!important;color:#fff!important}
+#adminRecordsCenterModal .arc-pulse-card-unit{font-size:10px!important;color:rgba(255,255,255,.84)!important}
+#adminRecordsCenterModal .arc-pulse-card-secondary{font-size:10px!important;color:#f8f3e7!important;font-weight:850!important}
+#adminRecordsCenterModal .arc-pulse-card-comparison{display:grid!important;gap:5px!important;margin-top:2px!important;padding-top:8px!important;border-top:1px solid rgba(255,255,255,.2)!important;font-size:10px!important;line-height:1.5!important}
+#adminRecordsCenterModal .arc-pulse-yesterday-line{color:#fff!important;font-size:10px!important}
+#adminRecordsCenterModal .arc-pulse-yesterday-line strong{color:#fff!important;font-size:11px!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-pulse-trend{display:inline-flex!important;align-items:center!important;gap:4px!important;width:max-content!important;max-width:100%!important;padding:4px 9px!important;border-radius:99px!important;font-size:10px!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-pulse-trend.is-up{background:rgba(255,224,218,.19)!important;color:#ffe2d9!important}
+#adminRecordsCenterModal .arc-pulse-trend.is-down{background:rgba(202,245,216,.2)!important;color:#d9ffe4!important}
+#adminRecordsCenterModal .arc-pulse-trend.is-steady,#adminRecordsCenterModal .arc-pulse-trend.is-unavailable{background:rgba(255,255,255,.14)!important;color:#fff!important}
+#adminRecordsCenterModal .arc-pulse-partial-note{color:rgba(255,255,255,.72)!important;font-size:9px!important}
+#adminRecordsCenterModal .arc-pulse-card-status,#adminRecordsCenterModal .arc-pulse-card-description,#adminRecordsCenterModal .arc-pulse-card-source{display:none!important}
+#adminRecordsCenterModal .arc-pulse-card-tag{font-size:9px!important;background:rgba(3,28,21,.28)!important;color:#fff!important}
+#adminRecordsCenterModal .arc-report-card{
+ border:1px solid rgba(200,157,76,.24)!important;border-radius:22px!important;
+ background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(243,240,228,.91))!important;
+ box-shadow:0 12px 28px rgba(26,64,47,.075),inset 0 1px 0 #fff!important;backdrop-filter:blur(8px) saturate(115%)!important;
+ transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important;
+}
+#adminRecordsCenterModal .arc-report-card:hover{transform:translateY(-3px)!important;border-color:rgba(200,157,76,.7)!important;box-shadow:0 17px 32px rgba(26,64,47,.13)!important}
+#adminRecordsCenterModal .arc-report-card>strong{color:#174b39!important;font-size:15px!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-report-description{color:#64776d!important;font-size:10px!important;line-height:1.65!important}
+#adminRecordsCenterModal .arc-report-icon{box-shadow:0 7px 15px rgba(15,70,51,.17)!important}
+#adminRecordsCenterModal .arc-report-tag{border-radius:99px!important;background:#e8f2e9!important;color:#286047!important}
+#adminRecordsCenterModal .arc-report-filters button{border-radius:99px!important;background:#edf1e9!important;color:#52695b!important}
+#adminRecordsCenterModal .arc-report-filters button.is-active{background:linear-gradient(120deg,#0b4938,#176b52)!important;color:#fff!important;box-shadow:0 5px 13px rgba(11,73,56,.18)!important}
+#adminRecordsCenterModal .arc-report-search{border:1px solid rgba(23,92,65,.16)!important;border-radius:15px!important;background:#fffdf8!important}
+#adminRecordsCenterModal .arc-report-date-backdrop{background:rgba(4,30,22,.68)!important}
+#adminRecordsCenterModal .arc-report-date-dialog{border:1px solid rgba(200,157,76,.48)!important;border-radius:25px!important;background:linear-gradient(145deg,#fffdf8,#f1f3e9)!important;box-shadow:0 24px 65px rgba(0,0,0,.24)!important}
+#adminRecordsCenterModal .arc-report-date-dialog>header,#adminRecordsCenterModal .arc-report-date-dialog h3,#adminRecordsCenterModal .arc-report-date-fields label{color:#174b39!important}
+#adminRecordsCenterModal .arc-report-date-mark{background:linear-gradient(130deg,#0b4938,#176b52)!important;color:#f5e4bb!important}
+#adminRecordsCenterModal .arc-report-date-close{background:#edf1e9!important;color:#315b47!important}
+#adminRecordsCenterModal .arc-report-date-fields input{border-color:#d9dfd2!important;border-radius:12px!important;background:#fff!important;color:#203d30!important}
+#adminRecordsCenterModal .arc-report-date-shortcuts button{border-radius:11px!important;background:#eaf1e8!important;color:#315b47!important}
+#adminRecordsCenterModal .arc-report-date-actions .arc-btn.teal{background:linear-gradient(120deg,#0b4938,#176b52)!important;color:#fff!important}
+#adminRecordsCenterModal #advancedAnalyticsSection{--arc-chart-ink:#174b39}
+#adminRecordsCenterModal #advancedAnalyticsSection .arc-analytics-kpi,
+#adminRecordsCenterModal #advancedAnalyticsSection .analytics-kpi{
+ border-radius:21px!important;border-color:rgba(200,157,76,.24)!important;background:linear-gradient(145deg,#fffdf8,#edf4ec)!important;
+ box-shadow:0 12px 26px rgba(26,64,47,.075)!important
+}
+#adminRecordsCenterModal #advancedAnalyticsSection canvas{max-width:100%!important}
+#adminRecordsCenterModal button,#adminRecordsCenterModal input{font-family:'Tajawal','Cairo',sans-serif}
+@media(max-width:900px){
+ #adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+}
+@media(max-width:520px){
+ #adminRecordsCenterModal #arcBody{border-radius:19px}
+ #adminRecordsCenterModal .arc-pulse-bar{border-radius:20px!important;padding:15px!important}
+ #adminRecordsCenterModal .arc-pulse-bar-heading{gap:9px!important}
+ #adminRecordsCenterModal .arc-pulse-bar-date{padding:8px 10px!important}
+ #adminRecordsCenterModal .arc-pulse-bar-info{gap:7px!important}
+ #adminRecordsCenterModal .arc-pulse-time-box,#adminRecordsCenterModal .arc-pulse-remaining{padding:9px 8px!important}
+ #adminRecordsCenterModal .arc-pulse-time-box strong,#adminRecordsCenterModal .arc-pulse-remaining strong{font-size:13px!important}
+ #adminRecordsCenterModal .arc-pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ #adminRecordsCenterModal .arc-pulse-card{min-height:168px!important;padding:12px!important;border-radius:18px!important;gap:7px!important}
+ #adminRecordsCenterModal .arc-pulse-card-icon{width:34px!important;height:34px!important;flex-basis:34px!important;font-size:15px!important}
+ #adminRecordsCenterModal .arc-pulse-card-title{font-size:11px!important;line-height:1.5}
+ #adminRecordsCenterModal .arc-pulse-card-value{font-size:29px!important}
+ #adminRecordsCenterModal .arc-pulse-card-secondary,#adminRecordsCenterModal .arc-pulse-yesterday-line{font-size:9px!important}
+ #adminRecordsCenterModal .arc-pulse-card-comparison{padding-top:6px!important}
+ #adminRecordsCenterModal .arc-pulse-trend{font-size:9px!important;padding:4px 7px!important}
+}
+@media(max-width:350px){
+ #adminRecordsCenterModal .arc-pulse-card{padding:10px!important;min-height:160px!important}
+ #adminRecordsCenterModal .arc-pulse-card-value{font-size:25px!important}
+ #adminRecordsCenterModal .arc-pulse-card-title{font-size:10px!important}
+ #adminRecordsCenterModal .arc-pulse-bar-date{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #adminRecordsCenterModal .arc-pulse-card,#adminRecordsCenterModal .arc-report-card{transition:none!important}
+}
+</style>
+
 </body>
 </html>
