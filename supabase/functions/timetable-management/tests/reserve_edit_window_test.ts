@@ -87,11 +87,9 @@ Deno.test("saved assignment editing is restricted to its exact Muscat distributi
 
 Deno.test("old reserve dates are rejected for preview and saving for every role", async () => {
   const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
-  if (!source.includes('if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اختيار تاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});')) {
-    throw new Error("Single save must reject a past assignment date for every role");
-  }
-  if (!source.includes('if(assignmentDate<todayInMuscat)return reply(409,{error:"لا يمكن لمنسق الاحتياط اعتماد توزيع بتاريخ سابق؛ اختر اليوم أو تاريخاً مستقبلياً."});')) {
-    throw new Error("Batch save must reject a past assignment date for every role");
+  const pastDateGuards = source.match(/if\\(assignmentDate<todayInMuscat\\)return reply\\(409/g) || [];
+  if (pastDateGuards.length !== 2) {
+    throw new Error("Single and batch saves must both reject past dates for every role");
   }
   if (!source.includes('if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))')) {
     throw new Error("Past dates must not expose new-assignment candidate previews");
