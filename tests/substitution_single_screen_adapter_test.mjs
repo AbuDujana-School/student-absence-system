@@ -591,11 +591,12 @@ test('WhatsApp message builder uses saved department and the exact archived subj
  const resolverStart=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
  const builderStart=html.indexOf('async function buildShareMessage(){',resolverStart);
  const builderEnd=html.indexOf('window.substitutionShareWhatsapp=async function',builderStart);
+ const reasonFormatterStart=html.indexOf('function formatReserveShareAbsenceReason(value){');
  const departmentStart=html.indexOf('function getReserveAbsentTeacherDepartmentMap(rows,teacherNames){');
  const departmentEnd=html.indexOf('async function buildShareMessage(){',departmentStart);
  assert.ok(resolverStart>=0&&builderStart>resolverStart&&builderEnd>builderStart);
- assert.ok(departmentStart>=0&&departmentEnd>departmentStart);
- const shareHelpers=html.slice(resolverStart,builderStart)+html.slice(departmentStart,departmentEnd)+html.slice(builderStart,builderEnd);
+ assert.ok(reasonFormatterStart>=0&&departmentStart>reasonFormatterStart&&departmentEnd>departmentStart);
+ const shareHelpers=html.slice(reasonFormatterStart,departmentStart)+html.slice(resolverStart,builderStart)+html.slice(departmentStart,departmentEnd)+html.slice(builderStart,builderEnd);
  const archive=[
   {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:2,className:'9/1',subject:'الرياضيات',absenceReason:'مراجعة مستشفى',assignmentDate:'2026-12-07',status:'assigned'},
   {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:3,className:'9/2',subject:'العلوم',assignmentDate:'2026-12-07',status:'assigned'},
