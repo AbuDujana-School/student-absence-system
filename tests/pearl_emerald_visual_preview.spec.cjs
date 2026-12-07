@@ -405,6 +405,22 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("hub", false);
   });
+  const royalHeaderVisual = await page.locator("#substitutionView header.subx-topbar").evaluate(header => {
+    const title = header.querySelector(".subx-main-heading");
+    const nav = document.querySelector("#substitutionView .subx-primary-nav");
+    return {
+      backgroundImage: getComputedStyle(header).backgroundImage,
+      titleClip: title ? getComputedStyle(title).backgroundClip : "",
+      titleFill: title ? getComputedStyle(title).webkitTextFillColor : "",
+      navPosition: nav ? getComputedStyle(nav).position : "",
+      navLabels: nav ? Array.from(nav.querySelectorAll("button")).map(button => button.textContent.trim()) : []
+    };
+  });
+  expect(royalHeaderVisual.backgroundImage).toContain("linear-gradient");
+  expect(royalHeaderVisual.backgroundImage).toContain("radial-gradient");
+  expect(royalHeaderVisual.titleClip).toBe("text");
+  expect(royalHeaderVisual.navPosition).toBe("fixed");
+  expect(royalHeaderVisual.navLabels).toEqual(["التوزيع", "التعديل", "الأرشيف", "الإحصائيات"]);
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
