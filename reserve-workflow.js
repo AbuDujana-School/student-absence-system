@@ -2267,7 +2267,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       dateButton?.setAttribute("aria-hidden","true");
       if(dateButton)dateButton.tabIndex=-1;
     };
-    if(typeof dateInput.showPicker!=="function")enableDirectNativePicker();
+    // Always put the real native date input over the entire visible date box.
+    // Calling showPicker() from a separate button is unreliable on some mobile
+    // browsers; a direct hit target lets the browser open its own picker.
+    enableDirectNativePicker();
 
     const numberFormat=new Intl.NumberFormat("ar-OM");
     const dateParts=value=>String(value||"").split("-").map(Number);
@@ -2309,18 +2312,15 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       date.setUTCDate(date.getUTCDate()+1);
       return isoFromParts(date);
     };
-    const defaultDistributionDate=()=>{
-      const tomorrow=calendarTomorrowValue();
-      return schoolDay(tomorrow)?tomorrow:nextSchoolDay(tomorrow,true);
-    };
+    const defaultDistributionDate=()=>todayValue();
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
       dateInput.min=today;
       dateInput.setAttribute("min",today);
       const selected=String(dateInput.value||"").trim();
-      if(!selected||selected<today||(initial&&selected===today)){
+      if(!selected||selected<today){
         dateInput.value=defaultDistributionDate();
-      }else if(!schoolDay(selected)){
+      }else if(!schoolDay(selected)&&!(initial&&selected===today)){
         dateInput.value=nextSchoolDay(selected,false);
       }
     };
@@ -2352,17 +2352,8 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       refreshDisplay();
     },true);
     dateInput.addEventListener("change",refreshDisplay);
-    dateButton?.addEventListener("click",()=>{
-      try{
-        if(typeof dateInput.showPicker==="function")dateInput.showPicker();
-        else enableDirectNativePicker();
-      }catch(_){
-        // If a browser exposes but cannot open showPicker(), enable a direct
-        // native input hit target for the next touch rather than fake-clicking it.
-        enableDirectNativePicker();
-        dateInput.focus({preventScroll:true});
-      }
-    });
+    // The overlaid native date input handles taps directly on the visible box.
+    // No synthetic click or programmatic picker invocation is needed.
     window.addEventListener("reserve:muscat-day-changed",()=>{
       normalizeSelectedDate();
       refreshDisplay();
