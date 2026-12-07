@@ -107,7 +107,7 @@ Deno.test("saved reserve assignments remain editable on their assignment day and
   assert(timetableEndpoint.includes("isSubstitutionAssignmentEditableUntilDayEnd"), "The API must use the assignment-day edit window");
   assert(timetableEndpoint.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionAssignmentDateOpen, isSubstitutionDayOpen } from "./reserve_edit_window.ts";'), "The API must use the shared saved-assignment Muscat date helper and keep the same-day late-addition helper separate");
   assert(timetableEndpoint.includes("return isSubstitutionAssignmentDateOpen(assignmentDate);"), "Saved-assignment editing must remain open through the assigned date and future dates, but reject past dates");
-  assert(timetableEndpoint.includes('if(date&&date<todayInMuscat&&["timetable_substitution_preview", "timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن توزيع أو تعديل احتياط بتاريخ فائت."});'), "Coordinators cannot preview or distribute reserve plans for past dates");
+  assert(timetableEndpoint.includes('if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن توزيع أو تعديل احتياط بتاريخ فائت."});'), "Coordinators cannot preview or distribute reserve plans for past dates");
 });
 
 
