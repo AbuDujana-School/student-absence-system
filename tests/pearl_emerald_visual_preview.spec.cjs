@@ -501,7 +501,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve date desktop dark");
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
-    window.subxNavigateToScreen("hub", false);
+    window.subxNavigateToScreen("date", false);
   });
   const royalHeaderVisual = await page.locator("#substitutionView header.subx-topbar").evaluate(header => {
     const title = header.querySelector(".subx-main-heading");
@@ -539,19 +539,23 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await expect(page.locator("#substitutionStatsPanel")).toBeVisible();
   await expect(page.locator("#substitutionStatsContent")).toBeVisible();
-  await expect(page.locator("#substitutionStatsContent .subx-fairness-panel")).toHaveCount(1);
-  await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
-  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
-  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(10);
-  await expect(page.locator("#substitutionStatsContent .subx-stats-own-card")).toContainText("8.5");
+  await expect(page.locator("#substitutionStatsContent .subx-stats-kpi")).toHaveCount(4);
+  await expect(page.locator("#substitutionStatsContent .subx-column-chart-panel")).toHaveCount(3);
+  await expect(page.locator("#substitutionStatsContent .subx-column-grid")).toHaveCount(3);
+  await expect(page.locator("#substitutionStatsContent .subx-column-grid .subx-chart-column")).toHaveCount(9);
+  await expect(page.locator("#substitutionStatsContent .subx-stats-details th")).toHaveCount(4);
+  await expect(page.locator("#substitutionStatsContent")).toContainText("حصص الاحتياط لكل معلم");
+  await expect(page.locator("#substitutionStatsContent")).toContainText("رصيد نقاط الجهد لكل معلم");
+  await expect(page.locator("#substitutionStatsContent")).toContainText("أيام الغياب المغطاة لكل معلم");
+  await expect(page.locator("#substitutionStatsContent")).toContainText("معلم تجريبي");
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-panel, #substitutionStatsContent .subx-period-panel")).toHaveCount(0);
+  await expect(page.locator("#substitutionStatsContent .subx-stats-kpi").nth(1)).toContainText("10");
   await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-10"; });
   await page.evaluate(() => window.substitutionLoadStats());
-  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
-  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(11);
+  await expect(page.locator("#substitutionStatsContent .subx-column-chart-panel")).toHaveCount(3);
   await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-07"; });
   await page.evaluate(() => window.substitutionLoadStats());
-  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
-  await expect(page.locator("#substitutionStatsContent .subx-fairness-row:has(.is-negative)")).toHaveCount(1);
+  await expect(page.locator("#substitutionStatsContent .subx-chart-bar.is-negative")).toHaveCount(1);
   const lightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => {
     const children = Array.from(node.children);
     return children.map((child, index) => {
@@ -570,11 +574,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   console.log("SUBX_STATS_LIGHT_LAYOUT " + JSON.stringify(lightStatsLayout));
   expect(lightStatsLayout.every(item => item.height > 0)).toBe(true);
-  await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: save("10-substitution-statistics-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
+  await expectResponsiveNoOverflow(page, "reserve statistics dashboard mobile");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: save("10-substitution-statistics-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
   const mobileLightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
     const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect();
     return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0 };
@@ -589,12 +593,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   console.log("SUBX_STATS_DARK_LAYOUT " + JSON.stringify(darkStatsLayout));
   expect(darkStatsLayout.slice(1, 6).every(item => item.gapBefore <= 16)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
-  await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
+  await page.screenshot({ path: save("10-substitution-statistics-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve statistics dashboard dark mobile");
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
     window.substitutionLoadStats = async () => {};
-    window.subxNavigateToScreen("hub", false);
+    window.subxNavigateToScreen("date", false);
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
@@ -690,7 +694,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve archive screen dark mobile");
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
-    window.subxNavigateToScreen("hub", false);
+    window.subxNavigateToScreen("date", false);
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
