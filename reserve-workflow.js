@@ -2318,9 +2318,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       dateInput.min=today;
       dateInput.setAttribute("min",today);
       const selected=String(dateInput.value||"").trim();
-      if(!selected||selected<today){
+      if(initial||!selected||selected<today){
         dateInput.value=defaultDistributionDate();
-      }else if(!schoolDay(selected)&&!(initial&&selected===today)){
+      }else if(!schoolDay(selected)){
         dateInput.value=nextSchoolDay(selected,false);
       }
     };
