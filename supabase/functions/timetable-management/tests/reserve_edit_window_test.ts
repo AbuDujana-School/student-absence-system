@@ -66,7 +66,8 @@ Deno.test("new reserve preview and save paths share the current-day expired-peri
   if (!source.includes("isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat)")) {
     throw new Error("Batch preview must include today's ended lessons");
   }
-  if (!source.includes("v_date is distinct from (now() at time zone 'Asia/Muscat')::date")) {
-    throw new Error("The SQL creation RPC must enforce the same strict Muscat-day boundary");
+  const migration = await Deno.readTextFile(new URL("../../../migrations/20261207100000_allow_same_day_expired_substitution_assignment.sql", import.meta.url));
+  if (!migration.includes("v_date is distinct from (now() at time zone 'Asia/Muscat')::date")) {
+    throw new Error("The SQL creation RPC migration must enforce the same strict Muscat-day boundary");
   }
 });
