@@ -17371,6 +17371,17 @@ async function timetableSaveOwner() {
     if(missing.length)throw new Error('تعذر تحديد قسم المعلم الغائب: '+missing.join('، ')+'. لم يتم إنشاء الكشف حتى لا يظهر قسم غير صحيح.');
     return departments;
   }
+  function resolveReserveShareSubject(item,archiveRows,absentName,period){
+    const direct=String(item?.subject||'').trim();
+    if(direct)return direct;
+    const className=String(item?.className||'').trim();
+    const savedRow=(Array.isArray(archiveRows)?archiveRows:[]).find(row=>
+      String(row?.absentTeacherName||'').trim()===String(absentName||'').trim()&&
+      Number(row?.period)===Number(period)&&
+      (!className||String(row?.className||'').trim()===className)
+    );
+    return String(savedRow?.subject||'').trim()||'المادة غير محددة في السجل';
+  }
   async function buildShareMessage(){
     if(!currentPlan)return '';
     const token=getToken();
@@ -17397,11 +17408,7 @@ async function timetableSaveOwner() {
       if(!absentName)return;
       const period=Number(item.period);
       const className=String(item.className||'غير محدد');
-      const savedRow=archiveRows.find(row=>
-        String(row.absentTeacherName||'').trim()===absentName&&Number(row.period)===period&&
-        (!item.className||!row.className||String(row.className)===String(item.className))
-      );
-      const subject=String(item.subject||savedRow?.subject||'').trim()||'المادة غير محددة في السجل';
+      const subject=resolveReserveShareSubject(item,archiveRows,absentName,period);
       if(!groups.has(absentName))groups.set(absentName,[]);
       groups.get(absentName).push({period,className,subject,substitute:item.substituteTeacherName||'لم يحدد'});
     };
