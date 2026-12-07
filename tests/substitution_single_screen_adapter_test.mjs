@@ -153,18 +153,20 @@ test('midnight refresh avoids background archive requests when the legacy archiv
  assert.match(workflow,/if\(reserveIsDailyArchivePanelVisible\(\)\)await window\.timetableDailyLoadArchive/);
 });
 
-test('reserve date selection uses Muscat-local dates and keeps the legacy date synchronized',()=>{
+test('reserve date selection uses Muscat-local dates and the accessible custom calendar keeps the legacy date synchronized',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes('timeZone:"Asia/Muscat"'));
  assert.ok(workflow.includes("distributionDate.min=today"));
  assert.ok(workflow.includes("defaultDistributionDate"));
- assert.ok(workflow.includes("enableDirectNativePicker();"));
- assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target");
- assert.ok(workflow.includes('dateInput.addEventListener("change",refreshDisplay)'));
  assert.ok(workflow.includes("canonicalLegacyDateSync"));
  assert.ok(workflow.includes("nextSchoolDay"));
  const datePicker=workflow.slice(workflow.indexOf("function installCanonicalReserveDatePicker"),workflow.indexOf('const root=$("substitutionView");'));
- assert.doesNotMatch(datePicker,/dispatchEvent/,"date initialization and native date selection must not synthesize user events");
+ assert.match(datePicker,/role="dialog"/,"The custom calendar must be an accessible dialog");
+ assert.match(datePicker,/const weekdayNames=\["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"\]/,"The calendar week must begin on Sunday");
+ assert.match(datePicker,/const weekend=weekday===5\|\|weekday===6/,"Friday and Saturday must be recognized as weekends");
+ assert.match(datePicker,/const disabled=weekend\|\|ended/,"Weekends and ended dates must be disabled");
+ assert.match(datePicker,/dateInput\.dispatchEvent\(new Event\("change",\{bubbles:true\}\)\)/,"Choosing a day must update the existing date input event flow");
+ assert.doesNotMatch(datePicker,/showPicker\(|enableDirectNativePicker|subx-date-native-overlay/,"The old browser-native overlay picker must not be reintroduced");
  assert.doesNotMatch(adapter,/data-day="0"|data-day="1"/);
  assert.doesNotMatch(html,/data-day="0"|data-day="1"/);
 });
