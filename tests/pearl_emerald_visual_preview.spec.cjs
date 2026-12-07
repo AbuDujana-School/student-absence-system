@@ -839,7 +839,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(selectedCandidateSkin.backgroundImage).toContain("rgb(6, 78, 59)");
   expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
   expect(selectedCandidateSkin.opacity).toBe("1");
-  expect(selectedCandidateSkin.nameColor).toBe("rgb(255, 255, 255)");
+  expect(selectedCandidateSkin.nameColor).toBe("rgb(255, 248, 232)");
   const alternativeCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي ثانٍ"]');
   await expect(alternativeCandidate).toHaveCount(1);
   await alternativeCandidate.click();
