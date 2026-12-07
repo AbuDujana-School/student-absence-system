@@ -16579,6 +16579,7 @@ async function timetableSaveOwner() {
       if(reasonLabel&&absenceReasonsByTeacher.has(input.value))reasonLabel.textContent='سبب الغياب: '+absenceReasonsByTeacher.get(input.value);
       input.addEventListener('change',function(){
         clearPlan();
+        emitReserveAbsenteePreview();
         if(input.checked)requestAbsenceReason(input);
         else {
           absenceReasonsByTeacher.delete(input.value);
