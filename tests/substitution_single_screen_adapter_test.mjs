@@ -477,3 +477,25 @@ test('reserve statistics derive seven or eight visible periods from the active t
  assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
  assert.match(loader,/Array\.from\(\{length:activePeriodCount\},function\(_,i\)/);
 });
+
+
+test('candidate fairness meter uses the server balance and effort values with one-point ticks and a mean marker',()=>{
+ assert.match(html,/const meterOptions=candidates\.map\(candidate=>/);
+ assert.match(html,/candidate\.pointsBalance/);
+ assert.match(html,/candidate\.effortPoints/);
+ assert.match(html,/const averageEffort=meterOptions\.length/);
+ assert.match(html,/const meterUnits=Math\.max\(1,Math\.ceil/);
+ assert.match(html,/--balance-width:/);
+ assert.match(html,/--effort-width:/);
+ assert.match(html,/--average-position:/);
+ assert.match(html,/--period-color:hsl\(/);
+ assert.match(html,/subx-candidate-meter-average/);
+ assert.match(html,/نصاب التدريس اليومي/);
+ assert.match(html,/احتياط سابق اليوم/);
+ const css=html.match(/<style id="substitution-royal-twilight-glass-v1">([\s\S]*?)<\/style>/)?.[1]||'';
+ assert.match(css,/#substitutionView \.subx-candidate-meter/);
+ assert.match(css,/html\.dark #substitutionView \.subx-candidate-meter/);
+ assert.match(css,/repeating-linear-gradient/);
+ assert.match(css,/border-left:2px dashed/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
