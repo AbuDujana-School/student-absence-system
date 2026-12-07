@@ -5,7 +5,7 @@ Deno.test("saved reserve assignments remain editable on today and future dates, 
   const beforeMidnightMuscat = Date.parse("2026-11-25T19:59:59.999Z");
   const atMidnightMuscat = Date.parse("2026-11-25T20:00:00.000Z");
   if (!isSubstitutionAssignmentDateOpen(today, beforeMidnightMuscat)) throw new Error("Today's saved assignment must remain editable before Muscat midnight");
-  if (!isSubstitutionAssignmentDateOpen(today, atMidnightMuscat)) throw new Error("Today's saved assignment must close when the Muscat day ends");
+  if (isSubstitutionAssignmentDateOpen(today, atMidnightMuscat)) throw new Error("Today's saved assignment must close when the Muscat day ends");
   if (!isSubstitutionAssignmentDateOpen("2026-11-26", beforeMidnightMuscat)) throw new Error("A future saved assignment must remain editable until its own date has passed");
   if (isSubstitutionAssignmentDateOpen("2026-11-24", beforeMidnightMuscat)) throw new Error("Past assignments must be read-only");
   if (isSubstitutionAssignmentDateOpen("2026-02-30", beforeMidnightMuscat)) throw new Error("Invalid dates must never be editable");
