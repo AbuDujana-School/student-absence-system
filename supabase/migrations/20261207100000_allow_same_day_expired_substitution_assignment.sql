@@ -1,5 +1,5 @@
--- Allow reserve coordinators to record an ended lesson on the current Muscat day only.
--- Past-day and future-day boundaries, admin behavior, and all assignment checks remain unchanged.
+-- Preserve the current production RPC, while allowing expired lessons to be recorded only on their Muscat distribution day.
+-- Past-date creation is forbidden; saved-record edits are restricted to the exact distribution day.
 CREATE OR REPLACE FUNCTION public.create_timetable_substitution(p_payload jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -42,6 +42,7 @@ begin
 
   if v_actor_type<>'admin'
     and not public.timetable_substitution_period_is_open(v_date,v_period)
+    and coalesce(current_setting('app.allow_saved_substitution_replacement',true),'false')<>'true'
     and v_date is distinct from (now() at time zone 'Asia/Muscat')::date then
     raise exception 'لا يمكن إضافة تكليف بعد انتهاء وقت الحصة المحدد في الجدول.';
   end if;
@@ -139,9 +140,6 @@ begin
 end;
 $function$;
 
-
--- A saved reserve record may be corrected only on its actual distribution date.
--- This blocks both past-day and future-day changes, and closes at Muscat midnight.
 CREATE OR REPLACE FUNCTION public.timetable_substitution_assignment_editable_until_day_end(p_assignment_date date)
  RETURNS boolean
  LANGUAGE sql
