@@ -817,21 +817,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.substitutionGeneratePlan = window.__reserveOriginalGeneratePlan;
     await window.substitutionGeneratePlan();
   });
-  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-fairness")).toHaveCount(2);
-  const scoredCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card").filter({ hasText: "6.25" });
-  await expect(scoredCandidate).toHaveCount(1);
-  await expect(scoredCandidate.locator(".subx-candidate-score-main")).toContainText("6.25");
-  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-effort")).toHaveCount(1);
-  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-streak")).toHaveCount(1);
-   await expect(scoredCandidate.locator(".subx-candidate-meter-wrap")).toHaveCount(1);
-   await expect(scoredCandidate.locator(".subx-candidate-meter-balance")).toHaveCount(1);
-   await expect(scoredCandidate.locator(".subx-candidate-meter-effort")).toHaveCount(1);
-   await expect(scoredCandidate.locator(".subx-candidate-meter-average")).toHaveCount(1);
-   await expect(scoredCandidate.locator(".subx-candidate-meter-labels")).toContainText("جهد الحصة");
-   await expect(scoredCandidate.locator(".subx-candidate-meter-average-label")).toContainText("متوسط مقدار الرصيد");
-   const meterStyle = await scoredCandidate.locator(".subx-candidate-meter").getAttribute("style");
-   expect(meterStyle).toContain("--meter-step:");
-   expect(meterStyle).toContain("--average-position:");
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card")).toHaveCount(2);
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-fairness")).toHaveCount(0);
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-score-main, #substitutionPlanAssignments .subx-candidate-meter-wrap")).toHaveCount(0);
+  const bestCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي"]');
+  await expect(bestCandidate).toHaveCount(1);
+  await expect(bestCandidate).toContainText("الأنسب");
+  await expect(bestCandidate).toContainText("بديل تجريبي");
+  await expect(bestCandidate).toContainText("الحصص المشغولة:");
+  await expect(bestCandidate).not.toContainText("6.25");
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
   await page.setViewportSize({ width: 390, height: 844 });
   const selectedCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current");
@@ -840,32 +834,27 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     backgroundImage: getComputedStyle(card).backgroundImage,
     color: getComputedStyle(card).color,
     opacity: getComputedStyle(card).opacity,
-    scoreColor: getComputedStyle(card.querySelector(".subx-candidate-score-main strong")).color
+    nameColor: getComputedStyle(card.querySelector(".subx-candidate-name")).color
   }));
   expect(selectedCandidateSkin.backgroundImage).toContain("rgb(6, 78, 59)");
   expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
   expect(selectedCandidateSkin.opacity).toBe("1");
-  expect(selectedCandidateSkin.scoreColor).toBe("rgb(255, 248, 232)");
-   const alternativeCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي ثانٍ"]');
-   await expect(alternativeCandidate).toHaveCount(1);
-   await alternativeCandidate.click();
-   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
-   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
-   await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
+  expect(selectedCandidateSkin.nameColor).toBe("rgb(255, 255, 255)");
+  const alternativeCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي ثانٍ"]');
+  await expect(alternativeCandidate).toHaveCount(1);
+  await alternativeCandidate.click();
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
+  await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
   const planMetrics = page.locator("#substitutionPlanAssignments .subx-plan-live-metrics");
   await expect(planMetrics).toHaveCount(1);
   await expect(planMetrics).toHaveAttribute("role", "status");
-  await expect(planMetrics.locator('[data-metric="absentees"]')).toContainText("1");
-  await expect(planMetrics.locator('[data-metric="periods"]')).toContainText("1");
-  await expect(planMetrics.locator('[data-metric="spread"]')).toContainText("0");
-  const liveFairness = page.locator("#substitutionPlanAssignments .subx-live-fairness-panel");
-  await expect(liveFairness).toHaveCount(1);
-  await expect(liveFairness).toContainText("بديل تجريبي ثانٍ");
-  await expect(liveFairness).toContainText("13.25");
-  await expect(liveFairness.locator(".subx-live-fairness-segment")).toHaveCount(1);
-  await expect(liveFairness.locator(".subx-live-fairness-average")).toHaveCount(1);
-  await expect(liveFairness.locator(".subx-live-fairness-period-chip")).toContainText("ح1");
-  await page.screenshot({ path: save("10-substitution-live-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
+  await expect(planMetrics.locator('[data-metric="absentees"]')).toContainText(/1|١/);
+  await expect(planMetrics.locator('[data-metric="assigned"]')).toContainText(/1|١/);
+  await expect(planMetrics.locator('[data-metric="unassigned"]')).toContainText(/0|٠/);
+  await expect(planMetrics.locator(".subx-plan-live-coverage")).toContainText(/100|١٠٠/);
+  await expect(page.locator("#substitutionPlanAssignments .subx-live-fairness-panel")).toHaveCount(0);
+  await page.screenshot({ path: save("10-substitution-candidate-shortlist-mobile-light.png"), fullPage: false, animations: "disabled" });
   const selectedTagSkin = await alternativeCandidate.locator(".subx-candidate-selected-tag").evaluate(tag => ({
     color: getComputedStyle(tag).color,
     backgroundImage: getComputedStyle(tag).backgroundImage
@@ -876,10 +865,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
   await candidateReview.evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
   await expect(candidateReview).toBeInViewport();
-  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
+  await page.screenshot({ path: save("10-substitution-candidate-shortlist-mobile-light.png"), fullPage: false, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-dark.png"), fullPage: false, animations: "disabled" });
-  await expectResponsiveNoOverflow(page, "reserve candidate scoring dark mobile");
+  await page.screenshot({ path: save("10-substitution-candidate-shortlist-mobile-dark.png"), fullPage: false, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve candidate shortlist dark mobile");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 1440, height: 1000 });
 
