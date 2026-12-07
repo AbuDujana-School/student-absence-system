@@ -419,7 +419,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(royalHeaderVisual.backgroundImage).toContain("linear-gradient");
   expect(royalHeaderVisual.backgroundImage).toContain("radial-gradient");
   expect(royalHeaderVisual.titleClip).toBe("text");
-  expect(royalHeaderVisual.navPosition).toBe("fixed");
+  expect(royalHeaderVisual.navPosition).toBe("sticky");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileRoyalNavPosition = await page.locator("#substitutionView .subx-primary-nav").evaluate(nav => getComputedStyle(nav).position);
+  expect(mobileRoyalNavPosition).toBe("fixed");
+  await expectResponsiveNoOverflow(page, "royal reserve navigation mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   expect(royalHeaderVisual.navLabels).toEqual(["التوزيع", "التعديل", "الأرشيف", "الإحصائيات"]);
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
