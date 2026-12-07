@@ -154,7 +154,7 @@
   function mobileHtml(record,absent,period){
     const item=record.item||{},tone=hue(period),classSubject=esc((item.className||"—")+" · "+(item.subject||"—"));
     const intro='<span class="subx-v2-mobile-period" style="--tone:'+tone+'">'+period+'</span><span class="subx-v2-mobile-info"><b>'+classSubject+'</b>';
-    if(record.kind==="proposed")return '<button type="button" class="subx-v2-mobile-lesson is-assigned" data-subx-v2-open-row="'+esc(item.rowIndex)+'">'+intro+'<small>'+esc(item.substituteTeacherName||"لم يحدد")+' · '+esc(effort(item))+'</small></span><span class="subx-v2-mobile-action">تغيير</span></button>';
+    if(record.kind==="proposed")return '<button type="button" class="subx-v2-mobile-lesson is-assigned" data-subx-v2-open-row="'+esc(item.rowIndex)+'" aria-label="فتح خيارات الحصة '+period+' للمعلم '+esc(absent)+'">'+intro+'<small>'+esc(item.substituteTeacherName||"لم يحدد")+' · '+esc(effort(item))+'</small></span><span class="subx-v2-mobile-action">تغيير</span></button>';
     if(record.kind==="saved")return '<div class="subx-v2-mobile-lesson is-saved">'+intro+'<small>'+esc(item.substituteTeacherName||"محفوظ")+' · محفوظ مسبقاً</small></span></div>';
     return '<div class="subx-v2-mobile-lesson is-unassigned">'+intro+'<small>بانتظار بديل · لا يوجد مرشح مؤهل</small></span></div>';
   }
