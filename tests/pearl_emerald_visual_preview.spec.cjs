@@ -552,12 +552,35 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.evaluate(() => window.substitutionLoadStats());
   await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
   await expect(page.locator("#substitutionStatsContent .subx-fairness-row:has(.is-negative)")).toHaveCount(1);
+  const lightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => {
+    const children = Array.from(node.children);
+    return children.map((child, index) => {
+      const rect = child.getBoundingClientRect();
+      const previous = children[index - 1]?.getBoundingClientRect();
+      const style = getComputedStyle(child);
+      return {
+        className: child.className,
+        top: Math.round(rect.top + scrollY),
+        height: Math.round(rect.height),
+        gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0,
+        display: style.display,
+        minHeight: style.minHeight
+      };
+    });
+  });
+  console.log("SUBX_STATS_LIGHT_LAYOUT " + JSON.stringify(lightStatsLayout));
+  expect(lightStatsLayout.every(item => item.height > 0)).toBe(true);
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const darkStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
+    const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect(), style = getComputedStyle(child);
+    return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0, display: style.display, minHeight: style.minHeight };
+  }));
+  console.log("SUBX_STATS_DARK_LAYOUT " + JSON.stringify(darkStatsLayout));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
