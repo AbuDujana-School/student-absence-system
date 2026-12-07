@@ -16939,17 +16939,20 @@ async function timetableSaveOwner() {
             }));
             const averageEffort=meterOptions.length
               ?meterOptions.reduce((sum,item)=>sum+item.effort,0)/meterOptions.length:0;
-            const meterUnits=Math.max(1,Math.ceil(Math.max(...meterOptions.map(item=>item.balance+item.effort),0,averageEffort)));
+            const averageProjected=meterOptions.length
+              ?meterOptions.reduce((sum,item)=>sum+item.balance+item.effort,0)/meterOptions.length:0;
+            const meterUnits=Math.max(1,Math.ceil(Math.max(...meterOptions.map(item=>item.balance+item.effort),0,averageProjected)));
+            const meterStepPercent=(100/meterUnits).toFixed(3)+'%';
             const previousBalance=Math.abs(Number(option.pointsBalance)||0);
             const proposedEffort=Math.max(0,Number(option.effortPoints)||0);
             const balanceWidth=Math.min(100,previousBalance/meterUnits*100);
             const effortWidth=Math.min(100-balanceWidth,proposedEffort/meterUnits*100);
-            const averageMarker=Math.min(100,(previousBalance+averageEffort)/meterUnits*100);
+            const averageMarker=Math.min(100,averageProjected/meterUnits*100);
             const periodHues=[165,185,205,225,250,278,308,338];
             const periodHue=periodHues[(periodNumber-1)%periodHues.length];
             const previousBalanceText=(Number(option.pointsBalance)>0?'+':'')+scoreNumber(option.pointsBalance);
             const proposedEffortText=scoreNumber(option.effortPoints);
-            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter '+(Number(option.pointsBalance)<0?'is-negative':'')+'" style="--meter-units:'+meterUnits+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الجهد '+scoreNumber(averageEffort)+' نقطة"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: رصيد المعلم مع متوسط جهد البدلاء المتاحين ('+scoreNumber(averageEffort)+' نقطة)</small></div>';
+            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter '+(Number(option.pointsBalance)<0?'is-negative':'')+'" style="--meter-units:'+meterUnits+';--meter-step:'+meterStepPercent+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الرصيد المتوقع '+scoreNumber(averageProjected)+' نقطة مقدار"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: متوسط مقدار الرصيد بعد جهد الحصة بين البدلاء المتاحين ('+scoreNumber(averageProjected)+' نقطة)</small></div>';
             const scoreDetails=scoreNumber(option.candidateScore)!==''
               ?'<div class="subx-candidate-fairness"><div class="subx-candidate-score-main"><span>مؤشر ترتيب الترشيح</span><strong>'+scoreNumber(option.candidateScore)+' <small>نقطة</small></strong></div>'+candidateMeter+'<div class="subx-candidate-score-metrics">'+scoreMetrics.map(([label,value,kind])=>'<span class="subx-candidate-score-chip is-'+kind+'"><small>'+label+'</small><b>'+scoreNumber(value)+'</b></span>').join('')+'</div></div>'
               :'';
@@ -21279,6 +21282,12 @@ html.dark #substitutionView .subx-candidate-meter-labels b{color:#eff7f3}
 html.dark #substitutionView .subx-candidate-meter-average-label{color:#dec88f}
 html.dark #substitutionView .subx-candidate-score-chip.is-teaching,html.dark #substitutionView .subx-candidate-score-chip.is-reserve{border-color:rgba(132,218,188,.15);background:rgba(83,149,161,.1)}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-candidate-meter *{transition:none!important}}
+
+#substitutionView .subx-candidate-meter{background-image:none!important}
+#substitutionView .subx-candidate-meter:after{content:"";position:absolute;z-index:2;inset:0;border-radius:inherit;pointer-events:none;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--meter-step) - 1px),rgba(108,130,144,.42) calc(var(--meter-step) - 1px),rgba(108,130,144,.42) var(--meter-step))}
+#substitutionView .subx-candidate-meter-balance,#substitutionView .subx-candidate-meter-effort{z-index:1}
+#substitutionView .subx-candidate-meter-average{z-index:3}
+html.dark #substitutionView .subx-candidate-meter:after{background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--meter-step) - 1px),rgba(205,226,217,.36) calc(var(--meter-step) - 1px),rgba(205,226,217,.36) var(--meter-step))}
 </style>
 
 
