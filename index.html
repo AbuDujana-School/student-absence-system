@@ -21288,6 +21288,21 @@ html.dark #substitutionView .subx-candidate-score-chip.is-teaching,html.dark #su
 #substitutionView .subx-candidate-meter-balance,#substitutionView .subx-candidate-meter-effort{z-index:1}
 #substitutionView .subx-candidate-meter-average{z-index:3}
 html.dark #substitutionView .subx-candidate-meter:after{background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--meter-step) - 1px),rgba(205,226,217,.36) calc(var(--meter-step) - 1px),rgba(205,226,217,.36) var(--meter-step))}
+
+/* Selected candidate badge must remain readable on the emerald selected surface. */
+#substitutionView .subx-candidate-card.is-current .subx-candidate-tag,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-selected-tag{
+ border:1px solid rgba(236,205,132,.86)!important;
+ background:linear-gradient(135deg,#fff5d8,#ead39a)!important;
+ color:#173d42!important;
+ box-shadow:0 2px 8px rgba(5,31,32,.16),inset 0 1px 0 rgba(255,255,255,.92)!important;
+}
+html.dark #substitutionView .subx-candidate-card.is-current .subx-candidate-tag,
+html.dark #substitutionView .subx-candidate-card.is-current .subx-candidate-selected-tag{
+ border-color:rgba(247,219,157,.88)!important;
+ background:linear-gradient(135deg,#fff0c8,#d9b66c)!important;
+ color:#102f38!important;
+}
 </style>
 
 
