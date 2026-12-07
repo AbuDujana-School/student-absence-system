@@ -619,6 +619,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(buttonGeometry.centerHitIsButton, "The visible center of the generate button must receive pointer input").toBe(true);
 
   await page.screenshot({ path: save("10-substitution-generate-button-svg.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-generate-button-svg-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve generate button dark desktop");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-generate-button-svg-mobile-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
