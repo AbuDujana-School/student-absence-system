@@ -123,6 +123,7 @@
     return {
       periodCount:Number.isInteger(count)&&count>=1&&count<=8?count:0,
       animate:detail?.animate===true,
+      periodPointsByPeriod:Array.isArray(detail?.periodPointsByPeriod)?detail.periodPointsByPeriod:[],
       absentTeacherNames:Array.isArray(detail?.absentTeacherNames)?detail.absentTeacherNames.map(String):[],
       assignments:Array.isArray(detail?.assignments)?detail.assignments:[],
       existingAssignments:Array.isArray(detail?.existingAssignments)?detail.existingAssignments:[],
@@ -195,8 +196,13 @@
 
   function renderRuleValues(plan){
     const host=$("subxBoardV2RuleValues");if(!host)return;
-    if(!plan.assignments.length){host.innerHTML='<p class="subx-v2-rule-empty">تظهر هنا قيم الجهد الفعلية التي أعادها الخادم بعد إنشاء الاقتراح، ولا تفترض الواجهة قيمة موحدة للحصة.</p>';return;}
-    host.innerHTML=plan.assignments.slice().sort((a,b)=>Number(a.period)-Number(b.period)).map(item=>'<div class="subx-v2-rule-value"><span>الحصة '+esc(item.period)+' · '+esc(item.substituteTeacherName||"لم يحدد")+'</span><b>'+esc(item.effortPoints==null?"غير متاحة":Number(item.effortPoints).toFixed(2)+" نقطة")+'</b></div>').join("");
+    const weights=plan.periodPointsByPeriod.slice().sort((a,b)=>Number(a.period)-Number(b.period));
+    const efforts=plan.assignments.slice().sort((a,b)=>Number(a.period)-Number(b.period));
+    if(!weights.length&&!efforts.length){host.innerHTML='<p class="subx-v2-rule-empty">لا توجد قيم حصة أو جهد متاحة في استجابة المحرك الحالية.</p>';return;}
+    const weightRows=weights.map(item=>'<div class="subx-v2-rule-value"><span>وزن الحصة '+esc(item.period)+' · القيمة المعتمدة</span><b>'+esc(item.points==null?"غير متاحة":Number(item.points).toFixed(2)+" نقطة")+'</b></div>').join("");
+    const effortRows=efforts.map(item=>'<div class="subx-v2-rule-value"><span>جهد الحصة '+esc(item.period)+' · '+esc(item.substituteTeacherName||"لم يحدد")+'</span><b>'+esc(item.effortPoints==null?"غير متاح":Number(item.effortPoints).toFixed(2)+" نقطة")+'</b></div>').join("");
+    host.innerHTML=(weightRows?'<h4 class="subx-v2-rule-heading">أوزان الحصص كما أعادها المحرك</h4>'+weightRows:'')+
+      (effortRows?'<h4 class="subx-v2-rule-heading">الجهد الفعلي بعد مراعاة النصاب</h4>'+effortRows:'');
   }
 
   function renderMetrics(plan){
@@ -216,7 +222,8 @@
     }
     if(count)count.textContent=plan.periodCount+" حصص في الإصدار النشط";
     const map=snapshotCells(plan);
-    const head='<div class="subx-v2-grid-corner">المعلم الغائب</div>'+Array.from({length:plan.periodCount},(_,i)=>'<div class="subx-v2-period-head" style="--tone:'+hue(i+1)+'"><b>'+(i+1)+'</b><span>الحصة</span></div>').join("");
+    const periodPoints=new Map(plan.periodPointsByPeriod.map(item=>[Number(item.period),num(item.points)]).filter(([period,points])=>Number.isInteger(period)&&points!==null));
+    const head='<div class="subx-v2-grid-corner">المعلم الغائب</div>'+Array.from({length:plan.periodCount},(_,i)=>{const weight=periodPoints.get(i+1);return '<div class="subx-v2-period-head" style="--tone:'+hue(i+1)+'"><b>'+(i+1)+'</b><span>'+(weight===undefined?'—':esc(weight.toFixed(2))+' نقطة')+'</span></div>';}).join("");
     const rows=plan.absentTeacherNames.map(absent=>{
       let html='<div class="subx-v2-absent-label"><b>'+esc(absent)+'</b><small>حصص اليوم</small></div>';
       for(let period=1;period<=plan.periodCount;period++){
