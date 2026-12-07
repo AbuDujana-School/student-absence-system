@@ -810,6 +810,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
    await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
    await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
+  const planMetrics = page.locator("#substitutionPlanAssignments .subx-plan-live-metrics");
+  await expect(planMetrics).toHaveCount(1);
+  await expect(planMetrics).toHaveAttribute("role", "status");
+  await expect(planMetrics.locator('[data-metric="absentees"]')).toContainText("1");
+  await expect(planMetrics.locator('[data-metric="periods"]')).toContainText("1");
+  await expect(planMetrics.locator('[data-metric="spread"]')).toContainText("0");
   const liveFairness = page.locator("#substitutionPlanAssignments .subx-live-fairness-panel");
   await expect(liveFairness).toHaveCount(1);
   await expect(liveFairness).toContainText("بديل تجريبي ثانٍ");
