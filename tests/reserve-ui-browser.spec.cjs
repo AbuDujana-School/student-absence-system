@@ -106,9 +106,9 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       const dateCard = page.locator("#substitutionView .subx-date-card-enhanced");
       await expect(dateCard, role.id + " visible two-card reserve date step").toBeVisible();
       await expect(dateCard.locator("#subxTodayDateText")).not.toBeEmpty();
-      await expect(dateCard.locator("#subxDateRelativeText")).toHaveText("غدًا");
+      await expect(dateCard.locator("#subxDateRelativeText")).toHaveText("اليوم");
       await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
-      expect(await page.locator("#substitutionDate").inputValue(), role.id + " default tomorrow").toBe("2026-11-25");
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " default today").toBe("2026-11-25");
       await expect(page.locator("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions")).toHaveCount(0);
       const fallbackState = await page.evaluate(() => {
         const input = document.getElementById("substitutionDate");
@@ -240,7 +240,7 @@ test("reserve workspace does not prefetch preview or statistics when the view is
   }, { integration, generalAdminHelper, reserveCapabilityHelper });
   await page.waitForTimeout(0);
   expect(await page.evaluate(() => window.reserveReads), "Visibility at page startup must not trigger reserve network reads").toEqual({ preview: 0, stats: 0 });
-  expect(await page.evaluate(() => ({ value: document.getElementById("substitutionDate").value, changes: window.reserveDateChanges })), "Initial date normalization must be silent and default to the next date").toEqual({ value: "2026-11-26", changes: 0 });
+  expect(await page.evaluate(() => ({ value: document.getElementById("substitutionDate").value, changes: window.reserveDateChanges })), "Initial date normalization must be silent and default to today").toEqual({ value: "2026-11-25", changes: 0 });
   await page.locator("#substitutionDashboardCard").click();
   await page.waitForFunction(() => window.reserveReads.preview === 1 && window.reserveReads.stats === 1);
   expect(await page.evaluate(() => window.reserveReads), "Explicit dashboard action must still initialize the reserve workspace").toEqual({ preview: 1, stats: 1 });
