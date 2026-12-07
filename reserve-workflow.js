@@ -231,6 +231,9 @@
       '<label id="ttAbsenceReasonOtherWrap" class="'+(selected==="أخرى"?"":"hidden")+' block text-xs font-bold text-slate-700">اكتب سبب الغياب<textarea id="ttAbsenceReasonOther" rows="2" maxlength="500" class="tt-absence-reason-custom-input mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="اكتب سبب الغياب بالتفصيل...">'+esc(customValue)+'</textarea></label>'+
       '<p id="ttAbsenceReasonError" class="hidden rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700" role="alert" aria-live="polite"></p>'+
       '<div class="tt-absence-reason-actions flex justify-end gap-2"><button type="button" data-absence-reason-cancel class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">إلغاء</button><button type="button" data-absence-reason-confirm class="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-black text-white">موافق</button></div></section>';
+    const reserveView=document.getElementById("substitutionView");
+    if(reserveView)reserveView.insertAdjacentElement("afterend",modal);
+    else document.body.appendChild(modal);
     const dialog=modal.querySelector(".tt-absence-reason-dialog");
     const syncViewport=()=>{
       const height=Number(window.visualViewport?.height)||Number(window.innerHeight)||640;
@@ -1319,9 +1322,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         modal.innerHTML='<div class="reserve-edit-shell"><header class="reserve-edit-head"><div><h3><i class="fa-solid fa-pen-to-square ml-2 text-amber-200"></i>تعديل توزيع الاحتياط</h3><small>'+esc(date)+' · '+items.length+' حصة محفوظة</small></div><button type="button" class="reserve-edit-close" data-close>×</button></header><div class="reserve-edit-groups">'+cards+'</div><div id="reserveEditError" class="reserve-edit-error" hidden></div><footer class="reserve-edit-actions"><button type="button" class="reserve-edit-action reserve-edit-save" data-save>اعتماد وحفظ التوزيع</button><button type="button" class="reserve-edit-action reserve-edit-share" data-share>مشاركة واتساب</button><button type="button" class="reserve-edit-action reserve-edit-pdf" data-pdf>طباعة PDF</button></footer></div><div class="reserve-edit-other" '+(otherId?'':'hidden')+'><section class="reserve-edit-other-panel"><div class="flex items-center justify-between gap-3"><b class="font-black">معلمون آخرون</b><button type="button" class="reserve-edit-close" data-other-close>×</button></div><input id="reserveEditSearch" class="reserve-edit-search" type="search" placeholder="ابحث باسم المعلم أو المادة..." value="'+esc(otherQuery)+'"><div id="reserveEditOtherList" class="grid gap-2"></div><p class="mt-3 text-[10px] leading-6 text-slate-500">تظهر الحصص المشغولة بجانب كل معلم. يعيد الخادم التحقق من الأهلية قبل الحفظ.</p></section></div>';
         if(otherId)otherTeachers();
       }
-      const reserveView=document.getElementById("substitutionView");
-    if(reserveView)reserveView.insertAdjacentElement("afterend",modal);
-    else document.body.appendChild(modal);draw();
+      document.body.appendChild(modal);draw();
       modal.addEventListener("click",async event=>{
         const button=event.target.closest("button");if(!button||!modal.contains(button))return;
         if(button.hasAttribute("data-close")){modal.remove();return;}
