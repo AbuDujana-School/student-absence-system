@@ -571,6 +571,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   }, undefined, { timeout: 10000 });
   await expect(reserveGenerateButton).toBeVisible();
   await expect(reserveGenerateButton).toBeEnabled();
+  // Return to a real desktop viewport before asserting desktop board geometry.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  expect(await page.evaluate(() => window.innerWidth)).toBe(1440);
   await expect(page.locator("#subxBoardV2")).toBeVisible();
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
   await expect(page.locator("#subxBoardV2Grid")).toHaveCSS("min-width", "889px");
