@@ -28,7 +28,10 @@
         '<div class="subx-v2-card-heading"><div><span class="subx-v2-eyebrow">مؤشر بصري مستقل</span><h3>ميزان العدالة</h3><p>الرصيد الحالي ثم الجهد الفعلي المقترح فقط.</p></div><span class="subx-v2-scale-icon" aria-hidden="true">⚖</span></div>'+
         '<div id="subxBoardV2Fairness"></div><p class="subx-v2-fairness-foot">المتوسط للقراءة فقط، ولا يدخل في ترتيب المرشحين أو احتساب النقاط.</p>'+
       '</aside>';
-    planPanel.insertBefore(section,planPanel.firstElementChild||null);
+    section.classList.add("hidden");
+    const smartScreen=$("subxScreen_smart");
+    if(smartScreen&&smartScreen.contains(planPanel))smartScreen.insertBefore(section,planPanel);
+    else planPanel.insertBefore(section,planPanel.firstElementChild||null);
   }
 
   function wrapOriginalCandidates(){
@@ -123,8 +126,10 @@
     return {
       periodCount:Number.isInteger(count)&&count>=1&&count<=8?count:0,
       animate:detail?.animate===true,
+      isPreview:detail?.preview===true,
       periodPointsByPeriod:Array.isArray(detail?.periodPointsByPeriod)?detail.periodPointsByPeriod:[],
       absentTeacherNames:Array.isArray(detail?.absentTeacherNames)?detail.absentTeacherNames.map(String):[],
+      previewLessons:Array.isArray(detail?.previewLessons)?detail.previewLessons:[],
       assignments:Array.isArray(detail?.assignments)?detail.assignments:[],
       existingAssignments:Array.isArray(detail?.existingAssignments)?detail.existingAssignments:[],
       unassigned:Array.isArray(detail?.unassigned)?detail.unassigned:[]
@@ -136,6 +141,7 @@
     plan.assignments.forEach(item=>map.set(String(item.absentTeacherName)+"::"+Number(item.period),{kind:"proposed",item}));
     plan.existingAssignments.forEach(item=>{const key=String(item.absentTeacherName)+"::"+Number(item.period);if(!map.has(key))map.set(key,{kind:"saved",item});});
     plan.unassigned.forEach(item=>{const key=String(item.absentTeacherName)+"::"+Number(item.period);if(!map.has(key))map.set(key,{kind:"pending",item});});
+    plan.previewLessons.forEach(item=>{const key=String(item.absentTeacherName)+"::"+Number(item.period);if(!map.has(key))map.set(key,{kind:"not_proposed",item});});
     return map;
   }
 
@@ -150,6 +156,9 @@
     if(record.kind==="saved"){
       return '<div class="subx-v2-lesson is-saved" style="--tone:'+tone+'"><b>'+esc(item.substituteTeacherName||"تكليف محفوظ")+'</b><small>'+cls+' · '+subject+'</small><span class="subx-v2-saved-label">محفوظ مسبقاً</span></div>';
     }
+    if(record.kind==="not_proposed"){
+      return '<div class="subx-v2-lesson is-unassigned is-not-proposed" style="--tone:'+tone+'"><b>لم يُقترح البديل بعد</b><small>'+cls+' · '+subject+'</small><span class="subx-v2-pending-label">بانتظار الاقتراح العادل</span></div>';
+    }
     return '<div class="subx-v2-lesson is-unassigned" style="--tone:'+tone+'"><b>بانتظار بديل</b><small>'+cls+' · '+subject+'</small><span class="subx-v2-pending-label">لا يوجد مرشح مستوفٍ للشروط</span></div>';
   }
   function mobileHtml(record,absent,period){
@@ -157,6 +166,7 @@
     const intro='<span class="subx-v2-mobile-period" style="--tone:'+tone+'">'+period+'</span><span class="subx-v2-mobile-info"><b>'+classSubject+'</b>';
     if(record.kind==="proposed")return '<button type="button" class="subx-v2-mobile-lesson is-assigned" data-subx-v2-open-row="'+esc(item.rowIndex)+'" aria-label="فتح خيارات الحصة '+period+' للمعلم '+esc(absent)+'">'+intro+'<small>'+esc(item.substituteTeacherName||"لم يحدد")+' · '+esc(effort(item))+'</small></span><span class="subx-v2-mobile-action">تغيير</span></button>';
     if(record.kind==="saved")return '<div class="subx-v2-mobile-lesson is-saved">'+intro+'<small>'+esc(item.substituteTeacherName||"محفوظ")+' · محفوظ مسبقاً</small></span></div>';
+    if(record.kind==="not_proposed")return '<div class="subx-v2-mobile-lesson is-unassigned is-not-proposed">'+intro+'<small>بانتظار الاقتراح العادل</small></span></div>';
     return '<div class="subx-v2-mobile-lesson is-unassigned">'+intro+'<small>بانتظار بديل · لا يوجد مرشح مؤهل</small></span></div>';
   }
 
@@ -208,12 +218,16 @@
   function renderMetrics(plan){
     const host=$("subxBoardV2Metrics");if(!host)return;
     const fairness=fairnessData();
-    const items=[[plan.absentTeacherNames.length,"المعلمون الغائبون"],[plan.unassigned.length,"حصص بلا بديل"],[plan.assignments.length,"تكليفات مقترحة"],[fairness.spread===null?"—":fairness.spread.toFixed(2),"فارق المجموعة"]];
+    const items=plan.isPreview
+      ?[[plan.absentTeacherNames.length,"المعلمون المحددون"],[plan.previewLessons.length,"حصص تنتظر الاقتراح"],[0,"تكليفات مقترحة"],[fairness.spread===null?"—":fairness.spread.toFixed(2),"توازن الأرصدة"]]
+      :[[plan.absentTeacherNames.length,"المعلمون الغائبون"],[plan.unassigned.length,"حصص بلا بديل"],[plan.assignments.length,"تكليفات مقترحة"],[fairness.spread===null?"—":fairness.spread.toFixed(2),"فارق المجموعة"]];
     host.innerHTML=items.map(([value,label])=>'<div class="subx-v2-metric"><b>'+esc(value)+'</b><span>'+esc(label)+'</span></div>').join("");
   }
 
   function renderBoard(){
-    const plan=state.plan;if(!plan)return;
+    const plan=state.plan,board=$("subxBoardV2");if(!plan)return;
+    if(!plan.absentTeacherNames.length){board?.classList.add("hidden");return;}
+    board?.classList.remove("hidden");
     const grid=$("subxBoardV2Grid"),mobile=$("subxBoardV2Mobile"),note=$("subxBoardV2Note"),count=$("subxBoardV2PeriodCount");
     if(!plan.periodCount){
       if(count)count.textContent="—";if(grid)grid.innerHTML="";if(mobile)mobile.innerHTML="";
@@ -249,7 +263,9 @@
         board.classList.add("subx-v2-plan-arrived");
       }
     }
-    if(note)note.textContent=plan.unassigned.length?"توجد حصص لم يجد لها المحرك بديلاً مستوفياً للشروط؛ أُبقيت ظاهرة دون اختراع مرشحين.":plan.existingAssignments.length?"التكليفات المحفوظة للتمييز فقط ولا تضاف مرة أخرى إلى الجهد المقترح.":"القيم من استجابة الاقتراح الحالية؛ افتح تفاصيل المرشحين لتغيير البديل بالطريقة الأصلية.";
+    if(note)note.textContent=plan.isPreview
+      ?"هذه معاينة لحصص المعلمين المحددين من الجدول الأسبوعي المعتمد. الخلايا الصفراء تنتظر الاقتراح؛ لم يُنشأ أي تكليف بعد."
+      :plan.unassigned.length?"توجد حصص لم يجد لها المحرك بديلاً مستوفياً للشروط؛ أُبقيت ظاهرة دون اختراع مرشحين.":plan.existingAssignments.length?"التكليفات المحفوظة للتمييز فقط ولا تضاف مرة أخرى إلى الجهد المقترح.":"القيم من استجابة الاقتراح الحالية؛ افتح تفاصيل المرشحين لتغيير البديل بالطريقة الأصلية.";
     renderMetrics(plan);renderFairness();renderRuleValues(plan);
   }
 
@@ -333,6 +349,7 @@
     window.dispatchEvent(new CustomEvent("subx:board-v2-ready",{detail:{version:2}}));
   }
 
+  window.addEventListener("subx:absentees-loaded",e=>{state.plan=normalise(e.detail||{});renderBoard();});
   window.addEventListener("subx:plan-rendered",e=>{state.plan=normalise(e.detail||{});if(state.plan.animate)closeCandidateSheet();renderBoard();if(state.sheet)refreshCandidateSheet();});
   window.addEventListener("subx:stats-loading",()=>{state.statsPending=true;renderFairness();});
   window.addEventListener("subx:stats-loaded",e=>{
