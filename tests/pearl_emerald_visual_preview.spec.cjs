@@ -55,6 +55,52 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     let payload = null;
     try { payload = req.postDataJSON(); } catch (_) {}
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive_access") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          canView: true,
+          canViewDepartmentArchive: true,
+          canViewSchoolwide: true,
+          departmentId: "fixture-math",
+          departmentName: "قسم الرياضيات",
+          departments: [{ id: "fixture-math", name: "قسم الرياضيات" }]
+        })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action, archiveScope: payload.archiveScope || "edit" });
+      const omanToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const shiftDay = (date, offset) => {
+        const next = new Date(date + "T00:00:00Z");
+        next.setUTCDate(next.getUTCDate() + offset);
+        return next.toISOString().slice(0, 10);
+      };
+      const forEdit = !payload.archiveScope;
+      const dates = forEdit ? [omanToday, shiftDay(omanToday, 1)] : [shiftDay(omanToday, -3), shiftDay(omanToday, -7)];
+      const archive = dates.map((assignmentDate, dayIndex) => ({
+        id: "fixture-reserve-" + dayIndex,
+        assignmentDate,
+        absentTeacherName: dayIndex ? "معلم تجريبي ثانٍ" : "معلم تجريبي",
+        substituteTeacherName: dayIndex ? "بديل تجريبي ثانٍ" : "بديل تجريبي",
+        period: dayIndex ? 3 : 1,
+        className: dayIndex ? "10/2" : "9/1",
+        subject: "رياضيات",
+        departmentName: "قسم الرياضيات",
+        reason: "احتياط",
+        absenceReason: "مرضية",
+        status: "assigned",
+        canEdit: forEdit,
+        canDelete: forEdit
+      }));
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ archive }) });
+    }
     // This endpoint uses POST as an RPC transport, but this exact action only reads
     // the available departments. Return a synthetic fixture and never reach Supabase.
     if (method === "POST" &&
@@ -510,6 +556,48 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
 
+  // Edit workspace — only records explicitly marked editable by the synthetic server fixture are shown.
+  await page.evaluate(() => window.subxNavigateToScreen("edit", false));
+  await expect(page.locator("#subxEditMountArea article")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea .subx-edit-open-absent")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea .subx-edit-delete-group")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea")).toContainText("توزيعات نشطة");
+  await page.screenshot({ path: save("10-substitution-edit-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve edit screen mobile");
+  await page.screenshot({ path: save("10-substitution-edit-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-edit-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit screen dark mobile");
+
+  // Archive workspace — access scope and history are synthetic read-only server responses.
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("archive", false);
+  });
+  await expect(page.locator("#subxArchiveDepartmentCard")).toBeVisible();
+  await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
+  await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
+  await page.locator("#subxArchiveDepartmentOpen").click();
+  await expect(page.locator("#subxArchiveDepartmentPanel")).toBeVisible();
+  await expect(page.locator("#subxArchiveDepartmentFrom")).toBeVisible();
+  await page.locator("#subxArchiveDepartmentLoad").click();
+  await expect(page.locator("#subxArchiveDepartmentResults article")).toHaveCount(2);
+  await expect(page.locator("#subxArchiveDepartmentResults")).toContainText("معلم تجريبي");
+  await expect(page.locator("#subxArchiveDepartmentPrint")).toBeEnabled();
+  await page.screenshot({ path: save("10-substitution-archive-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve archive screen mobile");
+  await page.screenshot({ path: save("10-substitution-archive-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-archive-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive screen dark mobile");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("hub", false);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // The production button now owns its inline SVG; wait for the smart screen to mount
   // and become active before asserting layout or activating the synthetic click target.
   const reserveGenerateButton = page.locator("#substitutionGenerateButton");
@@ -669,7 +757,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard", "reserve candidate scoring"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard", "reserve candidate scoring", "reserve edit screen", "reserve archive screen"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."
