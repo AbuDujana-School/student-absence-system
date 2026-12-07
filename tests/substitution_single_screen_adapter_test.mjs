@@ -483,49 +483,36 @@ test('archive and edit workflows keep their original server-side permission and 
  assert.match(html,/window\.timetableDailyPrintArchiveRange/);
 });
 
-test('reserve statistics derive seven or eight visible periods from the active timetable version',()=>{
+test('reserve statistics use persisted teacher period counts without rendering the old period summary',()=>{
  const edge=fs.readFileSync(new URL('../supabase/functions/timetable-management/index.ts',import.meta.url),'utf8');
  const statsStart=edge.indexOf('if(body.action==="timetable_substitution_stats")');
  const statsEnd=edge.indexOf('\n      const absent=',statsStart);
  assert.ok(statsStart>=0&&statsEnd>statsStart);
  const statsHandler=edge.slice(statsStart,statsEnd);
  assert.match(statsHandler,/periodCount:Number\(activeVersion\.period_count\|\|7\)/);
+ assert.match(statsHandler,/Array\.from\(\{length:8\},/);
  const loaderStart=html.indexOf('window.substitutionLoadStats=async function(){');
  const loaderEnd=html.indexOf('// Bind controls on view activation;',loaderStart);
  const loader=html.slice(loaderStart,loaderEnd);
- assert.match(loader,/Number\(data\.periodCount\)===8\?8:7/);
- assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
- assert.match(loader,/Array\.from\(\{length:activePeriodCount\},function\(_,i\)/);
-});
-
-
-test('candidate fairness meter uses the server balance and effort values with one-point ticks and a mean marker',()=>{
- assert.match(html,/const meterOptions=candidates\.map\(candidate=>/);
- assert.match(html,/candidate\.pointsBalance/);
- assert.match(html,/candidate\.effortPoints/);
- assert.match(html,/const averageEffort=meterOptions\.length/);
- assert.match(html,/const averageProjected=meterOptions\.length/);
- assert.match(html,/const meterStepPercent=\(100\/meterUnits\)/);
- assert.match(html,/const meterUnits=Math\.max\(1,Math\.ceil/);
- assert.match(html,/--balance-width:/);
- assert.match(html,/--effort-width:/);
- assert.match(html,/--average-position:/);
- assert.match(html,/--period-color:hsl\(/);
- assert.match(html,/subx-candidate-meter-average/);
- assert.match(html,/نصاب التدريس اليومي/);
- assert.match(html,/احتياط سابق اليوم/);
- const css=html.match(/<style id="substitution-royal-twilight-glass-v1">([\s\S]*?)<\/style>/)?.[1]||'';
- assert.match(css,/#substitutionView \.subx-candidate-meter/);
- assert.match(css,/html\.dark #substitutionView \.subx-candidate-meter/);
- assert.match(css,/repeating-linear-gradient/);
- assert.match(css,/subx-candidate-meter:after/);
- assert.match(css,/--meter-step/);
- assert.match(css,/border-left:2px dashed/);
- assert.match(css,/prefers-reduced-motion:reduce/);
-});
-
-
-test('reserve plan summary removes the fairness visualization and keeps operational coverage counts',()=>{
+ assert.match(loader,/teacher\.periods/);
+ assert.match(loader,/item\?\.count/);
+ assert.match(loader,/رصيد نقاط الجهد لكل معلم/);
+ assert.doesNotMatch(loader,/Number\(data\.periodCount\)|activePeriodCount/);
+});test('candidate display consumes server-ranked options without exposing score fields',()=>{
+ const start=html.indexOf('function substitutionCandidateOptions(item){');
+ const end=html.indexOf('function reserveCandidateTeachingText(option){',start);
+ assert.ok(start>=0&&end>start);
+ const options=html.slice(start,end);
+ assert.match(options,/candidateOptions/);
+ assert.match(options,/additionalCandidateOptions/);
+ assert.match(options,/seen\.add\(name\)/);
+ const cardsStart=html.indexOf('const candidateCards=candidates.map(function(option,rankIndex){');
+ const cardsEnd=html.indexOf("}).join('');",cardsStart);
+ const cards=html.slice(cardsStart,cardsEnd);
+ assert.ok(cardsStart>=0&&cardsEnd>cardsStart);
+ assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
+ assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+});test('reserve plan summary removes the fairness visualization and keeps operational coverage counts',()=>{
  const metricsStart=html.indexOf('function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames){');
  const metricsEnd=html.indexOf('function renderPlan(){',metricsStart);
  assert.ok(metricsStart>=0&&metricsEnd>metricsStart);
