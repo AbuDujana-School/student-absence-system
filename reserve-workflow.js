@@ -37,6 +37,71 @@
       if (timeoutId !== null) clearTimeout(timeoutId);
     });
   }
+  window.subxConfirmReserveAction=function(message,options={}){
+    const root=document.getElementById("substitutionView");
+    if(!root)return Promise.resolve(false);
+    document.getElementById("subxReserveConfirmModal")?.remove();
+    const modal=document.createElement("div");
+    modal.id="subxReserveConfirmModal";
+    modal.className="subx-reserve-confirm-modal";
+    const dialog=document.createElement("section");
+    dialog.className="subx-reserve-confirm-dialog";
+    dialog.setAttribute("role","alertdialog");
+    dialog.setAttribute("aria-modal","true");
+    dialog.setAttribute("aria-labelledby","subxReserveConfirmTitle");
+    dialog.setAttribute("aria-describedby","subxReserveConfirmMessage");
+    const header=document.createElement("header");
+    const mark=document.createElement("span");
+    mark.className="subx-reserve-confirm-mark";
+    mark.setAttribute("aria-hidden","true");
+    mark.textContent="!";
+    const heading=document.createElement("h3");
+    heading.id="subxReserveConfirmTitle";
+    heading.textContent=String(options.title||"تأكيد الإجراء");
+    const closeButton=document.createElement("button");
+    closeButton.type="button";closeButton.className="subx-reserve-confirm-close";
+    closeButton.setAttribute("aria-label","إغلاق نافذة التأكيد");closeButton.textContent="×";
+    const titleWrap=document.createElement("div");
+    titleWrap.className="subx-reserve-confirm-title";
+    titleWrap.append(heading);
+    header.append(mark,titleWrap,closeButton);
+    const description=document.createElement("p");
+    description.id="subxReserveConfirmMessage";
+    description.textContent=String(message||"هل تريد المتابعة؟");
+    const actions=document.createElement("div");
+    actions.className="subx-reserve-confirm-actions";
+    const cancel=document.createElement("button");
+    cancel.type="button";cancel.className="subx-reserve-confirm-cancel";
+    cancel.textContent=String(options.cancelText||"إلغاء");
+    const confirm=document.createElement("button");
+    confirm.type="button";confirm.className="subx-reserve-confirm-accept";
+    if(options.danger===true)confirm.classList.add("is-danger");
+    confirm.textContent=String(options.confirmText||"تأكيد");
+    actions.append(cancel,confirm);
+    dialog.append(header,description,actions);
+    modal.appendChild(dialog);
+    root.insertAdjacentElement("afterend",modal);
+    return new Promise(resolve=>{
+      let settled=false;
+      const previousFocus=document.activeElement;
+      const finish=value=>{
+        if(settled)return;
+        settled=true;
+        document.removeEventListener("keydown",onKeydown);
+        modal.remove();
+        resolve(value);
+        if(previousFocus&&previousFocus.isConnected&&typeof previousFocus.focus==="function")previousFocus.focus({preventScroll:true});
+      };
+      const onKeydown=event=>{if(event.key==="Escape"){event.preventDefault();finish(false);}};
+      cancel.addEventListener("click",()=>finish(false));
+      closeButton.addEventListener("click",()=>finish(false));
+      confirm.addEventListener("click",()=>finish(true));
+      modal.addEventListener("click",event=>{if(event.target===modal)finish(false);});
+      document.addEventListener("keydown",onKeydown);
+      confirm.focus({preventScroll:true});
+    });
+  };
+
   const DRAFT_STORAGE_KEY="abu-dujana-reserve-draft-v1";
   function currentActorName(){return String(appAuthSession?.principal?.name||"").trim();}
   function clearStoredDraft(){try{localStorage.removeItem(DRAFT_STORAGE_KEY);}catch{}}
@@ -1382,7 +1447,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     const item=reserveHomeToday.find(row=>row.id===assignmentId)||reserveArchive.find(row=>row.id===assignmentId)||reserveCumulativeArchive.find(row=>row.id===assignmentId)||(reserveBatchPreview?.existingAssignments||[]).find(row=>row.id===assignmentId);
     if(!item){status("تعذر العثور على التكليف. حدّث القائمة ثم حاول مجدداً.","error");return;}
     if(item.canDelete!==true||!["assigned","confirmed","completed"].includes(item.status)){status("انتهت مهلة حذف هذا التكليف؛ يسمح بالحذف حتى نهاية وقت الحصة المحدد في الجدول.","error");return;}
-    if(!window.confirm("سيتم حذف هذا التكليف من التوزيع النشط، مع الاحتفاظ بسجل المراجعة. هل تريد المتابعة؟"))return;
+    if(typeof window.subxConfirmReserveAction!=="function"||!(await window.subxConfirmReserveAction("سيتم حذف هذا التكليف من التوزيع النشط، مع الاحتفاظ بسجل المراجعة. هل تريد المتابعة؟",{title:"تأكيد حذف تكليف الاحتياط",confirmText:"تأكيد الحذف",danger:true})))return;
     try{
       const token=appAuthSession?.token||readAppAuthToken();
       await appAuthRequest({action:"timetable_substitution_cancel",assignmentId,weekday:item.weekday,assignmentDate:item.assignmentDate},token);
@@ -1401,7 +1466,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     if(!items.length){status("لا توجد حصص قابلة للحذف لهذا المعلم في هذا التاريخ.","error");return;}
     const completedCount=items.filter(item=>item.status==="completed").length;
     const completedWarning=completedCount?"، منها "+completedCount+" حصص مكتملة وستُلغى نقاطها أيضاً":"";
-    if(!window.confirm("سيتم حذف توزيع المعلم الغائب بالكامل في "+date+" ("+items.length+" حصص"+completedWarning+")، وعكس جميع نقاطه مع الاحتفاظ بسجل المراجعة. هل تريد المتابعة؟"))return;
+    if(typeof window.subxConfirmReserveAction!=="function"||!(await window.subxConfirmReserveAction("سيتم حذف توزيع المعلم الغائب بالكامل في "+date+" ("+items.length+" حصص"+completedWarning+")، وعكس جميع نقاطه مع الاحتفاظ بسجل المراجعة. هل تريد المتابعة؟",{title:"تأكيد حذف توزيع المعلم",confirmText:"حذف التوزيع بالكامل",danger:true})))return;
     try{
       const token=appAuthSession?.token||readAppAuthToken();
       const assignmentIds=items.map(item=>item.id);
