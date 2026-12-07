@@ -16978,7 +16978,11 @@ async function timetableSaveOwner() {
       groups.get(item.absentTeacherName).push({item:item,index:index});
     });
     let html='';
+    let absentGroupIndex=0;
     groups.forEach(function(rows,absentName){
+      rows.sort((a,b)=>Number(a.item?.period||0)-Number(b.item?.period||0));
+      const absentGroupIndexValue=absentGroupIndex++;
+      const absentSubject=[...new Set(rows.map(row=>String(row.item?.subject||'').trim()).filter(Boolean))].join(' · ');
       const summaryPeriods=[
         ...rows.map(row=>Number(row.item.period)),
         ...(currentPlan.existingAssignments||[]).filter(item=>item.absentTeacherName===absentName).map(item=>Number(item.period)),
@@ -16988,9 +16992,9 @@ async function timetableSaveOwner() {
       const periodNumbers=uniquePeriods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ');
       const periodCount=uniquePeriods.length||rows.length;
       const countLabel=periodCount===1?'حصة':periodCount===2?'حصتان':periodCount<=10?'حصص':'حصة';
-      html+='<section class="subx-review-absent">'+
+      html+='<section class="subx-review-absent" data-absent-group-index="'+absentGroupIndexValue+'">'+
         '<header class="subx-review-absent-head">'+
-          '<div><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4></div>'+
+          '<div class="subx-review-absent-title"><div><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4></div>'+(absentSubject?'<span class="subx-review-absent-subject">'+esc(absentSubject)+'</span>':'')+'</div>'+
           '<div class="subx-review-period-summary"><strong>'+periodCount+' '+countLabel+'</strong><span dir="ltr">('+periodNumbers+')</span></div>'+
         '</header><div class="subx-review-slots">';
       rows.forEach(function(row){
@@ -17003,20 +17007,21 @@ async function timetableSaveOwner() {
         const isExpanded=expandedPlanRows.has(index);
         const periodNumber=Number(item.period);
         const periodTone=[1,4,7].includes(periodNumber)?'blue':[2,5,8].includes(periodNumber)?'emerald':'amber';
+        const periodHues=[14,156,205,43,330,178,25,220];
+        const periodHue=periodHues[(Math.max(1,Math.min(8,periodNumber))-1)]||14;
         const slotHead='<div class="subx-review-slot-head"><div class="subx-review-slot-ident">'+
           '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+new Intl.NumberFormat('en-US').format(periodNumber)+'</b></span>'+
           '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
-          '<span class="subx-review-subject-pill">المادة <b>'+esc(item.subject||'—')+'</b></span>'+
           '</div></div>';
         let body='';
         if(isExpanded){
           const candidateCards=candidates.map(function(option,rankIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const rankLabel=rankIndex===0?'١ · الأنسب':new Intl.NumberFormat('ar-OM').format(rankIndex+1);
+            const rankLabel=rankIndex===0?'الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1);
             const tag=isSelected
               ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
-              :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
+              :rankIndex===0?'':isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
@@ -17038,7 +17043,7 @@ async function timetableSaveOwner() {
             '<button type="button" class="subx-review-change" data-subx-change-slot="'+index+'">تغيير</button>'+
           '</div></div>';
         }
-        html+='<article class="subx-review-slot" data-period-tone="'+periodTone+'" data-subx-review-row="'+index+'">'+slotHead+body+'</article>';
+        html+='<article class="subx-review-slot" data-period-tone="'+periodTone+'" style="--royal-period-hue:'+periodHue+'" data-period-number="'+periodNumber+'" data-subx-review-row="'+index+'">'+slotHead+body+'</article>';
       });
       html+='</div></section>';
     });
@@ -21725,7 +21730,137 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
  #substitutionView .subx-chart-bar{transition:none!important}
 }
 </style>
+<style id="reserve-period-cards-clarity-v2">
+/* Reserve-only visual refinement: clear absent-teacher identity and distinct lesson cards. */
+#substitutionView .subx-review-absent{
+  border:1px solid rgba(213,173,89,.38)!important;
+  box-shadow:0 15px 34px rgba(14,48,61,.12),inset 0 1px 0 rgba(255,255,255,.76)!important;
+}
+#substitutionView .subx-review-absent-head{
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;
+  gap:14px!important;padding:18px 20px!important;
+  background:radial-gradient(circle at 8% 0%,rgba(213,173,89,.22),transparent 38%),linear-gradient(118deg,#09172b 0%,#123b50 58%,#075b50 100%)!important;
+  border-bottom:1px solid rgba(213,173,89,.58)!important;
+}
+#substitutionView .subx-review-absent-title{
+  display:flex!important;flex-direction:row!important;align-items:center!important;flex-wrap:wrap!important;
+  gap:10px 14px!important;min-width:0;max-width:100%;
+}
+#substitutionView .subx-review-absent-name{
+  display:block!important;margin:0!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+  font-family:'Cairo','Tajawal',sans-serif!important;font-size:clamp(19px,4.2vw,24px)!important;
+  font-weight:950!important;line-height:1.5!important;letter-spacing:0!important;
+  text-shadow:0 2px 8px rgba(0,0,0,.3)!important;overflow-wrap:anywhere!important;
+  background:none!important;-webkit-background-clip:border-box!important;
+}
+#substitutionView .subx-review-absent-subject{
+  display:inline-flex!important;align-items:center;justify-content:center;min-height:34px;padding:7px 13px!important;
+  border:1px solid rgba(242,211,145,.48)!important;border-radius:12px!important;
+  background:linear-gradient(135deg,rgba(213,166,74,.22),rgba(255,255,255,.10))!important;
+  color:#ffe6ae!important;-webkit-text-fill-color:#ffe6ae!important;
+  font-family:'Cairo','Tajawal',sans-serif!important;font-size:12px!important;font-weight:900!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+}
+#substitutionView .subx-review-period-summary{
+  flex:0 0 auto!important;border-color:rgba(255,255,255,.28)!important;
+  background:rgba(255,255,255,.12)!important;color:#ffe6ae!important;
+}
+#substitutionView .subx-review-slots{display:grid!important;gap:16px!important;padding:14px!important}
+#substitutionView .subx-review-slot{
+  border:1.5px solid hsl(var(--royal-period-hue,165) 48% 48% / .44)!important;
+  border-radius:20px!important;
+  background:linear-gradient(145deg,hsl(var(--royal-period-hue,165) 62% 96% / .88),rgba(255,255,255,.84))!important;
+  box-shadow:0 9px 23px hsl(var(--royal-period-hue,165) 38% 35% / .12),inset 0 1px 0 rgba(255,255,255,.88)!important;
+}
+#substitutionView .subx-review-slot-head{
+  display:flex!important;align-items:center!important;justify-content:stretch!important;
+  padding:13px 13px 8px!important;border:0!important;
+  background:linear-gradient(110deg,hsl(var(--royal-period-hue,165) 62% 93% / .9),rgba(255,255,255,.5))!important;
+}
+#substitutionView .subx-review-slot-ident{
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:stretch!important;
+  flex-wrap:nowrap!important;gap:9px!important;width:100%!important;min-width:0!important;
+}
+#substitutionView .subx-review-period-pill{
+  display:flex!important;flex:1 1 68%!important;min-width:0!important;min-height:56px!important;
+  align-items:center!important;justify-content:center!important;gap:12px!important;
+  padding:10px 18px!important;border:1px solid rgba(238,211,151,.7)!important;border-radius:15px!important;
+  background:linear-gradient(125deg,hsl(var(--royal-period-hue,165) 56% 29%),hsl(var(--royal-period-hue,165) 62% 21%))!important;
+  color:#fff!important;font-size:17px!important;font-weight:950!important;
+  box-shadow:0 9px 20px hsl(var(--royal-period-hue,165) 48% 28% / .24),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+#substitutionView .subx-review-period-pill span{font-size:14px!important;color:rgba(255,255,255,.94)!important}
+#substitutionView .subx-review-period-pill b{
+  color:#fff!important;font-size:23px!important;font-weight:1000!important;
+  font-variant-numeric:tabular-nums!important;letter-spacing:.02em!important;
+}
+#substitutionView .subx-review-class-pill{
+  display:inline-flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:center!important;
+  min-height:40px!important;padding:7px 10px!important;border:1px solid rgba(19,72,80,.14)!important;
+  border-radius:12px!important;background:rgba(255,255,255,.76)!important;color:#60727d!important;
+  font-size:10px!important;font-weight:800!important;white-space:nowrap!important;
+}
+#substitutionView .subx-review-class-pill b{color:#294957!important;font-size:11px!important}
+#substitutionView .subx-review-slot-body{padding:10px 14px 15px!important}
+#substitutionView .subx-review-candidates{display:grid!important;grid-template-columns:1fr!important;gap:9px!important}
+#substitutionView .subx-candidate-card{
+  border-color:hsl(var(--royal-period-hue,165) 38% 58% / .26)!important;
+  background:linear-gradient(145deg,rgba(255,255,255,.91),hsl(var(--royal-period-hue,165) 48% 96% / .76))!important;
+}
+#substitutionView .subx-candidate-rank{min-width:42px!important;min-height:32px!important;padding:5px 10px!important;font-size:12px!important}
+#substitutionView .subx-candidate-card:first-child .subx-candidate-rank{
+  min-width:78px!important;border-color:rgba(255,255,255,.82)!important;
+  background:linear-gradient(135deg,#f7e7b6,#d6ad56)!important;color:#26374b!important;
+}
+#substitutionView .subx-candidate-name{
+  color:#102d43!important;-webkit-text-fill-color:#102d43!important;
+  font-size:clamp(15px,3.7vw,17px)!important;font-weight:950!important;line-height:1.6!important;
+}
+html.dark #substitutionView .subx-review-absent-head{
+  background:radial-gradient(circle at 8% 0%,rgba(213,173,89,.16),transparent 38%),linear-gradient(118deg,#071321 0%,#102f43 58%,#064b43 100%)!important;
+}
+html.dark #substitutionView .subx-review-absent-name{color:#fff!important;-webkit-text-fill-color:#fff!important}
+html.dark #substitutionView .subx-review-absent-subject{color:#ffe6ae!important;-webkit-text-fill-color:#ffe6ae!important}
+html.dark #substitutionView .subx-review-slot{
+  border-color:hsl(var(--royal-period-hue,165) 48% 56% / .42)!important;
+  background:linear-gradient(145deg,hsl(var(--royal-period-hue,165) 42% 18% / .72),rgba(9,31,47,.94))!important;
+}
+html.dark #substitutionView .subx-review-slot-head{
+  background:linear-gradient(110deg,hsl(var(--royal-period-hue,165) 40% 22% / .78),rgba(11,39,52,.72))!important;
+}
+html.dark #substitutionView .subx-review-period-pill{
+  background:linear-gradient(125deg,hsl(var(--royal-period-hue,165) 48% 30%),hsl(var(--royal-period-hue,165) 54% 19%))!important;
+}
+html.dark #substitutionView .subx-review-class-pill{background:rgba(14,43,52,.84)!important;color:#c5dcd4!important}
+html.dark #substitutionView .subx-review-class-pill b{color:#f1f7f4!important}
+html.dark #substitutionView .subx-candidate-card{
+  border-color:hsl(var(--royal-period-hue,165) 42% 58% / .25)!important;
+  background:linear-gradient(145deg,rgba(17,54,60,.93),rgba(9,31,47,.94))!important;
+}
+html.dark #substitutionView .subx-candidate-name{color:#f2f8f5!important;-webkit-text-fill-color:#f2f8f5!important}
+@media(max-width:640px){
+ #substitutionView .subx-review-absent-head{align-items:flex-start!important;flex-direction:column!important;padding:16px!important}
+ #substitutionView .subx-review-absent-title{width:100%!important;gap:7px 10px!important}
+ #substitutionView .subx-review-absent-name{font-size:21px!important}
+ #substitutionView .subx-review-period-summary{width:100%!important;justify-content:flex-start!important}
+ #substitutionView .subx-review-slots{padding:10px!important;gap:13px!important}
+ #substitutionView .subx-review-slot-ident{gap:7px!important}
+ #substitutionView .subx-review-period-pill{min-height:54px!important;flex-basis:66%!important;padding:9px 11px!important}
+ #substitutionView .subx-review-period-pill b{font-size:22px!important}
+ #substitutionView .subx-review-class-pill{min-width:0!important;max-width:34%!important;padding:6px 8px!important;white-space:normal!important;text-align:center!important}
+ #substitutionView .subx-candidate-top{grid-template-columns:auto minmax(0,1fr)!important}
+ #substitutionView .subx-candidate-tag{grid-column:1/-1!important}
+}
+@media(max-width:360px){
+ #substitutionView .subx-review-period-pill{gap:7px!important;padding:8px!important;font-size:14px!important}
+ #substitutionView .subx-review-period-pill b{font-size:20px!important}
+ #substitutionView .subx-review-class-pill{font-size:9px!important}
+}
+</style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
+
+
 
 
 

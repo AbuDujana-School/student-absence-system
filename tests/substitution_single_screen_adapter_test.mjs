@@ -446,7 +446,7 @@ test('candidate cards display rank, teacher name and only concise occupied-perio
  const end=html.indexOf("}).join('');",start);
  assert.ok(start>=0&&end>start);
  const cards=html.slice(start,end);
- assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+ assert.match(cards,/rankLabel=rankIndex===0\?'الأنسب':new Intl\.NumberFormat\('en-US'\)\.format\(rankIndex\+1\)/);
  assert.match(cards,/esc\(option\.teacherName\)/);
  assert.match(cards,/reserveCandidateTeachingText\(option\)/);
  assert.match(cards,/اختيار هذا المعلم/);
@@ -511,7 +511,7 @@ test('reserve statistics use persisted teacher period counts without rendering t
  const cards=html.slice(cardsStart,cardsEnd);
  assert.ok(cardsStart>=0&&cardsEnd>cardsStart);
  assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
- assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+ assert.match(cards,/rankLabel=rankIndex===0\?'الأنسب':new Intl\.NumberFormat\('en-US'\)\.format\(rankIndex\+1\)/);
 });test('reserve plan summary removes the fairness visualization and keeps operational coverage counts',()=>{
  const metricsStart=html.indexOf('function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames){');
  const metricsEnd=html.indexOf('function renderPlan(){',metricsStart);
@@ -615,4 +615,17 @@ test('official reserve PDF titles use the actual archived lesson subjects and ke
  assert.ok(rangeStart>=0&&rangeEnd>rangeStart);
  assert.match(html.slice(rangeStart,rangeEnd),/reserveArchiveSubjectTitle\?\.\(state\.records/);
  assert.match(html.slice(rangeStart,rangeEnd),/subjectTitle===title\?title:subjectTitle\+' — '\+departmentName/);
+});
+
+
+test('absent-teacher groups show the subject beside a clear name and order lesson cards by ascending period',()=>{
+ const start=html.indexOf('function renderPlan(){');
+ const end=html.indexOf('async function fetchSavedReserveReviewState',start);
+ assert.ok(start>=0&&end>start);
+ const renderer=html.slice(start,end);
+ assert.match(renderer,/rows\.sort\(\(a,b\)=>Number\(a\.item\?\.period\|\|0\)-Number\(b\.item\?\.period\|\|0\)\)/);
+ assert.match(renderer,/subx-review-absent-subject/);
+ assert.doesNotMatch(renderer,/subx-review-subject-pill/);
+ assert.match(renderer,/style="--royal-period-hue:'\+periodHue\+'/);
+ assert.match(renderer,/new Intl\.NumberFormat\('en-US'\)\.format\(periodNumber\)/);
 });
