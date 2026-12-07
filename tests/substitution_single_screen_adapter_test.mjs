@@ -344,3 +344,50 @@ test('absence reason picker has the five requested glass colors and mobile botto
  assert.ok(workflow.includes('background:linear-gradient(135deg,#064E3B,#047857)!important'));
  assert.ok(workflow.includes('data-absence-reason-confirm'));
 });
+
+
+const royalStyle=html.match(/<style id="substitution-royal-twilight-glass-v1">([\\s\\S]*?)<\\/style>/)?.[1]||'';
+const royalAdapter=html.match(/<script id="substitution-royal-twilight-glass-adapter-v1">([\\s\\S]*?)<\\/script>/)?.[1]||'';
+
+test('Royal Twilight visual layer is scoped to substitutionView and respects dark mode and reduced motion',()=>{
+ assert.ok(royalStyle.length>12000);
+ assert.match(royalStyle,/#substitutionView/);
+ assert.match(royalStyle,/html\\.dark #substitutionView/);
+ assert.match(royalStyle,/@media\\(prefers-reduced-motion:reduce\\)/);
+ assert.match(royalStyle,/blur\\(22px\\) saturate\\(155%\\)/);
+ assert.doesNotMatch(royalStyle,/^\\s*(?:body|html|:root)\\s*\\{/m);
+});
+
+test('Royal glass navigation is attached to the real single-screen adapter and reuses its existing screen router',()=>{
+ assert.ok(royalAdapter.length>1800);
+ assert.match(royalAdapter,/wrapper\\.insertBefore\\(nav,hub\\)/);
+ assert.match(royalAdapter,/data-subx-tab/);
+ assert.match(royalAdapter,/window\\.subxNavigateToScreen\\(button\\.dataset\\.royalTarget,false\\)/);
+ assert.match(royalAdapter,/window\\.substitutionArchiveOnlyMode===true/);
+ assert.match(royalAdapter,/aria-selected/);
+ assert.match(royalStyle,/position:fixed/);
+ assert.match(royalStyle,/env\\(safe-area-inset-bottom/);
+});
+
+test('Royal period tiles are coloured from the live rendered period number, not hard-coded allocation weights',()=>{
+ assert.match(royalAdapter,/subx-review-period-pill b/);
+ assert.match(royalAdapter,/periodHues=\\[165,185,205,225,250,278,308,338\\]/);
+ assert.match(royalAdapter,/periodHues\\[\\(period-1\\)%periodHues\\.length\\]/);
+ assert.match(royalStyle,/--royal-period-hue/);
+ assert.doesNotMatch(royalAdapter,/getSubstitutionPeriodPoints|effortPoints|substitutionGeneratePlan|substitutionSavePlan|substitutionShareWhatsapp|substitutionPrintPdf/);
+});
+
+test('Royal mobile navigation keeps the existing floating action bar above it and leaves safe-area space',()=>{
+ assert.match(royalStyle,/@media\\(max-width:819px\\)/);
+ assert.match(royalStyle,/bottom:calc\\(84px \\+ env\\(safe-area-inset-bottom/);
+ assert.match(royalStyle,/padding-bottom:calc\\(142px \\+ env\\(safe-area-inset-bottom/);
+ assert.match(royalStyle,/@media\\(max-width:360px\\)/);
+});
+
+test('Royal presentation leaves the canonical reserve workflow, save, WhatsApp and PDF handlers in place',()=>{
+ assert.match(html,/window\\.substitutionGeneratePlan/);
+ assert.match(html,/window\\.substitutionSavePlan/);
+ assert.match(html,/window\\.substitutionShareWhatsapp/);
+ assert.match(html,/window\\.substitutionPrintPdf/);
+ assert.match(html,/id="substitution-royal-twilight-glass-adapter-v1"/);
+});
