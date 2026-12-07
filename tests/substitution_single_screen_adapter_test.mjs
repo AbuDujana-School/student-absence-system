@@ -441,6 +441,12 @@ test('reserve edit and archive styling stays scoped and does not override permis
  assert.doesNotMatch(royalStyle,/#subxSchoolArchiveCard\s*\{\s*display:\s*(?:block|grid|flex)/);
 });
 
+
+test('department archive remains hidden in archive-only mode even when ordinary department access exists',()=>{
+ assert.match(html,/const archiveOnly=window\.substitutionArchiveOnlyMode===true/);
+ assert.match(html,/departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!\(access\?\.canView===true&&access\?\.canViewDepartmentArchive===true\)\)/);
+});
+
 test('archive and edit workflows keep their original server-side permission and editability gates',()=>{
  assert.match(html,/access\?\.canViewDepartmentArchive===true/);
  assert.match(html,/access\?\.canViewSchoolwide===true/);
