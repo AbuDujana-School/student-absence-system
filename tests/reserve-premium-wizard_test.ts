@@ -22,8 +22,10 @@ Deno.test("visible reserve date step uses one clickable Arabic date card and a n
   assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
   assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
   assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
-  assert(reserveWorkflow.includes("enableDirectNativePicker();"), "The actual native date input must cover the visible date box for direct taps");
-  assert(reserveWorkflow.includes("dateInput.classList.add(\"subx-date-native-overlay\")"), "The native date input must be the full-size touch target");
+  assert(reserveWorkflow.includes("enableDirectNativePicker();"), "Browsers without showPicker must retain the direct native hit target");
+  assert(reserveWorkflow.includes("typeof dateInput.showPicker===\"function\""), "Modern browsers must use the native showPicker API");
+  assert(reserveWorkflow.includes("dateInput.showPicker();"), "The date card must open the native picker from a real button click");
+  assert(reserveWorkflow.includes("subx-date-native-api-target"), "The API target must remain rendered without intercepting clicks");
   assert(reserveWorkflow.includes("defaultDistributionDate=()=>todayValue()"), "The default distribution date must be today in Muscat time");
   assert(reserveWorkflow.includes("schoolDay(selected)"), "Manually selected Friday and Saturday dates must still be normalized");
   assert(reserveWorkflow.includes("distributionDate.min=today"), "The original date input must preserve its no-past guard");

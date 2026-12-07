@@ -2255,17 +2255,39 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     dateInput.tabIndex=-1;
     const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
     const enableDirectNativePicker=()=>{
-      // iOS Safari does not implement HTMLInputElement.showPicker(). Keep the
-      // real date input as the transparent hit target over the visible date card.
+      // Older Safari and browsers without showPicker keep the real native
+      // input as the transparent hit target over the complete visible card.
+      dateInput.classList.remove("subx-date-native-api-target");
       dateInput.classList.add("subx-date-native-overlay");
       dateInput.tabIndex=0;
       dateButton?.setAttribute("aria-hidden","true");
       if(dateButton)dateButton.tabIndex=-1;
     };
-    // Always put the real native date input over the entire visible date box.
-    // Calling showPicker() from a separate button is unreliable on some mobile
-    // browsers; a direct hit target lets the browser open its own picker.
-    enableDirectNativePicker();
+    const enableButtonShowPicker=()=>{
+      // Modern desktop and mobile browsers open the same native date picker
+      // from a genuine button activation; the input remains rendered but does
+      // not intercept the button's pointer or keyboard events.
+      dateInput.classList.remove("subx-date-native-overlay");
+      dateInput.classList.add("subx-date-native-api-target");
+      dateInput.tabIndex=-1;
+      dateButton?.removeAttribute("aria-hidden");
+      if(dateButton)dateButton.tabIndex=0;
+    };
+    if(typeof dateInput.showPicker==="function"){
+      enableButtonShowPicker();
+      dateButton?.addEventListener("click",()=>{
+        try{
+          // Must run synchronously in the user's click activation.
+          dateInput.showPicker();
+        }catch(error){
+          // Some embedded/older browser shells expose the method but cannot
+          // display it. Fall back to the direct native-input hit target.
+          enableDirectNativePicker();
+        }
+      });
+    }else{
+      enableDirectNativePicker();
+    }
 
     const numberFormat=new Intl.NumberFormat("ar-OM");
     const dateParts=value=>String(value||"").split("-").map(Number);
