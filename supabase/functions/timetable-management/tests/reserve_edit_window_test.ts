@@ -1,4 +1,4 @@
-import { isSubstitutionDayOpen } from "../reserve_edit_window.ts";
+import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "../reserve_edit_window.ts";
 
 Deno.test("saved reserve assignments remain editable until Muscat midnight", () => {
   const today = "2026-11-25";
@@ -13,7 +13,7 @@ Deno.test("saved reserve assignments remain editable until Muscat midnight", () 
 
 Deno.test("saved reserve edit preview is separate from the per-period new-assignment gate", async () => {
   const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
-  const importPresent = source.includes('import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";');
+  const importPresent = source.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "./reserve_edit_window.ts";');
   if (!importPresent) throw new Error("The timetable edge function must use the shared Muscat-day edit-window helper");
   if (!source.includes("return isSubstitutionDayOpen(assignmentDate);")) throw new Error("The saved-assignment edit predicate must use the exact Muscat day window");
   if (!source.includes("const forEdit=body.forEdit===true;")) throw new Error("Only explicit saved-edit preview requests may open candidate suggestions after lesson time");
@@ -22,4 +22,51 @@ Deno.test("saved reserve edit preview is separate from the per-period new-assign
   if (!source.includes('teacher.role!=="teacher"||!activeTeachingTeacherNames.has(teacher.name)')) throw new Error("The edit search must exclude inactive or non-teaching directory entries");
   if (!source.includes("const reservePeriods=(assignmentRows||[]).filter")) throw new Error("The edit search must include saved reserve assignments when calculating busy periods");
   if (!source.includes("const occupiedPeriods=[...new Set([...teachingPeriods,...reservePeriods])]")) throw new Error("The edit search must combine timetable and saved reserve busy periods");
+});
+
+
+Deno.test("expired lesson assignment is allowed only on the current Muscat school day", () => {
+  const today = "2026-11-25";
+  const afterLessonEnd = Date.parse("2026-11-25T12:00:00.000Z");
+  const beforeMuscatMidnight = Date.parse("2026-11-25T19:59:59.999Z");
+  const atMuscatMidnight = Date.parse("2026-11-25T20:00:00.000Z");
+
+  if (!canAssignExpiredSubstitutionPeriodToday(today, today, afterLessonEnd)) {
+    throw new Error("An expired lesson must remain recordable during the same Muscat school day");
+  }
+  if (!canAssignExpiredSubstitutionPeriodToday(today, today, beforeMuscatMidnight)) {
+    throw new Error("The exception must remain available until Muscat midnight");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday("2026-11-24", today, afterLessonEnd)) {
+    throw new Error("Past school days must remain blocked");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday("2026-11-26", today, afterLessonEnd)) {
+    throw new Error("Future dates must not use the expired-period exception");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday(today, "2026-11-26", atMuscatMidnight)) {
+    throw new Error("The previous day's exception must close exactly at Muscat midnight");
+  }
+  if (canAssignExpiredSubstitutionPeriodToday("2026-02-30", "2026-02-30", afterLessonEnd)) {
+    throw new Error("Invalid calendar dates must never be accepted");
+  }
+});
+
+
+Deno.test("new reserve preview and save paths share the current-day expired-period exception", async () => {
+  const source = await Deno.readTextFile(new URL("../index.ts", import.meta.url));
+  if (!source.includes("!isSubstitutionPeriodOpen(assignmentDate,period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat)")) {
+    throw new Error("Single assignment save must allow ended lessons only on today's Muscat date");
+  }
+  if (!source.includes("normalized.some((item:any)=>!isSubstitutionPeriodOpen(assignmentDate,item.period,periodTimings)&&!canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat))")) {
+    throw new Error("Batch save must apply the same current-day exception");
+  }
+  if (!source.includes("isSubstitutionPeriodOpen(date,lesson.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(date,todayInMuscat)")) {
+    throw new Error("Single preview must expose candidates for today's ended lessons");
+  }
+  if (!source.includes("isSubstitutionPeriodOpen(assignmentDate,cell.period,periodTimings)||canAssignExpiredSubstitutionPeriodToday(assignmentDate,todayInMuscat)")) {
+    throw new Error("Batch preview must include today's ended lessons");
+  }
+  if (!source.includes("v_date is distinct from (now() at time zone 'Asia/Muscat')::date")) {
+    throw new Error("The SQL creation RPC must enforce the same strict Muscat-day boundary");
+  }
 });
