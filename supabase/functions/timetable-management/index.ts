@@ -1845,7 +1845,22 @@ async function handle(req: Request) {
       if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return reply(400,{error:"تاريخ الغياب غير صالح."});
       if(date&&date<todayInMuscat&&["timetable_substitution_preview","timetable_substitution_batch_preview"].includes(actionName))return reply(409,{error:"لا يمكن توزيع أو تعديل احتياط بتاريخ فائت."});
       const absentTeachers=getVisibleAbsentTeachers(dayCells.map((c:any)=>({matchedTeacherName:c.matched_teacher_name?String(c.matched_teacher_name):null,status:String(c.cell_status||"")})),directory,actorDepartmentId,principal.type==="admin");
-      if(!absentTeacherName && !["timetable_substitution_batch_preview","timetable_substitution_batch_save","timetable_substitution_stats","timetable_substitution_archive","timetable_substitution_update","timetable_substitution_update_batch"].includes(String(body.action||"")))return reply(200,{ok:true,active:true,version:activeVersion,absentTeachers});
+      if(!absentTeacherName && !["timetable_substitution_batch_preview","timetable_substitution_batch_save","timetable_substitution_stats","timetable_substitution_archive","timetable_substitution_update","timetable_substitution_update_batch"].includes(String(body.action||""))){
+        const lessonsByAbsentTeacher=absentTeachers.map((teacherName:string)=>({
+          absentTeacherName:teacherName,
+          lessons:dayCells.filter((cell:any)=>String(cell.matched_teacher_name||"")===teacherName&&String(cell.cell_status||"")==="teaching")
+            .map((cell:any)=>({
+              period:Number(cell.period),
+              className:Array.isArray(cell.class_sections)?cell.class_sections.join("، "):"",
+              subject:String(cell.subject||""),
+            }))
+            .filter((lesson:any)=>Number.isInteger(lesson.period)&&lesson.period>0)
+            .sort((a:any,b:any)=>a.period-b.period),
+        }));
+        const periodCount=Number(activeVersion.period_count||0);
+        return reply(200,{ok:true,active:true,version:activeVersion,periodCount,absentTeachers,lessonsByAbsentTeacher,
+          periodPointsByPeriod:Array.from({length:Math.max(0,Math.min(8,periodCount))},(_,index)=>({period:index+1,points:getSubstitutionPeriodPoints(index+1)}))});
+      }
       const timetable:TimetableEntry[]=dayCells.filter((c:any)=>c.matched_teacher_name).map((c:any)=>({teacherId:String(c.matched_teacher_name),weekday:String(c.weekday),period:Number(c.period),className:Array.isArray(c.class_sections)?c.class_sections.join("، "):"",subject:String(c.subject||""),status:c.cell_status}));
       const assignmentRows=await fetchAllSubstitutionRows((from,to)=>db.from("timetable_assignments")
         .select("id,version_id,source_cell_id,teacher_name,absent_teacher_name,assignment_type,weekday,period,status,assignment_date,class_sections,subject,reserve_reason,absence_reason")
