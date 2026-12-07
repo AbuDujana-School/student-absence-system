@@ -11,3 +11,17 @@ export function isSubstitutionDayOpen(assignmentDate: unknown, now = Date.now())
   const endOfAssignmentDay = Date.UTC(year, month - 1, day + 1, 0, 0, 0) - 4 * 60 * 60 * 1000;
   return now < endOfAssignmentDay;
 }
+
+/**
+ * New reserve assignments may be recorded after a lesson ends only on the
+ * current school day in Muscat. Past and future dates never use this exception.
+ */
+export function canAssignExpiredSubstitutionPeriodToday(
+  assignmentDate: unknown,
+  todayInMuscat: unknown,
+  now = Date.now(),
+): boolean {
+  const date = String(assignmentDate ?? "").trim();
+  const today = String(todayInMuscat ?? "").trim();
+  return date !== "" && date === today && isSubstitutionDayOpen(date, now);
+}
