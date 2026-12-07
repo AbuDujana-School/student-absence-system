@@ -83,6 +83,22 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
       readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
       return route.fulfill({ status: 200, headers, body: JSON.stringify({ archive: [] }) });
     }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_stats") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      const teachers = [{
+        teacherName: "QA بديل ألف", pointsBalance: 10, substitutionCount: 2, coveredAbsenceDays: 1,
+        periods: Array.from({ length: 8 }, (_, i) => ({ period: i + 1, count: i === 2 ? 2 : 0 }))
+      },{
+        teacherName: "QA بديل باء", pointsBalance: 18, substitutionCount: 1, coveredAbsenceDays: 1,
+        periods: Array.from({ length: 8 }, (_, i) => ({ period: i + 1, count: i === 5 ? 1 : 0 }))
+      }];
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({
+        ownStats: null, teachers, topPoints: teachers, mostSubstitutions: teachers,
+        mostCoveredAbsenceDays: teachers
+      }) });
+    }
     if (method !== "GET" && method !== "HEAD") {
       blockedWrites.push({ method, host: url.hostname, path: url.pathname, action: payload?.action || null });
       return route.fulfill({ status: 403, headers, body: '{"error":"read-only preview"}' });
@@ -418,6 +434,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     window.subxNavigateToScreen("stats", false);
   });
   await expect(page.locator("#subxScreen_stats")).toBeVisible();
+  await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-card")).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-cards")).toBeVisible();
+  await expectResponsiveNoOverflow(page, "reserve stats mobile cards");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: save("10-substitution-stats-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve stats light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -468,6 +489,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await absenteeCheckbox.click();
   const reasonDialog = page.locator("#timetableDailyAbsenceReasonModal");
   await expect(reasonDialog).toBeVisible();
+  await expect(page.locator("#substitutionView + #timetableDailyAbsenceReasonModal")).toBeVisible();
+  const reasonDialogStyle = await reasonDialog.locator(".tt-absence-reason-dialog").evaluate(node => ({
+    background: getComputedStyle(node).backgroundColor,
+    borderRadius: getComputedStyle(node).borderTopLeftRadius
+  }));
+  expect(reasonDialogStyle.borderRadius).not.toBe("0px");
   await expect(absenteeCheckbox).not.toBeChecked();
   await expect(reserveGenerateButton).toBeDisabled();
   await page.screenshot({ path: save("10-substitution-absence-reason-modal-mobile.png"), fullPage: true, animations: "disabled" });
@@ -476,6 +503,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await sickReasonOption.click();
   await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
   await reasonDialog.locator("[data-absence-reason-confirm]").click();
+  await expect(reasonDialog).toHaveCount(0);
   await expect(absenteeCheckbox).toBeChecked();
   await expect(absenteeCheckbox).toBeEnabled();
   await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: مرضية");
@@ -548,6 +576,13 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     ] } }));
     window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
       periodCount: 8,
+      animate: true,
+      periodPointsByPeriod: [
+        { period: 1, points: 1 }, { period: 2, points: 1 },
+        { period: 3, points: 1.5 }, { period: 4, points: 1.5 },
+        { period: 5, points: 3 }, { period: 6, points: 2.5 },
+        { period: 7, points: 4 }, { period: 8, points: 5 }
+      ],
       absentTeacherNames: ["QA غائب تجريبي"],
       assignments: [
         { rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 3, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 3.75, pointsBalance: 10 },
@@ -563,12 +598,27 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   await expect(page.locator("#subxBoardV2")).toBeVisible();
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head").nth(2)).toContainText("1.50 نقطة");
+  await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head").nth(5)).toContainText("2.50 نقطة");
+  await expect(page.locator("#subxBoardV2")).toHaveClass(/subx-v2-plan-arrived/);
   await expect(page.locator("#subxBoardV2Grid")).toContainText("3.75 نقطة جهد");
   await expect(page.locator("#subxBoardV2Grid")).toContainText("6.25 نقطة جهد");
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-saved")).toContainText("محفوظ مسبقاً");
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-unassigned")).toContainText("بانتظار بديل");
   await expect(page.locator("#subxBoardV2Fairness .subx-v2-meter-row")).toHaveCount(2);
   await expect(page.locator("#subxBoardV2Fairness")).toContainText("متوسط المجموعة الظاهرة");
+  await page.evaluate(() => {
+    const content = document.getElementById("subxCandidateDetailsV2Content");
+    content.innerHTML = '<section class="subx-review-absent"><article class="subx-review-slot" data-subx-review-row="0"><div class="subx-review-slot-body"><div class="subx-review-candidates"><button type="button" class="subx-candidate-card" data-subx-select-candidate="0">QA مرشح أصلي</button></div></div></article></section>';
+  });
+  await page.locator('#subxBoardV2Grid [data-subx-v2-open-row="0"]').click();
+  await expect(page.locator("#subxCandidateDetailsV2")).toHaveClass(/is-sheet-open/);
+  await expect(page.locator("#subxCandidateDetailsV2")).toHaveAttribute("aria-modal", "true");
+  await expect(page.locator("#subxCandidateDetailsV2 .subx-candidate-card")).toContainText("QA مرشح أصلي");
+  await expect(page.locator("#subxBoardV2CandidateBackdrop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#subxCandidateDetailsV2")).not.toHaveClass(/is-sheet-open/);
+  await expect(page.locator("#subxBoardV2CandidateBackdrop")).toHaveCount(0);
   await page.screenshot({ path: save("11-reserve-board-eight-periods-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("11-reserve-board-eight-periods-dark.png"), fullPage: true, animations: "disabled" });
@@ -577,6 +627,13 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   // The same board must follow the active version's returned period_count, not a fixed eight.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("subx:plan-rendered", { detail: {
     periodCount: 7,
+    animate: false,
+    periodPointsByPeriod: [
+      { period: 1, points: 1 }, { period: 2, points: 1 },
+      { period: 3, points: 1.5 }, { period: 4, points: 1.5 },
+      { period: 5, points: 3 }, { period: 6, points: 2.5 },
+      { period: 7, points: 4 }
+    ],
     absentTeacherNames: ["QA غائب تجريبي"],
     assignments: [{ rowIndex: 0, absentTeacherName: "QA غائب تجريبي", period: 7, className: "11/1", subject: "رياضيات", substituteTeacherName: "QA بديل ألف", effortPoints: 4.5, pointsBalance: 10 }],
     existingAssignments: [],
