@@ -24,6 +24,7 @@ async function showOnly(page, id) {
 
 
 async function expectResponsiveNoOverflow(page, section) {
+  const originalViewport = page.viewportSize() || { width: 1440, height: 1000 };
   for (const width of [360, 390, 430, 768, 1440]) {
     const height = width === 768 ? 1024 : width === 1440 ? 1000 : 844;
     await page.setViewportSize({ width, height });
@@ -36,7 +37,7 @@ async function expectResponsiveNoOverflow(page, section) {
       `${section}: horizontal overflow at ${width}px (${dimensions.document}px > ${dimensions.viewport}px)`
     ).toBeLessThanOrEqual(dimensions.viewport + 1);
   }
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize(originalViewport);
 }
 
 test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ browser }) => {
@@ -55,6 +56,52 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     let payload = null;
     try { payload = req.postDataJSON(); } catch (_) {}
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive_access") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          canView: true,
+          canViewDepartmentArchive: true,
+          canViewSchoolwide: true,
+          departmentId: "fixture-math",
+          departmentName: "قسم الرياضيات",
+          departments: [{ id: "fixture-math", name: "قسم الرياضيات" }]
+        })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_archive") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action, archiveScope: payload.archiveScope || "edit" });
+      const omanToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Muscat", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const shiftDay = (date, offset) => {
+        const next = new Date(date + "T00:00:00Z");
+        next.setUTCDate(next.getUTCDate() + offset);
+        return next.toISOString().slice(0, 10);
+      };
+      const forEdit = !payload.archiveScope;
+      const dates = forEdit ? [omanToday, shiftDay(omanToday, 1)] : [shiftDay(omanToday, -3), shiftDay(omanToday, -7)];
+      const archive = dates.map((assignmentDate, dayIndex) => ({
+        id: "fixture-reserve-" + dayIndex,
+        assignmentDate,
+        absentTeacherName: dayIndex ? "معلم تجريبي ثانٍ" : "معلم تجريبي",
+        substituteTeacherName: dayIndex ? "بديل تجريبي ثانٍ" : "بديل تجريبي",
+        period: dayIndex ? 3 : 1,
+        className: dayIndex ? "10/2" : "9/1",
+        subject: "رياضيات",
+        departmentName: "قسم الرياضيات",
+        reason: "احتياط",
+        absenceReason: "مرضية",
+        status: "assigned",
+        canEdit: forEdit,
+        canDelete: forEdit
+      }));
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ archive }) });
+    }
     // This endpoint uses POST as an RPC transport, but this exact action only reads
     // the available departments. Return a synthetic fixture and never reach Supabase.
     if (method === "POST" &&
@@ -65,6 +112,53 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
         status: 200,
         headers,
         body: JSON.stringify({ departments: [], actorDepartmentName: "قسم تجريبي" })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_batch_preview") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      const candidateOptions = [
+        { teacherName: "بديل تجريبي", pointsBalance: 5.25, effortPoints: 1, streakPenalty: 0, sameDayPenalty: 0, compensationBalance: 0, candidateScore: 6.25, dailyTeachingCount: 2, teachingPeriods: [1, 3], occupiedPeriods: [1, 3], loadLabel: "نصاب خفيف" },
+        { teacherName: "بديل تجريبي ثانٍ", pointsBalance: 12, effortPoints: 1.25, streakPenalty: 15, sameDayPenalty: 10, compensationBalance: 2, candidateScore: 37.5, dailyTeachingCount: 3, teachingPeriods: [1, 2, 3], occupiedPeriods: [1, 2, 3], loadLabel: "نصاب متوسط" }
+      ];
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          ok: true,
+          active: true,
+          weekday: payload.weekday,
+          assignmentDate: payload.assignmentDate,
+          assignments: [{ absentTeacherName: "معلم تجريبي", substituteTeacherName: "بديل تجريبي", systemSuggestedSubstituteTeacherName: "بديل تجريبي", period: 1, className: "9/1", subject: "رياضيات", candidateOptions, additionalCandidateOptions: [] }],
+          existingAssignments: [],
+          unassigned: [],
+          unassignedCount: 0
+        })
+      });
+    }
+    if (method === "POST" &&
+        url.pathname === "/functions/v1/timetable-management" &&
+        payload?.action === "timetable_substitution_stats") {
+      readOnlyFixtureRequests.push({ method, host: url.hostname, path: url.pathname, action: payload.action });
+      const periods = counts => Array.from({ length: 8 }, (_, index) => ({ period: index + 1, count: counts[index] || 0 }));
+      const teachers = [
+        { teacherName: "معلم تجريبي", pointsBalance: 8.5, substitutionCount: 5, coveredAbsenceDays: 2, periods: periods([1, 1, 0, 1, 1, 0, 1, 0]) },
+        { teacherName: "معلم تجريبي ثانٍ", pointsBalance: 3.25, substitutionCount: 3, coveredAbsenceDays: 1, periods: periods([0, 1, 1, 0, 0, 1, 0, 0]) },
+        { teacherName: "معلمة تجريبية", pointsBalance: -1.5, substitutionCount: 2, coveredAbsenceDays: 0, periods: periods([1, 0, 0, 0, 0, 0, 0, 1]) }
+      ];
+      return route.fulfill({
+        status: 200,
+        headers,
+        body: JSON.stringify({
+          ok: true,
+          periodCount: payload?.assignmentDate === "2026-12-10" ? 8 : 7,
+          ownStats: teachers[0],
+          teachers,
+          topPoints: teachers.slice().sort((a, b) => b.pointsBalance - a.pointsBalance),
+          mostSubstitutions: teachers.slice().sort((a, b) => b.substitutionCount - a.substitutionCount),
+          mostCoveredAbsenceDays: teachers.slice().sort((a, b) => b.coveredAbsenceDays - a.coveredAbsenceDays)
+        })
       });
     }
     if (method === "POST" &&
@@ -299,7 +393,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "morning assembly dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  await page.evaluate(() => { window.substitutionLoadStats = async () => {}; });
+  await page.evaluate(() => {
+    if (typeof window.substitutionLoadStats !== "function") throw new Error("Reserve statistics loader was not initialized");
+    window.__subxOriginalStatsLoader = window.substitutionLoadStats;
+    window.substitutionLoadStats = async () => {};
+  });
   await showOnly(page, "substitutionView");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
@@ -405,12 +503,196 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("hub", false);
   });
+  const royalHeaderVisual = await page.locator("#substitutionView header.subx-topbar").evaluate(header => {
+    const title = header.querySelector(".subx-main-heading");
+    const nav = document.querySelector("#substitutionView .subx-primary-nav");
+    return {
+      backgroundImage: getComputedStyle(header).backgroundImage,
+      titleClip: title ? getComputedStyle(title).backgroundClip : "",
+      titleFill: title ? getComputedStyle(title).webkitTextFillColor : "",
+      navPosition: nav ? getComputedStyle(nav).position : "",
+      navLabels: nav ? Array.from(nav.querySelectorAll("button")).map(button => button.textContent.trim()) : []
+    };
+  });
+  expect(royalHeaderVisual.backgroundImage).toContain("linear-gradient");
+  expect(royalHeaderVisual.backgroundImage).toContain("radial-gradient");
+  expect(royalHeaderVisual.titleClip).toBe("text");
+  expect(royalHeaderVisual.navPosition).toBe("sticky");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileRoyalNavPosition = await page.locator("#substitutionView .subx-primary-nav").evaluate(nav => getComputedStyle(nav).position);
+  expect(mobileRoyalNavPosition).toBe("fixed");
+  await expectResponsiveNoOverflow(page, "royal reserve navigation mobile");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  expect(royalHeaderVisual.navLabels).toEqual(["التوزيع", "التعديل", "الأرشيف", "الإحصائيات"]);
   await page.screenshot({ path: save("10-substitution-workspace.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution light");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-workspace-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "substitution dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+  // Render the actual statistics loader against a read-only synthetic response.
+  await page.evaluate(() => {
+    if (typeof window.__subxOriginalStatsLoader !== "function") throw new Error("Original reserve statistics loader was not preserved");
+    window.substitutionLoadStats = window.__subxOriginalStatsLoader;
+    window.subxNavigateToScreen("stats", false);
+  });
+  await expect(page.locator("#substitutionStatsPanel")).toBeVisible();
+  await expect(page.locator("#substitutionStatsContent")).toBeVisible();
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-panel")).toHaveCount(1);
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
+  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(10);
+  await expect(page.locator("#substitutionStatsContent .subx-stats-own-card")).toContainText("8.5");
+  await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-10"; });
+  await page.evaluate(() => window.substitutionLoadStats());
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
+  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(11);
+  await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-07"; });
+  await page.evaluate(() => window.substitutionLoadStats());
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-row:has(.is-negative)")).toHaveCount(1);
+  const lightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => {
+    const children = Array.from(node.children);
+    return children.map((child, index) => {
+      const rect = child.getBoundingClientRect();
+      const previous = children[index - 1]?.getBoundingClientRect();
+      const style = getComputedStyle(child);
+      return {
+        className: child.className,
+        top: Math.round(rect.top + scrollY),
+        height: Math.round(rect.height),
+        gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0,
+        display: style.display,
+        minHeight: style.minHeight
+      };
+    });
+  });
+  console.log("SUBX_STATS_LIGHT_LAYOUT " + JSON.stringify(lightStatsLayout));
+  expect(lightStatsLayout.every(item => item.height > 0)).toBe(true);
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
+  const mobileLightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
+    const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect();
+    return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0 };
+  }));
+  console.log("SUBX_STATS_MOBILE_LIGHT_LAYOUT " + JSON.stringify(mobileLightStatsLayout));
+  expect(mobileLightStatsLayout.slice(1, 6).every(item => item.gapBefore <= 16)).toBe(true);
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const darkStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
+    const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect(), style = getComputedStyle(child);
+    return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0, display: style.display, minHeight: style.minHeight };
+  }));
+  console.log("SUBX_STATS_DARK_LAYOUT " + JSON.stringify(darkStatsLayout));
+  expect(darkStatsLayout.slice(1, 6).every(item => item.gapBefore <= 16)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.substitutionLoadStats = async () => {};
+    window.subxNavigateToScreen("hub", false);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Edit workspace — only records explicitly marked editable by the synthetic server fixture are shown.
+  await page.evaluate(() => window.subxNavigateToScreen("edit", false));
+  await expect(page.locator("#subxEditMountArea article")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea .subx-edit-open-absent")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea .subx-edit-delete-group")).toHaveCount(2);
+  await expect(page.locator("#subxEditMountArea")).toContainText("توزيع نشط");
+  await page.screenshot({ path: save("10-substitution-edit-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve edit screen mobile");
+  await page.screenshot({ path: save("10-substitution-edit-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-edit-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve edit screen dark mobile");
+
+  // Reset to a real desktop viewport before capturing the archive desktop evidence.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Archive workspace — access scope and history are synthetic read-only server responses.
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    // Supply a synthetic, session-scoped token for the read-only archive fixture.
+    sessionStorage.setItem("abuDujana_appSession", "a".repeat(64));
+    window.substitutionArchiveOnlyMode = true;
+    window.subxNavigateToScreen("archive", false);
+  });
+  await expect(page.locator("#subxDepartmentArchiveCard")).toBeHidden();
+  await page.evaluate(() => window.subxNavigateToScreen("hub", false));
+  await page.evaluate(() => {
+    window.substitutionArchiveOnlyMode = false;
+    window.subxNavigateToScreen("archive", false);
+  });
+  await expect(page.locator("#subxArchiveStatus")).toContainText("اختر أرشيف القسم أو الأرشيف الشامل للمدرسة.", { timeout: 10000 });
+  await expect(page.locator("#subxDepartmentArchiveCard")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
+  await expect(page.locator("#subxDepartmentArchiveCard")).toHaveCSS("align-self", "start");
+  await expect(page.locator("#subxSchoolArchiveCard")).toHaveCSS("align-self", "start");
+  await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
+  const archiveHeaderSkin = await page.locator("#subxScreen_archive #subxArchiveMountArea > section:first-child > div.relative h2").evaluate(node => ({
+    color: getComputedStyle(node).color,
+    fill: getComputedStyle(node).webkitTextFillColor
+  }));
+  expect(archiveHeaderSkin.color).toBe("rgb(255, 248, 232)");
+  expect(archiveHeaderSkin.fill).toBe("rgb(255, 248, 232)");
+  await page.locator("#subxArchiveDepartmentOpen").click();
+  await expect(page.locator("#subxArchiveDepartmentPanel")).toBeVisible();
+  await expect(page.locator("#subxArchiveDepartmentFrom")).toBeVisible();
+  await page.locator("#subxArchiveDepartmentLoad").click();
+  await expect(page.locator("#subxArchiveDepartmentResults article")).toHaveCount(2);
+  await expect(page.locator("#subxArchiveDepartmentResults")).toContainText("معلم تجريبي");
+  await expect(page.locator("#subxArchiveDepartmentPrint")).toBeEnabled();
+  expect(page.viewportSize()).toEqual({ width: 1440, height: 1000 });
+  await page.screenshot({ path: save("10-substitution-archive-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const archiveDateDarkSkin = await page.evaluate(() => {
+    const input = document.querySelector("#subxArchiveDepartmentFrom");
+    const label = input?.closest("label");
+    return {
+      textFill: input ? getComputedStyle(input).webkitTextFillColor : "",
+      opacity: input ? getComputedStyle(input).opacity : "",
+      labelColor: label ? getComputedStyle(label).color : ""
+    };
+  });
+  expect(archiveDateDarkSkin.textFill).toBe("rgb(240, 248, 244)");
+  expect(archiveDateDarkSkin.opacity).toBe("1");
+  expect(archiveDateDarkSkin.labelColor).toBe("rgb(194, 215, 209)");
+  const archiveDarkContrast = await page.evaluate(() => {
+    const root = document.querySelector("#subxArchiveDepartmentResults");
+    const row = root?.querySelector("article>div>section .grid.rounded-xl");
+    const label = document.querySelector("#subxArchiveDepartmentPickerWrap>label");
+    return {
+      pickerLabel: label ? getComputedStyle(label).color : "",
+      rowValues: row ? Array.from(row.querySelectorAll(":scope>span")).map(node => getComputedStyle(node).color) : []
+    };
+  });
+  expect(archiveDarkContrast.pickerLabel).toBe("rgb(217, 233, 226)");
+  expect(archiveDarkContrast.rowValues).toEqual([
+    "rgb(141, 217, 191)",
+    "rgb(198, 216, 210)",
+    "rgb(241, 247, 244)",
+    "rgb(184, 204, 197)"
+  ]);
+  await page.screenshot({ path: save("10-substitution-archive-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive screen dark desktop");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectResponsiveNoOverflow(page, "reserve archive screen mobile");
+  await page.screenshot({ path: save("10-substitution-archive-mobile-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-archive-mobile-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive screen dark mobile");
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("dark");
+    window.subxNavigateToScreen("hub", false);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   // The production button now owns its inline SVG; wait for the smart screen to mount
   // and become active before asserting layout or activating the synthetic click target.
@@ -443,6 +725,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(reserveGenerateButton).toBeDisabled();
   await page.evaluate(() => {
     window.__reservePreviewButtonActivated = false;
+    if (typeof window.substitutionGeneratePlan !== "function") throw new Error("Canonical reserve planner is not available");
+    window.__reserveOriginalGeneratePlan = window.substitutionGeneratePlan;
     window.substitutionGeneratePlan = () => { window.__reservePreviewButtonActivated = true; };
   });
   await reserveGenerateButton.evaluate(button => button.click());
@@ -524,6 +808,77 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect.poll(() => page.evaluate(() => window.__reservePreviewButtonActivated)).toBe(true);
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_preview");
 
+  // Re-enable the canonical planner once against the read-only synthetic batch-preview fixture.
+  await page.evaluate(async () => {
+    window.substitutionGeneratePlan = window.__reserveOriginalGeneratePlan;
+    await window.substitutionGeneratePlan();
+  });
+  await expect(page.locator("#substitutionPlanAssignments .subx-candidate-fairness")).toHaveCount(2);
+  const scoredCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card").filter({ hasText: "6.25" });
+  await expect(scoredCandidate).toHaveCount(1);
+  await expect(scoredCandidate.locator(".subx-candidate-score-main")).toContainText("6.25");
+  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-effort")).toHaveCount(1);
+  await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-streak")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-wrap")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-balance")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-effort")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-average")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-labels")).toContainText("جهد الحصة");
+   await expect(scoredCandidate.locator(".subx-candidate-meter-average-label")).toContainText("متوسط مقدار الرصيد");
+   const meterStyle = await scoredCandidate.locator(".subx-candidate-meter").getAttribute("style");
+   expect(meterStyle).toContain("--meter-step:");
+   expect(meterStyle).toContain("--average-position:");
+  expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const selectedCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current");
+  await expect(selectedCandidate).toHaveCount(1);
+  const selectedCandidateSkin = await selectedCandidate.evaluate(card => ({
+    backgroundImage: getComputedStyle(card).backgroundImage,
+    color: getComputedStyle(card).color,
+    opacity: getComputedStyle(card).opacity,
+    scoreColor: getComputedStyle(card.querySelector(".subx-candidate-score-main strong")).color
+  }));
+  expect(selectedCandidateSkin.backgroundImage).toContain("rgb(6, 78, 59)");
+  expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
+  expect(selectedCandidateSkin.opacity).toBe("1");
+  expect(selectedCandidateSkin.scoreColor).toBe("rgb(255, 248, 232)");
+   const alternativeCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي ثانٍ"]');
+   await expect(alternativeCandidate).toHaveCount(1);
+   await alternativeCandidate.click();
+   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
+   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
+   await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
+  const planMetrics = page.locator("#substitutionPlanAssignments .subx-plan-live-metrics");
+  await expect(planMetrics).toHaveCount(1);
+  await expect(planMetrics).toHaveAttribute("role", "status");
+  await expect(planMetrics.locator('[data-metric="absentees"]')).toContainText("1");
+  await expect(planMetrics.locator('[data-metric="periods"]')).toContainText("1");
+  await expect(planMetrics.locator('[data-metric="spread"]')).toContainText("0");
+  const liveFairness = page.locator("#substitutionPlanAssignments .subx-live-fairness-panel");
+  await expect(liveFairness).toHaveCount(1);
+  await expect(liveFairness).toContainText("بديل تجريبي ثانٍ");
+  await expect(liveFairness).toContainText("13.25");
+  await expect(liveFairness.locator(".subx-live-fairness-segment")).toHaveCount(1);
+  await expect(liveFairness.locator(".subx-live-fairness-average")).toHaveCount(1);
+  await expect(liveFairness.locator(".subx-live-fairness-period-chip")).toContainText("ح1");
+  await page.screenshot({ path: save("10-substitution-live-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
+  const selectedTagSkin = await alternativeCandidate.locator(".subx-candidate-selected-tag").evaluate(tag => ({
+    color: getComputedStyle(tag).color,
+    backgroundImage: getComputedStyle(tag).backgroundImage
+  }));
+  expect(selectedTagSkin.color).toBe("rgb(23, 61, 66)");
+  expect(selectedTagSkin.backgroundImage).toContain("linear-gradient");
+  await page.locator("#toastContainer").evaluate(node => node.replaceChildren());
+  const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
+  await candidateReview.evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect(candidateReview).toBeInViewport();
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-light.png"), fullPage: false, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-candidate-fairness-mobile-dark.png"), fullPage: false, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve candidate scoring dark mobile");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   expect(blockedWrites).toEqual([]);
   expect(errors).toEqual([]);
   fs.writeFileSync(path.join(OUT, "evidence-summary.json"), JSON.stringify({
@@ -534,7 +889,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     blockedWriteAttempts: blockedWrites.length,
     browserErrors: errors.length,
     responsiveWidths: [360, 390, 430, 768, 1440],
-    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution"],
+    testedViews: ["dashboard", "administration hub", "student affairs", "weekly timetable", "duty periods", "duty class states", "morning assembly", "substitution", "reserve fairness dashboard", "reserve candidate scoring", "reserve edit screen", "reserve archive screen"],
     lightAndDarkModuleScreenshots: true,
     loginScreenshots: ["00-login-desktop.png", "00-login-mobile.png"],
     data: "Synthetic visual fixtures only; no school records, personal names, PINs or saved data."

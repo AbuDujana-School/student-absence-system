@@ -344,3 +344,281 @@ test('absence reason picker has the five requested glass colors and mobile botto
  assert.ok(workflow.includes('background:linear-gradient(135deg,#064E3B,#047857)!important'));
  assert.ok(workflow.includes('data-absence-reason-confirm'));
 });
+
+
+const royalStyle=html.match(/<style id="substitution-royal-twilight-glass-v1">([\s\S]*?)<\/style>/)?.[1]||'';
+const royalAdapter=html.match(/<script id="substitution-royal-twilight-glass-adapter-v1">([\s\S]*?)<\/script>/)?.[1]||'';
+
+test('Royal Twilight visual layer is scoped to substitutionView and respects dark mode and reduced motion',()=>{
+ assert.ok(royalStyle.length>12000);
+ assert.match(royalStyle,/#substitutionView/);
+ assert.match(royalStyle,/html\.dark #substitutionView/);
+ assert.match(royalStyle,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(royalStyle,/blur\(22px\) saturate\(155%\)/);
+ assert.doesNotMatch(royalStyle,/^\s*(?:body|html|:root)\s*\{/m);
+});
+
+test('Royal glass navigation is attached to the real single-screen adapter and reuses its existing screen router',()=>{
+ assert.ok(royalAdapter.length>1800);
+ assert.match(royalAdapter,/wrapper\.insertBefore\(nav,hub\)/);
+ assert.match(royalAdapter,/data-subx-tab/);
+ assert.match(royalAdapter,/window\.subxNavigateToScreen\(button\.dataset\.royalTarget,false\)/);
+ assert.match(royalAdapter,/window\.substitutionArchiveOnlyMode===true/);
+ assert.match(royalAdapter,/aria-selected/);
+ assert.match(royalStyle,/position:fixed/);
+ assert.match(royalStyle,/env\(safe-area-inset-bottom/);
+});
+
+test('Royal period tiles are coloured from the live rendered period number, not hard-coded allocation weights',()=>{
+ assert.match(royalAdapter,/subx-review-period-pill b/);
+ assert.match(royalAdapter,/periodHues=\[165,185,205,225,250,278,308,338\]/);
+ assert.match(royalAdapter,/periodHues\[\(period-1\)%periodHues\.length\]/);
+ assert.match(royalStyle,/--royal-period-hue/);
+ assert.doesNotMatch(royalAdapter,/getSubstitutionPeriodPoints|effortPoints|substitutionGeneratePlan|substitutionSavePlan|substitutionShareWhatsapp|substitutionPrintPdf/);
+});
+
+test('Royal mobile navigation keeps the existing floating action bar above it and leaves safe-area space',()=>{
+ assert.match(royalStyle,/@media\(max-width:819px\)/);
+ assert.match(royalStyle,/bottom:calc\(84px \+ env\(safe-area-inset-bottom/);
+ assert.match(royalStyle,/padding-bottom:calc\(142px \+ env\(safe-area-inset-bottom/);
+ assert.match(royalStyle,/@media\(max-width:360px\)/);
+});
+
+test('Royal presentation leaves the canonical reserve workflow, save, WhatsApp and PDF handlers in place',()=>{
+ assert.match(html,/window\.substitutionGeneratePlan/);
+ assert.match(html,/window\.substitutionSavePlan/);
+ assert.match(html,/window\.substitutionShareWhatsapp/);
+ assert.match(html,/window\.substitutionPrintPdf/);
+ assert.match(html,/id="substitution-royal-twilight-glass-adapter-v1"/);
+});
+
+
+test('the mounted reserve statistics panel is unhidden when its single-screen route is activated',()=>{
+ assert.match(html,/if\(stats\)\{screens\.stats\.append\(stats\);stats\.classList\.remove\('hidden'\);\}/);
+});
+
+test('live fairness dashboard uses scoped server statistics without recalculating points or changing ranking',()=>{
+ const start=html.indexOf('window.substitutionLoadStats=async function(){');
+ const end=html.indexOf('// Bind controls on view activation;',start);
+ assert.ok(start>=0&&end>start);
+ const loader=html.slice(start,end);
+ assert.match(loader,/action:'timetable_substitution_stats'/);
+ assert.match(loader,/data\.teachers/);
+ assert.match(loader,/item\.pointsBalance/);
+ assert.match(loader,/item\.substitutionCount/);
+ assert.match(loader,/item\.coveredAbsenceDays/);
+ assert.match(loader,/item\.periods/);
+ assert.match(loader,/data\.periodCount/);
+ assert.match(loader,/const activePeriodCount=Number\(data\.periodCount\)===8\?8:7/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
+ assert.match(loader,/subx-fairness-panel/);
+ assert.match(loader,/subx-period-panel/);
+ assert.match(loader,/تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم/);
+ assert.doesNotMatch(loader,/getSubstitutionPeriodPoints|calculateSubstitutionWorkloadScore|candidateScore\s*=/);
+});
+
+test('candidate cards display only the server-provided proposed effort and ranking breakdown',()=>{
+ assert.match(html,/option\.candidateScore/);
+ assert.match(html,/option\.effortPoints/);
+ assert.match(html,/option\.pointsBalance/);
+ assert.match(html,/option\.streakPenalty/);
+ assert.match(html,/option\.sameDayPenalty/);
+ assert.match(html,/option\.compensationBalance/);
+ assert.match(html,/مؤشر ترتيب الترشيح/);
+ assert.match(html,/جهد الحصة/);
+ assert.match(html,/رصيد الجهد السابق/);
+ assert.match(html,/غرامة التتابع/);
+ assert.match(html,/غرامة احتياط اليوم/);
+ assert.match(html,/subx-candidate-score-chip/);
+});
+
+test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
+ assert.match(royalStyle,/#substitutionView #subxEditMountArea/);
+ assert.match(royalStyle,/#substitutionView #subxArchiveMountArea/);
+ assert.match(royalStyle,/#subxDepartmentArchiveCard/);
+ assert.match(royalStyle,/#subxSchoolArchiveCard/);
+ assert.match(royalStyle,/subx-edit-open-absent/);
+ assert.match(royalStyle,/subx-edit-delete-group/);
+ assert.match(royalStyle,/@media\(max-width:640px\)/);
+ assert.doesNotMatch(royalStyle,/#subxDepartmentArchiveCard\s*\{\s*display:\s*(?:block|grid|flex)/);
+ assert.doesNotMatch(royalStyle,/#subxSchoolArchiveCard\s*\{\s*display:\s*(?:block|grid|flex)/);
+});
+
+
+test('department archive remains hidden in archive-only mode even when ordinary department access exists',()=>{
+ assert.match(html,/const archiveOnly=window\.substitutionArchiveOnlyMode===true/);
+ assert.match(html,/departmentCard\.classList\.toggle\('hidden',archiveOnly\|\|!\(access\?\.canView===true&&access\?\.canViewDepartmentArchive===true\)\)/);
+});
+
+test('archive and edit workflows keep their original server-side permission and editability gates',()=>{
+ assert.match(html,/access\?\.canViewDepartmentArchive===true/);
+ assert.match(html,/access\?\.canViewSchoolwide===true/);
+ assert.match(html,/r\.canEdit===true/);
+ assert.match(html,/record\.canDelete===true/);
+ assert.match(html,/data-edit-absent-day/);
+ assert.match(html,/data-delete-edit-day/);
+ assert.match(html,/window\.subxOpenSavedReserveReview/);
+ assert.match(html,/window\.timetableDailyCancelAbsentDistribution/);
+ assert.match(html,/archiveScope:mode/);
+ assert.match(html,/window\.timetableDailyPrintArchiveRange/);
+});
+
+test('reserve statistics derive seven or eight visible periods from the active timetable version',()=>{
+ const edge=fs.readFileSync(new URL('../supabase/functions/timetable-management/index.ts',import.meta.url),'utf8');
+ const statsStart=edge.indexOf('if(body.action==="timetable_substitution_stats")');
+ const statsEnd=edge.indexOf('\n      const absent=',statsStart);
+ assert.ok(statsStart>=0&&statsEnd>statsStart);
+ const statsHandler=edge.slice(statsStart,statsEnd);
+ assert.match(statsHandler,/periodCount:Number\(activeVersion\.period_count\|\|7\)/);
+ const loaderStart=html.indexOf('window.substitutionLoadStats=async function(){');
+ const loaderEnd=html.indexOf('// Bind controls on view activation;',loaderStart);
+ const loader=html.slice(loaderStart,loaderEnd);
+ assert.match(loader,/Number\(data\.periodCount\)===8\?8:7/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\},function\(_,i\)/);
+});
+
+
+test('candidate fairness meter uses the server balance and effort values with one-point ticks and a mean marker',()=>{
+ assert.match(html,/const meterOptions=candidates\.map\(candidate=>/);
+ assert.match(html,/candidate\.pointsBalance/);
+ assert.match(html,/candidate\.effortPoints/);
+ assert.match(html,/const averageEffort=meterOptions\.length/);
+ assert.match(html,/const averageProjected=meterOptions\.length/);
+ assert.match(html,/const meterStepPercent=\(100\/meterUnits\)/);
+ assert.match(html,/const meterUnits=Math\.max\(1,Math\.ceil/);
+ assert.match(html,/--balance-width:/);
+ assert.match(html,/--effort-width:/);
+ assert.match(html,/--average-position:/);
+ assert.match(html,/--period-color:hsl\(/);
+ assert.match(html,/subx-candidate-meter-average/);
+ assert.match(html,/نصاب التدريس اليومي/);
+ assert.match(html,/احتياط سابق اليوم/);
+ const css=html.match(/<style id="substitution-royal-twilight-glass-v1">([\s\S]*?)<\/style>/)?.[1]||'';
+ assert.match(css,/#substitutionView \.subx-candidate-meter/);
+ assert.match(css,/html\.dark #substitutionView \.subx-candidate-meter/);
+ assert.match(css,/repeating-linear-gradient/);
+ assert.match(css,/subx-candidate-meter:after/);
+ assert.match(css,/--meter-step/);
+ assert.match(css,/border-left:2px dashed/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+});
+
+
+test('live plan fairness panel projects only the persisted balance plus the selected engine effort',()=>{
+ const start=html.indexOf('function buildSubstitutionFairnessPanel(assignments){');
+ const end=html.indexOf('function renderPlan(){',start);
+ assert.ok(start>=0&&end>start,'The live fairness renderer must exist before the plan renderer');
+ const helper=html.slice(start,end);
+ assert.match(helper,/openingBalances/);
+ assert.match(helper,/selected\?\.effortPoints/);
+ assert.match(helper,/teacher\.openingBalance\+proposedEffort/);
+ assert.match(helper,/periodHues=\[165,185,205,225,250,278,308,338\]/);
+ assert.match(helper,/subx-live-fairness-segment/);
+ assert.match(helper,/subx-live-fairness-average/);
+ assert.doesNotMatch(helper,/candidateScore|streakPenalty|sameDayPenalty/);
+ assert.match(helper,/function buildSubstitutionPlanMetrics/);
+ assert.match(helper,/coveredCount=planned.length\+saved.length/);
+ assert.match(helper,/projectedBalance/);
+ assert.match(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
+ assert.match(html,/buildSubstitutionPlanMetrics\(assignments,existing,unassignedRows,currentAbsentNames,fairnessOverview\.entries\)/);
+ assert.match(html,/subx-plan-overview-grid/);
+});
+
+test('changing a selected reserve candidate re-renders the live fairness projection without altering ranking logic',()=>{
+ const start=html.indexOf('function selectSubstitutionPlanCandidate(rowIndex,teacherName){');
+ const end=html.indexOf('function reopenSubstitutionCandidateOptions',start);
+ assert.ok(start>=0&&end>start);
+ const handler=html.slice(start,end);
+ assert.match(handler,/item\.substituteTeacherName=selected\.teacherName/);
+ assert.match(handler,/renderPlan\(\)/);
+ const css=html.match(/<style id="subx-live-plan-fairness-board-v1">([\s\S]*?)<\/style>/)?.[1]||'';
+ assert.match(css,/#substitutionView \.subx-live-fairness-track/);
+ assert.match(css,/html\.dark #substitutionView \.subx-live-fairness-track/);
+ assert.match(css,/repeating-linear-gradient/);
+ assert.match(css,/grid-template-columns:320px minmax\(0,1fr\)/);
+ assert.match(css,/@media\(max-width:900px\)/);
+});
+
+test('WhatsApp reserve rows display the actual lesson subject from saved archive records',()=>{
+ const start=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
+ const end=html.indexOf('async function buildShareMessage(){',start);
+ assert.ok(start>=0&&end>start,'The pure saved-subject resolver must exist before the WhatsApp builder');
+ const helper=html.slice(start,end);
+ const resolve=new Function('window',helper+'; return resolveReserveShareSubject;')({});
+ const archive=[
+  {absentTeacherName:'معلم أ',period:2,className:'9/1',subject:'الرياضيات'},
+  {absentTeacherName:'معلم أ',period:3,className:'9/2',subject:'العلوم'},
+  {absentTeacherName:'معلم ب',period:2,className:'9/1',subject:'اللغة العربية'}
+ ];
+ assert.equal(resolve({className:'9/1'},archive,'معلم أ',2),'الرياضيات');
+ assert.equal(resolve({subject:'اللغة الإنجليزية',className:'9/1'},archive,'معلم أ',2),'اللغة الإنجليزية');
+ assert.equal(resolve({className:'9/2'},archive,'معلم أ',3),'العلوم');
+ assert.equal(resolve({className:'9/1'},archive,'معلم ب',2),'اللغة العربية');
+ assert.equal(resolve({className:'9/1'},archive,'معلم أ',3),'المادة غير محددة في السجل');
+ const share=html.slice(html.indexOf('async function buildShareMessage(){'),html.indexOf('window.substitutionShareWhatsapp=async function'));
+ assert.match(share,/resolveReserveShareSubject\(item,archiveRows,absentName,period\)/);
+ assert.match(share,/📖 \*المادة:\*/);
+ assert.match(share,/المادة غير محددة في السجل/);
+ assert.match(share,/getReserveAbsentTeacherDepartmentMap\(archiveRows/);
+});
+
+test('WhatsApp message builder uses saved department and the exact archived subject for each lesson',async()=>{
+ const resolverStart=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
+ const builderStart=html.indexOf('async function buildShareMessage(){',resolverStart);
+ const builderEnd=html.indexOf('window.substitutionShareWhatsapp=async function',builderStart);
+ const departmentStart=html.indexOf('function getReserveAbsentTeacherDepartmentMap(rows,teacherNames){');
+ const departmentEnd=html.indexOf('async function buildShareMessage(){',departmentStart);
+ assert.ok(resolverStart>=0&&builderStart>resolverStart&&builderEnd>builderStart);
+ assert.ok(departmentStart>=0&&departmentEnd>departmentStart);
+ const shareHelpers=html.slice(resolverStart,builderStart)+html.slice(departmentStart,departmentEnd)+html.slice(builderStart,builderEnd);
+ const archive=[
+  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:2,className:'9/1',subject:'الرياضيات',assignmentDate:'2026-12-07',status:'assigned'},
+  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:3,className:'9/2',subject:'العلوم',assignmentDate:'2026-12-07',status:'assigned'},
+  {absentTeacherName:'معلم ب',absentTeacherDepartment:'اللغة العربية',departmentName:'اللغة العربية',period:2,className:'9/1',subject:'اللغة العربية',assignmentDate:'2026-12-07',status:'assigned'}
+ ];
+ const currentPlan={
+  assignments:[
+   {absentTeacherName:'معلم أ',period:2,className:'9/1',subject:'',substituteTeacherName:'بديل الرياضيات'},
+   {absentTeacherName:'معلم أ',period:3,className:'9/2',subject:'',substituteTeacherName:'بديل العلوم'}
+  ],
+  existingAssignments:[],
+  unassigned:[]
+ };
+ const factory=new Function('window','currentPlan','currentAbsentNames','getToken','selectedDate','weekdayFor','appAuthRequest','dateLabel',
+   shareHelpers+'; return buildShareMessage;');
+ const build=factory({},currentPlan,['معلم أ'],()=> 'synthetic-session',()=> '2026-12-07',()=> 'الاثنين',
+   async()=>({archive}),()=> '7 ديسمبر 2026');
+ const message=await build();
+ assert.match(message,/قسم المعلم الغائب:\* `الرياضيات`/);
+ assert.match(message,/المادة:\* `الرياضيات`/);
+ assert.match(message,/المادة:\* `العلوم`/);
+ assert.match(message,/الصف `9\/1`[\s\S]*بديل الرياضيات/);
+ assert.match(message,/الصف `9\/2`[\s\S]*بديل العلوم/);
+ assert.doesNotMatch(message,/اللغة العربية/);
+});
+
+test('official reserve PDF titles use the actual archived lesson subjects and keep the department visible',()=>{
+ const helperStart=html.indexOf('window.reserveArchiveSubjectTitle=function(records,fallback){');
+ const helperEnd=html.indexOf('async function buildShareMessage(){',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart,'The shared archive subject title resolver must exist');
+ const browserWindow={};
+ const resolve=new Function('window',html.slice(helperStart,helperEnd)+'; return window.reserveArchiveSubjectTitle;')(browserWindow);
+ assert.equal(resolve([{subject:'الرياضيات'},{subject:'الرياضيات'}],'fallback'),'توزيع احتياط مادة الرياضيات');
+ assert.equal(resolve([{subject:'الرياضيات'},{subject:'العلوم'}],'fallback'),'توزيع احتياط مواد: الرياضيات، العلوم');
+ assert.equal(resolve([{subject:''},{}],'كشف عام'),'كشف عام');
+ const dailyPdf=html.slice(html.indexOf('window.substitutionPrintPdf=async function'),html.indexOf('window.substitutionLoadStats=async function'));
+ assert.match(dailyPdf,/reserveArchiveSubjectTitle\(records,'كشف توزيع حصص الاحتياط'\)/);
+ assert.match(dailyPdf,/showDepartment:true/);
+ const todayStart=html.indexOf('async function subxArchivePrintToday');
+ const todayEnd=html.indexOf('function subxArchiveMountLegacyTools',todayStart);
+ assert.ok(todayStart>=0&&todayEnd>todayStart);
+ const todayPdf=html.slice(todayStart,todayEnd);
+ assert.match(todayPdf,/reserveArchiveSubjectTitle\?\.\(records/);
+ assert.match(todayPdf,/showDepartment:true/);
+ const rangeStart=html.indexOf('function subxArchivePrintMode(mode){');
+ const rangeEnd=html.indexOf('function modeIsSchool(mode)',rangeStart);
+ assert.ok(rangeStart>=0&&rangeEnd>rangeStart);
+ assert.match(html.slice(rangeStart,rangeEnd),/reserveArchiveSubjectTitle\?\.\(state\.records/);
+ assert.match(html.slice(rangeStart,rangeEnd),/subjectTitle===title\?title:subjectTitle\+' — '\+departmentName/);
+});
