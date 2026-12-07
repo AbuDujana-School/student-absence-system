@@ -308,40 +308,52 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   const reserveDateCard = page.locator("#substitutionView .subx-date-card-enhanced");
   await expect(reserveDateCard).toHaveCount(1);
-  await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
-  await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
+  await expect(reserveDateCard.locator("#subxTodayDateText, .subx-date-today-box")).toHaveCount(0);
   await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
   await expect(reserveDateCard.locator("#subxDateFullText")).not.toBeEmpty();
   await expect(page.getByRole("button", { name: /التالي: تحديد المعلم الغائب/ })).toBeVisible();
   const defaultDateState = await page.evaluate(() => {
-    const today = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
-    const calendarTomorrowDate = new Date(today + "T00:00:00Z");
-    calendarTomorrowDate.setUTCDate(calendarTomorrowDate.getUTCDate() + 1);
-    const calendarTomorrow = calendarTomorrowDate.toISOString().slice(0, 10);
-    const expectedDistributionDate = today;
+    const today = window.getOmanLocalDate?.() || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Muscat" }).format(new Date());
+    const date = new Date(today + "T12:00:00Z");
+    if (date.getUTCDay() === 5 || date.getUTCDay() === 6) {
+      do { date.setUTCDate(date.getUTCDate() + 1); } while (date.getUTCDay() === 5 || date.getUTCDay() === 6);
+    }
+    const expectedDistributionDate = date.toISOString().slice(0, 10);
     const input = document.getElementById("substitutionDate");
     return {
       todayMin: input?.min,
       selectedDate: input?.value,
       expectedDistributionDate,
-      relativeLabel: input?.value === today ? "اليوم" : input?.value === calendarTomorrow ? "غدًا" : input?.value === expectedDistributionDate ? "أول يوم دراسي قادم" : "التاريخ المحدد",
       nativeDateInputPreserved: input?.type === "date",
-      oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions"),
+      oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-date-quick-actions"),
       visibleDateControls: Array.from(document.querySelectorAll("#substitutionView .subx-screen.is-visible button")).map(button => button.textContent.trim())
     };
   });
   expect(defaultDateState.todayMin).not.toBe("");
   expect(defaultDateState.selectedDate).toBe(defaultDateState.expectedDistributionDate);
-  await expect(reserveDateCard.locator("#subxDateRelativeText")).toHaveText(defaultDateState.relativeLabel);
   expect(defaultDateState.nativeDateInputPreserved).toBe(true);
   expect(defaultDateState.oldCalendarRemoved).toBe(true);
   expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
-  await page.evaluate(() => {
-    const input = document.getElementById("substitutionDate");
-    input.addEventListener("click", () => { input.dataset.testNativeDateTapped = "true"; }, { once: true });
-  });
-  await reserveDateCard.locator("#substitutionDate").click();
-  await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-date-tapped", "true");
+  await reserveDateCard.locator("#subxDateTomorrowButton").click();
+  const reserveCalendar = page.locator("#subxReserveCalendarDialog .subx-calendar-panel");
+  await expect(reserveCalendar).toBeVisible();
+  await expect(reserveCalendar.locator(".subx-calendar-weekdays span")).toHaveText(["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]);
+  const calendarStates = await page.locator("#subxReserveCalendarDialog .subx-calendar-day").evaluateAll(days => ({
+    weekends: days.filter(day => day.classList.contains("weekend")),
+    expired: days.filter(day => day.classList.contains("past")),
+    school: days.filter(day => day.classList.contains("school"))
+  }));
+  expect(calendarStates.weekends.length).toBeGreaterThan(0);
+  expect(calendarStates.weekends.every(day => day.disabled && getComputedStyle(day).color !== "rgba(0, 0, 0, 0)")).toBe(true);
+  expect(calendarStates.expired.every(day => day.disabled)).toBe(true);
+  expect(calendarStates.school.some(day => !day.disabled)).toBe(true);
+  await page.screenshot({ path: save("10-substitution-calendar-mobile-light.png"), fullPage: true, animations: "disabled" });
+  const enabledSchoolDay = reserveCalendar.locator(".subx-calendar-day.school:not([disabled])").first();
+  const chosenSchoolDate = await enabledSchoolDay.getAttribute("data-calendar-date");
+  await enabledSchoolDay.click();
+  expect(await page.locator("#substitutionDate").inputValue()).toBe(chosenSchoolDate);
+  await expect(reserveCalendar).toHaveCount(0);
+  await expect(reserveDateCard.locator("#subxDateFullText")).not.toBeEmpty();
   await page.screenshot({ path: save("10-substitution-date-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date light mobile");
   await page.setViewportSize({ width: 390, height: 844 });
