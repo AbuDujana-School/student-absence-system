@@ -17830,7 +17830,20 @@ async function loadArchive(hostId='subxArchiveMountArea'){
   }catch(e){host.innerHTML='<div class="subx-glass-card rounded-2xl p-5 text-center text-sm font-bold text-rose-700">'+escapeHtml(e?.message||'تعذر تحميل سجلات الاحتياط.')+'</div>';restoreArchiveTools();}
 }
 window.addEventListener('reserve:muscat-day-changed',()=>{if(current==='edit')void loadArchive('subxEditMountArea');else if(current==='archive')void loadArchive('subxArchiveMountArea');});
- function go(n,push=true){if(n!=='hub'&&!screens[n])return;if(push&&n!==current)history.push(current);current=n;hub.classList.toggle('is-visible',n==='hub');Object.entries(screens).forEach(([k,e])=>e.classList.toggle('is-visible',k===n));document.getElementById('subxScreenHeading').textContent=names[n];if(n==='date')document.getElementById('substitutionDate')?.setAttribute('min',window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10));if(n==='smart')window.timetableLoadOtherDepartmentOptions?.('substitutionOtherDepartments','substitutionOtherDepartmentSelect').then(()=>window.renderSubstitutionOtherTeacherChoices?.()).catch(error=>showToast(error?.message||'تعذر تحميل الأقسام المساندة.','error'));if(n==='stats')window.substitutionLoadStats?.();if(n==='archive')loadArchive('subxArchiveMountArea');if(n==='edit')loadArchive('subxEditMountArea');window.scrollTo({top:0,behavior:'smooth'});}
+ const subxFairnessStatsLoadedDates=new Set();
+ let subxFairnessStatsLoading=false;
+ window.addEventListener('subx:stats-loaded',()=>{
+   const date=document.getElementById('substitutionDate')?.value||window.getOmanLocalDate?.()||'';
+   if(date)subxFairnessStatsLoadedDates.add(date);
+ });
+ function go(n,push=true){if(n!=='hub'&&!screens[n])return;if(push&&n!==current)history.push(current);current=n;hub.classList.toggle('is-visible',n==='hub');Object.entries(screens).forEach(([k,e])=>e.classList.toggle('is-visible',k===n));document.getElementById('subxScreenHeading').textContent=names[n];if(n==='date')document.getElementById('substitutionDate')?.setAttribute('min',window.getOmanLocalDate?.()||new Date().toISOString().slice(0,10));if(n==='smart'){
+   window.timetableLoadOtherDepartmentOptions?.('substitutionOtherDepartments','substitutionOtherDepartmentSelect').then(()=>window.renderSubstitutionOtherTeacherChoices?.()).catch(error=>showToast(error?.message||'تعذر تحميل الأقسام المساندة.','error'));
+   const fairnessDate=document.getElementById('substitutionDate')?.value||window.getOmanLocalDate?.()||'';
+   if(fairnessDate&&!subxFairnessStatsLoadedDates.has(fairnessDate)&&!subxFairnessStatsLoading&&typeof window.substitutionLoadStats==='function'){
+     subxFairnessStatsLoading=true;
+     void window.substitutionLoadStats().finally(()=>{subxFairnessStatsLoading=false;});
+   }
+ }if(n==='stats')window.substitutionLoadStats?.();if(n==='archive')loadArchive('subxArchiveMountArea');if(n==='edit')loadArchive('subxEditMountArea');window.scrollTo({top:0,behavior:'smooth'});}
  window.subxNavigateToScreen=function(name,push){go(name,push!==false);};
  hub.querySelectorAll('[data-subx-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.subxGo)));
  header.querySelector('#subxMasterBackBtn').addEventListener('click',()=>{if(window.substitutionArchiveOnlyMode===true||current==='hub'){window.closeSubstitutionView?.();return;}go(history.pop()||'hub',false);});
