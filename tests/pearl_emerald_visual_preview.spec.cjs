@@ -746,14 +746,14 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(absenteeCheckbox).not.toBeChecked();
   await expect(reserveGenerateButton).toBeDisabled();
   await page.screenshot({ path: save("10-substitution-absence-reason-modal-mobile.png"), fullPage: true, animations: "disabled" });
-  const sickReasonOption = reasonDialog.locator('label.tt-absence-reason-option:has(input[name="ttAbsenceReasonChoice"][value="مرضية"])');
+  const sickReasonOption = reasonDialog.locator('label.tt-absence-reason-option:has(input[name="ttAbsenceReasonChoice"][value="إجازة مرضية"])');
   await expect(sickReasonOption).toHaveCount(1);
   await sickReasonOption.click();
-  await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
+  await expect(reasonDialog.locator('input[name="ttAbsenceReasonChoice"][value="إجازة مرضية"]')).toBeChecked();
   await reasonDialog.locator("[data-absence-reason-confirm]").click();
   await expect(absenteeCheckbox).toBeChecked();
   await expect(absenteeCheckbox).toBeEnabled();
-  await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: مرضية");
+  await expect(absenteeCheckbox.locator("xpath=..")).toContainText("سبب الغياب: إجازة مرضية");
   await expect(reserveGenerateButton).toBeEnabled();
 
   await page.evaluate(() => {

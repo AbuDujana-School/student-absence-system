@@ -207,24 +207,38 @@
   function reserveCurrentMuscatDate(){
     return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Muscat",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   }
-  const ABSENCE_REASON_OPTIONS=["طارئة","موعد مستشفى","مرضية","دورة تدريبية","مهمة رسمية","مناسبة مدرسية","أخرى"];
+  const ABSENCE_REASON_OPTIONS=["مراجعة مستشفى","دورة تدريبية","طارئة","إجازة مرضية","أخرى"];
+  function normalizeAbsenceReasonPickerValue(value){
+    const raw=String(value||"").trim();
+    const current=raw==="-"||raw==="—"?"":raw;
+    const legacyAliases={"موعد مستشفى":"مراجعة مستشفى","مرضية":"إجازة مرضية"};
+    const normalizedCurrent=legacyAliases[current]||current;
+    const supported=ABSENCE_REASON_OPTIONS.includes(normalizedCurrent);
+    const customValue=current.startsWith("أخرى:")?current.slice(5).trim():(current&&!supported?current:"");
+    return {selected:supported?normalizedCurrent:(current?"أخرى":""),customValue};
+  }
+  function formatReserveAbsenceReason(value){
+    const reason=String(value||"").trim();
+    if(!reason||reason==="-"||reason==="—")return "غير محدد";
+    if(reason==="موعد مستشفى")return "مراجعة مستشفى";
+    if(reason==="مرضية")return "إجازة مرضية";
+    return reason;
+  }
   // One illustrated reason picker is shared by both reserve flows; «أخرى» remains valid without extra text.
   function openAbsenceReasonPicker(absentName,onConfirm,initialValue){
     const old=document.getElementById("timetableDailyAbsenceReasonModal");if(old)old.remove();
     const current=String(initialValue!==undefined?initialValue:(reserveAbsenceReasons[absentName]||""));
-    const normalizedCurrent=current==="إجازة مرضية"?"مرضية":current;
-    const selected=ABSENCE_REASON_OPTIONS.includes(normalizedCurrent)?normalizedCurrent:(current.startsWith("أخرى:")?"أخرى":"");
-    const customValue=current.startsWith("أخرى:")?current.slice(5).trim():"";
+    const pickerState=normalizeAbsenceReasonPickerValue(current);
+    const selected=pickerState.selected;
+    const customValue=pickerState.customValue;
     const modal=document.createElement("div");modal.id="timetableDailyAbsenceReasonModal";
     modal.className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm";
     Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"100000",display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",overscrollBehavior:"contain",webkitOverflowScrolling:"touch",boxSizing:"border-box",padding:"max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom))"});
     const reasonPresentation={
-      "طارئة":{label:"ظرف طارئ",icon:"fa-bolt",hint:"حالة طارئة تستدعي الغياب"},
-      "موعد مستشفى":{label:"موعد طبي / مراجعة مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
-      "مرضية":{label:"إجازة مرضية",icon:"fa-kit-medical",hint:"إجازة أو عذر مرضي"},
-      "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"مشاركة في دورة أو تدريب معتمد"},
-      "مهمة رسمية":{label:"مهمة رسمية / تكليف مدرسي",icon:"fa-briefcase",hint:"تكليف رسمي أو مهمة معتمدة من المدرسة"},
-      "مناسبة مدرسية":{label:"مناسبة مدرسية / حفل تخرج",icon:"fa-flag",hint:"مشاركة في فعالية أو مناسبة مدرسية"},
+      "مراجعة مستشفى":{label:"مراجعة مستشفى",icon:"fa-hospital",hint:"مراجعة طبية في المستشفى"},
+      "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"المشاركة في دورة أو تدريب"},
+      "طارئة":{label:"طارئة",icon:"fa-bolt",hint:"حالة طارئة تستدعي الغياب"},
+      "إجازة مرضية":{label:"إجازة مرضية",icon:"fa-kit-medical",hint:"إجازة مرضية معتمدة"},
       "أخرى":{label:"أخرى",icon:"fa-pen-to-square",hint:"يمكنك كتابة التفاصيل أو تركها فارغة"}
     };
     modal.innerHTML='<section class="tt-absence-reason-dialog w-full max-w-lg space-y-5 rounded-[1.6rem] border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" dir="rtl">'+
@@ -250,18 +264,14 @@
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog h3{font-family:'Cairo','Tajawal',sans-serif;font-weight:800;color:#0b192c!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;overflow:hidden;border:1px solid rgba(148,163,184,.3)!important;border-radius:17px!important;color:#17324d!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:all .25s cubic-bezier(.22,1,.36,1)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='طارئة']){background:rgba(234,88,12,.14)!important;border-color:rgba(234,88,12,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى']){background:rgba(2,132,199,.14)!important;border-color:rgba(2,132,199,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية']){background:rgba(190,18,60,.14)!important;border-color:rgba(190,18,60,.45)!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مراجعة مستشفى']){background:rgba(2,132,199,.14)!important;border-color:rgba(2,132,199,.45)!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='إجازة مرضية']){background:rgba(190,18,60,.14)!important;border-color:rgba(190,18,60,.45)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية']){background:rgba(5,150,105,.14)!important;border-color:rgba(5,150,105,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مهمة رسمية']){background:rgba(180,120,35,.14)!important;border-color:rgba(180,120,35,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مناسبة مدرسية']){background:rgba(124,58,237,.12)!important;border-color:rgba(124,58,237,.4)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى']){background:rgba(124,58,237,.14)!important;border-color:rgba(124,58,237,.45)!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='طارئة'])>span:first-of-type{background:rgba(234,88,12,.20)!important;color:#ea580c!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى'])>span:first-of-type{background:rgba(2,132,199,.20)!important;color:#0284c7!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية'])>span:first-of-type{background:rgba(190,18,60,.20)!important;color:#be123c!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مراجعة مستشفى'])>span:first-of-type{background:rgba(2,132,199,.20)!important;color:#0284c7!important}",
+        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='إجازة مرضية'])>span:first-of-type{background:rgba(190,18,60,.20)!important;color:#be123c!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية'])>span:first-of-type{background:rgba(5,150,105,.20)!important;color:#059669!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مهمة رسمية'])>span:first-of-type{background:rgba(180,120,35,.20)!important;color:#946b20!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مناسبة مدرسية'])>span:first-of-type{background:rgba(124,58,237,.18)!important;color:#7c3aed!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى'])>span:first-of-type{background:rgba(124,58,237,.20)!important;color:#7c3aed!important}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){border:2px solid rgba(213,166,74,.88)!important;box-shadow:0 0 0 3px rgba(213,166,74,.16),0 10px 22px rgba(15,23,42,.12)!important;transform:translateY(-1px)}",
         "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked):after{content:'✓';position:absolute;left:10px;top:10px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#064E3B;color:#fff;font-size:14px;font-weight:1000;box-shadow:0 4px 12px rgba(6,78,59,.24)}",
@@ -334,7 +344,7 @@
 function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     const value=String(absenceReason||"").trim();
     const edit=allowEdit?'<button type="button" data-tt-edit-absence-reason="'+esc(absentName)+'" class="rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-black text-amber-800">تغيير السبب</button>':"";
-    return '<div class="flex flex-wrap items-center gap-2 text-[10px] font-black text-slate-600"><span>سبب الغياب: '+esc(value||"لم يحدد")+'</span>'+edit+'</div>';
+    return '<div class="flex flex-wrap items-center gap-2 text-[10px] font-black text-slate-600"><span>سبب الغياب: '+esc(value?formatReserveAbsenceReason(value):"لم يحدد")+'</span>'+edit+'</div>';
   }
   function installAbsenceReasonPicker(){
     const handlerNames=Object.getOwnPropertyNames(window).filter(name=>
@@ -401,7 +411,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           ?'<div class="tt-reserve-checklist-items">'+matches.map(name=>{
             const isSelected=selected.includes(name),isPending=pending.has(name);
             const reason=String(reserveAbsenceReasons[name]||"").trim();
-            const reasonLabel=reason==="مرضية"?"إجازة مرضية":reason;
+            const reasonLabel=formatReserveAbsenceReason(reason);
             return '<div class="tt-reserve-absentee-row'+(isSelected?' is-selected':'')+(isPending?' is-pending':'')+'">'+
               '<input type="checkbox" data-tt-check-absent="'+esc(name)+'" aria-label="تحديد غياب '+esc(name)+'" '+((isSelected||isPending)?'checked':'')+(busy?' disabled':'')+'>'+
               '<button type="button" class="tt-reserve-absentee-name" data-tt-open-absence-reason="'+esc(name)+'" '+(busy?'disabled':'')+'>'+esc(name)+'</button>'+
@@ -1414,6 +1424,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
           const groups=[...grouped.entries()].map(([name,rows])=>({
             absentName:name,
             departmentName:String(rows.find(row=>row.departmentName)?.departmentName||""),
+            absenceReason:String(rows.find(row=>row.absenceReason&&row.absenceReason!=="-"&&row.absenceReason!=="—")?.absenceReason||""),
             rows:rows.map(x=>({
               period:x.period,className:x.className,subject:x.subject,
               substitute:state.get(String(x.id))?.sub||x.substituteTeacherName||"لم يحدد"
@@ -1642,6 +1653,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     visibleGroups.forEach((group,index)=>{
       message+="👤 *"+formatReserveWhatsAppDigits(index+1)+". المعلم الغائب:* "+tick+String(group.absentName||"غير محدد").trim()+tick+"\n\n";
+      const rawAbsenceReason=String(group.absenceReason||"").trim();
+      const absenceReason=rawAbsenceReason==="موعد مستشفى"?"مراجعة مستشفى":rawAbsenceReason==="مرضية"?"إجازة مرضية":(rawAbsenceReason||"غير محدد");
+      message+="📌 *سبب الغياب:* "+tick+absenceReason+tick+"\n\n";
       group.rows.forEach(row=>{
         message+="🔹 *الحصة "+formatReserveWhatsAppDigits(row.period)+"* | الصف "+tick+String(row.className||"غير محدد")+tick+"\n";
         message+="   ↳ *الاحتياط:* *"+String(row.substitute||"لم يحدد")+"*\n\n";

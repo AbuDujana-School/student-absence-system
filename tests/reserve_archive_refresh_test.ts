@@ -418,6 +418,7 @@ Deno.test("reserve WhatsApp report uses the approved school header and grouped l
   );
   const message=build([{
     absentName:"محمد أحمد هارون",
+    absenceReason:"مراجعة مستشفى",
     rows:[
       {period:1,className:"6/12",substitute:"تامر المتولي"},
       {period:4,className:"5/12",substitute:"فيصل مشيري"},
@@ -436,6 +437,8 @@ Deno.test("reserve WhatsApp report uses the approved school header and grouped l
     "━━━━━━━━━━━━━━━━━━",
     "",
     "👤 *١. المعلم الغائب:* "+tick+"محمد أحمد هارون"+tick,
+    "",
+    "📌 *سبب الغياب:* "+tick+"مراجعة مستشفى"+tick,
     "",
     "🔹 *الحصة ١* | الصف "+tick+"6/12"+tick,
     "   ↳ *الاحتياط:* *تامر المتولي*",

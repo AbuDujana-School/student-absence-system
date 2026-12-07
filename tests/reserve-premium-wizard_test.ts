@@ -98,13 +98,12 @@ Deno.test("supporting departments and their teachers are selectable through visi
   assert(indexHtml.includes("getSubstitutionSelectedOtherTeacherNames()"), "The canonical distribution and save handlers must consume the selected supporting teachers");
 });
 
-Deno.test("the custom absence reason may be left empty", () => {
+Deno.test("absence reasons use the requested five choices and keep the optional Other details", () => {
+  assert(reserveWorkflow.includes('const ABSENCE_REASON_OPTIONS=["مراجعة مستشفى","دورة تدريبية","طارئة","إجازة مرضية","أخرى"]'), "The picker must show only the five requested reasons in the requested order");
   assert(reserveWorkflow.includes('const value=choice==="أخرى"?(custom?"أخرى: "+custom:"أخرى"):choice;'), "Selecting أخرى without text must remain valid");
-  assert(reserveWorkflow.includes('"مرضية":{label:"إجازة مرضية"'), "Legacy مرضية values remain available with the familiar display label");
-  assert(reserveWorkflow.includes('"طارئة":{label:"ظرف طارئ"')&&reserveWorkflow.includes('"دورة تدريبية":{label:"دورة تدريبية"'), "Emergency and training reasons remain available with clearer display wording");
-  assert(reserveWorkflow.includes('"موعد مستشفى":{label:"موعد طبي / مراجعة مستشفى"'), "Hospital appointment reason remains available with clearer display wording");
-  assert(reserveWorkflow.includes('"مهمة رسمية":{label:"مهمة رسمية / تكليف مدرسي"'), "Official school duties must have a clear reason option");
-  assert(reserveWorkflow.includes('"مناسبة مدرسية":{label:"مناسبة مدرسية / حفل تخرج"'), "School events and graduation ceremonies must have a clear reason option");
+  assert(reserveWorkflow.includes('id="ttAbsenceReasonOther" rows="2" maxlength="500"'), "Other must retain its optional free-text field and 500-character limit");
+  assert(reserveWorkflow.includes('"موعد مستشفى":"مراجعة مستشفى"')&&reserveWorkflow.includes('"مرضية":"إجازة مرضية"'), "Previously saved hospital and sick-leave reasons must map to their new choices");
+  assert(reserveWorkflow.includes('current&&!supported?current:""'), "Other historical reason labels must remain available as editable Other details instead of being discarded");
 });
 
 

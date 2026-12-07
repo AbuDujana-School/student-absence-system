@@ -17326,6 +17326,13 @@ async function timetableSaveOwner() {
       if(button)button.innerHTML='<i class="fa-solid fa-floppy-disk ml-2"></i>اعتماد وحفظ التوزيع';
     }
   };
+  function formatReserveShareAbsenceReason(value){
+    const reason=String(value||'').trim();
+    if(!reason||reason==='-'||reason==='—')return 'غير محدد';
+    if(reason==='موعد مستشفى')return 'مراجعة مستشفى';
+    if(reason==='مرضية')return 'إجازة مرضية';
+    return reason;
+  }
   function getReserveAbsentTeacherDepartmentMap(rows,teacherNames){
     const departments=new Map();
     (Array.isArray(rows)?rows:[]).forEach(function(row){
@@ -17371,6 +17378,12 @@ async function timetableSaveOwner() {
     };
     const archiveResponse=await appAuthRequest({action:'timetable_substitution_archive',dateFrom:date,dateTo:date},token);
     const archiveRows=(Array.isArray(archiveResponse?.archive)?archiveResponse.archive:[]).filter(row=>String(row.assignmentDate||'')===date&&row.status!=='cancelled');
+    const absenceReasonByTeacher=new Map();
+    archiveRows.forEach(function(row){
+      const absentName=String(row?.absentTeacherName||'').trim();
+      const reason=formatReserveShareAbsenceReason(row?.absenceReason);
+      if(absentName&&reason!=='غير محدد'&&!absenceReasonByTeacher.has(absentName))absenceReasonByTeacher.set(absentName,reason);
+    });
     const tick=String.fromCharCode(96);
     let message="✨ *كـشـف تـوزيـع حـصـص الاحـتـيـاط* ✨\n";
     message+="🏫 *مدرسة أبو دجانة الأنصاري*\n";
@@ -17394,6 +17407,7 @@ async function timetableSaveOwner() {
       const absentTeacherDepartment=departmentByAbsentTeacher.get(group.name);
       message+="👤 *"+formatArabicDigits(index+1)+". المعلم الغائب:* "+tick+group.name+tick+"\n";
       message+="📚 *قسم المعلم الغائب:* "+tick+absentTeacherDepartment+tick+"\n\n";
+      message+="📌 *سبب الغياب:* "+tick+(absenceReasonByTeacher.get(group.name)||'غير محدد')+tick+"\n\n";
       group.rows.sort((first,second)=>first.period-second.period).forEach(function(row){
         const periodLabel=Number.isFinite(row.period)?formatArabicDigits(new Intl.NumberFormat('en-US',{useGrouping:false}).format(row.period)):'—';
         message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||'غير محدد')+tick+"\n";
