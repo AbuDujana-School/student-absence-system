@@ -582,6 +582,8 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   // Archive workspace — access scope and history are synthetic read-only server responses.
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
+    // Supply a synthetic, session-scoped token for the read-only archive fixture.
+    sessionStorage.setItem("abuDujana_appSession", "a".repeat(64));
     window.substitutionArchiveOnlyMode = true;
     window.subxNavigateToScreen("archive", false);
   });
