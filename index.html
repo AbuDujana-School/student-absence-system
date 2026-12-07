@@ -16919,9 +16919,25 @@ async function timetableSaveOwner() {
             const tag=isSelected
               ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ تم اختياره للاحتياط</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
+            const scoreNumber=value=>{
+              if(value===null||value===undefined||value==='')return '';
+              const number=Number(value);
+              return Number.isFinite(number)?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(number):'';
+            };
+            const scoreMetrics=[
+              ['جهد الحصة',option.effortPoints,'effort'],
+              ['رصيد الجهد السابق',option.pointsBalance,'balance'],
+              ['غرامة التتابع',option.streakPenalty,'streak'],
+              ['غرامة احتياط اليوم',option.sameDayPenalty,'daily'],
+              ['تعويض طارئ متبقٍ',option.compensationBalance,'compensation']
+            ].filter(([,value])=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value)));
+            const scoreDetails=scoreNumber(option.candidateScore)!==''
+              ?'<div class="subx-candidate-fairness"><div class="subx-candidate-score-main"><span>مؤشر ترتيب الترشيح</span><strong>'+scoreNumber(option.candidateScore)+' <small>نقطة</small></strong></div><div class="subx-candidate-score-metrics">'+scoreMetrics.map(([label,value,kind])=>'<span class="subx-candidate-score-chip is-'+kind+'"><small>'+label+'</small><b>'+scoreNumber(value)+'</b></span>').join('')+'</div></div>'
+              :'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-schedule"><span>شغال:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option))+'</b></span>'+
+              scoreDetails+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
           }).join('');
@@ -17321,28 +17337,84 @@ async function timetableSaveOwner() {
     if(!root)return;
     const date=selectedDate(),weekday=weekdayFor(date);
     if(!weekday){root.textContent='الإحصائيات اليومية متاحة لأيام الدراسة من الأحد إلى الخميس.';return;}
-    root.innerHTML='<p class="text-xs text-slate-400">جارٍ تحميل الأرصدة والإحصائيات...</p>';
+    root.innerHTML='<div class="subx-stats-loading"><span class="subx-stats-loading-mark"></span><span>جارٍ قراءة مؤشرات الجهد والتوزيع من السجل المعتمد...</span></div>';
     try{
       const data=await appAuthRequest({action:'timetable_substitution_stats',weekday:weekday,assignmentDate:date,includeOtherDepartments:(typeof substitutionOtherDepartmentsEnabled==='function'?substitutionOtherDepartmentsEnabled():false)},getToken());
-      const own=data.ownStats;
-      const ownCard=own?'<div class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">'+
-        '<div class="rounded-2xl bg-cyan-50 p-3 dark:bg-cyan-950/30"><div class="text-[10px] text-cyan-700 dark:text-cyan-300">رصيد النقاط</div><strong class="mt-1 block text-xl text-cyan-900 dark:text-cyan-100">'+own.pointsBalance+'</strong></div>'+
-        '<div class="rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/30"><div class="text-[10px] text-emerald-700 dark:text-emerald-300">حصص احتياط</div><strong class="mt-1 block text-xl text-emerald-900 dark:text-emerald-100">'+own.substitutionCount+'</strong></div>'+
-        '<div class="rounded-2xl bg-rose-50 p-3 dark:bg-rose-950/30"><div class="text-[10px] text-rose-700 dark:text-rose-300">أيام غياب مغطاة</div><strong class="mt-1 block text-xl text-rose-900 dark:text-rose-100">'+own.coveredAbsenceDays+'</strong></div>'+
-        '<div class="rounded-2xl bg-indigo-50 p-3 dark:bg-indigo-950/30"><div class="text-[10px] text-indigo-700 dark:text-indigo-300">توزيع الحصص</div><strong class="mt-1 block text-xl text-indigo-900 dark:text-indigo-100">'+(own.periods||[]).reduce(function(sum,item){return sum+item.count;},0)+'</strong></div></div>':'<p class="mb-4 rounded-2xl bg-slate-50 p-3 text-[11px] text-slate-500 dark:bg-slate-800">ملخص رصيد المعلم غير متاح لحساب المدير؛ تظهر إحصائيات المعلمين أدناه.</p>';
-      function list(title,items,field){
-        const content=(items||[]).length?(items||[]).map(function(item,i){return '<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0 dark:border-slate-700"><span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">'+(i+1)+'. '+esc(item.teacherName)+'</span><strong class="text-xs text-cyan-700 dark:text-cyan-300">'+item[field]+'</strong></div>';}).join(''):'<p class="text-[10px] text-slate-400">لا توجد بيانات بعد.</p>';
-        return '<div class="rounded-2xl border border-slate-200 p-3 dark:border-slate-700"><h4 class="mb-2 text-xs font-black text-slate-800 dark:text-white">'+title+'</h4>'+content+'</div>';
+      const own=data.ownStats||null;
+      const teachers=(Array.isArray(data.teachers)?data.teachers:[]).filter(item=>item&&String(item.teacherName||'').trim());
+      const fmt=function(value){
+        const number=Number(value);
+        return Number.isFinite(number)?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(number):'—';
+      };
+      const fmtSigned=function(value){
+        const number=Number(value);
+        if(!Number.isFinite(number))return '—';
+        return (number>0?'+':'')+fmt(number);
+      };
+      const ownPeriods=Array.isArray(own?.periods)?own.periods:[];
+      const ownPeriodCount=ownPeriods.reduce((sum,item)=>sum+(Number(item?.count)||0),0);
+      const ownCard=own
+        ?'<section class="subx-stats-own-card"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-user-check"></i></span><div><b>ملخص رصيدك وجهدك</b><small>القيم المسجلة لحسابك في دفتر الاحتياط</small></div></div><div class="subx-stats-own-grid">'+
+          '<article class="subx-stats-own-metric is-gold"><span>رصيد الجهد التراكمي</span><strong>'+fmtSigned(own.pointsBalance)+'</strong><small>نقطة</small></article>'+
+          '<article class="subx-stats-own-metric is-emerald"><span>تكليفات الاحتياط</span><strong>'+fmt(own.substitutionCount)+'</strong><small>تكليف مسجل</small></article>'+
+          '<article class="subx-stats-own-metric is-blue"><span>أيام غيابك المغطاة</span><strong>'+fmt(own.coveredAbsenceDays)+'</strong><small>يوم مميز</small></article>'+
+          '<article class="subx-stats-own-metric is-rose"><span>حصص الاحتياط</span><strong>'+fmt(ownPeriodCount)+'</strong><small>حصة عبر الفترات</small></article>'+
+        '</div></section>'
+        :'';
+      const totalAssignments=teachers.reduce((sum,item)=>sum+(Number(item.substitutionCount)||0),0);
+      const totalEffortBalance=teachers.reduce((sum,item)=>sum+(Number(item.pointsBalance)||0),0);
+      const teamSummary='<section class="subx-stats-team-summary"><div class="subx-stats-section-heading"><span class="subx-stats-icon"><i class="fa-solid fa-chart-simple"></i></span><div><b>مؤشرات النطاق الظاهر</b><small>تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم</small></div></div><div class="subx-stats-team-grid">'+
+        '<article><span>المعلمون ضمن النطاق</span><strong>'+fmt(teachers.length)+'</strong></article>'+
+        '<article><span>تكليفات الاحتياط المسجلة</span><strong>'+fmt(totalAssignments)+'</strong></article>'+
+        '<article><span>مجموع أرصدة الجهد</span><strong>'+fmtSigned(totalEffortBalance)+'</strong><small>نقطة</small></article>'+
+      '</div><p class="subx-stats-footnote">هذه مجاميع للبيانات الظاهرة ضمن نطاق الصلاحية، وليست نقاطاً جديدة ولا تعيد حساب أولوية الترشيح.</p></section>';
+      const balances=teachers.slice().sort((a,b)=>(Number(b.pointsBalance)||0)-(Number(a.pointsBalance)||0));
+      const maxBalanceMagnitude=Math.max(0,...balances.map(item=>Math.abs(Number(item.pointsBalance)||0)));
+      const balanceRow=function(item,index){
+        const points=Number(item.pointsBalance)||0;
+        const width=maxBalanceMagnitude>0?Math.max(0,Math.min(100,Math.abs(points)/maxBalanceMagnitude*100)):0;
+        return '<div class="subx-fairness-row"><div class="subx-fairness-row-top"><span class="subx-fairness-rank">'+fmt(index+1)+'</span><strong>'+esc(item.teacherName)+'</strong><b class="'+(points<0?'is-negative':'is-positive')+'">'+fmtSigned(points)+' <small>نقطة</small></b></div><div class="subx-fairness-track" role="img" aria-label="مقدار رصيد الجهد مقارنة بأعلى مقدار ظاهر"><span class="'+(points<0?'is-negative':'is-positive')+'" style="width:'+width.toFixed(2)+'%"></span></div><div class="subx-fairness-row-meta"><span>تكليفات: '+fmt(item.substitutionCount)+'</span><span>أيام الغياب المغطاة: '+fmt(item.coveredAbsenceDays)+'</span></div></div>';
+      };
+      const visibleBalanceRows=balances.slice(0,8).map(balanceRow).join('');
+      const remainingBalanceRows=balances.slice(8).map((item,index)=>balanceRow(item,index+8)).join('');
+      const fairness=balances.length
+        ?'<section class="subx-fairness-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-gold"><i class="fa-solid fa-scale-balanced"></i></span><div><b>ميزان الجهد التراكمي</b><small>الأعلى رصيداً من الجهد السابق يظهر أولاً</small></div><span class="subx-stats-count">'+fmt(balances.length)+' معلم</span></div><p class="subx-fairness-explain">الرصيد الأعلى يعكس جهداً فعلياً مسجلاً في تكليفات سابقة، ويدخل ضمن معايير ترتيب المرشحين الحالية. هذا المؤشر للقراءة فقط ولا يغيّر نتيجة الخوارزمية.</p><div class="subx-fairness-list">'+visibleBalanceRows+'</div>'+
+          (remainingBalanceRows?'<details class="subx-fairness-more"><summary>عرض بقية المعلمين ('+fmt(balances.length-8)+')</summary><div class="subx-fairness-list">'+remainingBalanceRows+'</div></details>':'')+
+        '</section>'
+        :'<section class="subx-fairness-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-gold"><i class="fa-solid fa-scale-balanced"></i></span><div><b>ميزان الجهد التراكمي</b><small>لا توجد أرصدة ظاهرة لهذا النطاق حتى الآن</small></div></div></section>';
+      const periodTotals=Array.from({length:8},(_,index)=>{
+        const period=index+1;
+        const count=teachers.reduce((sum,item)=>sum+(Array.isArray(item.periods)?(Number(item.periods.find(value=>Number(value.period)===period)?.count)||0):0),0);
+        return {period,count};
+      });
+      const maxPeriodCount=Math.max(1,...periodTotals.map(item=>item.count));
+      const periodBars=periodTotals.map(item=>{
+        const width=Math.max(0,Math.min(100,item.count/maxPeriodCount*100));
+        return '<div class="subx-period-stat"><span class="subx-period-number">'+fmt(item.period)+'</span><div class="subx-period-track"><span style="width:'+width.toFixed(2)+'%"></span></div><strong>'+fmt(item.count)+'</strong></div>';
+      }).join('');
+      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجموع التكليفات الظاهرة لكل فترة من الأولى إلى الثامنة</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
+      function list(title,items,field,caption){
+        const rows=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.teacherName||'').trim());
+        const content=rows.length?rows.map(function(item,index){
+          return '<div class="subx-ranking-row"><span class="subx-ranking-rank">'+fmt(index+1)+'</span><span class="subx-ranking-name">'+esc(item.teacherName)+'</span><strong>'+fmt(item[field])+'</strong></div>';
+        }).join(''):'<p class="subx-stats-empty">لا توجد بيانات بعد.</p>';
+        return '<section class="subx-ranking-card"><h4>'+title+'</h4><p>'+caption+'</p>'+content+'</section>';
       }
-      const ranking='<div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">'+
-        list('أعلى أرصدة النقاط',data.topPoints,'pointsBalance')+
-        list('أكثر حصص احتياط',data.mostSubstitutions,'substitutionCount')+
-        list('أيام الغياب المغطاة',data.mostCoveredAbsenceDays,'coveredAbsenceDays')+'</div>';
-      const teachers=Array.isArray(data.teachers)?data.teachers:[];
-      const table=teachers.length?'<div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700"><table class="w-full min-w-[760px] text-center text-[10px]"><thead class="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th class="p-2 text-right">المعلم</th><th class="p-2">الرصيد</th><th class="p-2">الاحتياط</th>'+Array.from({length:8},function(_,i){return '<th class="p-2">'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){return '<tr class="border-t border-slate-100 dark:border-slate-800"><td class="p-2 text-right font-bold">'+esc(teacher.teacherName)+'</td><td class="p-2 font-black">'+teacher.pointsBalance+'</td><td class="p-2">'+teacher.substitutionCount+'</td>'+(teacher.periods||[]).map(function(period){return '<td class="p-2">'+period.count+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'<p class="text-[10px] text-slate-400">لا توجد إحصائيات معلمين متاحة.</p>';
-      root.innerHTML=ownCard+ranking+'<h4 class="mb-2 text-xs font-black text-slate-800 dark:text-white">توزيع حصص الاحتياط من الأولى إلى الثامنة</h4>'+table+'<p class="mt-3 text-[10px] leading-5 text-slate-400">أيام الغياب المغطاة هنا تُحسب من تكليفات الاحتياط المسجلة، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين.</p>';
+      const activityRanking='<div class="subx-ranking-grid">'+
+        list('أكثر المعلمين تكليفاً بالاحتياط',data.mostSubstitutions,'substitutionCount','وفق عدد التكليفات المسجلة')+
+        list('أيام الغياب المغطاة',data.mostCoveredAbsenceDays,'coveredAbsenceDays','أيام غياب كل معلم التي تمت تغطيتها')+
+      '</div>';
+      const table=teachers.length?'<div class="subx-teacher-table-wrap"><table class="subx-teacher-table"><thead><tr><th>المعلم</th><th>رصيد الجهد</th><th>الاحتياط</th>'+Array.from({length:8},function(_,i){return '<th>'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){
+        const periods=Array.isArray(teacher.periods)?teacher.periods:[];
+        return '<tr><td>'+esc(teacher.teacherName)+'</td><td class="is-balance">'+fmtSigned(teacher.pointsBalance)+'</td><td>'+fmt(teacher.substitutionCount)+'</td>'+Array.from({length:8},function(_,index){
+          const item=periods.find(value=>Number(value.period)===index+1);
+          return '<td>'+fmt(item?.count)+'</td>';
+        }).join('')+'</tr>';
+      }).join('')+'</tbody></table></div>':'<p class="subx-stats-empty">لا توجد إحصائيات معلمين متاحة.</p>';
+      const tableDetails='<details class="subx-stats-table-details"><summary>فتح الجدول التفصيلي للمعلمين والفترات</summary>'+table+'</details>';
+      root.innerHTML='<div class="subx-stats-dashboard">'+ownCard+teamSummary+fairness+periodPanel+activityRanking+tableDetails+'<p class="subx-stats-disclaimer">مصدر الأرقام: سجل تكليفات الاحتياط ودفتر نقاط الجهد الحاليان. أيام الغياب المغطاة تُحسب من التكليفات المسجلة بحسب المعلم الغائب، ولا تمثل سجلاً مستقلاً لكل حالات غياب المعلمين. لا تُضاف أي نقاط من هذه الشاشة.</p></div>';
     }catch(error){root.innerHTML='<p class="text-xs font-bold text-rose-600">'+esc(error?.message||'تعذر تحميل الإحصائيات.')+'</p>';}
-  };
+  };;
   // Bind controls on view activation; this is reliable even when navigation occurs after DOMContentLoaded.
 })();
 </script>
@@ -20702,6 +20774,147 @@ html.dark body #substitutionView header.subx-topbar{
  background-image:radial-gradient(circle at 8% 8%,rgba(213,173,89,.19),transparent 34%),linear-gradient(125deg,#091a2c 0%,#103a4a 58%,#075b50 100%)!important;
  background-color:#091a2c!important;
 }
+
+/* Live fairness and reserve indicators — values come from the existing stats/preview responses. */
+#substitutionView .subx-stats-dashboard{display:grid;gap:14px;min-width:0}
+#substitutionView .subx-stats-loading{display:flex;align-items:center;gap:10px;padding:18px 12px;color:#47636f;font-size:12px;font-weight:800}
+#substitutionView .subx-stats-loading-mark{width:10px;height:10px;flex:0 0 auto;border-radius:50%;background:#d5ad59;box-shadow:0 0 0 5px rgba(213,173,89,.14);animation:subxStatsPulse 1.5s ease-in-out infinite}
+@keyframes subxStatsPulse{50%{opacity:.45;transform:scale(.82)}}
+#substitutionView :is(.subx-stats-own-card,.subx-stats-team-summary,.subx-fairness-panel,.subx-period-panel,.subx-ranking-card,.subx-stats-table-details){
+ min-width:0;border:1px solid rgba(8,125,104,.18);border-radius:22px;padding:15px;
+ background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(230,244,238,.62));
+ box-shadow:0 13px 30px rgba(20,55,72,.075),inset 0 1px 0 rgba(255,255,255,.8);
+ -webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%);
+}
+#substitutionView .subx-stats-own-card{border-color:rgba(213,173,89,.34);background:linear-gradient(135deg,rgba(255,250,235,.9),rgba(229,244,237,.72))}
+#substitutionView .subx-stats-section-heading{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:13px}
+#substitutionView .subx-stats-section-heading>div{display:grid;gap:3px;min-width:0;flex:1}
+#substitutionView .subx-stats-section-heading>div>b{color:#173e49;font-size:14px;font-weight:950}
+#substitutionView .subx-stats-section-heading>div>small{color:#617985;font-size:10px;line-height:1.6}
+#substitutionView .subx-stats-icon{display:grid;width:42px;height:42px;flex:0 0 auto;place-items:center;border:1px solid rgba(8,125,104,.18);border-radius:14px;background:linear-gradient(145deg,#e1f4ec,#bfe6d6);color:#08715e;box-shadow:0 7px 16px rgba(8,125,104,.1)}
+#substitutionView .subx-stats-icon.is-gold{border-color:rgba(213,173,89,.3);background:linear-gradient(145deg,#fff2d4,#ecd394);color:#896323}
+#substitutionView .subx-stats-icon.is-blue{border-color:rgba(67,125,164,.22);background:linear-gradient(145deg,#e3f1fb,#c6deed);color:#315f7a}
+#substitutionView .subx-stats-count{flex:0 0 auto;padding:6px 9px;border:1px solid rgba(213,173,89,.34);border-radius:999px;background:rgba(255,248,225,.7);color:#806123;font-size:10px;font-weight:900}
+#substitutionView .subx-stats-own-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#substitutionView .subx-stats-own-metric{position:relative;display:grid;gap:3px;min-width:0;min-height:88px;align-content:center;padding:12px;border:1px solid rgba(255,255,255,.7);border-radius:17px;background:rgba(255,255,255,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.88)}
+#substitutionView .subx-stats-own-metric>span{color:#59717c;font-size:10px;font-weight:800}
+#substitutionView .subx-stats-own-metric>strong{color:#173e49;font-size:23px;font-weight:950;line-height:1.2;font-variant-numeric:tabular-nums}
+#substitutionView .subx-stats-own-metric>small{color:#718692;font-size:9px;font-weight:800}
+#substitutionView .subx-stats-own-metric.is-gold{border-color:rgba(213,173,89,.34)}
+#substitutionView .subx-stats-own-metric.is-emerald{border-color:rgba(8,125,104,.22)}
+#substitutionView .subx-stats-own-metric.is-blue{border-color:rgba(59,130,160,.24)}
+#substitutionView .subx-stats-own-metric.is-rose{border-color:rgba(190,90,110,.2)}
+#substitutionView .subx-stats-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#substitutionView .subx-stats-team-grid>article{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid rgba(8,125,104,.12);border-radius:16px;background:rgba(255,255,255,.58)}
+#substitutionView .subx-stats-team-grid>article>span{color:#607985;font-size:9px;font-weight:850;line-height:1.5}
+#substitutionView .subx-stats-team-grid>article>strong{color:#174b48;font-size:21px;font-weight:950;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#substitutionView .subx-stats-team-grid>article>small{color:#728894;font-size:9px}
+#substitutionView .subx-stats-footnote,#substitutionView .subx-stats-disclaimer{margin-top:10px;color:#778b96;font-size:9px;line-height:1.8}
+#substitutionView .subx-fairness-explain{margin:-3px 0 13px;padding:10px 12px;border:1px solid rgba(213,173,89,.2);border-radius:13px;background:rgba(255,248,228,.52);color:#6c6045;font-size:10px;line-height:1.85}
+#substitutionView .subx-fairness-list{display:grid;gap:10px}
+#substitutionView .subx-fairness-row{display:grid;gap:6px;min-width:0;padding:10px 11px;border:1px solid rgba(8,125,104,.11);border-radius:15px;background:rgba(255,255,255,.54)}
+#substitutionView .subx-fairness-row-top{display:flex;align-items:center;gap:8px;min-width:0}
+#substitutionView .subx-fairness-rank{display:grid;width:25px;height:25px;flex:0 0 auto;place-items:center;border:1px solid rgba(213,173,89,.32);border-radius:9px;background:rgba(255,245,215,.78);color:#83632d;font-size:10px;font-weight:950}
+#substitutionView .subx-fairness-row-top>strong{min-width:0;flex:1;color:#244e56;font-size:11px;font-weight:900;overflow-wrap:anywhere}
+#substitutionView .subx-fairness-row-top>b{flex:0 0 auto;color:#08715e;font-size:11px;font-weight:950;font-variant-numeric:tabular-nums}
+#substitutionView .subx-fairness-row-top>b.is-negative{color:#b45355}
+#substitutionView .subx-fairness-row-top>b small{font-size:8px}
+#substitutionView .subx-fairness-track,.subx-period-track{height:8px;overflow:hidden;border-radius:999px;background:rgba(148,163,184,.2)}
+#substitutionView .subx-fairness-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#087d68,#75b99a,#d5ad59);transition:width .3s ease}
+#substitutionView .subx-fairness-track>span.is-negative{background:linear-gradient(90deg,#c76b70,#e5aa79)}
+#substitutionView .subx-fairness-row-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;color:#7b8e98;font-size:8px;font-weight:750}
+#substitutionView .subx-fairness-more{margin-top:11px;border-top:1px solid rgba(8,125,104,.12);padding-top:10px}
+#substitutionView .subx-fairness-more>summary{cursor:pointer;color:#08715e;font-size:10px;font-weight:900;list-style:none}
+#substitutionView .subx-fairness-more>summary::-webkit-details-marker{display:none}
+#substitutionView .subx-fairness-more[open] .subx-fairness-list{margin-top:10px}
+#substitutionView .subx-period-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 13px}
+#substitutionView .subx-period-stat{display:grid;grid-template-columns:26px minmax(0,1fr) 24px;align-items:center;gap:7px;min-width:0}
+#substitutionView .subx-period-number{display:grid;width:25px;height:25px;place-items:center;border:1px solid rgba(213,173,89,.3);border-radius:8px;background:rgba(255,247,222,.72);color:#7d612e;font-size:10px;font-weight:950}
+#substitutionView .subx-period-track>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1a8a70,#d5ad59)}
+#substitutionView .subx-period-stat>strong{color:#31595c;text-align:left;font-size:10px;font-weight:950;font-variant-numeric:tabular-nums}
+#substitutionView .subx-ranking-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#substitutionView .subx-ranking-card h4{color:#244c55;font-size:11px;font-weight:950}
+#substitutionView .subx-ranking-card>p{margin:3px 0 8px;color:#7b8e98;font-size:8px}
+#substitutionView .subx-ranking-row{display:flex;align-items:center;gap:7px;min-width:0;border-top:1px solid rgba(8,125,104,.1);padding:8px 0}
+#substitutionView .subx-ranking-rank{display:grid;width:20px;height:20px;flex:0 0 auto;place-items:center;border-radius:7px;background:rgba(8,125,104,.09);color:#08715e;font-size:9px;font-weight:900}
+#substitutionView .subx-ranking-name{min-width:0;flex:1;color:#526c77;font-size:9px;font-weight:800;overflow-wrap:anywhere}
+#substitutionView .subx-ranking-row>strong{color:#174b48;font-size:10px;font-weight:950;font-variant-numeric:tabular-nums}
+#substitutionView .subx-stats-empty{padding:12px;color:#80929c;font-size:10px}
+#substitutionView .subx-stats-table-details>summary{cursor:pointer;color:#08715e;font-size:10px;font-weight:950;list-style:none}
+#substitutionView .subx-stats-table-details>summary::-webkit-details-marker{display:none}
+#substitutionView .subx-teacher-table-wrap{max-width:100%;margin-top:12px;overflow-x:auto;border:1px solid rgba(8,125,104,.15);border-radius:14px}
+#substitutionView .subx-teacher-table{width:100%;min-width:760px;border-collapse:collapse;text-align:center;font-size:9px}
+#substitutionView .subx-teacher-table th{padding:10px 7px;background:rgba(8,125,104,.08);color:#315b61;font-weight:950}
+#substitutionView .subx-teacher-table td{padding:9px 7px;border-top:1px solid rgba(8,125,104,.1);color:#607985;font-variant-numeric:tabular-nums}
+#substitutionView .subx-teacher-table td:first-child{text-align:right;font-weight:850;color:#244e56}
+#substitutionView .subx-teacher-table td.is-balance{color:#08715e;font-weight:950}
+#substitutionView .subx-candidate-fairness{display:grid;gap:7px;margin-top:9px;padding:9px;border:1px solid rgba(8,125,104,.16);border-radius:13px;background:rgba(235,247,240,.74)}
+#substitutionView .subx-candidate-score-main{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:7px;border-bottom:1px solid rgba(8,125,104,.12)}
+#substitutionView .subx-candidate-score-main>span{color:#597780;font-size:9px;font-weight:850}
+#substitutionView .subx-candidate-score-main>strong{color:#08715e;font-size:13px;font-weight:950;font-variant-numeric:tabular-nums}
+#substitutionView .subx-candidate-score-main>strong small{font-size:8px}
+#substitutionView .subx-candidate-score-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#substitutionView .subx-candidate-score-chip{display:flex;justify-content:space-between;align-items:center;gap:5px;min-width:0;padding:5px 7px;border:1px solid rgba(8,125,104,.1);border-radius:9px;background:rgba(255,255,255,.7)}
+#substitutionView .subx-candidate-score-chip>small{color:#6b818b;font-size:8px;font-weight:800}
+#substitutionView .subx-candidate-score-chip>b{color:#245b58;font-size:9px;font-weight:950;font-variant-numeric:tabular-nums}
+#substitutionView .subx-candidate-score-chip.is-streak,#substitutionView .subx-candidate-score-chip.is-daily{border-color:rgba(190,140,55,.19);background:rgba(255,247,222,.66)}
+#substitutionView .subx-candidate-score-chip.is-compensation{border-color:rgba(59,130,160,.18);background:rgba(228,242,250,.66)}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-fairness{border-color:rgba(240,213,151,.34);background:rgba(255,255,255,.1)}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-main{border-color:rgba(255,255,255,.18)}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-main>span,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-main>strong,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-chip>small,
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-chip>b{color:#fff8e8}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-score-chip{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.09)}
+html.dark #substitutionView :is(.subx-stats-own-card,.subx-stats-team-summary,.subx-fairness-panel,.subx-period-panel,.subx-ranking-card,.subx-stats-table-details){
+ border-color:rgba(132,218,188,.19);background:linear-gradient(145deg,rgba(16,48,56,.91),rgba(9,31,47,.94));box-shadow:0 16px 34px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07)
+}
+html.dark #substitutionView .subx-stats-own-card{border-color:rgba(213,173,89,.26);background:linear-gradient(135deg,rgba(62,53,34,.66),rgba(13,48,52,.84))}
+html.dark #substitutionView .subx-stats-section-heading>div>b,
+html.dark #substitutionView .subx-stats-team-grid>article>strong,
+html.dark #substitutionView .subx-ranking-card h4{color:#eef8f3}
+html.dark #substitutionView .subx-stats-section-heading>div>small,
+html.dark #substitutionView .subx-stats-footnote,
+html.dark #substitutionView .subx-stats-disclaimer{color:#a8c1bb}
+html.dark #substitutionView .subx-stats-own-metric,
+html.dark #substitutionView .subx-stats-team-grid>article,
+html.dark #substitutionView .subx-fairness-row{border-color:rgba(132,218,188,.14);background:rgba(255,255,255,.045)}
+html.dark #substitutionView .subx-stats-own-metric>span,
+html.dark #substitutionView .subx-stats-team-grid>article>span{color:#bfd4cc}
+html.dark #substitutionView .subx-stats-own-metric>strong{color:#f3f8f5}
+html.dark #substitutionView .subx-fairness-explain{border-color:rgba(213,173,89,.18);background:rgba(213,173,89,.08);color:#e5d6b3}
+html.dark #substitutionView .subx-fairness-row-top>strong{color:#e6f3ed}
+html.dark #substitutionView .subx-fairness-row-top>b{color:#8fe0bd}
+html.dark #substitutionView .subx-fairness-row-top>b.is-negative{color:#f0a3a2}
+html.dark #substitutionView .subx-fairness-row-meta,
+html.dark #substitutionView .subx-ranking-card>p{color:#9db6b4}
+html.dark #substitutionView .subx-period-stat>strong,
+html.dark #substitutionView .subx-ranking-name{color:#c0d6d1}
+html.dark #substitutionView .subx-ranking-row>strong{color:#9ce2c4}
+html.dark #substitutionView .subx-ranking-row{border-color:rgba(132,218,188,.12)}
+html.dark #substitutionView .subx-teacher-table th{background:rgba(8,125,104,.22);color:#d9eee4}
+html.dark #substitutionView .subx-teacher-table td{border-color:rgba(132,218,188,.12);color:#b9ceca}
+html.dark #substitutionView .subx-teacher-table td:first-child{color:#eff8f3}
+html.dark #substitutionView .subx-candidate-fairness{border-color:rgba(132,218,188,.2);background:rgba(9,36,43,.7)}
+html.dark #substitutionView .subx-candidate-score-main{border-color:rgba(132,218,188,.15)}
+html.dark #substitutionView .subx-candidate-score-main>span{color:#b6cbc6}
+html.dark #substitutionView .subx-candidate-score-main>strong{color:#9ce2c4}
+html.dark #substitutionView .subx-candidate-score-chip{border-color:rgba(132,218,188,.14);background:rgba(255,255,255,.04)}
+html.dark #substitutionView .subx-candidate-score-chip>small{color:#acc5be}
+html.dark #substitutionView .subx-candidate-score-chip>b{color:#e6f4ed}
+html.dark #substitutionView .subx-candidate-card.is-current .subx-candidate-fairness{background:rgba(4,43,44,.38)}
+@media(max-width:640px){
+ #substitutionView .subx-stats-own-grid{gap:7px}
+ #substitutionView .subx-stats-own-metric{min-height:80px;padding:10px}
+ #substitutionView .subx-stats-own-metric>strong{font-size:20px}
+ #substitutionView .subx-stats-team-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #substitutionView .subx-stats-team-grid>article{padding:9px 7px}
+ #substitutionView .subx-stats-team-grid>article>strong{font-size:17px}
+ #substitutionView .subx-ranking-grid{grid-template-columns:1fr}
+ #substitutionView .subx-period-list{gap:9px 10px}
+ #substitutionView .subx-stats-section-heading>div>b{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){#substitutionView .subx-stats-loading-mark{animation:none!important}}
 </style>
 
 
