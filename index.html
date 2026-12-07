@@ -6561,7 +6561,44 @@ function saBuildPrintHtml(data){
   '<div class="footer"><span>مُعد الكشف / معلم شؤون الطلبة: .......................................</span><span>اعتماد إدارة المدرسة: .......................................</span></div>'+
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
-  '</body></html>';
+  '
+<style id="subx-absent-period-clarity-v1">
+/* Refined absent-teacher grouping and per-period hierarchy; presentation only. */
+#substitutionView .subx-review-absent{border:1px solid rgba(213,173,89,.46)!important;border-radius:25px!important;box-shadow:0 14px 32px rgba(14,49,63,.11),inset 0 1px 0 rgba(255,255,255,.82)!important}
+#substitutionView .subx-review-absent-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:19px 21px!important;background:radial-gradient(circle at 8% 10%,rgba(213,173,89,.24),transparent 34%),linear-gradient(118deg,#091a30 0%,#123d52 57%,#075e50 100%)!important}
+#substitutionView .subx-review-absent-identity{display:flex!important;align-items:center!important;gap:13px!important;min-width:0!important;flex:1 1 auto!important}
+#substitutionView .subx-review-absent-name{font-size:clamp(20px,3.4vw,25px)!important;font-weight:1000!important;line-height:1.5!important;color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 2px 8px rgba(0,0,0,.25)!important;overflow-wrap:anywhere!important}
+#substitutionView .subx-review-absent-subject{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;max-width:180px!important;min-height:38px!important;padding:8px 13px!important;border:1px solid rgba(240,217,158,.52)!important;border-radius:13px!important;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.07))!important;color:#f7e4b3!important;font-size:12px!important;font-weight:950!important;white-space:normal!important;text-align:center!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)!important}
+#substitutionView .subx-review-period-summary{flex:0 0 auto!important}
+#substitutionView .subx-review-slots{display:grid!important;gap:15px!important;padding:15px!important}
+#substitutionView .subx-review-slot{border-width:1.5px!important;border-radius:21px!important;box-shadow:0 9px 22px rgba(18,55,70,.09),inset 0 1px 0 rgba(255,255,255,.78)!important}
+#substitutionView .subx-review-slot-head{padding:13px 15px!important;border-bottom-width:1px!important}
+#substitutionView .subx-review-slot-ident{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;flex-wrap:nowrap!important}
+#substitutionView .subx-review-period-pill{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;flex:1 1 55%!important;min-width:145px!important;min-height:54px!important;padding:10px 19px!important;border:1px solid rgba(246,222,163,.8)!important;border-radius:15px!important;background:linear-gradient(135deg,#7d351d 0%,#632716 58%,#4d1d18 100%)!important;color:#fff!important;box-shadow:0 8px 18px rgba(91,39,24,.24),inset 0 1px 0 rgba(255,255,255,.2)!important}
+#substitutionView .subx-review-period-pill>span{font-size:13px!important;font-weight:900!important;color:#f9e8c8!important}
+#substitutionView .subx-review-period-pill b{font-size:25px!important;line-height:1!important;font-weight:1000!important;color:#fff!important;font-variant-numeric:tabular-nums!important}
+#substitutionView .subx-review-class-pill{flex:0 1 auto!important;min-height:40px!important;padding:8px 12px!important;font-size:11px!important;white-space:nowrap!important}
+#substitutionView .subx-candidate-rank{font-family:Arial,sans-serif!important;font-size:14px!important;font-weight:1000!important;font-variant-numeric:tabular-nums!important}
+#substitutionView .subx-candidate-best-tag{border:1px solid rgba(255,255,255,.66)!important;background:linear-gradient(135deg,#d9ad4e,#f4dfa0)!important;color:#493313!important;box-shadow:0 3px 9px rgba(110,76,24,.15)!important}
+#substitutionView .subx-candidate-selected-tag{background:linear-gradient(135deg,#087d68,#075b50)!important;color:#fff!important}
+@media(max-width:600px){
+ #substitutionView .subx-review-absent-head{align-items:stretch!important;flex-direction:column!important;gap:11px!important;padding:16px!important}
+ #substitutionView .subx-review-absent-identity{align-items:flex-start!important;flex-wrap:wrap!important;gap:9px!important}
+ #substitutionView .subx-review-absent-subject{max-width:100%!important}
+ #substitutionView .subx-review-period-summary{width:100%!important}
+ #substitutionView .subx-review-slot-head{padding:10px!important}
+ #substitutionView .subx-review-slot-ident{gap:7px!important}
+ #substitutionView .subx-review-period-pill{min-width:0!important;min-height:51px!important;padding:9px 12px!important;gap:9px!important}
+ #substitutionView .subx-review-period-pill b{font-size:23px!important}
+ #substitutionView .subx-review-class-pill{padding:7px 9px!important;font-size:10px!important}
+}
+@media(max-width:360px){
+ #substitutionView .subx-review-period-pill{flex-basis:58%!important}
+ #substitutionView .subx-review-class-pill{font-size:9px!important}
+}
+</style>
+
+</body></html>';
 }
 async function saPrint(){
   const p=saReportPermissions||{};
@@ -16979,6 +17016,7 @@ async function timetableSaveOwner() {
     });
     let html='';
     groups.forEach(function(rows,absentName){
+      const orderedRows=rows.slice().sort((first,second)=>Number(first.item.period)-Number(second.item.period));
       const summaryPeriods=[
         ...rows.map(row=>Number(row.item.period)),
         ...(currentPlan.existingAssignments||[]).filter(item=>item.absentTeacherName===absentName).map(item=>Number(item.period)),
@@ -16988,12 +17026,14 @@ async function timetableSaveOwner() {
       const periodNumbers=uniquePeriods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ');
       const periodCount=uniquePeriods.length||rows.length;
       const countLabel=periodCount===1?'حصة':periodCount===2?'حصتان':periodCount<=10?'حصص':'حصة';
+      const absentSubject=String(orderedRows.find(row=>String(row.item.subject||'').trim())?.item.subject||'').trim();
       html+='<section class="subx-review-absent">'+
         '<header class="subx-review-absent-head">'+
-          '<div><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4></div>'+
+          '<div class="subx-review-absent-identity"><div><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4></div>'+
+          (absentSubject?'<span class="subx-review-absent-subject">'+esc(absentSubject)+'</span>':'')+'</div>'+
           '<div class="subx-review-period-summary"><strong>'+periodCount+' '+countLabel+'</strong><span dir="ltr">('+periodNumbers+')</span></div>'+
         '</header><div class="subx-review-slots">';
-      rows.forEach(function(row){
+      orderedRows.forEach(function(row){
         const item=row.item,index=row.index;
         if(!Object.prototype.hasOwnProperty.call(item,'systemSuggestedSubstituteTeacherName')){
           item.systemSuggestedSubstituteTeacherName=item.substituteTeacherName||'';
@@ -17006,17 +17046,15 @@ async function timetableSaveOwner() {
         const slotHead='<div class="subx-review-slot-head"><div class="subx-review-slot-ident">'+
           '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+new Intl.NumberFormat('en-US').format(periodNumber)+'</b></span>'+
           '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
-          '<span class="subx-review-subject-pill">المادة <b>'+esc(item.subject||'—')+'</b></span>'+
           '</div></div>';
         let body='';
         if(isExpanded){
           const candidateCards=candidates.map(function(option,rankIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const rankLabel=rankIndex===0?'١ · الأنسب':new Intl.NumberFormat('ar-OM').format(rankIndex+1);
-            const tag=isSelected
-              ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
-              :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
+            const rankLabel=new Intl.NumberFormat('en-US').format(rankIndex+1);
+            const tag=(rankIndex===0?'<span class="subx-candidate-tag subx-candidate-best-tag">الأنسب</span>':'')+
+              (isSelected?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>':isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'');
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
