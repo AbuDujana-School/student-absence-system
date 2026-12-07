@@ -147,3 +147,19 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
   assert(shareStart >= 0 && shareEnd > shareStart, "The visible saved-plan WhatsApp action must exist");
   assert(indexHtml.slice(shareStart, shareEnd).includes("await buildShareMessage()") && indexHtml.slice(shareStart, shareEnd).includes("encodeURIComponent(message)"), "The saved-plan WhatsApp action must await and encode the corrected builder output");
 });
+
+
+Deno.test("reserve custom calendar clearly marks and blocks expired days and weekends", () => {
+  const start = reserveWorkflow.indexOf("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday){");
+  const end = reserveWorkflow.indexOf('const root=$("substitutionView");', start);
+  assert(start >= 0 && end > start, "The canonical reserve date picker must exist");
+  const picker = reserveWorkflow.slice(start, end);
+  assert(picker.includes('role="dialog"') && picker.includes('aria-modal="true"'), "The custom calendar must be an accessible dialog");
+  assert(picker.includes('const weekdayNames=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"]'), "The calendar must start the week on Sunday and show all weekdays in order");
+  assert(picker.includes('const weekend=weekday===5||weekday===6;'), "Friday and Saturday must be recognized as weekends");
+  assert(picker.includes('const ended=value<today;'), "Dates before the current Muscat day must be marked as expired");
+  assert(picker.includes('const disabled=weekend||ended;'), "Expired days and weekends must be disabled, not only recolored");
+  assert(picker.includes('weekend?"weekend":ended?"past":"school"'), "School, expired and weekend dates must have distinct visual states");
+  assert(picker.includes('if(!schoolDay(value)||value<todayValue())return;'), "The selection handler must reject non-school and expired dates");
+  assert(picker.includes('dateInput.dispatchEvent(new Event("change",{bubbles:true}));'), "A selected calendar day must update the existing date input change flow");
+});
