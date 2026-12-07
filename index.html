@@ -16457,6 +16457,7 @@ async function timetableSaveOwner() {
 (function(){
   let currentPlan=null;
   let currentAbsentNames=[];
+  let currentAbsenteePreviewData=null;
   let reserveBoardAnimateNextRender=false;
   let savedPlan=false;
   let expandedPlanRows=new Set();
@@ -16501,6 +16502,20 @@ async function timetableSaveOwner() {
   function checkedAbsentees(){
     return Array.from(document.querySelectorAll('input[name="substitutionAbsentTeacher"]:checked')).map(el=>el.value);
   }
+  function emitReserveAbsenteePreview(){
+    const selected=checkedAbsentees();
+    const directory=Array.isArray(currentAbsenteePreviewData?.lessonsByAbsentTeacher)?currentAbsenteePreviewData.lessonsByAbsentTeacher:[];
+    const byName=new Map(directory.map(item=>[String(item.absentTeacherName||""),Array.isArray(item.lessons)?item.lessons:[]]));
+    const lessons=selected.flatMap(name=>(byName.get(name)||[]).map(lesson=>({
+      absentTeacherName:String(name),period:Number(lesson.period)||0,
+      className:String(lesson.className||""),subject:String(lesson.subject||"")
+    }))).filter(item=>item.period>0);
+    window.dispatchEvent(new CustomEvent("subx:absentees-loaded",{detail:{
+      preview:true,periodCount:Number(currentAbsenteePreviewData?.periodCount||0),
+      periodPointsByPeriod:Array.isArray(currentAbsenteePreviewData?.periodPointsByPeriod)?currentAbsenteePreviewData.periodPointsByPeriod:[],
+      absentTeacherNames:selected,previewLessons:lessons
+    }}));
+  }
   function updateSelectedCount(){
     const names=checkedAbsentees();
     const reasonsReady=names.every(name=>absenceReasonsByTeacher.has(name));
@@ -16508,6 +16523,7 @@ async function timetableSaveOwner() {
     const generate=document.getElementById('substitutionGenerateButton');
     if(count)count.textContent=names.length+' محدد'+(names.length&&!reasonsReady?' · حدد سبب الغياب لكل معلم':'');
     if(generate)generate.disabled=names.length===0||!reasonsReady;
+    emitReserveAbsenteePreview();
   }
   function requestAbsenceReason(input,onComplete){
     const name=String(input?.value||'').trim();
@@ -16688,6 +16704,8 @@ async function timetableSaveOwner() {
     askNext();
   };
   window.substitutionLoadAbsentees=async function(){
+    currentAbsenteePreviewData=null;
+    emitReserveAbsenteePreview();
     const root=document.getElementById('substitutionAbsenteeList');
     const date=selectedDate();
     const weekday=weekdayFor(date);
@@ -16698,10 +16716,16 @@ async function timetableSaveOwner() {
     setStatus('جارٍ جلب قائمة المعلمين الغائبين من الجدول المعتمد...');
     try{
       const result=await appAuthRequest({action:'timetable_substitution_preview',weekday:weekday,assignmentDate:date},getToken());
-      if(result.active===false){renderAbsentees([]);setStatus('لا توجد نسخة جدول أسبوعية معتمدة.',true);return;}
+      if(result.active===false){currentAbsenteePreviewData=null;renderAbsentees([]);setStatus('لا توجد نسخة جدول أسبوعية معتمدة.',true);return;}
+      currentAbsenteePreviewData={
+        periodCount:Number(result.periodCount||result.version?.period_count||0),
+        periodPointsByPeriod:Array.isArray(result.periodPointsByPeriod)?result.periodPointsByPeriod:[],
+        lessonsByAbsentTeacher:Array.isArray(result.lessonsByAbsentTeacher)?result.lessonsByAbsentTeacher:[]
+      };
       renderAbsentees(Array.isArray(result.absentTeachers)?result.absentTeachers:[]);
       setStatus('تم تحميل القائمة. حدد معلماً أو أكثر ثم أنشئ التوزيع.');
     }catch(error){
+      currentAbsenteePreviewData=null;
       renderAbsentees([]);
       setStatus(error?.message||'تعذر تحميل قائمة الغياب.',true);
     }
