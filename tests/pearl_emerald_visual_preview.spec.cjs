@@ -740,6 +740,15 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(scoredCandidate.locator(".subx-candidate-score-main")).toContainText("6.25");
   await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-effort")).toHaveCount(1);
   await expect(scoredCandidate.locator(".subx-candidate-score-chip.is-streak")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-wrap")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-balance")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-effort")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-average")).toHaveCount(1);
+   await expect(scoredCandidate.locator(".subx-candidate-meter-labels")).toContainText("جهد الحصة");
+   await expect(scoredCandidate.locator(".subx-candidate-meter-average-label")).toContainText("متوسط مقدار الرصيد");
+   const meterStyle = await scoredCandidate.locator(".subx-candidate-meter").getAttribute("style");
+   expect(meterStyle).toContain("--meter-step:");
+   expect(meterStyle).toContain("--average-position:");
   expect(readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_batch_preview");
   await page.setViewportSize({ width: 390, height: 844 });
   const selectedCandidate = page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current");
@@ -754,6 +763,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(selectedCandidateSkin.color).toBe("rgb(255, 255, 255)");
   expect(selectedCandidateSkin.opacity).toBe("1");
   expect(selectedCandidateSkin.scoreColor).toBe("rgb(255, 248, 232)");
+   const alternativeCandidate = page.locator('#substitutionPlanAssignments .subx-candidate-card[data-candidate-name="بديل تجريبي ثانٍ"]');
+   await expect(alternativeCandidate).toHaveCount(1);
+   await alternativeCandidate.click();
+   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toHaveCount(1);
+   await expect(page.locator("#substitutionPlanAssignments .subx-candidate-card.is-current")).toContainText("بديل تجريبي ثانٍ");
+   await expect(alternativeCandidate).toHaveAttribute("aria-pressed", "true");
   const candidateReview = page.locator("#substitutionPlanAssignments .subx-review-slot");
   await candidateReview.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await expect(candidateReview).toBeInViewport();
