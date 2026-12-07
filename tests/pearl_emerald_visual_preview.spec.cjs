@@ -308,8 +308,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   const reserveDateCard = page.locator("#substitutionView .subx-date-card-enhanced");
   await expect(reserveDateCard).toHaveCount(1);
-  await expect(reserveDateCard.locator("#subxTodayDateText")).toBeVisible();
-  await expect(reserveDateCard.locator("#subxTodayDateText")).not.toBeEmpty();
+  await expect(reserveDateCard.locator("#subxTodayDateText, #subxDateRelativeText")).toHaveCount(0);
   await expect(reserveDateCard.locator("#subxDateTomorrowButton")).toBeVisible();
   await expect(reserveDateCard.locator("#subxDateFullText")).not.toBeEmpty();
   await expect(page.getByRole("button", { name: /التالي: تحديد المعلم الغائب/ })).toBeVisible();
@@ -324,7 +323,6 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
       todayMin: input?.min,
       selectedDate: input?.value,
       expectedDistributionDate,
-      relativeLabel: input?.value === today ? "اليوم" : input?.value === calendarTomorrow ? "غدًا" : input?.value === expectedDistributionDate ? "أول يوم دراسي قادم" : "التاريخ المحدد",
       nativeDateInputPreserved: input?.type === "date",
       oldCalendarRemoved: !document.querySelector("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions"),
       visibleDateControls: Array.from(document.querySelectorAll("#substitutionView .subx-screen.is-visible button")).map(button => button.textContent.trim())
@@ -332,9 +330,29 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   });
   expect(defaultDateState.todayMin).not.toBe("");
   expect(defaultDateState.selectedDate).toBe(defaultDateState.expectedDistributionDate);
-  await expect(reserveDateCard.locator("#subxDateRelativeText")).toHaveText(defaultDateState.relativeLabel);
+  await expect(reserveDateCard.locator("#subxTodayDateText, #subxDateRelativeText")).toHaveCount(0);
   expect(defaultDateState.nativeDateInputPreserved).toBe(true);
   expect(defaultDateState.oldCalendarRemoved).toBe(true);
+  const nativeDateTargetState = await page.evaluate(() => {
+    const input = document.getElementById("substitutionDate");
+    const button = document.getElementById("subxDateTomorrowButton");
+    return {
+      nativeDateInput: input?.type === "date",
+      overlay: input?.classList.contains("subx-date-native-overlay"),
+      pointerEvents: input ? getComputedStyle(input).pointerEvents : "",
+      tabIndex: input?.tabIndex,
+      ariaHidden: input?.getAttribute("aria-hidden"),
+      buttonHidden: button?.getAttribute("aria-hidden") === "true"
+    };
+  });
+  expect(nativeDateTargetState).toMatchObject({
+    nativeDateInput: true,
+    overlay: true,
+    pointerEvents: "auto",
+    tabIndex: 0,
+    ariaHidden: null,
+    buttonHidden: true
+  });
   expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
   await page.evaluate(() => {
     const input = document.getElementById("substitutionDate");
