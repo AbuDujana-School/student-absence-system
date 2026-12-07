@@ -301,3 +301,23 @@ html.dark #substitutionView .subx-v2-meter-track::after{
     rgba(10,20,31,.62) calc(var(--subx-point-unit,5%) - 1px),
     rgba(10,20,31,.62) var(--subx-point-unit,5%));
 }
+
+
+/* The dashboard now lives beside the original plan panel so the timetable is visible before proposal. */
+#substitutionView .subx-v2-dashboard.hidden{display:none!important}
+#substitutionView .subx-v2-lesson.is-not-proposed,
+#substitutionView .subx-v2-mobile-lesson.is-not-proposed{
+  border:1.5px dashed #E0A21A!important;
+  background:linear-gradient(145deg,#FFF6DC,#FFFCF2)!important;
+  box-shadow:inset 0 2px 7px rgba(161,111,20,.07);
+}
+#substitutionView .subx-v2-lesson.is-not-proposed b,
+#substitutionView .subx-v2-mobile-lesson.is-not-proposed small,
+#substitutionView .subx-v2-pending-label{color:#795400}
+html.dark #substitutionView .subx-v2-lesson.is-not-proposed,
+html.dark #substitutionView .subx-v2-mobile-lesson.is-not-proposed{
+  border-color:#F0B429!important;background:#2B2410!important;
+}
+html.dark #substitutionView .subx-v2-lesson.is-not-proposed b,
+html.dark #substitutionView .subx-v2-mobile-lesson.is-not-proposed small,
+html.dark #substitutionView .subx-v2-pending-label{color:#F0C85E}
