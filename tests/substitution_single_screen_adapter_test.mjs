@@ -60,7 +60,7 @@ test('absentee selection card is made visible after moving it into its dedicated
 
 test('the restored absence modal retains its selected-state and accessible choice styling',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.match(reserveTheme,/#substitutionView \\+ #timetableDailyAbsenceReasonModal \\.tt-absence-reason-option:has\\(input:checked\\)/);
+  assert.ok(reserveTheme.includes('#substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked)'));
  assert.match(workflow,/ttAbsenceReasonChoice/);
  assert.match(workflow,/fa-hospital/);
  assert.match(workflow,/fa-kit-medical/);
@@ -299,11 +299,11 @@ test('PDF removes only the generic other-reason label and preserves custom text'
 test('custom absence input is forced white and confirm remains visible with mobile keyboards',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(reserveTheme.includes("background:#FFFFFF!important;color:#16202B!important"));
- assert.ok(workflow.includes("position:sticky;bottom:0"));
+  assert.ok(reserveTheme.includes("position:sticky;bottom:0"));
  assert.ok(reserveTheme.includes("max-height:calc(100dvh - 16px)"));
  assert.ok(reserveTheme.includes("overflow-y:auto"));
  assert.ok(workflow.includes("data-absence-reason-confirm"));
- assert.ok(workflow.includes("min-height:44px"));
+  assert.ok(reserveTheme.includes("min-height:44px"));
 });
 
 test('teacher names and absence reasons keep strong contrast in dark mode',()=>{
