@@ -441,22 +441,18 @@ test('the generated plan summary shows coverage counts without the removed fairn
  assert.doesNotMatch(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
 });
 
-test('candidate cards display only the server-provided proposed effort and ranking breakdown',()=>{
- assert.match(html,/option\.candidateScore/);
- assert.match(html,/option\.effortPoints/);
- assert.match(html,/option\.pointsBalance/);
- assert.match(html,/option\.streakPenalty/);
- assert.match(html,/option\.sameDayPenalty/);
- assert.match(html,/option\.compensationBalance/);
- assert.match(html,/مؤشر ترتيب الترشيح/);
- assert.match(html,/جهد الحصة/);
- assert.match(html,/رصيد الجهد السابق/);
- assert.match(html,/غرامة التتابع/);
- assert.match(html,/غرامة احتياط اليوم/);
- assert.match(html,/subx-candidate-score-chip/);
-});
-
-test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
+test('candidate cards display rank, teacher name and only concise occupied-period context',()=>{
+ const start=html.indexOf('const candidateCards=candidates.map(function(option,rankIndex){');
+ const end=html.indexOf("}).join('');",start);
+ assert.ok(start>=0&&end>start);
+ const cards=html.slice(start,end);
+ assert.match(cards,/rankLabel=rankIndex===0\?'١ · الأنسب'/);
+ assert.match(cards,/esc\(option\.teacherName\)/);
+ assert.match(cards,/reserveCandidateTeachingText\(option\)/);
+ assert.match(cards,/اختيار هذا المعلم/);
+ assert.doesNotMatch(cards,/candidateScore|effortPoints|pointsBalance|streakPenalty|sameDayPenalty|compensationBalance/);
+ assert.doesNotMatch(cards,/مؤشر ترتيب الترشيح|رصيد الجهد السابق|غرامة التتابع/);
+});test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
  assert.match(royalStyle,/#substitutionView #subxEditMountArea/);
  assert.match(royalStyle,/#substitutionView #subxArchiveMountArea/);
  assert.match(royalStyle,/#subxDepartmentArchiveCard/);
@@ -529,42 +525,29 @@ test('candidate fairness meter uses the server balance and effort values with on
 });
 
 
-test('live plan fairness panel projects only the persisted balance plus the selected engine effort',()=>{
- const start=html.indexOf('function buildSubstitutionFairnessPanel(assignments){');
- const end=html.indexOf('function renderPlan(){',start);
- assert.ok(start>=0&&end>start,'The live fairness renderer must exist before the plan renderer');
- const helper=html.slice(start,end);
- assert.match(helper,/openingBalances/);
- assert.match(helper,/selected\?\.effortPoints/);
- assert.match(helper,/teacher\.openingBalance\+proposedEffort/);
- assert.match(helper,/periodHues=\[165,185,205,225,250,278,308,338\]/);
- assert.match(helper,/subx-live-fairness-segment/);
- assert.match(helper,/subx-live-fairness-average/);
- assert.doesNotMatch(helper,/candidateScore|streakPenalty|sameDayPenalty/);
- assert.match(helper,/function buildSubstitutionPlanMetrics/);
- assert.match(helper,/coveredCount=planned.length\+saved.length/);
- assert.match(helper,/projectedBalance/);
- assert.match(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
- assert.match(html,/buildSubstitutionPlanMetrics\(assignments,existing,unassignedRows,currentAbsentNames,fairnessOverview\.entries\)/);
- assert.match(html,/subx-plan-overview-grid/);
-});
-
-test('changing a selected reserve candidate re-renders the live fairness projection without altering ranking logic',()=>{
+test('reserve plan summary removes the fairness visualization and keeps operational coverage counts',()=>{
+ const metricsStart=html.indexOf('function buildSubstitutionPlanMetrics(assignments,existing,unassignedRows,absentNames){');
+ const metricsEnd=html.indexOf('function renderPlan(){',metricsStart);
+ assert.ok(metricsStart>=0&&metricsEnd>metricsStart);
+ const metrics=html.slice(metricsStart,metricsEnd);
+ assert.match(metrics,/assignedCount=planned\.length\+saved\.length/);
+ assert.match(metrics,/totalCount=assignedCount\+unassigned\.length/);
+ assert.match(metrics,/حصص تمت تغطيتها/);
+ assert.match(metrics,/حصص دون بديل/);
+ assert.match(metrics,/نسبة التغطية/);
+ assert.match(html,/const livePlanMetrics=buildSubstitutionPlanMetrics\(assignments,existing,unassignedRows,currentAbsentNames\)/);
+ assert.match(html,/root\.innerHTML=livePlanMetrics\+planContentHtml/);
+ assert.doesNotMatch(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
+});test('changing a reserve candidate re-renders the plan without recalculating or displaying scoring detail',()=>{
  const start=html.indexOf('function selectSubstitutionPlanCandidate(rowIndex,teacherName){');
  const end=html.indexOf('function reopenSubstitutionCandidateOptions',start);
  assert.ok(start>=0&&end>start);
  const handler=html.slice(start,end);
  assert.match(handler,/item\.substituteTeacherName=selected\.teacherName/);
  assert.match(handler,/renderPlan\(\)/);
- const css=html.match(/<style id="subx-live-plan-fairness-board-v1">([\s\S]*?)<\/style>/)?.[1]||'';
- assert.match(css,/#substitutionView \.subx-live-fairness-track/);
- assert.match(css,/html\.dark #substitutionView \.subx-live-fairness-track/);
- assert.match(css,/repeating-linear-gradient/);
- assert.match(css,/grid-template-columns:320px minmax\(0,1fr\)/);
- assert.match(css,/@media\(max-width:900px\)/);
-});
-
-test('WhatsApp reserve rows display the actual lesson subject from saved archive records',()=>{
+ assert.match(html,/const candidates=substitutionCandidateOptions\(item\)/);
+ assert.match(html,/#substitutionView \.subx-candidate-fairness\{display:none!important\}/);
+});test('WhatsApp reserve rows display the actual lesson subject from saved archive records',()=>{
  const start=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
  const end=html.indexOf('async function buildShareMessage(){',start);
  assert.ok(start>=0&&end>start,'The pure saved-subject resolver must exist before the WhatsApp builder');
