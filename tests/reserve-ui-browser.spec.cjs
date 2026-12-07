@@ -333,8 +333,9 @@ test("premium reserve wizard advances progressively from date to absence and app
 test("reserve absentee checklist selects teachers and edits absence reasons independently", async ({ page }) => {
   const source = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const checklist = extractFunction(source, "function installReserveAbsenteeChecklist(panel)");
+  const reasonFormatter = extractFunction(source, "function formatReserveAbsenceReason(value)");
   await page.setContent('<section id="timetableSubstitutionPanel"><div><input id="timetableDailyAbsentSearch" type="search"></div><div id="timetableDailySuggestions" class="hidden"></div><div id="timetableDailyAbsentTags"></div></section>');
-  await page.evaluate(({ checklist }) => {
+  await page.evaluate(({ checklist, reasonFormatter }) => {
     const options = ["أحمد علي", "سالم محمد"];
     const absent = [];
     const reasons = Object.create(null);
@@ -356,15 +357,16 @@ test("reserve absentee checklist selects teachers and edits absence reasons inde
     window.timetableDailyFilterAbsentTeachers = () => {};
     window.timetableLoadSubstitutionOptions = async () => {};
     window.timetableDailySetBusy = () => {};
+    const formatReason = new Function(reasonFormatter + "; return formatReserveAbsenceReason;")();
     const install = new Function(
       "$", "timetableDailyAbsentOptions", "timetableDailyAbsentTeachers",
       "timetableDailyNormalizeName", "reserveAbsenceReasons", "persistStoredDraft",
-      "status", "timetableDailyBusy", "esc",
+      "status", "timetableDailyBusy", "esc", "formatReserveAbsenceReason",
       checklist + "; return installReserveAbsenteeChecklist;"
-    )($, options, absent, normalize, reasons, () => {}, () => {}, false, esc);
+    )($, options, absent, normalize, reasons, () => {}, () => {}, false, esc, formatReason);
     install($("timetableSubstitutionPanel"));
     window.__checklistState = { options, absent, reasons };
-  }, { checklist });
+  }, { checklist, reasonFormatter });
 
   const checkbox = page.locator('[data-tt-check-absent="أحمد علي"]');
   await checkbox.check();
@@ -398,26 +400,29 @@ test("the restored illustrated absence picker is the only modal and preserves le
   const workflow = fs.readFileSync(path.join(process.cwd(), "reserve-workflow.js"), "utf8");
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
   const modalFunction = extractFunction(workflow, "function openAbsenceReasonPicker(");
+  const reasonNormalizer = extractFunction(workflow, "function normalizeAbsenceReasonPickerValue(value)");
   await page.setContent("<main></main>");
-  await page.evaluate(({ modalFunction }) => {
+  await page.evaluate(({ modalFunction, reasonNormalizer }) => {
     const esc = value => String(value ?? "").replace(/[&<>\\"']/g, c => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
     }[c]));
+    const normalizeReason = new Function(reasonNormalizer + "; return normalizeAbsenceReasonPickerValue;")();
     window.__openReason = new Function(
       "ABSENCE_REASON_OPTIONS", "reserveAbsenceReasons", "esc", "document",
+      "normalizeAbsenceReasonPickerValue",
       modalFunction + "; return openAbsenceReasonPicker;"
-    )(["طارئة", "موعد مستشفى", "مرضية", "أخرى", "دورة تدريبية"], {}, esc, document);
+    )(["مراجعة مستشفى", "دورة تدريبية", "طارئة", "إجازة مرضية", "أخرى"], {}, esc, document, normalizeReason);
     window.__reasonResult = undefined;
-  }, { modalFunction });
+  }, { modalFunction, reasonNormalizer });
 
   await page.evaluate(() => window.__openReason("معلم تجريبي", value => { window.__reasonResult = value; }, "مرضية"));
   await expect(page.locator("#timetableDailyAbsenceReasonModal")).toHaveCount(1);
   await expect(page.locator('input[name="ttAbsenceReasonChoice"]')).toHaveCount(5);
-  await expect(page.locator('input[name="ttAbsenceReasonChoice"][value="مرضية"]')).toBeChecked();
+  await expect(page.locator('input[name="ttAbsenceReasonChoice"][value="إجازة مرضية"]')).toBeChecked();
   await expect(page.locator("#timetableDailyAbsenceReasonModal").filter({ hasText: "إجازة مرضية" })).toBeVisible();
   await expect(page.locator("#subxReasonPopup")).toHaveCount(0);
 
-  for (const reason of ["طارئة", "موعد مستشفى", "مرضية", "دورة تدريبية", "أخرى"]) {
+  for (const reason of ["مراجعة مستشفى", "دورة تدريبية", "طارئة", "إجازة مرضية", "أخرى"]) {
     await page.locator("label.tt-absence-reason-option").filter({
       has: page.locator('input[name="ttAbsenceReasonChoice"][value="' + reason + '"]')
     }).click();
@@ -426,6 +431,11 @@ test("the restored illustrated absence picker is the only modal and preserves le
   await page.locator("#ttAbsenceReasonOther").fill("");
   await page.locator("[data-absence-reason-confirm]").click();
   expect(await page.evaluate(() => window.__reasonResult)).toBe("أخرى");
+  await page.evaluate(() => window.__openReason("معلم تجريبي", value => { window.__reasonResult = value; }, "مهمة رسمية"));
+  await expect(page.locator('input[name="ttAbsenceReasonChoice"][value="أخرى"]')).toBeChecked();
+  await expect(page.locator("#ttAbsenceReasonOther")).toHaveValue("مهمة رسمية");
+  await page.locator("[data-absence-reason-confirm]").click();
+  expect(await page.evaluate(() => window.__reasonResult)).toBe("أخرى: مهمة رسمية");
   expect(workflow).toContain("window.openSubstitutionAbsenceReasonPicker = function(absentName,currentValue,onConfirm)");
   expect(html).not.toContain("subxReasonPopup");
 });
