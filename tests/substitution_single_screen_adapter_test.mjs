@@ -97,14 +97,14 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(workflow.includes('id="subxDateTomorrowButton"'));
  assert.ok(workflow.includes('id="subxDateRelativeText">غدًا</strong>'));
  assert.ok(workflow.includes('id="subxDateFullText"'));
- assert.ok(workflow.includes("dateInput.showPicker()"));
- assert.ok(workflow.includes('if(typeof dateInput.showPicker!=="function")enableDirectNativePicker()'),"Browsers without showPicker must use the direct native-input fallback");
+ assert.ok(workflow.includes("enableDirectNativePicker();"));
+ assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target, not only a fallback");
  assert.ok(workflow.includes('dateInput.classList.add("subx-date-native-overlay")'),"Unsupported browsers must retain a real, tappable date input");
  assert.ok(workflow.includes('dateButton?.setAttribute("aria-hidden","true")'),"The fallback must expose the input rather than duplicate the button to assistive technology");
  assert.ok(workflow.includes("dateInput.addEventListener(\"input\","));
  assert.ok(workflow.includes("dateInput.addEventListener(\"change\",refreshDisplay)"));
  assert.ok(workflow.includes("schoolDay(selected)"));
- assert.ok(workflow.includes("initial&&selected===today"));
+ assert.ok(workflow.includes("if(initial||!selected||selected<today)"),"The initial distribution date must be reset to today");
  assert.ok(workflow.includes("defaultDistributionDate"));
  assert.ok(workflow.includes("timeZone:\"Asia/Muscat\""));
  assert.ok(workflow.includes("distributionDate.min=today"));
