@@ -447,11 +447,14 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: save("10-substitution-archive-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve archive dark");
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("stats", false);
+    if (typeof window.substitutionLoadStats !== "function") throw new Error("Reserve statistics loader is unavailable");
+    await window.substitutionLoadStats();
   });
   await expect(page.locator("#subxScreen_stats")).toBeVisible();
+  await expect.poll(() => readOnlyFixtureRequests.map(request => request.action)).toContain("timetable_substitution_stats");
   await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-card")).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("#substitutionStatsContent .subx-stats-mobile-cards")).toBeVisible();
