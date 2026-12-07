@@ -338,28 +338,56 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     const button = document.getElementById("subxDateTomorrowButton");
     return {
       nativeDateInput: input?.type === "date",
+      supportsShowPicker: typeof input?.showPicker === "function",
       overlay: input?.classList.contains("subx-date-native-overlay"),
+      apiTarget: input?.classList.contains("subx-date-native-api-target"),
       pointerEvents: input ? getComputedStyle(input).pointerEvents : "",
       tabIndex: input?.tabIndex,
       ariaHidden: input?.getAttribute("aria-hidden"),
-      buttonHidden: button?.getAttribute("aria-hidden") === "true"
+      buttonHidden: button?.getAttribute("aria-hidden") === "true",
+      buttonTabIndex: button?.tabIndex
     };
   });
-  expect(nativeDateTargetState).toMatchObject({
-    nativeDateInput: true,
-    overlay: true,
-    pointerEvents: "auto",
-    tabIndex: 0,
-    ariaHidden: null,
-    buttonHidden: true
-  });
+  expect(nativeDateTargetState.nativeDateInput).toBe(true);
+  if (nativeDateTargetState.supportsShowPicker) {
+    expect(nativeDateTargetState).toMatchObject({
+      overlay: false,
+      apiTarget: true,
+      pointerEvents: "none",
+      tabIndex: -1,
+      ariaHidden: null,
+      buttonHidden: false,
+      buttonTabIndex: 0
+    });
+  } else {
+    expect(nativeDateTargetState).toMatchObject({
+      overlay: true,
+      apiTarget: false,
+      pointerEvents: "auto",
+      tabIndex: 0,
+      ariaHidden: null,
+      buttonHidden: true,
+      buttonTabIndex: -1
+    });
+  }
   expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
-  await page.evaluate(() => {
-    const input = document.getElementById("substitutionDate");
-    input.addEventListener("click", () => { input.dataset.testNativeDateTapped = "true"; }, { once: true });
-  });
-  await reserveDateCard.locator("#substitutionDate").click();
-  await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-date-tapped", "true");
+  if (nativeDateTargetState.supportsShowPicker) {
+    await page.evaluate(() => {
+      const input = document.getElementById("substitutionDate");
+      window.__reserveShowPickerCalls = 0;
+      input.showPicker = () => { window.__reserveShowPickerCalls += 1; };
+    });
+    await reserveDateCard.locator("#subxDateTomorrowButton").click();
+    expect(await page.evaluate(() => window.__reserveShowPickerCalls)).toBe(1);
+    await page.evaluate(() => { delete document.getElementById("substitutionDate").showPicker; });
+  } else {
+    await page.evaluate(() => {
+      const input = document.getElementById("substitutionDate");
+      input.addEventListener("click", () => { input.dataset.testNativeDateTapped = "true"; }, { once: true });
+    });
+    await reserveDateCard.locator("#substitutionDate").click();
+    await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-date-tapped", "true");
+  }
   await page.screenshot({ path: save("10-substitution-date-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date light mobile");
   await page.setViewportSize({ width: 390, height: 844 });
