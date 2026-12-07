@@ -4,6 +4,7 @@ import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const adapter=html.match(/<script id="substitution-single-screen-adapter">([\s\S]*?)<\/script>/)?.[1]||'';
 const style=html.match(/<style id="substitution-single-screen-theme-v3">([\s\S]*?)<\/style>/)?.[1]||'';
+const reserveTheme=fs.readFileSync(new URL('../reserve-masterpiece.css',import.meta.url),'utf8');
 test('single-screen adapter is installed and creates the four independent portal destinations',()=>{
  assert.ok(adapter.length>5000);for(const name of ['date','edit','archive','stats','absentees','smart'])assert.ok(adapter.includes("'"+name+"'"));
  assert.match(adapter,/subx-hub-rect/);assert.match(style,/\.subx-screen\.is-visible/);assert.match(style,/\.subx-hub-rect/);assert.match(html,/#substitutionView>\.hidden\{display:none!important\}/);
@@ -32,7 +33,7 @@ test('statistics use the selected multi-department state rather than a removed c
 test('archive actions are shown only when the server authorizes edit or delete',()=>{
  assert.match(adapter,/x\.canEdit\?/);assert.match(adapter,/x\.canDelete\?/);
  assert.match(adapter,/action:'timetable_substitution_update'/);assert.match(adapter,/action:'timetable_substitution_cancel'/);
- assert.match(adapter,/weekday:subxWeekdayFor\(b\.dataset\.date\)/);
+ assert.match(html,/weekday:subxWeekdayFor\(button\.dataset\.date\)/);
 });
 test('archive edit and delete refresh the database-backed archive after success',()=>{
  assert.match(adapter,/await loadArchive\(hostId\)/);assert.match(adapter,/تم تعديل التكليف/);
@@ -50,7 +51,7 @@ test('archive cancellation UI never offers delete for completed rows',()=>{
 
 test('navigation toggles the hub as well as each sub-screen so only one screen is visible',()=>{assert.match(adapter,/hub\.classList\.toggle\('is-visible',n==='hub'\)/);assert.match(adapter,/Object\.entries\(screens\)\.forEach/);});
 
-test('archive mutations compute the backend weekday independently of the private distribution scope',()=>{assert.match(adapter,/function subxWeekdayFor\(date\)/);assert.match(adapter,/weekday:subxWeekdayFor\(b\.dataset\.date\)/);});
+test('archive mutations compute the backend weekday independently of the private distribution scope',()=>{assert.match(adapter,/function subxWeekdayFor\(date\)/);assert.match(html,/weekday:subxWeekdayFor\(button\.dataset\.date\)/);});
 
 test('archive edit and delete refresh the active mount rather than a hidden archive panel',()=>{assert.equal((adapter.match(/await loadArchive\(hostId\)/g)||[]).length,2);});
 test('absentee selection card is made visible after moving it into its dedicated screen',()=>{
@@ -59,7 +60,7 @@ test('absentee selection card is made visible after moving it into its dedicated
 
 test('the restored absence modal retains its selected-state and accessible choice styling',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.match(workflow,/#timetableDailyAbsenceReasonModal \.tt-absence-reason-option:has\(input:checked\)/);
+ assert.match(reserveTheme,/#substitutionView \\+ #timetableDailyAbsenceReasonModal \\.tt-absence-reason-option:has\\(input:checked\\)/);
  assert.match(workflow,/ttAbsenceReasonChoice/);
  assert.match(workflow,/fa-hospital/);
  assert.match(workflow,/fa-kit-medical/);
@@ -277,7 +278,7 @@ test('absence reasons remain touch-selectable and the custom option is last',()=
  assert.ok(workflow.includes('option.addEventListener("click",()=>{'));
  assert.ok(workflow.includes('radio.dispatchEvent(new Event("change",{bubbles:true}))'));
  assert.ok(!workflow.includes('event.target?.closest?.(".tt-absence-reason-option")'));
- assert.ok(workflow.includes("touch-action:manipulation"));
+ assert.ok(reserveTheme.includes("touch-action:manipulation"));
 });
 
 test('PDF removes only the generic other-reason label and preserves custom text',()=>{
@@ -297,9 +298,10 @@ test('PDF removes only the generic other-reason label and preserves custom text'
 
 test('custom absence input is forced white and confirm remains visible with mobile keyboards',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.ok(workflow.includes("background-color:#fff!important;color:#111827!important"));
+ assert.ok(reserveTheme.includes("background:#FFFFFF!important;color:#16202B!important"));
  assert.ok(workflow.includes("position:sticky;bottom:0"));
- assert.match(workflow,/visualViewport\?\.addEventListener\("resize",syncViewport/);
+ assert.ok(reserveTheme.includes("max-height:calc(100dvh - 16px)"));
+ assert.ok(reserveTheme.includes("overflow-y:auto"));
  assert.ok(workflow.includes("data-absence-reason-confirm"));
  assert.ok(workflow.includes("min-height:44px"));
 });
@@ -334,8 +336,8 @@ test('reserve review shows every eligible candidate in the original ranking orde
 });
 test('absence reason picker has the five requested glass colors and mobile bottom sheet styling',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- for(const color of ['rgba(234,88,12,.14)','rgba(2,132,199,.14)','rgba(190,18,60,.14)','rgba(5,150,105,.14)','rgba(124,58,237,.14)'])assert.ok(workflow.includes(color));
- assert.ok(workflow.includes('align-items:flex-end!important'));
- assert.ok(workflow.includes('background:linear-gradient(135deg,#064E3B,#047857)!important'));
+ for(const color of ['rgba(234,88,12,.14)','rgba(2,132,199,.14)','rgba(190,18,60,.14)','rgba(5,150,105,.14)','rgba(124,58,237,.14)'])assert.ok(reserveTheme.includes(color));
+ assert.ok(reserveTheme.includes('align-items:flex-end!important'));
+ assert.ok(reserveTheme.includes('background:#0E8A6B!important'));
  assert.ok(workflow.includes('data-absence-reason-confirm'));
 });
