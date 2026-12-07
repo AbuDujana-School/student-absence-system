@@ -408,6 +408,9 @@ test('live fairness dashboard uses scoped server statistics without recalculatin
  assert.match(loader,/item\.substitutionCount/);
  assert.match(loader,/item\.coveredAbsenceDays/);
  assert.match(loader,/item\.periods/);
+ assert.match(loader,/data\.periodCount/);
+ assert.match(loader,/const activePeriodCount=Number\(data\.periodCount\)===8\?8:7/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
  assert.match(loader,/subx-fairness-panel/);
  assert.match(loader,/subx-period-panel/);
  assert.match(loader,/تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم/);
@@ -458,4 +461,19 @@ test('archive and edit workflows keep their original server-side permission and 
  assert.match(html,/window\.timetableDailyCancelAbsentDistribution/);
  assert.match(html,/archiveScope:mode/);
  assert.match(html,/window\.timetableDailyPrintArchiveRange/);
+});
+
+test('reserve statistics derive seven or eight visible periods from the active timetable version',()=>{
+ const edge=fs.readFileSync(new URL('../supabase/functions/timetable-management/index.ts',import.meta.url),'utf8');
+ const statsStart=edge.indexOf('if(body.action==="timetable_substitution_stats")');
+ const statsEnd=edge.indexOf('\n      const absent=',statsStart);
+ assert.ok(statsStart>=0&&statsEnd>statsStart);
+ const statsHandler=edge.slice(statsStart,statsEnd);
+ assert.match(statsHandler,/periodCount:Number\\(activeVersion\\.period_count\\|\\|7\\)/);
+ const loaderStart=html.indexOf('window.substitutionLoadStats=async function(){');
+ const loaderEnd=html.indexOf('// Bind controls on view activation;',loaderStart);
+ const loader=html.slice(loaderStart,loaderEnd);
+ assert.match(loader,/Number\\(data\\.periodCount\\)===8\\?8:7/);
+ assert.match(loader,/Array\\.from\\(\\{length:activePeriodCount\\}/);
+ assert.match(loader,/Array\\.from\\(\\{length:activePeriodCount\\},function\\(_,i\\)/);
 });
