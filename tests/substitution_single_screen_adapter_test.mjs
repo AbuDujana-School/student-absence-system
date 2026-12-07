@@ -432,7 +432,7 @@ test('candidate cards display only the server-provided proposed effort and ranki
 test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
  assert.match(royalStyle,/#substitutionView #subxEditMountArea/);
  assert.match(royalStyle,/#substitutionView #subxArchiveMountArea/);
- assert.match(royalStyle,/#subxArchiveDepartmentCard/);
+ assert.match(royalStyle,/#subxDepartmentArchiveCard/);
  assert.match(royalStyle,/#subxSchoolArchiveCard/);
  assert.match(royalStyle,/subx-edit-open-absent/);
  assert.match(royalStyle,/subx-edit-delete-group/);
@@ -445,7 +445,7 @@ test('archive and edit workflows keep their original server-side permission and 
  assert.match(html,/access\?\.canViewDepartmentArchive===true/);
  assert.match(html,/access\?\.canViewSchoolwide===true/);
  assert.match(html,/r\.canEdit===true/);
- assert.match(html,/r\.canDelete===true/);
+ assert.match(html,/record\.canDelete===true/);
  assert.match(html,/data-edit-absent-day/);
  assert.match(html,/data-delete-edit-day/);
  assert.match(html,/window\.subxOpenSavedReserveReview/);
