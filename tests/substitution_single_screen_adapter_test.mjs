@@ -517,7 +517,11 @@ test('live plan fairness panel projects only the persisted balance plus the sele
  assert.match(helper,/subx-live-fairness-segment/);
  assert.match(helper,/subx-live-fairness-average/);
  assert.doesNotMatch(helper,/candidateScore|streakPenalty|sameDayPenalty/);
- assert.match(html,/const liveFairnessPanel=buildSubstitutionFairnessPanel\(assignments\)/);
+ assert.match(helper,/function buildSubstitutionPlanMetrics/);
+ assert.match(helper,/coveredCount=planned.length\+saved.length/);
+ assert.match(helper,/projectedBalance/);
+ assert.match(html,/const fairnessOverview=buildSubstitutionFairnessPanel\(assignments\)/);
+ assert.match(html,/buildSubstitutionPlanMetrics\(assignments,existing,unassignedRows,currentAbsentNames,fairnessOverview\.entries\)/);
  assert.match(html,/subx-plan-overview-grid/);
 });
 
