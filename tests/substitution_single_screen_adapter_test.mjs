@@ -57,12 +57,22 @@ test('absentee selection card is made visible after moving it into its dedicated
  assert.match(adapter,/if\(absentee\)\{screens\.absentees\.append\(absentee\);absentee\.classList\.remove\('hidden'\);\}/);
 });
 
-test('absence picker offers official school tasks and events while retaining legacy reasons',()=>{
+test('absence picker offers exactly the five requested reasons and preserves legacy/custom values',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
- assert.match(workflow,/ABSENCE_REASON_OPTIONS=\["طارئة","موعد مستشفى","مرضية","دورة تدريبية","مهمة رسمية","مناسبة مدرسية","أخرى"\]/);
- assert.match(workflow,/"مهمة رسمية":\{label:"مهمة رسمية \/ تكليف مدرسي"/);
- assert.match(workflow,/"مناسبة مدرسية":\{label:"مناسبة مدرسية \/ حفل تخرج"/);
- assert.match(workflow,/"مرضية":\{label:"إجازة مرضية"/);
+ assert.ok(workflow.includes('const ABSENCE_REASON_OPTIONS=["مراجعة مستشفى","دورة تدريبية","طارئة","إجازة مرضية","أخرى"]'));
+ assert.match(workflow,/maxlength="500"/);
+ assert.match(workflow,/const value=choice==="أخرى"\?\(custom\?"أخرى: "\+custom:"أخرى"\):choice/);
+ const start=workflow.indexOf('const ABSENCE_REASON_OPTIONS=');
+ const end=workflow.indexOf('// One illustrated reason picker',start);
+ assert.ok(start>=0&&end>start);
+ const helpers=new Function(workflow.slice(start,end)+'; return {normalizeAbsenceReasonPickerValue,formatReserveAbsenceReason};')();
+ assert.deepEqual(helpers.normalizeAbsenceReasonPickerValue('موعد مستشفى'),{selected:'مراجعة مستشفى',customValue:''});
+ assert.deepEqual(helpers.normalizeAbsenceReasonPickerValue('مرضية'),{selected:'إجازة مرضية',customValue:''});
+ assert.deepEqual(helpers.normalizeAbsenceReasonPickerValue('أخرى: ظرف عائلي'),{selected:'أخرى',customValue:'ظرف عائلي'});
+ assert.deepEqual(helpers.normalizeAbsenceReasonPickerValue('مهمة رسمية'),{selected:'أخرى',customValue:'مهمة رسمية'});
+ assert.deepEqual(helpers.normalizeAbsenceReasonPickerValue(''),{selected:'',customValue:''});
+ assert.equal(helpers.formatReserveAbsenceReason('موعد مستشفى'),'مراجعة مستشفى');
+ assert.equal(helpers.formatReserveAbsenceReason('مرضية'),'إجازة مرضية');
 });
 test('the restored absence modal retains its selected-state and accessible choice styling',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
@@ -587,7 +597,7 @@ test('WhatsApp message builder uses saved department and the exact archived subj
  assert.ok(departmentStart>=0&&departmentEnd>departmentStart);
  const shareHelpers=html.slice(resolverStart,builderStart)+html.slice(departmentStart,departmentEnd)+html.slice(builderStart,builderEnd);
  const archive=[
-  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:2,className:'9/1',subject:'الرياضيات',assignmentDate:'2026-12-07',status:'assigned'},
+  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:2,className:'9/1',subject:'الرياضيات',absenceReason:'مراجعة مستشفى',assignmentDate:'2026-12-07',status:'assigned'},
   {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:3,className:'9/2',subject:'العلوم',assignmentDate:'2026-12-07',status:'assigned'},
   {absentTeacherName:'معلم ب',absentTeacherDepartment:'اللغة العربية',departmentName:'اللغة العربية',period:2,className:'9/1',subject:'اللغة العربية',assignmentDate:'2026-12-07',status:'assigned'}
  ];
@@ -605,6 +615,7 @@ test('WhatsApp message builder uses saved department and the exact archived subj
    async()=>({archive}),()=> '7 ديسمبر 2026');
  const message=await build();
  assert.match(message,/قسم المعلم الغائب:\* `الرياضيات`/);
+ assert.match(message,/سبب الغياب:\* `مراجعة مستشفى`/);
  assert.match(message,/المادة:\* `الرياضيات`/);
  assert.match(message,/المادة:\* `العلوم`/);
  assert.match(message,/الصف `9\/1`[\s\S]*بديل الرياضيات/);
@@ -612,6 +623,21 @@ test('WhatsApp message builder uses saved department and the exact archived subj
  assert.doesNotMatch(message,/اللغة العربية/);
 });
 
+
+test('daily and archive WhatsApp reserve messages include the selected absence reason for each teacher',()=>{
+ const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
+ assert.match(workflow,/absenceReason:String\(rows\.find\(row=>row\.absenceReason&&row\.absenceReason!==\"-\"&&row\.absenceReason!==\"—\"\)\?\.absenceReason\|\|\"\"\)/);
+ const start=workflow.indexOf('function buildReserveWhatsAppMessage(groups,date,weekday,subject){');
+ const end=workflow.indexOf('function formatReservePrintPeriod',start);
+ assert.ok(start>=0&&end>start);
+ const build=new Function('formatReserveWeekdayArabic','formatReserveDateArabic','formatReserveWhatsAppDigits',
+   workflow.slice(start,end)+'; return buildReserveWhatsAppMessage;')(
+   (date,weekday)=>weekday||'الاثنين',date=>'7 ديسمبر 2026',value=>String(value)
+ );
+ const message=build([{absentName:'المعلمة س',absenceReason:'أخرى: ظرف عائلي',rows:[{period:2,className:'9/1',substitute:'معلمة بديلة'}]}],'2026-12-07','الاثنين','قسم الرياضيات');
+ assert.match(message,/سبب الغياب:\* `أخرى: ظرف عائلي`/);
+ assert.match(message,/المعلمة س/);
+});
 test('official reserve PDF titles use the actual archived lesson subjects and keep the department visible',()=>{
  const helperStart=html.indexOf('window.reserveArchiveSubjectTitle=function(records,fallback){');
  const helperEnd=html.indexOf('async function buildShareMessage(){',helperStart);
