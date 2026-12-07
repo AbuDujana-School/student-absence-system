@@ -2239,13 +2239,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     dateCard.classList.add("subx-date-card-enhanced");
     dateCard.innerHTML=
       '<div class="subx-date-card-label">تاريخ توزيع الاحتياط</div>'+
-      '<section class="subx-date-today-box" aria-label="تاريخ اليوم">'+
-        '<span class="subx-date-box-caption">تاريخ اليوم</span>'+
-        '<strong id="subxTodayDateText" aria-live="polite"></strong>'+
-      '</section>'+
       '<div class="subx-date-picker-host">'+
         '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
-          '<strong id="subxDateRelativeText">غدًا</strong>'+
+          '<strong id="subxDateRelativeText">اليوم</strong>'+
           '<span id="subxDateFullText" class="subx-date-full-text"></span>'+
         '</button>'+
       '</div>';
@@ -2306,12 +2302,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
-    const calendarTomorrowValue=()=>{
-      const date=dateObject(todayValue());
-      if(!date)return todayValue();
-      date.setUTCDate(date.getUTCDate()+1);
-      return isoFromParts(date);
-    };
     const defaultDistributionDate=()=>todayValue();
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
@@ -2326,14 +2316,11 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     };
     const refreshDisplay=()=>{
       const today=todayValue();
-      const tomorrow=calendarTomorrowValue();
       const firstSchoolDate=defaultDistributionDate();
       const selected=String(dateInput.value||firstSchoolDate).trim();
-      const todayText=dateCard.querySelector("#subxTodayDateText");
       const relativeText=dateCard.querySelector("#subxDateRelativeText");
       const fullText=dateCard.querySelector("#subxDateFullText");
-      if(todayText)todayText.textContent=formatDate(today);
-      if(relativeText)relativeText.textContent=selected===today?"اليوم":selected===tomorrow&&schoolDay(tomorrow)?"غدًا":selected===firstSchoolDate?"أول يوم دراسي قادم":"التاريخ المحدد";
+      if(relativeText)relativeText.textContent=selected===today?"اليوم":"التاريخ المحدد";
       if(fullText)fullText.textContent=formatDate(selected);
       if(weekdayLabel)weekdayLabel.textContent=formatDate(selected);
       const dateButton=dateCard.querySelector("#subxDateTomorrowButton");

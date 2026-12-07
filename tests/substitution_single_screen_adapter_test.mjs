@@ -93,9 +93,9 @@ test('the canonical picker selection is reused by the absentee checkbox handler 
 test('reserve date step shows only the today and distribution-date cards with a native date picker',()=>{
  const workflow=fs.readFileSync(new URL('../reserve-workflow.js',import.meta.url),'utf8');
  assert.ok(workflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"));
- assert.ok(workflow.includes('id="subxTodayDateText"'));
+ assert.ok(!workflow.includes("subx-date-today-box"));
  assert.ok(workflow.includes('id="subxDateTomorrowButton"'));
- assert.ok(workflow.includes('id="subxDateRelativeText">غدًا</strong>'));
+ assert.ok(workflow.includes('id="subxDateRelativeText">اليوم</strong>'));
  assert.ok(workflow.includes('id="subxDateFullText"'));
  assert.ok(workflow.includes("enableDirectNativePicker();"));
  assert.ok(workflow.includes("// Always put the real native date input over the entire visible date box."),"The native date input must always be the touch target, not only a fallback");
@@ -110,7 +110,7 @@ test('reserve date step shows only the today and distribution-date cards with a 
  assert.ok(workflow.includes("distributionDate.min=today"));
  assert.ok(workflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'));
  assert.ok(html.includes('id="substitution-date-picker-premium-v1"'));
- assert.ok(html.includes(".subx-date-today-box"));
+ assert.ok(!html.includes(".subx-date-today-box"));
  assert.ok(html.includes(".subx-date-tomorrow-box"));
  assert.ok(html.includes(".subx-date-picker-host"));
  assert.ok(html.includes(".subx-date-card-enhanced .subx-date-native-overlay"));

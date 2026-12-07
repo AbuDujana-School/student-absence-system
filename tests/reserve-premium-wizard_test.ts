@@ -18,11 +18,11 @@ Deno.test("reserve workspace presents a premium four-step date-first flow", () =
   assert(reserveWorkflow.includes("installPremiumReserveExperience(panel)"), "The premium workflow must be installed on the live reserve panel");
 });
 
-Deno.test("visible reserve date step uses the two-card Arabic date layout and a native picker", () => {
+Deno.test("visible reserve date step uses one Arabic date card and a native picker", () => {
   assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
-  assert(reserveWorkflow.includes('id="subxTodayDateText"'), "The automatic today's date box is missing");
-  assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
-  assert(reserveWorkflow.includes('id="subxDateRelativeText">غدًا</strong>'), "The date label must support the tomorrow state");
+  assert(!reserveWorkflow.includes("subx-date-today-box") && !reserveWorkflow.includes("subxTodayDateText"), "The duplicate white today box must not be rendered");
+  assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The single selectable date card is missing");
+  assert(reserveWorkflow.includes('id="subxDateRelativeText">اليوم</strong>'), "The single date card must default to the today label");
   assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
   assert(reserveWorkflow.includes("enableDirectNativePicker();"), "The actual native date input must cover the visible date box for direct taps");
   assert(reserveWorkflow.includes("dateInput.classList.add(\"subx-date-native-overlay\")"), "The native date input must be the full-size touch target");
@@ -32,7 +32,7 @@ Deno.test("visible reserve date step uses the two-card Arabic date layout and a 
   assert(reserveWorkflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'), "The no-past guard must remain active for native date changes");
   assert(reserveWorkflow.includes('dateInput.addEventListener("change",refreshDisplay)'), "Selecting a date must refresh the visible full-date text");
   assert(indexHtml.includes('id="substitution-date-picker-premium-v1"'), "The date boxes must have responsive light/dark styles");
-  assert(indexHtml.includes(".subx-date-today-box") && indexHtml.includes(".subx-date-tomorrow-box"), "Both requested date boxes need visual styles");
+  assert(!indexHtml.includes(".subx-date-today-box") && indexHtml.includes(".subx-date-tomorrow-box"), "Only the single selectable date card should be styled");
   assert(indexHtml.includes("@media(max-width:420px)"), "The two date boxes must adapt to narrow phones");
   assert(!indexHtml.includes(".subx-calendar-panel") && !indexHtml.includes(".subx-date-quick-actions"), "The old calendar and quick-date controls must be removed");
 });
