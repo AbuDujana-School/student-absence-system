@@ -1588,3 +1588,29 @@ html.dark body #substitutionView + #subxReserveConfirmModal .subx-reserve-confir
 html.dark body #substitutionView + #subxReserveConfirmModal .subx-reserve-confirm-accept.is-danger{
   border-color:#9F3E37;background:#9F3E37;color:#FFFFFF;
 }
+
+
+/* Distinct glass treatments for the five absence-reason choices. */
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="طارئة"]){
+  background:rgba(234,88,12,.14)!important;border-color:rgba(234,88,12,.45)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="موعد مستشفى"]){
+  background:rgba(2,132,199,.14)!important;border-color:rgba(2,132,199,.45)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="مرضية"]){
+  background:rgba(190,18,60,.14)!important;border-color:rgba(190,18,60,.45)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="دورة تدريبية"]){
+  background:rgba(5,150,105,.14)!important;border-color:rgba(5,150,105,.45)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){
+  background:rgba(124,58,237,.14)!important;border-color:rgba(124,58,237,.45)!important;
+}
+html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:focus-within{
+  outline:3px solid rgba(224,162,26,.4)!important;outline-offset:2px!important;
+}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="طارئة"]){background:rgba(234,88,12,.2)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="موعد مستشفى"]){background:rgba(2,132,199,.2)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="مرضية"]){background:rgba(190,18,60,.2)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="دورة تدريبية"]){background:rgba(5,150,105,.2)!important}
+html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){background:rgba(124,58,237,.2)!important}
