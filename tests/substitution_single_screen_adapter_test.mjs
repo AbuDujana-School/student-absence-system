@@ -469,11 +469,11 @@ test('reserve statistics derive seven or eight visible periods from the active t
  const statsEnd=edge.indexOf('\n      const absent=',statsStart);
  assert.ok(statsStart>=0&&statsEnd>statsStart);
  const statsHandler=edge.slice(statsStart,statsEnd);
- assert.match(statsHandler,/periodCount:Number\\(activeVersion\\.period_count\\|\\|7\\)/);
+ assert.match(statsHandler,/periodCount:Number\(activeVersion\.period_count\|\|7\)/);
  const loaderStart=html.indexOf('window.substitutionLoadStats=async function(){');
  const loaderEnd=html.indexOf('// Bind controls on view activation;',loaderStart);
  const loader=html.slice(loaderStart,loaderEnd);
- assert.match(loader,/Number\\(data\\.periodCount\\)===8\\?8:7/);
- assert.match(loader,/Array\\.from\\(\\{length:activePeriodCount\\}/);
- assert.match(loader,/Array\\.from\\(\\{length:activePeriodCount\\},function\\(_,i\\)/);
+ assert.match(loader,/Number\(data\.periodCount\)===8\?8:7/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\}/);
+ assert.match(loader,/Array\.from\(\{length:activePeriodCount\},function\(_,i\)/);
 });
