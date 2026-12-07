@@ -151,6 +151,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
         headers,
         body: JSON.stringify({
           ok: true,
+          periodCount: payload?.assignmentDate === "2026-12-10" ? 8 : 7,
           ownStats: teachers[0],
           teachers,
           topPoints: teachers.slice().sort((a, b) => b.pointsBalance - a.pointsBalance),
@@ -539,8 +540,16 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionStatsContent")).toBeVisible();
   await expect(page.locator("#substitutionStatsContent .subx-fairness-panel")).toHaveCount(1);
   await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
-  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
+  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(10);
   await expect(page.locator("#substitutionStatsContent .subx-stats-own-card")).toContainText("8.5");
+  await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-10"; });
+  await page.evaluate(() => window.substitutionLoadStats());
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
+  await expect(page.locator("#substitutionStatsContent .subx-teacher-table thead th")).toHaveCount(11);
+  await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-07"; });
+  await page.evaluate(() => window.substitutionLoadStats());
+  await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(7);
   await expect(page.locator("#substitutionStatsContent .subx-fairness-row:has(.is-negative)")).toHaveCount(1);
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
