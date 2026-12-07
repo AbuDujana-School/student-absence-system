@@ -1350,3 +1350,20 @@ html.dark body #substitutionView .subx-stats-mobile-periods>span,
 html.dark body #substitutionView .subx-archive-dialog-card input,
 html.dark body #substitutionView .subx-archive-dialog-actions button,
 html.dark body #substitutionView .subx-archive-dialog-close{background:#1F2D3B;border-color:#2A3846;color:#E8EEF3}
+
+
+/* Candidate fairness details and rule-value hierarchy. */
+html #substitutionView .subx-candidate-effort{
+  display:flex;flex-wrap:wrap;gap:6px 12px;padding:7px 9px;
+  border:1px solid #DDE2DC;border-radius:10px;background:#F1F3EF;
+  color:#34414B;font-size:10px;line-height:1.5;
+}
+html #substitutionView .subx-candidate-effort span{display:inline-flex;align-items:center;gap:4px}
+html #substitutionView .subx-candidate-effort b{color:#16202B;font-variant-numeric:tabular-nums}
+html #substitutionView .subx-v2-rule-heading{
+  margin:12px 0 5px;color:#16202B;font-size:11px;font-weight:950;
+}
+html #substitutionView .subx-v2-rule-heading:first-child{margin-top:0}
+html.dark body #substitutionView .subx-candidate-effort{background:#1F2D3B;border-color:#2A3846;color:#C2CDD5}
+html.dark body #substitutionView .subx-candidate-effort b,
+html.dark body #substitutionView .subx-v2-rule-heading{color:#E8EEF3}
