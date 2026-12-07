@@ -61,7 +61,7 @@ BEGIN
     INTO v_replace_batch_definition;
   IF position('create_timetable_substitution_with_reason' IN v_create_batch_definition) = 0
      OR position('cancel_timetable_substitution(' IN v_cancel_batch_definition) = 0
-     OR position('replace_timetable_substitution_with_reason' IN v_replace_batch_definition) = 0 THEN
+     OR position('reassign_timetable_substitution_absent_with_reason' IN v_replace_batch_definition) = 0 THEN
     RAISE EXCEPTION 'Batch create, cancel and replace must delegate to the guarded single-record RPCs';
   END IF;
 END;
