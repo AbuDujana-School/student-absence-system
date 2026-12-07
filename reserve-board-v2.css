@@ -283,3 +283,21 @@ html.dark #substitutionView .subx-v2-pending-label{color:#F0C85E}
   #substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned,
   #substitutionView .subx-v2-plan-arrived .subx-v2-mobile-lesson.is-assigned{animation:none!important}
 }
+
+
+/* One small graduation per point: the measure is discrete, not a decorative gradient. */
+#substitutionView .subx-v2-meter-track::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(to left,
+    transparent 0,
+    transparent calc(var(--subx-point-unit,5%) - 1px),
+    rgba(255,255,255,.72) calc(var(--subx-point-unit,5%) - 1px),
+    rgba(255,255,255,.72) var(--subx-point-unit,5%));
+}
+html.dark #substitutionView .subx-v2-meter-track::after{
+  background:repeating-linear-gradient(to left,
+    transparent 0,
+    transparent calc(var(--subx-point-unit,5%) - 1px),
+    rgba(10,20,31,.62) calc(var(--subx-point-unit,5%) - 1px),
+    rgba(10,20,31,.62) var(--subx-point-unit,5%));
+}
