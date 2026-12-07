@@ -484,6 +484,8 @@ test('candidate fairness meter uses the server balance and effort values with on
  assert.match(html,/candidate\.pointsBalance/);
  assert.match(html,/candidate\.effortPoints/);
  assert.match(html,/const averageEffort=meterOptions\.length/);
+ assert.match(html,/const averageProjected=meterOptions\.length/);
+ assert.match(html,/const meterStepPercent=\(100\/meterUnits\)/);
  assert.match(html,/const meterUnits=Math\.max\(1,Math\.ceil/);
  assert.match(html,/--balance-width:/);
  assert.match(html,/--effort-width:/);
@@ -496,6 +498,8 @@ test('candidate fairness meter uses the server balance and effort values with on
  assert.match(css,/#substitutionView \.subx-candidate-meter/);
  assert.match(css,/html\.dark #substitutionView \.subx-candidate-meter/);
  assert.match(css,/repeating-linear-gradient/);
+ assert.match(css,/subx-candidate-meter:after/);
+ assert.match(css,/--meter-step/);
  assert.match(css,/border-left:2px dashed/);
  assert.match(css,/prefers-reduced-motion:reduce/);
 });
