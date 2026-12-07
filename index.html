@@ -17395,8 +17395,15 @@ async function timetableSaveOwner() {
     const addRow=function(item){
       const absentName=String(item?.absentTeacherName||'').trim();
       if(!absentName)return;
+      const period=Number(item.period);
+      const className=String(item.className||'غير محدد');
+      const savedRow=archiveRows.find(row=>
+        String(row.absentTeacherName||'').trim()===absentName&&Number(row.period)===period&&
+        (!item.className||!row.className||String(row.className)===String(item.className))
+      );
+      const subject=String(item.subject||savedRow?.subject||'').trim()||'المادة غير محددة في السجل';
       if(!groups.has(absentName))groups.set(absentName,[]);
-      groups.get(absentName).push({period:Number(item.period),className:item.className||'غير محدد',substitute:item.substituteTeacherName||'لم يحدد'});
+      groups.get(absentName).push({period,className,subject,substitute:item.substituteTeacherName||'لم يحدد'});
     };
     [...(currentPlan.existingAssignments||[]),...(currentPlan.assignments||[]),...(currentPlan.unassigned||[])].forEach(addRow);
     const orderedNames=[...currentAbsentNames,...[...groups.keys()].filter(name=>!currentAbsentNames.includes(name))];
@@ -17409,6 +17416,7 @@ async function timetableSaveOwner() {
       group.rows.sort((first,second)=>first.period-second.period).forEach(function(row){
         const periodLabel=Number.isFinite(row.period)?formatArabicDigits(new Intl.NumberFormat('en-US',{useGrouping:false}).format(row.period)):'—';
         message+="🔹 *الحصة "+periodLabel+"* | الصف "+tick+String(row.className||'غير محدد')+tick+"\n";
+        message+="   📖 *المادة:* "+tick+String(row.subject||'المادة غير محددة في السجل')+tick+"\n";
         message+="   ↳ *الاحتياط:* *"+String(row.substitute||'لم يحدد')+"*\n\n";
       });
       if(index<orderedGroups.length-1)message+="━━━━━━━━━━━━━━━━━━\n\n";
