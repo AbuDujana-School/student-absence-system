@@ -17021,7 +17021,7 @@ async function timetableSaveOwner() {
             const rankLabel=rankIndex===0?'الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1);
             const tag=isSelected
               ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
-              :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
+              :rankIndex===0?'':isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
