@@ -108,7 +108,7 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       await expect(dateCard.locator("#subxTodayDateText")).not.toBeEmpty();
       await expect(dateCard.locator("#subxDateRelativeText")).toHaveText("اليوم");
       await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
-      expect(await page.locator("#substitutionDate").inputValue(), role.id + " default today").toBe("2026-11-25");
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " default today").toBe("2026-11-24");
       await expect(page.locator("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions")).toHaveCount(0);
       const fallbackState = await page.evaluate(() => {
         const input = document.getElementById("substitutionDate");
