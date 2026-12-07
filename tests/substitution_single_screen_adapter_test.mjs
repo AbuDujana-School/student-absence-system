@@ -562,3 +562,38 @@ test('WhatsApp reserve rows display the actual lesson subject from saved archive
  assert.match(share,/المادة غير محددة في السجل/);
  assert.match(share,/getReserveAbsentTeacherDepartmentMap\(archiveRows/);
 });
+
+test('WhatsApp message builder uses saved department and the exact archived subject for each lesson',async()=>{
+ const resolverStart=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
+ const builderStart=html.indexOf('async function buildShareMessage(){',resolverStart);
+ const builderEnd=html.indexOf('window.substitutionShareWhatsapp=async function',builderStart);
+ const departmentStart=html.indexOf('function getReserveAbsentTeacherDepartmentMap(rows,teacherNames){');
+ const departmentEnd=html.indexOf('async function buildShareMessage(){',departmentStart);
+ assert.ok(resolverStart>=0&&builderStart>resolverStart&&builderEnd>builderStart);
+ assert.ok(departmentStart>=0&&departmentEnd>departmentStart);
+ const shareHelpers=html.slice(resolverStart,builderStart)+html.slice(departmentStart,departmentEnd)+html.slice(builderStart,builderEnd);
+ const archive=[
+  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:2,className:'9/1',subject:'الرياضيات',assignmentDate:'2026-12-07',status:'assigned'},
+  {absentTeacherName:'معلم أ',absentTeacherDepartment:'الرياضيات',departmentName:'الرياضيات',period:3,className:'9/2',subject:'العلوم',assignmentDate:'2026-12-07',status:'assigned'},
+  {absentTeacherName:'معلم ب',absentTeacherDepartment:'اللغة العربية',departmentName:'اللغة العربية',period:2,className:'9/1',subject:'اللغة العربية',assignmentDate:'2026-12-07',status:'assigned'}
+ ];
+ const currentPlan={
+  assignments:[
+   {absentTeacherName:'معلم أ',period:2,className:'9/1',subject:'',substituteTeacherName:'بديل الرياضيات'},
+   {absentTeacherName:'معلم أ',period:3,className:'9/2',subject:'',substituteTeacherName:'بديل العلوم'}
+  ],
+  existingAssignments:[],
+  unassigned:[]
+ };
+ const factory=new Function('currentPlan','currentAbsentNames','getToken','selectedDate','weekdayFor','appAuthRequest','dateLabel',
+   shareHelpers+'; return buildShareMessage;');
+ const build=factory(currentPlan,['معلم أ'],()=> 'synthetic-session',()=> '2026-12-07',()=> 'الاثنين',
+   async()=>({archive}),()=> '7 ديسمبر 2026');
+ const message=await build();
+ assert.match(message,/قسم المعلم الغائب:\s+`الرياضيات`/);
+ assert.match(message,/المادة:\s+`الرياضيات`/);
+ assert.match(message,/المادة:\s+`العلوم`/);
+ assert.match(message,/الصف `9\/1`[\s\S]*بديل الرياضيات/);
+ assert.match(message,/الصف `9\/2`[\s\S]*بديل العلوم/);
+ assert.doesNotMatch(message,/اللغة العربية/);
+});
