@@ -1432,3 +1432,25 @@ html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence
     border-radius:22px 22px 0 0!important;padding:18px 16px max(16px,env(safe-area-inset-bottom))!important;
   }
 }
+
+
+/* Quiet Islamic geometric lattice on the reserve masthead, kept behind all controls. */
+html #substitutionView .subx-topbar{
+  position:relative;isolation:isolate;overflow:hidden;
+  background:#FFFFFF!important;
+}
+html #substitutionView .subx-topbar::after{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.46;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 17px,rgba(224,162,26,.11) 17px 18px,transparent 18px 34px),
+    repeating-linear-gradient(-45deg,transparent 0 17px,rgba(14,138,107,.08) 17px 18px,transparent 18px 34px);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 34%,#000 70%,transparent 100%);
+}
+html #substitutionView .subx-topbar>*{position:relative;z-index:1}
+html.dark body #substitutionView .subx-topbar{background:#17222E!important}
+html.dark body #substitutionView .subx-topbar::after{
+  opacity:.36;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 17px,rgba(240,180,41,.12) 17px 18px,transparent 18px 34px),
+    repeating-linear-gradient(-45deg,transparent 0 17px,rgba(22,140,133,.12) 17px 18px,transparent 18px 34px);
+}
