@@ -646,7 +646,12 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxArchiveDepartmentResults article")).toHaveCount(2);
   await expect(page.locator("#subxArchiveDepartmentResults")).toContainText("معلم تجريبي");
   await expect(page.locator("#subxArchiveDepartmentPrint")).toBeEnabled();
+  expect(page.viewportSize()).toEqual({ width: 1440, height: 1000 });
   await page.screenshot({ path: save("10-substitution-archive-desktop-light.png"), fullPage: true, animations: "disabled" });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: save("10-substitution-archive-desktop-dark.png"), fullPage: true, animations: "disabled" });
+  await expectResponsiveNoOverflow(page, "reserve archive screen dark desktop");
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   await page.setViewportSize({ width: 390, height: 844 });
   await expectResponsiveNoOverflow(page, "reserve archive screen mobile");
   await page.screenshot({ path: save("10-substitution-archive-mobile-light.png"), fullPage: true, animations: "disabled" });
