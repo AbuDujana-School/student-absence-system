@@ -16985,12 +16985,14 @@ async function timetableSaveOwner() {
         ...(unassignedRows||[]).filter(item=>item.absentTeacherName===absentName).map(item=>Number(item.period))
       ];
       const uniquePeriods=[...new Set(summaryPeriods.filter(period=>Number.isInteger(period)&&period>0))].sort((a,b)=>a-b);
+      rows.sort((a,b)=>Number(a.item.period)-Number(b.item.period));
+      const absentSubject=(rows.find(row=>String(row.item.subject||'').trim())||{}).item?.subject||'';
       const periodNumbers=uniquePeriods.map(period=>new Intl.NumberFormat('en-US').format(period)).join(', ');
       const periodCount=uniquePeriods.length||rows.length;
       const countLabel=periodCount===1?'حصة':periodCount===2?'حصتان':periodCount<=10?'حصص':'حصة';
       html+='<section class="subx-review-absent">'+
         '<header class="subx-review-absent-head">'+
-          '<div><span class="subx-review-absent-label">المعلم الغائب</span><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4></div>'+
+          '<div class="subx-review-absent-identity"><span class="subx-review-absent-label">المعلم الغائب</span><div class="subx-review-absent-title"><h4 class="subx-review-absent-name">'+esc(absentName)+'</h4>'+(absentSubject?'<span class="subx-review-absent-subject">'+esc(absentSubject)+'</span>':'')+'</div></div>'+
           '<div class="subx-review-period-summary"><strong>'+periodCount+' '+countLabel+'</strong><span dir="ltr">('+periodNumbers+')</span></div>'+
         '</header><div class="subx-review-slots">';
       rows.forEach(function(row){
@@ -17006,19 +17008,18 @@ async function timetableSaveOwner() {
         const slotHead='<div class="subx-review-slot-head"><div class="subx-review-slot-ident">'+
           '<span class="subx-review-period-pill"><span>الحصة</span><b dir="ltr">'+new Intl.NumberFormat('en-US').format(periodNumber)+'</b></span>'+
           '<span class="subx-review-class-pill">الصف <b dir="ltr">'+esc(item.className||'—')+'</b></span>'+
-          '<span class="subx-review-subject-pill">المادة <b>'+esc(item.subject||'—')+'</b></span>'+
           '</div></div>';
         let body='';
         if(isExpanded){
           const candidateCards=candidates.map(function(option,rankIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const rankLabel=rankIndex===0?'١ · الأنسب':new Intl.NumberFormat('ar-OM').format(rankIndex+1);
+            const rankLabel=rankIndex===0?'الأنسب':new Intl.NumberFormat('en-US',{useGrouping:false}).format(rankIndex+1);
             const tag=isSelected
               ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
-              '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
+              '<span class="subx-candidate-top"><span class="subx-candidate-rank '+(rankIndex===0?'is-best-fit':'')+'">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
               '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
@@ -21739,5 +21740,32 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 
 
 
+
+<style id="subx-absent-period-clarity-v1">
+/* Visual-only clarity pass: preserve existing candidate order, selection and assignment handlers. */
+#substitutionView .subx-review-absent-head{align-items:center!important;gap:18px!important}
+#substitutionView .subx-review-absent-identity{min-width:0!important;flex:1 1 auto!important}
+#substitutionView .subx-review-absent-title{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:8px 14px!important}
+#substitutionView .subx-review-absent-name{font-size:clamp(20px,2.3vw,25px)!important;font-weight:1000!important;line-height:1.4!important;overflow-wrap:anywhere!important}
+#substitutionView .subx-review-absent-subject{display:inline-flex!important;align-items:center!important;min-height:31px!important;padding:5px 12px!important;border:1px solid rgba(240,217,158,.42)!important;border-radius:999px!important;background:linear-gradient(120deg,rgba(213,173,89,.24),rgba(255,255,255,.12))!important;color:#ffe6ad!important;font-size:12px!important;font-weight:950!important;white-space:nowrap!important}
+#substitutionView .subx-review-slot-head{padding:13px 16px!important}
+#substitutionView .subx-review-slot-ident{display:flex!important;align-items:stretch!important;gap:10px!important;width:100%!important}
+#substitutionView .subx-review-period-pill{display:flex!important;flex:1 1 62%!important;min-width:145px!important;min-height:54px!important;align-items:center!important;justify-content:space-between!important;padding:9px 19px!important;border-radius:15px!important;background:linear-gradient(115deg,#572b32,#7b293c 58%,#963b49)!important;border:1px solid rgba(213,173,89,.62)!important;box-shadow:0 8px 18px rgba(83,29,43,.2),inset 0 1px 0 rgba(255,255,255,.2)!important;color:#fff!important;font-size:14px!important;font-weight:950!important}
+#substitutionView .subx-review-period-pill b{font-size:25px!important;line-height:1!important;color:#fff!important;font-weight:1000!important}
+#substitutionView .subx-review-class-pill{align-self:center!important;flex:0 1 auto!important}
+#substitutionView .subx-review-slot{border-width:1.5px!important}
+#substitutionView .subx-candidate-rank{font-variant-numeric:tabular-nums!important;min-width:35px!important}
+#substitutionView .subx-candidate-rank.is-best-fit{min-width:auto!important;padding-inline:12px!important;background:linear-gradient(135deg,#d5a64a,#f4dda0)!important;color:#26374b!important;border-color:rgba(255,255,255,.8)!important;font-size:11px!important}
+@media(max-width:600px){
+ #substitutionView .subx-review-absent-head{align-items:flex-start!important}
+ #substitutionView .subx-review-absent-title{gap:7px!important}
+ #substitutionView .subx-review-absent-name{font-size:21px!important}
+ #substitutionView .subx-review-slot-head{padding:10px!important}
+ #substitutionView .subx-review-slot-ident{gap:7px!important}
+ #substitutionView .subx-review-period-pill{min-width:0!important;min-height:51px!important;padding:8px 12px!important}
+ #substitutionView .subx-review-period-pill b{font-size:23px!important}
+}
+@media(prefers-reduced-motion:reduce){#substitutionView .subx-review-slot,#substitutionView .subx-candidate-card{transition:none!important}}
+</style>
 </body>
 </html>
