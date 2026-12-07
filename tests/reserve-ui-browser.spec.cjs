@@ -110,22 +110,38 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       await expect(dateCard.locator(".subx-date-today-box")).toHaveCount(0);
       await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " default today").toBe("2026-11-24");
-      await expect(page.locator("#subxCanonicalDatePicker, .subx-date-quick-actions")).toHaveCount(0);
-      await expect(page.locator(".subx-calendar-panel")).toHaveCount(0);
-      await page.locator("#subxDateTomorrowButton").click();
-      const calendar = page.locator(".subx-calendar-panel");
-      await expect(calendar).toBeVisible();
-      await expect(calendar.locator(".subx-calendar-weekdays span")).toHaveText(["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"]);
-      await expect(calendar.locator('[data-calendar-date="2026-11-23"]')).toBeDisabled();
-      await expect(calendar.locator('[data-calendar-date="2026-11-23"]')).toHaveClass(/past/);
-      await expect(calendar.locator('[data-calendar-date="2026-11-27"]')).toBeDisabled();
-      await expect(calendar.locator('[data-calendar-date="2026-11-27"]')).toHaveClass(/weekend/);
-      await expect(calendar.locator('[data-calendar-date="2026-11-25"]')).toBeEnabled();
-      await expect(calendar.locator('[data-calendar-date="2026-11-25"]')).toHaveClass(/school/);
-      await calendar.locator('[data-calendar-date="2026-11-25"]').click();
-      expect(await page.locator("#substitutionDate").inputValue(), role.id + " selected school date").toBe("2026-11-25");
-      await expect(dateCard.locator("#subxDateFullText")).toContainText("الأربعاء");
-      await expect(calendar).toHaveCount(0);
+      await expect(page.locator("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions")).toHaveCount(0);
+      const fallbackState = await page.evaluate(() => {
+        const input = document.getElementById("substitutionDate");
+        const button = document.getElementById("subxDateTomorrowButton");
+        const rect = input.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return {
+          overlay: input.classList.contains("subx-date-native-overlay"),
+          pointerEvents: getComputedStyle(input).pointerEvents,
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          hitIsInput: hit === input,
+          inputTabIndex: input.tabIndex,
+          buttonHidden: button.getAttribute("aria-hidden") === "true"
+        };
+      });
+      expect(fallbackState, role.id + " native date input must directly cover the visible selection card")
+        .toMatchObject({ overlay: true, pointerEvents: "auto", hitIsInput: true, inputTabIndex: 0, buttonHidden: true });
+      await page.evaluate(() => {
+        const input = document.getElementById("substitutionDate");
+        input.addEventListener("click", () => { input.dataset.testNativeInputClicked = "true"; }, { once: true });
+      });
+      await page.locator("#substitutionDate").click();
+      await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-input-clicked", "true");
+      await page.evaluate(() => {
+        const input = document.getElementById("substitutionDate");
+        input.value = "2026-11-27"; // Friday: normalize to the next allowed school day.
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(await page.locator("#substitutionDate").inputValue(), role.id + " weekend normalized to Sunday").toBe("2026-11-29");
+      await expect(dateCard.locator("#subxDateFullText")).toContainText("الأحد");
       const inFlightCalls = await page.evaluate(() => window.calls.options);
       expect(inFlightCalls, role.id + " duplicate observer open").toBe(1);
       await page.evaluate(() => window.releaseOptions());
