@@ -17382,7 +17382,9 @@ async function timetableSaveOwner() {
           (remainingBalanceRows?'<details class="subx-fairness-more"><summary>عرض بقية المعلمين ('+fmt(balances.length-8)+')</summary><div class="subx-fairness-list">'+remainingBalanceRows+'</div></details>':'')+
         '</section>'
         :'<section class="subx-fairness-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-gold"><i class="fa-solid fa-scale-balanced"></i></span><div><b>ميزان الجهد التراكمي</b><small>لا توجد أرصدة ظاهرة لهذا النطاق حتى الآن</small></div></div></section>';
-      const periodTotals=Array.from({length:8},(_,index)=>{
+      const activePeriodCount=Number(data.periodCount)===8?8:7;
+      const periodHues=[165,185,205,225,250,278,308,338];
+      const periodTotals=Array.from({length:activePeriodCount},(_,index)=>{
         const period=index+1;
         const count=teachers.reduce((sum,item)=>sum+(Array.isArray(item.periods)?(Number(item.periods.find(value=>Number(value.period)===period)?.count)||0):0),0);
         return {period,count};
@@ -17390,9 +17392,11 @@ async function timetableSaveOwner() {
       const maxPeriodCount=Math.max(1,...periodTotals.map(item=>item.count));
       const periodBars=periodTotals.map(item=>{
         const width=Math.max(0,Math.min(100,item.count/maxPeriodCount*100));
-        return '<div class="subx-period-stat"><span class="subx-period-number">'+fmt(item.period)+'</span><div class="subx-period-track"><span style="width:'+width.toFixed(2)+'%"></span></div><strong>'+fmt(item.count)+'</strong></div>';
+        const hue=periodHues[item.period-1]??periodHues[0];
+        return '<div class="subx-period-stat"><span class="subx-period-number">'+fmt(item.period)+'</span><div class="subx-period-track"><span style="width:'+width.toFixed(2)+'%;background:linear-gradient(90deg,hsl('+hue+' 60% 40%),hsl('+hue+' 60% 55%))"></span></div><strong>'+fmt(item.count)+'</strong></div>';
       }).join('');
-      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجموع التكليفات التراكمية الظاهرة لكل فترة من الأولى إلى الثامنة</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
+      const periodLabel=activePeriodCount===8?'الثماني حصص':'السبع حصص';
+      const periodPanel='<section class="subx-period-panel"><div class="subx-stats-section-heading"><span class="subx-stats-icon is-blue"><i class="fa-solid fa-chart-column"></i></span><div><b>توزيع التكليفات حسب الحصة</b><small>مجاميع تراكمية للفترات الفعلية في الجدول النشط ('+periodLabel+')</small></div></div><div class="subx-period-list">'+periodBars+'</div></section>';
       function list(title,items,field,caption){
         const rows=(Array.isArray(items)?items:[]).filter(item=>item&&String(item.teacherName||'').trim());
         const content=rows.length?rows.map(function(item,index){
@@ -17404,9 +17408,9 @@ async function timetableSaveOwner() {
         list('أكثر المعلمين تكليفاً بالاحتياط',data.mostSubstitutions,'substitutionCount','وفق عدد التكليفات المسجلة')+
         list('أيام الغياب المغطاة',data.mostCoveredAbsenceDays,'coveredAbsenceDays','أيام غياب كل معلم التي تمت تغطيتها')+
       '</div>';
-      const table=teachers.length?'<div class="subx-teacher-table-wrap"><table class="subx-teacher-table"><thead><tr><th>المعلم</th><th>رصيد الجهد</th><th>الاحتياط</th>'+Array.from({length:8},function(_,i){return '<th>'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){
+      const table=teachers.length?'<div class="subx-teacher-table-wrap"><table class="subx-teacher-table"><thead><tr><th>المعلم</th><th>رصيد الجهد</th><th>الاحتياط</th>'+Array.from({length:activePeriodCount},function(_,i){return '<th>'+(i+1)+'</th>';}).join('')+'</tr></thead><tbody>'+teachers.map(function(teacher){
         const periods=Array.isArray(teacher.periods)?teacher.periods:[];
-        return '<tr><td>'+esc(teacher.teacherName)+'</td><td class="is-balance">'+fmtSigned(teacher.pointsBalance)+'</td><td>'+fmt(teacher.substitutionCount)+'</td>'+Array.from({length:8},function(_,index){
+        return '<tr><td>'+esc(teacher.teacherName)+'</td><td class="is-balance">'+fmtSigned(teacher.pointsBalance)+'</td><td>'+fmt(teacher.substitutionCount)+'</td>'+Array.from({length:activePeriodCount},function(_,index){
           const item=periods.find(value=>Number(value.period)===index+1);
           return '<td>'+fmt(item?.count)+'</td>';
         }).join('')+'</tr>';
