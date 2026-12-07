@@ -269,7 +269,8 @@ Deno.test("reserve date selection uses the two Arabic date boxes and a Muscat-lo
   assert(source.includes('id="subxTodayDateText"'),"The automatic today date must be visible");
   assert(source.includes('id="subxDateTomorrowButton"'),"The distribution date must remain an interactive box");
   assert(source.includes('id="subxDateFullText"'),"The selected date must include the full Arabic day and date");
-  assert(source.includes("dateInput.showPicker()"),"The date box must open the native date picker");
+  assert(source.includes("enableDirectNativePicker();"),"The real native date input must be the direct date-box hit target");
+  assert(source.includes('dateInput.classList.add("subx-date-native-overlay")'),"The native date input must cover the visible date box");
   assert(source.includes("defaultDistributionDate"),"The default distribution date must resolve to a school day");
   assert(source.includes("schoolDay(selected)"),"Friday and Saturday must be normalized to the next school day");
   assert(source.includes("distributionDate.min=today"),"The existing date field must keep the no-past guard");
