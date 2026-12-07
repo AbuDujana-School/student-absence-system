@@ -575,12 +575,19 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-light.png"), fullPage: true, animations: "disabled" });
+  const mobileLightStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
+    const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect();
+    return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0 };
+  }));
+  console.log("SUBX_STATS_MOBILE_LIGHT_LAYOUT " + JSON.stringify(mobileLightStatsLayout));
+  expect(mobileLightStatsLayout.slice(1, 6).every(item => item.gapBefore <= 16)).toBe(true);
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   const darkStatsLayout = await page.locator("#substitutionStatsContent .subx-stats-dashboard").evaluate(node => Array.from(node.children).map((child, index, children) => {
     const rect = child.getBoundingClientRect(), previous = children[index - 1]?.getBoundingClientRect(), style = getComputedStyle(child);
     return { className: child.className, top: Math.round(rect.top + scrollY), height: Math.round(rect.height), gapBefore: previous ? Math.round(rect.top - previous.bottom) : 0, display: style.display, minHeight: style.minHeight };
   }));
   console.log("SUBX_STATS_DARK_LAYOUT " + JSON.stringify(darkStatsLayout));
+  expect(darkStatsLayout.slice(1, 6).every(item => item.gapBefore <= 16)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard dark mobile");
