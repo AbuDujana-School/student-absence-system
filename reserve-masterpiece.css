@@ -1703,3 +1703,6 @@ html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-op
 html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){background:linear-gradient(135deg,rgba(124,58,237,.20),#1F2D3B)!important}
 html #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){outline:2px solid #0E8A6B!important;outline-offset:1px!important;box-shadow:0 0 0 3px rgba(14,138,107,.15)!important}
 html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){outline-color:#76D1B3!important;box-shadow:0 0 0 3px rgba(118,209,179,.18)!important}
+
+html #substitutionView .subx-stats-own-unavailable{border:1px solid #DDE2DC;background:#F1F3EF;color:#596670}
+html.dark #substitutionView .subx-stats-own-unavailable{border-color:#2A3846;background:#1F2D3B;color:#DCE6EC}
