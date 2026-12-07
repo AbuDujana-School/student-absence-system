@@ -20915,6 +20915,38 @@ html.dark #substitutionView .subx-candidate-card.is-current .subx-candidate-fair
  #substitutionView .subx-stats-section-heading>div>b{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-stats-loading-mark{animation:none!important}}
+
+/* Selected candidate must remain strongly contrasted in the light theme as well. */
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current{
+ background:linear-gradient(135deg,#064e3b 0%,#047857 100%)!important;
+ background-image:linear-gradient(135deg,#064e3b 0%,#047857 100%)!important;
+ background-color:#064e3b!important;
+ border:2px solid #d5ad59!important;
+ color:#fff!important;
+ opacity:1!important;
+ filter:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+ box-shadow:0 0 0 3px rgba(213,173,89,.16),0 14px 28px rgba(6,78,59,.26),inset 0 1px 0 rgba(255,255,255,.18)!important;
+}
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-name,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-schedule,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-schedule b,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-action,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-score-main>span,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-score-main>strong,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-score-chip>small,
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-score-chip>b{
+ color:#fff8e8!important;
+}
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-fairness{
+ border-color:rgba(255,255,255,.3)!important;
+ background:rgba(5,38,35,.28)!important;
+}
+html body #substitutionView #substitutionPlanAssignments .subx-candidate-card.is-current .subx-candidate-score-chip{
+ border-color:rgba(255,255,255,.2)!important;
+ background:rgba(255,255,255,.11)!important;
+}
 </style>
 
 
