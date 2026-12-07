@@ -217,7 +217,6 @@
     const customValue=current.startsWith("أخرى:")?current.slice(5).trim():"";
     const modal=document.createElement("div");modal.id="timetableDailyAbsenceReasonModal";
     modal.className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm";
-    Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"100000",display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",overscrollBehavior:"contain",webkitOverflowScrolling:"touch",boxSizing:"border-box",padding:"max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom))"});
     const reasonPresentation={
       "طارئة":{label:"طارئة",icon:"fa-bolt",hint:"حالة طارئة"},
       "موعد مستشفى":{label:"موعد مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
@@ -234,29 +233,16 @@
     const reserveView=document.getElementById("substitutionView");
     if(reserveView)reserveView.insertAdjacentElement("afterend",modal);
     else document.body.appendChild(modal);
-    const dialog=modal.querySelector(".tt-absence-reason-dialog");
-    const syncViewport=()=>{
-      const height=Number(window.visualViewport?.height)||Number(window.innerHeight)||640;
-      if(dialog)dialog.style.maxHeight=Math.max(240,Math.floor(height-16))+"px";
-    };
-    const visualViewport=window.visualViewport;
-    window.addEventListener("resize",syncViewport,{passive:true});
-    visualViewport?.addEventListener("resize",syncViewport,{passive:true});
-    const cleanup=()=>{
-      window.removeEventListener("resize",syncViewport);
-      visualViewport?.removeEventListener("resize",syncViewport);
-    };
-    syncViewport();
     modal.querySelectorAll('input[name="ttAbsenceReasonChoice"]').forEach(radio=>radio.addEventListener("change",()=>{
       modal.querySelector("#ttAbsenceReasonOtherWrap")?.classList.toggle("hidden",radio.value!=="أخرى");
       if(radio.value==="أخرى"){
         const textarea=modal.querySelector("#ttAbsenceReasonOther");
         textarea?.focus({preventScroll:true});
-        requestAnimationFrame(()=>{syncViewport();textarea?.scrollIntoView({behavior:"auto",block:"nearest"});});
+        requestAnimationFrame(()=>textarea?.scrollIntoView({behavior:"auto",block:"nearest"}));
       }
     }));
     let settled=false;
-    const cancel=()=>{if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
+    const cancel=()=>{if(settled)return;settled=true;modal.remove();if(typeof onConfirm==="function")onConfirm(null);};
     modal.querySelector("[data-absence-reason-cancel]")?.addEventListener("click",cancel);
     // Bind every card directly so taps on its icon, label, or text use the same path.
     // This avoids relying on event.target/closest behavior in mobile WebKit.
@@ -277,7 +263,7 @@
       const error=modal.querySelector("#ttAbsenceReasonError");
       if(!choice){error.textContent="اختر سبب الغياب أولاً.";error.classList.remove("hidden");return;}
       const value=choice==="أخرى"?(custom?"أخرى: "+custom:"أخرى"):choice;
-      if(settled)return;settled=true;cleanup();modal.remove();if(typeof onConfirm==="function")onConfirm(value);
+      if(settled)return;settled=true;modal.remove();if(typeof onConfirm==="function")onConfirm(value);
     });
   }
   window.openSubstitutionAbsenceReasonPicker = function(absentName,currentValue,onConfirm){
