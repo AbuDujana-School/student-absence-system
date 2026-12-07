@@ -2290,6 +2290,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
+    // Never preselect Friday or Saturday, even when the calendar is opened on a weekend.
     const defaultDistributionDate=()=>schoolDay(todayValue())?todayValue():nextSchoolDay(todayValue(),false);
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
