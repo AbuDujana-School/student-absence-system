@@ -16949,7 +16949,7 @@ async function timetableSaveOwner() {
             const periodHue=periodHues[(periodNumber-1)%periodHues.length];
             const previousBalanceText=(Number(option.pointsBalance)>0?'+':'')+scoreNumber(option.pointsBalance);
             const proposedEffortText=scoreNumber(option.effortPoints);
-            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter" style="--meter-units:'+meterUnits+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الجهد '+scoreNumber(averageEffort)+' نقطة"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: متوسط الجهد بين البدلاء المتاحين ('+scoreNumber(averageEffort)+' نقطة)</small></div>';
+            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter '+(Number(option.pointsBalance)<0?'is-negative':'')+'" style="--meter-units:'+meterUnits+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الجهد '+scoreNumber(averageEffort)+' نقطة"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: رصيد المعلم مع متوسط جهد البدلاء المتاحين ('+scoreNumber(averageEffort)+' نقطة)</small></div>';
             const scoreDetails=scoreNumber(option.candidateScore)!==''
               ?'<div class="subx-candidate-fairness"><div class="subx-candidate-score-main"><span>مؤشر ترتيب الترشيح</span><strong>'+scoreNumber(option.candidateScore)+' <small>نقطة</small></strong></div>'+candidateMeter+'<div class="subx-candidate-score-metrics">'+scoreMetrics.map(([label,value,kind])=>'<span class="subx-candidate-score-chip is-'+kind+'"><small>'+label+'</small><b>'+scoreNumber(value)+'</b></span>').join('')+'</div></div>'
               :'';
@@ -21252,6 +21252,33 @@ html.dark #substitutionView #subxArchiveMountArea .subx-a4-sheet td{border-color
  #substitutionView #subxEditMountArea>article,
  #substitutionView #subxArchiveMountArea article{transition:none!important}
 }
+
+#substitutionView .subx-candidate-meter-wrap{display:grid;gap:6px;margin-top:2px}
+#substitutionView .subx-candidate-meter{
+ position:relative;isolation:isolate;direction:ltr;height:12px;overflow:visible;border:1px solid rgba(112,135,147,.25);border-radius:999px;
+ background-color:rgba(148,163,184,.12);
+ background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / var(--meter-units) - 1px),rgba(108,130,144,.32) calc(100% / var(--meter-units) - 1px),rgba(108,130,144,.32) calc(100% / var(--meter-units)));
+ box-shadow:inset 0 1px 3px rgba(20,55,72,.1);
+}
+#substitutionView .subx-candidate-meter-balance,#substitutionView .subx-candidate-meter-effort{position:absolute;top:0;bottom:0;display:block}
+#substitutionView .subx-candidate-meter-balance{left:0;width:var(--balance-width);border-radius:999px 0 0 999px;background:linear-gradient(90deg,#64748b,#a8b4bf);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+#substitutionView .subx-candidate-meter-effort{left:var(--balance-width);width:var(--effort-width);border-radius:0 999px 999px 0;background:linear-gradient(90deg,var(--period-color),color-mix(in srgb,var(--period-color) 58%,#fff));box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+#substitutionView .subx-candidate-meter.is-negative .subx-candidate-meter-balance{background:linear-gradient(90deg,#a65c65,#d48a8d)}
+#substitutionView .subx-candidate-meter-average{position:absolute;z-index:3;left:var(--average-position);top:-4px;height:20px;border-left:2px dashed #bd8e3d;filter:drop-shadow(0 0 2px rgba(255,255,255,.85));pointer-events:none}
+#substitutionView .subx-candidate-meter-labels{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;color:#607984;font-size:8px;font-weight:800}
+#substitutionView .subx-candidate-meter-labels b{color:#315b60;font-size:9px;font-variant-numeric:tabular-nums}
+#substitutionView .subx-candidate-meter-average-label{color:#8a7548;font-size:8px;font-weight:750;line-height:1.5}
+#substitutionView .subx-candidate-score-chip.is-teaching,#substitutionView .subx-candidate-score-chip.is-reserve{border-color:rgba(59,130,160,.18);background:rgba(228,242,250,.62)}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-meter-labels{color:#e1eee8}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-meter-labels b{color:#fff8e8}
+#substitutionView .subx-candidate-card.is-current .subx-candidate-meter-average-label{color:#f4dda4}
+html.dark #substitutionView .subx-candidate-meter{border-color:rgba(165,199,190,.22);background-color:rgba(0,0,0,.18);background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100% / var(--meter-units) - 1px),rgba(176,201,193,.22) calc(100% / var(--meter-units) - 1px),rgba(176,201,193,.22) calc(100% / var(--meter-units)))}
+html.dark #substitutionView .subx-candidate-meter-average{border-left-color:#e8c779;filter:drop-shadow(0 0 2px rgba(0,0,0,.85))}
+html.dark #substitutionView .subx-candidate-meter-labels{color:#b5cbc4}
+html.dark #substitutionView .subx-candidate-meter-labels b{color:#eff7f3}
+html.dark #substitutionView .subx-candidate-meter-average-label{color:#dec88f}
+html.dark #substitutionView .subx-candidate-score-chip.is-teaching,html.dark #substitutionView .subx-candidate-score-chip.is-reserve{border-color:rgba(132,218,188,.15);background:rgba(83,149,161,.1)}
+@media(prefers-reduced-motion:reduce){#substitutionView .subx-candidate-meter *{transition:none!important}}
 </style>
 
 
