@@ -219,8 +219,8 @@
     modal.className="fixed inset-0 z-[100000] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm";
     Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"100000",display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",overscrollBehavior:"contain",webkitOverflowScrolling:"touch",boxSizing:"border-box",padding:"max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom))"});
     const reasonPresentation={
-      "طارئة":{label:"طارئة",icon:"fa-bolt",hint:"حالة طارئة"},
-      "موعد مستشفى":{label:"موعد مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
+      "طارئة":{label:"ظرف طارئ",icon:"fa-bolt",hint:"حالة طارئة تستدعي الغياب"},
+      "موعد مستشفى":{label:"موعد طبي / مراجعة مستشفى",icon:"fa-hospital",hint:"موعد طبي أو مراجعة مستشفى"},
       "مرضية":{label:"إجازة مرضية",icon:"fa-kit-medical",hint:"إجازة أو عذر مرضي"},
       "دورة تدريبية":{label:"دورة تدريبية",icon:"fa-chalkboard-user",hint:"مشاركة في دورة أو تدريب معتمد"},
       "مهمة رسمية":{label:"مهمة رسمية / تكليف مدرسي",icon:"fa-briefcase",hint:"تكليف رسمي أو مهمة معتمدة من المدرسة"},
