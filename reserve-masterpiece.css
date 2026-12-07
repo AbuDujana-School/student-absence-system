@@ -1706,3 +1706,26 @@ html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence
 
 html #substitutionView .subx-stats-own-unavailable{border:1px solid #DDE2DC;background:#F1F3EF;color:#596670}
 html.dark #substitutionView .subx-stats-own-unavailable{border-color:#2A3846;background:#1F2D3B;color:#DCE6EC}
+
+
+/* Complete dark surfaces for the original plan actions and the V2 mobile lesson rows. */
+html.dark body #substitutionView #substitutionPlanPanel > .rounded-3xl.border.border-slate-200.bg-white{
+  background:#17222E!important;border-color:#2A3846!important;color:#E8EEF3!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.24)!important;
+}
+html.dark body #substitutionView #substitutionPlanPanel > .rounded-3xl.border.border-slate-200.bg-white p{color:#C2CDD5!important}
+html.dark body #substitutionView .subx-v2-mobile-lesson{
+  background:#1F2D3B!important;border-color:#40515F!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView .subx-v2-mobile-lesson.is-assigned{
+  background:linear-gradient(135deg,#223D49,#1A303B)!important;border-color:#4A7784!important;
+}
+html.dark body #substitutionView .subx-v2-mobile-lesson.is-saved{
+  background:linear-gradient(135deg,#163A35,#1A302F)!important;border-color:#367968!important;
+}
+html.dark body #substitutionView .subx-v2-mobile-lesson.is-unassigned{
+  background:#2B2410!important;border:1.5px dashed #D6A62B!important;
+}
+html.dark body #substitutionView .subx-v2-mobile-info b{color:#E8EEF3!important}
+html.dark body #substitutionView .subx-v2-mobile-info small{color:#C2CDD5!important}
+html.dark body #substitutionView .subx-v2-mobile-action{color:#F0B429!important}

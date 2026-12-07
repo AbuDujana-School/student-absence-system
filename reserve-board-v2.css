@@ -340,3 +340,16 @@ html.dark #substitutionView .subx-v2-board-note{color:#C2CDD5}
   #substitutionView .subx-v2-board-grid{grid-template-columns:minmax(108px,.9fr) repeat(var(--subx-period-count,7),minmax(92px,1fr))}
 }
 #substitutionView .subx-wrapper{width:min(100%,1200px)!important;max-width:1200px!important}
+
+
+/* Desktop board width: retain the reference's full period columns beside the fairness panel. */
+@media(min-width:1360px){
+  html #substitutionView .subx-wrapper{
+    width:min(100%,1500px)!important;
+    max-width:1500px!important;
+    box-sizing:border-box!important;
+  }
+  #substitutionView .subx-v2-dashboard{
+    grid-template-columns:minmax(0,1fr) 330px!important;
+  }
+}

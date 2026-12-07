@@ -574,6 +574,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#subxBoardV2")).toBeVisible();
   await expect(page.locator("#subxBoardV2Grid .subx-v2-period-head")).toHaveCount(8);
   await expect(page.locator("#subxBoardV2Grid")).toHaveCSS("min-width", "889px");
+  await expect.poll(() => page.locator("#subxBoardV2 .subx-v2-board-card").evaluate(node => Math.round(node.getBoundingClientRect().width))).toBeGreaterThanOrEqual(925);
   await expect(page.locator("#subxBoardV2Grid .subx-v2-lesson.is-not-proposed")).toHaveCount(2);
   await expect(page.locator("#subxBoardV2Grid")).toContainText("بانتظار الاقتراح العادل");
   await expectResponsiveNoOverflow(page, "reserve board before proposal");
