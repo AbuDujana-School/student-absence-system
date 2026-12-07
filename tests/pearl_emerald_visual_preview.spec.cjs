@@ -649,6 +649,22 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(page.viewportSize()).toEqual({ width: 1440, height: 1000 });
   await page.screenshot({ path: save("10-substitution-archive-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const archiveDarkContrast = await page.evaluate(() => {
+    const root = document.querySelector("#subxArchiveDepartmentResults");
+    const row = root?.querySelector("article>div>section .grid.rounded-xl");
+    const label = document.querySelector("#subxArchiveDepartmentPickerWrap>label");
+    return {
+      pickerLabel: label ? getComputedStyle(label).color : "",
+      rowValues: row ? Array.from(row.querySelectorAll(":scope>span")).map(node => getComputedStyle(node).color) : []
+    };
+  });
+  expect(archiveDarkContrast.pickerLabel).toBe("rgb(217, 233, 226)");
+  expect(archiveDarkContrast.rowValues).toEqual([
+    "rgb(141, 217, 191)",
+    "rgb(198, 216, 210)",
+    "rgb(241, 247, 244)",
+    "rgb(184, 204, 197)"
+  ]);
   await page.screenshot({ path: save("10-substitution-archive-desktop-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve archive screen dark desktop");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
