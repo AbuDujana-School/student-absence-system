@@ -17013,51 +17013,13 @@ async function timetableSaveOwner() {
           const candidateCards=candidates.map(function(option,rankIndex){
             const isSelected=option.teacherName===item.substituteTeacherName;
             const isSuggested=option.teacherName===item.systemSuggestedSubstituteTeacherName;
-            const rankLabel=rankIndex===0?'1 · الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1);
+            const rankLabel=rankIndex===0?'١ · الأنسب':new Intl.NumberFormat('ar-OM').format(rankIndex+1);
             const tag=isSelected
-              ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ تم اختياره للاحتياط</span>'
+              ?'<span class="subx-candidate-tag subx-candidate-selected-tag">✓ المختار</span>'
               :isSuggested?'<span class="subx-candidate-tag">ترشيح النظام</span>':'';
-            const scoreNumber=value=>{
-              if(value===null||value===undefined||value==='')return '';
-              const number=Number(value);
-              return Number.isFinite(number)?new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(number):'';
-            };
-            const scoreMetrics=[
-              ['جهد الحصة',option.effortPoints,'effort'],
-              ['رصيد الجهد السابق',option.pointsBalance,'balance'],
-              ['غرامة التتابع',option.streakPenalty,'streak'],
-              ['غرامة احتياط اليوم',option.sameDayPenalty,'daily'],
-              ['تعويض طارئ متبقٍ',option.compensationBalance,'compensation'],
-              ['نصاب التدريس اليومي',option.dailyTeachingCount,'teaching'],
-              ['احتياط سابق اليوم',option.dailySubstitutionCount,'reserve']
-            ].filter(([,value])=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value)));
-            const meterOptions=candidates.map(candidate=>({
-              balance:Math.abs(Number(candidate.pointsBalance)||0),
-              effort:Math.max(0,Number(candidate.effortPoints)||0)
-            }));
-            const averageEffort=meterOptions.length
-              ?meterOptions.reduce((sum,item)=>sum+item.effort,0)/meterOptions.length:0;
-            const averageProjected=meterOptions.length
-              ?meterOptions.reduce((sum,item)=>sum+item.balance+item.effort,0)/meterOptions.length:0;
-            const meterUnits=Math.max(1,Math.ceil(Math.max(...meterOptions.map(item=>item.balance+item.effort),0,averageProjected)));
-            const meterStepPercent=(100/meterUnits).toFixed(3)+'%';
-            const previousBalance=Math.abs(Number(option.pointsBalance)||0);
-            const proposedEffort=Math.max(0,Number(option.effortPoints)||0);
-            const balanceWidth=Math.min(100,previousBalance/meterUnits*100);
-            const effortWidth=Math.min(100-balanceWidth,proposedEffort/meterUnits*100);
-            const averageMarker=Math.min(100,averageProjected/meterUnits*100);
-            const periodHues=[165,185,205,225,250,278,308,338];
-            const periodHue=periodHues[(periodNumber-1)%periodHues.length];
-            const previousBalanceText=(Number(option.pointsBalance)>0?'+':'')+scoreNumber(option.pointsBalance);
-            const proposedEffortText=scoreNumber(option.effortPoints);
-            const candidateMeter='<div class="subx-candidate-meter-wrap"><div class="subx-candidate-meter '+(Number(option.pointsBalance)<0?'is-negative':'')+'" style="--meter-units:'+meterUnits+';--meter-step:'+meterStepPercent+';--balance-width:'+balanceWidth.toFixed(2)+'%;--effort-width:'+effortWidth.toFixed(2)+'%;--average-position:'+averageMarker.toFixed(2)+'%;--period-color:hsl('+periodHue+' 60% 42%)" role="img" aria-label="رصيد سابق '+previousBalanceText+' نقطة، وجهد مقترح '+proposedEffortText+' نقطة، ومتوسط الرصيد المتوقع '+scoreNumber(averageProjected)+' نقطة مقدار"><span class="subx-candidate-meter-balance"></span><span class="subx-candidate-meter-effort"></span><i class="subx-candidate-meter-average"></i></div><div class="subx-candidate-meter-labels"><span>الرصيد السابق <b>'+previousBalanceText+'</b></span><span>جهد الحصة <b>'+proposedEffortText+'</b></span></div><small class="subx-candidate-meter-average-label">الخط المتقطع: متوسط مقدار الرصيد بعد جهد الحصة بين البدلاء المتاحين ('+scoreNumber(averageProjected)+' نقطة)</small></div>';
-            const scoreDetails=scoreNumber(option.candidateScore)!==''
-              ?'<div class="subx-candidate-fairness"><div class="subx-candidate-score-main"><span>مؤشر ترتيب الترشيح</span><strong>'+scoreNumber(option.candidateScore)+' <small>نقطة</small></strong></div>'+candidateMeter+'<div class="subx-candidate-score-metrics">'+scoreMetrics.map(([label,value,kind])=>'<span class="subx-candidate-score-chip is-'+kind+'"><small>'+label+'</small><b>'+scoreNumber(value)+'</b></span>').join('')+'</div></div>'
-              :'';
             return '<button type="button" class="subx-candidate-card '+(isSelected?'is-current':'')+'" data-subx-select-candidate="'+index+'" data-candidate-name="'+esc(option.teacherName)+'" aria-pressed="'+(isSelected?'true':'false')+'">'+
               '<span class="subx-candidate-top"><span class="subx-candidate-rank">'+rankLabel+'</span><strong class="subx-candidate-name">'+esc(option.teacherName)+'</strong>'+tag+'</span>'+
-              '<span class="subx-candidate-schedule"><span>شغال:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option))+'</b></span>'+
-              scoreDetails+
+              '<span class="subx-candidate-schedule"><span>الحصص المشغولة:</span><b dir="auto">'+esc(reserveCandidateTeachingText(option)||'لا توجد حصص مشغولة')+'</b></span>'+
               '<span class="subx-candidate-action">'+(isSelected?'✓ تم اختياره للاحتياط':'اختيار هذا المعلم')+'</span>'+
             '</button>';
           }).join('');
