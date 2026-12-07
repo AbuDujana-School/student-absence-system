@@ -265,8 +265,8 @@ Deno.test("daily and cumulative reserve archive requests time out and release th
 Deno.test("reserve date selection uses the two Arabic date boxes and a Muscat-local school-day guard", async () => {
   const html=await Deno.readTextFile(new URL("../index.html",import.meta.url));
   assert(source.includes('const distributionDate=$("substitutionDate");'),"The date integration must target the original reserve date input");
-  assert(source.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"),"The two-card date installer must exist in the canonical reserve workflow");
-  assert(source.includes('id="subxTodayDateText"'),"The automatic today date must be visible");
+  assert(source.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"),"The single date-card installer must exist in the canonical reserve workflow");
+  assert(!source.includes('id="subxTodayDateText"')&&!source.includes("subx-date-today-box"),"The duplicate today card must not be rendered");
   assert(source.includes('id="subxDateTomorrowButton"'),"The distribution date must remain an interactive box");
   assert(source.includes('id="subxDateFullText"'),"The selected date must include the full Arabic day and date");
   assert(source.includes("enableDirectNativePicker();"),"The real native date input must be the direct date-box hit target");
@@ -279,7 +279,7 @@ Deno.test("reserve date selection uses the two Arabic date boxes and a Muscat-lo
   assert(!html.includes(".subx-calendar-panel")&&!html.includes(".subx-date-quick-actions"),"The old calendar visual controls must be removed");
   assert(!source.includes('data-date-offset="0"'),"The former today/tomorrow offset controls must stay removed");
   assert(html.includes('id="substitution-date-picker-premium-v1"'),"The two date boxes must have a dedicated visual treatment");
-  assert(html.includes(".subx-date-today-box")&&html.includes(".subx-date-tomorrow-box"),"Both date boxes need distinct styling");
+  assert(html.includes(".subx-date-tomorrow-box"),"The single date card needs its visual styling");
   assert(html.includes("html.dark #substitutionView .subx-date-card-enhanced"),"The date boxes must retain dark-mode contrast");
   assert(html.includes("@media(max-width:420px)"),"The date boxes must adapt to narrow phones");
   assert(html.includes("subxArchiveDatePreset")||html.includes("subx-archive-date-preset"),"Archive historical-date filters must remain separate from the distribution picker");

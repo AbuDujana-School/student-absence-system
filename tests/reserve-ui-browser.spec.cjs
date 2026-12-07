@@ -104,9 +104,10 @@ test("canonical reserve UI opens with the correct five role boundaries", async (
       await page.waitForFunction(() => window.calls.options === 1);
       await page.waitForTimeout(0);
       const dateCard = page.locator("#substitutionView .subx-date-card-enhanced");
-      await expect(dateCard, role.id + " visible two-card reserve date step").toBeVisible();
-      await expect(dateCard.locator("#subxTodayDateText")).not.toBeEmpty();
-      await expect(dateCard.locator("#subxDateRelativeText")).toHaveText("اليوم");
+      await expect(dateCard, role.id + " visible single reserve date card").toBeVisible();
+      await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
+      await expect(dateCard.locator(".subx-date-box-caption")).toHaveText("اضغط لاختيار التاريخ");
+      await expect(dateCard.locator(".subx-date-today-box")).toHaveCount(0);
       await expect(dateCard.locator("#subxDateFullText")).not.toBeEmpty();
       expect(await page.locator("#substitutionDate").inputValue(), role.id + " default today").toBe("2026-11-24");
       await expect(page.locator("#subxCanonicalDatePicker, .subx-calendar-panel, .subx-date-quick-actions")).toHaveCount(0);

@@ -2239,25 +2239,20 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     dateCard.classList.add("subx-date-card-enhanced");
     dateCard.innerHTML=
       '<div class="subx-date-card-label">تاريخ توزيع الاحتياط</div>'+
-      '<section class="subx-date-today-box" aria-label="تاريخ اليوم">'+
-        '<span class="subx-date-box-caption">تاريخ اليوم</span>'+
-        '<strong id="subxTodayDateText" aria-live="polite"></strong>'+
-      '</section>'+
       '<div class="subx-date-picker-host">'+
         '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
-          '<strong id="subxDateRelativeText">غدًا</strong>'+
-          '<span id="subxDateFullText" class="subx-date-full-text"></span>'+
+          '<span class="subx-date-box-caption">اضغط لاختيار التاريخ</span>'+
+          '<strong id="subxDateFullText" class="subx-date-full-text" aria-live="polite"></strong>'+
         '</button>'+
       '</div>';
     const datePickerHost=dateCard.querySelector(".subx-date-picker-host");
     datePickerHost?.append(dateInput);
     if(!datePickerHost)dateCard.append(dateInput);
-    if(weekdayLabel)dateCard.append(weekdayLabel);
+    if(weekdayLabel){weekdayLabel.classList.add("hidden");weekdayLabel.setAttribute("aria-hidden","true");}
     dateInput.classList.add("subx-date-native-sync");
     dateInput.setAttribute("aria-label","تاريخ توزيع الاحتياط");
     dateInput.removeAttribute("aria-hidden");
     dateInput.tabIndex=-1;
-    weekdayLabel?.classList.add("subx-date-native-sync");
     const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
     const enableDirectNativePicker=()=>{
       // iOS Safari does not implement HTMLInputElement.showPicker(). Keep the
@@ -2329,13 +2324,8 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       const tomorrow=calendarTomorrowValue();
       const firstSchoolDate=defaultDistributionDate();
       const selected=String(dateInput.value||firstSchoolDate).trim();
-      const todayText=dateCard.querySelector("#subxTodayDateText");
-      const relativeText=dateCard.querySelector("#subxDateRelativeText");
       const fullText=dateCard.querySelector("#subxDateFullText");
-      if(todayText)todayText.textContent=formatDate(today);
-      if(relativeText)relativeText.textContent=selected===today?"اليوم":selected===tomorrow&&schoolDay(tomorrow)?"غدًا":selected===firstSchoolDate?"أول يوم دراسي قادم":"التاريخ المحدد";
       if(fullText)fullText.textContent=formatDate(selected);
-      if(weekdayLabel)weekdayLabel.textContent=formatDate(selected);
       const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
       if(dateButton)dateButton.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
       dateInput.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
