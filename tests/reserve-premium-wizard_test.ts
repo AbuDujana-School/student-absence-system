@@ -105,11 +105,12 @@ Deno.test("the custom absence reason may be left empty", () => {
 });
 
 
-Deno.test("saved reserve assignments remain editable through the Muscat assignment day", () => {
+Deno.test("saved reserve assignments remain editable only through their exact Muscat distribution day", () => {
   assert(timetableEndpoint.includes("isSubstitutionAssignmentEditableUntilDayEnd"), "The API must use the assignment-day edit window");
-  assert(timetableEndpoint.includes('import { isSubstitutionDayOpen } from "./reserve_edit_window.ts";'), "The edit window must use the shared Muscat-day helper");
-  assert(timetableEndpoint.includes("return isSubstitutionDayOpen(assignmentDate);"), "The edit window must include the full valid assignment day and future dates");
-  assert(timetableEndpoint.includes("لا يمكن لمنسق الاحتياط اختيار تاريخ سابق"), "Coordinators must not create or preview reserve plans for past dates");
+  assert(timetableEndpoint.includes('import { canAssignExpiredSubstitutionPeriodToday, isSubstitutionDayOpen } from "./reserve_edit_window.ts";'), "The edit window must use the shared Muscat-day helper");
+  assert(timetableEndpoint.includes("return isSubstitutionDayOpen(assignmentDate);"), "The edit window must use the exact Muscat distribution day");
+  assert(timetableEndpoint.includes("if(assignmentDate<todayInMuscat)return reply(409"), "All roles must be blocked from adding reserve for a past date");
+  assert(timetableEndpoint.includes("if(date&&date<todayInMuscat&&[\"timetable_substitution_preview\",\"timetable_substitution_batch_preview\"].includes(actionName))"), "Past dates must not expose new reserve candidate previews");
 });
 
 
