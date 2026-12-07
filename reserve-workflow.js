@@ -231,48 +231,6 @@
       '<label id="ttAbsenceReasonOtherWrap" class="'+(selected==="أخرى"?"":"hidden")+' block text-xs font-bold text-slate-700">اكتب سبب الغياب<textarea id="ttAbsenceReasonOther" rows="2" maxlength="500" class="tt-absence-reason-custom-input mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="اكتب سبب الغياب بالتفصيل...">'+esc(customValue)+'</textarea></label>'+
       '<p id="ttAbsenceReasonError" class="hidden rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700" role="alert" aria-live="polite"></p>'+
       '<div class="tt-absence-reason-actions flex justify-end gap-2"><button type="button" data-absence-reason-cancel class="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">إلغاء</button><button type="button" data-absence-reason-confirm class="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-black text-white">موافق</button></div></section>';
-    if(!document.getElementById("ttAbsenceReasonMobileStyles")){
-      const style=document.createElement("style");style.id="ttAbsenceReasonMobileStyles";
-      style.textContent=[
-        "#timetableDailyAbsenceReasonModal{touch-action:pan-y;-webkit-overflow-scrolling:touch}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{box-sizing:border-box;position:relative;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff!important;color:#0f172a!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;min-height:64px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:focus-within{outline:3px solid rgba(13,148,136,.32);outline-offset:2px;border-color:#0d9488}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{display:block;min-height:90px;box-sizing:border-box;background:#fff!important;background-color:#fff!important;color:#111827!important;-webkit-text-fill-color:#111827!important;caret-color:#111827!important;color-scheme:light!important;border:1px solid #94a3b8!important;opacity:1!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input::placeholder{color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions{position:sticky;bottom:0;z-index:5;flex:0 0 auto;margin-top:8px;padding:12px 0 max(4px,env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:#fff!important;box-shadow:0 -8px 16px rgba(255,255,255,.94)}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions button{min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}",
-        "@media(max-width:640px){#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{width:100%;padding:16px!important}#timetableDailyAbsenceReasonModal .tt-absence-reason-option{min-height:60px}}",
-        "#timetableDailyAbsenceReasonModal{align-items:center!important;background:rgba(7,18,35,.74)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{border:1px solid rgba(255,255,255,.42)!important;border-radius:26px!important;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(235,246,248,.91))!important;color:#0b192c!important;box-shadow:0 28px 80px rgba(2,8,23,.38),inset 0 1px rgba(255,255,255,.72)!important;backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important;font-family:'Cairo','Tajawal',sans-serif}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog h3{font-family:'Cairo','Tajawal',sans-serif;font-weight:800;color:#0b192c!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option{position:relative;overflow:hidden;border:1px solid rgba(148,163,184,.3)!important;border-radius:17px!important;color:#17324d!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:all .25s cubic-bezier(.22,1,.36,1)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='طارئة']){background:rgba(234,88,12,.14)!important;border-color:rgba(234,88,12,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى']){background:rgba(2,132,199,.14)!important;border-color:rgba(2,132,199,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية']){background:rgba(190,18,60,.14)!important;border-color:rgba(190,18,60,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية']){background:rgba(5,150,105,.14)!important;border-color:rgba(5,150,105,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى']){background:rgba(124,58,237,.14)!important;border-color:rgba(124,58,237,.45)!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='طارئة'])>span:first-of-type{background:rgba(234,88,12,.20)!important;color:#ea580c!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='موعد مستشفى'])>span:first-of-type{background:rgba(2,132,199,.20)!important;color:#0284c7!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='مرضية'])>span:first-of-type{background:rgba(190,18,60,.20)!important;color:#be123c!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='دورة تدريبية'])>span:first-of-type{background:rgba(5,150,105,.20)!important;color:#059669!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value='أخرى'])>span:first-of-type{background:rgba(124,58,237,.20)!important;color:#7c3aed!important}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked){border:2px solid rgba(213,166,74,.88)!important;box-shadow:0 0 0 3px rgba(213,166,74,.16),0 10px 22px rgba(15,23,42,.12)!important;transform:translateY(-1px)}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input:checked):after{content:'✓';position:absolute;left:10px;top:10px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#064E3B;color:#fff;font-size:14px;font-weight:1000;box-shadow:0 4px 12px rgba(6,78,59,.24)}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-option strong{font-family:'Cairo','Tajawal',sans-serif;font-weight:800}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-actions{border-color:rgba(148,163,184,.25)!important;background:rgba(245,249,250,.92)!important;box-shadow:0 -8px 18px rgba(15,23,42,.06)!important;backdrop-filter:blur(14px)}",
-        "#timetableDailyAbsenceReasonModal [data-absence-reason-confirm]{min-height:46px;border:1px solid rgba(255,255,255,.32)!important;border-radius:13px!important;background:linear-gradient(135deg,#064E3B,#047857)!important;box-shadow:0 8px 18px rgba(6,78,59,.22);font-family:'Cairo','Tajawal',sans-serif;font-weight:800}",
-        "#timetableDailyAbsenceReasonModal .tt-absence-reason-custom-input{border-color:rgba(124,58,237,.42)!important;border-radius:14px!important;background:rgba(255,255,255,.82)!important}",
-        "html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(20,39,54,.96))!important;color:#f1f5f9!important;border-color:rgba(255,255,255,.18)!important}",
-        "html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog h3,html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-dialog label{color:#f1f5f9!important}",
-        "html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-option{color:#f1f5f9!important}",
-        "html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-option small{color:#cbd5e1!important}",
-        "html.dark #timetableDailyAbsenceReasonModal .tt-absence-reason-actions{background:rgba(15,23,42,.96)!important;border-color:rgba(148,163,184,.2)!important}",
-        "@media(max-width:640px){#timetableDailyAbsenceReasonModal{align-items:flex-end!important;padding:0 8px max(0px,env(safe-area-inset-bottom))!important}#timetableDailyAbsenceReasonModal .tt-absence-reason-dialog{width:100%!important;max-width:none!important;max-height:calc(100dvh - 8px)!important;border-radius:26px 26px 0 0!important;padding:18px 16px max(16px,env(safe-area-inset-bottom))!important}}"
-      ].join("\n");
-      document.head.appendChild(style);
-    }
-    document.body.appendChild(modal);
     const dialog=modal.querySelector(".tt-absence-reason-dialog");
     const syncViewport=()=>{
       const height=Number(window.visualViewport?.height)||Number(window.innerHeight)||640;
@@ -1361,7 +1319,9 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         modal.innerHTML='<div class="reserve-edit-shell"><header class="reserve-edit-head"><div><h3><i class="fa-solid fa-pen-to-square ml-2 text-amber-200"></i>تعديل توزيع الاحتياط</h3><small>'+esc(date)+' · '+items.length+' حصة محفوظة</small></div><button type="button" class="reserve-edit-close" data-close>×</button></header><div class="reserve-edit-groups">'+cards+'</div><div id="reserveEditError" class="reserve-edit-error" hidden></div><footer class="reserve-edit-actions"><button type="button" class="reserve-edit-action reserve-edit-save" data-save>اعتماد وحفظ التوزيع</button><button type="button" class="reserve-edit-action reserve-edit-share" data-share>مشاركة واتساب</button><button type="button" class="reserve-edit-action reserve-edit-pdf" data-pdf>طباعة PDF</button></footer></div><div class="reserve-edit-other" '+(otherId?'':'hidden')+'><section class="reserve-edit-other-panel"><div class="flex items-center justify-between gap-3"><b class="font-black">معلمون آخرون</b><button type="button" class="reserve-edit-close" data-other-close>×</button></div><input id="reserveEditSearch" class="reserve-edit-search" type="search" placeholder="ابحث باسم المعلم أو المادة..." value="'+esc(otherQuery)+'"><div id="reserveEditOtherList" class="grid gap-2"></div><p class="mt-3 text-[10px] leading-6 text-slate-500">تظهر الحصص المشغولة بجانب كل معلم. يعيد الخادم التحقق من الأهلية قبل الحفظ.</p></section></div>';
         if(otherId)otherTeachers();
       }
-      document.body.appendChild(modal);draw();
+      const reserveView=document.getElementById("substitutionView");
+    if(reserveView)reserveView.insertAdjacentElement("afterend",modal);
+    else document.body.appendChild(modal);draw();
       modal.addEventListener("click",async event=>{
         const button=event.target.closest("button");if(!button||!modal.contains(button))return;
         if(button.hasAttribute("data-close")){modal.remove();return;}
