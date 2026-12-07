@@ -612,6 +612,9 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await page.screenshot({ path: save("10-substitution-edit-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve edit screen dark mobile");
 
+  // Reset to a real desktop viewport before capturing the archive desktop evidence.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
   // Archive workspace — access scope and history are synthetic read-only server responses.
   await page.evaluate(() => {
     document.documentElement.classList.remove("dark");
