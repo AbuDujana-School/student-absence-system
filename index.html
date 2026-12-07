@@ -20664,6 +20664,40 @@ html.dark #substitutionView #subxArchiveMountArea article>header{border-color:rg
 @media(prefers-reduced-motion:reduce){
  #substitutionView .subx-glow,#substitutionView .subx-hub-rect,#substitutionView .subx-primary-nav button,#substitutionView .subx-candidate-card{animation:none!important;transition:none!important}
 }
+
+/* Strongly target the real header because the legacy v3 theme uses higher-specificity !important rules. */
+html body #substitutionView header.subx-topbar{
+ border:1px solid rgba(213,173,89,.62)!important;
+ background-image:radial-gradient(circle at 8% 8%,rgba(213,173,89,.25),transparent 34%),linear-gradient(125deg,#10263e 0%,#16455b 57%,#08715e 100%)!important;
+ background-color:#10263e!important;
+ color:#f8f3e5!important;
+ box-shadow:0 20px 46px rgba(16,48,62,.24),inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+html body #substitutionView header.subx-topbar .subx-main-heading{
+ background-image:linear-gradient(100deg,#fff8e8 0%,#e9cb83 43%,#a6e8d0 100%)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;
+ color:transparent!important;-webkit-text-fill-color:transparent!important;
+ text-shadow:none!important;
+}
+html body #substitutionView header.subx-topbar .subx-school-tag{
+ border:1px solid rgba(236,208,139,.48)!important;
+ background:rgba(245,224,169,.14)!important;
+ color:#f4dfac!important;
+}
+html body #substitutionView header.subx-topbar .subx-btn-icon{
+ border-color:rgba(255,255,255,.24)!important;
+ background:rgba(255,255,255,.12)!important;color:#fff8e8!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;
+}
+html body #substitutionView header.subx-topbar .subx-btn-icon.subx-btn-gold{
+ border-color:rgba(230,196,117,.65)!important;
+ background:linear-gradient(145deg,#e8c778,#b88b3f)!important;color:#17364b!important;
+}
+html.dark body #substitutionView header.subx-topbar{
+ border-color:rgba(213,173,89,.56)!important;
+ background-image:radial-gradient(circle at 8% 8%,rgba(213,173,89,.19),transparent 34%),linear-gradient(125deg,#091a2c 0%,#103a4a 58%,#075b50 100%)!important;
+ background-color:#091a2c!important;
+}
 </style>
 
 
