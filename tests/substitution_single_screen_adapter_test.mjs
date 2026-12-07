@@ -391,3 +391,35 @@ test('Royal presentation leaves the canonical reserve workflow, save, WhatsApp a
  assert.match(html,/window\.substitutionPrintPdf/);
  assert.match(html,/id="substitution-royal-twilight-glass-adapter-v1"/);
 });
+
+test('live fairness dashboard uses scoped server statistics without recalculating points or changing ranking',()=>{
+ const start=html.indexOf('window.substitutionLoadStats=async function(){');
+ const end=html.indexOf('// Bind controls on view activation;',start);
+ assert.ok(start>=0&&end>start);
+ const loader=html.slice(start,end);
+ assert.match(loader,/action:'timetable_substitution_stats'/);
+ assert.match(loader,/data\.teachers/);
+ assert.match(loader,/item\.pointsBalance/);
+ assert.match(loader,/item\.substitutionCount/);
+ assert.match(loader,/item\.coveredAbsenceDays/);
+ assert.match(loader,/item\.periods/);
+ assert.match(loader,/subx-fairness-panel/);
+ assert.match(loader,/subx-period-panel/);
+ assert.match(loader,/تُعرض فقط بيانات المعلمين الذين تسمح صلاحيتك بالاطلاع عليهم/);
+ assert.doesNotMatch(loader,/getSubstitutionPeriodPoints|calculateSubstitutionWorkloadScore|candidateScore\s*=/);
+});
+
+test('candidate cards display only the server-provided proposed effort and ranking breakdown',()=>{
+ assert.match(html,/option\.candidateScore/);
+ assert.match(html,/option\.effortPoints/);
+ assert.match(html,/option\.pointsBalance/);
+ assert.match(html,/option\.streakPenalty/);
+ assert.match(html,/option\.sameDayPenalty/);
+ assert.match(html,/option\.compensationBalance/);
+ assert.match(html,/مؤشر ترتيب الترشيح/);
+ assert.match(html,/جهد الحصة/);
+ assert.match(html,/رصيد الجهد السابق/);
+ assert.match(html,/غرامة التتابع/);
+ assert.match(html,/غرامة احتياط اليوم/);
+ assert.match(html,/subx-candidate-score-chip/);
+});
