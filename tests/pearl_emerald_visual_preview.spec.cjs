@@ -352,7 +352,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expectResponsiveNoOverflow(page, "morning assembly dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
-  await page.evaluate(() => { window.substitutionLoadStats = async () => {}; });
+  await page.evaluate(() => { window.__reserveOriginalLoadStats = window.substitutionLoadStats; window.substitutionLoadStats = async () => {}; });
   await showOnly(page, "substitutionView");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
@@ -466,6 +466,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     if (dateInput) dateInput.value = studyDate.toISOString().slice(0, 10);
     if (typeof window.substitutionDateChanged !== "function") throw new Error("Reserve date-change loader is unavailable");
     await window.substitutionDateChanged();
+    if (typeof window.__reserveOriginalLoadStats === "function") window.substitutionLoadStats = window.__reserveOriginalLoadStats;
     window.subxNavigateToScreen("stats", false);
   });
   await expect(page.locator("#subxScreen_stats")).toBeVisible();

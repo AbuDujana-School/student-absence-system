@@ -12,6 +12,7 @@ on:
       - "reserve-board-v2.css"
       - "reserve-board-v2.js"
       - "tests/pearl_emerald_visual_preview.spec.cjs"
+      - "tests/reserve-premium-wizard_test.ts"
       - ".github/workflows/pearl-emerald-visual-preview.yml"
   pull_request:
     branches:
