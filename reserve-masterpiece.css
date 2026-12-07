@@ -1614,3 +1614,76 @@ html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence
 html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="مرضية"]){background:rgba(190,18,60,.2)!important}
 html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="دورة تدريبية"]){background:rgba(5,150,105,.2)!important}
 html.dark body #substitutionView + #timetableDailyAbsenceReasonModal .tt-absence-reason-option:has(input[value="أخرى"]){background:rgba(124,58,237,.2)!important}
+
+
+/* Complete palette normalization: no legacy bronze/linen tokens leak into untouched reserve controls. */
+html #substitutionView{
+  --sx-ink:#16202B;
+  --sx-ink-2:#34414B;
+  --sx-brass:#E0A21A;
+  --sx-brass-light:#F7E8B0;
+  --sx-copper:#0E8A6B;
+  --sx-teal:#0E8A6B;
+  --sx-teal-soft:#E5F3EC;
+  --sx-paper:#FFFFFF;
+  --sx-paper-2:#F1F3EF;
+  --sx-paper-3:#E8ECE6;
+  --sx-line:#DDE2DC;
+  --sx-muted:#596670;
+  color:#16202B!important;
+  background:#F1F3EF!important;
+}
+html.dark body #substitutionView{
+  --sx-ink:#E8EEF3;
+  --sx-ink-2:#C2CDD5;
+  --sx-brass:#F0C85E;
+  --sx-brass-light:#5B4B24;
+  --sx-copper:#63B99D;
+  --sx-teal:#63B99D;
+  --sx-teal-soft:#1D3B35;
+  --sx-paper:#17222E;
+  --sx-paper-2:#1F2D3B;
+  --sx-paper-3:#263744;
+  --sx-line:#2A3846;
+  --sx-muted:#C2CDD5;
+  color:#E8EEF3!important;
+  background:#0F1720!important;
+}
+html #substitutionView .subx-topbar::after{
+  top:0;right:0;bottom:0;left:0;width:auto;height:auto;
+  border:0;border-radius:0;box-shadow:none;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 17px,rgba(224,162,26,.11) 17px 18px,transparent 18px 34px),
+    repeating-linear-gradient(-45deg,transparent 0 17px,rgba(14,138,107,.08) 17px 18px,transparent 18px 34px);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 34%,#000 70%,transparent 100%);
+  opacity:.46;pointer-events:none;
+}
+html.dark body #substitutionView .subx-topbar::after{
+  background:
+    repeating-linear-gradient(45deg,transparent 0 17px,rgba(240,200,94,.12) 17px 18px,transparent 18px 34px),
+    repeating-linear-gradient(-45deg,transparent 0 17px,rgba(99,185,157,.12) 17px 18px,transparent 18px 34px);
+  opacity:.38;
+}
+html #substitutionView .subx-topbar{
+  border-color:#DDE2DC!important;
+  background:#FFFFFF!important;
+  color:#16202B!important;
+  box-shadow:0 12px 28px rgba(22,32,43,.07),inset 0 1px 0 #fff!important;
+}
+html #substitutionView .subx-topbar .subx-main-heading{color:#16202B!important}
+html #substitutionView .subx-topbar .subx-school-tag{
+  background:#E8ECE6!important;border-color:#DDE2DC!important;color:#34414B!important;
+}
+html #substitutionView .subx-btn-icon{
+  border-color:#DDE2DC!important;background:#F1F3EF!important;color:#16202B!important;
+}
+html.dark body #substitutionView .subx-topbar{
+  border-color:#2A3846!important;background:#17222E!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView .subx-topbar .subx-main-heading{color:#E8EEF3!important}
+html.dark body #substitutionView .subx-topbar .subx-school-tag{
+  background:#1F2D3B!important;border-color:#40515F!important;color:#DCE6EC!important;
+}
+html.dark body #substitutionView .subx-btn-icon{
+  border-color:#40515F!important;background:#1F2D3B!important;color:#E8EEF3!important;
+}
