@@ -136,3 +136,140 @@ html.dark #substitutionView #subxRulesDrawer:not([hidden]){border-color:rgba(213
 html.dark #substitutionView #subxRulesDrawer:not([hidden]) h3{color:#f5dfaa!important}
 html.dark #substitutionView #subxRulesDrawer:not([hidden]) p{color:#c4d4d7!important}
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-v2-lesson.is-assigned,#substitutionView .subx-v2-details-chevron{transition:none!important}#substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned{animation:none!important}}
+
+/* Exact reference alignment: cool neutral surfaces, real period palette and measured desktop grid. */
+#substitutionView .subx-v2-board-card,
+#substitutionView .subx-v2-fairness-card{
+  border-color:#DDE2DC;
+  background:#FFFFFF;
+  box-shadow:0 14px 34px rgba(22,32,43,.07),inset 0 1px 0 rgba(255,255,255,.98);
+}
+#substitutionView .subx-v2-card-heading h3,
+#substitutionView .subx-v2-meter-top,
+#substitutionView .subx-v2-meter-top strong,
+#substitutionView .subx-v2-absent-label,
+#substitutionView .subx-v2-mobile-teacher h4{color:#16202B}
+#substitutionView .subx-v2-card-heading p,
+#substitutionView .subx-v2-meter-top span,
+#substitutionView .subx-v2-board-note,
+#substitutionView .subx-v2-fairness-foot,
+#substitutionView .subx-v2-absent-label small,
+#substitutionView .subx-v2-mobile-info small{color:#596670}
+#substitutionView .subx-v2-period-head{
+  border-color:hsl(var(--tone) 60% 40% / .45);
+  background:hsl(var(--tone) 60% 40%);
+  color:#fff;
+}
+#substitutionView .subx-v2-lesson.is-assigned{
+  border-color:hsl(var(--tone) 60% 40% / .5);
+  background:color-mix(in srgb,hsl(var(--tone) 60% 40%) 13%,#fff);
+}
+#substitutionView .subx-v2-mobile-period{
+  background:hsl(var(--tone) 60% 40%);
+}
+#substitutionView .subx-v2-effort-label{color:#34414B;background:#E8ECE6}
+#substitutionView .subx-v2-lesson.is-unassigned,
+#substitutionView .subx-v2-mobile-lesson.is-unassigned{
+  border:1.5px dashed #E0A21A;
+  background:#FFF6DC;
+}
+#substitutionView .subx-v2-lesson.is-unassigned b,
+#substitutionView .subx-v2-pending-label{color:#795400}
+#substitutionView .subx-v2-meter-track{background:#E8ECE6}
+#substitutionView .subx-v2-mean-line{border-color:#16202B}
+#substitutionView .subx-v2-mean-caption{background:#E9F3EF;color:#38584F}
+#substitutionView .subx-v2-mean-caption b{color:#0E8A6B}
+#substitutionView .subx-v2-mobile-action{background:#E4F2EC;color:#0B6D52}
+#substitutionView .subx-v2-mobile-actions #substitutionSaveButton{background:#0E8A6B!important;color:#fff!important}
+#substitutionView .subx-v2-mobile-actions #substitutionGenerateButton{background:#E0A21A!important;color:#1B1500!important}
+
+/* Reference desktop geometry. Tablets switch to vertical lesson cards before overflow can occur. */
+@media(min-width:1261px){
+  #substitutionView .subx-v2-dashboard{grid-template-columns:minmax(0,1fr) 330px}
+  #substitutionView .subx-v2-board-grid{grid-template-columns:minmax(118px,.85fr) repeat(var(--subx-period-count,7),minmax(92px,1fr))}
+}
+@media(max-width:1260px){
+  #substitutionView .subx-v2-dashboard{grid-template-columns:minmax(0,1fr)}
+  #substitutionView .subx-v2-fairness-card{position:static}
+  #substitutionView .subx-v2-grid-wrap{display:none}
+  #substitutionView .subx-v2-mobile-lessons{display:grid;gap:12px}
+}
+@media(max-width:700px){
+  #substitutionView .subx-v2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #substitutionView .subx-v2-mobile-lesson{min-height:64px}
+  #substitutionView .subx-v2-mobile-actions.is-active{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Candidate options are the original server-ranked cards, presented as a mobile bottom sheet. */
+#substitutionView .subx-v2-candidate-backdrop{
+  position:fixed;inset:0;z-index:250;border:0;padding:0;
+  background:rgba(10,20,31,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#substitutionView .subx-v2-candidate-details.is-sheet-open{
+  position:fixed!important;z-index:251;inset-inline:10px;top:auto;bottom:0;
+  width:auto;max-height:84dvh;overflow-y:auto;overscroll-behavior:contain;
+  border:1px solid #DDE2DC;border-bottom:0;border-radius:22px 22px 0 0;
+  background:#fff;box-shadow:0 -18px 54px rgba(10,20,31,.24);
+}
+#substitutionView .subx-v2-candidate-details.is-sheet-open>summary{display:none}
+#substitutionView .subx-v2-candidate-details.is-sheet-open .subx-v2-candidate-content{padding:12px 14px calc(22px + env(safe-area-inset-bottom,0px))}
+#substitutionView .subx-v2-candidate-details .subx-v2-sheet-hidden{display:none!important}
+#substitutionView .subx-v2-sheet-close{
+  position:sticky;top:0;z-index:2;display:block;width:100%;min-height:44px;margin:0 0 10px;
+  border:1px solid #DDE2DC;border-radius:12px;background:#F1F3EF;color:#16202B;
+  font-size:14px;font-weight:900;
+}
+#substitutionView .subx-v2-sheet-close[hidden]{display:none!important}
+#substitutionView .subx-review-candidates .subx-candidate-card,
+#substitutionView .subx-review-candidates button{min-height:48px}
+@media(min-width:701px){
+  #substitutionView .subx-v2-candidate-details.is-sheet-open{
+    top:50%;bottom:auto;left:50%;right:auto;inset-inline:auto;
+    width:min(680px,calc(100vw - 36px));max-height:82vh;
+    transform:translate(-50%,-50%);border-bottom:1px solid #DDE2DC;border-radius:22px;
+  }
+}
+html.dark #substitutionView .subx-v2-board-card,
+html.dark #substitutionView .subx-v2-fairness-card,
+html.dark #substitutionView .subx-v2-candidate-details.is-sheet-open{
+  border-color:#2A3846;background:#17222E;color:#E8EEF3;
+}
+html.dark #substitutionView .subx-v2-card-heading h3,
+html.dark #substitutionView .subx-v2-meter-top,
+html.dark #substitutionView .subx-v2-meter-top strong,
+html.dark #substitutionView .subx-v2-absent-label,
+html.dark #substitutionView .subx-v2-mobile-teacher h4{color:#E8EEF3}
+html.dark #substitutionView .subx-v2-card-heading p,
+html.dark #substitutionView .subx-v2-meter-top span,
+html.dark #substitutionView .subx-v2-board-note,
+html.dark #substitutionView .subx-v2-fairness-foot,
+html.dark #substitutionView .subx-v2-absent-label small,
+html.dark #substitutionView .subx-v2-mobile-info small{color:#C2CDD5}
+html.dark #substitutionView .subx-v2-period-head,
+html.dark #substitutionView .subx-v2-mobile-period{background:hsl(var(--tone) 60% 66%);border-color:hsl(var(--tone) 60% 66%);color:#0F1720}
+html.dark #substitutionView .subx-v2-lesson.is-assigned{background:color-mix(in srgb,hsl(var(--tone) 60% 66%) 18%,#17222E);border-color:hsl(var(--tone) 60% 66%)}
+html.dark #substitutionView .subx-v2-lesson b,
+html.dark #substitutionView .subx-v2-mobile-info b{color:#E8EEF3}
+html.dark #substitutionView .subx-v2-meter-track{background:#1F2D3B}
+html.dark #substitutionView .subx-v2-mean-line{border-color:#E8EEF3}
+html.dark #substitutionView .subx-v2-mean-caption{background:#1D3B35;color:#D0E8DD}
+html.dark #substitutionView .subx-v2-effort-label{background:#1F2D3B;color:#DCE6EC}
+html.dark #substitutionView .subx-v2-sheet-close{background:#1F2D3B;border-color:#2A3846;color:#E8EEF3}
+html.dark #substitutionView .subx-v2-mobile-lesson.is-unassigned{background:#2B2410;border-color:#F0B429}
+html.dark #substitutionView .subx-v2-lesson.is-unassigned b,
+html.dark #substitutionView .subx-v2-pending-label{color:#F0C85E}
+
+/* Keyboard focus and touch targets meet the reference's accessibility floor. */
+#substitutionView button:focus-visible,
+#substitutionView a:focus-visible,
+#substitutionView input:focus-visible,
+#substitutionView select:focus-visible,
+#substitutionView textarea:focus-visible,
+#substitutionView summary:focus-visible{outline:3px solid #E0A21A!important;outline-offset:3px!important}
+#substitutionView input[type="date"],
+#substitutionView input[type="search"]{font-size:16px!important}
+#substitutionView .subx-v2-mobile-actions button{min-height:50px}
+#substitutionView .subx-v2-candidate-details>summary{min-height:58px}
+@media(prefers-reduced-motion:reduce){
+  #substitutionView .subx-v2-plan-arrived .subx-v2-lesson.is-assigned{animation:none!important}
+}
