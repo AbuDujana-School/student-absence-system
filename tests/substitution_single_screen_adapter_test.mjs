@@ -620,4 +620,5 @@ test('official reserve PDF titles use the actual archived lesson subjects and ke
  const rangeEnd=html.indexOf('function modeIsSchool(mode)',rangeStart);
  assert.ok(rangeStart>=0&&rangeEnd>rangeStart);
  assert.match(html.slice(rangeStart,rangeEnd),/reserveArchiveSubjectTitle\?\.\(state\.records/);
+ assert.match(html.slice(rangeStart,rangeEnd),/subjectTitle===title\?title:subjectTitle\+' — '\+departmentName/);
 });
