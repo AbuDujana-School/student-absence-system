@@ -539,3 +539,26 @@ test('changing a selected reserve candidate re-renders the live fairness project
  assert.match(css,/grid-template-columns:320px minmax\(0,1fr\)/);
  assert.match(css,/@media\(max-width:900px\)/);
 });
+
+test('WhatsApp reserve rows display the actual lesson subject from saved archive records',()=>{
+ const start=html.indexOf('function resolveReserveShareSubject(item,archiveRows,absentName,period){');
+ const end=html.indexOf('async function buildShareMessage(){',start);
+ assert.ok(start>=0&&end>start,'The pure saved-subject resolver must exist before the WhatsApp builder');
+ const helper=html.slice(start,end);
+ const resolve=new Function(helper+'; return resolveReserveShareSubject;')();
+ const archive=[
+  {absentTeacherName:'معلم أ',period:2,className:'9/1',subject:'الرياضيات'},
+  {absentTeacherName:'معلم أ',period:3,className:'9/2',subject:'العلوم'},
+  {absentTeacherName:'معلم ب',period:2,className:'9/1',subject:'اللغة العربية'}
+ ];
+ assert.equal(resolve({className:'9/1'},archive,'معلم أ',2),'الرياضيات');
+ assert.equal(resolve({subject:'اللغة الإنجليزية',className:'9/1'},archive,'معلم أ',2),'اللغة الإنجليزية');
+ assert.equal(resolve({className:'9/2'},archive,'معلم أ',3),'العلوم');
+ assert.equal(resolve({className:'9/1'},archive,'معلم ب',2),'اللغة العربية');
+ assert.equal(resolve({className:'9/1'},archive,'معلم أ',3),'المادة غير محددة في السجل');
+ const share=html.slice(html.indexOf('async function buildShareMessage(){'),html.indexOf('window.substitutionShareWhatsapp=async function'));
+ assert.match(share,/resolveReserveShareSubject\(item,archiveRows,absentName,period\)/);
+ assert.match(share,/📖 \*المادة:\*/);
+ assert.match(share,/المادة غير محددة في السجل/);
+ assert.match(share,/getReserveAbsentTeacherDepartmentMap\(archiveRows/);
+});
