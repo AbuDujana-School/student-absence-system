@@ -1652,8 +1652,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     message+="🗓️ *التاريخ:* *"+dateLabel+"*\n\n";
     message+="━━━━━━━━━━━━━━━━━━\n\n";
     visibleGroups.forEach((group,index)=>{
-      message+="👤 *"+formatReserveWhatsAppDigits(index+1)+". المعلم الغائب:* "+tick+String(group.absentName||"غير محدد").trim()+tick+"\n";
-      message+="📌 *سبب الغياب:* "+tick+formatReserveAbsenceReason(group.absenceReason)+tick+"\n\n";
+      message+="👤 *"+formatReserveWhatsAppDigits(index+1)+". المعلم الغائب:* "+tick+String(group.absentName||"غير محدد").trim()+tick+"\n\n";
+      const rawAbsenceReason=String(group.absenceReason||"").trim();
+      const absenceReason=rawAbsenceReason==="موعد مستشفى"?"مراجعة مستشفى":rawAbsenceReason==="مرضية"?"إجازة مرضية":(rawAbsenceReason||"غير محدد");
+      message+="📌 *سبب الغياب:* "+tick+absenceReason+tick+"\n\n";
       group.rows.forEach(row=>{
         message+="🔹 *الحصة "+formatReserveWhatsAppDigits(row.period)+"* | الصف "+tick+String(row.className||"غير محدد")+tick+"\n";
         message+="   ↳ *الاحتياط:* *"+String(row.substitute||"لم يحدد")+"*\n\n";
