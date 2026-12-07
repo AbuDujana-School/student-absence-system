@@ -1137,3 +1137,99 @@ html #timetableDailyAbsenceReasonModal ::selection {
     box-shadow: none !important;
   }
 }
+
+
+/* Reserve Board reference palette: neutral cool paper, white glass cards, ink and saffron. */
+html #substitutionView{
+  color:#16202B;
+  --sx-ink:#16202B;
+  --sx-line:#DDE2DC;
+}
+html #substitutionView .subx-wrapper{background:#F1F3EF;border-radius:28px}
+html #substitutionView .subx-topbar,
+html #substitutionView .subx-glass-card,
+html #substitutionView .subx-screen>.rounded-3xl,
+html #substitutionView #substitutionPlanPanel,
+html #substitutionView #substitutionStatsPanel{
+  background:#FFFFFF!important;
+  border-color:#DDE2DC!important;
+  color:#16202B!important;
+  box-shadow:0 12px 32px rgba(22,32,43,.07),inset 0 1px 0 rgba(255,255,255,.96)!important;
+}
+html #substitutionView .subx-main-heading,
+html #substitutionView .subx-screen h2,
+html #substitutionView .subx-screen h3,
+html #substitutionView .subx-screen h4,
+html #substitutionView .subx-rect-title{color:#16202B!important}
+html #substitutionView .subx-screen p,
+html #substitutionView .subx-rect-sub{color:#596670}
+html #substitutionView .subx-date-card-enhanced{
+  background:#FFFFFF!important;border-color:#DDE2DC!important;
+}
+html #substitutionView .subx-date-card-label{color:#16202B!important}
+html #substitutionView #substitutionAbsenteeList>label{
+  background:#FFFFFF!important;border-color:#DDE2DC!important;color:#16202B!important;
+}
+html #substitutionView #substitutionAbsenteeList>label:has(input:checked){
+  background:#E9F3EF!important;border-color:#0E8A6B!important;color:#16202B!important;
+}
+html #substitutionView .subx-cta-primary,
+html #substitutionView #substitutionGenerateButton{
+  background:#16202B!important;color:#FFFFFF!important;border-color:#16202B!important;
+}
+html #substitutionView #substitutionSaveButton{
+  background:#0E8A6B!important;color:#FFFFFF!important;border-color:#0E8A6B!important;
+}
+html #substitutionView .subx-rect-teal,
+html #substitutionView .subx-rect-navy,
+html #substitutionView .subx-rect-gold,
+html #substitutionView .subx-rect-indigo{
+  border-color:#DDE2DC!important;
+  background:#FFFFFF!important;
+  box-shadow:0 10px 24px rgba(22,32,43,.06)!important;
+}
+html #substitutionView .subx-rect-icon{
+  background:#E8ECE6!important;color:#16202B!important;
+}
+html #substitutionView .subx-rect-arrow{background:#F1F3EF!important;color:#16202B!important}
+html #substitutionView button,
+html #substitutionView a{ -webkit-tap-highlight-color:transparent }
+html #substitutionView input[type="date"],
+html #substitutionView input[type="search"],
+html #substitutionView select,
+html #substitutionView textarea{font-size:16px!important}
+html #substitutionView button:focus-visible,
+html #substitutionView a:focus-visible,
+html #substitutionView input:focus-visible,
+html #substitutionView select:focus-visible,
+html #substitutionView textarea:focus-visible{
+  outline:3px solid #E0A21A!important;outline-offset:3px!important;
+}
+html #substitutionView button:not(.subx-btn-icon){min-height:44px}
+html #substitutionView .subx-btn-icon{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+html.dark body #substitutionView .subx-wrapper{background:#0F1720}
+html.dark body #substitutionView .subx-topbar,
+html.dark body #substitutionView .subx-glass-card,
+html.dark body #substitutionView #substitutionPlanPanel,
+html.dark body #substitutionView #substitutionStatsPanel,
+html.dark body #substitutionView .subx-screen>.rounded-3xl{
+  background:#17222E!important;border-color:#2A3846!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView .subx-main-heading,
+html.dark body #substitutionView .subx-screen h2,
+html.dark body #substitutionView .subx-screen h3,
+html.dark body #substitutionView .subx-screen h4,
+html.dark body #substitutionView .subx-rect-title{color:#E8EEF3!important}
+html.dark body #substitutionView .subx-screen p,
+html.dark body #substitutionView .subx-rect-sub{color:#C2CDD5!important}
+html.dark body #substitutionView .subx-date-card-enhanced,
+html.dark body #substitutionView #substitutionAbsenteeList>label{
+  background:#17222E!important;border-color:#2A3846!important;color:#E8EEF3!important;
+}
+html.dark body #substitutionView #substitutionAbsenteeList>label:has(input:checked){background:#1D3B35!important;border-color:#168C85!important}
+html.dark body #substitutionView .subx-rect-teal,
+html.dark body #substitutionView .subx-rect-navy,
+html.dark body #substitutionView .subx-rect-gold,
+html.dark body #substitutionView .subx-rect-indigo{background:#17222E!important;border-color:#2A3846!important}
+html.dark body #substitutionView .subx-rect-icon{background:#1F2D3B!important;color:#E8EEF3!important}
+html.dark body #substitutionView .subx-rect-arrow{background:#1F2D3B!important;color:#E8EEF3!important}
