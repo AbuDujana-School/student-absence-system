@@ -152,3 +152,20 @@ Deno.test("saved reserve WhatsApp messages use the approved Arabic report layout
   assert(shareStart >= 0 && shareEnd > shareStart, "The visible saved-plan WhatsApp action must exist");
   assert(indexHtml.slice(shareStart, shareEnd).includes("await buildShareMessage()") && indexHtml.slice(shareStart, shareEnd).includes("encodeURIComponent(message)"), "The saved-plan WhatsApp action must await and encode the corrected builder output");
 });
+
+
+Deno.test("reserve review visually groups absent teacher identity and shows each lesson as a distinct ordered card", () => {
+  const start = indexHtml.indexOf("function renderPlan(){");
+  const end = indexHtml.indexOf("async function fetchSavedReserveReviewState", start);
+  assert(start >= 0 && end > start, "The live reserve plan renderer must exist");
+  const renderer = indexHtml.slice(start, end);
+  assert(renderer.includes("rows.sort((a,b)=>Number(a.item?.period||0)-Number(b.item?.period||0))"), "Lessons must be displayed in ascending order within each absent-teacher group");
+  assert(renderer.includes("subx-review-absent-subject"), "The absent teacher subject must appear beside the absent teacher name");
+  assert(renderer.includes("subx-review-period-pill"), "Every lesson must retain its own prominent period title");
+  assert(!renderer.includes("subx-review-subject-pill"), "The lesson subject must not be repeated inside every lesson card");
+  assert(renderer.includes("new Intl.NumberFormat('en-US').format(periodNumber)"), "Lesson numbers must use English digits");
+  assert(renderer.includes("rankIndex===0?'الأنسب':new Intl.NumberFormat('en-US').format(rankIndex+1)"), "The first ranked substitute must be labelled best and remaining ranks use English digits");
+  assert(renderer.includes("substitutionCandidateOptions(item)"), "The renderer must continue consuming the complete existing available-candidate list");
+  assert(renderer.includes("style=\"--royal-period-hue:'+periodHue+'\""), "Each lesson card must receive its own visual color identity");
+  assert(indexHtml.includes('id="reserve-period-cards-clarity-v2"'), "The new visual refinement stylesheet must be present");
+});
