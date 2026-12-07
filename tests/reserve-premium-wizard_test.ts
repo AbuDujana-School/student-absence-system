@@ -101,7 +101,8 @@ Deno.test("supporting departments and their teachers are selectable through visi
 Deno.test("the custom absence reason may be left empty", () => {
   assert(reserveWorkflow.includes('const value=choice==="أخرى"?(custom?"أخرى: "+custom:"أخرى"):choice;'), "Selecting أخرى without text must remain valid");
   assert(reserveWorkflow.includes('"مرضية":{label:"إجازة مرضية"'), "Legacy مرضية values remain available with the familiar display label");
-  assert(reserveWorkflow.includes('"طارئة":{label:"طارئة"')&&reserveWorkflow.includes('"دورة تدريبية":{label:"دورة تدريبية"'), "The requested reasons and training option remain available");
+  assert(reserveWorkflow.includes('"طارئة":{label:"ظرف طارئ"')&&reserveWorkflow.includes('"دورة تدريبية":{label:"دورة تدريبية"'), "Emergency and training reasons remain available with clearer display wording");
+  assert(reserveWorkflow.includes('"موعد مستشفى":{label:"موعد طبي / مراجعة مستشفى"'), "Hospital appointment reason remains available with clearer display wording");
   assert(reserveWorkflow.includes('"مهمة رسمية":{label:"مهمة رسمية / تكليف مدرسي"'), "Official school duties must have a clear reason option");
   assert(reserveWorkflow.includes('"مناسبة مدرسية":{label:"مناسبة مدرسية / حفل تخرج"'), "School events and graduation ceremonies must have a clear reason option");
 });
