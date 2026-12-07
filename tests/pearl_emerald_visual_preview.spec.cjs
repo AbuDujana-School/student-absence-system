@@ -493,7 +493,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionStatsContent .subx-fairness-row")).toHaveCount(3);
   await expect(page.locator("#substitutionStatsContent .subx-period-stat")).toHaveCount(8);
   await expect(page.locator("#substitutionStatsContent .subx-stats-own-card")).toContainText("8.5");
-  await expect(page.locator("#substitutionStatsContent .subx-fairness-row.is-negative, #substitutionStatsContent .subx-fairness-row .is-negative")).toHaveCount(1);
+  await expect(page.locator("#substitutionStatsContent .subx-fairness-row:has(.is-negative)")).toHaveCount(1);
   await page.screenshot({ path: save("10-substitution-fairness-dashboard-desktop-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expectResponsiveNoOverflow(page, "reserve fairness dashboard mobile");
