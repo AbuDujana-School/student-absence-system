@@ -590,9 +590,9 @@ test('WhatsApp message builder uses saved department and the exact archived subj
  const build=factory({},currentPlan,['معلم أ'],()=> 'synthetic-session',()=> '2026-12-07',()=> 'الاثنين',
    async()=>({archive}),()=> '7 ديسمبر 2026');
  const message=await build();
- assert.match(message,/قسم المعلم الغائب:\s+`الرياضيات`/);
- assert.match(message,/المادة:\s+`الرياضيات`/);
- assert.match(message,/المادة:\s+`العلوم`/);
+ assert.match(message,/قسم المعلم الغائب:\* `الرياضيات`/);
+ assert.match(message,/المادة:\* `الرياضيات`/);
+ assert.match(message,/المادة:\* `العلوم`/);
  assert.match(message,/الصف `9\/1`[\s\S]*بديل الرياضيات/);
  assert.match(message,/الصف `9\/2`[\s\S]*بديل العلوم/);
  assert.doesNotMatch(message,/اللغة العربية/);
