@@ -22,7 +22,7 @@
         '<div class="subx-v2-metrics" id="subxBoardV2Metrics"></div>'+
         '<div class="subx-v2-grid-wrap"><div class="subx-v2-board-grid" id="subxBoardV2Grid"></div></div>'+
         '<div class="subx-v2-mobile-lessons" id="subxBoardV2Mobile"></div>'+
-        '<p class="subx-v2-board-note" id="subxBoardV2Note" role="status">تظهر اللوحة بعد إنشاء اقتراح من المحرك الحالي.</p>'+
+        '<p class="subx-v2-board-note" id="subxBoardV2Note" role="status">اختر المعلمين الغائبين لعرض حصصهم من الجدول المعتمد، ثم أنشئ الاقتراح.</p>'+
       '</section>'+
       '<aside class="subx-v2-fairness-card" aria-label="ميزان العدالة">'+
         '<div class="subx-v2-card-heading"><div><span class="subx-v2-eyebrow">مؤشر بصري مستقل</span><h3>ميزان العدالة</h3><p>الرصيد الحالي ثم الجهد الفعلي المقترح فقط.</p></div><span class="subx-v2-scale-icon" aria-hidden="true">⚖</span></div>'+

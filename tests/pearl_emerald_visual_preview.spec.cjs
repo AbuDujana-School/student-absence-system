@@ -175,7 +175,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   }));
   expect(css.loaded).toBe(true);
   expect(css.reserveThemeLoaded).toBe(true);
-  expect(css.reservePalette).toBe("#b78d4b");
+  expect(css.reservePalette).toBe("#E0A21A");
   expect(css.reserveThemeHref).toContain("reserve-masterpiece.css");
   expect(css.pinType).toBe("password");
   expect(css.cards).toBe(7);
