@@ -22,12 +22,12 @@ Deno.test("visible reserve date step uses the two-card Arabic date layout and a 
   assert(reserveWorkflow.includes("function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday)"), "The date step must install inside the canonical reserve integration");
   assert(reserveWorkflow.includes('id="subxTodayDateText"'), "The automatic today's date box is missing");
   assert(reserveWorkflow.includes('id="subxDateTomorrowButton"'), "The distribution date box is missing");
-  assert(reserveWorkflow.includes('id="subxDateRelativeText">غدًا</strong>'), "The relative date label must default to tomorrow");
+  assert(reserveWorkflow.includes('id="subxDateRelativeText">غدًا</strong>'), "The date label must support the tomorrow state");
   assert(reserveWorkflow.includes('id="subxDateFullText"'), "The full Arabic date is missing");
-  assert(reserveWorkflow.includes("dateInput.showPicker()"), "The selected-date box must open the native date picker");
-  assert(reserveWorkflow.includes("defaultDistributionDate"), "The default date must be the next valid school day");
-  assert(reserveWorkflow.includes("schoolDay(selected)"), "Friday and Saturday must not be accepted as distribution dates");
-  assert(reserveWorkflow.includes("initial&&selected===today"), "An automatically filled today value must be advanced to tomorrow on first load");
+  assert(reserveWorkflow.includes("enableDirectNativePicker();"), "The actual native date input must cover the visible date box for direct taps");
+  assert(reserveWorkflow.includes("dateInput.classList.add(\"subx-date-native-overlay\")"), "The native date input must be the full-size touch target");
+  assert(reserveWorkflow.includes("defaultDistributionDate=()=>todayValue()"), "The default distribution date must be today in Muscat time");
+  assert(reserveWorkflow.includes("schoolDay(selected)"), "Manually selected Friday and Saturday dates must still be normalized");
   assert(reserveWorkflow.includes("distributionDate.min=today"), "The original date input must preserve its no-past guard");
   assert(reserveWorkflow.includes('distributionDate.addEventListener("input",enforceNoPastDistributionDate,true)'), "The no-past guard must remain active for native date changes");
   assert(reserveWorkflow.includes('dateInput.addEventListener("change",refreshDisplay)'), "Selecting a date must refresh the visible full-date text");

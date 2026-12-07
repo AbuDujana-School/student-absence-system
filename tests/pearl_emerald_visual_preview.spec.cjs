@@ -315,11 +315,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.getByRole("button", { name: /التالي: تحديد المعلم الغائب/ })).toBeVisible();
   const defaultDateState = await page.evaluate(() => {
     const today = window.getOmanLocalDate?.() || new Date().toISOString().slice(0, 10);
-    const tomorrow = new Date(today + "T00:00:00Z");
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const calendarTomorrow = tomorrow.toISOString().slice(0, 10);
-    while (tomorrow.getUTCDay() > 4) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const expectedDistributionDate = tomorrow.toISOString().slice(0, 10);
+    const calendarTomorrowDate = new Date(today + "T00:00:00Z");
+    calendarTomorrowDate.setUTCDate(calendarTomorrowDate.getUTCDate() + 1);
+    const calendarTomorrow = calendarTomorrowDate.toISOString().slice(0, 10);
+    const expectedDistributionDate = today;
     const input = document.getElementById("substitutionDate");
     return {
       todayMin: input?.min,
@@ -339,10 +338,10 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   expect(defaultDateState.visibleDateControls.some(text => text.includes("التالي: تحديد المعلم الغائب"))).toBe(true);
   await page.evaluate(() => {
     const input = document.getElementById("substitutionDate");
-    input.showPicker = () => { input.dataset.testPickerOpened = "true"; };
+    input.addEventListener("click", () => { input.dataset.testNativeDateTapped = "true"; }, { once: true });
   });
-  await reserveDateCard.locator("#subxDateTomorrowButton").click();
-  await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-picker-opened", "true");
+  await reserveDateCard.locator("#substitutionDate").click();
+  await expect(page.locator("#substitutionDate")).toHaveAttribute("data-test-native-date-tapped", "true");
   await page.screenshot({ path: save("10-substitution-date-mobile-light.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "reserve date light mobile");
   await page.setViewportSize({ width: 390, height: 844 });
