@@ -254,13 +254,13 @@
         return '<section class="subx-v2-mobile-teacher"><h4>'+esc(absent)+'</h4>'+(lessons.length?lessons.join(""):'<p class="subx-v2-no-lessons">لا توجد حصص مسجلة لهذا المعلم في نطاق الاقتراح.</p>')+'</section>';
       }).join("");
     }
-    const board=$("subxBoardV2");
-    if(board){
-      board.classList.remove("subx-v2-plan-arrived");
+    const animationBoard=$("subxBoardV2");
+    if(animationBoard){
+      animationBoard.classList.remove("subx-v2-plan-arrived");
       if(plan.animate){
-        board.querySelectorAll(".subx-v2-lesson.is-assigned,.subx-v2-mobile-lesson.is-assigned").forEach((el,index)=>el.style.setProperty("--subx-fill-index",String(index)));
-        board.offsetWidth;
-        board.classList.add("subx-v2-plan-arrived");
+        animationBoard.querySelectorAll(".subx-v2-lesson.is-assigned,.subx-v2-mobile-lesson.is-assigned").forEach((el,index)=>el.style.setProperty("--subx-fill-index",String(index)));
+        animationBoard.offsetWidth;
+        animationBoard.classList.add("subx-v2-plan-arrived");
       }
     }
     if(note)note.textContent=plan.isPreview
