@@ -2350,6 +2350,9 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 #advancedAnalyticsSection .trend-direction[data-direction=up]{background:#fff0e7;color:#b64d29}
 #advancedAnalyticsSection .trend-direction[data-direction=down]{background:#e6f6ee;color:#21764f}
 #advancedAnalyticsSection .trend-direction[data-direction=flat]{background:#edf1f5;color:#526579}
+#advancedAnalyticsSection .trend-direction[data-direction=good]{background:#e4f6ed;color:#176b49}
+#advancedAnalyticsSection .trend-direction[data-direction=bad]{background:#fff0e9;color:#ad4935}
+#advancedAnalyticsSection .trend-direction[data-direction=neutral]{background:#eaf2f8;color:#365f7b}
 #advancedAnalyticsSection .trend-legend{display:flex;gap:14px;margin:13px 2px 0;font-size:10px;font-weight:900;color:var(--to-muted)}
 #advancedAnalyticsSection .trend-dot{display:inline-block;width:9px;height:9px;margin-left:5px;border-radius:50%}
 #advancedAnalyticsSection .dot-absence{background:#000000}
@@ -11537,16 +11540,29 @@ function setAdvancedAnalyticsTheme(theme) {
     chart.update('none');
   });
 }
-function updateAdvancedAnalyticsTrendBadge(id, values) {
+function updateAdvancedAnalyticsTrendBadge(id, values, options) {
   const node = document.getElementById(id);
   if (!node) return;
+  const settings = options || {};
+  const label = settings.label || 'سجلات';
   const valid = (values || []).filter(value => Number.isFinite(value));
-  if (valid.length < 2) { node.textContent = 'بيانات غير كافية'; node.dataset.direction = 'flat'; return; }
+  if (valid.length < 2) {
+    node.textContent = 'بيانات غير كافية';
+    node.dataset.direction = 'flat';
+    return;
+  }
   const first = valid[0], last = valid[valid.length - 1];
   const delta = last - first;
-  if (delta > 0) { node.textContent = '↑ حالات أكثر'; node.dataset.direction = 'up'; }
-  else if (delta < 0) { node.textContent = '↓ حالات أقل'; node.dataset.direction = 'down'; }
-  else { node.textContent = '→ دون تغير'; node.dataset.direction = 'flat'; }
+  if (delta > 0) {
+    node.textContent = '↑ ' + label + ' أكثر';
+    node.dataset.direction = settings.higherIsBetter === true ? 'good' : settings.higherIsBetter === false ? 'bad' : 'neutral';
+  } else if (delta < 0) {
+    node.textContent = '↓ ' + label + ' أقل';
+    node.dataset.direction = settings.higherIsBetter === true ? 'bad' : settings.higherIsBetter === false ? 'good' : 'neutral';
+  } else {
+    node.textContent = '→ دون تغير';
+    node.dataset.direction = 'flat';
+  }
 }
 function updateAdvancedAnalyticsChart(id, config) {
   if (chartInstances[id]) {
@@ -11707,9 +11723,9 @@ async function updateAdvancedAnalytics() {
     options: commonOptions
   });
   updateAdvancedAnalyticsChart('analyticsGradeChart', blankConfig('تأخر الطابور'));
-  updateAdvancedAnalyticsTrendBadge('analyticsAttendanceTrend', absent.map((value,index) => value + escape[index]));
-  updateAdvancedAnalyticsTrendBadge('analyticsBehaviorTrend', behavior);
-  updateAdvancedAnalyticsTrendBadge('analyticsTeacherTrend', teacherActivity);
+  updateAdvancedAnalyticsTrendBadge('analyticsAttendanceTrend', absent.map((value,index) => value + escape[index]), { label: 'حالات الغياب والتسرب', higherIsBetter: false });
+  updateAdvancedAnalyticsTrendBadge('analyticsBehaviorTrend', behavior, { label: 'السلوكيات المسجلة', higherIsBetter: false });
+  updateAdvancedAnalyticsTrendBadge('analyticsTeacherTrend', teacherActivity, { label: 'جلسات الرصد' });
 
   const morningNote = document.getElementById('analyticsGradeDataNote');
   const reserveNote = document.getElementById('analyticsReserveDataNote');
@@ -11732,7 +11748,7 @@ async function updateAdvancedAnalytics() {
           data: { labels, datasets: [{ label: 'حالات تأخر الطابور', data: values, borderColor: '#c78b32', backgroundColor: 'rgba(200,157,76,.19)', fill: true, borderWidth: 3, tension: .32, pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#fff0c9' }] },
           options: commonOptions
         });
-        updateAdvancedAnalyticsTrendBadge('analyticsMorningTrend', values);
+        updateAdvancedAnalyticsTrendBadge('analyticsMorningTrend', values, { label: 'حالات تأخر الطابور', higherIsBetter: false });
         if (morningNote) morningNote.textContent = 'سجلات الطابور الفعلية · ' + (report?.academic_year || 'العام الدراسي الحالي') + ' · الطالب يُحتسب مرة واحدة في اليوم.';
       } catch (error) {
         if (morningNote) morningNote.textContent = 'تعذر تحميل بيانات الطابور حالياً؛ لم تُعرض أرقام تقديرية.';
@@ -11764,13 +11780,13 @@ async function updateAdvancedAnalytics() {
         const reserveTotal = reserveValues.reduce((sum,value) => sum + value, 0);
         const reserveTotalNode = document.getElementById('analyticsReserveTotal');
         if (reserveTotalNode) reserveTotalNode.textContent = reserveTotal.toLocaleString('en-US') + ' حصة';
-        updateAdvancedAnalyticsTrendBadge('analyticsReserveTrend', reserveValues);
+        updateAdvancedAnalyticsTrendBadge('analyticsReserveTrend', reserveValues, { label: 'حصص الاحتياط المسندة' });
         updateAdvancedAnalyticsChart('analyticsReserveChart', {
           type: 'line',
           data: { labels, datasets: [{ label: 'حصص الاحتياط المسندة', data: reserveValues, borderColor: '#d5a64a', backgroundColor: 'rgba(213,166,74,.20)', fill: true, borderWidth: 3, tension: .32, pointRadius: 4, pointHoverRadius: 6 }] },
           options: commonOptions
         });
-        updateAdvancedAnalyticsTrendBadge('analyticsReserveChartTrend', reserveValues);
+        updateAdvancedAnalyticsTrendBadge('analyticsReserveChartTrend', reserveValues, { label: 'حصص الاحتياط المسندة' });
         if (reserveNote) {
           const total = reserveValues.reduce((sum,value) => sum + value, 0);
           const absentTotal = visibleDates.reduce((sum,date) => sum + daily.get(date).reserveAbsentees.size, 0);
