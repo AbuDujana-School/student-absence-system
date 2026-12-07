@@ -353,3 +353,16 @@ html.dark #substitutionView .subx-v2-board-note{color:#C2CDD5}
     grid-template-columns:minmax(0,1fr) 330px!important;
   }
 }
+
+
+/* On desktop let the reserve workspace use the available viewport width,
+   without changing the global main container or any other school section. */
+@media(min-width:1360px){
+  #substitutionView{
+    width:min(1500px,calc(100vw - 48px))!important;
+    max-width:none!important;
+    position:relative;
+    left:calc((100vw - 48px - 100%)/2);
+    box-sizing:border-box!important;
+  }
+}
