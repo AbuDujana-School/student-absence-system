@@ -428,3 +428,28 @@ test('candidate cards display only the server-provided proposed effort and ranki
  assert.match(html,/غرامة احتياط اليوم/);
  assert.match(html,/subx-candidate-score-chip/);
 });
+
+test('reserve edit and archive styling stays scoped and does not override permission-hidden states',()=>{
+ assert.match(royalStyle,/#substitutionView #subxEditMountArea/);
+ assert.match(royalStyle,/#substitutionView #subxArchiveMountArea/);
+ assert.match(royalStyle,/#subxArchiveDepartmentCard/);
+ assert.match(royalStyle,/#subxSchoolArchiveCard/);
+ assert.match(royalStyle,/subx-edit-open-absent/);
+ assert.match(royalStyle,/subx-edit-delete-group/);
+ assert.match(royalStyle,/@media\(max-width:640px\)/);
+ assert.doesNotMatch(royalStyle,/#subxDepartmentArchiveCard\s*\{\s*display:\s*(?:block|grid|flex)/);
+ assert.doesNotMatch(royalStyle,/#subxSchoolArchiveCard\s*\{\s*display:\s*(?:block|grid|flex)/);
+});
+
+test('archive and edit workflows keep their original server-side permission and editability gates',()=>{
+ assert.match(html,/access\?\.canViewDepartmentArchive===true/);
+ assert.match(html,/access\?\.canViewSchoolwide===true/);
+ assert.match(html,/r\.canEdit===true/);
+ assert.match(html,/r\.canDelete===true/);
+ assert.match(html,/data-edit-absent-day/);
+ assert.match(html,/data-delete-edit-day/);
+ assert.match(html,/window\.subxOpenSavedReserveReview/);
+ assert.match(html,/window\.timetableDailyCancelAbsentDistribution/);
+ assert.match(html,/archiveScope:mode/);
+ assert.match(html,/window\.timetableDailyPrintArchiveRange/);
+});
