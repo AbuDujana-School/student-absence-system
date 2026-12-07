@@ -12,6 +12,7 @@ on:
       - feature/admin-reserve-records-reset-20261126
       - feature/remove-daily-reserve-dashboard-tab-20261126
       - fix/timetable-pdf-rotated-import-mainline-20261115
+      - design/reserve-oasis-20261206
       - main
     paths:
       - "supabase/functions/timetable-management/**"
