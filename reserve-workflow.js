@@ -2232,6 +2232,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
   // Integrate absence reasons and post-approval controls into the actual home
   // substitution workflow (#substitutionView), not only the timetable sub-panel.
   function installMainSubstitutionViewIntegration(){
+  // Render a fully accessible school calendar; non-school and expired dates are never selectable.
   function installCanonicalReserveDatePicker(dateInput,dateCard,omanToday){
     if(!dateInput||!dateCard||dateCard.dataset.subxTwoDateReady==="1")return;
     dateCard.dataset.subxTwoDateReady="1";
