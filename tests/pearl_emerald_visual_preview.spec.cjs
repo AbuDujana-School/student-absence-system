@@ -575,7 +575,7 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
     document.documentElement.classList.remove("dark");
     window.subxNavigateToScreen("archive", false);
   });
-  await expect(page.locator("#subxArchiveDepartmentCard")).toBeVisible();
+  await expect(page.locator("#subxDepartmentArchiveCard")).toBeVisible();
   await expect(page.locator("#subxSchoolArchiveCard")).toBeVisible();
   await expect(page.locator("#subxArchiveStatus")).toContainText("أرشيف");
   await page.locator("#subxArchiveDepartmentOpen").click();
