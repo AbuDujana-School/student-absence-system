@@ -2240,9 +2240,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     dateCard.innerHTML=
       '<div class="subx-date-card-label">تاريخ توزيع الاحتياط</div>'+
       '<div class="subx-date-picker-host">'+
-        '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط">'+
+        '<button type="button" id="subxDateTomorrowButton" class="subx-date-tomorrow-box" aria-label="اختيار تاريخ توزيع الاحتياط" aria-haspopup="dialog">'+
           '<span class="subx-date-box-caption">اضغط لاختيار التاريخ</span>'+
           '<strong id="subxDateFullText" class="subx-date-full-text" aria-live="polite"></strong>'+
+          '<span class="subx-date-open-hint"><i class="fa-regular fa-calendar-days" aria-hidden="true"></i> فتح التقويم</span>'+
         '</button>'+
       '</div>';
     const datePickerHost=dateCard.querySelector(".subx-date-picker-host");
@@ -2254,19 +2255,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
     dateInput.removeAttribute("aria-hidden");
     dateInput.tabIndex=-1;
     const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
-    const enableDirectNativePicker=()=>{
-      // iOS Safari does not implement HTMLInputElement.showPicker(). Keep the
-      // real date input as the transparent hit target over the visible date card.
-      dateInput.classList.add("subx-date-native-overlay");
-      dateInput.tabIndex=0;
-      dateButton?.setAttribute("aria-hidden","true");
-      if(dateButton)dateButton.tabIndex=-1;
-    };
-    // Always put the real native date input over the entire visible date box.
-    // Calling showPicker() from a separate button is unreliable on some mobile
-    // browsers; a direct hit target lets the browser open its own picker.
-    enableDirectNativePicker();
-
     const numberFormat=new Intl.NumberFormat("ar-OM");
     const dateParts=value=>String(value||"").split("-").map(Number);
     const dateObject=value=>{
@@ -2274,7 +2262,7 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       return parts.length===3&&parts.every(Number.isFinite)
         ?new Date(Date.UTC(parts[0],parts[1]-1,parts[2],12)):null;
     };
-    const isoFromParts=(date)=>date.getUTCFullYear()+"-"+String(date.getUTCMonth()+1).padStart(2,"0")+"-"+String(date.getUTCDate()).padStart(2,"0");
+    const isoFromParts=date=>date.getUTCFullYear()+"-"+String(date.getUTCMonth()+1).padStart(2,"0")+"-"+String(date.getUTCDate()).padStart(2,"0");
     const todayValue=()=>{
       const value=String(typeof omanToday==="function"?omanToday():"").trim();
       if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
@@ -2301,12 +2289,6 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
         weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Muscat"
       }).format(date):"—";
     };
-    const calendarTomorrowValue=()=>{
-      const date=dateObject(todayValue());
-      if(!date)return todayValue();
-      date.setUTCDate(date.getUTCDate()+1);
-      return isoFromParts(date);
-    };
     const defaultDistributionDate=()=>todayValue();
     const normalizeSelectedDate=(initial=false)=>{
       const today=todayValue();
@@ -2320,19 +2302,116 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       }
     };
     const refreshDisplay=()=>{
-      const today=todayValue();
-      const tomorrow=calendarTomorrowValue();
-      const firstSchoolDate=defaultDistributionDate();
-      const selected=String(dateInput.value||firstSchoolDate).trim();
+      const selected=String(dateInput.value||defaultDistributionDate()).trim();
       const fullText=dateCard.querySelector("#subxDateFullText");
       if(fullText)fullText.textContent=formatDate(selected);
-      const dateButton=dateCard.querySelector("#subxDateTomorrowButton");
       if(dateButton)dateButton.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
-      dateInput.setAttribute("aria-label","اختيار تاريخ توزيع الاحتياط: "+formatDate(selected));
+      dateInput.setAttribute("aria-label","تاريخ توزيع الاحتياط: "+formatDate(selected));
     };
     normalizeSelectedDate(true);
     refreshDisplay();
 
+    let calendarMonth=null;
+    let calendarRoot=null;
+    const weekdayNames=["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+    const monthFormatter=new Intl.DateTimeFormat("ar-OM",{month:"long",year:"numeric",timeZone:"Asia/Muscat"});
+    const todayDate=()=>dateObject(todayValue());
+    const openCalendar=()=>{
+      if(calendarRoot)return;
+      const selected=dateObject(dateInput.value||todayValue())||todayDate();
+      calendarMonth=new Date(Date.UTC(selected.getUTCFullYear(),selected.getUTCMonth(),1,12));
+      calendarRoot=document.createElement("div");
+      calendarRoot.className="subx-calendar-backdrop";
+      calendarRoot.id="subxReserveCalendarDialog";
+      calendarRoot.setAttribute("role","presentation");
+      calendarRoot.innerHTML=
+        '<section class="subx-calendar-panel" role="dialog" aria-modal="true" aria-labelledby="subxCalendarTitle">'+
+          '<header class="subx-calendar-header">'+
+            '<div class="subx-calendar-heading"><span class="subx-calendar-kicker">تقويم توزيع الاحتياط</span><h2 id="subxCalendarTitle">اختر يوم التوزيع</h2></div>'+
+            '<button type="button" class="subx-calendar-close" data-calendar-close aria-label="إغلاق التقويم"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>'+
+          '</header>'+
+          '<div class="subx-calendar-monthbar"><button type="button" data-calendar-prev aria-label="الشهر السابق"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button><strong data-calendar-month></strong><button type="button" data-calendar-next aria-label="الشهر التالي"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button></div>'+
+          '<div class="subx-calendar-weekdays">'+weekdayNames.map(name=>'<span>'+name+'</span>').join("")+'</div>'+
+          '<div class="subx-calendar-days" data-calendar-days></div>'+
+          '<div class="subx-calendar-legend">'+
+            '<span><i class="school" aria-hidden="true"></i> أيام الدراسة</span>'+
+            '<span><i class="past" aria-hidden="true"></i> أيام انتهت</span>'+
+            '<span><i class="weekend" aria-hidden="true"></i> الجمعة والسبت</span>'+
+          '</div>'+
+          '<p class="subx-calendar-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> يمكن اختيار أيام الدراسة القادمة فقط من الأحد إلى الخميس</p>'+
+        '</section>';
+      document.body.appendChild(calendarRoot);
+      const close=()=>closeCalendar();
+      calendarRoot.querySelector("[data-calendar-close]")?.addEventListener("click",close);
+      calendarRoot.addEventListener("click",event=>{if(event.target===calendarRoot)close();});
+      calendarRoot.querySelector("[data-calendar-prev]")?.addEventListener("click",()=>{
+        const current=todayDate();
+        const previous=new Date(Date.UTC(calendarMonth.getUTCFullYear(),calendarMonth.getUTCMonth()-1,1,12));
+        if(previous.getUTCFullYear()>current.getUTCFullYear()||(
+          previous.getUTCFullYear()===current.getUTCFullYear()&&previous.getUTCMonth()>=current.getUTCMonth())){
+          calendarMonth=previous;renderCalendar();
+        }
+      });
+      calendarRoot.querySelector("[data-calendar-next]")?.addEventListener("click",()=>{
+        calendarMonth=new Date(Date.UTC(calendarMonth.getUTCFullYear(),calendarMonth.getUTCMonth()+1,1,12));
+        renderCalendar();
+      });
+      renderCalendar();
+      calendarRoot.querySelector("[data-calendar-close]")?.focus();
+      document.addEventListener("keydown",handleCalendarKeydown);
+    };
+    const handleCalendarKeydown=event=>{
+      if(event.key==="Escape"&&calendarRoot){event.preventDefault();closeCalendar();dateButton?.focus();}
+    };
+    const closeCalendar=()=>{
+      if(!calendarRoot)return;
+      document.removeEventListener("keydown",handleCalendarKeydown);
+      calendarRoot.remove();
+      calendarRoot=null;
+    };
+    const renderCalendar=()=>{
+      if(!calendarRoot||!calendarMonth)return;
+      const monthLabel=calendarRoot.querySelector("[data-calendar-month]");
+      const daysHost=calendarRoot.querySelector("[data-calendar-days]");
+      if(monthLabel)monthLabel.textContent=monthFormatter.format(calendarMonth);
+      const today=todayValue();
+      const selected=String(dateInput.value||"");
+      const year=calendarMonth.getUTCFullYear(),month=calendarMonth.getUTCMonth();
+      const firstDay=new Date(Date.UTC(year,month,1,12));
+      const daysInMonth=new Date(Date.UTC(year,month+1,0,12)).getUTCDate();
+      const blanks=firstDay.getUTCDay();
+      const cells=[];
+      for(let i=0;i<blanks;i++)cells.push('<span class="subx-calendar-empty" aria-hidden="true"></span>');
+      for(let day=1;day<=daysInMonth;day++){
+        const date=new Date(Date.UTC(year,month,day,12));
+        const value=isoFromParts(date);
+        const weekday=date.getUTCDay();
+        const weekend=weekday===5||weekday===6;
+        const ended=value<today;
+        const disabled=weekend||ended;
+        const kind=weekend?"weekend":ended?"past":"school";
+        const classes=["subx-calendar-day",kind,selected===value?"is-selected":"",value===today?"is-today":""].filter(Boolean).join(" ");
+        const label=weekdayNames[weekday]+" "+numberFormat.format(day)+" "+monthFormatter.format(date);
+        cells.push('<button type="button" class="'+classes+'" data-calendar-date="'+value+'"'+(disabled?' disabled aria-disabled="true"':'')+' aria-label="'+label+'"'+(selected===value?' aria-pressed="true"':'')+'><span>'+numberFormat.format(day)+'</span>'+(value===today?'<small>اليوم</small>':weekend?'<small>عطلة</small>':ended?'<small>انتهى</small>':'')+'</button>');
+      }
+      if(daysHost)daysHost.innerHTML=cells.join("");
+      daysHost?.querySelectorAll("[data-calendar-date]:not([disabled])").forEach(button=>button.addEventListener("click",()=>{
+        const value=String(button.dataset.calendarDate||"");
+        if(!schoolDay(value)||value<todayValue())return;
+        dateInput.value=value;
+        dateInput.dispatchEvent(new Event("input",{bubbles:true}));
+        dateInput.dispatchEvent(new Event("change",{bubbles:true}));
+        refreshDisplay();
+        closeCalendar();
+        dateButton?.focus();
+      }));
+      const previous=calendarRoot.querySelector("[data-calendar-prev]");
+      if(previous){
+        const current=todayDate();
+        previous.disabled=year<current.getUTCFullYear()||(year===current.getUTCFullYear()&&month<=current.getUTCMonth());
+      }
+    };
+    dateButton?.addEventListener("click",openCalendar);
     dateInput.addEventListener("input",()=>{
       normalizeSelectedDate();
       refreshDisplay();
@@ -2341,12 +2420,10 @@ function reasonControlMarkup(absentName, absenceReason, allowEdit=true) {
       normalizeSelectedDate();
       refreshDisplay();
     },true);
-    dateInput.addEventListener("change",refreshDisplay);
-    // The overlaid native date input handles taps directly on the visible box.
-    // No synthetic click or programmatic picker invocation is needed.
     window.addEventListener("reserve:muscat-day-changed",()=>{
       normalizeSelectedDate();
       refreshDisplay();
+      if(calendarRoot)renderCalendar();
     });
   }
 
