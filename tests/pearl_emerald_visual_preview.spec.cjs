@@ -1055,7 +1055,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         const safe = (value + 1440) % 1440;
         return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
       };
-      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "3/11", "1/12", "2/12"];
+      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "3/11", "1/12", "3/12"];
       db.students = [];
       db.attendance = {
         [today + "_1/9_p1"]: { teacher: "fixture", records: {} },
@@ -1093,6 +1093,9 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
     await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
+    await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-name')).toHaveText("12/3");
+    await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name bdi')).toHaveCount(2);
+    await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-name bdi')).toHaveCount(2);
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
     expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
@@ -1137,6 +1140,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
     await expect(modal.locator("#pePeriodClassPill")).toContainText("9/1");
+    await expect(modal.locator("#pePeriodClassPill bdi")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
