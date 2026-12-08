@@ -1095,7 +1095,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
 
     const lightGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(lightGradePaint).toContain("rgb(223, 242, 233)");
+    expect(lightGradePaint).toContain("rgba(223, 242, 233, 0.86)");
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
     expect(darkGradePaint).toContain("rgb(16, 55, 45)");
