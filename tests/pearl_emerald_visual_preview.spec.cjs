@@ -1149,7 +1149,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         document: document.documentElement.scrollWidth,
         gridClient: document.getElementById("classesGrid").clientWidth,
         gridScroll: document.getElementById("classesGrid").scrollWidth,
-        columns: getComputedStyle(document.getElementById("classesGrid")).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean).length
+        columns: getComputedStyle(document.getElementById("classesGrid")).gridTemplateColumns.trim().split(" ").filter(Boolean).length
       }));
       expect(dimensions.columns, "Attendance grid column count at " + width).toBe(expectedColumns);
       expect(dimensions.document, "Attendance classes horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.viewport + 1);
