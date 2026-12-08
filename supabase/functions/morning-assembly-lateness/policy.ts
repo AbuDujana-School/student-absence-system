@@ -5,7 +5,7 @@ export function academicYearKey(isoDate:string):string {
   return month>=9 ? year+"/"+(year+1) : (year-1)+"/"+year;
 }
 export function isWithinTeacherRegistrationWindow(minutes:number):boolean {
-  return Number.isFinite(minutes) && minutes>=420 && minutes<=510;
+  return Number.isFinite(minutes) && minutes>=420 && minutes<=540;
 }
 export function isTeacherEligibleForMorningLateness(input:{
   dutyToday:boolean; weekday:string; assignedDutyDay:string; minutes:number;
