@@ -1102,7 +1102,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     }));
     expect(ltrClassDirection).toEqual({
       direction: "ltr",
-      unicodeBidi: "isolate",
+      unicodeBidi: "normal",
       childDirection: "ltr",
       childUnicodeBidi: "isolate"
     });
