@@ -18693,13 +18693,37 @@ function arcEnglishDigitsInAdmin(root){
   });
  }
 }
+
+function arcEnsureReportWatermarks(root){
+ if(typeof document==='undefined'||!root)return;
+ var modal=null;
+ if(root.nodeType===1){
+  modal=root.matches('#adminRecordsCenterModal')?root:root.closest('#adminRecordsCenterModal');
+  if(!modal)modal=root.querySelector('#adminRecordsCenterModal');
+ }
+ if(root.nodeType===9||root.nodeType===11||root===document.body)modal=root.querySelector('#adminRecordsCenterModal');
+ if(!modal)return;
+ var cards=Array.from(modal.querySelectorAll('.arc-report-card'));
+ cards.forEach(function(card,index){
+  var mark=card.querySelector(':scope > .arc-report-watermark');
+  if(!mark){
+   mark=document.createElement('span');
+   mark.className='arc-report-watermark';
+   mark.setAttribute('aria-hidden','true');
+   card.appendChild(mark);
+  }
+  mark.textContent=String(index+1).padStart(2,'0');
+ });
+}
+
 (function(){
  if(typeof document==='undefined'||!document.body||typeof MutationObserver==='undefined')return;
  arcEnglishDigitsInAdmin(document.body);
+ arcEnsureReportWatermarks(document.body);
  var observer=new MutationObserver(function(records){
   records.forEach(function(record){
    if(record.type==='characterData')arcEnglishDigitsInAdmin(record.target);
-   else record.addedNodes.forEach(function(node){arcEnglishDigitsInAdmin(node);});
+   else record.addedNodes.forEach(function(node){arcEnglishDigitsInAdmin(node);arcEnsureReportWatermarks(node);});
   });
  });
  observer.observe(document.body,{subtree:true,childList:true,characterData:true});
@@ -22907,19 +22931,15 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
  box-shadow:0 1px 2px rgba(0,0,0,.2),0 14px 30px -12px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.055)!important;
  border-color:rgba(201,164,93,.23)!important;
 }
-/* Quiet serial watermark; the counter is decorative and cannot cover card actions. */
-#adminRecordsCenterModal .arc-report-grid{counter-reset:arc-report-card}
-#adminRecordsCenterModal .arc-report-grid>.arc-report-card{
- counter-increment:arc-report-card;position:relative;isolation:isolate;
-}
-#adminRecordsCenterModal .arc-report-grid>.arc-report-card:after{
- content:counter(arc-report-card,decimal-leading-zero);
- position:absolute;z-index:0;left:16px;bottom:18px;
+/* Quiet serial watermark is a separate decorative span; preserve the existing circular card ornament. */
+#adminRecordsCenterModal .arc-report-card{position:relative;isolation:isolate}
+#adminRecordsCenterModal .arc-report-card>.arc-report-watermark{
+ position:absolute!important;z-index:0!important;left:16px;bottom:18px;
  color:currentColor;opacity:.045;font-size:clamp(38px,5vw,58px);
  font-weight:1000;line-height:1;letter-spacing:-.05em;
  pointer-events:none;user-select:none;
 }
-#adminRecordsCenterModal .arc-report-grid>.arc-report-card>*{position:relative;z-index:1}
+#adminRecordsCenterModal .arc-report-card>*:not(.arc-report-watermark){position:relative;z-index:1}
 /* Smooth, consistent motion; preserve reduced-motion preferences. */
 #adminRecordsCenterModal .arc-pulse-card,
 #adminRecordsCenterModal .arc-report-card,
@@ -22980,6 +23000,14 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 .dark #adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-thumb,
 .dark #advancedAnalyticsSection::-webkit-scrollbar-thumb{
  background:linear-gradient(180deg,#397d65,#b89656) padding-box;
+}
+/* Native @starting-style enhancement; normal visible state remains the fallback. */
+#adminRecordsCenterModal .arc-report-card{
+ opacity:1;transform:translateY(0);
+ transition:opacity .24s cubic-bezier(.22,1,.36,1),transform .24s cubic-bezier(.22,1,.36,1);
+}
+@starting-style{
+ #adminRecordsCenterModal .arc-report-card{opacity:0;transform:translateY(8px)}
 }
 @media(prefers-reduced-motion:reduce){
  #adminRecordsCenterModal .arc-head>div:first-child:before,
