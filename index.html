@@ -6787,99 +6787,7 @@ function saBuildPrintHtml(data){
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
   '
-<style id="morning-assembly-calm-theme-contrast-fix-20261208">
-/* Contrast-only refinements for the morning assembly interface. Keep every rule scoped to this section. */
-#morningAssemblyLatenessView:not(.ma-dusk) .ma-hero{
-  background:linear-gradient(118deg,#24384c 0%,#2b4157 52%,#315d68 100%)!important;
-}
-#morningAssemblyLatenessView .ma-hero h2,
-#morningAssemblyLatenessView .ma-hero p,
-#morningAssemblyLatenessView .ma-hero .ma-header-chip,
-#morningAssemblyLatenessView .ma-hero .ma-header-chip *,
-#morningAssemblyLatenessView .ma-hero .ma-back{
-  color:#fff!important;
-  opacity:1!important;
-  visibility:visible!important;
-  -webkit-text-fill-color:#fff;
-}
-#morningAssemblyLatenessView .ma-hero .ma-header-chip{
-  background:rgba(17,35,52,.46)!important;
-  border-color:rgba(255,255,255,.34)!important;
-  text-shadow:0 1px 3px rgba(0,0,0,.22);
-}
-#morningAssemblyLatenessView .ma-hero .ma-back{
-  background:rgba(255,255,255,.15)!important;
-  border-color:rgba(255,255,255,.48)!important;
-}
-#morningAssemblyLatenessView #morningAssemblySearch{
-  background:#fff!important;
-  color:#24384c!important;
-  -webkit-text-fill-color:#24384c!important;
-  caret-color:#24384c!important;
-  border:1px solid #aebdca!important;
-  box-shadow:inset 0 2px 6px rgba(36,56,76,.08),0 0 0 1px rgba(255,255,255,.5)!important;
-  color-scheme:light;
-}
-#morningAssemblyLatenessView #morningAssemblySearch::placeholder{
-  color:#647789!important;
-  opacity:1!important;
-  -webkit-text-fill-color:#647789!important;
-}
-#morningAssemblyLatenessView #morningAssemblySearch:focus{
-  border-color:#5b6ee1!important;
-  box-shadow:0 0 0 3px rgba(91,110,225,.18),inset 0 2px 5px rgba(36,56,76,.05)!important;
-  outline:none!important;
-}
-#morningAssemblyLatenessView #morningAssemblyStudentsList button,
-#morningAssemblyLatenessView #morningAssemblySearchResults button{
-  color:#24384c!important;
-  -webkit-text-fill-color:#24384c!important;
-  background:linear-gradient(120deg,#fff 0%,#e8f0f5 100%)!important;
-  border-color:rgba(71,85,105,.22)!important;
-}
-#morningAssemblyLatenessView #morningAssemblyStudentsList button :is(span,strong,small,b),
-#morningAssemblyLatenessView #morningAssemblySearchResults button :is(span,strong,small,b){
-  color:#24384c!important;
-  -webkit-text-fill-color:#24384c!important;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch{
-  background:linear-gradient(135deg,#1d2e43 0%,#263e55 100%)!important;
-  color:#fff!important;
-  -webkit-text-fill-color:#fff!important;
-  caret-color:#fff!important;
-  border:1px solid rgba(213,226,242,.48)!important;
-  box-shadow:inset 0 2px 7px rgba(0,0,0,.24),0 0 0 1px rgba(255,255,255,.04)!important;
-  color-scheme:dark;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch::placeholder{
-  color:#d5e0ee!important;
-  opacity:1!important;
-  -webkit-text-fill-color:#d5e0ee!important;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch:focus{
-  border-color:#9ec9f4!important;
-  box-shadow:0 0 0 3px rgba(116,181,231,.24),inset 0 2px 6px rgba(0,0,0,.2)!important;
-  outline:none!important;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button,
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button{
-  background:linear-gradient(125deg,#304d68 0%,#283d5a 100%)!important;
-  color:#fff!important;
-  -webkit-text-fill-color:#fff!important;
-  border-color:rgba(205,221,244,.34)!important;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button :is(span,strong,small,b),
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button :is(span,strong,small,b){
-  color:#fff!important;
-  -webkit-text-fill-color:#fff!important;
-}
-#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button:focus-visible,
-#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button:focus-visible,
-#morningAssemblyLatenessView #morningAssemblySearch:focus-visible{
-  outline:3px solid rgba(158,201,244,.72)!important;
-  outline-offset:3px!important;
-}
-</style>
+
 
 </body></html>';
 }
@@ -23490,5 +23398,98 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 
 
 
+<style id="morning-assembly-calm-theme-contrast-fix-20261208">
+/* Contrast-only refinements for the morning assembly interface. Keep every rule scoped to this section. */
+#morningAssemblyLatenessView:not(.ma-dusk) .ma-hero{
+  background:linear-gradient(118deg,#24384c 0%,#2b4157 52%,#315d68 100%)!important;
+}
+#morningAssemblyLatenessView .ma-hero h2,
+#morningAssemblyLatenessView .ma-hero p,
+#morningAssemblyLatenessView .ma-hero .ma-header-chip,
+#morningAssemblyLatenessView .ma-hero .ma-header-chip *,
+#morningAssemblyLatenessView .ma-hero .ma-back{
+  color:#fff!important;
+  opacity:1!important;
+  visibility:visible!important;
+  -webkit-text-fill-color:#fff;
+}
+#morningAssemblyLatenessView .ma-hero .ma-header-chip{
+  background:rgba(17,35,52,.46)!important;
+  border-color:rgba(255,255,255,.34)!important;
+  text-shadow:0 1px 3px rgba(0,0,0,.22);
+}
+#morningAssemblyLatenessView .ma-hero .ma-back{
+  background:rgba(255,255,255,.15)!important;
+  border-color:rgba(255,255,255,.48)!important;
+}
+#morningAssemblyLatenessView #morningAssemblySearch{
+  background:#fff!important;
+  color:#24384c!important;
+  -webkit-text-fill-color:#24384c!important;
+  caret-color:#24384c!important;
+  border:1px solid #aebdca!important;
+  box-shadow:inset 0 2px 6px rgba(36,56,76,.08),0 0 0 1px rgba(255,255,255,.5)!important;
+  color-scheme:light;
+}
+#morningAssemblyLatenessView #morningAssemblySearch::placeholder{
+  color:#647789!important;
+  opacity:1!important;
+  -webkit-text-fill-color:#647789!important;
+}
+#morningAssemblyLatenessView #morningAssemblySearch:focus{
+  border-color:#5b6ee1!important;
+  box-shadow:0 0 0 3px rgba(91,110,225,.18),inset 0 2px 5px rgba(36,56,76,.05)!important;
+  outline:none!important;
+}
+#morningAssemblyLatenessView #morningAssemblyStudentsList button,
+#morningAssemblyLatenessView #morningAssemblySearchResults button{
+  color:#24384c!important;
+  -webkit-text-fill-color:#24384c!important;
+  background:linear-gradient(120deg,#fff 0%,#e8f0f5 100%)!important;
+  border-color:rgba(71,85,105,.22)!important;
+}
+#morningAssemblyLatenessView #morningAssemblyStudentsList button :is(span,strong,small,b),
+#morningAssemblyLatenessView #morningAssemblySearchResults button :is(span,strong,small,b){
+  color:#24384c!important;
+  -webkit-text-fill-color:#24384c!important;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch{
+  background:linear-gradient(135deg,#1d2e43 0%,#263e55 100%)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  caret-color:#fff!important;
+  border:1px solid rgba(213,226,242,.48)!important;
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.24),0 0 0 1px rgba(255,255,255,.04)!important;
+  color-scheme:dark;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch::placeholder{
+  color:#d5e0ee!important;
+  opacity:1!important;
+  -webkit-text-fill-color:#d5e0ee!important;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearch:focus{
+  border-color:#9ec9f4!important;
+  box-shadow:0 0 0 3px rgba(116,181,231,.24),inset 0 2px 6px rgba(0,0,0,.2)!important;
+  outline:none!important;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button,
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button{
+  background:linear-gradient(125deg,#304d68 0%,#283d5a 100%)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  border-color:rgba(205,221,244,.34)!important;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button :is(span,strong,small,b),
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button :is(span,strong,small,b){
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+}
+#morningAssemblyLatenessView.ma-dusk #morningAssemblyStudentsList button:focus-visible,
+#morningAssemblyLatenessView.ma-dusk #morningAssemblySearchResults button:focus-visible,
+#morningAssemblyLatenessView #morningAssemblySearch:focus-visible{
+  outline:3px solid rgba(158,201,244,.72)!important;
+  outline-offset:3px!important;
+}
+</style>
 </body>
 </html>
