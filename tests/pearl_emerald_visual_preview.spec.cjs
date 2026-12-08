@@ -1055,7 +1055,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         const safe = (value + 1440) % 1440;
         return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
       };
-      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "2/11", "1/12", "2/12"];
+      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "3/11", "1/12", "2/12"];
       db.students = [];
       db.attendance = {
         [today + "_1/9_p1"]: { teacher: "fixture", records: {} },
@@ -1092,6 +1092,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
+    await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
     expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
@@ -1102,8 +1103,20 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
     expect(darkGradePaint).toContain("rgb(38, 54, 74)");
+    const darkLabelStyle = await attendanceGrid.locator('[data-grade="9"] .pe-class-name').first().evaluate(el => ({ color: getComputedStyle(el).color, fill: getComputedStyle(el).webkitTextFillColor, visible: getComputedStyle(el).visibility, opacity: getComputedStyle(el).opacity }));
+    expect(darkLabelStyle).toEqual({ color: "rgb(255, 255, 255)", fill: "rgb(255, 255, 255)", visible: "visible", opacity: "1" });
+    const darkGrade11 = await attendanceGrid.locator('[data-grade="11"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    const darkGrade12 = await attendanceGrid.locator('[data-grade="12"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    expect(darkGrade11).toContain("rgb(77, 40, 31)");
+    expect(darkGrade12).toContain("rgb(25, 52, 82)");
+    expect(darkGrade11).not.toBe(darkGrade12);
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    const lightGrade11 = await attendanceGrid.locator('[data-grade="11"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    const lightGrade12 = await attendanceGrid.locator('[data-grade="12"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    expect(lightGrade11).toContain("rgb(240, 208, 187)");
+    expect(lightGrade12).toContain("rgb(215, 229, 245)");
+    expect(lightGrade11).not.toBe(lightGrade12);
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
 
     for (const width of [320, 360, 390, 430]) {
@@ -1160,7 +1173,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#attendanceView")).toBeVisible();
     await expect(page.locator("#sessionPeriodSelect")).toHaveValue("2");
-    await expect(page.locator("#selectedClassTitle")).toContainText("1/9");
+    await expect(page.locator("#selectedClassTitle")).toContainText("9/1");
 
     await page.evaluate(() => {
       document.getElementById("attendanceView").classList.add("hidden");
@@ -1185,7 +1198,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
-    await expect(page.locator("#selectedBehaviorClassTitle")).toContainText("2/9");
+    await expect(page.locator("#selectedBehaviorClassTitle")).toContainText("9/2");
 
     expect(blockedWrites).toEqual([]);
     expect(errors).toEqual([]);
