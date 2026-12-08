@@ -10658,10 +10658,8 @@ function peLatinDigits(value) {
   return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => {const a='٠١٢٣٤٥٦٧٨٩',p='۰۱۲۳۴۵۶۷۸۹',i=a.indexOf(digit);return String(i>=0?i:p.indexOf(digit));});
 }
 function peClassLabelMarkup(parts, fallback) {
-  const label = parts
-    ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}`
-    : peLatinDigits(formatClassName(fallback));
-  // Display only the numeric grade/section pair, always grade first.
+  // The stored class key is the source of truth. Never rebuild or swap its two parts for display.
+  const label = peLatinDigits(String(fallback ?? '').trim());
   return `<bdi class="pe-class-label-ltr" dir="ltr" lang="en">${escapeHtml(label)}</bdi>`;
 }
 function renderPearlClassGrid(container, mode) {
@@ -10681,9 +10679,7 @@ function renderPearlClassGrid(container, mode) {
       for (let period = 1; period <= 8; period++) {
         if (store[`${today}_${item.key}_p${period}`]) recorded++;
       }
-      const displayName = item.parts
-        ? `${peLatinDigits(item.parts.grade)}/${peLatinDigits(item.parts.section)}`
-        : peLatinDigits(formatClassName(item.key));
+      const displayName = peLatinDigits(String(item.key ?? '').trim());
       const displayMarkup = peClassLabelMarkup(item.parts, item.key);
       const status = recorded
         ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
