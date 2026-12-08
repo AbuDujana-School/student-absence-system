@@ -1098,7 +1098,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     expect(lightGradePaint).toContain("rgba(223, 242, 233, 0.86)");
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(darkGradePaint).toContain("rgb(16, 55, 45)");
+    expect(darkGradePaint).toContain("rgba(16, 55, 45, 0.94)");
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
