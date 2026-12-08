@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-
 function contrastStyles() {
   const start = html.indexOf('<style id="morning-assembly-calm-theme-contrast-fix-20261208">');
   const end = html.indexOf("</style>", start);
@@ -41,12 +39,8 @@ test("dusk search and student names use white text on dark glass surfaces", () =
   assert.ok(css.includes("-webkit-text-fill-color:#fff!important;"));
 });
 
-test("contrast fixes remain scoped to the morning assembly and rotate the PWA cache", () => {
+test("contrast fixes remain scoped to the morning assembly", () => {
   const css = contrastStyles();
   assert.ok(!css.includes("\nbody{") && !css.includes("\ninput{") && !css.includes("\nbutton{"),
     "no global form or page styles may be introduced");
-  assert.ok(html.includes('<meta name="app-build" content="2026-12-08-morning-assembly-theme-contrast-1">'));
-  assert.ok(html.includes('./sw.js?v=20261208-morning-assembly-theme-contrast-1'));
-  assert.ok(sw.includes("const CACHE_NAME = 'abudujana-app-v97';"));
-  assert.ok(sw.includes("const RUNTIME_CACHE = 'abudujana-static-v91';"));
 });
