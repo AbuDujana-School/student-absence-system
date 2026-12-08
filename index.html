@@ -10452,7 +10452,7 @@ function setPearlPeriodHeader() {
   if (subtitle) subtitle.textContent = isAttendance ? 'رصد الغياب • الخطوة ٢ من ٣' : 'رصد السلوك • الخطوة ٢ من ٣';
   if (classPill) {
     const parts = getSchoolClassOrderParts(pendingTargetClass || '');
-    classPill.textContent = peClassLabelMarkup(parts, pendingTargetClass || '');
+    classPill.innerHTML = peClassLabelMarkup(parts, pendingTargetClass || '');
   }
 }
 /* ============ Unified Period Buttons ============ */
