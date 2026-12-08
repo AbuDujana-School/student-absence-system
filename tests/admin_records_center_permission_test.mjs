@@ -627,11 +627,11 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-06-student-roster-recovery-1");
+  assert.equal(appBuild, "2026-12-08-admin-absence-term-count-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
-  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v93';/);
-  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v87';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v94';/);
+  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v88';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });
 
@@ -743,4 +743,62 @@ test("analytics trend labels distinguish adverse changes from neutral activity v
   const insufficient = run([7], { label: "سجلات" });
   assert.equal(insufficient.dataset.direction, "flat");
   assert.match(insufficient.textContent, /بيانات غير كافية/);
+});
+
+
+test("School Day Pulse ranks today's absent students by deduplicated saved absences since the active term start", () => {
+  const helperStart = centerScript.indexOf("function pulseCollectTermAbsenceRows(");
+  const helperEnd = centerScript.indexOf("\nfunction pulseData()", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate term absence aggregation helper");
+  const helper = centerScript.slice(helperStart, helperEnd);
+  const records = {
+    a1: { date:"2026-09-10", className:"9/1", period:1, records:{ "طالب أ":"absent" } },
+    a2: { date:"2026-09-11", className:"9/1", period:2, records:{ "طالب أ":{status:"absent"} } },
+    aToday1: { date:"2026-10-03", className:"9/1", period:3, records:{ "طالب أ":"absent" } },
+    aTodayDuplicate: { date:"2026-10-03", className:"9/1", period:"الحصة 3", records:{ "طالب أ":{status:"absent"} } },
+    aToday2: { date:"2026-10-03", className:"9/1", period:4, records:{ "طالب أ":"absent" } },
+    b1: { date:"2026-09-15", className:"9/1", period:1, records:{ "طالب ب":"absent" } },
+    b2: { date:"2026-09-17", className:"9/1", period:2, records:{ "طالب ب":"absent" } },
+    bToday: { date:"2026-10-03", className:"9/1", period:5, records:{ "طالب ب":"absent" } },
+    otherClassToday: { date:"2026-10-03", className:"9/2", period:1, records:{ "طالب أ":"absent" } },
+    beforeTerm: { date:"2026-09-09", className:"9/1", period:6, records:{ "طالب أ":"absent" } },
+    afterToday: { date:"2026-10-04", className:"9/1", period:7, records:{ "طالب ب":"absent" } },
+    nonAbsence: { date:"2026-10-03", className:"9/1", period:6, records:{ "طالب ج":"escape" } },
+    notAbsentToday: { date:"2026-09-12", className:"9/1", period:1, records:{ "طالب د":"absent" } }
+  };
+  const result = vm.runInNewContext(
+    helper + "\npulseCollectTermAbsenceRows('2026-09-10','2026-10-03',records);",
+    {
+      records,
+      tab: () => true,
+      parseAttendanceKey: () => ({ date:"", className:"", period:0 }),
+      dateKey: (key, session) => session.date || "",
+      pulsePeriodNumber: value => {
+        const match = String(value == null ? "" : value).match(/\d+/);
+        return match ? Number(match[0]) : 0;
+      }
+    }
+  );
+  assert.equal(result.length, 3, "Only students with an absence recorded today should be displayed");
+  assert.equal(result[0].name, "طالب أ");
+  assert.equal(result[0].termCount, 4, "The duplicate lesson must be counted once; pre-term and future records are excluded");
+  assert.equal(result[0].todayCount, 2);
+  assert.equal(result[1].name, "طالب ب");
+  assert.equal(result[1].termCount, 3);
+  assert.equal(result[2].className, "9/2", "The same name in another class must be counted separately");
+  assert.equal(result[2].termCount, 1);
+});
+
+test("School Day Pulse adds the current-term absence count column and asynchronously loads the approved term dates", () => {
+  const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
+  const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
+  assert.ok(detailStart >= 0 && detailEnd > detailStart, "Could not isolate the detail renderer");
+  const detail = centerScript.slice(detailStart, detailEnd);
+  assert.match(detail, /pulseCollectTermAbsenceRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
+  assert.match(detail, /مرات الغياب منذ بداية الفصل/);
+  assert.match(detail, /b\.termCount-a\.termCount/);
+  assert.match(detail, /localStorageFallbackSnapshot/);
+  assert.match(detail, /pulseEnsureTermSettings\(dlg,'absence'\)/);
+  assert.match(centerScript, /function pulseEnsureTermSettings\(dialog,key\)/);
+  assert.match(centerScript, /action:'admin_pulse_term_settings',admin_records_center:true/);
 });
