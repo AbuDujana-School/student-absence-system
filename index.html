@@ -10770,7 +10770,7 @@ function buildMorningAssemblyReportRows(rows) {
   const byStudent = new Map();
   (rows || []).forEach(row => {
     const key = String(row.student_id || row.student_name_snapshot + '|' + row.class_name_snapshot);
-    if (!byStudent.has(key)) byStudent.set(key,{name:row.student_name_snapshot,className:row.class_name_snapshot,count:0,events:[]});
+    if (!byStudent.has(key)) byStudent.set(key,{studentId:row.student_id||null,name:row.student_name_snapshot,className:row.class_name_snapshot,count:0,events:[]});
     const item = byStudent.get(key); item.count++; item.events.push(row);
   });
   return [...byStudent.values()].map(item => ({...item,absenceDays:Math.floor(item.count/4),remaining:item.count%4}))
@@ -19055,7 +19055,7 @@ function filterMorningAssemblyReportRowsByDate(rows,from,to){
    return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=from&&date<=to;
   });
   if(!events.length)return;
-  var key=String(student?.name||'')+'\u001f'+String(student?.className||'');
+  var key=student?.studentId!=null?('student:'+String(student.studentId)):('snapshot:'+String(student?.name||'')+'\\u001f'+String(student?.className||''));
   filtered.set(key,{...student,count:events.length,events:events,absenceDays:Math.floor(events.length/4),remaining:events.length%4});
  });
  return [...filtered.values()].sort(function(a,b){return b.count-a.count||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');});
