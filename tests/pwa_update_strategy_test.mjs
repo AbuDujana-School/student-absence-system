@@ -25,9 +25,11 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(sw.includes("const STARTUP_ASSETS = ["));
   assert.ok(sw.includes("'./assets/1796025364571.jpeg'"));
   assert.ok(sw.includes("cache.addAll(STARTUP_ASSETS)"));
-  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v97';/);
-  assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v91';/);
-  assert.equal(appBuildVersion, '2026-12-08-morning-assembly-theme-contrast-1');
+  assert.ok(sw.includes("const shellRequests = APP_SHELL.map(path => {"));
+  assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
+  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v98';/);
+  assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v92';/);
+  assert.equal(appBuildVersion, '2026-12-08-class-grid-cache-refresh-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
