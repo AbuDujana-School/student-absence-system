@@ -14672,7 +14672,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261208-class-grid-cache-refresh-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-arabic-grade-section-label-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
