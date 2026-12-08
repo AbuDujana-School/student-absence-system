@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-08-numeric-class-labels-only-1">
+<meta name="app-build" content="2026-12-08-class-label-bidi-isolate-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -3588,7 +3588,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 .pe-grade-count{font-size:9px;padding:2px 5px;border-radius:99px;background:#ffffff80}
 .pe-class-card{width:100%;min-width:0;min-height:56px;border-radius:14px!important;padding:clamp(7px,1.5vw,11px) 2px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;text-align:center!important;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease,border-color .28s ease!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important;position:relative;overflow:hidden}
 .pe-class-card:hover{transform:translateY(-2px);filter:brightness(1.025)}.pe-class-card:active{transform:scale(.96)!important}
-.pe-class-label-ltr{direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important;font-variant-numeric:lining-nums tabular-nums!important}
+.pe-class-label-ltr{direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important;font-variant-numeric:lining-nums tabular-nums!important}
 .pe-class-name{direction:ltr!important;unicode-bidi:isolate!important;text-align:center!important;font-size:clamp(10px,2.8vw,15px);font-weight:900;line-height:1.2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .pe-class-stat{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(9px,2.3vw,11.5px);font-weight:800;line-height:1.2;padding:3px 4px;border-radius:99px;white-space:nowrap;pointer-events:none}
 .pe-dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex-shrink:0;background:#10b981;box-shadow:0 0 7px #10b98199}
@@ -3663,8 +3663,8 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 </style>
 <style id="pearl-emerald-class-readability-fix">
 /* Stable grade/section order: independent LTR fragments prevent Arabic bidi from swapping 11/3 into 3/11. */
-/* Use a single LTR text run with bidi-override. Separate flex/B​​DI fragments can still reorder visually inside RTL layouts on some mobile browsers. */
-.pe-class-label-ltr{direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important}
+/* Use one isolated LTR text run. The isolate keeps the grade/section pair together without overriding the character order. */
+.pe-class-label-ltr{direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important}
 #classesGrid.pe-cols-4 .pe-class-name,
 #behaviorClassesGrid.pe-cols-4 .pe-class-name,
 #selectPeriodModal .pe-pm-class-pill{
@@ -3834,7 +3834,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
   opacity:1!important;visibility:visible!important;
 }
 #classesGrid .pe-class-name .pe-class-label-ltr,#behaviorClassesGrid .pe-class-name .pe-class-label-ltr{
-  direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
+  direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;
   display:inline-block!important;text-align:center!important;white-space:nowrap!important;
   font-family:'Tajawal',Arial,sans-serif!important;font-variant-numeric:lining-nums tabular-nums!important;
 }
@@ -3994,7 +3994,7 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
 #classesGrid .pe-class-name > .pe-class-label-ltr,
 #behaviorClassesGrid .pe-class-name > .pe-class-label-ltr,
 #selectPeriodModal .pe-pm-class-pill > .pe-class-label-ltr{
-  direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
+  direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;
   display:inline-block!important;white-space:nowrap!important;text-align:center!important;
   font-variant-numeric:lining-nums tabular-nums!important;
 }
@@ -14639,7 +14639,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261208-numeric-class-labels-only-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-class-label-bidi-isolate-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
