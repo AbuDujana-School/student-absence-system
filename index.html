@@ -18694,7 +18694,7 @@ function arcEnglishDigitsInAdmin(root){
  }
 }
 (function(){
- if(!document.body||typeof MutationObserver==='undefined')return;
+ if(typeof document==='undefined'||!document.body||typeof MutationObserver==='undefined')return;
  arcEnglishDigitsInAdmin(document.body);
  var observer=new MutationObserver(function(records){
   records.forEach(function(record){
