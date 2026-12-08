@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-08-admin-absence-term-days-1">
+<meta name="app-build" content="2026-12-08-morning-assembly-period-filters-9am-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -2469,6 +2469,17 @@ body.sa-notice-print-mode #saNoticePrintRoot .notice-heading *{
 @media(max-width:639px){#advancedAnalyticsSection .trend-reserve-kpi{align-items:flex-start;flex-wrap:wrap}#advancedAnalyticsSection .trend-reserve-kpi .trend-direction{margin-right:auto}}
 #morningAssemblyLatenessView .ma-grade-today-count{display:inline-flex;margin-right:6px;padding:3px 7px;border-radius:999px;background:rgba(200,157,76,.16);color:#755a2c;font-size:9px;font-weight:900}
 #morningAssemblyLatenessView.ma-dusk .ma-grade-today-count{background:rgba(200,157,76,.2);color:#f3dfb5}
+
+#morningAssemblyLatenessView .ma-date-range{padding:12px;border:1px solid rgba(71,85,105,.16);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(230,238,245,.82))}
+#morningAssemblyLatenessView .ma-date-range-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:10px;align-items:end}
+#morningAssemblyLatenessView .ma-date-range-grid label{display:block;color:#354c63;font-size:11px;font-weight:900}
+#morningAssemblyLatenessView .ma-date-input{display:block;width:100%;min-height:44px;margin-top:5px;padding:9px 11px;border:1px solid #cbd7e1;border-radius:12px;background:#fff;color:#24384c;font-size:13px;font-weight:800;color-scheme:light}
+#morningAssemblyLatenessView .ma-date-apply{min-height:44px;padding:9px 16px;border:0;border-radius:12px;background:linear-gradient(110deg,#354c63,#5b6ee1);color:#fff;font-size:11px;font-weight:900;white-space:nowrap}
+#morningAssemblyLatenessView #maReportDateRangeError{margin-top:8px;color:#b42318;font-size:11px;font-weight:800}
+#morningAssemblyLatenessView.ma-dusk .ma-date-range{background:linear-gradient(145deg,rgba(53,76,99,.92),rgba(43,65,87,.9));border-color:rgba(220,232,242,.18)}
+#morningAssemblyLatenessView.ma-dusk .ma-date-range-grid label{color:#edf3f8}
+#morningAssemblyLatenessView.ma-dusk .ma-date-input{background:#263e55;color:#fff;border-color:rgba(220,232,242,.25);color-scheme:dark}
+@media(max-width:520px){#morningAssemblyLatenessView .ma-date-range-grid{grid-template-columns:1fr 1fr}#morningAssemblyLatenessView .ma-date-apply{grid-column:1/-1;width:100%}}
 </style>
 
 <style id="admin-observatory-single-home">#dashboardMetricsSection,#dashboardUrgentSection{display:none!important}</style>
@@ -3730,7 +3741,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
         <div class="absolute -left-8 -top-10 w-36 h-36 rounded-full bg-pink-300/20 blur-3xl pointer-events-none"></div>
         <div class="relative z-10 flex justify-between items-start">
           <div class="w-16 h-16 bg-white/15 backdrop-blur-md text-fuchsia-100 rounded-3xl flex items-center justify-center text-3xl border border-white/20 shadow-inner"><i class="fa-solid fa-person-circle-exclamation"></i></div>
-          <span class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-black text-fuchsia-100">07:00 – 08:30</span>
+          <span class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-black text-fuchsia-100">07:00 – 09:00</span>
         </div>
         <div class="relative z-10 mt-6"><h4 class="text-3xl font-black text-white mb-2">التأخر عن الطابور الصباحي</h4><p id="morningAssemblyLatenessCardStatus" class="text-xs text-fuchsia-100 font-bold">تسجيل فوري للطلاب المتأخرين</p></div>
         <div class="relative z-10 mt-6 flex items-center justify-between pt-4 border-t border-white/15 text-xs font-bold text-fuchsia-100"><span>انقر لبدء التسجيل</span><div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><i class="fa-solid fa-arrow-left text-sm"></i></div></div>
@@ -4549,7 +4560,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
     <div class="glass-card p-4 rounded-3xl shadow-lg border border-fuchsia-200/70 dark:border-fuchsia-900/50 flex flex-wrap justify-between items-center gap-3">
       <button onclick="closeMorningAssemblyLateness()" class="bg-fuchsia-50 dark:bg-fuchsia-950/50 hover:bg-fuchsia-100 text-fuchsia-800 dark:text-fuchsia-200 px-4 py-2.5 rounded-2xl text-xs font-extrabold flex items-center gap-2 border border-fuchsia-200"><i class="fa-solid fa-arrow-right"></i> العودة</button>
       <div class="text-right"><div class="text-xs font-black text-fuchsia-800 dark:text-fuchsia-200">التأخر عن الطابور الصباحي</div><div id="morningAssemblyTodayStatus" class="text-[10px] text-slate-500 mt-1">يتم الحفظ فور اختيار الطالب</div></div>
-      <span class="rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-800 dark:text-fuchsia-200 border border-fuchsia-200 px-3 py-2 text-[10px] font-black">الأحد – الخميس · 7:00 – 8:30</span>
+      <span class="rounded-xl bg-fuchsia-50 dark:bg-fuchsia-950/40 text-fuchsia-800 dark:text-fuchsia-200 border border-fuchsia-200 px-3 py-2 text-[10px] font-black">الأحد – الخميس · 7:00 – 9:00</span>
     </div>
     <section class="rounded-3xl border border-fuchsia-100 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-sm space-y-4">
       <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-violet-700 text-white flex items-center justify-center text-xl shadow-lg"><i class="fa-solid fa-users"></i></div><div><h3 class="font-black text-slate-800 dark:text-white">اختر الصف</h3><p class="text-[11px] text-slate-500">تظهر الصفوف والطلاب من سجلات المدرسة الحالية</p></div></div>
@@ -10394,7 +10405,7 @@ function isMorningAssemblyRegistrationOpen() {
   const parts = Object.fromEntries(now.map(part => [part.type,part.value]));
   return ['Sunday','Monday','Tuesday','Wednesday','Thursday'].includes(parts.weekday)
     && (Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second)) >= 7*3600
-    && (Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second)) <= 8*3600+30*60;
+    && (Number(parts.hour)*3600+Number(parts.minute)*60+Number(parts.second)) <= 9*3600;
 }
 function canUseMorningAssemblyLateness() {
   return canAccessMorningAssemblyLateness() && isMorningAssemblyRegistrationOpen();
@@ -10414,6 +10425,19 @@ function refreshMorningAssemblyLatenessCard() {
   const latenessView = document.getElementById('morningAssemblyLatenessView');
   const currentOmanDate = getOmanLocalDate();
   if (latenessView && !latenessView.classList.contains('hidden') && canAccessMorningAssemblyLateness()
+      && morningAssemblyLatenessTodayLoaded) {
+    const registrationState = String(canUseMorningAssemblyLateness());
+    if (latenessView.dataset.morningRegistrationOpen !== registrationState) {
+      latenessView.dataset.morningRegistrationOpen = registrationState;
+      const statusNode = document.getElementById('morningAssemblyTodayStatus');
+      if (statusNode) statusNode.textContent = registrationState === 'true'
+        ? 'الرصد متاح حتى 9:00 صباحاً · البحث والتسجيل متاحان لأصحاب الصلاحية'
+        : 'أُغلق الرصد بعد 9:00 صباحاً · يظل البحث والاطلاع على الطلاب والصفوف متاحاً طوال اليوم';
+      renderMorningAssemblyStudents();
+      renderMorningAssemblySearch();
+    }
+  }
+  if (latenessView && !latenessView.classList.contains('hidden') && canAccessMorningAssemblyLateness()
       && morningAssemblyLatenessTodayLoaded && morningAssemblyLatenessTodayDate
       && morningAssemblyLatenessTodayDate !== currentOmanDate) {
     morningAssemblyLatenessToday = new Set();
@@ -10429,11 +10453,11 @@ function refreshMorningAssemblyLatenessCard() {
   card.classList.toggle('hidden', !show);
   const status = document.getElementById('morningAssemblyLatenessCardStatus');
   if (status && show) {
-    if (canViewMorningAssemblyLatenessReport(activeUser) && !canUseMorningAssemblyLateness()) status.textContent = 'صلاحية الاطلاع على التقرير فقط';
-    else if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير — متاح في أي وقت';
-    else if (activeUser?.type === 'custom') status.textContent = 'صلاحية استثنائية مفعلة';
-    else if (activeUser?.permissions?.morningAssemblyLatenessNonDuty === true && !isTeacherOnDutyToday(activeUser.name)) status.textContent = 'صلاحية تسجيل لغير المناوب · 7:00–8:30 صباحاً';
-    else status.textContent = 'مناوب اليوم · التسجيل متاح من 7:00 إلى 8:30 صباحاً';
+    if (canViewMorningAssemblyLatenessReport(activeUser) && !canAccessMorningAssemblyLateness(activeUser)) status.textContent = 'صلاحية الاطلاع على التقرير فقط';
+    else if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير · الرصد متاح حتى 9:00 صباحاً';
+    else if (activeUser?.type === 'custom') status.textContent = 'صلاحية القسم · الرصد متاح حتى 9:00 صباحاً';
+    else if (activeUser?.permissions?.morningAssemblyLatenessNonDuty === true && !isTeacherOnDutyToday(activeUser.name)) status.textContent = 'صلاحية تسجيل لغير المناوب · 7:00–9:00 صباحاً';
+    else status.textContent = 'مناوب اليوم · التسجيل متاح من 7:00 إلى 9:00 صباحاً';
   }
   if (!morningAssemblyRefreshTimer) morningAssemblyRefreshTimer = setInterval(refreshMorningAssemblyLatenessCard, 30000);
 }
@@ -10455,8 +10479,8 @@ function openMorningAssemblyLateness() {
   morningAssemblyLatenessTodayDate = '';
   if (canLookup) {
     document.getElementById('morningAssemblyTodayStatus').textContent = canRecord
-      ? 'اليوم: ' + getOmanLocalDate() + ' · التسجيل متاح حتى 8:30 صباحاً'
-      : 'انتهى وقت تسجيل تأخر الطابور. يمكنك البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.';
+      ? 'اليوم: ' + getOmanLocalDate() + ' · التسجيل متاح حتى 9:00 صباحاً'
+      : 'أُغلق الرصد بعد 9:00 صباحاً. يظل البحث والاطلاع على الطلاب والصفوف والشُّعب متاحاً طوال اليوم.';
     renderMorningAssemblyClasses(); renderMorningAssemblySearch(); void loadMorningAssemblyLatenessToday();
   } else {
     document.getElementById('morningAssemblyTodayStatus').textContent = 'وضع الاطلاع على التقرير — لا تتوفر صلاحية البحث أو التسجيل';
@@ -10544,12 +10568,12 @@ function morningAssemblyStudentKey(className,studentName) {
 function setMorningAssemblyStudentButtonState(button,name,className) {
   if (!button) return;
   const recorded = morningAssemblyLatenessToday.has(morningAssemblyStudentKey(className,name));
-  button.disabled = !morningAssemblyLatenessTodayLoaded;
-  button.classList.toggle('opacity-60', !morningAssemblyLatenessTodayLoaded);
+  const registrationOpen = canUseMorningAssemblyLateness();
+  button.disabled = !morningAssemblyLatenessTodayLoaded || !registrationOpen;
+  button.classList.toggle('opacity-60', !morningAssemblyLatenessTodayLoaded || !registrationOpen);
   button.classList.toggle('border-emerald-200', recorded);
   button.classList.toggle('bg-emerald-50', recorded);
   button.classList.toggle('dark:bg-emerald-950/30', recorded);
-  const registrationOpen = canUseMorningAssemblyLateness();
   const actionText = recorded ? (registrationOpen ? 'إلغاء التأخر' : 'تم تسجيله اليوم') : (registrationOpen ? 'تسجيل متأخر' : 'انتهى وقت التسجيل');
   const actionClass = recorded
     ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-200'
@@ -10572,7 +10596,7 @@ function createMorningAssemblyStudentButton(name,className) {
 }
 function toggleMorningAssemblyBulkMode() {
   if (!canUseMorningAssemblyLateness()) {
-    showToast('انتهى وقت تسجيل تأخر الطابور. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.', 'error');
+    showToast('انتهى وقت الرصد. التسجيل متاح حتى 9:00 صباحاً فقط؛ ويمكنك الاستمرار في البحث والاطلاع على الطلاب والصفوف طوال اليوم.', 'error');
     return;
   }
   morningAssemblyBulkMode = !morningAssemblyBulkMode;
@@ -10611,7 +10635,7 @@ function clearMorningAssemblyBulkSelection() {
   renderMorningAssemblySearch();
 }
 async function commitMorningAssemblyBulkSelection() {
-  if (!canUseMorningAssemblyLateness()) { showToast('انتهى وقت تسجيل تأخر الطابور. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.','error'); return; }
+  if (!canUseMorningAssemblyLateness()) { showToast('انتهى وقت الرصد. التسجيل متاح حتى 9:00 صباحاً فقط؛ ويمكنك الاستمرار في البحث والاطلاع على الطلاب والصفوف طوال اليوم.','error'); return; }
   if (!morningAssemblyLatenessTodayLoaded) { showToast('انتظر حتى يكتمل تحميل تسجيلات اليوم.','info'); return; }
   const pending = [...morningAssemblyBulkSelection.values()].filter(item =>
     !morningAssemblyLatenessToday.has(morningAssemblyStudentKey(item.className,item.name)));
@@ -10695,7 +10719,9 @@ async function loadMorningAssemblyLatenessToday() {
     morningAssemblyLatenessTodayDate = currentDate;
     morningAssemblyLatenessTodayLoaded = true;
     const status = document.getElementById('morningAssemblyTodayStatus');
-    if (status) status.textContent = 'اليوم: ' + currentDate + ' · اضغط على الطالب للتسجيل أو اضغط مجدداً لإلغاء التأخر';
+    if (status) status.textContent = canUseMorningAssemblyLateness()
+      ? 'اليوم: ' + currentDate + ' · الرصد متاح حتى 9:00 صباحاً'
+      : 'اليوم: ' + currentDate + ' · أُغلق الرصد بعد 9:00 صباحاً، والبحث والاطلاع متاحان طوال اليوم';
     renderMorningAssemblyStudents();
     renderMorningAssemblySearch();
   } catch (error) {
@@ -10712,7 +10738,7 @@ async function recordMorningAssemblyLateness(className,studentName,button) {
   if (!canUseMorningAssemblyLateness()) {
     showToast(isMorningAssemblyRegistrationOpen()
       ? 'لا تملك صلاحية التسجيل حالياً.'
-      : 'انتهى وقت تسجيل تأخر الطابور. لا يمكن إضافة طالب متأخراً عن الطابور بعد الساعة 8:30 صباحاً. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم.', 'error');
+      : 'انتهى وقت الرصد. التسجيل متاح حتى 9:00 صباحاً فقط؛ ويمكنك الاستمرار في البحث والاطلاع على الطلاب والصفوف طوال اليوم.', 'error');
     refreshMorningAssemblyLatenessCard(); return;
   }
   if (!morningAssemblyLatenessTodayLoaded) {
@@ -10744,7 +10770,7 @@ function buildMorningAssemblyReportRows(rows) {
   const byStudent = new Map();
   (rows || []).forEach(row => {
     const key = String(row.student_id || row.student_name_snapshot + '|' + row.class_name_snapshot);
-    if (!byStudent.has(key)) byStudent.set(key,{name:row.student_name_snapshot,className:row.class_name_snapshot,count:0,events:[]});
+    if (!byStudent.has(key)) byStudent.set(key,{studentId:row.student_id||null,name:row.student_name_snapshot,className:row.class_name_snapshot,count:0,events:[]});
     const item = byStudent.get(key); item.count++; item.events.push(row);
   });
   return [...byStudent.values()].map(item => ({...item,absenceDays:Math.floor(item.count/4),remaining:item.count%4}))
@@ -10797,7 +10823,7 @@ function printMorningAssemblyLatenessReport() {
   const orderedRows=filtered.slice().sort((a,b)=>(classOrder.get(a.className)??999)-(classOrder.get(b.className)??999)||b.count-a.count||String(a.name||'').localeCompare(String(b.name||''),'ar'));
   const rows=orderedRows.map(function(item,index){const tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';return '<tr class="'+tier+'"><td>'+(index+1)+'</td><td><strong>'+escapeHtml(item.name)+'</strong><small>الصف '+escapeHtml(formatClassName(item.className))+'</small></td><td>'+item.count+'</td><td>'+item.absenceDays+'</td><td>'+item.events.map(function(e){return escapeHtml(e.late_date)+' · '+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Muscat',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(e.recorded_at))+' · '+escapeHtml(e.recorder_name||'—');}).join('<br>')+'</td></tr>';}).join('');
   const w=window.open('','_blank');if(!w){showToast('يرجى السماح بالنوافذ المنبثقة للطباعة.','error');return;}
-  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+'من سبتمبر إلى يونيو'+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
+  w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+escapeHtml(window.__morningAssemblyReportPeriodLabel||'من سبتمبر إلى يونيو')+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
 function renderBehaviorClassesGrid() {
@@ -14109,7 +14135,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261208-admin-absence-term-days-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-morning-assembly-period-filters-9am-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -19029,7 +19055,7 @@ function filterMorningAssemblyReportRowsByDate(rows,from,to){
    return /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=from&&date<=to;
   });
   if(!events.length)return;
-  var key=String(student?.name||'')+'\u001f'+String(student?.className||'');
+  var key=student?.studentId!=null?('student:'+String(student.studentId)):('snapshot:'+String(student?.name||'')+'\u001f'+String(student?.className||''));
   filtered.set(key,{...student,count:events.length,events:events,absenceDays:Math.floor(events.length/4),remaining:events.length%4});
  });
  return [...filtered.values()].sort(function(a,b){return b.count-a.count||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');});
@@ -19240,7 +19266,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!classSection||!studentsSection||!reportPanel||!searchLabel||!searchResults)return;
     var hero=document.createElement('section');
     hero.className='ma-hero rounded-3xl p-5 sm:p-6 space-y-4';
-    hero.innerHTML='<div class="flex items-start justify-between gap-3"><div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 shrink-0 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-xl"><i class="fa-solid fa-school"></i></div><div class="min-w-0"><h2 class="font-black text-lg sm:text-xl text-white">مدرسة أبو دجانة الأنصاري</h2><p class="text-[11px] sm:text-xs text-slate-100/90 mt-1">قسم التأخر عن الطابور الصباحي • الأحد - الخميس (7:00 - 8:30)</p></div></div><div class="flex flex-wrap items-center gap-2"><span class="ma-header-chip">التاريخ: '+getOmanLocalDate()+'</span><span class="ma-header-chip">المزامنة: <b id="maSyncStatus">جاري الاتصال...</b></span></div></div><div class="flex flex-wrap items-center justify-between gap-3"><button type="button" id="maCalmBack" class="ma-back"><i class="fa-solid fa-arrow-right ml-1"></i> العودة</button><div class="flex flex-wrap gap-2"><button type="button" class="ma-theme-btn" data-ma-theme="morning" aria-pressed="true">☀️ نور الصباح الهادئ</button><button type="button" class="ma-theme-btn" data-ma-theme="dusk" aria-pressed="false">🌙 ضباب الغسق الهادئ</button></div></div>';
+    hero.innerHTML='<div class="flex items-start justify-between gap-3"><div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 shrink-0 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-xl"><i class="fa-solid fa-school"></i></div><div class="min-w-0"><h2 class="font-black text-lg sm:text-xl text-white">مدرسة أبو دجانة الأنصاري</h2><p class="text-[11px] sm:text-xs text-slate-100/90 mt-1">قسم التأخر عن الطابور الصباحي • الأحد - الخميس (7:00 - 9:00)</p></div></div><div class="flex flex-wrap items-center gap-2"><span class="ma-header-chip">التاريخ: '+getOmanLocalDate()+'</span><span class="ma-header-chip">المزامنة: <b id="maSyncStatus">جاري الاتصال...</b></span></div></div><div class="flex flex-wrap items-center justify-between gap-3"><button type="button" id="maCalmBack" class="ma-back"><i class="fa-solid fa-arrow-right ml-1"></i> العودة</button><div class="flex flex-wrap gap-2"><button type="button" class="ma-theme-btn" data-ma-theme="morning" aria-pressed="true">☀️ نور الصباح الهادئ</button><button type="button" class="ma-theme-btn" data-ma-theme="dusk" aria-pressed="false">🌙 ضباب الغسق الهادئ</button></div></div>';
     var tabs=document.createElement('div');
     tabs.className='ma-tabs';
     tabs.innerHTML='<button type="button" class="ma-tab" data-ma-tab="quick" aria-selected="true"><i class="fa-regular fa-clock"></i><span>الرصد السريع للطابور</span><span id="maTodayCount" class="ma-tab-count">0</span></button><button type="button" class="ma-tab" data-ma-tab="report" aria-selected="false"><i class="fa-solid fa-chart-column"></i><span>تقرير وتفاصيل الطابور</span><span id="maReportCount" class="ma-tab-count">0</span></button>';
@@ -19266,9 +19292,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     var dayFilters=document.createElement('div');
     dayFilters.id='maReportDayFilters';
     dayFilters.className='ma-day-filters';
-    dayFilters.innerHTML='<button type="button" class="ma-day-filter" data-ma-day="all" aria-pressed="true">كل الأيام</button><button type="button" class="ma-day-filter" data-ma-day="Sunday" aria-pressed="false">الأحد</button><button type="button" class="ma-day-filter" data-ma-day="Monday" aria-pressed="false">الاثنين</button><button type="button" class="ma-day-filter" data-ma-day="Tuesday" aria-pressed="false">الثلاثاء</button><button type="button" class="ma-day-filter" data-ma-day="Wednesday" aria-pressed="false">الأربعاء</button><button type="button" class="ma-day-filter" data-ma-day="Thursday" aria-pressed="false">الخميس</button>';
+    dayFilters.innerHTML='<button type="button" class="ma-day-filter" data-ma-period="all" aria-pressed="true">كل الأيام</button><button type="button" class="ma-day-filter" data-ma-period="today" aria-pressed="false">اليوم</button><button type="button" class="ma-day-filter" data-ma-period="range" aria-pressed="false">تاريخ آخر</button>';
     var reportMeta=document.getElementById('morningAssemblyReportMeta');
     if(reportMeta)reportMeta.parentNode.insertBefore(dayFilters,reportMeta);
+    var dateRangeControls=document.createElement('div');
+    dateRangeControls.id='maReportDateRange';
+    dateRangeControls.className='ma-date-range hidden';
+    dateRangeControls.innerHTML='<div class="ma-date-range-grid"><label>من تاريخ<input id="maReportDateFrom" type="date" class="ma-date-input"></label><label>إلى تاريخ<input id="maReportDateTo" type="date" class="ma-date-input"></label><button type="button" id="maReportApplyDateRange" class="ma-date-apply"><i class="fa-solid fa-filter ml-1"></i> تطبيق الفترة</button></div><p id="maReportDateRangeError" class="hidden" role="alert"></p>';
+    if(reportMeta)reportMeta.parentNode.insertBefore(dateRangeControls,reportMeta);
     var frequencyFilters=document.createElement('div');
     frequencyFilters.id='maReportFrequencyFilters';
     frequencyFilters.className='ma-day-filters ma-frequency-filters';
@@ -19280,25 +19311,64 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     var reportContainer=document.getElementById('morningAssemblyReportContainer');
     if(reportContainer)reportContainer.parentNode.insertBefore(reportSummary,reportContainer);
     var activeTab='quick';
-    var activeDay='all';
+    var activePeriod='all';
     var activeFrequency='all';
     var allReportRows=[];
+    var activeRange=null;
+    var currentLoadedAcademicYear='';
+    var rangeFromInput=dateRangeControls.querySelector('#maReportDateFrom');
+    var rangeToInput=dateRangeControls.querySelector('#maReportDateTo');
+    var rangeError=dateRangeControls.querySelector('#maReportDateRangeError');
+    function selectedAcademicYearBounds(){
+      var value=document.getElementById('morningAssemblyReportYear')?.value||'';
+      var match=String(value).match(/^(\d{4})\/(\d{4})$/);
+      if(!match)return null;
+      return {from:match[1]+'-09-01',to:match[2]+'-06-30'};
+    }
+    function setDateRangeDefaults(){
+      var bounds=selectedAcademicYearBounds();
+      if(!bounds||!rangeFromInput||!rangeToInput)return;
+      var today=getOmanLocalDate();
+      var end=today<bounds.to?today:bounds.to;
+      if(end<bounds.from)end=bounds.from;
+      rangeFromInput.min=bounds.from;rangeFromInput.max=bounds.to;rangeFromInput.value=bounds.from;
+      rangeToInput.min=bounds.from;rangeToInput.max=bounds.to;rangeToInput.value=end;
+      activeRange=null;
+      if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
+    }
+    function applyDateRange(){
+      var from=String(rangeFromInput?.value||''),to=String(rangeToInput?.value||''),bounds=selectedAcademicYearBounds();
+      if(!bounds||!from||!to||from>to||from<bounds.from||to>bounds.to){
+        if(rangeError){
+          rangeError.textContent=!from||!to?'يرجى تحديد تاريخ البداية والنهاية.':from>to?'تاريخ البداية يجب أن يسبق تاريخ النهاية.':'يجب أن تقع الفترة داخل العام الدراسي المحدد.';
+          rangeError.classList.remove('hidden');
+        }
+        activeRange=null;
+        renderFilteredReport();
+        return false;
+      }
+      activeRange={from:from,to:to};
+      if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
+      window.__morningAssemblyReportPeriodLabel='من '+from+' إلى '+to;
+      renderFilteredReport();
+      return true;
+    }
     function setTheme(theme){
       var dusk=theme==='dusk';
       view.classList.toggle('ma-dusk',dusk);
       view.querySelectorAll('[data-ma-theme]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.maTheme===(dusk?'dusk':'morning')));});
     }
     function setTab(tab){
-      var canRecord=typeof canUseMorningAssemblyLateness==='function'&&canUseMorningAssemblyLateness();
+      var canLookup=typeof canAccessMorningAssemblyLateness==='function'&&canAccessMorningAssemblyLateness();
       var canReport=typeof canViewMorningAssemblyLatenessReport==='function'&&canViewMorningAssemblyLatenessReport();
       var reportTab=tabs.querySelector('[data-ma-tab=report]');
       if(reportTab)reportTab.classList.toggle('hidden',!canReport);
-      if(tab==='quick'&&!canRecord){if(canReport)tab='report';else return;}
-      if(tab==='report'&&!canReport){if(canRecord)tab='quick';else return;}
+      if(tab==='quick'&&!canLookup){if(canReport)tab='report';else return;}
+      if(tab==='report'&&!canReport){if(canLookup)tab='quick';else return;}
       activeTab=tab;
-      searchCard.classList.toggle('hidden',tab!=='quick'||!canRecord);
-      classSection.classList.toggle('hidden',tab!=='quick'||!canRecord);
-      studentsSection.classList.toggle('hidden',tab!=='quick'||!canRecord);
+      searchCard.classList.toggle('hidden',tab!=='quick'||!canLookup);
+      classSection.classList.toggle('hidden',tab!=='quick'||!canLookup);
+      studentsSection.classList.toggle('hidden',tab!=='quick'||!canLookup);
       reportPanel.classList.toggle('hidden',tab!=='report'||!canReport);
       tabs.querySelectorAll('[data-ma-tab]').forEach(function(button){button.setAttribute('aria-selected',String(button.dataset.maTab===tab));});
     }
@@ -19331,17 +19401,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         button.dataset.selected=String(typeof morningAssemblySelectedClass!=='undefined'&&morningAssemblySelectedClass===className);
       });
     }
-    function weekdayOf(dateText){
-      var parsed=new Date(String(dateText||'')+'T12:00:00+04:00');
-      if(Number.isNaN(parsed.getTime()))return '';
-      return new Intl.DateTimeFormat('en-US',{weekday:'long',timeZone:'Asia/Muscat'}).format(parsed);
-    }
     function renderFilteredReport(){
       var source=allReportRows||[];
-      var dayFiltered=source.map(function(item){
-        var events=(item.events||[]).filter(function(event){return activeDay==='all'||weekdayOf(event.late_date)===activeDay;});
-        return Object.assign({},item,{events:events,count:events.length,absenceDays:Math.floor(events.length/4),remaining:events.length%4});
-      }).filter(function(item){return item.count>0;});
+      var dayFiltered=source.slice();
+      if(activePeriod==='today'){
+        var today=getOmanLocalDate();
+        dayFiltered=filterMorningAssemblyReportRowsByDate(dayFiltered,today,today);
+      }else if(activePeriod==='range'){
+        dayFiltered=activeRange
+          ? filterMorningAssemblyReportRowsByDate(dayFiltered,activeRange.from,activeRange.to)
+          : [];
+      }
       var filtered=dayFiltered.filter(function(item){
         if(activeFrequency==='1-2')return item.count>=1&&item.count<=2;
         if(activeFrequency==='3-4')return item.count>=3&&item.count<=4;
@@ -19350,17 +19420,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         return true;
       }).sort(function(a,b){return b.count-a.count||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||a.name.localeCompare(b.name,'ar');});
       morningAssemblyReportRows=filtered;
-      dayFilters.querySelectorAll('[data-ma-day]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.maDay===activeDay));});
+      dayFilters.querySelectorAll('[data-ma-period]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.maPeriod===activePeriod));});
       frequencyFilters.querySelectorAll('[data-ma-frequency]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.maFrequency===activeFrequency));});
+      dateRangeControls.classList.toggle('hidden',activePeriod!=='range');
       var container=document.getElementById('morningAssemblyReportContainer');
       if(!container)return;
       var totalLate=filtered.reduce(function(sum,item){return sum+item.count;},0);
       var totalAbsence=filtered.reduce(function(sum,item){return sum+item.absenceDays;},0);
+      var periodLabel=activePeriod==='today'?'اليوم '+getOmanLocalDate():activePeriod==='range'&&activeRange?('من '+activeRange.from+' إلى '+activeRange.to):'من سبتمبر إلى يونيو';
+      window.__morningAssemblyReportPeriodLabel=periodLabel;
       if(reportMeta)reportMeta.textContent='العام الدراسي '+(document.getElementById('morningAssemblyReportYear')?.value||'')+' · الطلاب المتأخرون في الفترة المحددة: '+filtered.length;
       var exceededFive=filtered.filter(function(item){return item.count>5;}).length;
       var dueOrders=filtered.filter(function(item){return item.count>=8;}).length;
       if(reportSummary)reportSummary.innerHTML='<article><small>الطلاب المتأخرون</small><strong>'+filtered.length+'</strong></article><article><small>تجاوزوا 5 مرات</small><strong>'+exceededFive+'</strong></article><article><small>إجمالي مرات التأخر</small><strong>'+totalLate+'</strong></article><article><small>أوامر الضبط المستحقة (8+)</small><strong>'+dueOrders+'</strong></article>';
-      if(!filtered.length){container.innerHTML='<div class="p-8 text-center text-xs text-slate-500">لا توجد سجلات تأخر في اليوم المحدد.</div>';updateCounts();return;}
+      if(!filtered.length){container.innerHTML='<div class="p-8 text-center text-xs text-slate-500">لا توجد سجلات تأخر في الفترة المحددة.</div>';updateCounts();return;}
       var html='<div class="overflow-x-auto"><table class="w-full min-w-[820px] text-xs text-right"><thead><tr><th class="p-3">الترتيب</th><th class="p-3">الطالب / الصف</th><th class="p-3">مرات التأخر</th><th class="p-3">أيام الغياب</th><th class="p-3">تفاصيل التواريخ والأوقات</th></tr></thead><tbody>';
       filtered.forEach(function(item,index){
         var tier=item.count>=8?'tier-black':item.count>=4?'tier-red':item.count>=2?'tier-yellow':'tier-white';
@@ -19374,12 +19447,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       container.innerHTML=html+'</tbody></table></div>';
       updateCounts();
     }
+    function choosePeriod(period){
+      activePeriod=period;
+      if(period==='range'){
+        dateRangeControls.classList.remove('hidden');
+        applyDateRange();
+        return;
+      }
+      activeRange=null;
+      if(rangeError){rangeError.textContent='';rangeError.classList.add('hidden');}
+      renderFilteredReport();
+    }
     hero.querySelector('#maCalmBack')?.addEventListener('click',function(){if(typeof closeMorningAssemblyLateness==='function')closeMorningAssemblyLateness();
 });
     hero.querySelectorAll('[data-ma-theme]').forEach(function(button){button.addEventListener('click',function(){setTheme(button.dataset.maTheme);});});
     tabs.querySelectorAll('[data-ma-tab]').forEach(function(button){button.addEventListener('click',function(){setTab(button.dataset.maTab);});});
-    dayFilters.querySelectorAll('[data-ma-day]').forEach(function(button){button.addEventListener('click',function(){activeDay=button.dataset.maDay||'all';renderFilteredReport();});});
+    dayFilters.querySelectorAll('[data-ma-period]').forEach(function(button){button.addEventListener('click',function(){choosePeriod(button.dataset.maPeriod||'all');});});
     frequencyFilters.querySelectorAll('[data-ma-frequency]').forEach(function(button){button.addEventListener('click',function(){activeFrequency=button.dataset.maFrequency||'all';renderFilteredReport();});});
+    dateRangeControls.querySelector('#maReportApplyDateRange')?.addEventListener('click',applyDateRange);
     if(typeof window.renderMorningAssemblyClasses==='function'){
       var oldClasses=window.renderMorningAssemblyClasses;
       window.renderMorningAssemblyClasses=function(){oldClasses.apply(this,arguments);updateCounts();};
@@ -19398,11 +19483,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     if(typeof window.loadMorningAssemblyLatenessReport==='function'){
       var oldReport=window.loadMorningAssemblyLatenessReport;
-      window.loadMorningAssemblyLatenessReport=async function(){activeDay='all';activeFrequency='all';var result=await oldReport.apply(this,arguments);allReportRows=(typeof morningAssemblyReportRows!=='undefined'?morningAssemblyReportRows:[]).slice();var range=window.__arcReportRange;if(range&&range.from&&range.to){allReportRows=allReportRows.map(function(item){var events=(item.events||[]).filter(function(event){var date=String(event.late_date||'').slice(0,10);return date>=range.from&&date<=range.to;});return Object.assign({},item,{events:events,count:events.length,absenceDays:Math.floor(events.length/4),remaining:events.length%4});}).filter(function(item){return item.count>0;});}renderFilteredReport();return result;};
+      window.loadMorningAssemblyLatenessReport=async function(){
+        activePeriod='all';activeFrequency='all';activeRange=null;
+        var result=await oldReport.apply(this,arguments);
+        allReportRows=(typeof morningAssemblyReportRows!=='undefined'?morningAssemblyReportRows:[]).slice();
+        var selectedYear=document.getElementById('morningAssemblyReportYear')?.value||'';
+        if(selectedYear&&selectedYear!==currentLoadedAcademicYear){currentLoadedAcademicYear=selectedYear;setDateRangeDefaults();}
+        var range=window.__arcReportRange;
+        if(range&&range.from&&range.to){
+          activePeriod='range';activeRange={from:String(range.from),to:String(range.to)};
+          if(rangeFromInput)rangeFromInput.value=activeRange.from;
+          if(rangeToInput)rangeToInput.value=activeRange.to;
+        }
+        renderFilteredReport();return result;
+      };
     }
     if(typeof window.openMorningAssemblyLateness==='function'){
       var oldOpen=window.openMorningAssemblyLateness;
-      window.openMorningAssemblyLateness=function(){var result=oldOpen.apply(this,arguments);setTimeout(function(){setTab(canUseMorningAssemblyLateness()?'quick':'report');updateCounts();},0);return result;};
+      window.openMorningAssemblyLateness=function(){var result=oldOpen.apply(this,arguments);setTimeout(function(){setTab(canAccessMorningAssemblyLateness()?'quick':'report');updateCounts();},0);return result;};
     }
     var syncSource=document.getElementById('syncText');
     function updateSyncStatus(){var target=document.getElementById('maSyncStatus');if(target&&syncSource)target.textContent=syncSource.textContent||'حالة الاتصال غير متاحة';}
@@ -19410,7 +19508,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(syncSource&&typeof MutationObserver!=='undefined')new MutationObserver(updateSyncStatus).observe(syncSource,{childList:true,characterData:true,subtree:true});
     setTheme('morning');
     updateCounts();
-    if(typeof canUseMorningAssemblyLateness==='function'&&canUseMorningAssemblyLateness())setTab('quick');
+    if(typeof canAccessMorningAssemblyLateness==='function'&&canAccessMorningAssemblyLateness())setTab('quick');
     else if(typeof canViewMorningAssemblyLatenessReport==='function'&&canViewMorningAssemblyLatenessReport())setTab('report');
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initMorningAssemblyCalmGlass,{once:true});

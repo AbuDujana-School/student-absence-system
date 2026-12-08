@@ -31,7 +31,7 @@ function omanNow() {
   const date = String(v.year)+"-"+String(v.month).padStart(2,"0")+"-"+String(v.day).padStart(2,"0");
   return {
     date, weekday:DAY_NAMES[weekday] || "",
-    minutes:Number(v.hour)*60+Number(v.minute),
+    minutes:Number(v.hour)*60+Number(v.minute)+Number(v.second)/60,
     time:String(v.hour).padStart(2,"0")+":"+String(v.minute).padStart(2,"0")+":"+String(v.second).padStart(2,"0"),
     academicYear: academicYearKey(date),
   };
@@ -167,8 +167,8 @@ async function handle(req:Request) {
     }
     return reply(200,{date:ctx.date,rows:rows||[]});
   }
-  if (ctx.time > "08:30:00") {
-    return reply(403,{error:"انتهى وقت تسجيل تأخر الطابور. لا يمكن إضافة طالب متأخراً عن الطابور بعد الساعة 8:30 صباحاً. يمكنك الاستمرار في البحث عن الطلاب والاطلاع على صفوفهم وشُعبهم."});
+  if (ctx.minutes > 540) {
+    return reply(403,{error:"انتهى وقت الرصد. لا يمكن تسجيل تأخر الطابور بعد الساعة 9:00 صباحاً. يظل البحث والاطلاع على الطلاب والصفوف متاحاً طوال اليوم."});
   }
   if (!canUse(principal,ctx,duty)) {
     return reply(403,{error:"لا تملك صلاحية التسجيل الآن، أو أنك لست مناوباً اليوم، أو انتهت فترة التسجيل (7:00–8:30 صباحاً)."});

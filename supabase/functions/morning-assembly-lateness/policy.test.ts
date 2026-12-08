@@ -6,8 +6,8 @@ Deno.test("Oman academic year starts on September 1", () => {
   if (academicYearKey("2027-06-30") !== "2026/2027") throw new Error("June 30 must remain in the current academic year");
 });
 
-Deno.test("teacher registration window includes 07:00 and 08:30 only", () => {
-  const cases: [number,boolean][] = [[419,false],[420,true],[509,true],[510,true],[511,false]];
+Deno.test("teacher registration window includes 07:00 through exactly 09:00 Oman time", () => {
+  const cases: [number,boolean][] = [[419,false],[420,true],[539.99,true],[540,true],[540.01,false]];
   for (const [minute,expected] of cases) {
     if (isWithinTeacherRegistrationWindow(minute) !== expected) throw new Error("Unexpected registration-window result at minute " + minute);
   }
@@ -26,7 +26,7 @@ Deno.test("non-duty teachers require the separate permission and retain the same
   if (!isNonDutyTeacherEligibleForMorningLateness(base)) throw new Error("Explicit non-duty permission should allow recording");
   if (isNonDutyTeacherEligibleForMorningLateness({...base,permission:false})) throw new Error("Non-duty permission must be mandatory");
   if (isNonDutyTeacherEligibleForMorningLateness({...base,weekday:"الجمعة"})) throw new Error("Friday must be denied");
-  if (isNonDutyTeacherEligibleForMorningLateness({...base,minutes:511})) throw new Error("The time window must remain unchanged");
+  if (isNonDutyTeacherEligibleForMorningLateness({...base,minutes:540.01})) throw new Error("The 09:00 cutoff must remain enforced");
 });
 
 Deno.test("four lateness events equal one separate absence day", () => {
