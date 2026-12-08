@@ -23054,9 +23054,10 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 <style id="admin-center-pulse-circle-v5">
 /* Six KPI values stay true circular counters on every viewport. */
 #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
- display:flex!important;flex:0 0 88px!important;flex-direction:column!important;
+ display:flex!important;flex:0 0 88px!important;flex-direction:column!important;flex-wrap:nowrap!important;
  align-items:center!important;justify-content:center!important;gap:2px!important;
- box-sizing:border-box!important;width:88px!important;height:88px!important;min-height:88px!important;
+ box-sizing:border-box!important;width:88px!important;min-width:88px!important;max-width:88px!important;
+ height:88px!important;min-height:88px!important;max-height:88px!important;
  aspect-ratio:1/1!important;margin:7px auto 8px!important;padding:6px!important;
  border:2px solid rgba(201,164,93,.48)!important;border-radius:50%!important;
  background:radial-gradient(circle at 30% 20%,#fffefa 0%,#edf5ef 74%,#e3eee6 100%)!important;
@@ -23084,9 +23085,15 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 }
 .dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-card-unit{color:#d3e5d8!important}
 @media(max-width:379px){
- #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{width:78px!important;height:78px!important;flex-basis:78px!important;min-height:78px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{width:78px!important;min-width:78px!important;max-width:78px!important;height:78px!important;min-height:78px!important;max-height:78px!important;flex-basis:78px!important}
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{font-size:29px!important}
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number-compact{font-size:22px!important}
+}
+</style>
+<style id="admin-center-list-edge-fade-v6">
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-table-wrap{
+ -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
+ mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
 }
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
