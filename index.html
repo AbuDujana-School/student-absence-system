@@ -6786,10 +6786,7 @@ function saBuildPrintHtml(data){
   '<div class="footer"><span>مُعد الكشف / معلم شؤون الطلبة: .......................................</span><span>اعتماد إدارة المدرسة: .......................................</span></div>'+
   '<div class="print-note">تم استخراج هذا الكشف وفق الصلاحيات المحددة. لحفظه دون طباعة ورقية، اختر «حفظ بتنسيق PDF» من خيارات الطباعة.</div>'+
   '<script>let __printed=false;function __startPrint(){if(__printed)return;__printed=true;try{window.focus();window.print();}catch(e){}}window.addEventListener("load",function(){const fonts=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();Promise.race([fonts,new Promise(resolve=>setTimeout(resolve,1400))]).then(()=>setTimeout(__startPrint,150));});setTimeout(__startPrint,2200);<\\/script></head><body>'+
-  '
-
-
-</body></html>';
+  '</body></html>';
 }
 async function saPrint(){
   const p=saReportPermissions||{};
@@ -23389,15 +23386,6 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
  #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card strong{font-size:20px}
 }
 </style>
-<script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
-
-
-
-
-
-
-
-
 <style id="morning-assembly-calm-theme-contrast-fix-20261208">
 /* Contrast-only refinements for the morning assembly interface. Keep every rule scoped to this section. */
 #morningAssemblyLatenessView:not(.ma-dusk) .ma-hero{
@@ -23491,5 +23479,15 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
   outline-offset:3px!important;
 }
 </style>
+<script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
+
+
+
+
+
+
+
+
 </body>
 </html>
