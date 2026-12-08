@@ -7,6 +7,7 @@ on:
       - "index.html"
       - "sw.js"
       - "tests/morning_assembly_report_filters_test.mjs"
+      - "tests/morning_assembly_theme_contrast_test.mjs"
       - "tests/pwa_update_strategy_test.mjs"
       - "supabase/functions/morning-assembly-lateness/**"
       - "supabase/migrations/*morning_assembly_lateness*"
@@ -17,6 +18,7 @@ on:
       - "index.html"
       - "sw.js"
       - "tests/morning_assembly_report_filters_test.mjs"
+      - "tests/morning_assembly_theme_contrast_test.mjs"
       - "tests/pwa_update_strategy_test.mjs"
       - "supabase/functions/morning-assembly-lateness/**"
       - "supabase/migrations/*morning_assembly_lateness*"
@@ -50,7 +52,7 @@ jobs:
         with:
           node-version: 22
       - name: Verify report date filters and PWA cache release
-        run: node --test tests/morning_assembly_report_filters_test.mjs tests/pwa_update_strategy_test.mjs
+        run: node --test tests/morning_assembly_report_filters_test.mjs tests/morning_assembly_theme_contrast_test.mjs tests/pwa_update_strategy_test.mjs
       - name: Run edge-function policy tests
         run: deno test supabase/functions/morning-assembly-lateness/policy.test.ts
       - name: Prepare isolated PostgreSQL roles and school roster fixture
