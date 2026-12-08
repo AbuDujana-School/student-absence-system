@@ -1090,6 +1090,8 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-col").nth(1)).toHaveAttribute("data-grade", "10");
     await expect(attendanceGrid.locator(".pe-grade-col").nth(2)).toHaveAttribute("data-grade", "11");
     await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
+    await expect(attendanceGrid.locator(".pe-grade-count")).toHaveCount(0);
+    await expect(attendanceGrid.locator(".pe-grade-head")).toHaveText(["التاسع", "العاشر", "الحادي عشر", "الثاني عشر"]);
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
     await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
@@ -1102,10 +1104,27 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     }));
     expect(ltrClassDirection).toEqual({
       direction: "ltr",
-      unicodeBidi: "normal",
+      unicodeBidi: "isolate",
       childDirection: "ltr",
-      childUnicodeBidi: "isolate"
+      childUnicodeBidi: "bidi-override"
     });
+    const paintedClassOrder = await attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name').evaluate(el => {
+      const run = el.querySelector(".pe-class-label-ltr");
+      const node = run.firstChild;
+      const characters = Array.from({ length: node.textContent.length }, (_, index) => {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const rect = range.getBoundingClientRect();
+        return { character: node.textContent[index], center: rect.left + rect.width / 2 };
+      });
+      return { text: node.textContent, characters };
+    });
+    expect(paintedClassOrder.text).toBe("11/3");
+    expect(paintedClassOrder.characters.map(item => item.character).join("")).toBe("11/3");
+    for (let index = 1; index < paintedClassOrder.characters.length; index++) {
+      expect(paintedClassOrder.characters[index].center,"Digits and slash must paint from left to right in grade/section order").toBeGreaterThan(paintedClassOrder.characters[index - 1].center);
+    }
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
     expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
@@ -1142,18 +1161,40 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
 
-    for (const [width, expectedColumns] of [[320, 1], [360, 1], [390, 1], [430, 1], [768, 2], [1440, 4]]) {
+    for (const [width, expectedColumns] of [[320, 4], [360, 4], [390, 4], [430, 4], [560, 4], [768, 4], [900, 4], [1440, 4]]) {
       await page.setViewportSize({ width, height: width === 320 ? 568 : width === 768 ? 1024 : 844 });
-      const dimensions = await page.evaluate(() => ({
-        viewport: document.documentElement.clientWidth,
-        document: document.documentElement.scrollWidth,
-        gridClient: document.getElementById("classesGrid").clientWidth,
-        gridScroll: document.getElementById("classesGrid").scrollWidth,
-        columns: getComputedStyle(document.getElementById("classesGrid")).gridTemplateColumns.trim().split(" ").filter(Boolean).length
-      }));
-      expect(dimensions.columns, "Attendance grid column count at " + width).toBe(expectedColumns);
-      expect(dimensions.document, "Attendance classes horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.viewport + 1);
-      expect(dimensions.gridScroll, "Attendance grid horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.gridClient + 1);
+      const dimensions = await page.evaluate(() => {
+        const grid = document.getElementById("classesGrid");
+        const cards = Array.from(grid.querySelectorAll(".pe-class-card"));
+        const cardContentFits = cards.every(card => {
+          const cardRect = card.getBoundingClientRect();
+          return Array.from(card.querySelectorAll(".pe-class-name,.pe-class-stat")).every(node => {
+            const rect = node.getBoundingClientRect();
+            return rect.left >= cardRect.left - 1 && rect.right <= cardRect.right + 1;
+          });
+        });
+        const gradeHeadersFit = Array.from(grid.querySelectorAll(".pe-grade-head")).every(head => {
+          const headRect = head.getBoundingClientRect();
+          const titleRect = head.querySelector(".pe-grade-title").getBoundingClientRect();
+          return titleRect.left >= headRect.left - 1 && titleRect.right <= headRect.right + 1;
+        });
+        return {
+          viewport: document.documentElement.clientWidth,
+          document: document.documentElement.scrollWidth,
+          gridClient: grid.clientWidth,
+          gridScroll: grid.scrollWidth,
+          columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
+          direction: getComputedStyle(grid).direction,
+          cardContentFits,
+          gradeHeadersFit
+        };
+      });
+      expect(dimensions.columns,"Four grade columns at "+width+"px").toBe(expectedColumns);
+      expect(dimensions.direction,"Grade columns retain RTL reading order").toBe("rtl");
+      expect(dimensions.cardContentFits,"Class labels and status badges fit at "+width+"px").toBe(true);
+      expect(dimensions.gradeHeadersFit,"Full grade names fit at "+width+"px").toBe(true);
+      expect(dimensions.document,"Attendance classes horizontal overflow at "+width).toBeLessThanOrEqual(dimensions.viewport + 1);
+      expect(dimensions.gridScroll,"Attendance grid horizontal overflow at "+width).toBeLessThanOrEqual(dimensions.gridClient + 1);
     }
 
     await page.locator('#classesGrid .pe-class-card[data-class-key="1/9"]').click();
@@ -1164,7 +1205,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#pePeriodClassPill")).toHaveText("9/1");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/1");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("direction", "ltr");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "bidi-override");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
@@ -1210,13 +1251,16 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     });
     const behaviorGrid = page.locator("#behaviorClassesGrid");
     await expect(behaviorGrid.locator(".pe-grade-col")).toHaveCount(4);
+    await expect(behaviorGrid.locator(".pe-grade-count")).toHaveCount(0);
+    await expect(behaviorGrid.locator(".pe-grade-head")).toHaveText(["التاسع", "العاشر", "الحادي عشر", "الثاني عشر"]);
     await expect(behaviorGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
+    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-label-ltr')).toHaveCSS("unicode-bidi", "bidi-override");
     await behaviorGrid.locator('.pe-class-card[data-class-key="3/11"]').click();
     await expect(modal).toBeVisible();
     await expect(modal.locator("#pePeriodClassPill")).toHaveText("11/3");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("direction", "ltr");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "bidi-override");
     await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
