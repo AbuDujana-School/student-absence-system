@@ -83,7 +83,10 @@ test("School Day Pulse and reserve report match the exact mobile-first brief", (
   assert.match(detail, /المعلم المكلف بالاحتياط:/);
   assert.match(detail, /المعلم المناوب المبلّغ:/);
   assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المرصودة'/);
-  assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصص المسجل بها التسرب خلال الفصل','حصص التسرب اليوم','مرات التسرب خلال الفصل'/);
+  assert.match(detail, /pulseCollectSchoolYearEscapeRows\(schoolYear\.start,pulse\.date\)/);
+  assert.match(detail, /تفاصيل التسرب اليوم/);
+  assert.match(detail, /حصص التسرب \(اليوم\)/);
+  assert.match(detail, /عدد مرات التسرب في العام الدراسي/);
   assert.match(detail, /pulseDetailTable\(\['اسم الطالب','الصف والشعبة','الحصة','نوع السلوك'/);
   assert.match(detail, /مدة التأخير حتى توثيق البلاغ/);
   assert.match(detail, /pulseLatenessDuration\(r,pulse\.date\)/);
@@ -500,38 +503,44 @@ test("schoolwide reserve archive is independently granted and remains read-only"
 });
 
 
-test("School Day Pulse calculates semester escape totals by student and class across saved dates", () => {
-  const helperStart = centerScript.indexOf("function pulseCollectSemesterEscapeRows(");
-  const helperEnd = centerScript.indexOf("\nfunction pulseMetricRate", helperStart);
-  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate the semester escape aggregation helpers");
+test("School Day Pulse calculates today's escape totals and academic-year counts from saved records", () => {
+  const helperStart = centerScript.indexOf("function pulseSchoolYearRange(");
+  const helperEnd = centerScript.indexOf("\nfunction pulseEnglishDigits", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate school-year escape aggregation helpers");
   const helper = centerScript.slice(helperStart, helperEnd);
   const records = {
     first: { date:"2026-09-02", className:"9/1", period:1, records:{ "طالب أ":"escape" } },
     second: { date:"2026-09-02", className:"9/1", period:3, records:{ "طالب أ":{status:"escape"} } },
-    third: { date:"2026-10-03", className:"9/1", period:2, records:{ "طالب أ":"escape" } },
-    otherClass: { date:"2026-09-12", className:"9/2", period:1, records:{ "طالب أ":"escape" } },
-    beforeTerm: { date:"2026-08-31", className:"9/1", period:4, records:{ "طالب أ":"escape" } },
-    future: { date:"2026-12-03", className:"9/1", period:5, records:{ "طالب أ":"escape" } }
+    prior: { date:"2026-09-12", className:"9/1", period:1, records:{ "طالب أ":"escape" } },
+    todayFirst: { date:"2026-10-03", className:"9/1", period:2, records:{ "طالب أ":"escape" } },
+    todaySecond: { date:"2026-10-03", className:"9/1", period:4, records:{ "طالب أ":"escape" } },
+    duplicateSameEvent: { date:"2026-10-03", className:"9/1", period:4, records:{ "طالب أ":{status:"escape"} } },
+    sameStudentOtherClass: { date:"2026-10-03", className:"9/2", period:1, records:{ "طالب أ":"escape" } },
+    todayOtherStudent: { date:"2026-10-03", className:"9/1", period:5, records:{ "طالب ب":"escape" } },
+    beforeSchoolYear: { date:"2026-08-31", className:"9/1", period:6, records:{ "طالب أ":"escape" } },
+    future: { date:"2026-10-04", className:"9/1", period:7, records:{ "طالب أ":"escape" } }
   };
   const result = vm.runInNewContext(
-    helper + "\npulseCollectSemesterEscapeRows('2026-09-01','2026-10-03',records);",
+    helper + "\npulseCollectSchoolYearEscapeRows('2026-09-01','2026-10-03',records);",
     {
       records,
+      tab: () => true,
       parseAttendanceKey: () => ({ date:"", className:"", period:0 }),
       dateKey: (key, session) => session.date || "",
-      pulsePeriodNumber: value => Number(String(value ?? "").match(/\d+/)?.[0] || 0),
-      periodNamesMap: { 1:"الحصة الأولى", 2:"الحصة الثانية", 3:"الحصة الثالثة", 4:"الحصة الرابعة" }
+      pulsePeriodNumber: value => Number(value || 0),
+      periodNamesMap: { 1:"الحصة الأولى", 2:"الحصة الثانية", 3:"الحصة الثالثة", 4:"الحصة الرابعة", 5:"الحصة الخامسة" }
     }
   );
-  const classOne = result.find(row => row.className === "9/1");
-  const classTwo = result.find(row => row.className === "9/2");
-  assert.equal(result.length, 2, "Expected one row per student/class group");
-  assert.equal(classOne.count, 3, "Only semester records through the current date should count");
-  assert.deepEqual(Array.from(classOne.periods), ["الحصة الأولى", "الحصة الثانية", "الحصة الثالثة"]);
-  assert.deepEqual(Array.from(classOne.todayPeriods), ["الحصة الثانية"]);
-  assert.equal(classTwo.count, 1, "The same student in a different class must remain a separate class record");
+  assert.equal(result.length, 3, "Only students with escape records today should be shown");
+  assert.equal(result[0].name, "طالب أ");
+  assert.equal(result[0].className, "9/1");
+  assert.equal(result[0].todayCount, 2, "Students with more escape lessons today should appear first");
+  assert.equal(result[0].annualCount, 5, "The annual count must include saved events from the school-year start through today");
+  assert.deepEqual(Array.from(result[0].todayPeriods), ["الحصة الثانية", "الحصة الرابعة"]);
+  assert.equal(result[1].name, "طالب ب");
+  assert.equal(result[2].className, "9/2", "The same student in a different class must remain a separate class record");
+  assert.equal(result[2].annualCount, 1);
 });
-
 test("School Day Pulse exposes all three daily ratios against total school population and gives a relative comparison", () => {
   assert.match(centerScript, /pulseMetricRateMarkup\(absenceRate,'نسبة الغياب اليوم',p\.attendanceDenominator\)/);
   assert.match(centerScript, /pulseMetricRateMarkup\(escapeRate,'نسبة التسرب اليوم',p\.attendanceDenominator\)/);
@@ -561,7 +570,7 @@ test("School Day Pulse restores a high-contrast framed metric number and readabl
   assert.doesNotMatch(style, /arc-pulse-card-value\{[^}]*background:transparent!important/);
 });
 
-test("School Day Pulse shows unrecorded classes before recorded classes and loads the configured semester read-only", () => {
+test("School Day Pulse shows unrecorded classes first and renders today's escape list with school-year totals", () => {
   const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
   const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
   assert.ok(detailStart >= 0 && detailEnd > detailStart);
@@ -570,17 +579,16 @@ test("School Day Pulse shows unrecorded classes before recorded classes and load
   const coverageEnd = detail.indexOf("body.innerHTML=content", coverageStart);
   const coverage = detail.slice(coverageStart, coverageEnd);
   assert.ok(coverage.indexOf("الصفوف التي لم ترصد") < coverage.indexOf("الصفوف المرصودة"));
-  assert.match(detail, /تفاصيل التسرب خلال الفصل الدراسي/);
-  assert.match(detail, /pulseCollectSemesterEscapeRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
-  assert.match(detail, /حصص التسرب اليوم/);
-  assert.match(detail, /مرات التسرب خلال الفصل/);
-  assert.match(centerScript, /appAuthRequest\(\{action:'admin_pulse_term_settings',admin_records_center:true\}/);
-  assert.match(edge, /body\?\.action === "admin_pulse_term_settings"[\s\S]*?if \(!adminRecordsCenterAccess\) return reply\(403/);
-  assert.match(edge, /if \(body\?\.action === "admin_pulse_term_settings"\) \{[\s\S]*?readCompetitionTermSettings\(\)/);
+  assert.match(detail, /تفاصيل التسرب اليوم/);
+  assert.match(detail, /pulseCollectSchoolYearEscapeRows\(schoolYear\.start,pulse\.date\)/);
+  assert.match(detail, /حصص التسرب \(اليوم\)/);
+  assert.match(detail, /عدد مرات التسرب في العام الدراسي/);
   assert.match(detail, /localStorageFallbackSnapshot/);
-  assert.doesNotMatch(detail, /action:'competition_settings',mode:'save'/);
+  assert.doesNotMatch(detail, /تفاصيل التسرب خلال الفصل الدراسي/);
+  assert.match(centerScript, /function pulseSchoolYearRange\(today\)/);
+  assert.match(centerScript, /function pulseCollectSchoolYearEscapeRows\(schoolYearStart,today,source\)/);
+  assert.match(centerScript, /records=source&&typeof source==='object'\?source:\(db\.attendance\|\|\{\}\)/);
 });
-
 test("School Day Pulse converts Arabic and Eastern Arabic numerals to English in visible KPI and detail text", () => {
   const helperStart = centerScript.indexOf("function pulseEnglishDigits(");
   const helperEnd = centerScript.indexOf("\nfunction pulseLatinizeTextNodes", helperStart);
