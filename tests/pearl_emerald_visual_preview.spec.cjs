@@ -1059,6 +1059,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       db.students = [];
       db.attendance = {
         [today + "_9/1_p1"]: { teacher: "fixture", records: {} },
+        [today + "_9/1_p2"]: { teacher: "fixture", records: {} }, // Current lesson stays yellow even when a record exists.
         [today + "_9/1_p6"]: { teacher: "fixture", records: {} }
       };
       db.behaviors = {
@@ -1223,6 +1224,20 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-upcoming")).toHaveCount(4);
+    await expect(modal.locator(".pe-period-card.is-current .pe-period-badge")).toHaveText("الحصة الجارية");
+    await expect(modal.locator(".pe-period-card.is-recorded .pe-period-badge").first()).toHaveText("مرصودة");
+    await expect(modal.locator(".pe-period-card.is-missed .pe-period-badge")).toHaveText("لم تُرصد");
+    const periodPalette = await modal.evaluate(root => {
+      const read = state => {
+        const card = root.querySelector(".pe-period-card." + state);
+        const style = getComputedStyle(card);
+        return { badge: card.querySelector(".pe-period-badge").textContent.trim(), backgroundImage: style.backgroundImage, backgroundColor: style.backgroundColor };
+      };
+      return { recorded: read("is-recorded"), current: read("is-current"), missed: read("is-missed") };
+    });
+    expect(periodPalette.recorded.backgroundColor).toBe("rgb(226, 241, 234)");
+    expect(periodPalette.current.backgroundImage).toContain("rgb(255, 244, 194)");
+    expect(periodPalette.missed.backgroundImage).toContain("rgb(255, 240, 238)");
 
     await page.setViewportSize({ width: 320, height: 568 });
     const modalFit = await modal.evaluate(el => {
@@ -1248,6 +1263,12 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.screenshot({ path: save("14-period-modal-mobile-320-light.png"), fullPage: true, animations: "disabled" });
 
     await page.evaluate(() => document.documentElement.classList.add("dark"));
+    const darkPeriodPalette = await modal.evaluate(root => {
+      const read = state => getComputedStyle(root.querySelector(".pe-period-card." + state)).backgroundImage;
+      return { current: read("is-current"), missed: read("is-missed") };
+    });
+    expect(darkPeriodPalette.current).toContain("rgb(102, 83, 30)");
+    expect(darkPeriodPalette.missed).toContain("rgb(66, 31, 34)");
     await page.screenshot({ path: save("14-period-modal-mobile-320-dark.png"), fullPage: true, animations: "disabled" });
     await expect(modal.locator(".pe-period-card.is-current")).toBeVisible();
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
@@ -1273,8 +1294,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("11/3");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
     await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
-    await expect(behaviorGrid.locator('[data-class-key="9/2"] .pe-class-stat')).toContainText("رُصد");
-    await expect(behaviorGrid.locator('[data-class-key="9/1"] .pe-class-stat')).toContainText("لم يُرصد");
+    await expect(behaviorGrid.locator(".pe-class-stat")).toHaveCount(0);
     await page.screenshot({ path: save("15-behavior-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     await page.screenshot({ path: save("15-behavior-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });

@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-08-class-label-bidi-isolate-1">
+<meta name="app-build" content="2026-12-08-behavior-period-status-colors-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -3630,12 +3630,12 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 .pe-period-info{display:flex;flex-direction:column;min-width:0}.pe-period-name{font-weight:900;font-size:clamp(12px,1.85vh,15px);line-height:1.15}.pe-period-time{font-size:clamp(9px,1.35vh,11px);font-weight:700;opacity:.76;margin-top:2px}
 .pe-period-badge{font-size:clamp(8px,1.35vh,11px);font-weight:900;padding:4px 7px;border-radius:999px;white-space:nowrap}.pe-period-arrow{font-size:17px;opacity:.58}
 .pe-period-card.is-recorded{background:#e2f1ea;border:1.5px solid #2b7a62;color:#093f33}.pe-period-card.is-recorded .pe-period-num{background:#0f5d4a;color:#fff}.pe-period-card.is-recorded .pe-period-badge{background:#fff;color:#0f5d4a}
-.pe-period-card.is-missed{background:#fffdf9;border:1.5px solid #c8a152;color:#12372f}.pe-period-card.is-missed .pe-period-num{background:#f5ebd3;color:#8d6a24}.pe-period-card.is-missed .pe-period-badge{background:#f7eed8;color:#8d6a24}
-.pe-period-card.is-current{background:linear-gradient(135deg,#f0dfb8,#e6cf98);border:1.5px solid #a88234;color:#093f33;box-shadow:0 8px 20px -8px rgba(168,130,52,.38)}.pe-period-card.is-current .pe-period-num,.pe-period-card.is-current .pe-period-badge{background:#093f33;color:#fffdf8}
+.pe-period-card.is-missed{background:linear-gradient(135deg,#fff0ee,#fbd5d1);border:1.5px solid #df7770;color:#7f1d1d}.pe-period-card.is-missed .pe-period-num{background:#f7c8c3;color:#9f302c}.pe-period-card.is-missed .pe-period-badge{background:#fff8f7;color:#a3322c}
+.pe-period-card.is-current{background:linear-gradient(135deg,#fff4c2,#f5df85);border:1.5px solid #d4b54b;color:#59440e;box-shadow:0 8px 20px -8px rgba(212,181,75,.4)}.pe-period-card.is-current .pe-period-num,.pe-period-card.is-current .pe-period-badge{background:#775e18;color:#fff9df}
 .pe-period-card.is-upcoming{background:#fff;border:1px solid #dce6e0;color:#12372f}.pe-period-card.is-upcoming .pe-period-num{background:#dff0e8;color:#0f5d4a}.pe-period-card.is-upcoming .pe-period-badge{background:#f2efe8;color:#5b6963}
 .dark .pe-period-card.is-recorded{background:#0f382d;border-color:#2b8a6e;color:#e8f5ef}.dark .pe-period-card.is-recorded .pe-period-badge{background:#09261e;color:#8be0be}
-.dark .pe-period-card.is-missed{background:#1c1911;border-color:#c8a152;color:#f6e7c1}.dark .pe-period-card.is-missed .pe-period-num{background:#3b2f16;color:#ecd9a9}.dark .pe-period-card.is-missed .pe-period-badge{background:#2d2412;color:#ecd9a9}
-.dark .pe-period-card.is-current{background:linear-gradient(135deg,#6c5526,#4b3918);border-color:#d6b45e;color:#fff4d4}.dark .pe-period-card.is-current .pe-period-num,.dark .pe-period-card.is-current .pe-period-badge{background:#09261e;color:#f6e7c1}
+.dark .pe-period-card.is-missed{background:linear-gradient(135deg,#421f22,#30181b);border-color:#bd625d;color:#ffe6e2}.dark .pe-period-card.is-missed .pe-period-num{background:#612f31;color:#ffd0cb}.dark .pe-period-card.is-missed .pe-period-badge{background:#51282a;color:#ffc6be}
+.dark .pe-period-card.is-current{background:linear-gradient(135deg,#66531e,#4c3c16);border-color:#e0c35d;color:#fff3c4}.dark .pe-period-card.is-current .pe-period-num,.dark .pe-period-card.is-current .pe-period-badge{background:#33280d;color:#fff4cc}
 .dark .pe-period-card.is-upcoming{background:#0c2720;border-color:rgba(255,255,255,.1);color:#dcebe4}.dark .pe-period-card.is-upcoming .pe-period-num{background:#143f34;color:#9cf0ce}.dark .pe-period-card.is-upcoming .pe-period-badge{background:#133129;color:#c4d7cf}
 @media(max-height:620px){.pe-pm-header{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:8px}.pe-pm-steps{margin-top:7px}.pe-pm-body{padding-top:6px}.pe-period-name{font-size:11px}.pe-period-time{font-size:9px}}
 @media(max-width:360px){.pe-pm-header{padding-left:9px;padding-right:9px}.pe-pm-body{padding-left:7px;padding-right:7px}.pe-pm-class-pill{font-size:10px;padding:6px 7px}.pe-period-left{gap:3px}.pe-period-badge{font-size:7px;padding:4px 4px}}
@@ -10681,9 +10681,11 @@ function renderPearlClassGrid(container, mode) {
       }
       const displayName = peLatinDigits(String(item.key ?? '').trim());
       const displayMarkup = peClassLabelMarkup(item.parts, item.key);
-      const status = recorded
-        ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
-        : '<span class="pe-class-stat is-empty">لم يُرصد</span>';
+      const status = mode === 'attendance'
+        ? (recorded
+          ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
+          : '<span class="pe-class-stat is-empty">لم يُرصد</span>')
+        : '';
       return `<button type="button" class="pe-class-card" data-class-key="${escapeHtml(item.key)}" aria-label="اختيار الصف ${escapeHtml(displayName)}">
         <span class="pe-class-name" dir="ltr" lang="en">${displayMarkup}</span>${status}
       </button>`;
@@ -10753,10 +10755,12 @@ function renderPeriodButtons() {
     const end = pearlPeriodTimeToMinutes(slot.end);
     const recorded = !!store[`${today}_${classKey}_p${i}`];
     let state = 'is-upcoming', badge = 'قادمة';
-    if (recorded) { state = 'is-recorded'; badge = 'مرصودة'; }
-    else if (start !== null && end !== null) {
-      if (now >= start && now < end) { state = 'is-current'; badge = 'الجارية الآن'; }
-      else if (now >= end) { state = 'is-missed'; badge = 'لم تُرصد'; }
+    if (start !== null && end !== null && now >= start && now < end) {
+      state = 'is-current'; badge = 'الحصة الجارية';
+    } else if (recorded) {
+      state = 'is-recorded'; badge = 'مرصودة';
+    } else if (start !== null && end !== null && now >= end) {
+      state = 'is-missed'; badge = 'لم تُرصد';
     }
     const timeLabel = slot.start && slot.end ? `${escapeHtml(peLatinDigits(slot.start))} – ${escapeHtml(peLatinDigits(slot.end))}` : 'التوقيت غير محدد';
     const button = document.createElement('button');
@@ -14635,7 +14639,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261208-class-label-bidi-isolate-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-behavior-period-status-colors-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
