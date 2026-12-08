@@ -10686,15 +10686,15 @@ function peClassLabelMarkup(parts, fallback) {
     const raw = peLatinDigits(formatClassName(fallback));
     const safe = escapeHtml(raw);
     return `<span class="pe-class-label-ar" dir="rtl" lang="ar" aria-label="صف ${safe}">
-      <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number" dir="ltr">${safe}</bdi></span>
+      <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number pe-class-grade-number" dir="ltr">${safe}</bdi></span>
     </span>`;
   }
   const grade = escapeHtml(peLatinDigits(resolved.grade));
   const section = escapeHtml(peLatinDigits(resolved.section));
-  const spokenLabel = `صف ${peLatinDigits(resolved.grade)} \\\\ شعبة ${peLatinDigits(resolved.section)}`;
+  const spokenLabel = `صف ${peLatinDigits(resolved.grade)} \\ شعبة ${peLatinDigits(resolved.section)}`;
   return `<span class="pe-class-label-ar" dir="rtl" lang="ar" aria-label="${escapeHtml(spokenLabel)}">
-    <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number" dir="ltr">${grade}</bdi></span>
-    <span class="pe-class-pair pe-class-section-pair"><bdi class="pe-class-separator" dir="ltr">&#92;</bdi><span class="pe-class-word">شعبة</span><bdi class="pe-class-number" dir="ltr">${section}</bdi></span>
+    <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number pe-class-grade-number" dir="ltr">${grade}</bdi></span>
+    <span class="pe-class-pair pe-class-section-pair"><bdi class="pe-class-separator" dir="ltr">&#92;</bdi><span class="pe-class-word">شعبة</span><bdi class="pe-class-number pe-class-section-number" dir="ltr">${section}</bdi></span>
   </span>`;
 }
 function renderPearlClassGrid(container, mode) {
