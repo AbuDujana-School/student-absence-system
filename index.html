@@ -10408,7 +10408,7 @@ function setPearlPeriodHeader() {
     const parts = getSchoolClassOrderParts(pendingTargetClass || '');
     classPill.textContent = parts
       ? `${parts.grade}/${parts.section}`
-      : formatClassName(pendingTargetClass || '');
+      : peLatinDigits(formatClassName(pendingTargetClass || ''));
   }
 }
 /* ============ Unified Period Buttons ============ */
