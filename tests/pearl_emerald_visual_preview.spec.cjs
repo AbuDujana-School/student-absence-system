@@ -1091,14 +1091,16 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-col").nth(2)).toHaveAttribute("data-grade", "11");
     await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
+    await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
+    expect(await attendanceGrid.locator(".pe-class-name").allTextContents()).not.toContainEqual(expect.stringMatching(/[٠-٩۰-۹]/));
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
 
     const lightGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(lightGradePaint).toContain("rgba(223, 242, 233, 0.86)");
+    expect(lightGradePaint).toContain("rgb(237, 242, 248)");
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(darkGradePaint).toContain("rgba(16, 55, 45, 0.94)");
+    expect(darkGradePaint).toContain("rgb(38, 54, 74)");
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
@@ -1120,7 +1122,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal).toBeVisible();
     await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
-    await expect(modal.locator("#pePeriodClassPill")).toContainText("٩/١");
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("9/1");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
@@ -1177,7 +1179,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.locator('#behaviorClassesGrid .pe-class-card[data-class-key="2/9"]').click();
     await expect(modal).toBeVisible();
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
-    await expect(modal.locator("#pePeriodClassPill")).toContainText("٩/٢");
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("9/2");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
