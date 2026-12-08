@@ -1027,7 +1027,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
   const page = await context.newPage();
   const blockedWrites = [];
   const errors = [];
-  await page.route(/^https:\\/\\/[^/]+\\.supabase\\.co\\/.*/, async route => {
+  await page.route(/^https:\/\/[^/]+\.supabase\.co\/.*/, async route => {
     const method = route.request().method();
     if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
       blockedWrites.push({ method, url: route.request().url() });
