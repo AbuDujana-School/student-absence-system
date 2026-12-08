@@ -3664,10 +3664,11 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 <style id="pearl-emerald-class-readability-fix">
 /* Stable grade/section order: independent LTR fragments prevent Arabic bidi from swapping 11/3 into 3/11. */
 /* Use a single LTR text run with bidi-override. Separate flex/B​​DI fragments can still reorder visually inside RTL layouts on some mobile browsers. */
+.pe-class-label-ltr{direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important}
 #classesGrid.pe-cols-4 .pe-class-name,
 #behaviorClassesGrid.pe-cols-4 .pe-class-name,
 #selectPeriodModal .pe-pm-class-pill{
- direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
+ direction:ltr!important;unicode-bidi:normal!important;writing-mode:horizontal-tb!important;
  display:inline-block!important;text-align:center!important;
  font-variant-numeric:lining-nums tabular-nums!important;font-family:'Cairo','Tajawal',sans-serif!important;
  letter-spacing:.025em;white-space:nowrap;
