@@ -3581,6 +3581,64 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number{font-size:27px!important}
 }
 </style>
+<style id="pearl-emerald-royale-attendance-v1">
+#classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:clamp(5px,1.4vw,12px)!important;align-items:start!important;width:100%;min-width:0}
+.pe-grade-col,.pe-grade-list{display:flex;flex-direction:column;gap:clamp(5px,1.1vw,8px);min-width:0}
+.pe-grade-head{display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 3px;border-radius:12px;font-weight:900;font-size:clamp(9px,2.5vw,13px);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 12px -4px #093f3324,inset 0 1px 0 #ffffffa6;white-space:nowrap}
+.pe-grade-count{font-size:9px;padding:2px 5px;border-radius:99px;background:#ffffff80}
+.pe-class-card{width:100%;min-width:0;min-height:56px;border-radius:14px!important;padding:clamp(7px,1.5vw,11px) 2px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;text-align:center!important;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease,border-color .28s ease!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important;position:relative;overflow:hidden}
+.pe-class-card:hover{transform:translateY(-2px);filter:brightness(1.025)}.pe-class-card:active{transform:scale(.96)!important}
+.pe-class-name{font-size:clamp(10px,2.8vw,15px);font-weight:900;line-height:1.2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.pe-class-stat{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(8px,2.2vw,11px);font-weight:800;line-height:1.2;padding:3px 5px;border-radius:99px;white-space:nowrap;pointer-events:none}
+.pe-dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex-shrink:0;background:#10b981;box-shadow:0 0 7px #10b98199}
+.pe-grade-col[data-grade="9"] .pe-grade-head{background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(220,241,232,.9));border:1px solid rgba(23,113,91,.26);color:#0f5d4a}
+.pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(223,242,233,.86));border:1px solid rgba(23,113,91,.24)}
+.pe-grade-col[data-grade="9"] .pe-class-name{color:#0d4a3b}.pe-grade-col[data-grade="9"] .is-done{background:#0f5d4a1f;color:#0f5d4a}.pe-grade-col[data-grade="9"] .is-empty{color:#0f5d4a99}
+.pe-grade-col[data-grade="10"] .pe-grade-head{background:linear-gradient(145deg,rgba(228,245,238,.95),rgba(191,228,213,.9));border:1px solid rgba(15,93,74,.35);color:#093f33}
+.pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,rgba(232,246,240,.94),rgba(198,231,218,.88));border:1px solid rgba(15,93,74,.34)}
+.pe-grade-col[data-grade="10"] .pe-class-name{color:#093f33}.pe-grade-col[data-grade="10"] .is-done{background:#093f3321;color:#093f33}.pe-grade-col[data-grade="10"] .is-empty{color:#093f3399}
+.pe-grade-col[data-grade="11"] .pe-grade-head{background:linear-gradient(145deg,rgba(255,253,247,.96),rgba(242,226,189,.9));border:1px solid rgba(200,161,82,.5);color:#6b4e16}
+.pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,rgba(255,253,247,.95),rgba(244,232,202,.88));border:1px solid rgba(200,161,82,.45)}
+.pe-grade-col[data-grade="11"] .pe-class-name{color:#12372f}.pe-grade-col[data-grade="11"] .is-done{background:#c8a15238;color:#705116}.pe-grade-col[data-grade="11"] .is-done .pe-dot{background:#b4862c}.pe-grade-col[data-grade="11"] .is-empty{color:#705116a0}
+.pe-grade-col[data-grade="12"] .pe-grade-head{background:linear-gradient(145deg,#136954,#093f33);border:1px solid rgba(218,179,98,.65);color:#ecd9a9}
+.pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#136954,#093f33);border:1px solid rgba(218,179,98,.62);box-shadow:0 8px 20px -6px #093f3357,inset 0 1px 0 #ecd9a959!important}
+.pe-grade-col[data-grade="12"] .pe-class-name{color:#fffdf8}.pe-grade-col[data-grade="12"] .is-done{background:#ecd9a938;color:#f6e7c1}.pe-grade-col[data-grade="12"] .is-done .pe-dot{background:#ecd9a9}.pe-grade-col[data-grade="12"] .is-empty{color:#fffdf8a6}
+.dark .pe-grade-col[data-grade="9"] .pe-grade-head,.dark .pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,rgba(16,55,45,.94),rgba(10,38,31,.96));border-color:rgba(82,183,148,.3)}
+.dark .pe-grade-col[data-grade="9"] .pe-grade-head,.dark .pe-grade-col[data-grade="9"] .pe-class-name{color:#d8f3e8}.dark .pe-grade-col[data-grade="9"] .is-done{background:#10b98130;color:#8be0be}.dark .pe-grade-col[data-grade="9"] .is-empty{color:#d8f3e8a0}
+.dark .pe-grade-col[data-grade="10"] .pe-grade-head,.dark .pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,rgba(13,68,55,.96),rgba(8,43,35,.97));border-color:rgba(52,211,153,.35)}
+.dark .pe-grade-col[data-grade="10"] .pe-grade-head,.dark .pe-grade-col[data-grade="10"] .pe-class-name{color:#e6faf2}.dark .pe-grade-col[data-grade="10"] .is-done{background:#34d39933;color:#9cf0ce}.dark .pe-grade-col[data-grade="10"] .is-empty{color:#e6faf2a0}
+.dark .pe-grade-col[data-grade="11"] .pe-grade-head,.dark .pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,rgba(58,46,22,.94),rgba(32,25,12,.97));border-color:rgba(218,179,98,.45)}
+.dark .pe-grade-col[data-grade="11"] .pe-grade-head,.dark .pe-grade-col[data-grade="11"] .pe-class-name{color:#f6e7c1}.dark .pe-grade-col[data-grade="11"] .is-done{background:#dab36238;color:#ecd9a9}.dark .pe-grade-col[data-grade="11"] .is-empty{color:#f6e7c1a0}
+.dark .pe-grade-col[data-grade="12"] .pe-grade-head,.dark .pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#0f5d4a,#072c23);border-color:rgba(236,217,169,.58)}
+.dark .pe-grade-col[data-grade="12"] .pe-grade-head,.dark .pe-grade-col[data-grade="12"] .pe-class-name{color:#fffdf8}
+@media(max-width:360px){#classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{gap:4px!important}.pe-grade-head{font-size:8px;padding:6px 1px}.pe-class-card{min-height:52px;padding:6px 1px!important}.pe-class-name{font-size:9.5px}.pe-class-stat{font-size:7px;padding:2px 3px}}
+#selectPeriodModal.pe-period-modal{padding:0!important;background:#f6f0e4!important;display:flex;flex-direction:column;height:100vh;height:100dvh;width:100vw;overflow:hidden;overscroll-behavior:none}
+#selectPeriodModal.pe-period-modal.hidden{display:none!important}.dark #selectPeriodModal.pe-period-modal{background:#071e19!important}
+.pe-pm-shell{display:flex;flex-direction:column;height:100%;width:100%;max-width:560px;margin:0 auto;overflow:hidden}
+.pe-pm-header{background:linear-gradient(155deg,#093f33 0%,#0f5d4a 100%);border-radius:0 0 24px 24px;padding:max(12px,env(safe-area-inset-top)) 15px 13px;box-shadow:0 12px 28px -10px rgba(9,63,51,.38);flex-shrink:0}
+.pe-pm-top{display:flex;align-items:center;justify-content:space-between;gap:9px}.pe-pm-back{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);color:#fffdf8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pe-pm-titles{flex:1;text-align:right;min-width:0}.pe-pm-sub{font-size:10px;font-weight:800;color:rgba(232,245,239,.82);margin:0 0 3px}
+#selectPeriodModalTitle.pe-pm-title{font-size:19px;font-weight:900;color:#fffdf8;margin:0;line-height:1.15}
+.pe-pm-class-pill{background:linear-gradient(135deg,#ecd9a9,#d7b66b);color:#093f33;font-weight:900;font-size:12px;padding:7px 10px;border-radius:999px;white-space:nowrap;flex-shrink:0}
+.pe-pm-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.pe-pm-step{height:4px;border-radius:999px;background:rgba(255,255,255,.2)}.pe-pm-step.is-active{background:linear-gradient(90deg,#e2c683,#f3e2b5)}
+.pe-pm-body{flex:1;min-height:0;padding:10px 12px max(10px,env(safe-area-inset-bottom));display:flex;overflow:hidden}
+#periodButtonsGrid.pe-period-list{flex:1;min-height:0;display:flex!important;flex-direction:column!important;gap:clamp(4px,.75vh,7px)!important}
+.pe-period-card{flex:1;min-height:0;width:100%;border-radius:15px;padding:3px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:right;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.pe-period-card:active{transform:scale(.985)}.pe-period-right,.pe-period-left{display:flex;align-items:center;gap:8px;min-width:0}.pe-period-left{flex-shrink:0}
+.pe-period-num{width:clamp(29px,4.1vh,37px);height:clamp(29px,4.1vh,37px);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(13px,1.9vh,16px);flex-shrink:0}
+.pe-period-info{display:flex;flex-direction:column;min-width:0}.pe-period-name{font-weight:900;font-size:clamp(12px,1.85vh,15px);line-height:1.15}.pe-period-time{font-size:clamp(9px,1.35vh,11px);font-weight:700;opacity:.76;margin-top:2px}
+.pe-period-badge{font-size:clamp(8px,1.35vh,11px);font-weight:900;padding:4px 7px;border-radius:999px;white-space:nowrap}.pe-period-arrow{font-size:17px;opacity:.58}
+.pe-period-card.is-recorded{background:#e2f1ea;border:1.5px solid #2b7a62;color:#093f33}.pe-period-card.is-recorded .pe-period-num{background:#0f5d4a;color:#fff}.pe-period-card.is-recorded .pe-period-badge{background:#fff;color:#0f5d4a}
+.pe-period-card.is-missed{background:#fffdf9;border:1.5px solid #c8a152;color:#12372f}.pe-period-card.is-missed .pe-period-num{background:#f5ebd3;color:#8d6a24}.pe-period-card.is-missed .pe-period-badge{background:#f7eed8;color:#8d6a24}
+.pe-period-card.is-current{background:linear-gradient(135deg,#f0dfb8,#e6cf98);border:1.5px solid #a88234;color:#093f33;box-shadow:0 8px 20px -8px rgba(168,130,52,.38)}.pe-period-card.is-current .pe-period-num,.pe-period-card.is-current .pe-period-badge{background:#093f33;color:#fffdf8}
+.pe-period-card.is-upcoming{background:#fff;border:1px solid #dce6e0;color:#12372f}.pe-period-card.is-upcoming .pe-period-num{background:#dff0e8;color:#0f5d4a}.pe-period-card.is-upcoming .pe-period-badge{background:#f2efe8;color:#5b6963}
+.dark .pe-period-card.is-recorded{background:#0f382d;border-color:#2b8a6e;color:#e8f5ef}.dark .pe-period-card.is-recorded .pe-period-badge{background:#09261e;color:#8be0be}
+.dark .pe-period-card.is-missed{background:#1c1911;border-color:#c8a152;color:#f6e7c1}.dark .pe-period-card.is-missed .pe-period-num{background:#3b2f16;color:#ecd9a9}.dark .pe-period-card.is-missed .pe-period-badge{background:#2d2412;color:#ecd9a9}
+.dark .pe-period-card.is-current{background:linear-gradient(135deg,#6c5526,#4b3918);border-color:#d6b45e;color:#fff4d4}.dark .pe-period-card.is-current .pe-period-num,.dark .pe-period-card.is-current .pe-period-badge{background:#09261e;color:#f6e7c1}
+.dark .pe-period-card.is-upcoming{background:#0c2720;border-color:rgba(255,255,255,.1);color:#dcebe4}.dark .pe-period-card.is-upcoming .pe-period-num{background:#143f34;color:#9cf0ce}.dark .pe-period-card.is-upcoming .pe-period-badge{background:#133129;color:#c4d7cf}
+@media(max-height:620px){.pe-pm-header{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:8px}.pe-pm-steps{margin-top:7px}.pe-pm-body{padding-top:6px}.pe-period-name{font-size:11px}.pe-period-time{font-size:9px}}
+@media(max-width:360px){.pe-pm-header{padding-left:9px;padding-right:9px}.pe-pm-body{padding-left:7px;padding-right:7px}.pe-pm-class-pill{font-size:10px;padding:6px 7px}.pe-period-left{gap:3px}.pe-period-badge{font-size:7px;padding:4px 4px}}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -4618,14 +4676,17 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
   </div>
 </main>
 
-<div id="selectPeriodModal" class="fixed inset-0 bg-slate-900/70 z-[999999] flex items-center justify-center hidden p-4 backdrop-blur-md">
-  <div class="bg-white dark:bg-slate-800 rounded-[2.5rem] max-w-xl w-full p-7 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-6">
-    <div class="flex justify-between items-center border-b pb-4 dark:border-slate-700">
-      <div><h3 id="selectPeriodModalTitle" class="font-extrabold text-lg text-slate-800 dark:text-white flex items-center gap-2.5"></h3><p class="text-xs text-slate-500 mt-1 font-medium">حدد الحصة بدقة</p></div>
-      <button onclick="closeSelectPeriodModal()" class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center text-lg"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div id="periodButtonsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5"></div>
-    <div class="flex justify-end pt-2"><button onclick="closeSelectPeriodModal()" class="px-6 py-3 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold">إلغاء</button></div>
+<div id="selectPeriodModal" class="pe-period-modal fixed inset-0 z-[999999] hidden" dir="rtl">
+  <div class="pe-pm-shell">
+    <header class="pe-pm-header">
+      <div class="pe-pm-top">
+        <button type="button" class="pe-pm-back" onclick="closeSelectPeriodModal()" aria-label="العودة"><i class="fa-solid fa-arrow-right"></i></button>
+        <div class="pe-pm-titles"><p id="pePeriodSubtitle" class="pe-pm-sub">رصد الغياب • الخطوة ٢ من ٣</p><h3 id="selectPeriodModalTitle" class="pe-pm-title">اختر الحصة</h3></div>
+        <span id="pePeriodClassPill" class="pe-pm-class-pill"></span>
+      </div>
+      <div class="pe-pm-steps"><span class="pe-pm-step is-active"></span><span class="pe-pm-step is-active"></span><span class="pe-pm-step"></span></div>
+    </header>
+    <main class="pe-pm-body"><div id="periodButtonsGrid" class="pe-period-list"></div></main>
   </div>
 </div>
 
@@ -10230,35 +10291,110 @@ async function backToDashboardSelection() {
   refreshDutyDashboardCard();
 }
 
-/* ============ Attendance Grid ============ */
-function renderClassesGrid() {
-  const container = document.getElementById('classesGrid'); if (!container) return;
-  container.innerHTML = '';
+function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.attendance[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassAttendance(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">${rec}/8</span>`;
-    container.appendChild(btn);
+  const store = mode === 'attendance' ? (db.attendance || {}) : (db.behaviors || {});
+  const grades = {9: [], 10: [], 11: [], 12: []};
+  const gradeLabels = {9: 'التاسع', 10: 'العاشر', 11: 'الحادي عشر', 12: 'الثاني عشر'};
+  sortClassesList(db.classes).forEach(classKey => {
+    const parts = getSchoolClassOrderParts(classKey);
+    const grade = parts && grades[parts.grade] ? parts.grade : 12;
+    grades[grade].push({key: classKey, parts});
+  });
+  container.classList.add('pe-cols-4');
+  container.innerHTML = [9, 10, 11, 12].map(grade => {
+    const cards = grades[grade].map(item => {
+      let recorded = 0;
+      for (let period = 1; period <= 8; period++) {
+        if (store[`${today}_${item.key}_p${period}`]) recorded++;
+      }
+      const displayName = item.parts
+        ? `${new Intl.NumberFormat('ar-OM').format(item.parts.grade)}/${new Intl.NumberFormat('ar-OM').format(item.parts.section)}`
+        : formatClassName(item.key);
+      const status = recorded
+        ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${new Intl.NumberFormat('ar-OM').format(recorded)}</span>`
+        : '<span class="pe-class-stat is-empty">لم يُرصد</span>';
+      return `<button type="button" class="pe-class-card" data-class-key="${escapeHtml(item.key)}" aria-label="اختيار الصف ${escapeHtml(displayName)}">
+        <span class="pe-class-name" dir="ltr">${escapeHtml(displayName)}</span>${status}
+      </button>`;
+    }).join('');
+    return `<section class="pe-grade-col" data-grade="${grade}">
+      <h4 class="pe-grade-head"><span>${gradeLabels[grade]}</span><span class="pe-grade-count">${new Intl.NumberFormat('ar-OM').format(grades[grade].length)}</span></h4>
+      <div class="pe-grade-list">${cards || '<span class="pe-grade-empty">—</span>'}</div>
+    </section>`;
+  }).join('');
+  container.querySelectorAll('.pe-class-card').forEach(button => {
+    button.addEventListener('click', () => {
+      const classKey = button.getAttribute('data-class-key');
+      if (mode === 'attendance') openClassAttendance(classKey);
+      else openClassBehavior(classKey);
+    });
   });
 }
-function openClassAttendance(className) { pendingTargetClass = className; pendingMode = 'attendance'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-emerald-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
-function openClassBehavior(className) { pendingTargetClass = className; pendingMode = 'behavior'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-teal-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
 
+/* ============ Attendance Grid ============ */
+function renderClassesGrid() {
+  const container = document.getElementById('classesGrid');
+  if (container) renderPearlClassGrid(container, 'attendance');
+}
+function openClassAttendance(className) {
+  pendingTargetClass = className; pendingMode = 'attendance'; pendingPeriod = 1;
+  setPearlPeriodHeader(); renderPeriodButtons();
+  document.getElementById('selectPeriodModal').classList.remove('hidden');
+}
+function openClassBehavior(className) {
+  pendingTargetClass = className; pendingMode = 'behavior'; pendingPeriod = 1;
+  setPearlPeriodHeader(); renderPeriodButtons();
+  document.getElementById('selectPeriodModal').classList.remove('hidden');
+}
+function setPearlPeriodHeader() {
+  const isAttendance = pendingMode === 'attendance';
+  const title = document.getElementById('selectPeriodModalTitle');
+  const subtitle = document.getElementById('pePeriodSubtitle');
+  const classPill = document.getElementById('pePeriodClassPill');
+  if (title) title.textContent = 'اختر الحصة';
+  if (subtitle) subtitle.textContent = isAttendance ? 'رصد الغياب • الخطوة ٢ من ٣' : 'رصد السلوك • الخطوة ٢ من ٣';
+  if (classPill) classPill.textContent = formatClassName(pendingTargetClass || '');
+}
 /* ============ Unified Period Buttons ============ */
+function pearlPeriodTimeToMinutes(value) {
+  const match = String(value || '').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]), minute = Number(match[2]);
+  return hour <= 23 && minute <= 59 ? hour * 60 + minute : null;
+}
 function renderPeriodButtons() {
-  const grid = document.getElementById('periodButtonsGrid'); if (!grid) return;
-  const isAtt = pendingMode === 'attendance'; grid.innerHTML = '';
+  const grid = document.getElementById('periodButtonsGrid');
+  if (!grid) return;
+  const isAttendance = pendingMode === 'attendance';
+  const store = isAttendance ? (db.attendance || {}) : (db.behaviors || {});
+  const today = getOmanLocalDate();
+  const classKey = pendingTargetClass || '';
+  const periods = typeof dutyData === 'function' ? dutyData().periods : [];
+  const now = omanNowParts().minutes;
+  grid.classList.add('pe-period-list');
+  grid.innerHTML = '';
   for (let i = 1; i <= 8; i++) {
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'period-btn text-white rounded-2xl p-4 flex flex-col items-center justify-center gap-2';
-    btn.style.background = `linear-gradient(135deg, ${UNIFIED_PERIOD_GRADIENT.from} 0%, ${UNIFIED_PERIOD_GRADIENT.via} 50%, ${UNIFIED_PERIOD_GRADIENT.to} 100%)`;
-    btn.style.boxShadow = `0 6px 20px -6px ${UNIFIED_PERIOD_GRADIENT.shadow}`;
-    btn.innerHTML = `<span class="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-black pointer-events-none shadow-inner border border-white/30">${i}</span><span class="font-extrabold text-sm pointer-events-none">${periodNamesMap[i]}</span><span class="text-[10px] text-white/80 font-bold pointer-events-none mt-0.5">${isAtt ? '📋 غياب' : '⚖️ سلوك'}</span>`;
-    btn.onclick = () => confirmPeriodSelection(i);
-    grid.appendChild(btn);
+    const slot = periods[i - 1] || {};
+    const start = pearlPeriodTimeToMinutes(slot.start);
+    const end = pearlPeriodTimeToMinutes(slot.end);
+    const recorded = !!store[`${today}_${classKey}_p${i}`];
+    let state = 'is-upcoming', badge = 'قادمة';
+    if (recorded) { state = 'is-recorded'; badge = 'مرصودة'; }
+    else if (start !== null && end !== null) {
+      if (now >= start && now < end) { state = 'is-current'; badge = 'الجارية الآن'; }
+      else if (now >= end) { state = 'is-missed'; badge = 'لم تُرصد'; }
+    }
+    const timeLabel = slot.start && slot.end ? `${escapeHtml(slot.start)} – ${escapeHtml(slot.end)}` : 'التوقيت غير محدد';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `pe-period-card ${state}`;
+    button.innerHTML = `<span class="pe-period-right">
+      <span class="pe-period-num">${new Intl.NumberFormat('ar-OM').format(i)}</span>
+      <span class="pe-period-info"><strong class="pe-period-name">${escapeHtml(periodNamesMap[i] || `الحصة ${i}`)}</strong><small class="pe-period-time">${timeLabel}</small></span>
+    </span><span class="pe-period-left"><span class="pe-period-badge">${badge}</span><span class="pe-period-arrow" aria-hidden="true">‹</span></span>`;
+    button.addEventListener('click', () => confirmPeriodSelection(i));
+    grid.appendChild(button);
   }
 }
 function closeSelectPeriodModal() { document.getElementById('selectPeriodModal').classList.add('hidden'); pendingTargetClass = null; }
@@ -10827,17 +10963,8 @@ function printMorningAssemblyLatenessReport() {
   w.document.close();
 }
 function renderBehaviorClassesGrid() {
-  const container = document.getElementById('behaviorClassesGrid'); if (!container) return;
-  container.innerHTML = '';
-  const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.behaviors && db.behaviors[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-teal-50 via-cyan-50 to-white dark:from-slate-800 dark:to-teal-950/40 border-2 border-teal-200/50 hover:border-teal-400 shadow-sm hover:shadow-teal-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassBehavior(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-teal-600 dark:text-teal-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-teal-100">${rec}/8</span>`;
-    container.appendChild(btn);
-  });
+  const container = document.getElementById('behaviorClassesGrid');
+  if (container) renderPearlClassGrid(container, 'behavior');
 }
 function getBehaviorTypesFromRecord(record){
   if(!record||typeof record!=="object")return record&&record!=="normal"?[String(record)]:[];
