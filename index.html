@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-06-student-roster-recovery-1">
+<meta name="app-build" content="2026-12-08-admin-absence-term-count-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -14109,7 +14109,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261206-student-roster-recovery-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-admin-absence-term-count-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
@@ -18580,6 +18580,39 @@ function pulseCollectDay(date){
  var denominator=Object.values(db.students||{}).reduce(function(total,roster){return total+(Array.isArray(roster)?roster.length:0);},0);
  return {date:date,absent:Array.from(absent.values()),escape:Array.from(escape.values()),behavior:Array.from(behavior.values()),attendanceSessions:attendanceSessions,attendanceClasses:attendanceClasses,attendanceDenominator:denominator,attendanceReady:attendanceSessions.length>0&&denominator>0,behaviorSessions:behaviorSessions,behaviorReady:behaviorSessions>0,attendanceLastUpdated:attendanceLastUpdated,behaviorLastUpdated:behaviorLastUpdated};
 }
+function pulseCollectTermAbsenceRows(termStart,today,source){
+ var grouped=new Map(),seenEvents=new Set(),records=source&&typeof source==='object'?source:(db.attendance||{});
+ var start=String(termStart||'');
+ if(!tab('studstats')||!records||typeof records!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>today)return [];
+ Object.entries(records).forEach(function(entry){
+  var key=entry[0],session=entry[1];
+  if(!session||!session.records||typeof session.records!=='object')return;
+  var parsed=parseAttendanceKey(key),date=String(session.date||parsed.date||dateKey(key,session)||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<start||date>today)return;
+  var className=String(session.className||parsed.className||'').trim();
+  if(!className)return;
+  var rawPeriod=String(session.period||parsed.period||'—').trim()||'—';
+  var periodNumber=pulsePeriodNumber(rawPeriod);
+  var periodKey=periodNumber>0?String(periodNumber):rawPeriod.toLocaleLowerCase('ar');
+  Object.entries(session.records).forEach(function(record){
+   var name=String(record[0]||'').trim(),value=record[1],status=String(value?.status||value||'');
+   if(!name||status!=='absent')return;
+   var eventKey=date+'|'+className+'|'+periodKey+'|'+name;
+   if(seenEvents.has(eventKey))return;
+   seenEvents.add(eventKey);
+   var studentKey=className+'|'+name,row=grouped.get(studentKey);
+   if(!row){row={name:name,className:className,termCount:0,todayCount:0};grouped.set(studentKey,row);}
+   row.termCount++;
+   if(date===today)row.todayCount++;
+  });
+ });
+ return Array.from(grouped.values()).filter(function(row){return row.todayCount>0;}).sort(function(a,b){
+  return b.termCount-a.termCount||
+   String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||
+   String(a.name).localeCompare(String(b.name),'ar');
+ });
+}
+
 function pulseData(){
  var now=omanNowParts(),date=getOmanLocalDate(),yesterday=pulseShiftDate(date,-1),dayMap={Sunday:'الأحد',Monday:'الاثنين',Tuesday:'الثلاثاء',Wednesday:'الأربعاء',Thursday:'الخميس',Friday:'الجمعة',Saturday:'السبت'};
  var day=dayMap[now.weekday]||'',todayData=pulseCollectDay(date),yesterdayData=pulseCollectDay(yesterday);
@@ -18867,9 +18900,19 @@ function detail(key,silentRefresh){
  if(!pulse)return;var dlg=modal.querySelector('#arcDetailDialog'),title=dlg?.querySelector('[data-detail-title]'),body=dlg?.querySelector('[data-detail-body]');if(!dlg||!title||!body)return;
  pulseLastDetailTrigger=modal.querySelector('[data-arc-detail="'+String(key).replace(/"/g,'')+'"]');pulseLastDetailKey=key;dlg.dataset.detailTheme=key;var src='',updated='',content='',note='';
  if(key==='absence'){
-  title.textContent='تفاصيل الغياب الطلابي';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);note='أسماء الطلاب الفريدة المسجل غيابهم اليوم، مرتبة حسب الصف والشعبة.';
+  title.textContent='تفاصيل الغياب الطلابي';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
+  note=pulseTermSettingsCache?.start?'ترتيب الطلاب حسب مرات الغياب المسجلة من بداية '+(pulseTermSettingsCache.label||'الفصل الدراسي')+' ('+pulseTermSettingsCache.start+') حتى '+pulse.date+'. العدد محسوب من سجلات الحضور الفعلية.':'مرات الغياب محسوبة من سجلات الحضور الفعلية منذ بداية الفصل الدراسي المعتمد حتى اليوم.';
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
-  else{var rows=(pulse.absent||[]).slice().sort(function(a,b){return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');});content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المرصودة','المعلمون الراصدون','وقت الرصد'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc((r.periods||[r.period]).filter(Boolean).join('، ')||'—'),esc((r.teachers||[r.teacher]).filter(Boolean).join('، ')||'—'),esc(pulseFormatTimestamp(r.timestamp))];}));}
+  else if(typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)content=pulseDetailEmpty('النسخة المحلية الحالية لا تحتوي سجل الغياب الكامل للفصل الدراسي. أعد الاتصال ومزامنة بيانات المدرسة لعرض أعداد الغياب التراكمية بدقة.');
+  else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.error)content=pulseDetailEmpty(pulseTermSettingsCache.error);
+  else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.start){
+   var termRows=pulseCollectTermAbsenceRows(pulseTermSettingsCache.start,pulse.date);
+   var termCounts=new Map(termRows.map(function(row){return [row.className+'|'+row.name,row.termCount];}));
+   var rows=(pulse.absent||[]).map(function(row){return Object.assign({},row,{termCount:termCounts.get(String(row.className||'')+'|'+String(row.name||''))||0});}).sort(function(a,b){
+    return b.termCount-a.termCount||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');
+   });
+   content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المرصودة','المعلمون الراصدون','وقت الرصد','مرات الغياب منذ بداية الفصل'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc((r.periods||[r.period]).filter(Boolean).join('، ')||'—'),esc((r.teachers||[r.teacher]).filter(Boolean).join('، ')||'—'),esc(pulseFormatTimestamp(r.timestamp)),esc(Number(r.termCount||0).toLocaleString('ar-OM'))];}));
+  }else content=pulseDetailEmpty('جارٍ قراءة تقويم الفصل الدراسي وسجلات الغياب المحفوظة...');
  }else if(key==='escape'){
   title.textContent='تفاصيل التسرب اليوم';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
   var schoolYear=pulseSchoolYearRange(pulse.date);
@@ -18923,7 +18966,7 @@ function detail(key,silentRefresh){
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
   else if(!pulse.currentAttendance?.ready)content=pulseDetailEmpty('قائمة الصفوف غير متاحة حالياً.');
   else{var seen=pulse.currentAttendance.observed||[],left=pulse.currentAttendance.pending||[];content='<div class="arc-pulse-class-columns"><section><h4>الصفوف التي لم ترصد <b>'+left.length+'</b></h4>'+(left.length?'<div class="arc-pulse-detail-list">'+left.map(function(name,i){return '<details class="arc-pulse-unrecorded"><summary><strong>'+(i+1)+'. '+esc(name)+'</strong><span>عرض تفاصيل عدم الرصد</span></summary><p>لم يُحفظ رصد الغياب لهذا الصف في أي حصة من حصص اليوم.</p></details>';}).join('')+'</div>':pulseDetailEmpty('تم رصد جميع الصفوف.'))+'</section><section><h4>الصفوف المرصودة <b>'+seen.length+'</b></h4>'+(seen.length?'<div class="arc-pulse-detail-list">'+seen.map(function(r,i){var periods=(r.periods||[]).map(function(n){return periodNamesMap[n]||('الحصة '+n);}).join('، ')||'—';return pulseDetailRow((i+1)+'. '+r.className,'<span>الحصص التي تم الرصد فيها: '+esc(periods)+'</span><span>المعلمون الراصدون: '+esc(r.teacher||'—')+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لم يُرصد أي صف بعد.'))+'</section></div>';}}else return;
- body.innerHTML=content+pulseDetailMeta(src,updated,note);pulseLatinizeTextNodes(body);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
+ body.innerHTML=content+pulseDetailMeta(src,updated,note);pulseLatinizeTextNodes(body);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});if(key==='absence'&&!silentRefresh)pulseEnsureTermSettings(dlg,'absence');
 }
 
 
@@ -18965,15 +19008,16 @@ function pulseCurrentTermSettings(){
  pulseTermSettingsRequest={today:today,promise:promise};
  return promise;
 }
-function pulseEnsureEscapeTermSettings(dialog){
+function pulseEnsureTermSettings(dialog,key){
  if(!pulse||!pulse.attendanceAccess||typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)return;
  if(pulseTermSettingsCache&&pulseTermSettingsCache.today===pulse.date)return;
  pulseCurrentTermSettings().then(function(){
-  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
+  if(pulseLastDetailKey===key&&dialog&&!dialog.classList.contains('hidden'))detail(key,true);
  }).catch(function(){
-  if(pulseLastDetailKey==='escape'&&dialog&&!dialog.classList.contains('hidden'))detail('escape',true);
+  if(pulseLastDetailKey===key&&dialog&&!dialog.classList.contains('hidden'))detail(key,true);
  });
 }
+function pulseEnsureEscapeTermSettings(dialog){pulseEnsureTermSettings(dialog,'escape');}
 
 function reportDateDefaults(){var today=getOmanLocalDate(),parts=today.split('-'),year=Number(parts[0]),month=Number(parts[1]);return {from:(month>=9?year:year-1)+'-09-01',to:today};}
 function reportDateRangeDays(from,to){var out=[],d=new Date(from+'T12:00:00Z'),last=new Date(to+'T12:00:00Z');if(!Number.isFinite(d.getTime())||!Number.isFinite(last.getTime())||last<d)throw new RangeError('الفترة الزمنية غير صحيحة.');var totalDays=Math.floor((last.getTime()-d.getTime())/86400000)+1;if(totalDays>370)throw new RangeError('الفترة المحددة تتجاوز الحد الآمن وهو 370 يوماً. قلّص الفترة حتى لا يصدر الكشف ناقصاً.');while(d<=last){out.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1);}return out;}
