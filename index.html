@@ -23051,6 +23051,44 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 .dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"]:after,
 .dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"]:after{border-color:rgba(201,164,93,.18)!important}
 </style>
+<style id="admin-center-pulse-circle-v5">
+/* Six KPI values stay true circular counters on every viewport. */
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
+ display:flex!important;flex:0 0 88px!important;flex-direction:column!important;
+ align-items:center!important;justify-content:center!important;gap:2px!important;
+ box-sizing:border-box!important;width:88px!important;height:88px!important;min-height:88px!important;
+ aspect-ratio:1/1!important;margin:7px auto 8px!important;padding:6px!important;
+ border:2px solid rgba(201,164,93,.48)!important;border-radius:50%!important;
+ background:radial-gradient(circle at 30% 20%,#fffefa 0%,#edf5ef 74%,#e3eee6 100%)!important;
+ box-shadow:0 8px 18px rgba(15,93,74,.12),inset 0 1px 0 #fff!important;
+ text-align:center!important;overflow:visible!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{
+ display:block!important;max-width:100%!important;margin:0!important;padding:0!important;
+ color:#164c3c!important;font-size:clamp(30px,3.3vw,39px)!important;
+ line-height:1!important;text-align:center!important;white-space:nowrap!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number-compact{font-size:clamp(23px,2.6vw,29px)!important}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-card-unit{
+ display:block!important;max-width:100%!important;color:#60766b!important;
+ font-size:9px!important;line-height:1.2!important;text-align:center!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
+ border-color:rgba(201,164,93,.58)!important;
+ background:radial-gradient(circle at 28% 18%,#1a503e 0%,#103629 72%,#0b2b23 100%)!important;
+ box-shadow:0 8px 20px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{
+ color:transparent!important;background:linear-gradient(115deg,#fff8e5,#e4c77f 52%,#fff2d2)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-card-unit{color:#d3e5d8!important}
+@media(max-width:379px){
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{width:78px!important;height:78px!important;flex-basis:78px!important;min-height:78px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{font-size:29px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number-compact{font-size:22px!important}
+}
+</style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
 
