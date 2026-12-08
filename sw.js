@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v97';
+const CACHE_NAME = 'abudujana-app-v98';
 const APP_SHELL = [
   './',
   './index.html',
@@ -17,7 +17,7 @@ const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v91';
+const RUNTIME_CACHE = 'abudujana-static-v92';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -33,7 +33,13 @@ self.addEventListener('install', event => {
     try {
       const appShellPrecache = (async () => {
         const cache = await caches.open(CACHE_NAME);
-        await cache.addAll(APP_SHELL);
+        // Bypass the browser HTTP cache for the document shell on each release.
+        // This prevents an installed PWA from recaching yesterday's index.html.
+        const shellRequests = APP_SHELL.map(path => {
+          if (path !== './' && path !== './index.html') return path;
+          return new Request(new URL(path, self.registration.scope), { cache: 'reload' });
+        });
+        await cache.addAll(shellRequests);
         // External CDN and backend requests are deliberately not precached.
         // They remain normal browser network requests and are never intercepted here.
       })();
