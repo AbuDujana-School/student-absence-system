@@ -18631,7 +18631,7 @@ function pulseCollectSchoolYearEscapeRows(schoolYearStart,today,source){
   var key=entry[0],session=entry[1];
   if(!session||!session.records||typeof session.records!=='object')return;
   var parsed=parseAttendanceKey(key),date=String(session.date||parsed.date||dateKey(key,session)||'');
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date<schoolYearStart||date>today)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<schoolYearStart||date>today)return;
   var className=String(session.className||parsed.className||'').trim();
   if(!className)return;
   var rawPeriod=String(session.period||parsed.period||'—').trim()||'—';
