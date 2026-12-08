@@ -1122,7 +1122,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     });
     expect(wideLabelGeometry.text).toBe("11/3");
     expect(wideLabelGeometry.direction).toBe("ltr");
-    expect(wideLabelGeometry.unicodeBidi).toBe("bidi-override");
+    expect(wideLabelGeometry.unicodeBidi).toBe("isolate");
     expect(wideLabelGeometry.centers).toHaveLength(4);
     expect(wideLabelGeometry.centers[0]).toBeLessThan(wideLabelGeometry.centers[1]);
     expect(wideLabelGeometry.centers[1]).toBeLessThan(wideLabelGeometry.centers[2]);
@@ -1218,6 +1218,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/1");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
@@ -1270,6 +1271,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await behaviorGrid.locator('.pe-class-card[data-class-key="3/11"]').click();
     await expect(modal).toBeVisible();
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("11/3");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
     await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
