@@ -10349,6 +10349,10 @@ function peFormatSchoolClassLabel(value) {
   const parts = getSchoolClassOrderParts(value);
   return parts ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}` : peLatinDigits(formatClassName(value));
 }
+function peClassLabelMarkup(parts, fallback) {
+  if (parts) return `<bdi dir="ltr" lang="en">${peLatinDigits(parts.grade)}</bdi><span class="pe-class-slash" aria-hidden="true">/</span><bdi dir="ltr" lang="en">${peLatinDigits(parts.section)}</bdi>`;
+  return `<bdi dir="ltr" lang="en">${escapeHtml(peFormatSchoolClassLabel(fallback))}</bdi>`;
+}
 function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
   const store = mode === 'attendance' ? (db.attendance || {}) : (db.behaviors || {});
@@ -10371,7 +10375,7 @@ function renderPearlClassGrid(container, mode) {
         ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
         : '<span class="pe-class-stat is-empty">لم يُرصد</span>';
       return `<button type="button" class="pe-class-card" data-class-key="${escapeHtml(item.key)}" aria-label="اختيار الصف ${escapeHtml(displayName)}">
-        <span class="pe-class-name" dir="ltr">${escapeHtml(displayName)}</span>${status}
+        <span class="pe-class-name" dir="ltr">${peClassLabelMarkup(item.parts, item.key)}</span>${status}
       </button>`;
     }).join('');
     return `<section class="pe-grade-col" data-grade="${grade}">
@@ -10412,7 +10416,7 @@ function setPearlPeriodHeader() {
   if (subtitle) subtitle.textContent = isAttendance ? 'رصد الغياب • الخطوة ٢ من ٣' : 'رصد السلوك • الخطوة ٢ من ٣';
   if (classPill) {
     const parts = getSchoolClassOrderParts(pendingTargetClass || '');
-    classPill.textContent = peFormatSchoolClassLabel(pendingTargetClass || '');
+    classPill.innerHTML = peClassLabelMarkup(parts, pendingTargetClass || '');
   }
 }
 /* ============ Unified Period Buttons ============ */
