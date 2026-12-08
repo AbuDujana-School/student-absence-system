@@ -1020,3 +1020,173 @@ test("WebKit engine compatibility smoke — isolated touch viewport", async () =
     await browser.close();
   }
 });
+
+
+test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  const page = await context.newPage();
+  const blockedWrites = [];
+  const errors = [];
+  await page.route(/^https:\\/\\/[^/]+\\.supabase\\.co\\/.*/, async route => {
+    const method = route.request().method();
+    if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+      blockedWrites.push({ method, url: route.request().url() });
+      return route.fulfill({ status: 403, contentType: "application/json", body: '{"error":"read-only visual fixture"}' });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (_) {} });
+  try {
+    const response = await page.goto(APP_URL, { waitUntil: "domcontentloaded", timeout: 60000 });
+    expect(response).not.toBeNull();
+    expect(response.status()).toBe(200);
+    await page.waitForFunction(() =>
+      typeof renderClassesGrid === "function" &&
+      typeof renderBehaviorClassesGrid === "function" &&
+      typeof renderPeriodButtons === "function" &&
+      typeof db === "object"
+    , undefined, { timeout: 30000 });
+
+    await page.evaluate(() => {
+      const today = getOmanLocalDate();
+      const now = omanNowParts().minutes;
+      const time = value => {
+        const safe = (value + 1440) % 1440;
+        return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
+      };
+      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "2/11", "1/12", "2/12"];
+      db.students = [];
+      db.attendance = {
+        [today + "_1/9_p1"]: { teacher: "fixture", records: {} },
+        [today + "_1/9_p6"]: { teacher: "fixture", records: {} }
+      };
+      db.behaviors = {
+        [today + "_2/9_p1"]: { teacher: "fixture", records: {} }
+      };
+      db.dutyModule = {
+        subjectDays: {}, graceMinutes: 5, records: [],
+        periods: [
+          { start: time(now - 30), end: time(now - 2) },
+          { start: time(now - 1), end: time(now + 1) },
+          { start: time(now + 2), end: time(now + 12) },
+          { start: time(now - 40), end: time(now - 20) },
+          { start: time(now + 15), end: time(now + 25) },
+          { start: time(now + 30), end: time(now + 40) },
+          { start: time(now + 45), end: time(now + 55) },
+          { start: time(now + 60), end: time(now + 70) }
+        ]
+      };
+      document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal")
+        .forEach(node => node.classList.add("hidden"));
+      renderClassesGrid();
+      renderBehaviorClassesGrid();
+      document.getElementById("classesView").classList.remove("hidden");
+    });
+
+    const attendanceGrid = page.locator("#classesGrid");
+    await expect(attendanceGrid.locator(".pe-grade-col")).toHaveCount(4);
+    await expect(attendanceGrid.locator(".pe-grade-col").nth(0)).toHaveAttribute("data-grade", "9");
+    await expect(attendanceGrid.locator(".pe-grade-col").nth(1)).toHaveAttribute("data-grade", "10");
+    await expect(attendanceGrid.locator(".pe-grade-col").nth(2)).toHaveAttribute("data-grade", "11");
+    await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
+    await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
+    await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
+    await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
+
+    const lightGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    expect(lightGradePaint).toContain("rgb(223, 242, 233)");
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
+    expect(darkGradePaint).toContain("rgb(16, 55, 45)");
+    await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
+
+    for (const width of [320, 360, 390, 430]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+        gridClient: document.getElementById("classesGrid").clientWidth,
+        gridScroll: document.getElementById("classesGrid").scrollWidth
+      }));
+      expect(dimensions.document, "Attendance classes horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.viewport + 1);
+      expect(dimensions.gridScroll, "Attendance grid horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.gridClient + 1);
+    }
+
+    await page.locator('#classesGrid .pe-class-card[data-class-key="1/9"]').click();
+    const modal = page.locator("#selectPeriodModal");
+    await expect(modal).toBeVisible();
+    await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
+    await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("٩/١");
+    await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
+    await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
+    await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
+    await expect(modal.locator(".pe-period-card.is-upcoming")).toHaveCount(4);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    const modalFit = await modal.evaluate(el => {
+      const list = el.querySelector("#periodButtonsGrid");
+      const cards = Array.from(list.querySelectorAll(".pe-period-card")).map(card => {
+        const rect = card.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, height: rect.height };
+      });
+      return {
+        modalHeight: el.getBoundingClientRect().height,
+        viewportHeight: window.innerHeight,
+        listClientHeight: list.clientHeight,
+        listScrollHeight: list.scrollHeight,
+        cards,
+        horizontalOverflow: el.scrollWidth > el.clientWidth
+      };
+    });
+    expect(Math.abs(modalFit.modalHeight - modalFit.viewportHeight)).toBeLessThanOrEqual(1);
+    expect(modalFit.listScrollHeight, "All eight periods must fit without vertical scrolling").toBeLessThanOrEqual(modalFit.listClientHeight + 1);
+    expect(modalFit.cards).toHaveLength(8);
+    expect(modalFit.cards.every(card => card.top >= 0 && card.bottom <= modalFit.viewportHeight && card.height >= 38)).toBe(true);
+    expect(modalFit.horizontalOverflow).toBe(false);
+    await page.screenshot({ path: save("14-period-modal-mobile-320-light.png"), fullPage: true, animations: "disabled" });
+
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.screenshot({ path: save("14-period-modal-mobile-320-dark.png"), fullPage: true, animations: "disabled" });
+    await expect(modal.locator(".pe-period-card.is-current")).toBeVisible();
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+    await modal.locator(".pe-period-card.is-current").click();
+    await expect(page.locator("#attendanceView")).toBeVisible();
+    await expect(page.locator("#sessionPeriodSelect")).toHaveValue("2");
+    await expect(page.locator("#selectedClassTitle")).toContainText("1/9");
+
+    await page.evaluate(() => {
+      document.getElementById("attendanceView").classList.add("hidden");
+      document.getElementById("behaviorClassesView").classList.remove("hidden");
+      renderBehaviorClassesGrid();
+    });
+    const behaviorGrid = page.locator("#behaviorClassesGrid");
+    await expect(behaviorGrid.locator(".pe-grade-col")).toHaveCount(4);
+    await expect(behaviorGrid.locator(".pe-class-card")).toHaveCount(8);
+    await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
+    await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
+    await page.screenshot({ path: save("15-behavior-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.screenshot({ path: save("15-behavior-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+
+    await page.locator('#behaviorClassesGrid .pe-class-card[data-class-key="2/9"]').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("٩/٢");
+    await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
+    await modal.locator(".pe-period-card.is-current").click();
+    await expect(page.locator("#behaviorSessionView")).toBeVisible();
+    await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
+    await expect(page.locator("#selectedBehaviorClassTitle")).toContainText("2/9");
+
+    expect(blockedWrites).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
