@@ -3581,6 +3581,26 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
  #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-number{font-size:27px!important}
 }
 </style>
+<style id="pearl-emerald-royale-attendance-v1">
+#classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:clamp(5px,1.4vw,12px)!important;align-items:start!important;min-width:0}
+.pe-grade-col,.pe-grade-list{display:flex;flex-direction:column;gap:clamp(5px,1.1vw,8px);min-width:0}.pe-grade-head{display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 3px;border-radius:12px;font-weight:900;font-size:clamp(9px,2.45vw,13px);white-space:nowrap;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 12px -4px rgba(9,63,51,.14),inset 0 1px 0 rgba(255,255,255,.65)}.pe-grade-count{font-size:.78em;opacity:.76}
+.pe-class-card{width:100%;min-width:0;box-sizing:border-box;border-radius:14px!important;padding:clamp(8px,1.5vw,12px) 3px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;text-align:center!important;cursor:pointer;overflow:hidden;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease!important}.pe-class-card:hover{transform:translateY(-2px)}.pe-class-card:active{transform:scale(.96)!important}
+.pe-class-name{font-size:clamp(10px,2.8vw,14px);font-weight:900;line-height:1.2;white-space:nowrap;pointer-events:none}.pe-class-stat{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(8px,2.15vw,10.5px);font-weight:800;line-height:1.2;padding:3px 5px;border-radius:999px;white-space:nowrap;pointer-events:none}.pe-dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex-shrink:0;background:#10b981;box-shadow:0 0 6px rgba(16,185,129,.55)}
+.pe-grade-col[data-grade="9"] .pe-grade-head{background:linear-gradient(145deg,#fff,#dcf1e8)!important;border:1px solid rgba(23,113,91,.26)!important;color:#0f5d4a!important}.pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(223,242,233,.86))!important;border:1px solid rgba(23,113,91,.24)!important;box-shadow:0 6px 16px -6px rgba(15,93,74,.14),inset 0 1px 0 rgba(255,255,255,.8)!important}.pe-grade-col[data-grade="9"] .pe-class-name{color:#0d4a3b!important}.pe-grade-col[data-grade="9"] .pe-class-stat.is-done{background:rgba(15,93,74,.12);color:#0f5d4a}.pe-grade-col[data-grade="9"] .pe-class-stat.is-empty{color:rgba(15,93,74,.7)}
+.pe-grade-col[data-grade="10"] .pe-grade-head{background:linear-gradient(145deg,#e4f5ee,#bfe4d5)!important;border:1px solid rgba(15,93,74,.35)!important;color:#093f33!important}.pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,rgba(232,246,240,.94),rgba(198,231,218,.88))!important;border:1px solid rgba(15,93,74,.34)!important;box-shadow:0 6px 16px -6px rgba(9,63,51,.16),inset 0 1px 0 rgba(255,255,255,.72)!important}.pe-grade-col[data-grade="10"] .pe-class-name{color:#093f33!important}.pe-grade-col[data-grade="10"] .pe-class-stat.is-done{background:rgba(9,63,51,.13);color:#093f33}.pe-grade-col[data-grade="10"] .pe-class-stat.is-empty{color:rgba(9,63,51,.68)}
+.pe-grade-col[data-grade="11"] .pe-grade-head{background:linear-gradient(145deg,#fffdf7,#f2e2bd)!important;border:1px solid rgba(200,161,82,.5)!important;color:#6b4e16!important}.pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,rgba(255,253,247,.95),rgba(244,232,202,.88))!important;border:1px solid rgba(200,161,82,.45)!important;box-shadow:0 6px 16px -6px rgba(141,106,36,.16),inset 0 1px 0 rgba(255,255,255,.85)!important}.pe-grade-col[data-grade="11"] .pe-class-name{color:#12372f!important}.pe-grade-col[data-grade="11"] .pe-class-stat.is-done{background:rgba(200,161,82,.22);color:#705116}.pe-grade-col[data-grade="11"] .pe-class-stat.is-empty{color:rgba(112,81,22,.72)}
+.pe-grade-col[data-grade="12"] .pe-grade-head,.pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#136954,#093f33)!important;border:1px solid rgba(218,179,98,.62)!important;box-shadow:0 8px 20px -6px rgba(9,63,51,.34),inset 0 1px 0 rgba(236,217,169,.35)!important}.pe-grade-col[data-grade="12"] .pe-grade-head{color:#ecd9a9!important}.pe-grade-col[data-grade="12"] .pe-class-name{color:#fffdf8!important}.pe-grade-col[data-grade="12"] .pe-class-stat.is-done{background:rgba(236,217,169,.22);color:#f6e7c1}.pe-grade-col[data-grade="12"] .pe-class-stat.is-done .pe-dot{background:#ecd9a9}.pe-grade-col[data-grade="12"] .pe-class-stat.is-empty{color:rgba(255,253,248,.78)}
+.dark .pe-grade-col[data-grade="9"] .pe-grade-head,.dark .pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,#10372d,#0a261f)!important;border-color:rgba(82,183,148,.34)!important}.dark .pe-grade-col[data-grade="9"] .pe-grade-head,.dark .pe-grade-col[data-grade="9"] .pe-class-name{color:#d8f3e8!important}.dark .pe-grade-col[data-grade="9"] .pe-class-stat.is-done{background:rgba(16,185,129,.2);color:#a6f0d2}.dark .pe-grade-col[data-grade="9"] .pe-class-stat.is-empty{color:rgba(216,243,232,.72)}
+.dark .pe-grade-col[data-grade="10"] .pe-grade-head,.dark .pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,#0d4437,#082b23)!important;border-color:rgba(52,211,153,.4)!important}.dark .pe-grade-col[data-grade="10"] .pe-grade-head,.dark .pe-grade-col[data-grade="10"] .pe-class-name{color:#e6faf2!important}.dark .pe-grade-col[data-grade="10"] .pe-class-stat.is-done{background:rgba(52,211,153,.22);color:#aaf3d5}.dark .pe-grade-col[data-grade="10"] .pe-class-stat.is-empty{color:rgba(230,250,242,.72)}
+.dark .pe-grade-col[data-grade="11"] .pe-grade-head,.dark .pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,#3a2e16,#20190c)!important;border-color:rgba(218,179,98,.5)!important}.dark .pe-grade-col[data-grade="11"] .pe-grade-head,.dark .pe-grade-col[data-grade="11"] .pe-class-name{color:#f6e7c1!important}.dark .pe-grade-col[data-grade="11"] .pe-class-stat.is-done{background:rgba(218,179,98,.24);color:#f3dfad}.dark .pe-grade-col[data-grade="11"] .pe-class-stat.is-empty{color:rgba(246,231,193,.72)}
+.dark .pe-grade-col[data-grade="12"] .pe-grade-head,.dark .pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#105b49,#06291f)!important;border-color:rgba(236,217,169,.62)!important}.dark .pe-grade-col[data-grade="12"] .pe-grade-head,.dark .pe-grade-col[data-grade="12"] .pe-class-name{color:#fffdf8!important}.dark .pe-grade-col[data-grade="12"] .pe-class-stat.is-done{background:rgba(236,217,169,.24);color:#f6e7c1}.dark .pe-grade-col[data-grade="12"] .pe-class-stat.is-empty{color:rgba(255,253,248,.78)}
+#selectPeriodModal.pe-period-modal{padding:0!important;background:#f6f0e4!important;display:flex;align-items:stretch;justify-content:center;height:100vh;height:100dvh;width:100vw;overflow:hidden}#selectPeriodModal.pe-period-modal.hidden{display:none!important}.dark #selectPeriodModal.pe-period-modal{background:#071e19!important}.pe-pm-shell{display:flex;flex-direction:column;height:100%;width:100%;max-width:560px;margin:0 auto;overflow:hidden;min-height:0}
+.pe-pm-header{background:linear-gradient(155deg,#093f33,#0f5d4a);border-radius:0 0 24px 24px;padding:max(12px,env(safe-area-inset-top)) 16px 12px;box-shadow:0 12px 28px -10px rgba(9,63,51,.38);flex-shrink:0;color:#fffdf8}.pe-pm-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.pe-pm-back{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);color:#fffdf8;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}.pe-pm-titles{flex:1;text-align:right;min-width:0}.pe-pm-sub{font-size:11px;font-weight:700;color:rgba(232,245,239,.82);margin:0 0 3px}#selectPeriodModalTitle.pe-pm-title{font-size:19px;font-weight:900;color:#fffdf8;margin:0;line-height:1.15}.pe-pm-class-pill{background:linear-gradient(135deg,#ecd9a9,#d7b66b);color:#093f33;font-weight:900;font-size:12px;padding:7px 10px;border-radius:999px;white-space:nowrap;max-width:34%;overflow:hidden;text-overflow:ellipsis}.pe-pm-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.pe-pm-step{height:4px;border-radius:999px;background:rgba(255,255,255,.2)}.pe-pm-step.is-active{background:linear-gradient(90deg,#e2c683,#f3e2b5)}
+.pe-pm-body{flex:1;min-height:0;padding:10px 14px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden}#periodButtonsGrid.pe-period-list{flex:1;min-height:0;display:flex!important;flex-direction:column!important;gap:clamp(5px,.85vh,8px)!important}.pe-period-card{flex:1 1 0;min-height:0;width:100%;box-sizing:border-box;border-radius:15px;padding:4px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:right;overflow:hidden}.pe-period-right{display:flex;align-items:center;gap:9px;min-width:0}.pe-period-num{width:clamp(29px,4.2vh,37px);height:clamp(29px,4.2vh,37px);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(13px,2vh,16px);flex-shrink:0}.pe-period-info{display:flex;flex-direction:column;min-width:0}.pe-period-name{font-weight:900;font-size:clamp(12px,1.9vh,15px);line-height:1.15;white-space:nowrap}.pe-period-time{font-size:clamp(9px,1.4vh,11px);font-weight:700;opacity:.76;margin-top:2px;white-space:nowrap}.pe-period-left{display:flex;align-items:center;gap:7px;flex-shrink:0}.pe-period-badge{font-size:clamp(9px,1.4vh,11px);font-weight:900;padding:4px 8px;border-radius:999px;white-space:nowrap}.pe-period-arrow{font-size:11px;opacity:.58}
+.pe-period-card.is-recorded{background:#e2f1ea;border:1.5px solid #2b7a62;color:#093f33}.pe-period-card.is-recorded .pe-period-num{background:#0f5d4a;color:#fff}.pe-period-card.is-recorded .pe-period-badge{background:#fff;color:#0f5d4a}.pe-period-card.is-missed{background:#fffdf9;border:1.5px solid #c8a152;color:#12372f}.pe-period-card.is-missed .pe-period-num{background:#f5ebd3;color:#8d6a24}.pe-period-card.is-missed .pe-period-badge{background:#f7eed8;color:#8d6a24}.pe-period-card.is-current{background:linear-gradient(135deg,#ecd8a4,#dfbe74);border:1.5px solid #a88234;color:#093f33;box-shadow:0 8px 20px -8px rgba(168,130,52,.38)}.pe-period-card.is-current .pe-period-num,.pe-period-card.is-current .pe-period-badge{background:#093f33;color:#fffdf8}.pe-period-card.is-upcoming{background:#fff;border:1px solid #e2eae6;color:#12372f}.pe-period-card.is-upcoming .pe-period-num{background:#dff0e8;color:#0f5d4a}.pe-period-card.is-upcoming .pe-period-badge{background:#f2efe8;color:#5b6963}
+.dark .pe-period-card.is-recorded{background:#0f382d;border-color:#2b8a6e;color:#e8f5ef}.dark .pe-period-card.is-recorded .pe-period-badge{background:#09261e;color:#a6f0d2}.dark .pe-period-card.is-missed{background:#1c1911;border-color:#c8a152;color:#f6e7c1}.dark .pe-period-card.is-missed .pe-period-num{background:#3b2f16;color:#ecd9a9}.dark .pe-period-card.is-missed .pe-period-badge{background:#2d2412;color:#ecd9a9}.dark .pe-period-card.is-current{background:linear-gradient(135deg,#8d7138,#c5a65e);border-color:#ecd9a9;color:#09261e}.dark .pe-period-card.is-current .pe-period-num,.dark .pe-period-card.is-current .pe-period-badge{background:#09261e;color:#f6e7c1}.dark .pe-period-card.is-upcoming{background:#0c2720;border-color:rgba(255,255,255,.16);color:#e4f1eb}.dark .pe-period-card.is-upcoming .pe-period-num{background:#143f34;color:#aaf3d5}.dark .pe-period-card.is-upcoming .pe-period-badge{background:#133129;color:#b6c9c1}
+@media(max-height:680px){.pe-pm-header{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:8px}.pe-pm-steps{margin-top:8px}.pe-pm-body{padding-top:7px}.pe-period-card{padding-top:2px;padding-bottom:2px}.pe-period-num{width:28px;height:28px}}@media(prefers-reduced-motion:reduce){.pe-class-card,.pe-period-card{transition:none!important}}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
@@ -4618,15 +4638,13 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
   </div>
 </main>
 
-<div id="selectPeriodModal" class="fixed inset-0 bg-slate-900/70 z-[999999] flex items-center justify-center hidden p-4 backdrop-blur-md">
-  <div class="bg-white dark:bg-slate-800 rounded-[2.5rem] max-w-xl w-full p-7 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-6">
-    <div class="flex justify-between items-center border-b pb-4 dark:border-slate-700">
-      <div><h3 id="selectPeriodModalTitle" class="font-extrabold text-lg text-slate-800 dark:text-white flex items-center gap-2.5"></h3><p class="text-xs text-slate-500 mt-1 font-medium">حدد الحصة بدقة</p></div>
-      <button onclick="closeSelectPeriodModal()" class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-400 flex items-center justify-center text-lg"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div id="periodButtonsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5"></div>
-    <div class="flex justify-end pt-2"><button onclick="closeSelectPeriodModal()" class="px-6 py-3 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-2xl text-xs font-bold">إلغاء</button></div>
-  </div>
+<div id="selectPeriodModal" class="fixed inset-0 z-[999999] hidden pe-period-modal" dir="rtl">
+ <div class="pe-pm-shell"><header class="pe-pm-header">
+  <div class="pe-pm-top"><button type="button" onclick="closeSelectPeriodModal()" class="pe-pm-back" aria-label="العودة"><i class="fa-solid fa-arrow-right"></i></button>
+   <div class="pe-pm-titles"><p id="periodModalSub" class="pe-pm-sub">رصد الغياب • الخطوة ٢ من ٣</p><h3 id="selectPeriodModalTitle" class="pe-pm-title">اختر الحصة</h3></div>
+   <span id="periodModalClassPill" class="pe-pm-class-pill">الصف</span></div>
+  <div class="pe-pm-steps" aria-label="الخطوة الثانية من ثلاث"><span class="pe-pm-step is-active"></span><span class="pe-pm-step is-active"></span><span class="pe-pm-step"></span></div>
+ </header><div class="pe-pm-body"><div id="periodButtonsGrid" class="pe-period-list"></div></div></div>
 </div>
 
 <div id="changePinModal" class="fixed inset-0 bg-slate-900/60 z-[99999] flex items-center justify-center hidden p-4 backdrop-blur-md">
@@ -10231,35 +10249,52 @@ async function backToDashboardSelection() {
 }
 
 /* ============ Attendance Grid ============ */
-function renderClassesGrid() {
-  const container = document.getElementById('classesGrid'); if (!container) return;
-  container.innerHTML = '';
-  const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.attendance[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassAttendance(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">${rec}/8</span>`;
-    container.appendChild(btn);
+function renderPearlClassGrid(containerId,mode){
+ const el=document.getElementById(containerId);if(!el)return;el.innerHTML='';el.classList.add('pe-cols-4');
+ const today=getOmanLocalDate(),attendance=mode==='attendance',store=attendance?(db.attendance||{}):(db.behaviors||{});
+ const grades=[{id:9,label:'التاسع'},{id:10,label:'العاشر'},{id:11,label:'الحادي عشر'},{id:12,label:'الثاني عشر'}],groups=new Map(grades.map(g=>[g.id,[]]));
+ sortClassesList(db.classes).forEach(c=>{const p=getSchoolClassOrderParts(c),g=p&&groups.has(p.grade)?p.grade:12;groups.get(g).push(c);});
+ grades.forEach(g=>{
+  const col=document.createElement('section');col.className='pe-grade-col';col.dataset.grade=String(g.id);
+  const head=document.createElement('div');head.className='pe-grade-head';head.innerHTML='<span>'+g.label+'</span><span class="pe-grade-count">'+groups.get(g.id).length+' صفوف</span>';
+  const list=document.createElement('div');list.className='pe-grade-list';
+  groups.get(g.id).forEach(c=>{
+   let rec=0;for(let p=1;p<=8;p++)if(store[today+'_'+c+'_p'+p])rec++;
+   const b=document.createElement('button');b.type='button';b.className='pe-class-card';b.onclick=()=>attendance?openClassAttendance(c):openClassBehavior(c);
+   const n=document.createElement('span');n.className='pe-class-name';n.dir='ltr';n.textContent=formatClassName(c);
+   const s=document.createElement('span');s.className='pe-class-stat '+(rec?'is-done':'is-empty');
+   if(rec)s.innerHTML='<i class="pe-dot"></i><span>رُصد '+rec+'</span>';else s.textContent='لم يُرصد';
+   b.append(n,s);list.appendChild(b);
   });
+  col.append(head,list);el.appendChild(col);
+ });
 }
+function renderClassesGrid(){renderPearlClassGrid('classesGrid','attendance');}
 function openClassAttendance(className) { pendingTargetClass = className; pendingMode = 'attendance'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-emerald-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
 function openClassBehavior(className) { pendingTargetClass = className; pendingMode = 'behavior'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-teal-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
 
 /* ============ Unified Period Buttons ============ */
-function renderPeriodButtons() {
-  const grid = document.getElementById('periodButtonsGrid'); if (!grid) return;
-  const isAtt = pendingMode === 'attendance'; grid.innerHTML = '';
-  for (let i = 1; i <= 8; i++) {
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'period-btn text-white rounded-2xl p-4 flex flex-col items-center justify-center gap-2';
-    btn.style.background = `linear-gradient(135deg, ${UNIFIED_PERIOD_GRADIENT.from} 0%, ${UNIFIED_PERIOD_GRADIENT.via} 50%, ${UNIFIED_PERIOD_GRADIENT.to} 100%)`;
-    btn.style.boxShadow = `0 6px 20px -6px ${UNIFIED_PERIOD_GRADIENT.shadow}`;
-    btn.innerHTML = `<span class="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-black pointer-events-none shadow-inner border border-white/30">${i}</span><span class="font-extrabold text-sm pointer-events-none">${periodNamesMap[i]}</span><span class="text-[10px] text-white/80 font-bold pointer-events-none mt-0.5">${isAtt ? '📋 غياب' : '⚖️ سلوك'}</span>`;
-    btn.onclick = () => confirmPeriodSelection(i);
-    grid.appendChild(btn);
-  }
+function renderPeriodButtons(){
+ const grid=document.getElementById('periodButtonsGrid');if(!grid)return;
+ const att=pendingMode==='attendance',today=getOmanLocalDate(),store=att?(db.attendance||{}):(db.behaviors||{}),schedule=dutyData().periods||[],now=omanNowParts();
+ const title=document.getElementById('selectPeriodModalTitle'),sub=document.getElementById('periodModalSub'),pill=document.getElementById('periodModalClassPill');
+ if(title)title.textContent='اختر الحصة';if(sub)sub.textContent=(att?'رصد الغياب':'رصد السلوك')+' • الخطوة ٢ من ٣';if(pill)pill.textContent=pendingTargetClass?'صف '+formatClassName(pendingTargetClass):'اختيار الحصة';
+ grid.innerHTML='';
+ for(let i=1;i<=8;i++){
+  const k=today+'_'+pendingTargetClass+'_p'+i,p=schedule[i-1]||{},s=toMinutes(p.start),e=toMinutes(p.end),valid=s!==null&&e!==null&&e>s,recorded=!!store[k];
+  let state='is-upcoming',label='قادمة';if(recorded){state='is-recorded';label='مرصودة';}else if(valid&&now&&now.minutes>=s&&now.minutes<=e){state='is-current';label='الحصة الجارية';}else if(valid&&now&&now.minutes>e){state='is-missed';label='لم تُرصد';}
+  const b=document.createElement('button');b.type='button';b.className='pe-period-card '+state;b.onclick=()=>confirmPeriodSelection(i);
+  const right=document.createElement('span');right.className='pe-period-right';
+  const num=document.createElement('span');num.className='pe-period-num';num.textContent=String(i);
+  const info=document.createElement('span');info.className='pe-period-info';
+  const name=document.createElement('span');name.className='pe-period-name';name.textContent=periodNamesMap[i];
+  const time=document.createElement('span');time.className='pe-period-time';time.textContent=valid?String(p.start)+' – '+String(p.end):'التوقيت غير محدد';
+  info.append(name,time);right.append(num,info);
+  const left=document.createElement('span');left.className='pe-period-left';
+  const badge=document.createElement('span');badge.className='pe-period-badge';badge.textContent=label;
+  const arrow=document.createElement('i');arrow.className='fa-solid fa-chevron-left pe-period-arrow';left.append(badge,arrow);
+  b.append(right,left);grid.appendChild(b);
+ }
 }
 function closeSelectPeriodModal() { document.getElementById('selectPeriodModal').classList.add('hidden'); pendingTargetClass = null; }
 async function confirmPeriodSelection(periodNum) {
@@ -10826,19 +10861,7 @@ function printMorningAssemblyLatenessReport() {
   w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+escapeHtml(window.__morningAssemblyReportPeriodLabel||'من سبتمبر إلى يونيو')+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
-function renderBehaviorClassesGrid() {
-  const container = document.getElementById('behaviorClassesGrid'); if (!container) return;
-  container.innerHTML = '';
-  const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.behaviors && db.behaviors[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-teal-50 via-cyan-50 to-white dark:from-slate-800 dark:to-teal-950/40 border-2 border-teal-200/50 hover:border-teal-400 shadow-sm hover:shadow-teal-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassBehavior(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-teal-600 dark:text-teal-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-teal-100">${rec}/8</span>`;
-    container.appendChild(btn);
-  });
-}
+function renderBehaviorClassesGrid(){renderPearlClassGrid('behaviorClassesGrid','behavior');}
 function getBehaviorTypesFromRecord(record){
   if(!record||typeof record!=="object")return record&&record!=="normal"?[String(record)]:[];
   const raw=Array.isArray(record.types)?record.types:Array.isArray(record.type)?record.type:[record.type];
