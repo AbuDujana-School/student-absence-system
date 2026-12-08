@@ -1093,51 +1093,55 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-count")).toHaveCount(0);
     await expect(attendanceGrid.locator(".pe-grade-head")).toHaveText(["التاسع", "العاشر", "الحادي عشر", "الثاني عشر"]);
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
-    const grade11Label = attendanceGrid.locator('[data-class-key="3/11"] .pe-class-label-ar');
-    await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-label-ar')).toHaveAttribute("aria-label", "صف 9 \\ شعبة 1");
-    await expect(grade11Label).toHaveAttribute("aria-label", "صف 11 \\ شعبة 3");
-    await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-label-ar')).toHaveAttribute("aria-label", "صف 12 \\ شعبة 3");
-    await expect(grade11Label.locator(".pe-class-grade-pair .pe-class-word")).toHaveText("صف");
-    await expect(grade11Label.locator(".pe-class-grade-pair .pe-class-grade-number")).toHaveText("11");
-    await expect(grade11Label.locator(".pe-class-section-pair .pe-class-separator")).toHaveText("\\");
-    await expect(grade11Label.locator(".pe-class-section-pair .pe-class-word")).toHaveText("شعبة");
-    await expect(grade11Label.locator(".pe-class-section-pair .pe-class-section-number")).toHaveText("3");
+    const grade11Label = attendanceGrid.locator('[data-class-key="3/11"] .pe-class-label-ltr');
+    await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-label-ltr')).toHaveText("9/1");
+    await expect(grade11Label).toHaveText("11/3");
+    await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-label-ltr')).toHaveText("12/3");
+    await expect(grade11Label).toHaveAttribute("dir", "ltr");
+    await expect(grade11Label).toHaveAttribute("lang", "en");
+    await expect(grade11Label.locator(".pe-class-label-ar")).toHaveCount(0);
+    await expect(attendanceGrid.locator('[data-class-key="3/11"]')).toHaveAttribute("aria-label", "اختيار الصف 11/3");
 
-    // On a tablet/wide display the full requested Arabic label is one RTL line.
+    // A single LTR text run renders digits only, with grade before section.
     await page.setViewportSize({ width: 768, height: 1024 });
     const wideLabelGeometry = await grade11Label.evaluate(el => {
-      const center = selector => {
-        const rect = el.querySelector(selector).getBoundingClientRect();
+      const node = el.firstChild;
+      const centers = Array.from(node.textContent, (_, index) => {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const rect = range.getBoundingClientRect();
         return rect.left + rect.width / 2;
-      };
+      });
       return {
+        text: el.textContent,
         direction: getComputedStyle(el).direction,
-        layout: getComputedStyle(el).flexDirection,
-        gradeWord: center(".pe-class-grade-pair .pe-class-word"),
-        gradeNumber: center(".pe-class-grade-number"),
-        separator: center(".pe-class-separator"),
-        sectionWord: center(".pe-class-section-pair .pe-class-word"),
-        sectionNumber: center(".pe-class-section-number")
+        unicodeBidi: getComputedStyle(el).unicodeBidi,
+        centers
       };
     });
-    expect(wideLabelGeometry.direction).toBe("rtl");
-    expect(wideLabelGeometry.layout).toBe("row");
-    expect(wideLabelGeometry.gradeWord).toBeGreaterThan(wideLabelGeometry.gradeNumber);
-    expect(wideLabelGeometry.gradeNumber).toBeGreaterThan(wideLabelGeometry.separator);
-    expect(wideLabelGeometry.separator).toBeGreaterThan(wideLabelGeometry.sectionWord);
-    expect(wideLabelGeometry.sectionWord).toBeGreaterThan(wideLabelGeometry.sectionNumber);
+    expect(wideLabelGeometry.text).toBe("11/3");
+    expect(wideLabelGeometry.direction).toBe("ltr");
+    expect(wideLabelGeometry.unicodeBidi).toBe("bidi-override");
+    expect(wideLabelGeometry.centers).toHaveLength(4);
+    expect(wideLabelGeometry.centers[0]).toBeLessThan(wideLabelGeometry.centers[1]);
+    expect(wideLabelGeometry.centers[1]).toBeLessThan(wideLabelGeometry.centers[2]);
+    expect(wideLabelGeometry.centers[2]).toBeLessThan(wideLabelGeometry.centers[3]);
 
-    // On narrow phones the wording stacks in two readable rows while retaining grade-first order.
+    // Narrow phones keep this numeric label on one line; it never stacks.
     await page.setViewportSize({ width: 320, height: 568 });
-    const narrowLabelGeometry = await grade11Label.evaluate(el => {
-      const grade = el.querySelector(".pe-class-grade-pair").getBoundingClientRect();
-      const section = el.querySelector(".pe-class-section-pair").getBoundingClientRect();
-      return { layout: getComputedStyle(el).flexDirection, gradeBottom: grade.bottom, sectionTop: section.top };
-    });
-    expect(narrowLabelGeometry.layout).toBe("column");
-    expect(narrowLabelGeometry.gradeBottom).toBeLessThanOrEqual(narrowLabelGeometry.sectionTop + 1);
+    const narrowLabelGeometry = await grade11Label.evaluate(el => ({
+      text: el.textContent,
+      direction: getComputedStyle(el).direction,
+      whiteSpace: getComputedStyle(el).whiteSpace,
+      height: el.getBoundingClientRect().height
+    }));
+    expect(narrowLabelGeometry.text).toBe("11/3");
+    expect(narrowLabelGeometry.direction).toBe("ltr");
+    expect(narrowLabelGeometry.whiteSpace).toBe("nowrap");
+    expect(narrowLabelGeometry.height).toBeLessThan(30);
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
-    expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
+    expect(renderedClassLabels.every(label => /^\d+\/\d+$/.test(label.trim()))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
 
@@ -1213,9 +1217,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal).toBeVisible();
     await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 1");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-grade-number")).toHaveText("9");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-section-number")).toHaveText("1");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/1");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
@@ -1252,7 +1254,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#attendanceView")).toBeVisible();
     await expect(page.locator("#sessionPeriodSelect")).toHaveValue("2");
-    await expect(page.locator("#selectedClassTitle .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 1");
+    await expect(page.locator("#selectedClassTitle .pe-class-label-ltr")).toHaveText("9/1");
 
     await page.evaluate(() => {
       document.getElementById("attendanceView").classList.add("hidden");
@@ -1264,13 +1266,10 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(behaviorGrid.locator(".pe-grade-count")).toHaveCount(0);
     await expect(behaviorGrid.locator(".pe-grade-head")).toHaveText(["التاسع", "العاشر", "الحادي عشر", "الثاني عشر"]);
     await expect(behaviorGrid.locator(".pe-class-card")).toHaveCount(8);
-    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-label-ar')).toHaveAttribute("aria-label", "صف 11 \\ شعبة 3");
-    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-section-number')).toHaveText("3");
+    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-label-ltr')).toHaveText("11/3");
     await behaviorGrid.locator('.pe-class-card[data-class-key="3/11"]').click();
     await expect(modal).toBeVisible();
-    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 11 \\ شعبة 3");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-grade-number")).toHaveText("11");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-section-number")).toHaveText("3");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("11/3");
     await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
@@ -1282,14 +1281,12 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.locator('#behaviorClassesGrid .pe-class-card[data-class-key="2/9"]').click();
     await expect(modal).toBeVisible();
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 2");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-grade-number")).toHaveText("9");
-    await expect(modal.locator("#pePeriodClassPill .pe-class-section-number")).toHaveText("2");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveText("9/2");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
-    await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 2");
+    await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ltr")).toHaveText("9/2");
 
     expect(blockedWrites).toEqual([]);
     expect(errors).toEqual([]);
