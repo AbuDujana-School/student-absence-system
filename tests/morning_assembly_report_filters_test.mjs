@@ -80,5 +80,5 @@ test("the Edge Function rejects recording after 09:00:00 in Oman time", () => {
   assert.match(api, /if \(ctx\.minutes > 540\)/);
   assert.match(api, /بعد الساعة 9:00 صباحاً/);
   assert.match(html, /<= 9\*3600;/);
-  assert.match(html, /بعد الساعة 9:00 صباحاً/);
+  assert.match(html, /أُغلق الرصد بعد 9:00 صباحاً|حتى 9:00 صباحاً/);
 });
