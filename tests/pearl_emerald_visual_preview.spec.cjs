@@ -1282,12 +1282,14 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await page.locator('#behaviorClassesGrid .pe-class-card[data-class-key="2/9"]').click();
     await expect(modal).toBeVisible();
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد السلوك");
-    await expect(modal.locator("#pePeriodClassPill")).toContainText("9/2");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 2");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-grade-number")).toHaveText("9");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-section-number")).toHaveText("2");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(1);
     await modal.locator(".pe-period-card.is-current").click();
     await expect(page.locator("#behaviorSessionView")).toBeVisible();
     await expect(page.locator("#behaviorPeriodSelect")).toHaveValue("2");
-    await expect(page.locator("#selectedBehaviorClassTitle")).toContainText("2/9");
+    await expect(page.locator("#selectedBehaviorClassTitle .pe-class-label-ar")).toHaveAttribute("aria-label", "صف 9 \\ شعبة 2");
 
     expect(blockedWrites).toEqual([]);
     expect(errors).toEqual([]);
