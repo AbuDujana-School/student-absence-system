@@ -4,12 +4,20 @@ on:
   push:
     branches: [fix/morning-lateness-cancelled-state-20261127]
     paths:
+      - "index.html"
+      - "sw.js"
+      - "tests/morning_assembly_report_filters_test.mjs"
+      - "tests/pwa_update_strategy_test.mjs"
       - "supabase/functions/morning-assembly-lateness/**"
       - "supabase/migrations/*morning_assembly_lateness*"
       - ".github/workflows/morning-assembly-lateness-ledger-tests.yml"
   pull_request:
     branches: [main]
     paths:
+      - "index.html"
+      - "sw.js"
+      - "tests/morning_assembly_report_filters_test.mjs"
+      - "tests/pwa_update_strategy_test.mjs"
       - "supabase/functions/morning-assembly-lateness/**"
       - "supabase/migrations/*morning_assembly_lateness*"
       - ".github/workflows/morning-assembly-lateness-ledger-tests.yml"
@@ -38,6 +46,11 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify report date filters and PWA cache release
+        run: node --test tests/morning_assembly_report_filters_test.mjs tests/pwa_update_strategy_test.mjs
       - name: Run edge-function policy tests
         run: deno test supabase/functions/morning-assembly-lateness/policy.test.ts
       - name: Prepare isolated PostgreSQL roles and school roster fixture
