@@ -3588,7 +3588,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 .pe-grade-count{font-size:9px;padding:2px 5px;border-radius:99px;background:#ffffff80}
 .pe-class-card{width:100%;min-width:0;min-height:56px;border-radius:14px!important;padding:clamp(7px,1.5vw,11px) 2px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;text-align:center!important;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .28s cubic-bezier(.22,1,.36,1),box-shadow .28s ease,border-color .28s ease!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important;position:relative;overflow:hidden}
 .pe-class-card:hover{transform:translateY(-2px);filter:brightness(1.025)}.pe-class-card:active{transform:scale(.96)!important}
-.pe-class-label-ltr{direction:ltr!important;unicode-bidi:isolate!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important}
+.pe-class-label-ltr{direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important;font-variant-numeric:lining-nums tabular-nums!important}
 .pe-class-name{direction:ltr!important;unicode-bidi:isolate!important;text-align:center!important;font-size:clamp(10px,2.8vw,15px);font-weight:900;line-height:1.2;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 .pe-class-stat{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(9px,2.3vw,11.5px);font-weight:800;line-height:1.2;padding:3px 4px;border-radius:99px;white-space:nowrap;pointer-events:none}
 .pe-dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex-shrink:0;background:#10b981;box-shadow:0 0 7px #10b98199}
@@ -3664,11 +3664,11 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 <style id="pearl-emerald-class-readability-fix">
 /* Stable grade/section order: independent LTR fragments prevent Arabic bidi from swapping 11/3 into 3/11. */
 /* Use a single LTR text run with bidi-override. Separate flex/B​​DI fragments can still reorder visually inside RTL layouts on some mobile browsers. */
-.pe-class-label-ltr{direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important}
+.pe-class-label-ltr{direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;text-align:center!important;white-space:nowrap!important}
 #classesGrid.pe-cols-4 .pe-class-name,
 #behaviorClassesGrid.pe-cols-4 .pe-class-name,
 #selectPeriodModal .pe-pm-class-pill{
- direction:ltr!important;unicode-bidi:normal!important;writing-mode:horizontal-tb!important;
+ direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;
  display:inline-block!important;text-align:center!important;
  font-variant-numeric:lining-nums tabular-nums!important;font-family:'Cairo','Tajawal',sans-serif!important;
  letter-spacing:.025em;white-space:nowrap;
@@ -3825,7 +3825,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 }
 #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{
   position:relative!important;z-index:1!important;display:block!important;max-width:100%!important;
-  direction:ltr!important;unicode-bidi:normal!important;writing-mode:horizontal-tb!important;
+  direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;
   text-align:center!important;white-space:nowrap!important;
   font-family:'Tajawal',Arial,sans-serif!important;font-size:clamp(21px,2.25vw,26px)!important;
   font-weight:1000!important;line-height:1.15!important;letter-spacing:.015em!important;
@@ -3834,7 +3834,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
   opacity:1!important;visibility:visible!important;
 }
 #classesGrid .pe-class-name .pe-class-label-ltr,#behaviorClassesGrid .pe-class-name .pe-class-label-ltr{
-  direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;
+  direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
   display:inline-block!important;text-align:center!important;white-space:nowrap!important;
   font-family:'Tajawal',Arial,sans-serif!important;font-variant-numeric:lining-nums tabular-nums!important;
 }
@@ -3907,21 +3907,32 @@ html.dark #classesGrid .pe-class-stat.is-empty,html.dark #behaviorClassesGrid .p
 }
 html.dark #classesGrid .pe-class-stat.is-empty::before,html.dark #behaviorClassesGrid .pe-class-stat.is-empty::before{background:#fb7185}
 
-/* Four columns on wide screens, two on tablets, one on phones — never scroll sideways. */
+/* Four grade columns stay side by side on desktop, tablet and phone. */
+#classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;direction:rtl!important;gap:clamp(4px,.85vw,10px)!important;
+}
 @media(max-width:900px){
-  #classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important}
+  #classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
 }
 @media(max-width:560px){
-  #classesView>div:nth-child(2),#behaviorClassesView>div:nth-child(2){padding:9px!important;border-radius:20px!important}
-  #classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
-  #classesGrid .pe-grade-col,#behaviorClassesGrid .pe-grade-col{padding:8px!important;gap:9px!important;border-radius:17px!important}
-  #classesGrid .pe-grade-head,#behaviorClassesGrid .pe-grade-head{min-height:40px!important}
-  #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card{min-height:78px!important}
-  #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{font-size:25px!important}
+  #classesView>div:nth-child(2),#behaviorClassesView>div:nth-child(2){padding:7px!important;border-radius:18px!important}
+  #classesGrid.pe-cols-4,#behaviorClassesGrid.pe-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;direction:rtl!important}
+  #classesGrid .pe-grade-col,#behaviorClassesGrid .pe-grade-col{min-width:0!important;padding:3px!important;gap:5px!important;border-radius:12px!important}
+  #classesGrid .pe-grade-head,#behaviorClassesGrid .pe-grade-head{min-width:0!important;min-height:39px!important;height:auto!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:4px 1px!important;white-space:normal!important;line-height:1.18!important;font-size:clamp(9px,2.8vw,11px)!important;text-align:center!important}
+  #classesGrid .pe-grade-title,#behaviorClassesGrid .pe-grade-title{display:block!important;width:100%!important;max-width:100%!important;direction:rtl!important;unicode-bidi:plaintext!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important;text-align:center!important;font-size:inherit!important;font-weight:1000!important}
+  #classesGrid .pe-grade-list,#behaviorClassesGrid .pe-grade-list{gap:5px!important;min-width:0!important}
+  #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card{min-width:0!important;min-height:60px!important;height:auto!important;padding:5px 2px!important;gap:4px!important;border-radius:11px!important}
+  #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{max-width:100%!important;font-size:clamp(15px,4.7vw,18px)!important;line-height:1.1!important;letter-spacing:0!important}
+  #classesGrid .pe-class-stat,#behaviorClassesGrid .pe-class-stat{max-width:100%!important;min-width:0!important;min-height:18px!important;gap:3px!important;padding:3px 3px!important;font-size:clamp(8px,2.45vw,9px)!important;line-height:1.05!important}
+  #classesGrid .pe-class-stat .pe-dot,#behaviorClassesGrid .pe-class-stat .pe-dot{width:5px!important;height:5px!important;flex-basis:5px!important}
 }
 @media(max-width:360px){
-  #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card{min-height:74px!important;padding:10px 8px!important}
-  #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{font-size:23px!important}
+  #classesGrid .pe-grade-col,#behaviorClassesGrid .pe-grade-col{padding:2px!important;gap:4px!important}
+  #classesGrid .pe-grade-head,#behaviorClassesGrid .pe-grade-head{min-height:37px!important;font-size:9px!important;padding:3px 1px!important}
+  #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card{min-height:56px!important;padding:4px 1px!important;gap:3px!important}
+  #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{font-size:15px!important}
+  #classesGrid .pe-class-stat,#behaviorClassesGrid .pe-class-stat{font-size:8px!important;padding:2px 2px!important}
 }
 @media(prefers-reduced-motion:reduce){
   #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card,
@@ -3977,6 +3988,13 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-name,h
 html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name{
   color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.42)!important;
 }
+
+/* Numeric class labels paint in the same order as their text content, regardless of RTL ancestors. */
+#classesGrid .pe-class-name > .pe-class-label-ltr,#behaviorClassesGrid .pe-class-name > .pe-class-label-ltr,#selectPeriodModal .pe-pm-class-pill > .pe-class-label-ltr{
+ direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;white-space:nowrap!important;text-align:center!important;
+}
+#classesGrid .pe-grade-head,#behaviorClassesGrid .pe-grade-head{min-width:0!important;text-align:center!important;white-space:normal!important}
+#classesGrid .pe-grade-title,#behaviorClassesGrid .pe-grade-title{direction:rtl!important;unicode-bidi:plaintext!important;white-space:normal!important;text-align:center!important;line-height:1.2!important}
 
 </style>
 </head>
@@ -10639,7 +10657,7 @@ function peClassLabelMarkup(parts, fallback) {
     ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}`
     : peLatinDigits(formatClassName(fallback));
   // Force the entire label to remain one LTR run, even inside RTL themes.
-  return `<span class="pe-class-label-ltr" dir="ltr" lang="en">${escapeHtml(label)}</span>`;
+  return `<bdi class="pe-class-label-ltr" dir="ltr" lang="en">${escapeHtml(label)}</bdi>`;
 }
 function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
@@ -10670,7 +10688,7 @@ function renderPearlClassGrid(container, mode) {
       </button>`;
     }).join('');
     return `<section class="pe-grade-col" data-grade="${grade}">
-      <h4 class="pe-grade-head"><span>${gradeLabels[grade]}</span><span class="pe-grade-count">${peLatinDigits(grades[grade].length)}</span></h4>
+      <h4 class="pe-grade-head"><span class="pe-grade-title">${gradeLabels[grade]}</span></h4>
       <div class="pe-grade-list">${cards || '<span class="pe-grade-empty">—</span>'}</div>
     </section>`;
   }).join('');
