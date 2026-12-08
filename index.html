@@ -11888,7 +11888,7 @@ async function updateAdvancedAnalytics() {
   if (note) note.textContent = 'الفترة المعروضة: ' + visibleDates[0] + ' إلى ' + visibleDates[visibleDates.length - 1] + ' · ' + visibleDates.length + ' يوماً دراسياً · آخر 15 يوماً كحد أقصى.';
   const axisColor = section.dataset.theme === 'dark' ? '#d7e2ec' : '#526579';
   const commonOptions = {
-    responsive: true, maintainAspectRatio: false,
+    responsive: true, maintainAspectRatio: false, locale: 'en-US',
     plugins: {
       legend: { display: true, position: 'bottom', labels: { color: axisColor, usePointStyle: true, boxWidth: 8, padding: 14, font: chartFont(10) } },
       tooltip: { mode: 'index', intersect: false, titleFont: chartFont(12), bodyFont: chartFont(11), padding: 10, cornerRadius: 10 }
@@ -18663,6 +18663,48 @@ function pulseLatinizeTextNodes(root){
  while((node=walker.nextNode()))node.nodeValue=pulseEnglishDigits(node.nodeValue);
  return root;
 }
+
+/* Administrative center display-only digit normalization.
+   Raw data, IDs, attributes, inputs and database values are never changed. */
+function arcEnglishDigitsInAdmin(root){
+ var scopeSelector='#adminRecordsCenterModal, #advancedAnalyticsSection';
+ if(!root)return;
+ function insideScope(node){
+  var el=node&&node.nodeType===1?node:node&&node.parentElement;
+  return !!(el&&(el.matches(scopeSelector)||el.closest(scopeSelector)));
+ }
+ function convertTextNode(node){
+  if(!node||node.nodeType!==3||!insideScope(node))return;
+  var parent=node.parentElement;
+  if(!parent||parent.closest('script,style,textarea'))return;
+  var next=pulseEnglishDigits(node.nodeValue);
+  if(next!==node.nodeValue)node.nodeValue=next;
+ }
+ if(root.nodeType===3){convertTextNode(root);return;}
+ if(root.nodeType!==1&&root.nodeType!==9&&root.nodeType!==11)return;
+ if(root.nodeType===1&&insideScope(root)) {
+  var walker=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  var node;while((node=walker.nextNode()))convertTextNode(node);
+ }
+ if(root.nodeType===9||root.nodeType===11||root===document.body){
+  root.querySelectorAll(scopeSelector).forEach(function(scope){
+   var walker=scope.ownerDocument.createTreeWalker(scope,NodeFilter.SHOW_TEXT),node;
+   while((node=walker.nextNode()))convertTextNode(node);
+  });
+ }
+}
+(function(){
+ if(!document.body||typeof MutationObserver==='undefined')return;
+ arcEnglishDigitsInAdmin(document.body);
+ var observer=new MutationObserver(function(records){
+  records.forEach(function(record){
+   if(record.type==='characterData')arcEnglishDigitsInAdmin(record.target);
+   else record.addedNodes.forEach(function(node){arcEnglishDigitsInAdmin(node);});
+  });
+ });
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+
 function pulseMetricRate(count,denominator,ready){
  var n=Number(count),d=Number(denominator);
  return ready&&Number.isFinite(n)&&Number.isFinite(d)&&d>0?Number((n/d*100).toFixed(1)):null;
@@ -22805,6 +22847,144 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 .dark #adminRecordsCenterModal .arc-muted{color:#b8cdc1!important}
 
 
+
+<style id="admin-center-royale-final-polish-v3">
+/* Fine pearl grain — extremely subtle, decorative layers never intercept input. */
+#adminRecordsCenterModal .arc-body{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.14),transparent 34%),
+  radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.075),transparent 38%),
+  linear-gradient(180deg,#fffdf8 0%,#f3f0e7 100%)!important;
+ background-size:180px 180px,auto,auto,auto!important;
+ background-blend-mode:soft-light,normal,normal,normal!important;
+}
+#advancedAnalyticsSection{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),linear-gradient(145deg,#fffdf8 0%,#f2f5ed 100%)!important;
+ background-size:180px 180px,auto!important;
+ background-blend-mode:soft-light,normal!important;
+}
+/* Emerald contact shadow + restrained elevation and a luminous hairline. */
+#adminRecordsCenterModal .arc-pulse-card,
+#adminRecordsCenterModal .arc-report-card,
+#adminRecordsCenterModal .arc-report-toolbar,
+#advancedAnalyticsSection .trend-executive-kpi,
+#advancedAnalyticsSection .trend-chart-card{
+ box-shadow:0 1px 2px rgba(9,63,51,.06),0 12px 28px -8px rgba(15,93,74,.14),inset 0 1px 0 rgba(255,255,255,.82)!important;
+ border-color:rgba(18,91,71,.19)!important;
+}
+#adminRecordsCenterModal .arc-pulse-card:focus-visible,
+#adminRecordsCenterModal .arc-report-card:focus-visible,
+#advancedAnalyticsSection .trend-executive-kpi:focus-visible{
+ box-shadow:0 0 0 3px rgba(201,164,93,.24),0 12px 28px -8px rgba(15,93,74,.18),inset 0 1px 0 rgba(255,255,255,.82)!important;
+}
+#adminRecordsCenterModal .arc-pulse-number,
+#adminRecordsCenterModal .arc-reports-count,
+#advancedAnalyticsSection .trend-executive-kpi strong{
+ color:#164c3c!important;
+ font-variant-numeric:tabular-nums lining-nums!important;
+ font-feature-settings:"tnum" 1,"lnum" 1!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-number,
+.dark #adminRecordsCenterModal .arc-reports-count{
+ color:transparent!important;
+ background:linear-gradient(115deg,#fff8e5 0%,#e4c77f 48%,#fff2d2 100%)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;
+ -webkit-text-fill-color:transparent!important;
+}
+.dark #adminRecordsCenterModal .arc-body{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.12),transparent 34%),
+  radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.14),transparent 38%),
+  linear-gradient(180deg,#061f19 0%,#0b3329 100%)!important;
+ background-size:180px 180px,auto,auto,auto!important;
+ background-blend-mode:soft-light,normal,normal,normal!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card,
+.dark #adminRecordsCenterModal .arc-report-card,
+.dark #advancedAnalyticsSection .trend-executive-kpi,
+.dark #advancedAnalyticsSection .trend-chart-card{
+ box-shadow:0 1px 2px rgba(0,0,0,.2),0 14px 30px -12px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.055)!important;
+ border-color:rgba(201,164,93,.23)!important;
+}
+/* Quiet serial watermark; the counter is decorative and cannot cover card actions. */
+#adminRecordsCenterModal .arc-report-grid{counter-reset:arc-report-card}
+#adminRecordsCenterModal .arc-report-grid>.arc-report-card{
+ counter-increment:arc-report-card;position:relative;isolation:isolate;
+}
+#adminRecordsCenterModal .arc-report-grid>.arc-report-card:after{
+ content:counter(arc-report-card,decimal-leading-zero);
+ position:absolute;z-index:0;left:16px;bottom:18px;
+ color:currentColor;opacity:.045;font-size:clamp(38px,5vw,58px);
+ font-weight:1000;line-height:1;letter-spacing:-.05em;
+ pointer-events:none;user-select:none;
+}
+#adminRecordsCenterModal .arc-report-grid>.arc-report-card>*{position:relative;z-index:1}
+/* Smooth, consistent motion; preserve reduced-motion preferences. */
+#adminRecordsCenterModal .arc-pulse-card,
+#adminRecordsCenterModal .arc-report-card,
+#adminRecordsCenterModal .arc-executive-nav button,
+#adminRecordsCenterModal .arc-btn,
+#advancedAnalyticsSection .trend-executive-kpi,
+#advancedAnalyticsSection .trend-chart-card{
+ transition-property:transform,box-shadow,border-color,background-color!important;
+ transition-duration:.26s!important;
+ transition-timing-function:cubic-bezier(.22,1,.36,1)!important;
+}
+#adminRecordsCenterModal .arc-pulse-card:hover,
+#adminRecordsCenterModal .arc-report-card:hover,
+#advancedAnalyticsSection .trend-executive-kpi:hover,
+#advancedAnalyticsSection .trend-chart-card:hover{transform:translateY(-3px)}
+#adminRecordsCenterModal .arc-pulse-card:active,
+#adminRecordsCenterModal .arc-report-card:active,
+#adminRecordsCenterModal .arc-btn:active,
+#adminRecordsCenterModal .arc-executive-nav button:active{transform:scale(.985)}
+/* Gold sheen is reserved for the school crest and primary call-to-action. */
+@keyframes arcSchoolCrestSheen{
+ 0%,72%,100%{background-position:-165% 0,center}
+ 88%{background-position:165% 0,center}
+}
+@keyframes arcPrimaryCtaSheen{
+ 0%,72%,100%{background-position:-160% 0,center}
+ 88%{background-position:160% 0,center}
+}
+#adminRecordsCenterModal .arc-head>div:first-child:before{
+ background-image:linear-gradient(115deg,transparent 37%,rgba(255,255,255,.38) 49%,transparent 61%),url("./logo.png")!important;
+ background-size:230% 100%,calc(100% - 9px) calc(100% - 9px)!important;
+ background-position:-165% 0,center!important;
+ animation:arcSchoolCrestSheen 8s ease-in-out infinite;
+ box-shadow:0 10px 24px rgba(0,0,0,.22),0 0 0 1px rgba(244,231,198,.28),inset 0 1px 0 rgba(255,255,255,.9)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar .arc-btn.teal{
+ background-image:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.42) 49%,transparent 63%),linear-gradient(135deg,#f5e6c4,#d3b36f)!important;
+ background-size:220% 100%,100% 100%!important;background-position:-160% 0,center!important;
+ animation:arcPrimaryCtaSheen 7s ease-in-out infinite;
+}
+#adminRecordsCenterModal .arc-body,
+#advancedAnalyticsSection{
+ scrollbar-width:thin;scrollbar-color:#b7c9bd transparent;
+}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar,
+#advancedAnalyticsSection::-webkit-scrollbar{width:7px;height:7px}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar-thumb,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-thumb,
+#advancedAnalyticsSection::-webkit-scrollbar-thumb{
+ border:2px solid transparent;border-radius:99px;
+ background:linear-gradient(180deg,#7eaa94,#c9a45d) padding-box;
+}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar-track,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-track,
+#advancedAnalyticsSection::-webkit-scrollbar-track{background:transparent}
+.dark #adminRecordsCenterModal .arc-body::-webkit-scrollbar-thumb,
+.dark #adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-thumb,
+.dark #advancedAnalyticsSection::-webkit-scrollbar-thumb{
+ background:linear-gradient(180deg,#397d65,#b89656) padding-box;
+}
+@media(prefers-reduced-motion:reduce){
+ #adminRecordsCenterModal .arc-head>div:first-child:before,
+ #adminRecordsCenterModal .arc-pulse-bar .arc-btn.teal{animation:none!important}
+}
+</style>
 </style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
