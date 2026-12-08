@@ -1092,7 +1092,8 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
-    expect(await attendanceGrid.locator(".pe-class-name").allTextContents()).not.toContainEqual(expect.stringMatching(/[٠-٩۰-۹]/));
+    const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
+    expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
 
