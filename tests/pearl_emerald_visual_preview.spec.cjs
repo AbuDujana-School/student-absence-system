@@ -1055,7 +1055,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         const safe = (value + 1440) % 1440;
         return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
       };
-      db.classes = ["1/9", "2/9", "1/10", "2/10", "1/11", "2/11", "1/12", "2/12"];
+      db.classes = ["1/9", "2/9", "1/10", "2/10", "3/11", "2/11", "3/12", "2/12"];
       db.students = [];
       db.attendance = {
         [today + "_1/9_p1"]: { teacher: "fixture", records: {} },
@@ -1092,6 +1092,8 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator(".pe-grade-col").nth(3)).toHaveAttribute("data-grade", "12");
     await expect(attendanceGrid.locator(".pe-class-card")).toHaveCount(8);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
+    await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
+    await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-name')).toHaveText("12/3");
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
     expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
@@ -1101,7 +1103,21 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     expect(lightGradePaint).toContain("rgb(237, 242, 248)");
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(darkGradePaint).toContain("rgb(38, 54, 74)");
+    expect(darkGradePaint).toContain("rgb(41, 58, 80)");
+    const darkClassContrast = await page.evaluate(() => {
+      const labels = Array.from(document.querySelectorAll("#classesGrid .pe-class-name"));
+      const read = selector => getComputedStyle(document.querySelector(selector)).backgroundImage;
+      return {
+        labels: labels.map(el => ({ color: getComputedStyle(el).color, fill: getComputedStyle(el).webkitTextFillColor, visible: getComputedStyle(el).visibility, opacity: getComputedStyle(el).opacity })),
+        grade11: read('#classesGrid [data-grade="11"] .pe-class-card'),
+        grade12: read('#classesGrid [data-grade="12"] .pe-class-card')
+      };
+    });
+    expect(darkClassContrast.labels.length).toBe(8);
+    expect(darkClassContrast.labels.every(item => item.color === "rgb(255, 255, 255)" && item.fill === "rgb(255, 255, 255)" && item.visible === "visible" && item.opacity === "1")).toBe(true);
+    expect(darkClassContrast.grade11).not.toBe(darkClassContrast.grade12);
+    expect(darkClassContrast.grade11).toContain("rgb(67, 43, 29)");
+    expect(darkClassContrast.grade12).toContain("rgb(23, 60, 92)");
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
@@ -1170,6 +1186,11 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     const behaviorGrid = page.locator("#behaviorClassesGrid");
     await expect(behaviorGrid.locator(".pe-grade-col")).toHaveCount(4);
     await expect(behaviorGrid.locator(".pe-class-card")).toHaveCount(8);
+    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
+    await behaviorGrid.locator('.pe-class-card[data-class-key="3/11"]').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("11/3");
+    await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
     await page.screenshot({ path: save("15-behavior-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
