@@ -10231,35 +10231,52 @@ async function backToDashboardSelection() {
 }
 
 /* ============ Attendance Grid ============ */
-function renderClassesGrid() {
-  const container = document.getElementById('classesGrid'); if (!container) return;
-  container.innerHTML = '';
-  const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.attendance[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-emerald-50 via-teal-50 to-white dark:from-slate-800 dark:to-emerald-950/40 border-2 border-emerald-200/50 hover:border-emerald-400 shadow-sm hover:shadow-emerald-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassAttendance(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-emerald-600 dark:text-emerald-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-emerald-100">${rec}/8</span>`;
-    container.appendChild(btn);
+function renderPearlClassGrid(containerId,mode){
+ const el=document.getElementById(containerId);if(!el)return;el.innerHTML='';el.classList.add('pe-cols-4');
+ const today=getOmanLocalDate(),attendance=mode==='attendance',store=attendance?(db.attendance||{}):(db.behaviors||{});
+ const grades=[{id:9,label:'التاسع'},{id:10,label:'العاشر'},{id:11,label:'الحادي عشر'},{id:12,label:'الثاني عشر'}],groups=new Map(grades.map(g=>[g.id,[]]));
+ sortClassesList(db.classes).forEach(c=>{const p=getSchoolClassOrderParts(c),g=p&&groups.has(p.grade)?p.grade:12;groups.get(g).push(c);});
+ grades.forEach(g=>{
+  const col=document.createElement('section');col.className='pe-grade-col';col.dataset.grade=String(g.id);
+  const head=document.createElement('div');head.className='pe-grade-head';head.innerHTML='<span>'+g.label+'</span><span class="pe-grade-count">'+groups.get(g.id).length+' صفوف</span>';
+  const list=document.createElement('div');list.className='pe-grade-list';
+  groups.get(g.id).forEach(c=>{
+   let rec=0;for(let p=1;p<=8;p++)if(store[today+'_'+c+'_p'+p])rec++;
+   const b=document.createElement('button');b.type='button';b.className='pe-class-card';b.onclick=()=>attendance?openClassAttendance(c):openClassBehavior(c);
+   const n=document.createElement('span');n.className='pe-class-name';n.dir='ltr';n.textContent=formatClassName(c);
+   const s=document.createElement('span');s.className='pe-class-stat '+(rec?'is-done':'is-empty');
+   if(rec)s.innerHTML='<i class="pe-dot"></i><span>رُصد '+rec+'</span>';else s.textContent='لم يُرصد';
+   b.append(n,s);list.appendChild(b);
   });
+  col.append(head,list);el.appendChild(col);
+ });
 }
+function renderClassesGrid(){renderPearlClassGrid('classesGrid','attendance');}
 function openClassAttendance(className) { pendingTargetClass = className; pendingMode = 'attendance'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-emerald-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
 function openClassBehavior(className) { pendingTargetClass = className; pendingMode = 'behavior'; pendingPeriod = 1; document.getElementById('selectPeriodModalTitle').innerHTML = `<i class="fa-solid fa-clock text-teal-600"></i> اختر الحصة لصف ${ltrHtml(className)}`; renderPeriodButtons(); document.getElementById('selectPeriodModal').classList.remove('hidden'); }
 
 /* ============ Unified Period Buttons ============ */
-function renderPeriodButtons() {
-  const grid = document.getElementById('periodButtonsGrid'); if (!grid) return;
-  const isAtt = pendingMode === 'attendance'; grid.innerHTML = '';
-  for (let i = 1; i <= 8; i++) {
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'period-btn text-white rounded-2xl p-4 flex flex-col items-center justify-center gap-2';
-    btn.style.background = `linear-gradient(135deg, ${UNIFIED_PERIOD_GRADIENT.from} 0%, ${UNIFIED_PERIOD_GRADIENT.via} 50%, ${UNIFIED_PERIOD_GRADIENT.to} 100%)`;
-    btn.style.boxShadow = `0 6px 20px -6px ${UNIFIED_PERIOD_GRADIENT.shadow}`;
-    btn.innerHTML = `<span class="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl font-black pointer-events-none shadow-inner border border-white/30">${i}</span><span class="font-extrabold text-sm pointer-events-none">${periodNamesMap[i]}</span><span class="text-[10px] text-white/80 font-bold pointer-events-none mt-0.5">${isAtt ? '📋 غياب' : '⚖️ سلوك'}</span>`;
-    btn.onclick = () => confirmPeriodSelection(i);
-    grid.appendChild(btn);
-  }
+function renderPeriodButtons(){
+ const grid=document.getElementById('periodButtonsGrid');if(!grid)return;
+ const att=pendingMode==='attendance',today=getOmanLocalDate(),store=att?(db.attendance||{}):(db.behaviors||{}),schedule=dutyData().periods||[],now=omanNowParts();
+ const title=document.getElementById('selectPeriodModalTitle'),sub=document.getElementById('periodModalSub'),pill=document.getElementById('periodModalClassPill');
+ if(title)title.textContent='اختر الحصة';if(sub)sub.textContent=(att?'رصد الغياب':'رصد السلوك')+' • الخطوة ٢ من ٣';if(pill)pill.textContent=pendingTargetClass?'صف '+formatClassName(pendingTargetClass):'اختيار الحصة';
+ grid.innerHTML='';
+ for(let i=1;i<=8;i++){
+  const k=today+'_'+pendingTargetClass+'_p'+i,p=schedule[i-1]||{},s=toMinutes(p.start),e=toMinutes(p.end),valid=s!==null&&e!==null&&e>s,recorded=!!store[k];
+  let state='is-upcoming',label='قادمة';if(recorded){state='is-recorded';label='مرصودة';}else if(valid&&now&&now.minutes>=s&&now.minutes<=e){state='is-current';label='الحصة الجارية';}else if(valid&&now&&now.minutes>e){state='is-missed';label='لم تُرصد';}
+  const b=document.createElement('button');b.type='button';b.className='pe-period-card '+state;b.onclick=()=>confirmPeriodSelection(i);
+  const right=document.createElement('span');right.className='pe-period-right';
+  const num=document.createElement('span');num.className='pe-period-num';num.textContent=String(i);
+  const info=document.createElement('span');info.className='pe-period-info';
+  const name=document.createElement('span');name.className='pe-period-name';name.textContent=periodNamesMap[i];
+  const time=document.createElement('span');time.className='pe-period-time';time.textContent=valid?String(p.start)+' – '+String(p.end):'التوقيت غير محدد';
+  info.append(name,time);right.append(num,info);
+  const left=document.createElement('span');left.className='pe-period-left';
+  const badge=document.createElement('span');badge.className='pe-period-badge';badge.textContent=label;
+  const arrow=document.createElement('i');arrow.className='fa-solid fa-chevron-left pe-period-arrow';left.append(badge,arrow);
+  b.append(right,left);grid.appendChild(b);
+ }
 }
 function closeSelectPeriodModal() { document.getElementById('selectPeriodModal').classList.add('hidden'); pendingTargetClass = null; }
 async function confirmPeriodSelection(periodNum) {
@@ -10826,19 +10843,7 @@ function printMorningAssemblyLatenessReport() {
   w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير التأخر عن الطابور الصباحي</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;padding:18px;color:#172033}h1{text-align:center;font-size:22px;margin:0 0 6px}p{text-align:center;color:#555;font-size:12px;margin:0 0 14px}.summary{display:flex;gap:8px;margin:10px 0 14px}.summary span{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px;text-align:center;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right;vertical-align:top}th{background:#2b4157;color:#fff}.tier-white{background:#fff;color:#24384c}.tier-yellow{background:#fef3c7;color:#713f12}.tier-red{background:#fee2e2;color:#991b1b;font-weight:bold}.tier-black{background:#354c63;color:#fff;font-weight:bold}.tier-black td{color:#fff}.tier-yellow td,.tier-red td{color:inherit}td small{display:block;font-size:9px;margin-top:4px;font-weight:bold}@media print{body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>تقرير التأخر عن الطابور الصباحي</h1><p>مدرسة أبو دجانة الأنصاري · العام الدراسي '+escapeHtml(adminReportHostElement('morningAssemblyReportYear')?.value||'')+' · الفترة: '+escapeHtml(window.__morningAssemblyReportPeriodLabel||'من سبتمبر إلى يونيو')+' · كل 4 تأخيرات = يوم غياب مستقل</p><div class="summary"><span>الطلاب: '+filtered.length+'</span><span>مرات التأخر: '+filtered.reduce((s,x)=>s+x.count,0)+'</span><span>أيام الغياب: '+filtered.reduce((s,x)=>s+x.absenceDays,0)+'</span></div><table><thead><tr><th>#</th><th>اسم الطالب / الصف</th><th>مرات التأخر</th><th>أيام الغياب</th><th>التواريخ والأوقات</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>');
   w.document.close();
 }
-function renderBehaviorClassesGrid() {
-  const container = document.getElementById('behaviorClassesGrid'); if (!container) return;
-  container.innerHTML = '';
-  const today = getOmanLocalDate();
-  sortClassesList(db.classes).forEach(c => {
-    let rec = 0; for (let p = 1; p <= 8; p++) if (db.behaviors && db.behaviors[`${today}_${c}_p${p}`]) rec++;
-    const btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'group relative bg-gradient-to-br from-teal-50 via-cyan-50 to-white dark:from-slate-800 dark:to-teal-950/40 border-2 border-teal-200/50 hover:border-teal-400 shadow-sm hover:shadow-teal-500/20 rounded-3xl p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-3 active:scale-95 hover:-translate-y-1 transition-all duration-300';
-    btn.onclick = () => openClassBehavior(c);
-    btn.innerHTML = `<div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-400 to-cyan-600 text-white shadow-md flex items-center justify-center pointer-events-none"><i class="fa-solid fa-users text-lg"></i></div><span class="text-lg sm:text-xl font-black text-slate-800 dark:text-white pointer-events-none">صف <span dir="ltr" class="text-teal-600 dark:text-teal-400">${formatClassName(c)}</span></span><span class="text-[10px] bg-white/80 dark:bg-slate-900/80 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full font-bold shadow-sm pointer-events-none border border-teal-100">${rec}/8</span>`;
-    container.appendChild(btn);
-  });
-}
+function renderBehaviorClassesGrid(){renderPearlClassGrid('behaviorClassesGrid','behavior');}
 function getBehaviorTypesFromRecord(record){
   if(!record||typeof record!=="object")return record&&record!=="normal"?[String(record)]:[];
   const raw=Array.isArray(record.types)?record.types:Array.isArray(record.type)?record.type:[record.type];
