@@ -3639,6 +3639,27 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 @media(max-height:620px){.pe-pm-header{padding-top:max(7px,env(safe-area-inset-top));padding-bottom:8px}.pe-pm-steps{margin-top:7px}.pe-pm-body{padding-top:6px}.pe-period-name{font-size:11px}.pe-period-time{font-size:9px}}
 @media(max-width:360px){.pe-pm-header{padding-left:9px;padding-right:9px}.pe-pm-body{padding-left:7px;padding-right:7px}.pe-pm-class-pill{font-size:10px;padding:6px 7px}.pe-period-left{gap:3px}.pe-period-badge{font-size:7px;padding:4px 4px}}
 </style>
+
+<style id="pearl-emerald-royale-cascade-fix">
+/* Keep the new grade palette above legacy theme overrides that target #classesGrid button. */
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,rgba(255,255,255,.92),rgba(223,242,233,.86))!important;border:1px solid rgba(23,113,91,.24)!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,rgba(232,246,240,.94),rgba(198,231,218,.88))!important;border:1px solid rgba(15,93,74,.34)!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,rgba(255,253,247,.95),rgba(244,232,202,.88))!important;border:1px solid rgba(200,161,82,.45)!important;box-shadow:0 6px 16px -6px #0f5d4a24,inset 0 1px 0 #ffffffb3!important}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card,
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#136954,#093f33)!important;border:1px solid rgba(218,179,98,.62)!important;box-shadow:0 8px 20px -6px #093f3357,inset 0 1px 0 #ecd9a959!important}
+.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,
+.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card{background:linear-gradient(155deg,rgba(16,55,45,.94),rgba(10,38,31,.96))!important;border-color:rgba(82,183,148,.3)!important}
+.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,
+.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card{background:linear-gradient(155deg,rgba(13,68,55,.96),rgba(8,43,35,.97))!important;border-color:rgba(52,211,153,.35)!important}
+.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,
+.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card{background:linear-gradient(155deg,rgba(58,46,22,.94),rgba(32,25,12,.97))!important;border-color:rgba(218,179,98,.45)!important}
+.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card,
+.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card{background:linear-gradient(155deg,#0f5d4a,#072c23)!important;border-color:rgba(236,217,169,.58)!important}
+#selectPeriodModal.pe-period-modal>.pe-pm-shell{background:transparent!important;box-shadow:none!important}
+</style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
 
