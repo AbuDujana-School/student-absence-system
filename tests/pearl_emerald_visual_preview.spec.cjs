@@ -1186,6 +1186,11 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     const behaviorGrid = page.locator("#behaviorClassesGrid");
     await expect(behaviorGrid.locator(".pe-grade-col")).toHaveCount(4);
     await expect(behaviorGrid.locator(".pe-class-card")).toHaveCount(8);
+    await expect(behaviorGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
+    await behaviorGrid.locator('.pe-class-card[data-class-key="3/11"]').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator("#pePeriodClassPill")).toContainText("11/3");
+    await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(behaviorGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("لم يُرصد");
     await page.screenshot({ path: save("15-behavior-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
