@@ -10453,9 +10453,9 @@ function refreshMorningAssemblyLatenessCard() {
   card.classList.toggle('hidden', !show);
   const status = document.getElementById('morningAssemblyLatenessCardStatus');
   if (status && show) {
-    if (canViewMorningAssemblyLatenessReport(activeUser) && !canUseMorningAssemblyLateness()) status.textContent = 'صلاحية الاطلاع على التقرير فقط';
-    else if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير — متاح في أي وقت';
-    else if (activeUser?.type === 'custom') status.textContent = 'صلاحية استثنائية مفعلة';
+    if (canViewMorningAssemblyLatenessReport(activeUser) && !canAccessMorningAssemblyLateness(activeUser)) status.textContent = 'صلاحية الاطلاع على التقرير فقط';
+    else if (isGeneralAdminUser(activeUser)) status.textContent = 'صلاحية المدير · الرصد متاح حتى 9:00 صباحاً';
+    else if (activeUser?.type === 'custom') status.textContent = 'صلاحية القسم · الرصد متاح حتى 9:00 صباحاً';
     else if (activeUser?.permissions?.morningAssemblyLatenessNonDuty === true && !isTeacherOnDutyToday(activeUser.name)) status.textContent = 'صلاحية تسجيل لغير المناوب · 7:00–9:00 صباحاً';
     else status.textContent = 'مناوب اليوم · التسجيل متاح من 7:00 إلى 9:00 صباحاً';
   }
