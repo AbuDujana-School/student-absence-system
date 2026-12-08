@@ -82,3 +82,15 @@ test("the Edge Function rejects recording after 09:00:00 in Oman time", () => {
   assert.match(html, /<= 9\*3600;/);
   assert.match(html, /أُغلق الرصد بعد 9:00 صباحاً|حتى 9:00 صباحاً/);
 });
+
+
+test("date filtering preserves distinct student IDs even when names and classes match", () => {
+  const context = loadReportDateHelpers();
+  const rows = [
+    { studentId: 101, name: "اسم متشابه", className: "9/1", events: [{ late_date: "2026-10-01" }] },
+    { studentId: 102, name: "اسم متشابه", className: "9/1", events: [{ late_date: "2026-10-02" }] },
+  ];
+  const filtered = context.filterMorningAssemblyReportRowsByDate(rows, "2026-09-01", "2026-10-31");
+  assert.equal(filtered.length, 2, "unique student IDs must remain separate");
+  assert.deepEqual(Array.from(filtered, row => row.studentId).sort(), [101, 102]);
+});
