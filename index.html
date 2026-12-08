@@ -10358,7 +10358,7 @@ function setPearlPeriodHeader() {
 }
 /* ============ Unified Period Buttons ============ */
 function pearlPeriodTimeToMinutes(value) {
-  const match = String(value || '').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+  const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;
   const hour = Number(match[1]), minute = Number(match[2]);
   return hour <= 23 && minute <= 59 ? hour * 60 + minute : null;
