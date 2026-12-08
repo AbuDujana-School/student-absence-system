@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-08-class-grid-cache-refresh-1">
+<meta name="app-build" content="2026-12-08-arabic-grade-section-label-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -3989,10 +3989,38 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
   color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.42)!important;
 }
 
-/* Numeric class labels paint in the same order as their text content, regardless of RTL ancestors. */
-#classesGrid .pe-class-name > .pe-class-label-ltr,#behaviorClassesGrid .pe-class-name > .pe-class-label-ltr,#selectPeriodModal .pe-pm-class-pill > .pe-class-label-ltr{
- direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;display:inline-block!important;white-space:nowrap!important;text-align:center!important;
+/* Arabic, explicit grade/section labels: each number is isolated from RTL text.
+   Desktop/tablet: one RTL row. Narrow phones: two readable rows within each of the four grade columns. */
+.pe-class-label-ar{
+  display:inline-flex!important;flex-direction:row!important;align-items:baseline!important;justify-content:center!important;
+  direction:rtl!important;unicode-bidi:isolate!important;white-space:nowrap!important;gap:.32em!important;
+  max-width:100%!important;vertical-align:middle!important;line-height:1.15!important;
 }
+.pe-class-label-ar .pe-class-pair{
+  display:inline-flex!important;flex-direction:row!important;align-items:baseline!important;justify-content:center!important;
+  direction:rtl!important;unicode-bidi:isolate!important;white-space:nowrap!important;gap:.2em!important;
+}
+.pe-class-label-ar .pe-class-word{direction:rtl!important;unicode-bidi:isolate!important;white-space:nowrap!important}
+.pe-class-label-ar .pe-class-number,.pe-class-label-ar .pe-class-separator{
+  display:inline-block!important;direction:ltr!important;unicode-bidi:isolate!important;white-space:nowrap!important;
+  font-variant-numeric:lining-nums tabular-nums!important;
+}
+#classesGrid .pe-class-label-ar,#behaviorClassesGrid .pe-class-label-ar{
+  font-size:inherit!important;font-weight:inherit!important;
+}
+@media(max-width:430px){
+  #classesGrid .pe-class-label-ar,#behaviorClassesGrid .pe-class-label-ar{
+    flex-direction:column!important;align-items:center!important;gap:1px!important;line-height:1.02!important;
+  }
+  #classesGrid .pe-class-label-ar .pe-class-pair,#behaviorClassesGrid .pe-class-label-ar .pe-class-pair{
+    justify-content:center!important;gap:.22em!important;
+  }
+  #classesGrid .pe-class-name,#behaviorClassesGrid .pe-class-name{
+    min-height:25px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  }
+  #classesGrid .pe-class-card,#behaviorClassesGrid .pe-class-card{min-height:66px!important;gap:4px!important}
+}
+#selectPeriodModal .pe-pm-class-pill .pe-class-label-ar{font-size:inherit!important}
 #classesGrid .pe-grade-head,#behaviorClassesGrid .pe-grade-head{min-width:0!important;text-align:center!important;white-space:normal!important}
 #classesGrid .pe-grade-title,#behaviorClassesGrid .pe-grade-title{direction:rtl!important;unicode-bidi:plaintext!important;white-space:normal!important;text-align:center!important;line-height:1.2!important}
 
@@ -10653,11 +10681,21 @@ function peLatinDigits(value) {
   return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => {const a='٠١٢٣٤٥٦٧٨٩',p='۰۱۲۳۴۵۶۷۸۹',i=a.indexOf(digit);return String(i>=0?i:p.indexOf(digit));});
 }
 function peClassLabelMarkup(parts, fallback) {
-  const label = parts
-    ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}`
-    : peLatinDigits(formatClassName(fallback));
-  // Force the entire label to remain one LTR run, even inside RTL themes.
-  return `<bdi class="pe-class-label-ltr" dir="ltr" lang="en">${escapeHtml(label)}</bdi>`;
+  const resolved = parts || getSchoolClassOrderParts(fallback);
+  if (!resolved) {
+    const raw = peLatinDigits(formatClassName(fallback));
+    const safe = escapeHtml(raw);
+    return `<span class="pe-class-label-ar" dir="rtl" lang="ar" aria-label="صف ${safe}">
+      <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number pe-class-grade-number" dir="ltr">${safe}</bdi></span>
+    </span>`;
+  }
+  const grade = escapeHtml(peLatinDigits(resolved.grade));
+  const section = escapeHtml(peLatinDigits(resolved.section));
+  const spokenLabel = `صف ${peLatinDigits(resolved.grade)} \\ شعبة ${peLatinDigits(resolved.section)}`;
+  return `<span class="pe-class-label-ar" dir="rtl" lang="ar" aria-label="${escapeHtml(spokenLabel)}">
+    <span class="pe-class-pair pe-class-grade-pair"><span class="pe-class-word">صف</span><bdi class="pe-class-number pe-class-grade-number" dir="ltr">${grade}</bdi></span>
+    <span class="pe-class-pair pe-class-section-pair"><bdi class="pe-class-separator" dir="ltr">&#92;</bdi><span class="pe-class-word">شعبة</span><bdi class="pe-class-number pe-class-section-number" dir="ltr">${section}</bdi></span>
+  </span>`;
 }
 function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
@@ -10677,8 +10715,8 @@ function renderPearlClassGrid(container, mode) {
         if (store[`${today}_${item.key}_p${period}`]) recorded++;
       }
       const displayName = item.parts
-        ? `${item.parts.grade}/${item.parts.section}`
-        : peLatinDigits(formatClassName(item.key));
+        ? `صف ${peLatinDigits(item.parts.grade)} \\ شعبة ${peLatinDigits(item.parts.section)}`
+        : `صف ${peLatinDigits(formatClassName(item.key))}`;
       const displayMarkup = peClassLabelMarkup(item.parts, item.key);
       const status = recorded
         ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
@@ -10782,7 +10820,7 @@ async function confirmPeriodSelection(periodNum) {
     document.getElementById('activePeriodText').textContent = pText;
     document.getElementById('classesView').classList.add('hidden');
     document.getElementById('attendanceView').classList.remove('hidden');
-    document.getElementById('selectedClassTitle').innerHTML = `رصد صف ${ltrHtml(selectedClass)}`;
+    document.getElementById('selectedClassTitle').innerHTML = `رصد ${peClassLabelMarkup(getSchoolClassOrderParts(selectedClass), selectedClass)}`;
     document.getElementById('attendanceSearch').value = '';
     loadSessionAttendance();
   } else {
@@ -10793,7 +10831,7 @@ async function confirmPeriodSelection(periodNum) {
     document.getElementById('activeBehaviorPeriodText').textContent = pText;
     document.getElementById('behaviorClassesView').classList.add('hidden');
     document.getElementById('behaviorSessionView').classList.remove('hidden');
-    document.getElementById('selectedBehaviorClassTitle').innerHTML = `رصد سلوكيات صف ${ltrHtml(selectedBehaviorClass)}`;
+    document.getElementById('selectedBehaviorClassTitle').innerHTML = `رصد سلوكيات ${peClassLabelMarkup(getSchoolClassOrderParts(selectedBehaviorClass), selectedBehaviorClass)}`;
     document.getElementById('behaviorSearch').value = '';
     loadSessionBehavior();
   }
@@ -14634,7 +14672,7 @@ if (!IS_UI_REVIEW_PREVIEW && "serviceWorker" in navigator) {
   try {
     const workerContainer = navigator.serviceWorker;
     if (workerContainer && typeof workerContainer.register === "function") {
-      Promise.resolve(workerContainer.register("./sw.js?v=20261208-class-grid-cache-refresh-1", { updateViaCache: "none" }))
+      Promise.resolve(workerContainer.register("./sw.js?v=20261208-arabic-grade-section-label-1", { updateViaCache: "none" }))
         .then(registration => {
           if (registration && typeof registration.update === "function") return registration.update();
           return undefined;
