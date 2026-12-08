@@ -627,7 +627,7 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-08-admin-absence-term-count-1");
+  assert.equal(appBuild, "2026-12-08-admin-absence-term-days-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
   assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v94';/);
