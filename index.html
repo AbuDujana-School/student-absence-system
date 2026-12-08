@@ -3677,7 +3677,7 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto mt-6">
       
 
-      <div id="adminRecordsDashboardCard" role="button" tabindex="0" aria-label="فتح القسم الإداري" onclick="openAdminRecordsCenter()" onkeydown="if(event.keyCode===13||event.keyCode===32){event.preventDefault();openAdminRecordsCenter();}" class="hidden hero-card relative overflow-hidden rounded-[2.5rem] p-8 text-white shadow-2xl border border-amber-300/50 cursor-pointer group flex flex-col justify-between min-h-[240px]" style="background:radial-gradient(circle at 15% 12%,rgba(213,166,74,.28),transparent 36%),linear-gradient(135deg,#102b45,#183653 58%,#126d70)">
+      <div id="adminRecordsDashboardCard" role="button" tabindex="0" aria-label="فتح القسم الإداري" onclick="openAdminRecordsCenter()" onkeydown="if(event.keyCode===13||event.keyCode===32){event.preventDefault();openAdminRecordsCenter();}" class="hidden hero-card arc-admin-dashboard-card relative overflow-hidden rounded-[2.5rem] p-8 text-white shadow-2xl border border-amber-300/50 cursor-pointer group flex flex-col justify-between min-h-[240px]">
         <div class="relative z-10 flex items-start justify-between"><div class="w-16 h-16 bg-white/15 backdrop-blur-md text-amber-200 rounded-3xl flex items-center justify-center text-3xl border border-white/20"><i class="fa-solid fa-landmark"></i></div><span class="rounded-xl border border-amber-200/40 bg-white/10 px-3 py-1.5 text-[10px] font-black text-amber-100">قيادة ومتابعة</span></div>
         <div class="relative z-10 mt-6"><h4 class="text-3xl font-black text-white mb-2">القسم الإداري</h4><p class="text-xs text-slate-100 font-semibold leading-6">نبض اليوم المدرسي · التقارير والطباعة · الإحصاء والاتجاهات</p></div>
         <div class="relative z-10 mt-6 flex items-center justify-between pt-4 border-t border-white/15 text-xs font-bold text-amber-100"><span>افتح مركز القيادة</span><span class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></span></div>
@@ -11888,7 +11888,7 @@ async function updateAdvancedAnalytics() {
   if (note) note.textContent = 'الفترة المعروضة: ' + visibleDates[0] + ' إلى ' + visibleDates[visibleDates.length - 1] + ' · ' + visibleDates.length + ' يوماً دراسياً · آخر 15 يوماً كحد أقصى.';
   const axisColor = section.dataset.theme === 'dark' ? '#d7e2ec' : '#526579';
   const commonOptions = {
-    responsive: true, maintainAspectRatio: false,
+    responsive: true, maintainAspectRatio: false, locale: 'en-US',
     plugins: {
       legend: { display: true, position: 'bottom', labels: { color: axisColor, usePointStyle: true, boxWidth: 8, padding: 14, font: chartFont(10) } },
       tooltip: { mode: 'index', intersect: false, titleFont: chartFont(12), bodyFont: chartFont(11), padding: 10, cornerRadius: 10 }
@@ -18663,6 +18663,72 @@ function pulseLatinizeTextNodes(root){
  while((node=walker.nextNode()))node.nodeValue=pulseEnglishDigits(node.nodeValue);
  return root;
 }
+
+/* Administrative center display-only digit normalization.
+   Raw data, IDs, attributes, inputs and database values are never changed. */
+function arcEnglishDigitsInAdmin(root){
+ var scopeSelector='#adminRecordsCenterModal, #advancedAnalyticsSection';
+ if(!root)return;
+ function insideScope(node){
+  var el=node&&node.nodeType===1?node:node&&node.parentElement;
+  return !!(el&&(el.matches(scopeSelector)||el.closest(scopeSelector)));
+ }
+ function convertTextNode(node){
+  if(!node||node.nodeType!==3||!insideScope(node))return;
+  var parent=node.parentElement;
+  if(!parent||parent.closest('script,style,textarea'))return;
+  var next=pulseEnglishDigits(node.nodeValue);
+  if(next!==node.nodeValue)node.nodeValue=next;
+ }
+ if(root.nodeType===3){convertTextNode(root);return;}
+ if(root.nodeType!==1&&root.nodeType!==9&&root.nodeType!==11)return;
+ if(root.nodeType===1&&insideScope(root)) {
+  var walker=root.ownerDocument.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  var node;while((node=walker.nextNode()))convertTextNode(node);
+ }
+ if(root.nodeType===9||root.nodeType===11||root===document.body){
+  root.querySelectorAll(scopeSelector).forEach(function(scope){
+   var walker=scope.ownerDocument.createTreeWalker(scope,NodeFilter.SHOW_TEXT),node;
+   while((node=walker.nextNode()))convertTextNode(node);
+  });
+ }
+}
+
+function arcEnsureReportWatermarks(root){
+ if(typeof document==='undefined'||!root)return;
+ var modal=null;
+ if(root.nodeType===1){
+  modal=root.matches('#adminRecordsCenterModal')?root:root.closest('#adminRecordsCenterModal');
+  if(!modal)modal=root.querySelector('#adminRecordsCenterModal');
+ }
+ if(root.nodeType===9||root.nodeType===11||root===document.body)modal=root.querySelector('#adminRecordsCenterModal');
+ if(!modal)return;
+ var cards=Array.from(modal.querySelectorAll('.arc-report-card'));
+ cards.forEach(function(card,index){
+  var mark=card.querySelector(':scope > .arc-report-watermark');
+  if(!mark){
+   mark=document.createElement('span');
+   mark.className='arc-report-watermark';
+   mark.setAttribute('aria-hidden','true');
+   card.appendChild(mark);
+  }
+  mark.textContent=String(index+1).padStart(2,'0');
+ });
+}
+
+(function(){
+ if(typeof document==='undefined'||!document.body||typeof MutationObserver==='undefined')return;
+ arcEnglishDigitsInAdmin(document.body);
+ arcEnsureReportWatermarks(document.body);
+ var observer=new MutationObserver(function(records){
+  records.forEach(function(record){
+   if(record.type==='characterData')arcEnglishDigitsInAdmin(record.target);
+   else record.addedNodes.forEach(function(node){arcEnglishDigitsInAdmin(node);arcEnsureReportWatermarks(node);});
+  });
+ });
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+
 function pulseMetricRate(count,denominator,ready){
  var n=Number(count),d=Number(denominator);
  return ready&&Number.isFinite(n)&&Number.isFinite(d)&&d>0?Number((n/d*100).toFixed(1)):null;
@@ -22180,7 +22246,860 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 }
 @media(prefers-reduced-motion:reduce){#substitutionView .subx-review-slot,#substitutionView .subx-candidate-card{transition:none!important}}
 </style>
+<style id="admin-center-royale-finish-v2">
+
+/* ==========================================================================
+   ADMIN CENTER — Emerald Pearl Atelier v2
+   Visual-only refinement. Existing IDs, data, permissions, events and logic
+   remain untouched. Deliberately overrides legacy visual layers without
+   deleting rules whose dependencies have not been proven.
+   ========================================================================== */
+#adminRecordsCenterModal{
+  --arc-ink:#173b35;--arc-forest:#0b4b3d;--arc-emerald:#126b55;
+  --arc-mint:#dcefe6;--arc-gold:#c9a45d;--arc-gold-pale:#f4e7c6;
+  --arc-paper:#fffdf8;--arc-canvas:#f4f1e8;--arc-muted:#64766f;
+  --arc-line:rgba(18,91,71,.16);
+  font-family:'Tajawal',system-ui,sans-serif;
+  color:var(--arc-ink);
+}
+#adminRecordsCenterModal{
+  background:rgba(5,25,21,.76)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(125%)!important;
+  backdrop-filter:blur(14px) saturate(125%)!important;
+}
+#adminRecordsCenterModal .arc-shell{
+  position:relative!important;
+  border:1px solid rgba(201,164,93,.48)!important;
+  border-radius:28px!important;
+  overflow:hidden!important;
+  background:var(--arc-canvas)!important;
+  box-shadow:0 36px 100px rgba(2,20,16,.48),0 0 0 5px rgba(255,255,255,.045)!important;
+}
+#adminRecordsCenterModal .arc-body{
+  min-width:0!important;
+  color:var(--arc-ink)!important;
+  background:
+    radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.14),transparent 34%),
+    radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.075),transparent 38%),
+    linear-gradient(180deg,#fffdf8 0%,#f3f0e7 100%)!important;
+  scrollbar-color:#b7c9bd transparent;
+  scrollbar-width:thin;
+}
+#adminRecordsCenterModal .arc-head{
+  position:relative!important;
+  color:#fff!important;
+  background:
+    radial-gradient(ellipse at 15% 0%,rgba(244,231,198,.2),transparent 42%),
+    linear-gradient(155deg,#082f28 0%,#0c4b3c 58%,#12664f 100%)!important;
+  border:0!important;
+}
+#adminRecordsCenterModal .arc-head:after{
+  content:"";position:absolute;pointer-events:none;
+  inset:auto 7% 0;height:2px;
+  background:linear-gradient(90deg,transparent,#c9a45d 20%,#f4e7c6 50%,#c9a45d 80%,transparent);
+}
+#adminRecordsCenterModal #arcTitle{color:#fff!important;font-weight:950!important}
+#adminRecordsCenterModal #arcSubtitle{color:#d5e8df!important}
+#adminRecordsCenterModal .arc-head>div:first-child:before{
+  content:"";display:block;flex:0 0 52px;width:52px;height:52px;margin-bottom:13px;
+  border:2px solid #d8b66f;border-radius:16px;
+  background-color:#fffaf0;background-image:url("./logo.png");
+  background-repeat:no-repeat;background-position:center;background-size:calc(100% - 9px);
+  box-shadow:0 10px 24px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9);
+}
+#adminRecordsCenterModal .arc-executive-nav{
+  display:flex!important;gap:7px!important;
+  padding:6px!important;border:1px solid rgba(244,231,198,.25)!important;
+  border-radius:20px!important;background:rgba(255,255,255,.075)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1)!important;
+}
+#adminRecordsCenterModal .arc-executive-nav button{
+  min-width:0;min-height:48px;padding:9px 13px!important;
+  border:1px solid transparent!important;border-radius:15px!important;
+  background:transparent!important;color:#d9e9e2!important;
+  font-family:inherit;font-size:13px;font-weight:900;
+  transition:background .2s ease,color .2s ease,transform .2s ease,border-color .2s ease;
+}
+#adminRecordsCenterModal .arc-executive-nav button i{color:#e8ca8b!important;font-size:17px}
+#adminRecordsCenterModal .arc-executive-nav button:hover{
+  background:rgba(255,255,255,.11)!important;color:#fff!important;transform:translateY(-1px)
+}
+#adminRecordsCenterModal .arc-executive-nav button.is-active,
+#adminRecordsCenterModal .arc-executive-nav button[aria-current="page"]{
+  color:#123d32!important;
+  background:linear-gradient(135deg,#fff1cc,#d8b66f)!important;
+  border-color:rgba(255,255,255,.55)!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18),inset 0 1px 0 #fff!important;
+}
+#adminRecordsCenterModal .arc-executive-nav button.is-active i,
+#adminRecordsCenterModal .arc-executive-nav button[aria-current="page"] i{color:#0b5945!important}
+#adminRecordsCenterModal .arc-head .arc-btn{
+  min-width:46px;min-height:46px;border-radius:15px!important;
+  color:#fff!important;background:rgba(255,255,255,.1)!important;
+  border:1px solid rgba(244,231,198,.35)!important;
+}
+#adminRecordsCenterModal .arc-head .arc-btn:hover{background:rgba(255,255,255,.2)!important}
+#adminRecordsCenterModal .arc-btn:focus-visible,
+#adminRecordsCenterModal .arc-executive-nav button:focus-visible,
+#adminRecordsCenterModal .arc-pulse-card:focus-visible,
+#adminRecordsCenterModal .arc-report-card:focus-visible{
+  outline:3px solid #c9a45d!important;outline-offset:3px!important;
+}
+
+/* Live period hero */
+#adminRecordsCenterModal .arc-pulse-bar{
+  position:relative;isolation:isolate;overflow:hidden;
+  margin:0 0 22px!important;padding:clamp(18px,2.4vw,30px)!important;
+  border:1px solid rgba(244,231,198,.55)!important;border-radius:26px!important;
+  color:#fff!important;
+  background:
+    radial-gradient(circle at 94% 0%,rgba(201,164,93,.34),transparent 36%),
+    radial-gradient(circle at 0% 100%,rgba(74,166,128,.2),transparent 42%),
+    linear-gradient(125deg,#082f28,#0d5945 62%,#14745a)!important;
+  box-shadow:0 24px 48px -30px rgba(5,53,41,.7),inset 0 1px 0 rgba(255,255,255,.15)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar:before{
+  content:"";position:absolute;z-index:-1;left:-75px;top:-145px;
+  width:260px;height:260px;border-radius:50%;
+  border:1px solid rgba(244,231,198,.2);
+  box-shadow:0 0 0 24px rgba(244,231,198,.045),0 0 0 52px rgba(244,231,198,.025);
+}
+#adminRecordsCenterModal .arc-pulse-bar-mark{
+  color:#104a3b!important;background:linear-gradient(145deg,#fff0c8,#c9a45d)!important;
+  border:0!important;box-shadow:0 10px 22px rgba(0,0,0,.2)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar-kicker{color:#f0dba9!important;font-weight:900}
+#adminRecordsCenterModal .arc-pulse-bar-copy h3{color:#fff!important;font-weight:950!important;letter-spacing:-.025em}
+#adminRecordsCenterModal .arc-pulse-bar-copy p{color:#d4e8df!important}
+#adminRecordsCenterModal .arc-pulse-bar-date,
+#adminRecordsCenterModal .arc-pulse-time-box,
+#adminRecordsCenterModal .arc-pulse-remaining{
+  color:#fff!important;background:rgba(255,255,255,.09)!important;
+  border:1px solid rgba(244,231,198,.24)!important;border-radius:17px!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar-date strong,
+#adminRecordsCenterModal .arc-pulse-bar-date small,
+#adminRecordsCenterModal .arc-pulse-time-box strong{color:#fff!important}
+#adminRecordsCenterModal .arc-pulse-bar-date span,
+#adminRecordsCenterModal .arc-pulse-remaining span{color:#f0dba9!important}
+#adminRecordsCenterModal .arc-pulse-bar-progress-head{color:#d9e9e2!important}
+#adminRecordsCenterModal .arc-pulse-bar-progress-head strong{color:#f0dba9!important}
+#adminRecordsCenterModal .arc-pulse-bar-track{
+  height:9px!important;border-radius:99px!important;overflow:hidden;
+  background:rgba(255,255,255,.15)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar-track i{
+  border-radius:99px!important;background:linear-gradient(90deg,#8ed5b4,#f0dba9 72%,#c9a45d)!important;
+  box-shadow:0 0 14px rgba(240,219,169,.45)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar-footer{color:#d9e9e2!important}
+#adminRecordsCenterModal .arc-pulse-bar .arc-btn.teal{
+  color:#103f33!important;background:linear-gradient(135deg,#f5e6c4,#d3b36f)!important;
+  border:0!important;box-shadow:0 8px 18px rgba(0,0,0,.16)!important;
+}
+
+/* Section heading */
+#adminRecordsCenterModal .arc-pulse-kpi-section{min-width:0}
+#adminRecordsCenterModal .arc-pulse-section-head{
+  display:flex;align-items:end;justify-content:space-between;gap:14px;
+  margin:0 0 15px;padding:0 2px 12px;
+  border-bottom:1px solid rgba(18,91,71,.14);
+}
+#adminRecordsCenterModal .arc-pulse-section-head>div>span{
+  color:#9a762f!important;font-size:10px!important;font-weight:950!important;letter-spacing:.13em;
+}
+#adminRecordsCenterModal .arc-pulse-section-head h3{color:#173f35!important;font-size:clamp(19px,2vw,24px)!important;font-weight:950!important}
+#adminRecordsCenterModal .arc-pulse-section-head p{color:#64766f!important;font-size:12px!important}
+#adminRecordsCenterModal .arc-pulse-section-mark{
+  display:inline-flex;align-items:center;gap:8px;padding:8px 12px;
+  color:#0e5a45!important;background:#e2f0e7!important;
+  border:1px solid rgba(18,107,85,.16)!important;border-radius:99px!important;
+  font-size:11px;font-weight:900;
+}
+
+/* Six equal, compact, interactive KPI cards — no oversized hero card */
+#adminRecordsCenterModal .arc-pulse-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-areas:none!important;gap:15px!important;align-items:stretch;
+}
+#adminRecordsCenterModal .arc-pulse-card,
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{
+  --card-accent:#397c69;
+  position:relative;isolation:isolate;display:flex!important;flex-direction:column!important;
+  align-items:stretch!important;justify-content:flex-start!important;
+  grid-area:auto!important;grid-column:auto!important;grid-row:auto!important;
+  width:100%;min-width:0;min-height:218px!important;height:auto!important;
+  padding:17px!important;gap:9px!important;text-align:right!important;
+  color:#1d4038!important;background:linear-gradient(150deg,#fffefa 0%,#f2f7f2 100%)!important;
+  border:1px solid rgba(18,91,71,.15)!important;
+  border-inline-start:4px solid var(--card-accent)!important;border-radius:21px!important;
+  box-shadow:0 12px 28px -22px rgba(12,61,47,.55),inset 0 1px 0 #fff!important;
+  cursor:pointer;overflow:hidden;
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+#adminRecordsCenterModal .arc-pulse-card:before{
+  content:"";position:absolute;z-index:-1;inset:0 0 auto;height:3px;
+  background:linear-gradient(90deg,transparent,var(--card-accent),transparent);opacity:.7;
+}
+#adminRecordsCenterModal .arc-pulse-card:after{
+  content:"";position:absolute;z-index:-1;left:-38px;bottom:-62px;width:150px;height:150px;
+  border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--card-accent) 15%,transparent),transparent 70%);
+  pointer-events:none;
+}
+#adminRecordsCenterModal .arc-pulse-card:hover{
+  transform:translateY(-3px);border-color:color-mix(in srgb,var(--card-accent) 42%,#fff)!important;
+  box-shadow:0 18px 34px -22px rgba(12,61,47,.62),inset 0 1px 0 #fff!important;
+}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="absence"]{--card-accent:#b66a52}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="escape"]{--card-accent:#a85b70}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="behavior"]{--card-accent:#a47a37}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="teacherLate"]{--card-accent:#a96c43}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="teacherAbsence"]{--card-accent:#43866b}
+#adminRecordsCenterModal .arc-pulse-card[data-arc-detail="classCoverage"]{--card-accent:#4c8790}
+#adminRecordsCenterModal .arc-pulse-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#adminRecordsCenterModal .arc-pulse-card-icon{
+  display:grid;place-items:center;flex:0 0 44px;width:44px!important;height:44px!important;
+  border-radius:15px!important;color:var(--card-accent)!important;
+  background:color-mix(in srgb,var(--card-accent) 12%,#fff)!important;
+  border:1px solid color-mix(in srgb,var(--card-accent) 18%,#fff)!important;
+  font-size:18px!important;
+}
+#adminRecordsCenterModal .arc-pulse-card-tag{
+  padding:5px 8px;border-radius:99px;background:#f7eee0;color:#8b692e;
+  border:1px solid rgba(201,164,93,.25);font-size:9px;font-weight:900;
+}
+#adminRecordsCenterModal .arc-pulse-card-title{
+  display:block;color:#24483f!important;font-size:14px!important;font-weight:950!important;line-height:1.55;
+}
+#adminRecordsCenterModal .arc-pulse-card-value{
+  display:flex!important;align-items:baseline!important;flex-wrap:wrap!important;gap:4px 8px!important;
+  margin:0!important;line-height:1.05!important;
+}
+#adminRecordsCenterModal .arc-pulse-number{
+  color:#143f34!important;font-size:clamp(38px,4vw,52px)!important;
+  font-weight:950!important;line-height:1.08!important;letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;text-shadow:none!important;
+}
+#adminRecordsCenterModal .arc-pulse-number.arc-pulse-number-compact{font-size:clamp(29px,3vw,40px)!important}
+#adminRecordsCenterModal .arc-pulse-card-unit{color:#63776e!important;font-size:11px!important;font-weight:800}
+#adminRecordsCenterModal .arc-pulse-card-secondary{
+  display:block;padding:8px 10px!important;border-radius:12px!important;
+  color:#365b4f!important;background:#eaf3ec!important;border:1px solid rgba(18,107,85,.1)!important;
+  font-size:10.5px!important;font-weight:850!important;line-height:1.55!important;
+}
+#adminRecordsCenterModal .arc-pulse-card-comparison{
+  color:#60766c!important;font-size:10px!important;font-weight:800!important;line-height:1.55;
+}
+#adminRecordsCenterModal .arc-pulse-yesterday-line{color:#60766c!important}
+#adminRecordsCenterModal .arc-pulse-yesterday-line strong{color:#24483f!important}
+#adminRecordsCenterModal .arc-pulse-card-status{
+  display:inline-flex;align-self:flex-start;max-width:100%;
+  padding:5px 9px!important;border-radius:99px!important;
+  color:#28634f!important;background:#e4f1e8!important;border:1px solid rgba(18,107,85,.12)!important;
+  font-size:9.5px!important;font-weight:900!important;line-height:1.45;
+}
+#adminRecordsCenterModal .arc-pulse-card-description{
+  display:block!important;margin-top:auto;padding-top:8px!important;
+  color:#6a7b73!important;border-top:1px solid rgba(18,91,71,.1)!important;
+  font-size:10px!important;line-height:1.6!important;text-align:right!important;
+}
+
+/* Reports and analytics */
+#adminRecordsCenterModal .arc-report-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:14px!important;align-items:stretch;
+}
+#adminRecordsCenterModal .arc-report-card{
+  position:relative;min-width:0;min-height:190px!important;padding:19px!important;
+  border-radius:21px!important;border:1px solid rgba(18,91,71,.16)!important;
+  box-shadow:0 12px 28px -22px rgba(12,61,47,.45),inset 0 1px 0 rgba(255,255,255,.8)!important;
+  transition:transform .22s ease,box-shadow .22s ease!important;overflow:hidden;
+}
+#adminRecordsCenterModal .arc-report-card:hover{transform:translateY(-3px);box-shadow:0 18px 34px -22px rgba(12,61,47,.6)!important}
+#adminRecordsCenterModal .arc-report-card[data-category="students"]{
+  color:#fff!important;background:radial-gradient(circle at 100% 0%,rgba(244,231,198,.2),transparent 48%),linear-gradient(145deg,#0e5a46,#093d32)!important;
+  border-color:rgba(201,164,93,.42)!important;
+}
+#adminRecordsCenterModal .arc-report-card[data-category="students"] strong{color:#fff!important}
+#adminRecordsCenterModal .arc-report-card[data-category="students"] .arc-report-description{color:#d4e8df!important}
+#adminRecordsCenterModal .arc-report-card[data-category="staff"]{
+  color:#4d3b18!important;background:radial-gradient(circle at 0 0,rgba(255,255,255,.7),transparent 48%),linear-gradient(145deg,#f8edcf,#e8d49e)!important;
+  border-color:rgba(164,122,55,.38)!important;
+}
+#adminRecordsCenterModal .arc-report-card[data-category="staff"] strong{color:#44330f!important}
+#adminRecordsCenterModal .arc-report-card[data-category="staff"] .arc-report-description{color:#665326!important}
+#adminRecordsCenterModal .arc-report-card .arc-report-card-foot{margin-top:auto}
+#adminRecordsCenterModal .arc-report-card .arc-report-icon{box-shadow:0 8px 18px rgba(0,0,0,.12)}
+#adminRecordsCenterModal .arc-report-date-dialog{
+  border-radius:24px!important;border:1px solid rgba(201,164,93,.55)!important;
+  box-shadow:0 30px 80px rgba(5,35,27,.32)!important;
+}
+#adminRecordsCenterModal .arc-detail-dialog{background:rgba(5,25,21,.68)!important;backdrop-filter:blur(10px)}
+#adminRecordsCenterModal .arc-detail-dialog>section{
+  border:1px solid rgba(201,164,93,.48)!important;border-top:3px solid #c9a45d!important;
+  border-radius:24px 24px 0 0!important;background:linear-gradient(180deg,#fffdf8,#f5f0e4)!important;
+  box-shadow:0 -22px 60px rgba(5,35,27,.24)!important;
+}
+#adminRecordsCenterModal .arc-detail-dialog>section>header{
+  color:#fff!important;background:linear-gradient(110deg,#0b493a,#12634f)!important;
+  border-bottom:2px solid #c9a45d!important;
+}
+#adminRecordsCenterModal .arc-detail-dialog>section>header h3{color:#fff!important}
+#adminRecordsCenterModal .arc-detail-dialog>section>header button{
+  min-width:44px;min-height:44px;border-radius:13px!important;
+  color:#fff!important;background:rgba(255,255,255,.13)!important;border:1px solid rgba(244,231,198,.35)!important;
+}
+#adminRecordsCenterModal .arc-pulse-detail-table th{background:#e3eee5!important;color:#164c3c!important;border-bottom:2px solid #c9a45d!important}
+#adminRecordsCenterModal .arc-pulse-detail-table td{color:#294b40!important}
+#adminRecordsCenterModal .arc-pulse-detail-table tbody tr:nth-child(even) td{background:#faf7ef!important}
+#adminRecordsCenterModal .arc-pulse-detail-row,
+#adminRecordsCenterModal .arc-pulse-unrecorded,
+#adminRecordsCenterModal .arc-pulse-department-group{
+  border:1px solid rgba(18,91,71,.14)!important;border-radius:17px!important;background:#fffdf8!important;
+}
+#adminRecordsCenterModal .arc-pulse-detail-meta{border-radius:15px!important;background:#f2f6ef!important}
+#adminRecordsCenterModal .arc-pulse-source-chip,
+#adminRecordsCenterModal .arc-pulse-updated-chip{background:#e0eee4!important;color:#175b45!important}
+
+/* Existing observatory keeps its data and chart rendering; visual skin only */
+#advancedAnalyticsSection{
+  --arc-ink:#173b35;--arc-forest:#0b4b3d;--arc-gold:#c9a45d;
+  border-radius:25px!important;border-color:rgba(201,164,93,.34)!important;
+}
+#advancedAnalyticsSection .trend-hero{
+  background:radial-gradient(ellipse at 92% 0%,rgba(201,164,93,.3),transparent 42%),linear-gradient(125deg,#082f28,#0d5945 65%,#14745a)!important;
+  border:1px solid rgba(201,164,93,.45)!important;border-radius:24px!important;
+  box-shadow:0 22px 44px -28px rgba(5,53,41,.65)!important;
+}
+#advancedAnalyticsSection .trend-main-title,
+#advancedAnalyticsSection .trend-main-title span{color:#fff!important}
+#advancedAnalyticsSection .trend-hero-copy{color:#d4e8df!important}
+#advancedAnalyticsSection .trend-eyebrow{color:#f0dba9!important}
+#advancedAnalyticsSection .trend-mode-switch,
+#advancedAnalyticsSection .trend-date-control{
+  border:1px solid rgba(244,231,198,.3)!important;border-radius:17px!important;
+  background:rgba(255,255,255,.09)!important;
+}
+#advancedAnalyticsSection .trend-mode-switch button{min-height:42px;border-radius:12px!important;color:#e4eee8!important}
+#advancedAnalyticsSection .trend-mode-switch button[aria-pressed="true"]{
+  color:#123d32!important;background:linear-gradient(135deg,#fff1cc,#d8b66f)!important;
+}
+#advancedAnalyticsSection .trend-date-control label{color:#f0dba9!important}
+#advancedAnalyticsSection .trend-date-control input{min-height:42px;border-radius:11px!important}
+#advancedAnalyticsSection .trend-date-control button{
+  min-height:42px;border:0!important;border-radius:11px!important;
+  color:#123d32!important;background:linear-gradient(135deg,#fff1cc,#d8b66f)!important;font-weight:900;
+}
+#advancedAnalyticsSection .trend-executive-kpi,
+#advancedAnalyticsSection .trend-chart-card{
+  border:1px solid rgba(201,164,93,.28)!important;border-radius:19px!important;
+  background:linear-gradient(155deg,#fffefa,#f3f5eb)!important;
+  box-shadow:0 12px 28px -22px rgba(12,61,47,.42),inset 0 1px 0 #fff!important;
+}
+#advancedAnalyticsSection .trend-executive-kpi strong{color:#164c3c!important}
+#advancedAnalyticsSection .trend-section-heading h3{color:#173f35!important}
+#advancedAnalyticsSection .trend-section-kicker{color:#9a762f!important}
+#advancedAnalyticsSection .trend-period-chip{color:#175b45!important;background:#e2f0e7!important;border:1px solid rgba(18,107,85,.15)!important}
+#advancedAnalyticsSection button:focus-visible,
+#advancedAnalyticsSection input:focus-visible{outline:3px solid #c9a45d!important;outline-offset:2px!important}
+
+/* Desktop: branded command rail + spacious work canvas */
+@media(min-width:1100px){
+  #adminRecordsCenterModal .arc-shell{
+    display:grid!important;grid-template-columns:176px minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr)!important;width:min(1580px,100%)!important;
+  }
+  #adminRecordsCenterModal .arc-head{
+    grid-column:1!important;grid-row:1!important;min-width:0;
+    flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+    gap:18px!important;padding:24px 13px!important;border-radius:0!important;
+    background:radial-gradient(ellipse at 50% 0%,rgba(201,164,93,.24),transparent 48%),linear-gradient(180deg,#082f28,#0b493a 62%,#0d5945)!important;
+  }
+  #adminRecordsCenterModal .arc-head:after{
+    inset:0 auto 0 0!important;width:2px!important;height:auto!important;
+    background:linear-gradient(180deg,transparent,#c9a45d 20%,#f4e7c6 50%,#c9a45d 80%,transparent)!important;
+  }
+  #adminRecordsCenterModal .arc-head>div:first-child{
+    display:block!important;flex:0 0 auto!important;min-width:0!important;
+    padding:0 3px 17px;border-bottom:1px solid rgba(244,231,198,.2);
+  }
+  #adminRecordsCenterModal .arc-head>div:first-child:before{margin-bottom:13px}
+  #adminRecordsCenterModal #arcTitle{font-size:20px!important;line-height:1.4}
+  #adminRecordsCenterModal #arcSubtitle{font-size:11px!important;line-height:1.8}
+  #adminRecordsCenterModal .arc-executive-nav{
+    width:100%!important;flex-direction:column!important;align-items:stretch!important;
+    flex:0 0 auto!important;padding:7px!important;border-radius:18px!important;
+  }
+  #adminRecordsCenterModal .arc-executive-nav button{
+    width:100%;justify-content:flex-start!important;min-height:60px!important;
+    flex:0 0 auto!important;border-radius:14px!important;padding:10px 12px!important;
+  }
+  #adminRecordsCenterModal .arc-head>div.flex{
+    margin-top:auto!important;display:flex!important;flex-direction:column!important;
+    align-items:stretch!important;
+  }
+  #adminRecordsCenterModal .arc-head>div.flex .arc-btn{width:100%}
+  #adminRecordsCenterModal .arc-body{
+    grid-column:2!important;grid-row:1!important;min-height:0!important;
+    height:100%!important;padding:clamp(22px,2.5vw,38px)!important;
+  }
+  #adminRecordsCenterModal #arcDetailDialog{grid-column:1/-1!important;grid-row:1!important}
+}
+
+/* Tablet and mobile: floating bottom dock with safe-area support */
+@media(max-width:1099px){
+  #adminRecordsCenterModal{padding:0!important}
+  #adminRecordsCenterModal .arc-shell{
+    display:block!important;width:100%!important;height:100%!important;
+    border:0!important;border-radius:0!important;
+  }
+  #adminRecordsCenterModal .arc-head{
+    position:absolute!important;z-index:40!important;
+    inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px!important;
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    gap:8px!important;max-width:620px;margin-inline:auto!important;
+    padding:7px!important;border:1px solid rgba(244,231,198,.4)!important;
+    border-radius:23px!important;
+    background:linear-gradient(115deg,rgba(7,48,39,.97),rgba(13,83,65,.97))!important;
+    box-shadow:0 18px 42px rgba(3,28,22,.38),inset 0 1px 0 rgba(255,255,255,.12)!important;
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  }
+  #adminRecordsCenterModal .arc-head:after,
+  #adminRecordsCenterModal .arc-head>div:first-child{display:none!important}
+  #adminRecordsCenterModal .arc-executive-nav{
+    order:0!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;
+    padding:0!important;gap:4px!important;border:0!important;background:transparent!important;box-shadow:none!important;
+  }
+  #adminRecordsCenterModal .arc-executive-nav button{
+    display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+    align-items:center!important;justify-content:center!important;gap:4px!important;
+    min-width:0!important;min-height:54px!important;padding:6px 3px!important;
+    border-radius:15px!important;font-size:10.5px!important;white-space:nowrap;
+  }
+  #adminRecordsCenterModal .arc-executive-nav button i{font-size:17px!important}
+  #adminRecordsCenterModal .arc-head>div.flex{flex:0 0 auto!important;position:static!important;margin:0!important}
+  #adminRecordsCenterModal .arc-head .arc-btn{min-width:48px!important;min-height:54px!important;border-radius:15px!important}
+  #adminRecordsCenterModal .arc-body{
+    display:block!important;width:100%!important;height:100%!important;min-height:0!important;
+    box-sizing:border-box!important;overflow:auto!important;
+    padding:18px 14px calc(104px + env(safe-area-inset-bottom))!important;
+  }
+  #adminRecordsCenterModal #arcDetailDialog{position:absolute!important;inset:0!important}
+}
+@media(max-width:560px){
+  #adminRecordsCenterModal .arc-pulse-bar{padding:16px!important;border-radius:20px!important}
+  #adminRecordsCenterModal .arc-pulse-bar-copy h3{font-size:23px!important}
+  #adminRecordsCenterModal .arc-pulse-section-head{align-items:flex-start!important;flex-direction:column!important}
+  #adminRecordsCenterModal .arc-pulse-section-mark{align-self:flex-start}
+  #adminRecordsCenterModal .arc-pulse-grid{gap:10px!important}
+  #adminRecordsCenterModal .arc-pulse-card{min-height:204px!important;padding:13px!important;border-radius:17px!important;gap:7px!important}
+  #adminRecordsCenterModal .arc-pulse-card-icon{width:38px!important;height:38px!important;flex-basis:38px!important;border-radius:12px!important;font-size:16px!important}
+  #adminRecordsCenterModal .arc-pulse-card-title{font-size:12px!important;line-height:1.5!important}
+  #adminRecordsCenterModal .arc-pulse-number{font-size:36px!important}
+  #adminRecordsCenterModal .arc-pulse-number.arc-pulse-number-compact{font-size:27px!important}
+  #adminRecordsCenterModal .arc-pulse-card-unit{font-size:9px!important}
+  #adminRecordsCenterModal .arc-pulse-card-secondary{font-size:9px!important;padding:6px 7px!important}
+  #adminRecordsCenterModal .arc-pulse-card-comparison{font-size:9px!important}
+  #adminRecordsCenterModal .arc-pulse-card-status{font-size:8.5px!important;padding:4px 7px!important}
+  #adminRecordsCenterModal .arc-pulse-card-description{font-size:9px!important;line-height:1.5!important}
+  #adminRecordsCenterModal .arc-report-grid{gap:10px!important}
+  #adminRecordsCenterModal .arc-report-card{min-height:170px!important;padding:14px!important}
+  #adminRecordsCenterModal .arc-detail-dialog>section{max-height:calc(100dvh - 18px)!important;padding:15px!important}
+  #advancedAnalyticsSection .trend-mode-switch{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important}
+  #advancedAnalyticsSection .trend-date-control{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+  #advancedAnalyticsSection .trend-date-control input{width:100%!important;min-width:0!important}
+  #advancedAnalyticsSection .trend-date-control button{grid-column:1/-1!important;width:100%!important}
+}
+@media(max-width:379px){
+  #adminRecordsCenterModal .arc-pulse-grid,
+  #adminRecordsCenterModal .arc-report-grid{grid-template-columns:minmax(0,1fr)!important}
+  #adminRecordsCenterModal .arc-pulse-card{min-height:0!important}
+  #adminRecordsCenterModal .arc-pulse-card-description{font-size:10px!important}
+  #adminRecordsCenterModal .arc-head{inset-inline:7px!important;padding:5px!important}
+  #adminRecordsCenterModal .arc-executive-nav button{font-size:9px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #adminRecordsCenterModal *,
+  #advancedAnalyticsSection *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+</style>
+<style id="admin-center-royale-finish-v2-followups">
+
+/* Follow-up refinements: responsive detail sheet, school identity and theme parity */
+#adminRecordsCenterModal .arc-detail-dialog>section{
+  border-radius:26px!important;
+}
+@media(max-width:760px){
+  #adminRecordsCenterModal .arc-detail-dialog>section{
+    border-radius:26px 26px 0 0!important;
+  }
+}
+@media(min-width:761px){
+  #adminRecordsCenterModal .arc-detail-dialog>section{
+    border-radius:26px!important;
+  }
+}
+/* Keep the home dashboard's exact original gradient in a maintainable class. */
+#adminRecordsDashboardCard.arc-admin-dashboard-card{
+  background:
+    radial-gradient(circle at 15% 12%,rgba(213,166,74,.28),transparent 36%),
+    linear-gradient(135deg,#102b45,#183653 58%,#126d70)!important;
+}
+/* Night mode follows the application's existing html.dark switch. */
+.dark #adminRecordsCenterModal .arc-shell{
+  color:#e8f2ec!important;background:#071f1a!important;
+  border-color:rgba(201,164,93,.38)!important;
+  box-shadow:0 36px 100px rgba(0,0,0,.62),0 0 0 5px rgba(201,164,93,.035)!important;
+}
+.dark #adminRecordsCenterModal .arc-body{
+  color:#e5f0e9!important;
+  background:
+    radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.12),transparent 34%),
+    radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.14),transparent 38%),
+    linear-gradient(180deg,#061f19 0%,#0b3329 100%)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-section-head{border-bottom-color:rgba(201,164,93,.2)!important}
+.dark #adminRecordsCenterModal .arc-pulse-section-head h3{color:#edf6ef!important}
+.dark #adminRecordsCenterModal .arc-pulse-section-head p{color:#b8cec2!important}
+.dark #adminRecordsCenterModal .arc-pulse-section-head>div>span{color:#e1c27e!important}
+.dark #adminRecordsCenterModal .arc-pulse-section-mark{
+  color:#cce8d7!important;background:#123d30!important;border-color:rgba(116,184,145,.22)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card,
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card{
+  color:#e7f2eb!important;
+  background:linear-gradient(150deg,#12382e 0%,#0b2b23 100%)!important;
+  border-color:rgba(137,185,157,.22)!important;
+  box-shadow:0 14px 30px -22px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.045)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card:hover{
+  border-color:rgba(201,164,93,.52)!important;
+  box-shadow:0 18px 34px -22px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card-title{color:#eaf4ed!important}
+.dark #adminRecordsCenterModal .arc-pulse-number{color:#fff3d6!important}
+.dark #adminRecordsCenterModal .arc-pulse-card-unit,
+.dark #adminRecordsCenterModal .arc-pulse-card-comparison,
+.dark #adminRecordsCenterModal .arc-pulse-yesterday-line{color:#bdd0c5!important}
+.dark #adminRecordsCenterModal .arc-pulse-yesterday-line strong{color:#f1dfb7!important}
+.dark #adminRecordsCenterModal .arc-pulse-card-secondary{
+  color:#d4e9dc!important;background:#174333!important;border-color:rgba(116,184,145,.16)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card-status{
+  color:#d9f0e1!important;background:#164534!important;border-color:rgba(116,184,145,.2)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card-description{
+  color:#b5c9bd!important;border-top-color:rgba(201,164,93,.16)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card-tag{
+  color:#f0dcae!important;background:#493b24!important;border-color:rgba(201,164,93,.24)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-toolbar{
+  color:#e5f0e9!important;background:#103329!important;
+  border-color:rgba(201,164,93,.22)!important;box-shadow:0 8px 24px -18px #000!important;
+}
+.dark #adminRecordsCenterModal .arc-report-search{
+  color:#c1d5c9!important;background:#08271f!important;
+}
+.dark #adminRecordsCenterModal .arc-report-search input{color:#edf5ef!important}
+.dark #adminRecordsCenterModal .arc-report-search input::placeholder{color:#8ea99a!important}
+.dark #adminRecordsCenterModal .arc-report-filters button{
+  color:#d3e5d9!important;background:#174336!important;
+}
+.dark #adminRecordsCenterModal .arc-report-filters button.is-active{
+  color:#123a2e!important;background:linear-gradient(135deg,#f4e5bf,#d0ad67)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="students"]{
+  color:#edf7ef!important;background:radial-gradient(circle at 100% 0%,rgba(201,164,93,.18),transparent 48%),linear-gradient(145deg,#124b3a,#092e25)!important;
+  border-color:rgba(201,164,93,.35)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="students"] strong{color:#f5f8ed!important}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="students"] .arc-report-description{color:#c2dbcd!important}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="staff"]{
+  color:#f5e8c7!important;background:radial-gradient(circle at 0 0,rgba(255,255,255,.08),transparent 48%),linear-gradient(145deg,#4b3b22,#2e291c)!important;
+  border-color:rgba(201,164,93,.34)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="staff"] strong{color:#fff1cf!important}
+.dark #adminRecordsCenterModal .arc-report-card[data-category="staff"] .arc-report-description{color:#e3d3ad!important}
+.dark #adminRecordsCenterModal .arc-report-card .arc-report-card-foot{border-top-color:rgba(201,164,93,.2)!important}
+.dark #adminRecordsCenterModal .arc-reports-hero{color:#edf6ef!important}
+.dark #adminRecordsCenterModal .arc-reports-hero h3{color:#fff!important}
+.dark #adminRecordsCenterModal .arc-reports-hero p{color:#c0d5c8!important}
+.dark #adminRecordsCenterModal .arc-reports-count{color:#f1dfb7!important}
+.dark #adminRecordsCenterModal .arc-reports-permission-note{
+  color:#d6e7dc!important;background:#12382d!important;border-color:rgba(201,164,93,.22)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-date-backdrop{background:rgba(0,12,9,.86)!important}
+.dark #adminRecordsCenterModal .arc-report-date-dialog{
+  color:#e8f2eb!important;background:linear-gradient(145deg,#12382d,#0a281f)!important;
+  border-color:rgba(201,164,93,.4)!important;
+}
+.dark #adminRecordsCenterModal .arc-report-date-dialog>header,
+.dark #adminRecordsCenterModal .arc-report-date-dialog h3{color:#f5f0df!important}
+.dark #adminRecordsCenterModal .arc-report-date-dialog p{color:#bdd0c5!important}
+.dark #adminRecordsCenterModal .arc-report-date-dialog input,
+.dark #adminRecordsCenterModal .arc-report-date-dialog select{
+  color:#f1f6f1!important;background:#08271f!important;border-color:rgba(201,164,93,.3)!important;
+}
+.dark #adminRecordsCenterModal .arc-detail-dialog{background:rgba(0,12,9,.78)!important}
+.dark #adminRecordsCenterModal .arc-detail-dialog>section{
+  color:#e8f2eb!important;background:linear-gradient(180deg,#12382d,#09271f)!important;
+  border-color:rgba(201,164,93,.38)!important;
+  box-shadow:0 -22px 60px rgba(0,0,0,.48)!important;
+}
+.dark #adminRecordsCenterModal .arc-detail-dialog>section>header{
+  color:#fff!important;background:linear-gradient(110deg,#082f26,#10533f)!important;
+  border-bottom-color:#a9864d!important;
+}
+.dark #adminRecordsCenterModal .arc-detail-dialog>section>header h3{color:#fff!important}
+.dark #adminRecordsCenterModal .arc-pulse-detail-table th{
+  color:#e9f3ec!important;background:#174333!important;border-bottom-color:#a9864d!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-detail-table td{color:#d7e7dc!important}
+.dark #adminRecordsCenterModal .arc-pulse-detail-table tbody tr:nth-child(even) td{background:#103329!important}
+.dark #adminRecordsCenterModal .arc-pulse-detail-row,
+.dark #adminRecordsCenterModal .arc-pulse-unrecorded,
+.dark #adminRecordsCenterModal .arc-pulse-department-group{
+  color:#e6f0e9!important;background:#103329!important;border-color:rgba(201,164,93,.2)!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-detail-meta{color:#d4e5da!important;background:#174333!important}
+.dark #adminRecordsCenterModal .arc-pulse-source-chip,
+.dark #adminRecordsCenterModal .arc-pulse-updated-chip{color:#d8eee0!important;background:#174534!important}
+.dark #adminRecordsCenterModal .arc-empty,
+.dark #adminRecordsCenterModal .arc-muted{color:#b8cdc1!important}
+
+
+
+</style>
+<style id="admin-center-royale-final-polish-v3">
+/* Fine pearl grain — extremely subtle, decorative layers never intercept input. */
+#adminRecordsCenterModal .arc-body{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.14),transparent 34%),
+  radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.075),transparent 38%),
+  linear-gradient(180deg,#fffdf8 0%,#f3f0e7 100%)!important;
+ background-size:180px 180px,auto,auto,auto!important;
+ background-blend-mode:soft-light,normal,normal,normal!important;
+}
+#advancedAnalyticsSection{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),linear-gradient(145deg,#fffdf8 0%,#f2f5ed 100%)!important;
+ background-size:180px 180px,auto!important;
+ background-blend-mode:soft-light,normal!important;
+}
+/* Emerald contact shadow + restrained elevation and a luminous hairline. */
+#adminRecordsCenterModal .arc-pulse-card,
+#adminRecordsCenterModal .arc-report-card,
+#adminRecordsCenterModal .arc-report-toolbar,
+#advancedAnalyticsSection .trend-executive-kpi,
+#advancedAnalyticsSection .trend-chart-card{
+ box-shadow:0 1px 2px rgba(9,63,51,.06),0 12px 28px -8px rgba(15,93,74,.14),inset 0 1px 0 rgba(255,255,255,.82)!important;
+ border-color:rgba(18,91,71,.19)!important;
+}
+#adminRecordsCenterModal .arc-pulse-card:focus-visible,
+#adminRecordsCenterModal .arc-report-card:focus-visible,
+#advancedAnalyticsSection .trend-executive-kpi:focus-visible{
+ box-shadow:0 0 0 3px rgba(201,164,93,.24),0 12px 28px -8px rgba(15,93,74,.18),inset 0 1px 0 rgba(255,255,255,.82)!important;
+}
+#adminRecordsCenterModal .arc-pulse-number,
+#adminRecordsCenterModal .arc-reports-count,
+#advancedAnalyticsSection .trend-executive-kpi strong{
+ color:#164c3c!important;
+ font-variant-numeric:tabular-nums lining-nums!important;
+ font-feature-settings:"tnum" 1,"lnum" 1!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-number,
+.dark #adminRecordsCenterModal .arc-reports-count{
+ color:transparent!important;
+ background:linear-gradient(115deg,#fff8e5 0%,#e4c77f 48%,#fff2d2 100%)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;
+ -webkit-text-fill-color:transparent!important;
+}
+.dark #adminRecordsCenterModal .arc-body{
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 96% 0%,rgba(201,164,93,.12),transparent 34%),
+  radial-gradient(ellipse at 0% 100%,rgba(18,107,85,.14),transparent 38%),
+  linear-gradient(180deg,#061f19 0%,#0b3329 100%)!important;
+ background-size:180px 180px,auto,auto,auto!important;
+ background-blend-mode:soft-light,normal,normal,normal!important;
+}
+.dark #adminRecordsCenterModal .arc-pulse-card,
+.dark #adminRecordsCenterModal .arc-report-card,
+.dark #advancedAnalyticsSection .trend-executive-kpi,
+.dark #advancedAnalyticsSection .trend-chart-card{
+ box-shadow:0 1px 2px rgba(0,0,0,.2),0 14px 30px -12px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.055)!important;
+ border-color:rgba(201,164,93,.23)!important;
+}
+/* Quiet serial watermark is a separate decorative span; preserve the existing circular card ornament. */
+#adminRecordsCenterModal .arc-report-card{position:relative;isolation:isolate}
+#adminRecordsCenterModal .arc-report-card>.arc-report-watermark{
+ position:absolute!important;z-index:0!important;left:16px;bottom:18px;
+ color:currentColor;opacity:.045;font-size:clamp(38px,5vw,58px);
+ font-weight:1000;line-height:1;letter-spacing:-.05em;
+ pointer-events:none;user-select:none;
+}
+#adminRecordsCenterModal .arc-report-card>*:not(.arc-report-watermark){position:relative;z-index:1}
+/* Smooth, consistent motion; preserve reduced-motion preferences. */
+#adminRecordsCenterModal .arc-pulse-card,
+#adminRecordsCenterModal .arc-report-card,
+#adminRecordsCenterModal .arc-executive-nav button,
+#adminRecordsCenterModal .arc-btn,
+#advancedAnalyticsSection .trend-executive-kpi,
+#advancedAnalyticsSection .trend-chart-card{
+ transition-property:transform,box-shadow,border-color,background-color!important;
+ transition-duration:.26s!important;
+ transition-timing-function:cubic-bezier(.22,1,.36,1)!important;
+}
+#adminRecordsCenterModal .arc-pulse-card:hover,
+#adminRecordsCenterModal .arc-report-card:hover,
+#advancedAnalyticsSection .trend-executive-kpi:hover,
+#advancedAnalyticsSection .trend-chart-card:hover{transform:translateY(-3px)}
+#adminRecordsCenterModal .arc-pulse-card:active,
+#adminRecordsCenterModal .arc-report-card:active,
+#adminRecordsCenterModal .arc-btn:active,
+#adminRecordsCenterModal .arc-executive-nav button:active{transform:scale(.985)}
+/* Gold sheen is reserved for the school crest and primary call-to-action. */
+@keyframes arcSchoolCrestSheen{
+ 0%,72%,100%{background-position:-165% 0,center}
+ 88%{background-position:165% 0,center}
+}
+@keyframes arcPrimaryCtaSheen{
+ 0%,72%,100%{background-position:-160% 0,center}
+ 88%{background-position:160% 0,center}
+}
+#adminRecordsCenterModal .arc-head>div:first-child:before{
+ background-image:linear-gradient(115deg,transparent 37%,rgba(255,255,255,.38) 49%,transparent 61%),url("./logo.png")!important;
+ background-size:230% 100%,calc(100% - 9px) calc(100% - 9px)!important;
+ background-position:-165% 0,center!important;
+ animation:arcSchoolCrestSheen 8s ease-in-out infinite;
+ box-shadow:0 10px 24px rgba(0,0,0,.22),0 0 0 1px rgba(244,231,198,.28),inset 0 1px 0 rgba(255,255,255,.9)!important;
+}
+#adminRecordsCenterModal .arc-pulse-bar .arc-btn.teal{
+ background-image:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.42) 49%,transparent 63%),linear-gradient(135deg,#f5e6c4,#d3b36f)!important;
+ background-size:220% 100%,100% 100%!important;background-position:-160% 0,center!important;
+ animation:arcPrimaryCtaSheen 7s ease-in-out infinite;
+}
+#adminRecordsCenterModal .arc-body,
+#advancedAnalyticsSection{
+ scrollbar-width:thin;scrollbar-color:#b7c9bd transparent;
+}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar,
+#advancedAnalyticsSection::-webkit-scrollbar{width:7px;height:7px}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar-thumb,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-thumb,
+#advancedAnalyticsSection::-webkit-scrollbar-thumb{
+ border:2px solid transparent;border-radius:99px;
+ background:linear-gradient(180deg,#7eaa94,#c9a45d) padding-box;
+}
+#adminRecordsCenterModal .arc-body::-webkit-scrollbar-track,
+#adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-track,
+#advancedAnalyticsSection::-webkit-scrollbar-track{background:transparent}
+.dark #adminRecordsCenterModal .arc-body::-webkit-scrollbar-thumb,
+.dark #adminRecordsCenterModal .arc-detail-dialog>section::-webkit-scrollbar-thumb,
+.dark #advancedAnalyticsSection::-webkit-scrollbar-thumb{
+ background:linear-gradient(180deg,#397d65,#b89656) padding-box;
+}
+/* Native @starting-style enhancement; normal visible state remains the fallback. */
+#adminRecordsCenterModal .arc-report-card{
+ opacity:1;transform:translateY(0);
+ transition:opacity .24s cubic-bezier(.22,1,.36,1),transform .24s cubic-bezier(.22,1,.36,1);
+}
+@starting-style{
+ #adminRecordsCenterModal .arc-report-card{opacity:0;transform:translateY(8px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #adminRecordsCenterModal .arc-head>div:first-child:before,
+ #adminRecordsCenterModal .arc-pulse-bar .arc-btn.teal{animation:none!important}
+}
+</style>
+<style id="admin-center-report-contrast-v4">
+/* Report cards: readable pearl and champagne surfaces with strong text contrast. */
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"]{
+ color:#174b39!important;
+ background:linear-gradient(145deg,#fffefa 0%,#edf5ef 100%)!important;
+ border-color:rgba(18,91,71,.22)!important;
+}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"] strong{color:#174b39!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"] .arc-report-description{color:#526b5f!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"] .arc-report-card-foot{color:#8a6b31!important;border-top-color:rgba(18,91,71,.14)!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"]{
+ color:#59451e!important;
+ background:linear-gradient(145deg,#fffaf0 0%,#f2e8cf 100%)!important;
+ border-color:rgba(164,122,55,.28)!important;
+}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"] strong{color:#59451e!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"] .arc-report-description{color:#705f3c!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"] .arc-report-card-foot{color:#86642a!important;border-top-color:rgba(164,122,55,.2)!important}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card:before{
+ background:linear-gradient(90deg,#0d6a52,#c9a45d 52%,#7eaa94)!important;opacity:.9!important;
+}
+#adminRecordsCenterModal #arcReportsGrid .arc-report-card:after{border-color:rgba(18,91,71,.13)!important}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"]{
+ color:#edf7ef!important;background:radial-gradient(circle at 100% 0%,rgba(201,164,93,.16),transparent 48%),linear-gradient(145deg,#124b3a,#092e25)!important;
+ border-color:rgba(201,164,93,.35)!important;
+}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"] strong{color:#f5f8ed!important}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"] .arc-report-description{color:#c2dbcd!important}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"]{
+ color:#f5e8c7!important;background:radial-gradient(circle at 0 0,rgba(255,255,255,.08),transparent 48%),linear-gradient(145deg,#4b3b22,#2e291c)!important;
+ border-color:rgba(201,164,93,.34)!important;
+}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"] strong{color:#fff1cf!important}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"] .arc-report-description{color:#e3d3ad!important}
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="students"]:after,
+.dark #adminRecordsCenterModal #arcReportsGrid .arc-report-card[data-category="staff"]:after{border-color:rgba(201,164,93,.18)!important}
+</style>
+<style id="admin-center-pulse-circle-v5">
+/* Six KPI values stay true circular counters on every viewport. */
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
+ display:flex!important;flex:0 0 88px!important;flex-direction:column!important;flex-wrap:nowrap!important;
+ align-items:center!important;justify-content:center!important;gap:2px!important;
+ box-sizing:border-box!important;width:88px!important;min-width:88px!important;max-width:88px!important;
+ height:88px!important;min-height:88px!important;max-height:88px!important;
+ aspect-ratio:1/1!important;margin:7px auto 8px!important;padding:6px!important;
+ border:2px solid rgba(201,164,93,.48)!important;border-radius:50%!important;
+ background:radial-gradient(circle at 30% 20%,#fffefa 0%,#edf5ef 74%,#e3eee6 100%)!important;
+ box-shadow:0 8px 18px rgba(15,93,74,.12),inset 0 1px 0 #fff!important;
+ text-align:center!important;overflow:visible!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{
+ display:block!important;max-width:100%!important;margin:0!important;padding:0!important;
+ color:#164c3c!important;font-size:clamp(30px,3.3vw,39px)!important;
+ line-height:1!important;text-align:center!important;white-space:nowrap!important;
+}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number-compact{font-size:clamp(23px,2.6vw,29px)!important}
+#adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-card-unit{
+ display:block!important;max-width:100%!important;color:#60766b!important;
+ font-size:9px!important;line-height:1.2!important;text-align:center!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{
+ border-color:rgba(201,164,93,.58)!important;
+ background:radial-gradient(circle at 28% 18%,#1a503e 0%,#103629 72%,#0b2b23 100%)!important;
+ box-shadow:0 8px 20px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{
+ color:transparent!important;background:linear-gradient(115deg,#fff8e5,#e4c77f 52%,#fff2d2)!important;
+ -webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;
+}
+.dark #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-card-unit{color:#d3e5d8!important}
+@media(max-width:379px){
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value{width:78px!important;min-width:78px!important;max-width:78px!important;height:78px!important;min-height:78px!important;max-height:78px!important;flex-basis:78px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number{font-size:29px!important}
+ #adminRecordsCenterModal.arc-pulse-mode .arc-pulse-card-value .arc-pulse-number-compact{font-size:22px!important}
+}
+</style>
+<style id="admin-center-list-edge-fade-v6">
+#adminRecordsCenterModal #arcDetailDialog .arc-pulse-table-wrap{
+ -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
+ mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);
+}
+</style>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
+
+
+
 
 
 
