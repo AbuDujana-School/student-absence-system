@@ -10715,7 +10715,7 @@ function renderPearlClassGrid(container, mode) {
         if (store[`${today}_${item.key}_p${period}`]) recorded++;
       }
       const displayName = item.parts
-        ? `صف ${peLatinDigits(item.parts.grade)} شعبة ${peLatinDigits(item.parts.section)}`
+        ? `صف ${peLatinDigits(item.parts.grade)} \\ شعبة ${peLatinDigits(item.parts.section)}`
         : `صف ${peLatinDigits(formatClassName(item.key))}`;
       const displayMarkup = peClassLabelMarkup(item.parts, item.key);
       const status = recorded
