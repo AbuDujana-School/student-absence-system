@@ -3670,15 +3670,14 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
  font-variant-numeric:lining-nums tabular-nums!important;font-family:'Cairo','Tajawal',sans-serif!important;
  letter-spacing:.025em;white-space:nowrap;
 }
-#classesGrid.pe-cols-4 .pe-class-name>bdi,
-#behaviorClassesGrid.pe-cols-4 .pe-class-name>bdi,
-#selectPeriodModal .pe-pm-class-pill>bdi{
- direction:ltr!important;unicode-bidi:isolate!important;display:inline-block!important;
+/* One indivisible LTR label: do not split grade, slash and section into bidi flex items. */
+#classesGrid.pe-cols-4 .pe-class-order,
+#behaviorClassesGrid.pe-cols-4 .pe-class-order,
+#selectPeriodModal .pe-pm-class-pill .pe-class-order{
+ direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
+ display:inline-block!important;white-space:nowrap!important;text-align:center!important;
  font-variant-numeric:lining-nums tabular-nums!important;
 }
-#classesGrid.pe-cols-4 .pe-class-slash,
-#behaviorClassesGrid.pe-cols-4 .pe-class-slash,
-#selectPeriodModal .pe-pm-class-pill .pe-class-slash{display:inline-block!important;direction:ltr!important;unicode-bidi:isolate!important;padding:0 .08em}
 #classesGrid.pe-cols-4 .pe-class-name,#behaviorClassesGrid.pe-cols-4 .pe-class-name{
  font-size:clamp(16px,4.5vw,21px)!important;font-weight:1000!important;line-height:1.25!important;
  -webkit-text-fill-color:currentColor!important;opacity:1!important;visibility:visible!important;
@@ -10386,10 +10385,10 @@ function peLatinDigits(value) {
   return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => {const a='٠١٢٣٤٥٦٧٨٩',p='۰۱۲۳۴۵۶۷۸۹',i=a.indexOf(digit);return String(i>=0?i:p.indexOf(digit));});
 }
 function peClassLabelMarkup(parts, fallback) {
-  if (parts) {
-    return `<bdi dir="ltr" lang="en">${peLatinDigits(parts.grade)}</bdi><span class="pe-class-slash" aria-hidden="true">/</span><bdi dir="ltr" lang="en">${peLatinDigits(parts.section)}</bdi>`;
-  }
-  return `<bdi dir="ltr" lang="en">${escapeHtml(peLatinDigits(formatClassName(fallback)))}</bdi>`;
+  const label = parts
+    ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}`
+    : peLatinDigits(formatClassName(fallback));
+  return `<bdi class="pe-class-order" dir="ltr" lang="en">${escapeHtml(label)}</bdi>`;
 }
 function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
@@ -10411,9 +10410,7 @@ function renderPearlClassGrid(container, mode) {
       const displayName = item.parts
         ? `${item.parts.grade}/${item.parts.section}`
         : peLatinDigits(formatClassName(item.key));
-      const displayMarkup = item.parts
-        ? `<bdi dir="ltr" lang="en">${peLatinDigits(item.parts.grade)}</bdi><span class="pe-class-slash" aria-hidden="true">/</span><bdi dir="ltr" lang="en">${peLatinDigits(item.parts.section)}</bdi>`
-        : `<bdi dir="ltr" lang="en">${escapeHtml(displayName)}</bdi>`;
+      const displayMarkup = peClassLabelMarkup(item.parts, item.key);
       const status = recorded
         ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
         : '<span class="pe-class-stat is-empty">لم يُرصد</span>';
