@@ -3932,6 +3932,52 @@ html.dark #classesGrid .pe-class-stat.is-empty::before,html.dark #behaviorClasse
   #classesGrid .pe-class-card:hover,#behaviorClassesGrid .pe-class-card:hover{transform:none!important}
 }
 
+
+/* Final specificity guard: supersede the older grade-specific palette without touching its markup. */
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-grade-head,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-grade-head,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-grade-head,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-grade-head,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-grade-head,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-grade-head,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-grade-head,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-grade-head{
+  color:#fff!important;background:linear-gradient(135deg,var(--pe-grade-head-a),var(--pe-grade-head-b))!important;
+  border-color:var(--pe-grade-line)!important;
+}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card{
+  background:linear-gradient(145deg,var(--pe-grade-card-a),var(--pe-grade-card-b))!important;
+  border-color:var(--pe-grade-line)!important;
+}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-name,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-name,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-name,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-name,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-name,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-name,
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name{
+  color:var(--pe-grade-ink)!important;-webkit-text-fill-color:var(--pe-grade-ink)!important;
+}
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card:has(.pe-class-stat.is-empty),
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card:has(.pe-class-stat.is-empty),
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card:has(.pe-class-stat.is-empty),
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card:has(.pe-class-stat.is-empty),
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card:has(.pe-class-stat.is-empty),
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card:has(.pe-class-stat.is-empty),
+#classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card:has(.pe-class-stat.is-empty),
+#behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card:has(.pe-class-stat.is-empty){
+  border-style:dashed!important;border-color:rgba(225,29,72,.48)!important;
+}
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-card,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-card,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-card,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-card{
+  background:linear-gradient(145deg,var(--pe-grade-card-a),var(--pe-grade-card-b))!important;
+  border-color:var(--pe-grade-line)!important;
+}
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-name,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="9"] .pe-class-name,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-name,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="10"] .pe-class-name,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-name,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="11"] .pe-class-name,
+html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,html.dark #behaviorClassesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.42)!important;
+}
+
 </style>
 </head>
 <body class="login-mode min-h-screen flex flex-col bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 custom-scrollbar">
