@@ -3665,8 +3665,8 @@ html.dark #substitutionView .subx-candidate-card.is-current{background:linear-gr
 #classesGrid.pe-cols-4 .pe-class-name,
 #behaviorClassesGrid.pe-cols-4 .pe-class-name,
 #selectPeriodModal .pe-pm-class-pill{
- direction:ltr!important;unicode-bidi:isolate-override!important;writing-mode:horizontal-tb!important;
- display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:center;
+ direction:ltr!important;unicode-bidi:bidi-override!important;writing-mode:horizontal-tb!important;
+ display:inline-block!important;text-align:center!important;flex-direction:initial!important;
  font-variant-numeric:lining-nums tabular-nums!important;font-family:'Cairo','Tajawal',sans-serif!important;
  letter-spacing:.025em;white-space:nowrap;
 }
@@ -10386,10 +10386,10 @@ function peLatinDigits(value) {
   return String(value ?? '').replace(/[٠-٩۰-۹]/g, digit => {const a='٠١٢٣٤٥٦٧٨٩',p='۰۱۲۳۴۵۶۷۸۹',i=a.indexOf(digit);return String(i>=0?i:p.indexOf(digit));});
 }
 function peClassLabelMarkup(parts, fallback) {
-  if (parts) {
-    return `<bdi dir="ltr" lang="en">${peLatinDigits(parts.grade)}</bdi><span class="pe-class-slash" aria-hidden="true">/</span><bdi dir="ltr" lang="en">${peLatinDigits(parts.section)}</bdi>`;
-  }
-  return `<bdi dir="ltr" lang="en">${escapeHtml(peLatinDigits(formatClassName(fallback)))}</bdi>`;
+  const label = parts
+    ? `${peLatinDigits(parts.grade)}/${peLatinDigits(parts.section)}`
+    : peLatinDigits(formatClassName(fallback));
+  return escapeHtml(label);
 }
 function renderPearlClassGrid(container, mode) {
   const today = getOmanLocalDate();
@@ -10411,9 +10411,7 @@ function renderPearlClassGrid(container, mode) {
       const displayName = item.parts
         ? `${item.parts.grade}/${item.parts.section}`
         : peLatinDigits(formatClassName(item.key));
-      const displayMarkup = item.parts
-        ? `<bdi dir="ltr" lang="en">${peLatinDigits(item.parts.grade)}</bdi><span class="pe-class-slash" aria-hidden="true">/</span><bdi dir="ltr" lang="en">${peLatinDigits(item.parts.section)}</bdi>`
-        : `<bdi dir="ltr" lang="en">${escapeHtml(displayName)}</bdi>`;
+      const displayMarkup = escapeHtml(displayName);
       const status = recorded
         ? `<span class="pe-class-stat is-done"><i class="pe-dot"></i>رُصد ${peLatinDigits(recorded)}</span>`
         : '<span class="pe-class-stat is-empty">لم يُرصد</span>';
