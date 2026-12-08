@@ -1094,6 +1094,18 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-name')).toHaveText("9/1");
     await expect(attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name')).toHaveText("11/3");
     await expect(attendanceGrid.locator('[data-class-key="3/12"] .pe-class-name')).toHaveText("12/3");
+    const ltrClassDirection = await attendanceGrid.locator('[data-class-key="3/11"] .pe-class-name').evaluate(el => ({
+      direction: getComputedStyle(el).direction,
+      unicodeBidi: getComputedStyle(el).unicodeBidi,
+      childDirection: getComputedStyle(el.firstElementChild).direction,
+      childUnicodeBidi: getComputedStyle(el.firstElementChild).unicodeBidi
+    }));
+    expect(ltrClassDirection).toEqual({
+      direction: "ltr",
+      unicodeBidi: "isolate",
+      childDirection: "ltr",
+      childUnicodeBidi: "isolate"
+    });
     const renderedClassLabels = await attendanceGrid.locator(".pe-class-name").allTextContents();
     expect(renderedClassLabels.every(label => !/[٠-٩۰-۹]/.test(label))).toBe(true);
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
@@ -1140,6 +1152,8 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#periodButtonsGrid .pe-period-card")).toHaveCount(8);
     await expect(modal.locator("#pePeriodSubtitle")).toContainText("رصد الغياب");
     await expect(modal.locator("#pePeriodClassPill")).toContainText("9/1");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("direction", "ltr");
+    await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
     await expect(modal.locator(".pe-period-card.is-recorded")).toHaveCount(2);
     await expect(modal.locator(".pe-period-card.is-current")).toHaveCount(1);
     await expect(modal.locator(".pe-period-card.is-missed")).toHaveCount(1);
