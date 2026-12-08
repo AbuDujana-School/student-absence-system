@@ -627,11 +627,11 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   const workerMarker = 'workerContainer.register("./sw.js?v=';
   const workerBuild = html.split(workerMarker)[1]?.split('"')[0];
 
-  assert.equal(appBuild, "2026-12-08-admin-absence-term-count-1");
+  assert.equal(appBuild, "2026-12-08-admin-absence-term-days-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
-  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v94';/);
-  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v88';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v95';/);
+  assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v89';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });
 
@@ -746,7 +746,7 @@ test("analytics trend labels distinguish adverse changes from neutral activity v
 });
 
 
-test("School Day Pulse ranks today's absent students by deduplicated saved absences since the active term start", () => {
+test("School Day Pulse ranks today's absent students by unique absence days since the active term start", () => {
   const helperStart = centerScript.indexOf("function pulseCollectTermAbsenceRows(");
   const helperEnd = centerScript.indexOf("\nfunction pulseData()", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "Could not locate term absence aggregation helper");
@@ -759,6 +759,7 @@ test("School Day Pulse ranks today's absent students by deduplicated saved absen
     aToday2: { date:"2026-10-03", className:"9/1", period:4, records:{ "طالب أ":"absent" } },
     b1: { date:"2026-09-15", className:"9/1", period:1, records:{ "طالب ب":"absent" } },
     b2: { date:"2026-09-17", className:"9/1", period:2, records:{ "طالب ب":"absent" } },
+    b3: { date:"2026-09-19", className:"9/1", period:3, records:{ "طالب ب":"absent" } },
     bToday: { date:"2026-10-03", className:"9/1", period:5, records:{ "طالب ب":"absent" } },
     otherClassToday: { date:"2026-10-03", className:"9/2", period:1, records:{ "طالب أ":"absent" } },
     beforeTerm: { date:"2026-09-09", className:"9/1", period:6, records:{ "طالب أ":"absent" } },
@@ -780,23 +781,23 @@ test("School Day Pulse ranks today's absent students by deduplicated saved absen
     }
   );
   assert.equal(result.length, 3, "Only students with an absence recorded today should be displayed");
-  assert.equal(result[0].name, "طالب أ");
-  assert.equal(result[0].termCount, 4, "The duplicate lesson must be counted once; pre-term and future records are excluded");
-  assert.equal(result[0].todayCount, 2);
-  assert.equal(result[1].name, "طالب ب");
-  assert.equal(result[1].termCount, 3);
+  assert.equal(result[0].name, "طالب ب", "The student absent on more unique days should rank first");
+  assert.equal(result[0].termDays, 4);
+  assert.equal(result[0].todayDays, 1);
+  assert.equal(result[1].name, "طالب أ");
+  assert.equal(result[1].termDays, 3, "Multiple absent periods on the same date must count as one day");
+  assert.equal(result[1].todayDays, 1);
   assert.equal(result[2].className, "9/2", "The same name in another class must be counted separately");
-  assert.equal(result[2].termCount, 1);
+  assert.equal(result[2].termDays, 1);
 });
-
-test("School Day Pulse adds the current-term absence count column and asynchronously loads the approved term dates", () => {
+test("School Day Pulse adds the current-term absence-day count column and asynchronously loads the approved term dates", () => {
   const detailStart = centerScript.indexOf("function detail(key,silentRefresh)");
   const detailEnd = centerScript.indexOf("\nfunction reportDateDefaults", detailStart);
   assert.ok(detailStart >= 0 && detailEnd > detailStart, "Could not isolate the detail renderer");
   const detail = centerScript.slice(detailStart, detailEnd);
   assert.match(detail, /pulseCollectTermAbsenceRows\(pulseTermSettingsCache\.start,pulse\.date\)/);
-  assert.match(detail, /مرات الغياب منذ بداية الفصل/);
-  assert.match(detail, /b\.termCount-a\.termCount/);
+  assert.match(detail, /أيام الغياب منذ بداية الفصل/);
+  assert.match(detail, /b\.termDays-a\.termDays/);
   assert.match(detail, /localStorageFallbackSnapshot/);
   assert.match(detail, /pulseEnsureTermSettings\(dlg,'absence'\)/);
   assert.match(centerScript, /function pulseEnsureTermSettings\(dialog,key\)/);
