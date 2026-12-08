@@ -69,7 +69,7 @@ body.login-mode>main{display:flex;flex-direction:column;align-items:stretch;just
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#04121f">
-<meta name="app-build" content="2026-12-08-admin-absence-term-count-1">
+<meta name="app-build" content="2026-12-08-admin-absence-term-days-1">
 <title>مدرسة ابو دجانة</title>
 
 
@@ -18581,7 +18581,7 @@ function pulseCollectDay(date){
  return {date:date,absent:Array.from(absent.values()),escape:Array.from(escape.values()),behavior:Array.from(behavior.values()),attendanceSessions:attendanceSessions,attendanceClasses:attendanceClasses,attendanceDenominator:denominator,attendanceReady:attendanceSessions.length>0&&denominator>0,behaviorSessions:behaviorSessions,behaviorReady:behaviorSessions>0,attendanceLastUpdated:attendanceLastUpdated,behaviorLastUpdated:behaviorLastUpdated};
 }
 function pulseCollectTermAbsenceRows(termStart,today,source){
- var grouped=new Map(),seenEvents=new Set(),records=source&&typeof source==='object'?source:(db.attendance||{});
+ var grouped=new Map(),seenDays=new Set(),records=source&&typeof source==='object'?source:(db.attendance||{});
  var start=String(termStart||'');
  if(!tab('studstats')||!records||typeof records!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(start)||start>today)return [];
  Object.entries(records).forEach(function(entry){
@@ -18591,23 +18591,20 @@ function pulseCollectTermAbsenceRows(termStart,today,source){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<start||date>today)return;
   var className=String(session.className||parsed.className||'').trim();
   if(!className)return;
-  var rawPeriod=String(session.period||parsed.period||'—').trim()||'—';
-  var periodNumber=pulsePeriodNumber(rawPeriod);
-  var periodKey=periodNumber>0?String(periodNumber):rawPeriod.toLocaleLowerCase('ar');
   Object.entries(session.records).forEach(function(record){
    var name=String(record[0]||'').trim(),value=record[1],status=String(value?.status||value||'');
    if(!name||status!=='absent')return;
-   var eventKey=date+'|'+className+'|'+periodKey+'|'+name;
-   if(seenEvents.has(eventKey))return;
-   seenEvents.add(eventKey);
+   var dayKey=date+'|'+className+'|'+name;
+   if(seenDays.has(dayKey))return;
+   seenDays.add(dayKey);
    var studentKey=className+'|'+name,row=grouped.get(studentKey);
-   if(!row){row={name:name,className:className,termCount:0,todayCount:0};grouped.set(studentKey,row);}
-   row.termCount++;
-   if(date===today)row.todayCount++;
+   if(!row){row={name:name,className:className,termDays:0,todayDays:0};grouped.set(studentKey,row);}
+   row.termDays++;
+   if(date===today)row.todayDays++;
   });
  });
- return Array.from(grouped.values()).filter(function(row){return row.todayCount>0;}).sort(function(a,b){
-  return b.termCount-a.termCount||
+ return Array.from(grouped.values()).filter(function(row){return row.todayDays>0;}).sort(function(a,b){
+  return b.termDays-a.termDays||
    String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||
    String(a.name).localeCompare(String(b.name),'ar');
  });
@@ -18901,17 +18898,17 @@ function detail(key,silentRefresh){
  pulseLastDetailTrigger=modal.querySelector('[data-arc-detail="'+String(key).replace(/"/g,'')+'"]');pulseLastDetailKey=key;dlg.dataset.detailTheme=key;var src='',updated='',content='',note='';
  if(key==='absence'){
   title.textContent='تفاصيل الغياب الطلابي';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
-  note=pulseTermSettingsCache?.start?'ترتيب الطلاب حسب مرات الغياب المسجلة من بداية '+(pulseTermSettingsCache.label||'الفصل الدراسي')+' ('+pulseTermSettingsCache.start+') حتى '+pulse.date+'. العدد محسوب من سجلات الحضور الفعلية.':'مرات الغياب محسوبة من سجلات الحضور الفعلية منذ بداية الفصل الدراسي المعتمد حتى اليوم.';
+  note=pulseTermSettingsCache?.start?'ترتيب الطلاب تنازليًا حسب أيام الغياب المسجلة من بداية '+(pulseTermSettingsCache.label||'الفصل الدراسي')+' ('+pulseTermSettingsCache.start+') حتى '+pulse.date+'. كل يوم يُحسب مرة واحدة مهما تعددت حصص الغياب، اعتمادًا على سجلات الحضور الفعلية.':'أيام الغياب محسوبة من سجلات الحضور الفعلية منذ بداية الفصل الدراسي المعتمد حتى اليوم، ويُحسب اليوم مرة واحدة مهما تعددت حصص الغياب.';
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
-  else if(typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)content=pulseDetailEmpty('النسخة المحلية الحالية لا تحتوي سجل الغياب الكامل للفصل الدراسي. أعد الاتصال ومزامنة بيانات المدرسة لعرض أعداد الغياب التراكمية بدقة.');
+  else if(typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)content=pulseDetailEmpty('النسخة المحلية الحالية لا تحتوي سجل الغياب الكامل للفصل الدراسي. أعد الاتصال ومزامنة بيانات المدرسة لعرض أعداد أيام الغياب التراكمية بدقة.');
   else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.error)content=pulseDetailEmpty(pulseTermSettingsCache.error);
   else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.start){
    var termRows=pulseCollectTermAbsenceRows(pulseTermSettingsCache.start,pulse.date);
-   var termCounts=new Map(termRows.map(function(row){return [row.className+'|'+row.name,row.termCount];}));
-   var rows=(pulse.absent||[]).map(function(row){return Object.assign({},row,{termCount:termCounts.get(String(row.className||'')+'|'+String(row.name||''))||0});}).sort(function(a,b){
-    return b.termCount-a.termCount||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');
+   var termCounts=new Map(termRows.map(function(row){return [row.className+'|'+row.name,row.termDays];}));
+   var rows=(pulse.absent||[]).map(function(row){return Object.assign({},row,{termDays:termCounts.get(String(row.className||'')+'|'+String(row.name||''))||0});}).sort(function(a,b){
+    return b.termDays-a.termDays||String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');
    });
-   content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المرصودة','المعلمون الراصدون','وقت الرصد','مرات الغياب منذ بداية الفصل'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc((r.periods||[r.period]).filter(Boolean).join('، ')||'—'),esc((r.teachers||[r.teacher]).filter(Boolean).join('، ')||'—'),esc(pulseFormatTimestamp(r.timestamp)),esc(Number(r.termCount||0).toLocaleString('ar-OM'))];}));
+   content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المرصودة','المعلمون الراصدون','وقت الرصد','أيام الغياب منذ بداية الفصل'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc((r.periods||[r.period]).filter(Boolean).join('، ')||'—'),esc((r.teachers||[r.teacher]).filter(Boolean).join('، ')||'—'),esc(pulseFormatTimestamp(r.timestamp)),esc(Number(r.termDays||0).toLocaleString('ar-OM'))];}));
   }else content=pulseDetailEmpty('جارٍ قراءة تقويم الفصل الدراسي وسجلات الغياب المحفوظة...');
  }else if(key==='escape'){
   title.textContent='تفاصيل التسرب اليوم';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
