@@ -18619,35 +18619,57 @@ function pulseUniqueStudentCount(rows){
  });
  return seen.size;
 }
-function pulseCollectSemesterEscapeRows(termStart,today,source){
+function pulseSchoolYearRange(today){
+ var parts=String(today||getOmanLocalDate()).split('-'),year=Number(parts[0]),month=Number(parts[1]);
+ var startYear=month>=9?year:year-1;
+ return {start:String(startYear).padStart(4,'0')+'-09-01',label:startYear+'/'+(startYear+1)};
+}
+function pulseCollectSchoolYearEscapeRows(schoolYearStart,today,source){
  var grouped=new Map(),seenEvents=new Set(),records=source&&typeof source==='object'?source:(db.attendance||{});
+ if(!tab('studstats')||!records||typeof records!=='object')return [];
  Object.entries(records).forEach(function(entry){
-  var key=entry[0],session=entry[1];if(!session||!session.records||typeof session.records!=='object')return;
+  var key=entry[0],session=entry[1];
+  if(!session||!session.records||typeof session.records!=='object')return;
   var parsed=parseAttendanceKey(key),date=String(session.date||parsed.date||dateKey(key,session)||'');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<termStart||date>today)return;
-  var className=String(session.className||parsed.className||'').trim();if(!className)return;
-  var period=pulsePeriodNumber(session.period||parsed.period),periodLabel=period>0?(periodNamesMap[period]||('الحصة '+period)):'حصة غير محددة';
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date<schoolYearStart||date>today)return;
+  var className=String(session.className||parsed.className||'').trim();
+  if(!className)return;
+  var rawPeriod=String(session.period||parsed.period||'—').trim()||'—';
+  var periodNumber=pulsePeriodNumber(rawPeriod);
+  var periodKey=periodNumber>0?String(periodNumber):rawPeriod.toLocaleLowerCase('ar');
+  var periodLabel=periodNumber>0?(periodNamesMap[periodNumber]||('الحصة '+periodNumber)):(rawPeriod==='—'?'حصة غير محددة':rawPeriod);
   Object.entries(session.records).forEach(function(record){
    var name=String(record[0]||'').trim(),value=record[1],status=String(value?.status||value||'');
    if(!name||status!=='escape')return;
-   var eventKey=date+'|'+className+'|'+period+'|'+name;
-   if(seenEvents.has(eventKey))return;seenEvents.add(eventKey);
+   var eventKey=date+'|'+className+'|'+periodKey+'|'+name;
+   if(seenEvents.has(eventKey))return;
+   seenEvents.add(eventKey);
    var studentKey=className+'|'+name,row=grouped.get(studentKey);
-   if(!row){row={name:name,className:className,periodNumbers:[],periods:[],todayPeriodNumbers:[],todayPeriods:[],count:0};grouped.set(studentKey,row);}
-   row.count++;
-   if(!row.periodNumbers.includes(period)){row.periodNumbers.push(period);row.periods.push(periodLabel);}
-   if(date===today&&!row.todayPeriodNumbers.includes(period))row.todayPeriodNumbers.push(period);
+   if(!row){
+    row={name:name,className:className,annualCount:0,todayCount:0,todayPeriodMap:new Map(),latestTimestamp:''};
+    grouped.set(studentKey,row);
+   }
+   row.annualCount++;
+   if(date===today){
+    row.todayCount++;
+    if(!row.todayPeriodMap.has(periodKey))row.todayPeriodMap.set(periodKey,{number:periodNumber,label:periodLabel});
+   }
+   var stamp=String(session.timestamp||value?.time||value?.reportedAt||value?.created_at||'');
+   if(stamp&&(!row.latestTimestamp||stamp>row.latestTimestamp))row.latestTimestamp=stamp;
   });
  });
- return Array.from(grouped.values()).map(function(row){
-  row.periodNumbers.sort(function(a,b){return a-b;});
-  row.periods=row.periodNumbers.map(function(period){return period>0?(periodNamesMap[period]||('الحصة '+period)):'حصة غير محددة';});
-  row.todayPeriodNumbers.sort(function(a,b){return a-b;});
-  row.todayPeriods=row.todayPeriodNumbers.map(function(period){return period>0?(periodNamesMap[period]||('الحصة '+period)):'حصة غير محددة';});
+ return Array.from(grouped.values()).filter(function(row){return row.todayCount>0;}).map(function(row){
+  row.todayPeriods=Array.from(row.todayPeriodMap.values()).sort(function(a,b){
+   if(a.number>0&&b.number>0)return a.number-b.number;
+   if(a.number>0)return -1;if(b.number>0)return 1;
+   return String(a.label).localeCompare(String(b.label),'ar');
+  }).map(function(item){return item.label;});
+  delete row.todayPeriodMap;
   return row;
  }).sort(function(a,b){
-  return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||
-    String(a.name).localeCompare(String(b.name),'ar');
+  return b.todayCount-a.todayCount||b.annualCount-a.annualCount||
+   String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||
+   String(a.name).localeCompare(String(b.name),'ar');
  });
 }
 function pulseEnglishDigits(value){
@@ -18849,18 +18871,37 @@ function detail(key,silentRefresh){
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
   else{var rows=(pulse.absent||[]).slice().sort(function(a,b){return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar');});content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المرصودة','المعلمون الراصدون','وقت الرصد'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc((r.periods||[r.period]).filter(Boolean).join('، ')||'—'),esc((r.teachers||[r.teacher]).filter(Boolean).join('، ')||'—'),esc(pulseFormatTimestamp(r.timestamp))];}));}
  }else if(key==='escape'){
-  title.textContent='تفاصيل التسرب خلال الفصل الدراسي';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
-  note=pulseTermSettingsCache?.start?'من بداية الفصل المعتمد '+pulseTermSettingsCache.start+' حتى '+pulse.date+'. يظهر لكل طالب عدد مرات التسرب والحصص التي سُجلت فيها الحالات.':'إجمالي التسرب يعتمد على تقويم الفصل الدراسي المعتمد وسجلات الحضور المحفوظة.';
+  title.textContent='تفاصيل التسرب اليوم';src='سجل الحضور اليومي';updated=pulseFormatTimestamp(pulse.attendanceLastUpdated);
+  var schoolYear=pulseSchoolYearRange(pulse.date);
+  note='العام الدراسي '+schoolYear.label+' · من '+schoolYear.start+' حتى '+pulse.date+'. الترتيب تنازلي حسب عدد حصص التسرب المسجلة اليوم، والتكرار السنوي محسوب من سجلات الحضور الفعلية.';
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
-  else if(typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)content=pulseDetailEmpty('النسخة المحلية الحالية لا تحتوي السجل الكامل للفصل الدراسي. أعد الاتصال ومزامنة بيانات المدرسة لعرض العدد التراكمي بدقة.');
-  else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.error)content=pulseDetailEmpty(pulseTermSettingsCache.error);
-  else if(pulseTermSettingsCache?.today===pulse.date&&pulseTermSettingsCache.start){
-   var rows=pulseCollectSemesterEscapeRows(pulseTermSettingsCache.start,pulse.date);
-   content=rows.length?pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصص المسجل بها التسرب خلال الفصل','حصص التسرب اليوم','مرات التسرب خلال الفصل'],rows.map(function(r){
-    return [esc(r.name),esc(r.className),esc(r.periods.join('، ')||'—'),esc(r.todayPeriods.join('، ')||'—'),esc(Number(r.count).toLocaleString('ar-OM'))];
-   })):pulseDetailEmpty('لا توجد حالات تسرب مسجلة منذ بداية الفصل الدراسي.');
-  }else content=pulseDetailEmpty('جارٍ قراءة تقويم الفصل الدراسي وسجلات التسرب المحفوظة...');
- }else if(key==='behavior'){
+  else if(typeof localStorageFallbackSnapshot!=='undefined'&&localStorageFallbackSnapshot)content=pulseDetailEmpty('النسخة المحلية الحالية لا تحتوي السجل الكامل للعام الدراسي. أعد الاتصال ومزامنة بيانات المدرسة لعرض الأعداد السنوية بدقة.');
+  else{
+   var rows=pulseCollectSchoolYearEscapeRows(schoolYear.start,pulse.date);
+   if(!rows.length)content=pulseDetailEmpty('لا توجد حالات تسرب مسجلة اليوم.');
+   else{
+    var totalToday=rows.reduce(function(sum,row){return sum+row.todayCount;},0);
+    var annualTotal=rows.reduce(function(sum,row){return sum+row.annualCount;},0);
+    content='<div class="arc-escape-overview" aria-label="ملخص تسرب اليوم">'+
+     '<div class="arc-escape-summary-card"><small>الطلاب المسجلون اليوم</small><strong>'+rows.length.toLocaleString('ar-OM')+'</strong></div>'+
+     '<div class="arc-escape-summary-card"><small>حصص التسرب اليوم</small><strong>'+totalToday.toLocaleString('ar-OM')+'</strong></div>'+
+     '<div class="arc-escape-summary-card"><small>تكرارات العام لهؤلاء الطلاب</small><strong>'+annualTotal.toLocaleString('ar-OM')+'</strong></div>'+
+     '</div><div class="arc-escape-list" aria-label="طلاب التسرب اليوم">'+rows.map(function(row,index){
+      var periodChips=row.todayPeriods.map(function(period){return '<span class="arc-escape-period-chip">'+esc(period)+'</span>';}).join('');
+      return '<article class="arc-escape-student-card">'+
+       '<div class="arc-escape-student-head">'+
+        '<span class="arc-escape-rank">'+(index+1).toLocaleString('ar-OM')+'</span>'+
+        '<div class="arc-escape-student-identity"><strong>'+esc(row.name)+'</strong><span>الصف والشعبة: <b>'+esc(row.className)+'</b></span></div>'+
+        '<span class="arc-escape-today-count"><b>'+row.todayCount.toLocaleString('ar-OM')+'</b><small>حصة اليوم</small></span>'+
+       '</div>'+
+       '<div class="arc-escape-student-metrics">'+
+        '<section class="arc-escape-periods"><small>حصص التسرب (اليوم)</small><div>'+periodChips+'</div></section>'+
+        '<section class="arc-escape-annual"><small>عدد مرات التسرب في العام الدراسي</small><strong>'+row.annualCount.toLocaleString('ar-OM')+'</strong><em>من السجلات المحفوظة</em></section>'+
+       '</div></article>';
+     }).join('')+'</div>';
+   }
+  }
+}else if(key==='behavior'){
   title.textContent='تفاصيل الملاحظات السلوكية';src='سجل السلوكيات اليومي';updated=pulseFormatTimestamp(pulse.behaviorLastUpdated);
   if(!pulse.behaviorAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
   else{var rows=(pulse.behavior||[]).slice().sort(function(a,b){return String(a.className).localeCompare(String(b.className),'ar',{numeric:true})||pulsePeriodNumber(a.period)-pulsePeriodNumber(b.period);});content=pulseDetailTable(['اسم الطالب','الصف والشعبة','الحصة','نوع السلوك','الملاحظة','المعلم الراصد','وقت الرصد'],rows.map(function(r){return [esc(r.name||'—'),esc(r.className||'—'),esc(r.period||'—'),esc(pulseBehaviorLabel(r.type)),esc(r.note||'—'),esc(r.teacher||'—'),esc(pulseFormatTimestamp(r.timestamp))];}));}
@@ -18882,7 +18923,7 @@ function detail(key,silentRefresh){
   if(!pulse.attendanceAccess)content=pulseDetailEmpty('هذه البيانات غير متاحة ضمن صلاحيات الحساب.');
   else if(!pulse.currentAttendance?.ready)content=pulseDetailEmpty('قائمة الصفوف غير متاحة حالياً.');
   else{var seen=pulse.currentAttendance.observed||[],left=pulse.currentAttendance.pending||[];content='<div class="arc-pulse-class-columns"><section><h4>الصفوف التي لم ترصد <b>'+left.length+'</b></h4>'+(left.length?'<div class="arc-pulse-detail-list">'+left.map(function(name,i){return '<details class="arc-pulse-unrecorded"><summary><strong>'+(i+1)+'. '+esc(name)+'</strong><span>عرض تفاصيل عدم الرصد</span></summary><p>لم يُحفظ رصد الغياب لهذا الصف في أي حصة من حصص اليوم.</p></details>';}).join('')+'</div>':pulseDetailEmpty('تم رصد جميع الصفوف.'))+'</section><section><h4>الصفوف المرصودة <b>'+seen.length+'</b></h4>'+(seen.length?'<div class="arc-pulse-detail-list">'+seen.map(function(r,i){var periods=(r.periods||[]).map(function(n){return periodNamesMap[n]||('الحصة '+n);}).join('، ')||'—';return pulseDetailRow((i+1)+'. '+r.className,'<span>الحصص التي تم الرصد فيها: '+esc(periods)+'</span><span>المعلمون الراصدون: '+esc(r.teacher||'—')+'</span>',pulseFormatTimestamp(r.timestamp));}).join('')+'</div>':pulseDetailEmpty('لم يُرصد أي صف بعد.'))+'</section></div>';}}else return;
- body.innerHTML=content+pulseDetailMeta(src,updated,note);pulseLatinizeTextNodes(body);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(key==='escape')pulseEnsureEscapeTermSettings(dlg);if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
+ body.innerHTML=content+pulseDetailMeta(src,updated,note);pulseLatinizeTextNodes(body);dlg.classList.remove('hidden');dlg.setAttribute('aria-modal','true');dlg.setAttribute('role','dialog');if(!silentRefresh)dlg.querySelector('[data-detail-close]')?.focus({preventScroll:true});
 }
 
 
@@ -23102,6 +23143,117 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
 
 
 
+
+<style id="admin-center-escape-today-v1">
+/* Today's escape details — record-backed student cards, ordered by today's lesson count. */
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-overview{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card{
+ min-width:0;padding:13px 14px;border:1px solid rgba(18,91,71,.18);border-radius:17px;
+ background:linear-gradient(145deg,#fffefa,#edf5ef);box-shadow:0 8px 20px rgba(15,93,74,.07);
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card small{
+ display:block;color:#60766b;font-size:10px;font-weight:900;line-height:1.6;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card strong{
+ display:block;margin-top:5px;color:#14523f;font-size:clamp(22px,3vw,29px);font-weight:1000;line-height:1.1;
+ font-variant-numeric:tabular-nums;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-list{display:grid;gap:10px}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-card{
+ position:relative;overflow:hidden;padding:14px;border:1px solid rgba(18,91,71,.19);border-radius:19px;
+ background:linear-gradient(145deg,#fffefa 0%,#f4f7ef 100%);
+ box-shadow:0 9px 22px rgba(15,93,74,.075),inset 0 1px 0 #fff;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-card:before{
+ content:"";position:absolute;inset:0 0 0 auto;width:4px;
+ background:linear-gradient(180deg,#c9a45d,#0f7658);
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-head{
+ display:flex;align-items:center;gap:11px;min-width:0;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-rank{
+ display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:12px;
+ color:#fff;background:linear-gradient(145deg,#0b5945,#16775b);font-size:12px;font-weight:1000;
+ box-shadow:0 5px 12px rgba(11,89,69,.2);
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity{
+ display:grid;gap:3px;flex:1;min-width:0;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>strong{
+ color:#173f35;font-size:14px;font-weight:1000;line-height:1.5;overflow-wrap:anywhere;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>span{
+ color:#64766f;font-size:10px;font-weight:800;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>span b{color:#185b46}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-today-count{
+ display:grid;justify-items:center;gap:1px;flex:0 0 58px;padding:7px 5px;border:1px solid rgba(201,164,93,.42);
+ border-radius:14px;background:linear-gradient(145deg,#fff3d4,#e6d09a);color:#164b3b;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-today-count b{font-size:20px;font-weight:1000;line-height:1.1}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-today-count small{font-size:9px;font-weight:900}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-student-metrics{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;margin-top:12px;padding-top:11px;
+ border-top:1px solid rgba(18,91,71,.12);
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-periods>small,
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>small{
+ display:block;margin-bottom:7px;color:#64766f;font-size:10px;font-weight:950;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-periods>div{display:flex;flex-wrap:wrap;gap:5px}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-period-chip{
+ display:inline-flex;align-items:center;padding:5px 9px;border:1px solid rgba(15,118,110,.2);
+ border-radius:10px;background:#e6f3eb;color:#14523f;font-size:10px;font-weight:950;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-annual{
+ display:grid;justify-items:center;align-content:center;min-width:94px;padding:7px 10px;
+ border:1px solid rgba(201,164,93,.28);border-radius:13px;background:rgba(244,231,198,.38);
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>small{margin:0;text-align:center;line-height:1.5}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>strong{
+ color:#875f20;font-size:22px;font-weight:1000;line-height:1.2;font-variant-numeric:tabular-nums;
+}
+#adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>em{
+ color:#8a7958;font-size:8px;font-style:normal;font-weight:800;
+}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card,
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-card{
+ border-color:rgba(201,164,93,.24);background:linear-gradient(145deg,#123e32,#0a2c24);
+ box-shadow:0 9px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card small,
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-periods>small,
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>small{color:#c0d7c9}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card strong,
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>strong{color:#f2f6e9}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>span{color:#bfd1c6}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>span b{color:#e7cd8f}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-today-count{background:linear-gradient(145deg,#f4e7c6,#c9a45d);color:#123d32}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-metrics{border-top-color:rgba(201,164,93,.18)}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-period-chip{border-color:rgba(139,205,169,.2);background:#174b3b;color:#e0f1e3}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual{border-color:rgba(201,164,93,.22);background:rgba(201,164,93,.1)}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>strong{color:#f1d99e}
+.dark #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>em{color:#c9d7c9}
+@media(max-width:760px){
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-overview{gap:7px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card{padding:10px 8px;border-radius:14px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card small{font-size:9px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-card{padding:12px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-metrics{grid-template-columns:minmax(0,1fr);gap:10px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual{grid-template-columns:1fr auto;justify-items:start;gap:8px;width:100%}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>small{margin:0;text-align:right}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>strong{font-size:20px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-annual>em{grid-column:1/-1}
+}
+@media(max-width:380px){
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-head{gap:7px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-today-count{flex-basis:51px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-student-identity>strong{font-size:12px}
+ #adminRecordsCenterModal #arcDetailDialog .arc-escape-summary-card strong{font-size:20px}
+}
+</style>
 
 </body>
 </html>
