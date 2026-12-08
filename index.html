@@ -10354,7 +10354,12 @@ function setPearlPeriodHeader() {
   const classPill = document.getElementById('pePeriodClassPill');
   if (title) title.textContent = 'اختر الحصة';
   if (subtitle) subtitle.textContent = isAttendance ? 'رصد الغياب • الخطوة ٢ من ٣' : 'رصد السلوك • الخطوة ٢ من ٣';
-  if (classPill) classPill.textContent = formatClassName(pendingTargetClass || '');
+  if (classPill) {
+    const parts = getSchoolClassOrderParts(pendingTargetClass || '');
+    classPill.textContent = parts
+      ? `${new Intl.NumberFormat('ar-OM').format(parts.grade)}/${new Intl.NumberFormat('ar-OM').format(parts.section)}`
+      : formatClassName(pendingTargetClass || '');
+  }
 }
 /* ============ Unified Period Buttons ============ */
 function pearlPeriodTimeToMinutes(value) {
