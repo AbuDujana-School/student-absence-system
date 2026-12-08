@@ -1111,11 +1111,19 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(attendanceGrid.locator('[data-class-key="1/9"] .pe-class-stat')).toContainText("رُصد");
     await expect(attendanceGrid.locator('[data-class-key="2/9"] .pe-class-stat')).toContainText("لم يُرصد");
 
-    const lightGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(lightGradePaint).toContain("rgb(237, 242, 248)");
+    const lightGradeAccent = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el =>
+      getComputedStyle(el.closest(".pe-grade-col")).getPropertyValue("--pe-grade-accent").trim()
+    );
+    expect(lightGradeAccent).toBe("#2563eb");
+    const emptyCardStyle = await attendanceGrid.locator('[data-class-key="2/9"]').evaluate(el => ({
+      borderStyle: getComputedStyle(el).borderTopStyle,
+      badgeColor: getComputedStyle(el.querySelector(".pe-class-stat")).color
+    }));
+    expect(emptyCardStyle.borderStyle).toBe("dashed");
+    expect(emptyCardStyle.badgeColor).toBe("rgb(166, 27, 80)");
     await page.evaluate(() => document.documentElement.classList.add("dark"));
     const darkGradePaint = await attendanceGrid.locator('[data-grade="9"] .pe-class-card').first().evaluate(el => getComputedStyle(el).backgroundImage);
-    expect(darkGradePaint).toContain("rgb(41, 58, 80)");
+    expect(darkGradePaint).toContain("rgb(38, 63, 92)");
     const darkClassContrast = await page.evaluate(() => {
       const labels = Array.from(document.querySelectorAll("#classesGrid .pe-class-name"));
       const read = selector => getComputedStyle(document.querySelector(selector)).backgroundImage;
@@ -1128,20 +1136,22 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     expect(darkClassContrast.labels.length).toBe(8);
     expect(darkClassContrast.labels.every(item => item.color === "rgb(255, 255, 255)" && item.fill === "rgb(255, 255, 255)" && item.visible === "visible" && item.opacity === "1")).toBe(true);
     expect(darkClassContrast.grade11).not.toBe(darkClassContrast.grade12);
-    expect(darkClassContrast.grade11).toContain("rgb(67, 43, 29)");
-    expect(darkClassContrast.grade12).toContain("rgb(23, 60, 92)");
+    expect(darkClassContrast.grade11).toContain("rgb(101, 67, 38)");
+    expect(darkClassContrast.grade12).toContain("rgb(12, 35, 60)");
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
 
-    for (const width of [320, 360, 390, 430]) {
-      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    for (const [width, expectedColumns] of [[320, 1], [360, 1], [390, 1], [430, 1], [768, 2], [1440, 4]]) {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : width === 768 ? 1024 : 844 });
       const dimensions = await page.evaluate(() => ({
         viewport: document.documentElement.clientWidth,
         document: document.documentElement.scrollWidth,
         gridClient: document.getElementById("classesGrid").clientWidth,
-        gridScroll: document.getElementById("classesGrid").scrollWidth
+        gridScroll: document.getElementById("classesGrid").scrollWidth,
+        columns: getComputedStyle(document.getElementById("classesGrid")).gridTemplateColumns.trim().split(" ").filter(Boolean).length
       }));
+      expect(dimensions.columns, "Attendance grid column count at " + width).toBe(expectedColumns);
       expect(dimensions.document, "Attendance classes horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.viewport + 1);
       expect(dimensions.gridScroll, "Attendance grid horizontal overflow at " + width).toBeLessThanOrEqual(dimensions.gridClient + 1);
     }
