@@ -61,7 +61,8 @@
   }
 
   async function getAccess(force = false) {
-    if (accessPromise && !force) return accessPromise;
+    // Share one in-flight request even when several modal observers fire together.
+    if (accessPromise) return accessPromise;
     if (accessCache && !force) return accessCache;
     accessPromise = request('get_access').then((data) => {
       accessCache = data;
