@@ -44,12 +44,12 @@ assert.match(
 );
 assert.match(
   guard,
-  /querySelectorAll\(['"]#tab-stage \\[data-g11-all\\],#tab-stage \\[data-g11-none\\],#tab-stage \\[data-g11-track-all\\]['"]\)/,
+  /querySelectorAll\(['"]#tab-stage \[data-g11-all\],#tab-stage \[data-g11-none\],#tab-stage \[data-g11-track-all\]['"]\)/,
   'Read-only mode must disable Grade 11 actions that alter selected committees or tracks'
 );
 assert.match(
   html,
-  /'\\[data-g11-all\\]','\\[data-g11-none\\]','\\[data-g11-track-all\\]'/,
+  /'\[data-g11-all\]','\[data-g11-none\]','\[data-g11-track-all\]'/,
   'The capture-phase guard must block Grade 11 committee and track mutations'
 );
 const openCommitteeStart = html.indexOf('function openCommitteeModal(uid)');
