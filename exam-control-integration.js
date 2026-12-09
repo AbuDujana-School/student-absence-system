@@ -16,8 +16,11 @@
   let permissionLoadSequence = 0;
 
   function appToken() {
-    try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
-    catch (_) { return ''; }
+    try {
+      // Reuse the verified in-memory token if this browser blocks sessionStorage.
+      if (typeof appAuthSession !== 'undefined' && appAuthSession?.token) return appAuthSession.token;
+      return sessionStorage.getItem('abuDujana_appSession') || '';
+    } catch (_) { return ''; }
   }
 
   async function request(action, fields = {}) {
