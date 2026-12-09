@@ -296,3 +296,45 @@ test("ordinary teacher receives no admin shortcut and cannot see the permission 
   await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlTeacherPermissionPanel")).toBeHidden();
 });
+
+
+test("same GitHub Pages hostname outside the official school-app path cannot call the exam API", async ({ page }) => {
+  const calls = [];
+  let integrationLoaded = false;
+  await page.addInitScript(() => {
+    sessionStorage.setItem("abuDujana_appSession", "c".repeat(64));
+  });
+
+  page.on("requestfinished", (request) => {
+    if (request.url().includes("exam-control-integration.js")) integrationLoaded = true;
+  });
+
+  await page.route("https://abudujana-school.github.io/other-project/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/index.html")) {
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: INTEGRATION_FIXTURE });
+    }
+    if (pathname.endsWith("/exam-control-integration.js")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8")
+      });
+    }
+    return route.fulfill({ status: 404, body: "Not found" });
+  });
+
+  await page.route(API_URL, async (route) => {
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    calls.push(body);
+    return jsonResponse(route, 200, { can_view: true, can_manage: true, is_general_admin: true });
+  });
+
+  await page.goto("https://abudujana-school.github.io/other-project/index.html", { waitUntil: "domcontentloaded" });
+  await expect.poll(() => integrationLoaded).toBe(true);
+  await page.waitForTimeout(250);
+
+  expect(calls).toHaveLength(0);
+  await expect(page.locator("#examControlDashboardCard")).toHaveCount(0);
+});
