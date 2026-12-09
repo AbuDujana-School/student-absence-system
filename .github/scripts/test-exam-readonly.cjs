@@ -1,3 +1,4 @@
+// Guard read-only behavior against UI regressions in Exam Control.
 #!/usr/bin/env node
 'use strict';
 
