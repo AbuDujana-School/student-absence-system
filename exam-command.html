@@ -1222,6 +1222,13 @@
     }
 
     async function examControlRequest(action, extra = {}) {
+      // Defense in depth: never let this document contact production from previews,
+      // local files, forks, or any host/path other than the official GitHub Pages app.
+      if (EXAM_CONTROL_IS_PREVIEW) {
+        const error = new Error('كنترول الاختبارات غير متاح خارج الموقع الرسمي؛ لم يتم الاتصال بالبيانات الرسمية.');
+        error.status = 503;
+        throw error;
+      }
       const token = getSchoolAppSessionToken();
       if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
         const error = new Error('لم نعثر على جلسة دخول المدرسة. ارجع إلى التطبيق وسجّل الدخول أولاً.');
