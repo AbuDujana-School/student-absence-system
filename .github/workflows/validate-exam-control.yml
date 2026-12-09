@@ -84,6 +84,7 @@ jobs:
 
   browser-runtime-regression:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out isolated Exam Control branch
         uses: actions/checkout@v4
@@ -92,8 +93,12 @@ jobs:
         with:
           node-version: 22
       - name: Install Playwright and Chromium
+        timeout-minutes: 12
+        env:
+          PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT: 120000
         run: |
-          npm install --no-save @playwright/test
+          set -euo pipefail
+          npm install --no-save --no-package-lock @playwright/test
           npx playwright install --with-deps chromium
       - name: Run mocked Exam Control role and persistence tests
         run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line
