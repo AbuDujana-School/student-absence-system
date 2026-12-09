@@ -1,11 +1,9 @@
-name: Verify exam-control atomic audit migration
+name: Exam-control isolated migration tests
 
 on:
   push:
     branches:
       - feature/exam-command-isolation-20261209
-    paths:
-      - .github/workflows/generate-exam-control-migration.yml
 
 permissions:
   contents: read
