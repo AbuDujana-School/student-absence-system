@@ -1050,7 +1050,9 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
 
     await page.evaluate(() => {
       const today = getOmanLocalDate();
-      const now = omanNowParts().minutes;
+      // Use a fixed midday clock so relative fixture periods never wrap across midnight.
+      const now = 12 * 60;
+      window.omanNowParts = () => ({ minutes: now });
       const time = value => {
         const safe = (value + 1440) % 1440;
         return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
