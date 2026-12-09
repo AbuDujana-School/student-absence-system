@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abudujana-app-v102';
+const CACHE_NAME = 'abudujana-app-v103';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
+  './exam-control-integration.js?v=20261209-exam-control-1',
+  './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
