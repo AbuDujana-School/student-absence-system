@@ -43,6 +43,24 @@ assert.match(
   'Regression scope: Grade 11 subject selectors are dynamically rendered'
 );
 assert.match(
+  guard,
+  /querySelectorAll\(['"]#tab-stage \\[data-g11-all\\],#tab-stage \\[data-g11-none\\],#tab-stage \\[data-g11-track-all\\]['"]\)/,
+  'Read-only mode must disable Grade 11 actions that alter selected committees or tracks'
+);
+assert.match(
+  html,
+  /'\\[data-g11-all\\]','\\[data-g11-none\\]','\\[data-g11-track-all\\]'/,
+  'The capture-phase guard must block Grade 11 committee and track mutations'
+);
+const openCommitteeStart = html.indexOf('function openCommitteeModal(uid)');
+const openCommitteeEnd = html.indexOf('// Atomic Single-Committee Auto-Assign', openCommitteeStart);
+const openCommittee = html.slice(openCommitteeStart, openCommitteeEnd);
+assert.match(
+  openCommittee,
+  /if\s*\(examCloudAccess\?\.canManage\s*!==\s*true\)[\s\S]*?return;[\s\S]*?runDistribution\(true\)/,
+  'Read-only users must not trigger implicit distribution when opening an unassigned committee'
+);
+assert.match(
   html,
   /save\(\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return;/,
   'Local/cloud persistence must remain blocked unless the user has explicit manager access'
