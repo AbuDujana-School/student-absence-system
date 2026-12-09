@@ -118,7 +118,7 @@ test("general system administrator opens the manager view and saves only to the 
   await expect(page.locator("#tab-teachers")).toBeVisible();
 
   await page.locator('[data-tab="home"]').click();
-  await page.locator('[data-open-stage="grade11"]').click();
+  await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeEnabled();
@@ -138,10 +138,11 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect(page.locator("body")).toHaveClass(/exam-readonly/);
   await expect(page.locator("#exam-cloud-status")).toContainText("اطلاع");
 
-  await page.locator('[data-tab="teachers"]').click({ force: true });
+  await expect(page.locator('[data-tab="teachers"]')).toBeHidden();
+  await page.locator('[data-tab="teachers"]').evaluate((element) => element.click());
   await expect(page.locator("#tab-teachers")).toBeHidden();
 
-  await page.locator('[data-open-stage="grade11"]').click();
+  await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeHidden();
 
