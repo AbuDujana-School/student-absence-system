@@ -1,5 +1,5 @@
-// Guard read-only behavior against UI regressions in Exam Control.
 #!/usr/bin/env node
+// Guard read-only behavior against UI regressions in Exam Control.
 'use strict';
 
 const assert = require('node:assert/strict');
