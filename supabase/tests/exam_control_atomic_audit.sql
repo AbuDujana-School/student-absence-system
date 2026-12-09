@@ -13,6 +13,8 @@ begin
 end;
 $$;
 
+truncate table exam_control.audit_events, exam_control.teacher_access, exam_control.state restart identity;
+
 drop trigger if exists exam_control_test_reject_audit on exam_control.audit_events;
 create trigger exam_control_test_reject_audit
 before insert on exam_control.audit_events
