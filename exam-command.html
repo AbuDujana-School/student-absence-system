@@ -1214,6 +1214,7 @@
     function queueExamCloudSave(snapshot) {
       if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return;
       examCloudPendingPayload = snapshot;
+      examCloudLastError = null;
       setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
       if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
       examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
@@ -1222,17 +1223,20 @@
     async function flushExamCloudSave() {
       if (examCloudSaving || !examCloudPendingPayload || examCloudConflict || examCloudAccess?.canManage !== true) return;
       examCloudSaving = true;
+      let attemptedSnapshot = null;
       if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
       examCloudSaveTimer = null;
       try {
         while (examCloudPendingPayload && !examCloudConflict) {
           const snapshot = examCloudPendingPayload;
           examCloudPendingPayload = null;
+          attemptedSnapshot = snapshot;
           const response = await examControlRequest('save_state', {
             expected_revision: examCloudRevision,
             payload: snapshot
           });
           examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+          attemptedSnapshot = null;
         }
         if (!examCloudPendingPayload && !examCloudConflict) {
           examCloudLastError = null;
@@ -1243,16 +1247,18 @@
         if (error.status === 409) {
           examCloudConflict = true;
           examCloudPendingPayload = null;
+          attemptedSnapshot = null;
           setExamCloudStatus('تعارض نسخة • يلزم التحديث', 'bad');
           showToast(error.message, 'error');
         } else {
+          examCloudLastError = error;
+          examCloudPendingPayload = examCloudPendingPayload || attemptedSnapshot;
           setExamCloudStatus('تعذر الحفظ • أعد المحاولة', 'bad');
-          examCloudPendingPayload = examCloudPendingPayload || null;
           showToast(error.message || 'تعذر حفظ بيانات الكنترول سحابياً.', 'error');
         }
       } finally {
         examCloudSaving = false;
-        if (examCloudPendingPayload && !examCloudConflict && examCloudAccess?.canManage === true) {
+        if (examCloudPendingPayload && !examCloudConflict && !examCloudLastError && examCloudAccess?.canManage === true) {
           examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 900);
         }
       }
@@ -1326,6 +1332,11 @@
 
     document.getElementById('exam-boot-retry')?.addEventListener('click', () => location.reload());
     document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
+      if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
+        examCloudLastError = null;
+        flushExamCloudSave();
+        return;
+      }
       if (examCloudPendingPayload || examCloudSaving) {
         showToast('هناك تغييرات قيد الحفظ. انتظر تأكيد الحفظ قبل التحديث.', 'warning');
         return;
@@ -1333,7 +1344,10 @@
       location.reload();
     });
     window.addEventListener('online', () => {
-      if (examCloudPendingPayload && !examCloudConflict) flushExamCloudSave();
+      if (examCloudPendingPayload && !examCloudConflict) {
+        examCloudLastError = null;
+        flushExamCloudSave();
+      }
     });
     window.addEventListener('pagehide', () => {
       if (examCloudPendingPayload && !examCloudConflict) flushExamCloudSave();
@@ -1982,8 +1996,7 @@
       const statusEl = document.getElementById('hdr-omani-status');
       if (statusEl) {
         statusEl.className = state.teachers.omani.length < peak
-          ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'
-          : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
+          ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'          : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
       }
     }
 
@@ -1996,7 +2009,8 @@
 
       document.getElementById('cmd-kpi-teachers').textContent = totalT;
       document.getElementById('cmd-kpi-mode').textContent = state.isDemoMode ? 'بيانات تجريبية' : 'بيانات تشغيلية معتمدة';
-      document.getElementById('cmd-kpi-committees').textContent = committees.length;      document.getElementById('cmd-kpi-completion').textContent = `${pct}%`;
+      document.getElementById('cmd-kpi-committees').textContent = committees.length;
+      document.getElementById('cmd-kpi-completion').textContent = `${pct}%`;
       document.getElementById('cmd-kpi-completion-sub').textContent = `${assigned} / ${committees.length} لجنة`;
 
       if (state.assignments && !state.distributionDirty) {
@@ -2981,8 +2995,7 @@
       } else {
         warnBox.classList.add('hidden');
       }
-      document.getElementById('modal-preview-tbody').innerHTML = rowsHtml;
-      document.getElementById('modal-import-preview').classList.remove('hidden');
+      document.getElementById('modal-preview-tbody').innerHTML = rowsHtml;      document.getElementById('modal-import-preview').classList.remove('hidden');
     }
 
     document.getElementById('btn-close-preview').addEventListener('click', () => document.getElementById('modal-import-preview').classList.add('hidden'));
@@ -2995,7 +3008,8 @@
           state.teachers = { omani: [], expat: [] };
           state.isDemoMode = false;
           state.lockedCommittees = {};
-        }        items.forEach(t => (t.nat === 'وافد' ? state.teachers.expat : state.teachers.omani).push(t));
+        }
+        items.forEach(t => (t.nat === 'وافد' ? state.teachers.expat : state.teachers.omani).push(t));
         markDistributionDirty(`إضافة ${items.length} معلماً`);
         renderAll();
         showToast(`تمت إضافة ${items.length} معلماً بنجاح`, 'success');
