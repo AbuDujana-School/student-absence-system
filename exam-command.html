@@ -142,6 +142,9 @@
     body.exam-readonly #btn-comm-auto,
     body.exam-readonly #btn-comm-toggle-lock,
     body.exam-readonly #btn-g11-default,
+    body.exam-readonly #tab-stage [data-g11-all],
+    body.exam-readonly #tab-stage [data-g11-none],
+    body.exam-readonly #tab-stage [data-g11-track-all],
     body.exam-readonly #btn-confirm-swap,
     body.exam-readonly #btn-save-excuse,
     body.exam-readonly #btn-clear-excuse,
@@ -1448,6 +1451,10 @@
           control.disabled = true;
           control.setAttribute('aria-disabled', 'true');
         });
+        document.querySelectorAll('#tab-stage [data-g11-all],#tab-stage [data-g11-none],#tab-stage [data-g11-track-all]').forEach(control => {
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+        });
         // The grading-release toggle sits outside the stage/teacher panels.
         const gradingRelease = document.getElementById('chk-grading-release');
         if (gradingRelease) {
@@ -1467,7 +1474,8 @@
       const blocked = event.target?.closest?.([
         '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','[data-tab="teachers"]',
         '[data-swap-uid]','[data-confirm-swap]','[data-comm-pick]',
-        '#btn-g11-default','#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
+        '#btn-g11-default','[data-g11-all]','[data-g11-none]','[data-g11-track-all]',
+        '#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
         '#btn-bulk-expat','#btn-bulk-smart','#btn-apply-bulk-subject','#btn-apply-bulk-omani',
         '#btn-apply-bulk-expat','#btn-clear-teachers','#btn-delete-all-teachers',
         '#btn-delete-selected-teachers','#btn-preset-70-70','#btn-reset-teachers',
@@ -2954,6 +2962,10 @@
     // Committee Modal (Safe & Atomic)
     function openCommitteeModal(uid) {
       if (!state.assignments) {
+        if (examCloudAccess?.canManage !== true) {
+          showToast('لا يوجد توزيع محفوظ لهذه اللجنة بعد. لا يمكن إعادة التوزيع من حساب الاطلاع فقط.', 'warning');
+          return;
+        }
         const res = runDistribution(true);
         if (!res.ok) { showToast(res.reason || 'أضف المعلمين وشغّل التوزيع أولاً', 'warning'); return; }
       }
