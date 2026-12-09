@@ -15,7 +15,7 @@ assert.notEqual(requestStart, -1, 'The page must retain its isolated Exam Contro
 const requestBody = html.slice(requestStart, html.indexOf('const token = getSchoolAppSessionToken();', requestStart));
 assert.match(
   requestBody,
-  /if\\s*\\(EXAM_CONTROL_IS_PREVIEW\\)[\\s\\S]*?error\\.status\\s*=\\s*503[\\s\\S]*?throw error/,
+  /if\s*\(EXAM_CONTROL_IS_PREVIEW\)[\s\S]*?error\.status\s*=\s*503[\s\S]*?throw error/,
   'The request function itself must fail closed on preview, local, fork, and non-official hosts before reading a token or sending a request'
 );
 assert.ok(
