@@ -109,7 +109,7 @@ async function openExam(page, options = {}) {
 
 
 const INTEGRATION_FIXTURE = [
-  "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Exam integration fixture</title></head><body>",
+  "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Exam integration fixture</title><style>.hidden{display:none!important}</style></head><body>",
   "<div id=\"dashboardSelectionView\"><div class=\"grid\">",
   "<button id=\"substitutionDashboardCard\" type=\"button\">نظام الاحتياط</button>",
   "</div></div>",
