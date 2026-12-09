@@ -1442,8 +1442,22 @@
       const readOnly = examCloudAccess?.canManage !== true;
       document.body.classList.toggle('exam-readonly', readOnly);
       if (readOnly) {
-        document.querySelectorAll('#tab-stage input[type="checkbox"]').forEach(input => { input.disabled = true; });
-        document.querySelectorAll('#tab-teachers input,#tab-teachers select,#tab-teachers textarea,#tab-teachers button').forEach(control => { control.disabled = true; });
+        // Lock every editable control inside the stage panel, including the
+        // Grade 11 subject selectors (not only the committee checkboxes).
+        document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea').forEach(control => {
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+        });
+        // The grading-release toggle sits outside the stage/teacher panels.
+        const gradingRelease = document.getElementById('chk-grading-release');
+        if (gradingRelease) {
+          gradingRelease.disabled = true;
+          gradingRelease.setAttribute('aria-disabled', 'true');
+        }
+        document.querySelectorAll('#tab-teachers input,#tab-teachers select,#tab-teachers textarea,#tab-teachers button').forEach(control => {
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+        });
       }
     }
 
