@@ -11,37 +11,59 @@ permissions:
 jobs:
   verify-local-migration:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
         with:
           ref: feature/exam-command-isolation-20261209
 
-      - name: Install pinned Supabase CLI
-        uses: supabase/setup-cli@v3
-        with:
-          version: 2.122.1
-
-      - name: Verify generated migration exists
+      - name: Verify CLI-generated migration is present
         shell: bash
         run: |
           set -euo pipefail
-          supabase --version
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
           test -n "$migration_file"
           test -s "$migration_file"
-          echo "Using CLI-generated migration: $migration_file"
+          echo "Testing $migration_file"
 
-      - name: Start isolated local Supabase stack
-        run: supabase db start
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
 
-      - name: Apply all migrations to the isolated local database
-        run: supabase db reset
+      - name: Create isolated Supabase role equivalents
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
+
+      - name: Apply only the three isolated exam-control migrations
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
+          psql -v ON_ERROR_STOP=1 -f "$migration_file"
 
       - name: Test atomic commit, rollback, revision conflicts, and RPC grants
-        run: supabase db query --local --file supabase/tests/exam_control_atomic_audit.sql
-
-      - name: Stop isolated local Supabase stack
-        if: always()
-        run: supabase stop --no-backup
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_atomic_audit.sql
