@@ -1,0 +1,41 @@
+name: Generate exam-control atomic audit migration
+
+on:
+  push:
+    branches:
+      - feature/exam-command-isolation-20261209
+    paths:
+      - .github/workflows/generate-exam-control-migration.yml
+
+permissions:
+  contents: write
+
+jobs:
+  create-migration-file:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/exam-command-isolation-20261209
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+
+      - name: Generate migration using Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase --version
+          supabase migration new exam_control_atomic_audit
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
+          test -n "$migration_file"
+          test -f "$migration_file"
+          echo "Generated migration: $migration_file"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$migration_file"
+          git commit -m "chore: generate exam-control atomic audit migration scaffold"
+          git push origin HEAD:feature/exam-command-isolation-20261209
