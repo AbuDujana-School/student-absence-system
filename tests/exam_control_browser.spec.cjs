@@ -206,6 +206,7 @@ test("general system administrator opens the manager view and saves only to the 
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeEnabled();
+  await page.locator('[data-toggle-checklist="g11_1"]').click();
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
 
   await page.locator("#btn-g11-default").click();
@@ -230,6 +231,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeHidden();
+  await page.locator('[data-toggle-checklist="g11_1"]').click();
   await expect(page.locator('#tab-stage input[data-g11-check]').first()).toBeDisabled();
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled')).toHaveCount(0);
 
