@@ -2360,6 +2360,9 @@
         }).join('');
       }
       renderHeaderStats();
+      // Re-apply access restrictions after every dynamic stage render. Grade 11
+      // track selectors are created on demand after the initial cloud boot.
+      applyExamReadOnlyMode();
     }
 
     function populateSubjectDropdowns() {
