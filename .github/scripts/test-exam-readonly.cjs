@@ -67,4 +67,16 @@ assert.match(
   'Local/cloud persistence must remain blocked unless the user has explicit manager access'
 );
 
+
+const renderStageStart = html.indexOf('function renderStage(stageKey)');
+const renderStageEnd = html.indexOf('function populateSubjectDropdowns()', renderStageStart);
+assert.notEqual(renderStageStart, -1, 'Dynamic stage renderer must exist');
+assert.ok(renderStageEnd > renderStageStart, 'Dynamic stage renderer must have a bounded body');
+const renderStage = html.slice(renderStageStart, renderStageEnd);
+assert.match(
+  renderStage,
+  /renderHeaderStats\(\);[\s\S]{0,240}applyExamReadOnlyMode\(\);/,
+  'Read-only mode must be re-applied after Grade 11 dynamic controls are rendered'
+);
+
 console.log('Exam Control read-only interaction regression tests passed.');
