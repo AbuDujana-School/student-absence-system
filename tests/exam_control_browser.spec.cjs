@@ -10,8 +10,11 @@ const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
   schemaVersion: 5,
-  g11Selection: {},
-  g11CommitteeSubjects: {},
+  g11Selection: { g11_1: [15], g11_3: [16] },
+  g11CommitteeSubjects: {
+    g11_1: { 15: "الرياضيات الأساسية" },
+    g11_3: { 16: "الرياضة المدرسية" }
+  },
   teachers: { omani: [], expat: [] },
   enableGradingRelease: false,
   isDemoMode: false,
@@ -203,6 +206,7 @@ test("general system administrator opens the manager view and saves only to the 
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeEnabled();
+  await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
 
   await page.locator("#btn-g11-default").click();
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(1);
@@ -226,6 +230,8 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#btn-g11-default")).toBeHidden();
+  await expect(page.locator('#tab-stage input[data-g11-check]').first()).toBeDisabled();
+  await expect(page.locator('#tab-stage select[data-g11-track]:enabled')).toHaveCount(0);
 
   // Exercise the capture-phase guard even if another script dispatches a click
   // programmatically against a hidden control.
