@@ -2025,7 +2025,8 @@
       let bestResult = null;
       let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
 
-      for (const mode of strategies) {        const res = AllocationEngine.runStrategy(committees, allTeachers, state.teachers.omani, releaseMap, mode);
+      for (const mode of strategies) {
+        const res = AllocationEngine.runStrategy(committees, allTeachers, state.teachers.omani, releaseMap, mode);
         if (res.ok) {
           if (!bestResult || res.compositeScore > bestResult.compositeScore) {
             bestResult = res;
@@ -3024,7 +3025,8 @@
     document.getElementById('btn-close-committee').addEventListener('click', () => {
       state.activeCommitteeUid = null;
       document.getElementById('modal-committee').classList.add('hidden');
-    });    document.getElementById('btn-comm-auto').addEventListener('click', () => {
+    });
+    document.getElementById('btn-comm-auto').addEventListener('click', () => {
       if (state.activeCommitteeUid) autoAssignSingleCommittee(state.activeCommitteeUid);
     });
     document.getElementById('btn-comm-toggle-lock').addEventListener('click', () => {
