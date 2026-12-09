@@ -15,11 +15,10 @@
   let permissionLoadSequence = 0;
 
   function appToken() {
-    try {
-      // Reuse the verified in-memory token if this browser blocks sessionStorage.
-      if (typeof appAuthSession !== 'undefined' && appAuthSession?.token) return appAuthSession.token;
-      return sessionStorage.getItem('abuDujana_appSession') || '';
-    } catch (_) { return ''; }
+    // This module opens as a separate document, so only the app's sessionStorage
+    // token can be safely reused across that navigation.
+    try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
+    catch (_) { return ''; }
   }
 
   async function request(action, fields = {}) {
