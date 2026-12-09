@@ -41,6 +41,7 @@ create table if not exists exam_control.audit_events (
 alter table exam_control.audit_events enable row level security;
 revoke all on table exam_control.audit_events from public, anon, authenticated;
 grant select, insert on table exam_control.audit_events to service_role;
+grant usage, select on sequence exam_control.audit_events_id_seq to service_role;
 
 comment on schema exam_control is 'Isolated storage for the school final-exam command module; not exposed through the public Data API.';
 comment on table exam_control.state is 'Singleton JSON state for the exam-control application; independent of school teachers, students, attendance and behavior data.';
