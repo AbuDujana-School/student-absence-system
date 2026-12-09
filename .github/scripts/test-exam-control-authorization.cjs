@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-'use strict';
+// Verifies server-side roles and independent Exam Control storage.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +14,7 @@ const rpcMigration = fs.readFileSync(
   'utf8'
 );
 
-assert.match(backend, /Bearer \(\[a-f0-9\]\{64\}\)/i, 'Only a valid 64-character app session token is accepted');
+assert.match(backend, /Bearer \([a-f0-9]{64}\)/i, 'Only a valid 64-character app session token is accepted');
 assert.match(backend, /\.from\(["']app_sessions["']\)[\s\S]*?\.eq\(["']token_hash["'],\s*tokenHash\)/, 'The app session must be verified by its stored SHA-256 token hash');
 assert.match(backend, /expires_at[\s\S]*?Date\.now\(\)/, 'Expired school app sessions must be rejected');
 
