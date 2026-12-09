@@ -7,7 +7,6 @@ const scope = origin + '/student-absence-system/';
 const cacheName = 'abudujana-app-v102';
 const entries = new Map();
 const registered = {};
-const networkRequests = [];
 const failingPaths = new Set();
 
 function toUrl(input) {
@@ -52,7 +51,6 @@ const self = {
 
 async function mockFetch(request) {
   const url = new URL(request.url);
-  networkRequests.push(url.href);
   if (failingPaths.has(url.pathname)) throw new Error('Simulated offline network');
   return new Response('network:' + url.pathname, { status: 200 });
 }
@@ -94,15 +92,33 @@ async function navigate(path) {
 (async () => {
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
+  const missingUrl = scope + 'offline-page.html';
   entries.set(storageKey(cacheName, homeUrl), new Response('cached-home'));
   entries.set(storageKey(cacheName, examUrl), new Response('cached-exam'));
 
   const exam = await navigate('exam-command.html');
   assert.equal(exam.status, 200);
   assert.equal(exam.body, 'cached-exam', 'Exam navigation must return the exam page, not index.html');
-  assert.equal((await caches.open(cacheName)).match(examUrl).then(async r => r.text()).then(x => x),
-    Promise.resolve('network:/student-absence-system/exam-command.html'),
-    'Exam page should revalidate into its own cache entry');
+
+  const cache = await caches.open(cacheName);
+  const examAfterRevalidation = await cache.match(examUrl);
+  assert.ok(examAfterRevalidation, 'Exam page must remain cached under its own URL');
+  assert.equal(await examAfterRevalidation.text(), 'network:/student-absence-system/exam-command.html');
+  const homeAfterExamNavigation = await cache.match(homeUrl);
+  assert.equal(await homeAfterExamNavigation.text(), 'cached-home', 'Exam revalidation must not overwrite the home page cache');
+
+  const home = await navigate('./');
+  assert.equal(home.status, 200);
+  assert.equal(home.body, 'cached-home', 'The app root must continue to open the cached login page');
+  const homeAfterRevalidation = await cache.match(homeUrl);
+  assert.equal(await homeAfterRevalidation.text(), 'network:/student-absence-system/');
+
+  failingPaths.add(new URL(missingUrl).pathname);
+  const missing = await navigate('offline-page.html');
+  assert.equal(missing.status, 503, 'An uncached offline page must fail clearly');
+  assert.notEqual(missing.body, 'cached-home', 'A missing page must never be replaced with the home page');
+
+  console.log('Service Worker navigation regression tests passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
