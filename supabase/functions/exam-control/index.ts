@@ -111,17 +111,6 @@ function validExamPayload(value: unknown): value is Record<string, unknown> {
   return true;
 }
 
-async function logEvent(eventType: "state_saved" | "teacher_access_updated", actor: string, target: string | null, revision: number | null, details: Record<string, unknown> = {}) {
-  const { error } = await db.rpc("exam_control_log_event", {
-    p_event_type: eventType,
-    p_actor_name: actor,
-    p_target_name: target,
-    p_revision: revision,
-    p_details: details,
-  });
-  if (error) console.error("Exam-control audit write failed", error.message);
-}
-
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
@@ -182,7 +171,6 @@ async function handle(req: Request): Promise<Response> {
         });
       }
       const nextRevision = Number(saved.revision);
-      await logEvent("state_saved", principal.name, null, nextRevision, { schema_version: 5 });
       return reply(200, { ok: true, revision: Number(saved.revision), updated_at: saved.updated_at });
     }
 
@@ -216,7 +204,6 @@ async function handle(req: Request): Promise<Response> {
         p_actor: principal.name,
       });
       if (accessError || updated?.ok !== true) throw new Error("Unable to update exam-control access");
-      await logEvent("teacher_access_updated", principal.name, targetName, null, { can_view: canView, can_manage: false });
       return reply(200, { ok: true, principal_name: targetName, can_view: canView, can_manage: false });
     }
 
