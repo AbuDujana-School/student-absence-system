@@ -1069,7 +1069,7 @@
       save() {
         if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return;
         const snapshot = this.serialize();
-        try { localStorage.setItem(this.KEY, JSON.stringify(snapshot)); } catch (e) {}
+        try { localStorage.setItem('exam_control_local_cache_v1', JSON.stringify(snapshot)); } catch (e) {}
         queueExamCloudSave(snapshot);
       },
       hydrate(parsed) {
