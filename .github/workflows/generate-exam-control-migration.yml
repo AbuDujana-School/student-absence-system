@@ -1,4 +1,4 @@
-name: Generate exam-control atomic audit migration
+name: Verify exam-control atomic audit migration
 
 on:
   push:
@@ -8,34 +8,42 @@ on:
       - .github/workflows/generate-exam-control-migration.yml
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  create-migration-file:
+  verify-local-migration:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
         with:
           ref: feature/exam-command-isolation-20261209
 
-      - name: Install Supabase CLI
+      - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: v2.stable
+          version: 2.122.1
 
-      - name: Generate migration using Supabase CLI
+      - name: Verify generated migration exists
         shell: bash
         run: |
           set -euo pipefail
           supabase --version
-          supabase migration new exam_control_atomic_audit
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
           test -n "$migration_file"
-          test -f "$migration_file"
-          echo "Generated migration: $migration_file"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$migration_file"
-          git commit -m "chore: generate exam-control atomic audit migration scaffold"
-          git push origin HEAD:feature/exam-command-isolation-20261209
+          test -s "$migration_file"
+          echo "Using CLI-generated migration: $migration_file"
+
+      - name: Start isolated local Supabase stack
+        run: supabase db start
+
+      - name: Apply all migrations to the isolated local database
+        run: supabase db reset
+
+      - name: Test atomic commit, rollback, revision conflicts, and RPC grants
+        run: supabase db query --local --file supabase/tests/exam_control_atomic_audit.sql
+
+      - name: Stop isolated local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
