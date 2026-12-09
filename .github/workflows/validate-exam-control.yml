@@ -1,0 +1,65 @@
+name: Validate isolated exam control
+
+on:
+  pull_request:
+    paths:
+      - "exam-command.html"
+      - "exam-control-integration.js"
+      - "index.html"
+      - "supabase/functions/exam-control/**"
+      - "supabase/migrations/*exam_control*"
+      - ".github/workflows/validate-exam-control.yml"
+  push:
+    branches:
+      - "feature/exam-command-isolation-20261209"
+    paths:
+      - "exam-command.html"
+      - "exam-control-integration.js"
+      - "index.html"
+      - "supabase/functions/exam-control/**"
+      - "supabase/migrations/*exam_control*"
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated feature branch
+        uses: actions/checkout@v4
+      - name: Validate JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check exam-control-integration.js
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          html = Path("exam-command.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", html, re.I)
+          inline = [body for attrs, body in scripts if not re.search(r"\bsrc\s*=", attrs, re.I) and body.strip()]
+          if not inline:
+              raise SystemExit("No inline application script found in exam-command.html")
+          Path("/tmp/exam-command-inline.js").write_text(inline[-1], encoding="utf-8")
+          if html.count('id="exam-boot-overlay"') != 1:
+              raise SystemExit("Exam boot overlay is missing or duplicated")
+          if "exam_control_local_cache_v1" not in html:
+              raise SystemExit("Isolated recovery cache key is missing")
+          if "exam_invigilation_v5" not in html:
+              raise SystemExit("Legacy recovery key must remain available")
+          if "exam-control" not in html:
+              raise SystemExit("Cloud exam-control endpoint integration is missing")
+          PY
+          node --check /tmp/exam-command-inline.js
+      - name: Verify school app integration remains minimal
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(grep -o 'exam-control-integration.js' index.html | wc -l)" -eq 1
+          test -f supabase/functions/exam-control/index.ts
+          grep -q 'exam_control.state' supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
+          grep -q 'exam_control.teacher_access' supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
+          grep -q 'exam_control.audit_events' supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
+          ! grep -qE 'DROP TABLE|TRUNCATE TABLE|DELETE FROM public\.(teachers|students)' supabase/migrations/*exam_control*.sql
