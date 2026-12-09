@@ -1,10 +1,9 @@
 (() => {
   'use strict';
 
-  const IS_ISOLATED_PREVIEW =
-    (location.hostname !== "student-absence-system.pages.dev" && location.hostname.endsWith(".student-absence-system.pages.dev")) ||
-    location.hostname === "abu-dujana-school-preview.pages.dev" ||
-    location.hostname.endsWith(".abu-dujana-school-preview.pages.dev");
+  // Only the official GitHub Pages host may connect to the production exam-control service.
+  // Local files, localhost, preview deployments, and forks fail closed.
+  const IS_ISOLATED_PREVIEW = location.hostname !== "abudujana-school.github.io";
   const API_URL = 'https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control';
   const API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
   const HOME_CARD_ID = 'examControlDashboardCard';
