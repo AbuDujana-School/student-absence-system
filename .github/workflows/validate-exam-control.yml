@@ -10,6 +10,7 @@ on:
       - ".github/scripts/test-sw-navigation.cjs"
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
+      - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - ".github/workflows/validate-exam-control.yml"
@@ -24,6 +25,7 @@ on:
       - ".github/scripts/test-sw-navigation.cjs"
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
+      - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
 
@@ -79,3 +81,19 @@ jobs:
           grep -q 'exam_control.teacher_access' supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
           grep -q 'exam_control.audit_events' supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
           ! grep -qE 'DROP TABLE|TRUNCATE TABLE|DELETE FROM public\.(teachers|students)' supabase/migrations/*exam_control*.sql
+
+  browser-runtime-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated Exam Control branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run mocked Exam Control role and persistence tests
+        run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line
