@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "sw.js"
       - ".github/scripts/test-sw-navigation.cjs"
+      - ".github/scripts/test-exam-readonly.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - ".github/workflows/validate-exam-control.yml"
@@ -63,6 +64,7 @@ jobs:
           set -euo pipefail
           node --check sw.js
           node .github/scripts/test-sw-navigation.cjs
+          node .github/scripts/test-exam-readonly.cjs
       - name: Verify school app integration remains minimal
         shell: bash
         run: |
