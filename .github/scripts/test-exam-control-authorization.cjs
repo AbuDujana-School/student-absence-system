@@ -4,6 +4,12 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
+const html = fs.readFileSync('exam-command.html', 'utf8');
+assert.ok(
+  html.includes(String.raw`const EXAM_CONTROL_IS_PREVIEW = location.hostname !== "abudujana-school.github.io" || !/^\\/student-absence-system(?:\\/|$)/.test(location.pathname);`),
+  'The exam page must enforce the official GitHub Pages project path, not only the shared hostname'
+);
+
 const backend = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const storageMigration = fs.readFileSync(
   'supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql',
