@@ -18,6 +18,8 @@ on:
       - "exam-command.html"
       - "exam-control-integration.js"
       - "index.html"
+      - "sw.js"
+      - ".github/scripts/test-sw-navigation.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
 
