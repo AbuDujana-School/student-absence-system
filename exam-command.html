@@ -1373,6 +1373,35 @@
             }
           }
         }
+        // One-time, explicit migration from the original standalone browser key.
+        // The old key is never deleted or overwritten; import is offered only when
+        // the isolated cloud store is empty and no newer recovery cache exists.
+        if (examCloudAccess.canManage === true && !cloud.payload &&
+            !localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY)) {
+          try {
+            const legacyRaw = localStorage.getItem(StorageManager.KEY);
+            if (legacyRaw) {
+              const legacyPayload = JSON.parse(legacyRaw);
+              const legacyIsValid = legacyPayload?.schemaVersion === 5 &&
+                Array.isArray(legacyPayload?.teachers?.omani) &&
+                Array.isArray(legacyPayload?.teachers?.expat);
+              if (legacyIsValid && window.confirm(
+                'وجدنا بيانات سابقة لكنترول الاختبارات محفوظة على هذا المتصفح. هل تريد نقلها إلى قاعدة الكنترول المستقلة؟\\n\\nلن تُحذف النسخة القديمة من جهازك، ولن يتم النقل إلا بعد موافقتك. تأكد من أنك على جهاز الإدارة الصحيح.'
+              )) {
+                if (!StorageManager.hydrate(legacyPayload)) {
+                  throw new Error('تعذر التحقق من بنية البيانات القديمة.');
+                }
+                examCloudPendingPayload = StorageManager.serialize();
+                writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+                showToast('تم تجهيز البيانات السابقة للمزامنة الآمنة مع كنترول الاختبارات.', 'info');
+              }
+            }
+          } catch (legacyError) {
+            console.error('Legacy exam-control migration was not applied', legacyError);
+            showToast('تعذر قراءة النسخة السابقة. بقيت كما هي دون تعديل.', 'warning');
+          }
+        }
+
         document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
         applyExamReadOnlyMode();
         renderAll();
