@@ -6,6 +6,8 @@ on:
       - "exam-command.html"
       - "exam-control-integration.js"
       - "index.html"
+      - "sw.js"
+      - ".github/scripts/test-sw-navigation.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
       - ".github/workflows/validate-exam-control.yml"
@@ -53,6 +55,12 @@ jobs:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
           PY
           node --check /tmp/exam-command-inline.js
+      - name: Validate Service Worker syntax and navigation behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check sw.js
+          node .github/scripts/test-sw-navigation.cjs
       - name: Verify school app integration remains minimal
         shell: bash
         run: |
