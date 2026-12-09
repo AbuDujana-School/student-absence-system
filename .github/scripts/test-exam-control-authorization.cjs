@@ -9,6 +9,19 @@ assert.ok(
   html.includes('!/^\\/student-absence-system(?:\\/|$)/.test(location.pathname);'),
   'The exam page must enforce the official GitHub Pages project path, not only the shared hostname'
 );
+
+const requestStart = html.indexOf('async function examControlRequest(action, extra = {})');
+assert.notEqual(requestStart, -1, 'The page must retain its isolated Exam Control request function');
+const requestBody = html.slice(requestStart, html.indexOf('const token = getSchoolAppSessionToken();', requestStart));
+assert.match(
+  requestBody,
+  /if\\s*\\(EXAM_CONTROL_IS_PREVIEW\\)[\\s\\S]*?error\\.status\\s*=\\s*503[\\s\\S]*?throw error/,
+  'The request function itself must fail closed on preview, local, fork, and non-official hosts before reading a token or sending a request'
+);
+assert.ok(
+  requestBody.indexOf('if (EXAM_CONTROL_IS_PREVIEW)') < requestBody.indexOf('throw error'),
+  'The environment guard must run before the request can proceed'
+);
 const backend = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const storageMigration = fs.readFileSync(
   'supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql',
