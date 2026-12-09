@@ -107,6 +107,87 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+
+const INTEGRATION_FIXTURE = [
+  "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Exam integration fixture</title></head><body>",
+  "<div id=\"dashboardSelectionView\"><div class=\"grid\">",
+  "<button id=\"substitutionDashboardCard\" type=\"button\">نظام الاحتياط</button>",
+  "</div></div>",
+  "<div id=\"adminModal\" class=\"hidden\"><div class=\"grid\">",
+  "<button id=\"tab-dashboard\" type=\"button\">الرئيسية</button>",
+  "<button id=\"tab-timetable\" type=\"button\">الجداول</button>",
+  "</div></div>",
+  "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
+  "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
+  "</div></div>",
+  "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
+  "</body></html>"
+].join("");
+
+async function openSchoolIntegration(page, options = {}) {
+  const calls = [];
+  const token = "b".repeat(64);
+  await page.addInitScript((sessionToken) => {
+    sessionStorage.setItem("abuDujana_appSession", sessionToken);
+    const style = document.createElement("style");
+    style.textContent = ".hidden{display:none!important}";
+    document.documentElement.appendChild(style);
+  }, token);
+
+  await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
+    if (relativePath === "index.html") {
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: INTEGRATION_FIXTURE });
+    }
+    if (relativePath === "exam-control-integration.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8")
+      });
+    }
+    return route.fulfill({ status: 404, body: "Not found" });
+  });
+
+  await page.route(API_URL, async (route) => {
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    calls.push(body);
+    const isAdmin = options.role !== "teacher";
+
+    if (body.action === "get_access") {
+      return jsonResponse(route, 200, {
+        can_view: options.canView !== false,
+        can_manage: isAdmin,
+        is_general_admin: isAdmin,
+        principal: isAdmin
+          ? { type: "admin", name: "مدير النظام العام" }
+          : { type: "teacher", name: "معلم تجريبي" }
+      });
+    }
+    if (body.action === "get_teacher_access") {
+      return jsonResponse(route, 200, {
+        principal_name: body.principal_name,
+        can_view: true,
+        can_manage: false
+      });
+    }
+    if (body.action === "update_teacher_access") {
+      return jsonResponse(route, 200, {
+        ok: true,
+        principal_name: body.principal_name,
+        can_view: body.can_view === true,
+        can_manage: false
+      });
+    }
+    return jsonResponse(route, 400, { error: "Unexpected integration test action" });
+  });
+
+  await page.goto(APP_ORIGIN + APP_BASE + "index.html", { waitUntil: "domcontentloaded" });
+  return calls;
+}
+
 test("general system administrator opens the manager view and saves only to the mocked API", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
 
@@ -171,4 +252,39 @@ test("missing school app session fails closed without making any API request", a
   await expect(page.locator("#exam-boot-overlay")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#exam-boot-message")).toContainText("جلسة دخول المدرسة");
   expect(calls).toHaveLength(0);
+});
+
+
+test("school home card and admin shortcuts are installed only for the general system administrator", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { role: "admin" });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#examControlDashboardCard")).toContainText("كنترول الاختبارات النهائية");
+
+  await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+
+  await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlTeacherPermissionPanel")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#examTeacherCanView")).toBeChecked();
+
+  await page.locator("#examTeacherCanView").uncheck();
+  await page.locator("#examTeacherPermissionSave").click();
+  await expect.poll(() => calls.filter((call) => call.action === "update_teacher_access").length).toBe(1);
+
+  const grantCall = calls.find((call) => call.action === "update_teacher_access");
+  expect(grantCall.principal_name).toBe("معلم تجريبي");
+  expect(grantCall.can_view).toBe(false);
+  expect(grantCall.can_manage).toBe(false);
+});
+
+test("ordinary teacher receives no admin shortcut and cannot see the permission editor", async ({ page }) => {
+  await openSchoolIntegration(page, { role: "teacher" });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlAdminCard")).toHaveCount(0);
+
+  await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlTeacherPermissionPanel")).toBeHidden();
 });
