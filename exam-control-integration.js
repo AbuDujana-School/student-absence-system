@@ -3,7 +3,7 @@
 
   // Only the official GitHub Pages host may connect to the production exam-control service.
   // Local files, localhost, preview deployments, and forks fail closed.
-  const IS_ISOLATED_PREVIEW = location.hostname !== "abudujana-school.github.io";
+  const IS_ISOLATED_PREVIEW = location.hostname !== "abudujana-school.github.io" || !/^\/student-absence-system(?:\/|$)/.test(location.pathname);
   const API_URL = 'https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control';
   const API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
   const HOME_CARD_ID = 'examControlDashboardCard';
