@@ -21,6 +21,7 @@ on:
       - "index.html"
       - "sw.js"
       - ".github/scripts/test-sw-navigation.cjs"
+      - ".github/scripts/test-exam-readonly.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
 
