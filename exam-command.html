@@ -2741,8 +2741,17 @@
         return { ok: false, reason: lastError };
       }
 
-      const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
-      bestResult.committees.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || gradeOrder[a.grade] - gradeOrder[b.grade] || a.committeeNum - b.committeeNum);
+      const stageOrder = new Map((state.examStages || []).map((stage, index) => [
+        stage.label,
+        Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
+      ]));
+      bestResult.committees.sort((a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.startMin - b.startMin ||
+        (stageOrder.get(a.grade) ?? Number.MAX_SAFE_INTEGER) -
+          (stageOrder.get(b.grade) ?? Number.MAX_SAFE_INTEGER) ||
+        a.committeeNum - b.committeeNum
+      );
 
       state.assignments = bestResult.committees;
       state.distributionDirty = false;
@@ -3679,7 +3688,8 @@
       if (grade === 'عاشر') return 'الصف العاشر';
       if (grade === 'حادي عشر') return 'الصف الحادي عشر';
       const stage = (state.examStages || []).find(item => item.label === grade);
-      return stage ? 'الصف ' + stage.label : 'الصف ' + String(grade || 'غير محدد');
+      const label = String(stage?.label || grade || 'غير محدد').replace(/^الصف\\s*/u, '');
+      return 'الصف ' + label;
     }
 
     function dailyPrintClassCode(committee) {
