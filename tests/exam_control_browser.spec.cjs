@@ -660,13 +660,23 @@ test("manager can add a stage and an exam to the canonical schedule without losi
   await newRow.locator('[data-field="date"]').fill("2027-01-05");
   await newRow.locator('[data-field="start"]').fill("08:00");
   await newRow.locator('[data-field="end"]').fill("10:00");
+
+  await page.locator("#btn-schedule-add-exam").click();
+  const secondNewRow = page.locator(".schedule-exam-row").last();
+  await secondNewRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
+  await secondNewRow.locator('[data-field="subject"]').fill("العلوم");
+  await secondNewRow.locator('[data-field="date"]').fill("2027-01-05");
+  await secondNewRow.locator('[data-field="start"]').fill("11:00");
+  await secondNewRow.locator('[data-field="end"]').fill("13:00");
   await page.locator("#btn-schedule-save").click();
 
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const payload = calls.filter((call) => call.action === "save_state")[1].payload;
   expect(payload.schemaVersion).toBe(6);
-  expect(payload.examSchedule).toHaveLength(30);
+  expect(payload.examSchedule).toHaveLength(31);
+  expect(payload.examSchedule.filter((exam) => exam.grade === "الصف الخامس" && exam.date === "2027/01/05")).toHaveLength(2);
   expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "اللغة العربية")).toBe(true);
+  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "العلوم")).toBe(true);
   expect(payload.examStages.some((stage) => stage.label === "الصف الخامس" && stage.sections === 5)).toBe(true);
   expect(payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
 });
