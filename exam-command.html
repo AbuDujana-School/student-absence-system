@@ -5638,9 +5638,16 @@
       state.g11Selection[id] = arr;
       if (!state.g11ClassSettings[id]) state.g11ClassSettings[id] = {};
       if (cb.checked) {
-        const exam = state.examSchedule.find(item => item.id === id);
-        const subject = state.g11CommitteeSubjects?.[id]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
-        state.g11ClassSettings[id][num] = { status: 'single', subject, groups: [] };
+        const current = getG11SectionSetting(state.examSchedule.find(item => item.id === id), num);
+        // Enabling a grouped class must preserve its named groups and room split.
+        // A checkbox toggle may activate/deactivate a class, never flatten groups.
+        if (current.status !== 'groups') {
+          const exam = state.examSchedule.find(item => item.id === id);
+          const subject = state.g11CommitteeSubjects?.[id]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
+          state.g11ClassSettings[id][num] = { status: 'single', subject, groups: [] };
+        } else {
+          state.g11ClassSettings[id][num] = current;
+        }
       } else {
         state.g11ClassSettings[id][num] = { status: 'none', subject: '', groups: [] };
       }
