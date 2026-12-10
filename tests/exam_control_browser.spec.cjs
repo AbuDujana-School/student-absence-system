@@ -983,6 +983,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("!dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
