@@ -1927,26 +1927,29 @@
 
     function getActiveCommittees() {
       const list = [];
-      ExamConfig.EXAMS_G9.forEach(ex => ExamConfig.G9_COMMITTEES.forEach(num => {
-        const cls = ExamConfig.getClassLabel('تاسع', num);
-        list.push({ ...ex, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
-      }));
-      ExamConfig.EXAMS_G10.forEach(ex => ExamConfig.G10_COMMITTEES.forEach(num => {
-        const cls = ExamConfig.getClassLabel('عاشر', num);
-        list.push({ ...ex, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
-      }));
-      ExamConfig.EXAMS_G11.forEach(ex => {
-        const selectedNums = (state.g11Selection[ex.id] || []).slice().sort((a, b) => a - b);
-        selectedNums.forEach(num => {
-          const cls = ExamConfig.getClassLabel('حادي عشر', num);
-          let subject = ex.subject;
-          let subjKeys = ex.subjKeys;
-          if (ex.trackOptions && ex.trackOptions.length) {
-            const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-            subject = chosen;
-            subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
-          }
-          list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+      const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
+      const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
+      stages.forEach(stage => {
+        const exams = schedule.filter(ex => ex.stageId === stage.id || (!ex.stageId && ex.grade === stage.label));
+        const numbers = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers : [];
+        exams.forEach(ex => {
+          const selectedNums = stage.id === 'grade11'
+            ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
+            : numbers;
+          selectedNums.forEach((num, index) => {
+            const cls = stage.id === 'grade9' || stage.id === 'grade10' || stage.id === 'grade11'
+              ? ExamConfig.getClassLabel(stage.label, num)
+              : stage.label + ' ' + (numbers.indexOf(num) + 1);
+            let subject = ex.subject;
+            let subjKeys = ex.subjKeys || [ex.subject];
+            if (stage.id === 'grade11' && ex.trackOptions && ex.trackOptions.length) {
+              const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
+              subject = chosen;
+              subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
+            }
+            list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id,
+              committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+          });
         });
       });
       return list;
@@ -2905,7 +2908,7 @@
             </div>
           `;
         }).join('');
-      } else {
+      } else if (stageKey === 'grade11') {
         titleEl.textContent = 'لجان الصف الحادي عشر';
         subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
         g11Bar.classList.remove('hidden');
@@ -2984,6 +2987,37 @@
           `;
         }).join('');
       }
+      } else {
+        const stage = state.examStages.find(item => item.id === stageKey);
+        if (!stage) { showToast('المرحلة المحددة غير موجودة في الجدول.', 'error'); return; }
+        titleEl.textContent = 'لجان ' + stage.label;
+        subEl.textContent = (stage.sections || stage.committeeNumbers.length) + ' فصول • اضغط على أي لجنة لإدارة مراقبيها';
+        g11Bar.classList.add('hidden');
+        const exams = state.examSchedule.filter(ex => ex.stageId === stage.id);
+        const comms = stage.committeeNumbers || [];
+        grid.innerHTML = exams.map(ex => {
+          const uids = comms.map(num => `${ex.id}_c${num}`);
+          return `<div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-extrabold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-lg">${SecurityUtils.escapeHtml(ex.day)} ${SecurityUtils.escapeHtml(ex.date)}</span>
+              <span class="text-xs font-bold text-slate-600">${SecurityUtils.escapeHtml(ex.start)} - ${SecurityUtils.escapeHtml(ex.end)}</span>
+            </div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <h3 class="font-black text-slate-900 text-base">${SecurityUtils.escapeHtml(ex.subject)}</h3>
+              ${buildExamStatusBadge(uids)}
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+              ${comms.map((num,index) => {
+                const uid = `${ex.id}_c${num}`;
+                const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
+                const locked = state.lockedCommittees[uid];
+                return `<button data-open-committee="${uid}" class="text-xs font-bold bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2.5 py-1 rounded-lg cursor-pointer"><span>لجنة ${num}</span><span class="text-[10px] opacity-75"> (${SecurityUtils.escapeHtml(stage.label)} ${index+1})</span>${locked ? ' 🔒' : ''}${hasInv ? ' ✓' : ''}</button>`;
+              }).join('')}
+            </div>
+          </div>`;
+        }).join('') || '<p class="text-sm text-slate-600">لم تُضف اختبارات لهذه المرحلة بعد.</p>';
+      }
+
       renderHeaderStats();
       // Re-apply access restrictions after every dynamic stage render. Grade 11
       // track selectors are created on demand after the initial cloud boot.
@@ -2998,7 +3032,7 @@
     }
 
     function scheduleTimeMinutes(value) {
-      const match = /^(\\d{2}):(\\d{2})$/.exec(String(value || ''));
+      const match = /^(\d{2}):(\d{2})$/.exec(String(value || ''));
       return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
     }
 
@@ -3020,7 +3054,7 @@
           '<label class="text-[11px] text-slate-200 font-bold">المرحلة<select data-field="stageId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm">' +
           state.examStages.map(st => '<option value="' + SecurityUtils.escapeHtml(st.id) + '" ' + (st.id === ex.stageId ? 'selected' : '') + '>' + SecurityUtils.escapeHtml(st.label) + '</option>').join('') + '</select></label>' +
           '<label class="text-[11px] text-slate-200 font-bold">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="100" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+          '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
           '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
           '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
           '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
@@ -3048,7 +3082,7 @@
         const start = row.querySelector('[data-field="start"]').value;
         const end = row.querySelector('[data-field="end"]').value;
         const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
-        if (!stage || !subject || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+        if (!stage || !subject || !/^\d{4}\\/\d{2}\\/\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
