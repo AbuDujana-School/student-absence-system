@@ -82,4 +82,32 @@ assert.ok(start >= 0 && end > start, 'Viewer markup must be a standalone body se
 const viewerMarkup = html.slice(start, end);
 assert.doesNotMatch(viewerMarkup, /btn-run-algo|btn-clear-teachers|btn-preset|data-g11-all|data-g11-none|data-comm-pick/, 'The viewer must not expose committee editing or admin controls');
 
+
+assert.ok(html.includes("function classifySchoolDepartment(raw)"), 'School staff must be classified by department');
+assert.ok(["groupId:'science'","groupId:'social'","groupId:'math'","groupId:'activities'"].every(value => html.includes(value)), 'Science, social studies, mathematics and life-skills departments must be grouped');
+assert.ok(html.includes("/إدار|ادار|admin/.test(v))return{excluded:true}"), 'Administration staff must be excluded from invigilation import');
+assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
+assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
+for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']) {
+  assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
+}
+assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must not invigilate any life-skills exam');
+assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
+const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
+assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && directoryReader.includes('onupgradeneeded') && directoryReader.includes('req.transaction?.abort()'), 'School directory import must abort a version-upgrade race and never create or upgrade the school database');
+assert.ok(directoryReader.includes("classifySchoolDepartment(category+' '+name)"), 'Test accounts must be excluded by both account name and category');
+assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-only school directory import action must exist');
+assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
+assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
+assert.match(html, /const allTeachers = \[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]\.filter\(t => \(t\.nat === 'عماني' \|\| t\.nat === 'وافد'\) && t\.classificationNeedsReview !== true\)/, 'Only verified nationalities and classified staff may enter the distribution engine');
+assert.ok(html.includes("classificationNeedsReview !== true"), 'Unclassified school staff must not enter the distribution engine until reviewed');
+assert.ok(html.includes("AllocationEngine.runStrategy(committees, allTeachers, allTeachers.filter(t => t.nat === 'عماني'), releaseMap, mode)"), 'Only verified and classified Omani teachers may enter the first-invigilator pool');
+assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
+assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
+assert.ok(html.includes("groupId:'science'") && html.includes("groupId:'activities'") && html.includes("groupId:'specialists'") && html.includes("groupId:'career'") && html.includes("groupId:'technical'"), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
+assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
+assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
+assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
+assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
+
 console.log('Exam committees view separation tests passed.');
