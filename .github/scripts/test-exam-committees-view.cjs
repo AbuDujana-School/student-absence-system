@@ -41,6 +41,11 @@ for (const action of ['daily-comprehensive', 'monitors', 'whatsapp']) {
 assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
 assert.match(html, /function buildMonitorNamesPrintSection\(/, 'Monitor name-list sheet must exist');
 assert.match(html, /function buildDetailedMonitorsPrintSection\(/, 'Detailed today monitor sheet must exist');
+assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?state\.examStages/, 'Daily print labels must resolve custom stage names');
+assert.match(html, /function sortDailyCommittees\(rows\)[\s\S]*?state\.examStages/, 'Daily print order must follow the configured stage registry');
+assert.match(html, /const stageDefinitions = \(Array\.isArray\(state\.examStages\)[\s\S]*?buildGradePrintSection\(stage\.label/, 'Stage printouts must be generated from every configured stage');
+assert.match(html, /container\.innerHTML = stagePrintSections/, 'Stage print mode must include custom stages');
+assert.doesNotMatch(html, /container\.innerHTML = sec9 \+ sec10 \+ sec11/, 'Stage print mode must not be limited to the original three grades');
 assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution version and extraction timestamp');
 assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
 assert.match(html, /function checkPrintAllowed\(\)[\s\S]*?if \(state\.distributionDirty\)/, 'Printing must retain the stale-distribution guard');
