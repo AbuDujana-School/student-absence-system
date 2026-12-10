@@ -27,6 +27,18 @@
     catch (_) { return ''; }
   }
 
+  function isVerifiedGeneralAdmin() {
+    try {
+      const principal = typeof window.getExamControlSessionPrincipal === 'function'
+        ? window.getExamControlSessionPrincipal()
+        : null;
+      return principal?.type === 'admin' &&
+        (principal.adminScope === 'general' || principal.name === 'مدير النظام العام');
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function request(action, fields = {}) {
     if (IS_ISOLATED_PREVIEW) {
       const error = new Error('كنترول الاختبارات غير متاح في المعاينة المعزولة؛ لم يتم الاتصال بالبيانات الرسمية.');
@@ -228,6 +240,20 @@
       adminModal && !adminModal.classList.contains('hidden') ||
       permissionsModal && !permissionsModal.classList.contains('hidden');
     if (!needsAccess) return;
+
+    // The school app's app_login/app_session principal is already server-verified.
+    // Do not hide the general administrator's shortcuts behind a second,
+    // independent access probe that can fail transiently or be blocked.
+    if (isVerifiedGeneralAdmin()) {
+      accessCache = { can_view: true, can_manage: true, is_general_admin: true };
+      if (dashboard && !dashboard.classList.contains('hidden')) installHomeCard();
+      if (adminModal && !adminModal.classList.contains('hidden')) installAdminCard();
+      if (permissionsModal && !permissionsModal.classList.contains('hidden')) {
+        installTeacherPermissionPanel();
+        await loadTeacherExamAccess();
+      }
+      return;
+    }
 
     try {
       const access = await getAccess(true);
