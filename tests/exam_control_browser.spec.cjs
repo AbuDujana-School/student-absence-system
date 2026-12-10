@@ -1935,13 +1935,15 @@ test("locked committee cannot bypass a teacher's subject-correction release day"
 });
 
 
-test("all fourteen subject sub-subject teachers are blocked from locked committees on their correction-release day", async ({ page }) => {
+test("all subject-specific teachers, including life-skills, are blocked from locked committees on their correction-release day", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
+  // Keep release-day committee numbers separate from the subject fixtures (1–15).
+  const releaseCommitteeNumbers = [16, 17, 18, 19, 20, 21, 22, 23];
   payload.examStages.push({
     id: "subject-key-release-stage",
     label: "تاسع",
-    sections: 7,
-    committeeNumbers: [15, 16, 17, 18, 19, 20, 21],
+    sections: releaseCommitteeNumbers.length,
+    committeeNumbers: releaseCommitteeNumbers,
     sortOrder: 10,
     tone: "grade9"
   });
@@ -1961,11 +1963,15 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
   });
   payload.lockedCommittees = {};
   for (let index = 0; index < 7; index += 1) {
-    payload.lockedCommittees[`subject-key-release-exam_c${index + 15}`] = {
+    payload.lockedCommittees[`subject-key-release-exam_c${releaseCommitteeNumbers[index]}`] = {
       inv1Id: `subject-key-teacher-${index * 2 + 1}`,
       inv2Id: `subject-key-teacher-${index * 2 + 2}`
     };
   }
+  payload.lockedCommittees[`subject-key-release-exam_c${releaseCommitteeNumbers[7]}`] = {
+    inv1Id: "subject-key-teacher-15",
+    inv2Id: "subject-key-general-1"
+  };
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
