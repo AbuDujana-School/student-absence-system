@@ -952,10 +952,13 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   ]));
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
-    expect(Number.isFinite(Number(assignment.hours))).toBe(true);
+    const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
+    const scheduledExam = saved.examSchedule.find(exam => exam.id === examId);
+    const monitoringHours = Number(scheduledExam?.hours);
+    expect(Number.isFinite(monitoringHours) && monitoringHours > 0).toBe(true);
     for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
       const stat = workload.get(teacherId);
-      stat.hours += Number(assignment.hours);
+      stat.hours += monitoringHours;
       stat.days.add(date);
     }
   }
