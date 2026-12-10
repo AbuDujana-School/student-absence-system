@@ -1821,6 +1821,10 @@
       assignments: null,
       teacherStats: null,
       standbyByDate: {},
+      standbyByPeriod: {},
+      standbyRequirementByDate: {},
+      standbyManualByPeriod: {},
+      g11ClassSettings: {},
       releaseMap: {},
       gradingReleaseSchedule: [],
       lockedCommittees: {},
@@ -1848,6 +1852,8 @@
           examStages: state.examStages,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
+          g11ClassSettings: state.g11ClassSettings,
+          standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
           isDemoMode: state.isDemoMode,
@@ -1939,6 +1945,12 @@
             }
           });
           state.g11CommitteeSubjects = base;
+        }
+        if (parsed.g11ClassSettings && typeof parsed.g11ClassSettings === 'object' && !Array.isArray(parsed.g11ClassSettings)) {
+          state.g11ClassSettings = parsed.g11ClassSettings;
+        }
+        if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
+          state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
         state.enableGradingRelease = true; // Official invigilation rule: next-day correction release cannot be disabled.
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
@@ -2782,9 +2794,150 @@
       return { peak, peakDate };
     }
 
+    function getExamPeriodId(record) {
+      const explicit = String(record?.periodId || record?.periodNumber || record?.period || '').trim();
+      if (explicit) return explicit;
+      const startMin = Number(record?.startMin);
+      if (Number.isFinite(startMin)) return 'start-' + startMin;
+      return 'start-' + String(record?.start || 'unknown');
+    }
+
+    function getExamPeriodKey(record) {
+      return String(record?.date || '') + '|' + getExamPeriodId(record);
+    }
+
+    function getExamPeriodLabel(record) {
+      if (record?.periodLabel) return String(record.periodLabel);
+      const periodId = getExamPeriodId(record);
+      if (!periodId.startsWith('start-')) return 'الفترة ' + periodId;
+      const start = String(record?.start || '').trim();
+      const end = String(record?.end || '').trim();
+      return start && end ? 'الفترة ' + start + '–' + end : (start ? 'الفترة ' + start : 'الفترة');
+    }
+
+    function getStandbyPeriodGroups(committees) {
+      const groups = new Map();
+      (committees || []).forEach(c => {
+        const key = getExamPeriodKey(c);
+        if (!groups.has(key)) {
+          groups.set(key, {
+            key,
+            date: String(c.date || ''),
+            periodId: getExamPeriodId(c),
+            label: getExamPeriodLabel(c),
+            startMin: Number(c.startMin) || 0,
+            committees: [],
+            stageIds: new Set()
+          });
+        }
+        const group = groups.get(key);
+        group.committees.push(c);
+        const stageId = String(c.stageId || (state.examStages || []).find(stage => stage.label === c.grade)?.id || c.grade || 'unknown');
+        group.stageIds.add(stageId);
+      });
+      return [...groups.values()].map(group => ({
+        ...group,
+        stageIds: [...group.stageIds].sort()
+      })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
+    }
+
+    function computeDailyStaffRequirement(committees) {
+      const groups = getStandbyPeriodGroups(committees || []);
+      const byDate = new Map();
+      groups.forEach(group => {
+        if (!byDate.has(group.date)) byDate.set(group.date, { date: group.date, committeeCount: 0, requiredStandby: 0, periods: [] });
+        const row = byDate.get(group.date);
+        row.committeeCount += group.committees.length;
+        row.requiredStandby += group.stageIds.length;
+        row.periods.push({ key: group.key, label: group.label, required: group.stageIds.length, stageIds: group.stageIds.slice() });
+      });
+      const details = [...byDate.values()].map(row => ({
+        ...row,
+        minimumTeachers: row.committeeCount * 2 + row.requiredStandby
+      })).sort((a,b) => a.date.localeCompare(b.date));
+      return details.reduce((best, row) => row.minimumTeachers > best.peak
+        ? { peak: row.minimumTeachers, peakDate: row.date, details }
+        : best, { peak: 0, peakDate: '', details });
+    }
+
+    function buildStandbyPlan(committees, teacherStats, releaseMap) {
+      const groups = getStandbyPeriodGroups(committees || []);
+      const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [t.id, t]));
+      const assignedByDate = new Map();
+      (committees || []).forEach(c => {
+        if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
+        [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(id));
+      });
+      const usedStandbyByDate = new Map();
+      const byPeriod = {};
+      const byDate = {};
+      const requirementByDate = {};
+      const shortages = [];
+
+      groups.forEach(group => {
+        const assignedIds = assignedByDate.get(group.date) || new Set();
+        const alreadyStandby = usedStandbyByDate.get(group.date) || new Set();
+        const eligible = [...teacherById.values()].filter(t =>
+          !assignedIds.has(t.id) &&
+          !alreadyStandby.has(t.id) &&
+          !ConstraintValidator.isExcused(t, group.date) &&
+          !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+          !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+        );
+        const eligibleById = new Map(eligible.map(t => [t.id, t]));
+        const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
+        const chosen = [];
+        const issues = [];
+        if (pinnedIds.length > group.stageIds.length) {
+          issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+        }
+        pinnedIds.forEach(id => {
+          const teacher = eligibleById.get(id);
+          if (!teacher) issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
+          else if (chosen.length < group.stageIds.length) chosen.push(teacher);
+        });
+        const standbyRank = (a,b) =>
+          (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+          ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
+          ((a.standbyPeriods?.length || 0) - (b.standbyPeriods?.length || 0)) ||
+          String(a.id).localeCompare(String(b.id));
+        eligible.filter(t => !pinnedIds.includes(t.id) && !chosen.some(x => x.id === t.id))
+          .sort(standbyRank)
+          .slice(0, Math.max(0, group.stageIds.length - chosen.length))
+          .forEach(t => chosen.push(t));
+
+        chosen.forEach(t => {
+          if (!usedStandbyByDate.has(group.date)) usedStandbyByDate.set(group.date, new Set());
+          usedStandbyByDate.get(group.date).add(t.id);
+          if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
+          t.standbyPeriods.push(group.key);
+          if (!Array.isArray(t.standbyDates)) t.standbyDates = [];
+          if (!t.standbyDates.includes(group.date)) t.standbyDates.push(group.date);
+        });
+        const entry = {
+          key: group.key, date: group.date, periodId: group.periodId, label: group.label,
+          required: group.stageIds.length, stageIds: group.stageIds.slice(),
+          committeeCount: group.committees.length,
+          teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+        };
+        byPeriod[group.key] = entry;
+        byDate[group.date] = byDate[group.date] || [];
+        byDate[group.date].push(...entry.teachers);
+        requirementByDate[group.date] = (requirementByDate[group.date] || 0) + entry.required;
+        if (issues.length || chosen.length < entry.required) {
+          shortages.push({
+            date: group.date, periodId: group.periodId, label: group.label,
+            required: entry.required, assigned: chosen.length,
+            missing: Math.max(0, entry.required - chosen.length), issues
+          });
+        }
+      });
+      return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
+    }
+
     function computePeakDailyCommitteeCount(committees) {
       const byDate = {};
-      committees.forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
+      (committees || []).forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
       return Object.entries(byDate).reduce((best, [date, count]) =>
         count > best.peak ? { peak: count, peakDate: date } : best,
       { peak: 0, peakDate: '' });
