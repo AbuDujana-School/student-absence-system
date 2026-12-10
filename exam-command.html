@@ -1821,6 +1821,7 @@
       assignments: null,
       teacherStats: null,
       standbyByDate: {},
+      standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
       standbyByPeriod: {},
       standbyRequirementByDate: {},
       standbyManualByPeriod: {},
@@ -2841,6 +2842,13 @@
       })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
     }
 
+    function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
+      const prefix = String(date || '') + '|';
+      return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
+        key.startsWith(prefix) && Array.isArray(ids) && ids.map(String).includes(String(teacherId))
+      );
+    }
+
     function computeDailyStaffRequirement(committees) {
       const groups = getStandbyPeriodGroups(committees || []);
       const byDate = new Map();
@@ -3101,7 +3109,7 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
       allTeachers.forEach(t => {
-        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], slots: [] };
+        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: [] };
       });
 
       committees.forEach(c => {
@@ -3117,29 +3125,13 @@
         });
       });
 
-      // Recompute 3 standby teachers per active exam day directly from actual assignments
-      const activeDates = [...new Set(committees.map(c => c.date))].sort();
-      const standbyByDate = {};
-      activeDates.forEach(date => {
-        const dayCommittees = committees.filter(c => c.date === date);
-        const pool = Object.values(tMap).filter(t =>
-          !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date) &&
-          !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-          !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
-        );
-        pool.sort((a, b) => {
-          if (a.hours !== b.hours) return b.hours - a.hours;
-          if (a.daysSet.size !== b.daysSet.size) return b.daysSet.size - a.daysSet.size;
-          if (a.standbyDates.length !== b.standbyDates.length) return a.standbyDates.length - b.standbyDates.length;
-          return a.id.localeCompare(b.id);
-        });
-        const chosen = pool.slice(0, 3);
-        chosen.forEach(t => t.standbyDates.push(date));
-        standbyByDate[date] = chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }));
-      });
-
-      state.teacherStats = Object.values(tMap);
-      state.standbyByDate = standbyByDate;
+      const stats = Object.values(tMap);
+      const standbyPlan = buildStandbyPlan(committees, stats, releaseMap);
+      state.teacherStats = stats;
+      state.standbyByPeriod = standbyPlan.byPeriod;
+      state.standbyByDate = standbyPlan.byDate;
+      state.standbyRequirementByDate = standbyPlan.requirementByDate;
+      state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
     }
@@ -3251,6 +3243,7 @@
           teacher.id !== excludeId && !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(teacher.id, c.date) &&
           !hasSameDay(teacherMap[teacher.id], c);
 
         function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
@@ -3451,18 +3444,19 @@
         // excuses, correction releases, day-span fairness, and the three-standby minimum.
         const exchangeStats = Object.values(teacherMap);
         const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
-        const standbyEligibleByDate = new Map();
-        const standbyCountByDate = new Map();
-        for (const date of activeDates) {
-          const dayCommittees = committees.filter(c => c.date === date);
+        const standbyEligibleByPeriod = new Map();
+        const standbyCountByPeriod = new Map();
+        const standbyGroupsForExchange = getStandbyPeriodGroups(committees);
+        for (const group of standbyGroupsForExchange) {
+          const assignedIds = new Set(committees.filter(c => c.date === group.date)
+            .flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
           const eligibleIds = new Set(exchangeStats.filter(t =>
-            !ConstraintValidator.isExcused(t, date) &&
-            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+            !ConstraintValidator.isExcused(t, group.date) &&
+            !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+            !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
           ).map(t => t.id));
-          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-          standbyEligibleByDate.set(date, eligibleIds);
-          standbyCountByDate.set(date, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
+          standbyEligibleByPeriod.set(group.key, eligibleIds);
+          standbyCountByPeriod.set(group.key, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
         }
 
         const countValues = values => {
@@ -3555,20 +3549,25 @@
                       nextAfternoonSpread > currentAfternoonSpread ||
                       nextDayEndSpread > currentDayEndSpread) continue;
 
-                  let nextLowStandbyCount = null, nextHighStandbyCount = null;
+                  const nextStandbyCounts = [];
+                  let preservesStandby = true;
                   if (cLow.date !== cHigh.date) {
-                    const lowDateEligible = standbyEligibleByDate.get(cLow.date);
-                    const highDateEligible = standbyEligibleByDate.get(cHigh.date);
-                    nextLowStandbyCount = standbyCountByDate.get(cLow.date) +
-                      Number(lowDateEligible.has(lowT.id)) - Number(lowDateEligible.has(highT.id));
-                    nextHighStandbyCount = standbyCountByDate.get(cHigh.date) +
-                      Number(highDateEligible.has(highT.id)) - Number(highDateEligible.has(lowT.id));
-                    if (nextLowStandbyCount < 3 || nextHighStandbyCount < 3) continue;
+                    for (const group of standbyGroupsForExchange) {
+                      if (group.date !== cLow.date && group.date !== cHigh.date) continue;
+                      const eligibleIds = standbyEligibleByPeriod.get(group.key);
+                      const currentCount = standbyCountByPeriod.get(group.key);
+                      const delta = group.date === cLow.date
+                        ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
+                        : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
+                      const nextCount = currentCount + delta;
+                      if (nextCount < group.stageIds.length) { preservesStandby = false; break; }
+                      nextStandbyCounts.push([group.key, nextCount]);
+                    }
                   }
+                  if (!preservesStandby) continue;
 
                   bestExchange = {
-                    lowT, highT, cLow, cHigh, lowRole, highRole,
-                    nextLowStandbyCount, nextHighStandbyCount
+                    lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts
                   };
                   bestDelta = combinedDelta;
                 }
@@ -3577,7 +3576,7 @@
           }
 
           if (!bestExchange) break;
-          const { lowT, highT, cLow, cHigh, lowRole, highRole, nextLowStandbyCount, nextHighStandbyCount } = bestExchange;
+          const { lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts } = bestExchange;
           const lowRecord = exchangeTeacherRecords[lowT.id];
           const highRecord = exchangeTeacherRecords[highT.id];
           if (lowRole === 'inv1') cLow.inv1 = { ...highRecord };
@@ -3592,10 +3591,7 @@
           recomputeOne(lowT.id);
           recomputeOne(highT.id);
 
-          if (cLow.date !== cHigh.date) {
-            standbyCountByDate.set(cLow.date, nextLowStandbyCount);
-            standbyCountByDate.set(cHigh.date, nextHighStandbyCount);
-          }
+          (nextStandbyCounts || []).forEach(([key, count]) => standbyCountByPeriod.set(key, count));
         }
 
         // Final coverage invariant: when the number of available monitor seats can cover
@@ -3609,29 +3605,17 @@
           };
         }
 
-        // A valid allocation must leave three genuinely eligible standby teachers on every exam day.
-        // The headcount pre-check alone cannot account for subject conflicts, excuses or correction days.
-        for (const date of activeDates) {
-          const dayCommittees = committees.filter(c => c.date === date);
-          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-          // Match recomputeDerivedState's ID-keyed teacher map so duplicate roster rows
-          // cannot inflate the eligible standby count beyond the actual selectable pool.
-          const uniqueTeachersById = allTeachers.reduce((map, teacher) => {
-            map[teacher.id] = teacher;
-            return map;
-          }, {});
-          const eligibleStandbyCount = Object.values(uniqueTeachersById).filter(t =>
-            !assignedIds.has(t.id) &&
-            !ConstraintValidator.isExcused(t, date) &&
-            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
-          ).length;
-          if (eligibleStandbyCount < 3) {
-            return {
-              ok: false,
-              error: `لا يمكن اعتماد التوزيع يوم ${date}: يتوفر ${eligibleStandbyCount} فقط من ثلاثة معلمين احتياط مؤهلين بعد استبعاد التعارضات والاعتذارات وأيام التصحيح.`
-            };
-          }
+        // Independently build the per-period standby plan. Every period needs one
+        // standby per active stage, with no teacher repeated on the same date.
+        const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
+        if (!standbyPlan.ok) {
+          const shortage = standbyPlan.shortages[0];
+          return {
+            ok: false,
+            error: shortage
+              ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب المراحل النشطة، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
+              : 'تعذر استكمال الاحتياط للفترات النشطة.'
+          };
         }
 
         const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
@@ -3654,10 +3638,11 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const totalCount = allTeachers.length;
 
-      const { peak: peakDaily, peakDate: peakDailyDate } = computePeakDailyCommitteeCount(committees);
-      const minimumDailyStaff = peakDaily * 2 + 3; // two unique monitors per committee plus three standbys.
+      const dailyRequirement = computeDailyStaffRequirement(committees);
+      const minimumDailyStaff = dailyRequirement.peak;
+      const peakDateInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
       if (totalCount < minimumDailyStaff) {
-        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي لليوم الأكثر تكليفاً: ${peakDaily} لجنة تحتاج ${peakDaily * 2} مراقباً وثلاثة احتياط (الإجمالي ${minimumDailyStaff}) في ${peakDailyDate}.`;
+        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakDateInfo?.committeeCount || 0} لجنة تحتاج ${(peakDateInfo?.committeeCount || 0) * 2} مراقباً و${peakDateInfo?.requiredStandby || 0} احتياط حسب المراحل النشطة في الفترات (الإجمالي ${minimumDailyStaff}).`;
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
