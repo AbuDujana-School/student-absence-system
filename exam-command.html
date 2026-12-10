@@ -1470,7 +1470,7 @@
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط اليومي</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها احتياط المراحل النشطة</span></article>
+            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها احتياط المراحل النشطة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-indigo-100 to-white border border-indigo-300"><span class="block text-[10px] font-extrabold text-indigo-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-indigo-950 mt-1">0 / 0</strong><span class="block text-[10px] text-indigo-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -5129,7 +5129,7 @@
                 `).join('')}
               </tbody>
             </table>
-            <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط اليومي:</h3>
+            <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط حسب الفترة في اليوم:</h3>
             <table class="w-full text-[11px] text-right mb-4">
               <thead><tr><th class="w-32">اليوم والتاريخ</th><th class="w-28">الفترة</th><th class="w-20 text-center">العدد / المطلوب</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
               <tbody>${standbyHtml}</tbody>
