@@ -2393,3 +2393,54 @@ test("two monitors can exchange their assignments across different days atomical
     return first?.inv1Id === secondTeacherId && second?.inv1Id === firstTeacherId;
   }, { timeout: 15000 }).toBe(true);
 });
+
+
+function buildIncompleteG11GroupPayload() {
+  const teachers = Array.from({ length: 20 }, (_, index) => ({
+    id: "g11-incomplete-teacher-" + (index + 1),
+    name: "معلم حادي عشر اختبار " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade11", label: "حادي عشر", sections: 3, committeeNumbers: [15, 16, 17], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      { id: "g11-incomplete-groups", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار الحادي عشر", subjKeys: ["اختبار الحادي عشر"] }
+    ],
+    g11Selection: { "g11-incomplete-groups": [15, 16, 17] },
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {
+      "g11-incomplete-groups": {
+        "15": { status: "single", subject: "الأحياء", groups: [] },
+        "16": {
+          status: "groups", subject: "", groups: [
+            { id: "incomplete-a", name: "المجموعة أ", subject: "الجغرافيا الاقتصادية", room: "القاعة نفسها" },
+            { id: "incomplete-b", name: "المجموعة ب", subject: "", room: "القاعة نفسها" }
+          ]
+        },
+        "17": { status: "none", subject: "", groups: [] }
+      }
+    },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("incomplete grade eleven group subjects block allocation instead of silently omitting a group", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildIncompleteG11GroupPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
+  expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
+});
