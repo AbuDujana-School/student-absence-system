@@ -114,35 +114,71 @@ $$;
 
 reset role;
 
--- Verify the RPC boundary remains private and functions remain SECURITY INVOKER.
+-- Verify the complete RPC and storage boundary remains private.
 do $$
 declare
+  v_signature text;
   v_security_definer boolean;
+  v_signatures text[] := array[
+    'public.exam_control_fetch_state()',
+    'public.exam_control_get_teacher_access(text)',
+    'public.exam_control_save_state(bigint,jsonb,text)',
+    'public.exam_control_set_teacher_access(text,boolean,boolean,text)',
+    'public.exam_control_log_event(text,text,text,bigint,jsonb)'
+  ];
+  v_table text;
+  v_tables text[] := array[
+    'exam_control.state',
+    'exam_control.teacher_access',
+    'exam_control.audit_events'
+  ];
 begin
-  if has_function_privilege('anon', 'public.exam_control_save_state(bigint,jsonb,text)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.exam_control_save_state(bigint,jsonb,text)', 'EXECUTE')
-     or has_function_privilege('anon', 'public.exam_control_set_teacher_access(text,boolean,boolean,text)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.exam_control_set_teacher_access(text,boolean,boolean,text)', 'EXECUTE') then
-    raise exception 'An untrusted role can execute a private exam-control RPC';
+  -- Neither browser role may execute any RPC, and only service_role may.
+  foreach v_signature in array v_signatures loop
+    if has_function_privilege('anon', v_signature, 'EXECUTE')
+       or has_function_privilege('authenticated', v_signature, 'EXECUTE') then
+      raise exception 'An untrusted role can execute private exam-control RPC %', v_signature;
+    end if;
+    if not has_function_privilege('service_role', v_signature, 'EXECUTE') then
+      raise exception 'service_role is missing required exam-control RPC access for %', v_signature;
+    end if;
+
+    select p.prosecdef into v_security_definer
+      from pg_proc p
+     where p.oid = to_regprocedure(v_signature);
+    if v_security_definer is distinct from false then
+      raise exception 'Exam-control RPC % must remain SECURITY INVOKER', v_signature;
+    end if;
+  end loop;
+
+  if has_schema_privilege('anon', 'exam_control', 'USAGE')
+     or has_schema_privilege('authenticated', 'exam_control', 'USAGE') then
+    raise exception 'An untrusted role can use the private exam_control schema';
+  end if;
+  if not has_schema_privilege('service_role', 'exam_control', 'USAGE') then
+    raise exception 'service_role is missing exam_control schema usage';
   end if;
 
-  if not has_function_privilege('service_role', 'public.exam_control_save_state(bigint,jsonb,text)', 'EXECUTE')
-     or not has_function_privilege('service_role', 'public.exam_control_set_teacher_access(text,boolean,boolean,text)', 'EXECUTE') then
-    raise exception 'service_role is missing required exam-control RPC access';
-  end if;
+  -- Direct table and sequence access must remain blocked for browser roles.
+  foreach v_table in array v_tables loop
+    if has_table_privilege('anon', v_table, 'SELECT')
+       or has_table_privilege('anon', v_table, 'INSERT')
+       or has_table_privilege('anon', v_table, 'UPDATE')
+       or has_table_privilege('anon', v_table, 'DELETE')
+       or has_table_privilege('authenticated', v_table, 'SELECT')
+       or has_table_privilege('authenticated', v_table, 'INSERT')
+       or has_table_privilege('authenticated', v_table, 'UPDATE')
+       or has_table_privilege('authenticated', v_table, 'DELETE') then
+      raise exception 'An untrusted role has direct privileges on %', v_table;
+    end if;
+    if not (select c.relrowsecurity from pg_class c where c.oid = to_regclass(v_table)) then
+      raise exception 'Row-level security is not enabled on %', v_table;
+    end if;
+  end loop;
 
-  select p.prosecdef into v_security_definer
-    from pg_proc p
-   where p.oid = 'public.exam_control_save_state(bigint,jsonb,text)'::regprocedure;
-  if v_security_definer then
-    raise exception 'exam_control_save_state must remain SECURITY INVOKER';
-  end if;
-
-  select p.prosecdef into v_security_definer
-    from pg_proc p
-   where p.oid = 'public.exam_control_set_teacher_access(text,boolean,boolean,text)'::regprocedure;
-  if v_security_definer then
-    raise exception 'exam_control_set_teacher_access must remain SECURITY INVOKER';
+  if has_sequence_privilege('anon', 'exam_control.audit_events_id_seq', 'USAGE')
+     or has_sequence_privilege('authenticated', 'exam_control.audit_events_id_seq', 'USAGE') then
+    raise exception 'An untrusted role can use the exam-control audit sequence';
   end if;
 end;
 $$;
