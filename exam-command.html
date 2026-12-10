@@ -1956,7 +1956,8 @@
         byDate.get(key).records.push(item);
       });
 
-      const gradeDefinitions = [
+      list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
+        const gradeDefinitions = [
         { grade: "تاسع", key: "grade9", title: "لجان الصف التاسع", tone: "grade9" },
         { grade: "عاشر", key: "grade10", title: "لجان الصف العاشر", tone: "grade10" },
         { grade: "حادي عشر", key: "grade11", title: "لجان الصف الحادي عشر", tone: "grade11" }
