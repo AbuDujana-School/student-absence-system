@@ -2395,6 +2395,14 @@
       return { peak, peakDate };
     }
 
+    function computePeakDailyCommitteeCount(committees) {
+      const byDate = {};
+      committees.forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
+      return Object.entries(byDate).reduce((best, [date, count]) =>
+        count > best.peak ? { peak: count, peakDate: date } : best,
+      { peak: 0, peakDate: '' });
+    }
+
     const ConstraintValidator = {
       getBlockedKeys(subject, directoryGroup) {
         if (['specialists','career','technical'].includes(directoryGroup)) return [];
@@ -2818,9 +2826,10 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const totalCount = allTeachers.length;
 
-      const { peak, peakDate } = computePeakConcurrent(committees);
-      if (totalCount < peak * 2) {
-        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي لتغطية ${peak} لجنة متزامنة (${peak * 2} مراقب في ${peakDate}).`;
+      const { peak: peakDaily, peakDate: peakDailyDate } = computePeakDailyCommitteeCount(committees);
+      const minimumDailyStaff = peakDaily * 2 + 3; // two unique monitors per committee plus three standbys.
+      if (totalCount < minimumDailyStaff) {
+        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي لليوم الأكثر تكليفاً: ${peakDaily} لجنة تحتاج ${peakDaily * 2} مراقباً وثلاثة احتياط (الإجمالي ${minimumDailyStaff}) في ${peakDailyDate}.`;
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
