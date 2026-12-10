@@ -568,7 +568,7 @@
       #btn-back-school { grid-column:span 2; }
       header.no-print > div:nth-child(2) { padding-inline:12px; align-items:stretch; }
       header.no-print nav { width:100%; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px !important; }
-      header.no-print nav button { min-width:0; width:100%; padding:9px 7px !important; font-size:11px !important; line-height:1.45; white-space:normal; }
+      header.no-print nav button { min-width:0; width:100%; padding:9px 7px !important; font-size:12px !important; line-height:1.5; white-space:normal; }
       header.no-print > div:nth-child(2) > div { width:100%; justify-content:center; }
       #hdr-omani-status { text-align:center; width:100%; white-space:normal; }
       main.no-print { padding:14px 12px 28px !important; }
@@ -616,6 +616,14 @@
       #tab-teachers #tbody-manage-teachers { font-size:11px; }
       #tab-teachers .overflow-x-auto { -webkit-overflow-scrolling:touch; }
       #tab-stage .grid, #tab-results .grid { grid-template-columns:1fr !important; }
+      header.no-print button > svg, header.no-print button > span:first-child {
+        width:15px;height:15px;font-size:15px;
+      }
+      #tab-stage button svg, #tab-teachers button svg, #tab-results button svg, #tab-schedule button svg {
+        width:15px;height:15px;
+      }
+      #tab-home .stage-card > div:last-child > span:last-child { font-size:18px; }
+
     }
     @media (max-width: 380px) {
       header.no-print > div:first-child > div:nth-child(2) { grid-template-columns:1fr 1fr; }
@@ -629,7 +637,25 @@
       *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
     }
 
-  </style>
+  
+    /* Adaptive icon sizing: spacious desktop, compact touch targets on phones. */
+    header.no-print button > svg, header.no-print button > span:first-child {
+      width:clamp(17px,1.55vw,23px);
+      height:clamp(17px,1.55vw,23px);
+      font-size:clamp(17px,1.55vw,23px);
+      flex:0 0 auto;
+    }
+    #tab-stage button svg, #tab-teachers button svg, #tab-results button svg, #tab-schedule button svg {
+      width:clamp(17px,1.35vw,21px);
+      height:clamp(17px,1.35vw,21px);
+      flex:0 0 auto;
+    }
+    #tab-home .stage-card > div:last-child > span:last-child {
+      font-size:clamp(19px,1.65vw,25px);
+    }
+    #tab-home .glass-panel :is(h2,h3) { text-wrap:balance; }
+    #tab-home .glass-panel :is(p,small) { line-height:1.7; }
+</style>
 </head>
 <body class="flex flex-col exam-booting">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
