@@ -942,6 +942,40 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   expect(assignedTeacherIds.size).toBe(112);
 
   await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
+  const workload = new Map(Array.from({ length: 112 }, (_, index) => [
+    `allocation-teacher-${index + 1}`,
+    { hours: 0, days: new Set(), standbyCount: 0, name: `معلم توزيع ${index + 1}` }
+  ]));
+  for (const assignment of saved.assignments) {
+    const date = fixture.dateByUid.get(assignment.uid);
+    expect(Number.isFinite(Number(assignment.hours))).toBe(true);
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      const stat = workload.get(teacherId);
+      stat.hours += Number(assignment.hours);
+      stat.days.add(date);
+    }
+  }
+  const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
+  const expectedStandbyByDate = activeDates.map(date => {
+    const candidates = [...workload.entries()]
+      .filter(([, stat]) => !stat.days.has(date))
+      .sort((a, b) =>
+        b[1].hours - a[1].hours ||
+        b[1].days.size - a[1].days.size ||
+        a[1].standbyCount - b[1].standbyCount ||
+        a[0].localeCompare(b[0])
+      );
+    const selected = candidates.slice(0, 3);
+    selected.forEach(([, stat]) => stat.standbyCount++);
+    return selected.map(([, stat]) => stat.name);
+  });
+  const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
+    cards.map(card => {
+      const standbyLine = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
+      return standbyLine ? [...standbyLine.querySelectorAll("span")].map(span => span.textContent.trim()).filter(name => name && !name.includes("عجز احتياط")) : [];
+    })
+  );
+  expect(actualStandbyByDate).toEqual(expectedStandbyByDate);
   await expect(page.locator("#policy-roster-count")).toHaveText("112");
   const mixedCount = Number((await page.locator("#policy-mixed-count").textContent()).split(" من ")[0]);
   expect(mixedCount).toBeGreaterThan(0);
