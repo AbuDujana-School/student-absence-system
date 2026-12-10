@@ -497,7 +497,6 @@ test("Print Center date modes, daily signing sheet, full daily sheet, monitor li
   expect(message).not.toContain("لجنة رقم");
 
   // A date range prints one page per selected exam day.
-  await page.locator("#btn-print-menu").click();
   await page.locator('[data-print-date-mode="range"]').click();
   await expect(page.locator("#print-center-range")).toBeVisible();
   await page.locator("#print-center-date-from").fill("2026-12-20");
