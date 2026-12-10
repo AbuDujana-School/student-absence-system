@@ -2713,19 +2713,19 @@
           ? allTeachers.filter(t => hasKnownNationality(t) && t.nat !== nationality)
           : [];
 
-        function pickDeterministic(pool, c, excludeId) {
+        function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
           const curDayIdx = activeDates.indexOf(c.date);
           const aft = isAfternoon(c);
           // Hard constraints: no same-day double duty, no subject conflict, no excuse,
           // and no monitoring on the teacher's next-day correction release.
           const candidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
           if (candidates.length === 0) return null;
+          const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
           candidates.sort((a, b) => {
             const ta = teacherMap[a.id];
             const tb = teacherMap[b.id];
-            // Progressive target: avoid exhausting a teacher in the opening days.
-            // Workload should grow in proportion to progress through the exam period.
+            // Workload, rest and spreading always outrank nationality composition.
             const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;
             const targetHours = averageWorkHours * progress;
             const deficitA = targetHours - ta.hours;
@@ -2736,10 +2736,15 @@
             if (ta.daysSet.size !== tb.daysSet.size) return ta.daysSet.size - tb.daysSet.size;
             const gapA = curDayIdx - ta.maxDayIdx;
             const gapB = curDayIdx - tb.maxDayIdx;
-            // Prefer a teacher who has had at least one full exam day away from monitoring.
             const restedA = gapA >= 2, restedB = gapB >= 2;
             if (restedA !== restedB) return restedA ? -1 : 1;
             if (gapA !== gapB) return gapB - gapA;
+            // Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.
+            if (pairedNationality) {
+              const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
+              const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
+              if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+            }
             return a.id.localeCompare(b.id);
           });
           return candidates[0];
@@ -2747,23 +2752,12 @@
 
         for (const c of unlocked) {
           if (!c.inv1) {
-            // If the other seat is confirmed, prefer its confirmed opposite.
-            // Otherwise keep the full roster in the fairness ranking.
-            const preferredPool = oppositeNationalityPool(c.inv2?.nat);
-            const t1 = pickDeterministic(preferredPool, c, c.inv2?.id || null) ||
-              pickDeterministic(allTeachers, c, c.inv2?.id || null);
+            const t1 = pickDeterministic(allTeachers, c, c.inv2?.id || null, c.inv2 || null);
             if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t1, c, 1);
           }
           if (!c.inv2) {
-            // A known opposite category is preferred when the first seat is known.
-            // If the first seat is provisional, prefer a confirmed record without
-            // excluding provisional records from later workload-fairness selection.
-            const preferredPool = hasKnownNationality(c.inv1)
-              ? oppositeNationalityPool(c.inv1.nat)
-              : allTeachers.filter(t => hasKnownNationality(t));
-            const t2 = pickDeterministic(preferredPool, c, c.inv1?.id || null) ||
-              pickDeterministic(allTeachers, c, c.inv1?.id || null);
+            const t2 = pickDeterministic(allTeachers, c, c.inv1?.id || null, c.inv1 || null);
             if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t2, c, 2);
           }
@@ -4303,7 +4297,8 @@
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
 
-      const pickDry = (pool, excludeId) => {
+      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
+      const pickDry = (pool, excludeId, pairedTeacher = null) => {
         const isFree = t => {
           const otherSlots = t.slots.filter(s => s.uid !== c.uid);
           return !otherSlots.some(s => s.date === c.date);
@@ -4313,17 +4308,20 @@
           !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
         );
         if (!cand.length) return null;
-        cand.sort((a, b) => a.hours - b.hours || a.daysSet.size - b.daysSet.size || a.id.localeCompare(b.id));
+        const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
+        cand.sort((a, b) =>
+          a.hours - b.hours ||
+          a.daysSet.size - b.daysSet.size ||
+          ((pairedNat && hasConfirmedNationality(a) && a.nat !== pairedNat) !== (pairedNat && hasConfirmedNationality(b) && b.nat !== pairedNat)
+            ? ((pairedNat && hasConfirmedNationality(a) && a.nat !== pairedNat) ? -1 : 1) : 0) ||
+          a.id.localeCompare(b.id)
+        );
         return cand[0];
       };
 
       const t1 = pickDry(state.teacherStats, null);
       if (!t1) { showToast('لا يوجد مرشح متاح للمراقب الأول دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
-      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
-      const oppositePool = hasConfirmedNationality(t1)
-        ? state.teacherStats.filter(t => hasConfirmedNationality(t) && t.nat !== t1.nat)
-        : state.teacherStats.filter(hasConfirmedNationality);
-      const t2 = pickDry(oppositePool, t1.id) || pickDry(state.teacherStats, t1.id);
+      const t2 = pickDry(state.teacherStats, t1.id, t1);
       if (!t2) { showToast('لا يوجد مرشح متاح للمراقب الثاني دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
 
       // Atomic commit
