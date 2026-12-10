@@ -22,9 +22,11 @@ assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
-  assert.ok(html.includes('data-view-grade-section="' + grade + '"'), 'Missing a separate grade section for ' + grade);
-  assert.ok(html.includes('data-grade-tone="' + grade + '"'), 'Missing a distinct visual theme for ' + grade);
+  assert.ok(html.includes('key: "' + grade + '"'), 'Missing a grade group definition for ' + grade);
+  assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
+  assert.ok(html.includes('.exam-viewer-card[data-grade-tone="' + grade + '"]'), 'Missing distinct committee card colors for ' + grade);
 }
+assert.match(html, /data-view-grade-section="' \\+ grade\.key \\+ '"/, 'Grade headings must render as separate sections');
 assert.match(html, /exam-viewer-day-group \+ \.exam-viewer-day-group/, 'Separate exam days with a visible divider');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
