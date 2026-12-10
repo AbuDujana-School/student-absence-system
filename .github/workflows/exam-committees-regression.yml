@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'exam-command.html'
+      - 'supabase/functions/exam-control/index.ts'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
