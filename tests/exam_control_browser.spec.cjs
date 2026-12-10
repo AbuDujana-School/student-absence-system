@@ -1868,3 +1868,43 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
   await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+test("allocation is not saved when subject conflicts leave fewer than three eligible daily standbys", async ({ page }) => {
+  const teachers = Array.from({ length: 5 }, (_, index) => ({
+    id: `standby-shortage-teacher-${index + 1}`,
+    name: index === 0 ? "معلم رياضيات" : `معلم احتياط متاح ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "standby-shortage-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("ثلاثة معلمين احتياط مؤهلين");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
