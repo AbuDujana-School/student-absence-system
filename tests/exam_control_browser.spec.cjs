@@ -856,6 +856,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
   expect(html).toContain("const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')");
+  expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
   expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap)");
