@@ -880,6 +880,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
+  expect(html).toContain("// Mixed nationality is only a final preference after workload and rest.");
+  expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
+  expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
