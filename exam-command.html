@@ -2467,6 +2467,7 @@
       validateSchedule(committees, releaseMap) {
         const violations = [];
         const warnings = [];
+        const requiresReview = [];
         const byTeacherDate = {};
 
         committees.forEach(c => {
@@ -2477,10 +2478,16 @@
           if (c.inv1.id === c.inv2.id) {
             violations.push(`تكرار نفس المعلم في ${c.committeeLabel}`);
           }
-          if (c.inv1.nat !== 'عماني' && c.inv2.nat !== 'عماني') {
-            violations.push(`مخالفة توازن الفئة في ${c.committeeLabel}`);
+          if (c.inv1.nat === c.inv2.nat && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')) {
+            warnings.push(`اللجنة غير مختلطة الجنسية لعدم توفر فئة مقابلة: ${c.committeeLabel}`);
           }
           [c.inv1, c.inv2].forEach(inv => {
+            if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
+              requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
+            }
+            if (inv.classificationNeedsReview === true || !inv.subject || String(inv.subject).includes('غير محدد')) {
+              requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
+            }
             if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
             if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
             if (this.isGradingReleaseDay(inv, c.date, releaseMap)) warnings.push(`استعانة يوم تصحيح (${inv.name}) في ${c.committeeLabel}`);
@@ -2492,17 +2499,11 @@
 
         Object.values(byTeacherDate).forEach(list => {
           if (list.length > 1) {
-            for (let i = 0; i < list.length; i++) {
-              for (let j = i + 1; j < list.length; j++) {
-                if (Math.max(list[i].startMin, list[j].startMin) < Math.min(list[i].endMin, list[j].endMin)) {
-                  violations.push(`تعارض وقتي لنفس المعلم يوم ${list[i].date}`);
-                }
-              }
-            }
+            violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
           }
         });
 
-        return { ok: violations.length === 0, violations, warnings };
+        return { ok: violations.length === 0, violations, warnings, requiresReview: [...new Set(requiresReview)] };
       }
     };
 
@@ -2538,16 +2539,14 @@
       const activeDates = [...new Set(committees.map(c => c.date))].sort();
       const standbyByDate = {};
       activeDates.forEach(date => {
-        let pool = Object.values(tMap).filter(t =>
-          !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date) && !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap)
+        const pool = Object.values(tMap).filter(t =>
+          !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date) &&
+          !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap)
         );
-        if (pool.length < 3) {
-          pool = Object.values(tMap).filter(t => !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date));
-        }
         pool.sort((a, b) => {
+          if (a.hours !== b.hours) return b.hours - a.hours;
+          if (a.daysSet.size !== b.daysSet.size) return b.daysSet.size - a.daysSet.size;
           if (a.standbyDates.length !== b.standbyDates.length) return a.standbyDates.length - b.standbyDates.length;
-          if (a.hours !== b.hours) return a.hours - b.hours;
-          if (a.daysSet.size !== b.daysSet.size) return a.daysSet.size - b.daysSet.size;
           return a.id.localeCompare(b.id);
         });
         const chosen = pool.slice(0, 3);
@@ -2586,7 +2585,7 @@
     // MODULE 6: Deterministic Multi-Strategy Allocation Engine
     // =========================================================================
     const AllocationEngine = {
-      runStrategy(baseCommittees, allTeachers, omaniTeachers, releaseMap, sortMode) {
+      runStrategy(baseCommittees, allTeachers, releaseMap, sortMode) {
         const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
         const teacherMap = {};
         allTeachers.forEach(t => {
@@ -2594,6 +2593,9 @@
         });
 
         const isAfternoon = c => c.startMin >= 600;
+        const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
+        const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * 2, 0);
+        const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
         const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
         const hasOverlap = (tm, c) => tm.slots.some(s => s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin));
 
@@ -2627,39 +2629,35 @@
           unlocked.sort((a, b) => (isAfternoon(b) - isAfternoon(a)) || b.hours - a.hours || a.date.localeCompare(b.date) || a.committeeNum - b.committeeNum);
         }
 
-        function pickDeterministic(pool, c, excludeId, preferExpatOnTie) {
-          const curDayIdx = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);
+        function pickDeterministic(pool, c, excludeId) {
+          const curDayIdx = activeDates.indexOf(c.date);
           const aft = isAfternoon(c);
-
-          let candidates = pool.filter(t =>
+          // Hard constraints: no same-day double duty, no subject conflict, no excuse,
+          // and no monitoring on the teacher's next-day correction release.
+          const candidates = pool.filter(t =>
             t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-            !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
+            !ConstraintValidator.isSubjectConflict(t, c) &&
+            !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
             !hasSameDay(teacherMap[t.id], c)
           );
-          if (candidates.length === 0) {
-            candidates = pool.filter(t =>
-              t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-              !ConstraintValidator.isSubjectConflict(t, c) && !hasSameDay(teacherMap[t.id], c)
-            );
-          }
-          if (candidates.length === 0) {
-            candidates = pool.filter(t =>
-              t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-              !ConstraintValidator.isSubjectConflict(t, c) && !hasOverlap(teacherMap[t.id], c)
-            );
-          }
           if (candidates.length === 0) return null;
 
           candidates.sort((a, b) => {
             const ta = teacherMap[a.id];
             const tb = teacherMap[b.id];
+            // Progressive target: avoid exhausting a teacher in the opening days.
+            // Workload should grow in proportion to progress through the exam period.
+            const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;
+            const targetHours = averageWorkHours * progress;
+            const deficitA = targetHours - ta.hours;
+            const deficitB = targetHours - tb.hours;
+            if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
             if (ta.hours !== tb.hours) return ta.hours - tb.hours;
             if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;
             if (ta.daysSet.size !== tb.daysSet.size) return ta.daysSet.size - tb.daysSet.size;
             const gapA = curDayIdx - ta.maxDayIdx;
             const gapB = curDayIdx - tb.maxDayIdx;
             if (gapA !== gapB) return gapB - gapA;
-            if (preferExpatOnTie && a.nat !== b.nat) return a.nat === 'وافد' ? -1 : 1;
             return a.id.localeCompare(b.id);
           });
           return candidates[0];
@@ -2667,15 +2665,21 @@
 
         for (const c of unlocked) {
           if (!c.inv1) {
-            const t1 = pickDeterministic(omaniTeachers, c, null, false);
+            const pool = c.inv2 && (c.inv2.nat === 'عماني' || c.inv2.nat === 'وافد')
+              ? allTeachers.filter(t => t.nat !== c.inv2.nat)
+              : allTeachers;
+            const t1 = pickDeterministic(pool, c, c.inv2?.id || null) || pickDeterministic(allTeachers, c, c.inv2?.id || null);
             if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t1, c, 1);
           }
-        }
-
-        for (const c of unlocked) {
           if (!c.inv2) {
-            const t2 = pickDeterministic(allTeachers, c, c.inv1.id, true);
+            const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')
+              ? allTeachers.filter(t => t.nat !== c.inv1.nat)
+              : allTeachers;
+            // Mixed nationality is preferred whenever an eligible opposite-category teacher exists.
+            // If not, use any other eligible teacher and flag the non-mixed committee in validation.
+            const t2 = pickDeterministic(oppositePool, c, c.inv1?.id || null) ||
+              pickDeterministic(allTeachers, c, c.inv1?.id || null);
             if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t2, c, 2);
           }
@@ -2700,17 +2704,15 @@
             if (state.lockedCommittees[cMax.uid]) continue;
             if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
             const isInv1Max = cMax.inv1.id === maxT.id;
-            const canPromoteInv2 = isInv1Max && cMax.inv2.nat === 'عماني';
-            if (isInv1Max && minT.nat !== 'عماني' && !canPromoteInv2) continue;
+            const replacedSeatNat = isInv1Max ? cMax.inv1.nat : cMax.inv2.nat;
+            if (minT.nat !== replacedSeatNat) continue;
             if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
 
             if (!hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
               maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
               minT.slots.push(cMax);
-              if (isInv1Max) {
-                if (minT.nat === 'عماني') cMax.inv1 = { ...minT };
-                else { cMax.inv1 = cMax.inv2; cMax.inv2 = { ...minT }; }
-              } else cMax.inv2 = { ...minT };
+              if (isInv1Max) cMax.inv1 = { ...minT };
+              else cMax.inv2 = { ...minT };
               recomputeOne(maxT.id); recomputeOne(minT.id);
               improved = true; break;
             }
@@ -2720,8 +2722,8 @@
               if (cMax.hours <= cMin.hours) continue;
               if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
               const isInv1Min = cMin.inv1.id === minT.id;
-              const canPromoteMinInv2 = isInv1Min && cMin.inv2.nat === 'عماني';
-              if (isInv1Min && maxT.nat !== 'عماني' && !canPromoteMinInv2) continue;
+              const replacedMinSeatNat = isInv1Min ? cMin.inv1.nat : cMin.inv2.nat;
+              if (maxT.nat !== replacedMinSeatNat) continue;
               if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
 
               const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
@@ -2732,14 +2734,10 @@
                 maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
                 minT.slots = minT.slots.filter(s => s.uid !== cMin.uid);
                 maxT.slots.push(cMin); minT.slots.push(cMax);
-                if (isInv1Max) {
-                  if (minT.nat === 'عماني') cMax.inv1 = { ...minT };
-                  else { cMax.inv1 = cMax.inv2; cMax.inv2 = { ...minT }; }
-                } else cMax.inv2 = { ...minT };
-                if (isInv1Min) {
-                  if (maxT.nat === 'عماني') cMin.inv1 = { ...maxT };
-                  else { cMin.inv1 = cMin.inv2; cMin.inv2 = { ...maxT }; }
-                } else cMin.inv2 = { ...maxT };
+                if (isInv1Max) cMax.inv1 = { ...minT };
+                else cMax.inv2 = { ...minT };
+                if (isInv1Min) cMin.inv1 = { ...maxT };
+                else cMin.inv2 = { ...maxT };
                 recomputeOne(maxT.id); recomputeOne(minT.id);
                 improved = true; break;
               }
@@ -2767,7 +2765,9 @@
               if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap)) continue;
               if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
               const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
-              if ((isInv1Late && earlyT.nat !== 'عماني') || (isInv1Early && lateT.nat !== 'عماني')) continue;
+              const lateSeatNat = isInv1Late ? cLate.inv1.nat : cLate.inv2.nat;
+              const earlySeatNat = isInv1Early ? cEarly.inv1.nat : cEarly.inv2.nat;
+              if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;
               if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
               if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
 
@@ -2785,6 +2785,7 @@
         }
 
         const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
+        if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
         const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
         const compositeScore = metrics.safetyPct * 10 + metrics.hoursPct * 3 + metrics.daysPct * 2 + metrics.afternoonPct;
         return { ok: true, committees, validation, metrics, compositeScore };
@@ -2798,16 +2799,12 @@
         return { ok: false, reason: 'no_committees' };
       }
 
-      const allTeachers = [...state.teachers.omani, ...state.teachers.expat].filter(t => (t.nat === 'عماني' || t.nat === 'وافد') && t.classificationNeedsReview !== true);
-      const omaniCount = allTeachers.filter(t => t.nat === 'عماني').length;
+      // Every retained roster entry participates in workload fairness. Provisional nationality/subject
+      // data is reviewed separately and must never silently remove a teacher from the fairness pool.
+      const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const totalCount = allTeachers.length;
 
       const { peak, peakDate } = computePeakConcurrent(committees);
-      if (omaniCount < peak) {
-        const msg = `نقص في الكادر المطلوب للمقعد الأول (${omaniCount} متاح مقابل ${peak} لجنة متزامنة في ${peakDate}).`;
-        if (!silent) showToast(msg, 'error');
-        return { ok: false, reason: msg };
-      }
       if (totalCount < peak * 2) {
         const msg = `إجمالي المعلمين (${totalCount}) لا يكفي لتغطية ${peak} لجنة متزامنة (${peak * 2} مراقب في ${peakDate}).`;
         if (!silent) showToast(msg, 'error');
@@ -2820,7 +2817,7 @@
       let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
 
       for (const mode of strategies) {
-        const res = AllocationEngine.runStrategy(committees, allTeachers, allTeachers.filter(t => t.nat === 'عماني'), releaseMap, mode);
+        const res = AllocationEngine.runStrategy(committees, allTeachers, releaseMap, mode);
         if (res.ok) {
           if (!bestResult || res.compositeScore > bestResult.compositeScore) {
             bestResult = res;
@@ -4159,22 +4156,19 @@
           const otherSlots = t.slots.filter(s => s.uid !== c.uid);
           return !otherSlots.some(s => s.date === c.date);
         };
-        let cand = pool.filter(t =>
+        const cand = pool.filter(t =>
           t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
           !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
         );
-        if (!cand.length) {
-          cand = pool.filter(t => t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) && !ConstraintValidator.isSubjectConflict(t, c) && isFree(t));
-        }
         if (!cand.length) return null;
         cand.sort((a, b) => a.hours - b.hours || a.daysSet.size - b.daysSet.size || a.id.localeCompare(b.id));
         return cand[0];
       };
 
-      const omPool = state.teacherStats.filter(t => t.nat === 'عماني');
-      const t1 = pickDry(omPool, null);
+      const t1 = pickDry(state.teacherStats, null);
       if (!t1) { showToast('لا يوجد مرشح متاح للمراقب الأول دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
-      const t2 = pickDry(state.teacherStats, t1.id);
+      const oppositePool = ['عماني', 'وافد'].includes(t1.nat) ? state.teacherStats.filter(t => t.nat !== t1.nat) : state.teacherStats;
+      const t2 = pickDry(oppositePool, t1.id) || pickDry(state.teacherStats, t1.id);
       if (!t2) { showToast('لا يوجد مرشح متاح للمراقب الثاني دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
 
       // Atomic commit
@@ -4521,18 +4515,17 @@
         .filter(t => (!otherInv || t.id !== otherInv.id) && (!q || t.name.toLowerCase().includes(q)))
         .map(t => {
           const issues = [];
-          if (role === 1 && t.nat !== 'عماني') issues.push('غير مخصص للمقعد الأول');
-          if (role === 2 && otherInv && otherInv.nat !== 'عماني' && t.nat !== 'عماني') issues.push('يتعارض مع توازن اللجنة');
+          if (otherInv && ['عماني', 'وافد'].includes(otherInv.nat) && t.nat === otherInv.nat) issues.push('اللجنة غير مختلطة الجنسية');
           if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تخصص المادة');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
-          if (t.slots.some(s => s.uid !== c.uid && s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin))) issues.push('تعارض وقتي');
+          if (t.slots.some(s => s.uid !== c.uid && s.date === c.date)) issues.push('ممنوع أكثر من مراقبة في اليوم نفسه');
           return { t, issues, ok: issues.length === 0 };
         })
         .sort((a, b) => (b.ok - a.ok) || a.t.hours - b.t.hours || a.t.name.localeCompare(b.t.name, 'ar'));
 
       document.getElementById('modal-swap-list').innerHTML = evaluated.map(({ t, issues, ok }) => {
-        const canSelect = ok || allowOverride;
+        const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
         return `
           <div class="flex items-center justify-between p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
             <div>
@@ -4709,6 +4702,18 @@
       }
       if (state.distributionDirty) {
         showToast('النتائج الحالية قديمة بعد تعديل البيانات! اضغط «إعادة التوزيع الآن» قبل الطباعة.', 'error');
+        return false;
+      }
+      if (!state.lastValidation || !state.lastValidation.ok) {
+        showToast('لا يمكن الطباعة: التوزيع لم يجتز التحقق المستقل من التعارضات.', 'error');
+        return false;
+      }
+      if ((state.lastValidation.requiresReview || []).length) {
+        showToast('لا يمكن اعتماد الطباعة قبل تأكيد جنسيات وتخصصات المعلمين المكلّفين.', 'warning');
+        return false;
+      }
+      if (state.assignments.some(c => !c.inv1 || !c.inv2)) {
+        showToast('لا يمكن الطباعة: توجد لجان لم يكتمل تعيين مراقبيها.', 'error');
         return false;
       }
       return true;
