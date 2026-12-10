@@ -3677,7 +3677,9 @@
     function dailyPrintGradeLabel(grade) {
       if (grade === 'تاسع') return 'الصف التاسع';
       if (grade === 'عاشر') return 'الصف العاشر';
-      return 'الصف الحادي عشر';
+      if (grade === 'حادي عشر') return 'الصف الحادي عشر';
+      const stage = (state.examStages || []).find(item => item.label === grade);
+      return stage ? 'الصف ' + stage.label : 'الصف ' + String(grade || 'غير محدد');
     }
 
     function dailyPrintClassCode(committee) {
@@ -3689,9 +3691,14 @@
     }
 
     function sortDailyCommittees(rows) {
-      const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
+      const stages = Array.isArray(state.examStages) ? state.examStages : [];
+      const gradeOrder = new Map(stages.map((stage, index) => [
+        stage.label,
+        Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
+      ]));
       return rows.slice().sort((a, b) =>
-        gradeOrder[a.grade] - gradeOrder[b.grade] ||
+        (gradeOrder.get(a.grade) ?? Number.MAX_SAFE_INTEGER) -
+          (gradeOrder.get(b.grade) ?? Number.MAX_SAFE_INTEGER) ||
         a.startMin - b.startMin ||
         a.committeeNum - b.committeeNum
       );
@@ -3808,9 +3815,14 @@
       pageStyle.textContent = `@media print { @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: ${isLandscape ? '8mm' : '10mm'}; } }`;
 
       const container = document.getElementById('print-area');
-      const sec9 = buildGradePrintSection('تاسع', 'الصف التاسع', committees, true);
-      const sec10 = buildGradePrintSection('عاشر', 'الصف العاشر', committees, !sec9);
-      const sec11 = buildGradePrintSection('حادي عشر', 'الصف الحادي عشر', committees, !sec9 && !sec10);
+      const stageDefinitions = (Array.isArray(state.examStages) ? state.examStages : []).slice().sort((a, b) =>
+        (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.label).localeCompare(String(b.label), 'ar')
+      );
+      const stagePrintSections = stageDefinitions.map((stage, index) => {
+        const knownLabels = { 'تاسع': 'الصف التاسع', 'عاشر': 'الصف العاشر', 'حادي عشر': 'الصف الحادي عشر' };
+        return buildGradePrintSection(stage.label, knownLabels[stage.label] || ('الصف ' + stage.label), committees, index === 0);
+      }).join('');
+      const gradeOrder = Object.fromEntries(stageDefinitions.map((stage, index) => [stage.label, index]));
 
       if (mode === 'daily') {
         if (dailyDate) {
@@ -3820,11 +3832,12 @@
           container.innerHTML = dates.map((d, idx) => buildComprehensiveDailyPrintSection(d, committees, idx === 0)).join('');
         }
       } else if (mode === 'stages') {
-        container.innerHTML = sec9 + sec10 + sec11;
+        container.innerHTML = stagePrintSections;
       } else if (mode === 'general') {
-        const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
         const sorted = committees.slice().sort((a, b) =>
-          a.date.localeCompare(b.date) || gradeOrder[a.grade] - gradeOrder[b.grade] || a.startMin - b.startMin || a.committeeNum - b.committeeNum
+          a.date.localeCompare(b.date) ||
+          (gradeOrder[a.grade] ?? Number.MAX_SAFE_INTEGER) - (gradeOrder[b.grade] ?? Number.MAX_SAFE_INTEGER) ||
+          a.startMin - b.startMin || a.committeeNum - b.committeeNum
         );
         const daySpans = computeGroupSpans(sorted, r => r.date);
         const examSpans = computeGroupSpans(sorted, r => `${r.date}|${r.grade}|${r.startMin}|${r.subject}`);
@@ -3834,7 +3847,7 @@
         ).join('');
         container.innerHTML = `
           <div>
-            ${buildOfficialHeaderHtml('الكشف العام لجميع لجان اختبارات المدرسة', `جميع المراحل (التاسع • العاشر • الحادي عشر) | عدد اللجان: ${sorted.length}`)}
+            ${buildOfficialHeaderHtml('الكشف العام لجميع لجان اختبارات المدرسة', `جميع المراحل (${stageDefinitions.map(stage => stage.label).join(' • ')}) | عدد اللجان: ${sorted.length}`)}
             <table class="w-full text-[11px] text-right mb-4">
               <thead>
                 <tr>
