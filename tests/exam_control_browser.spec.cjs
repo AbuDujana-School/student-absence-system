@@ -2167,6 +2167,26 @@ test("standby follows the active stages in each period after grades nine and ten
   await expect(monday).toContainText("1 لجنة");
   await expect(monday).toContainText("الاحتياط (1 / 1)");
   await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+
+  // The operational grade screens must use the same real schedule as allocation.
+  // Grades nine and ten have one exam only; grade eleven continues on Monday.
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(1);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار التاسع");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار العاشر");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار الحادي عشر");
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade10"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(1);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار العاشر");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار التاسع");
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade11"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(3);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار الحادي عشر الأخير");
 });
 
 function buildG11ClassSettingsPayload() {
