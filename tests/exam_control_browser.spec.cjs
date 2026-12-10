@@ -1107,7 +1107,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
         .filter(element => element.querySelector("strong"));
       return periods.map(period => {
         const summary = period.querySelector("strong")?.textContent || "";
-        const match = summary.match(/(\\d+)\\s*\\/\\s*(\\d+)\\s*احتياط/);
+        const match = summary.match(/(\d+)\s*\/\s*(\d+)\s*احتياط/);
         const names = [...period.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean);
         return { assigned: match ? Number(match[1]) : -1, required: match ? Number(match[2]) : -1, names };
       });
