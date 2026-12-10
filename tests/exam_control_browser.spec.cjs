@@ -955,11 +955,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
-  expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
+  expect(html).toContain("const minimumDailyStaff = dailyRequirement.peak");
   expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
-  expect(html).toContain("if (totalT < dailyRequirement.peak * 2 + 3)");
-  expect(html).toContain("statusEl.className = totalT < peakDaily * 2 + 3");
+  expect(html).toContain("if (totalT < minimumDailyStaff)");
+  expect(html).toContain("statusEl.className = totalT < dailyRequirement.peak");
   expect(html).not.toContain("totalT < peak * 2 + 3");
   expect(html).not.toContain("state.teachers.omani.length < peak");
   expect(html).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
@@ -981,9 +981,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("// Mixed nationality is only a final preference after workload and rest.");
   expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
-  expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
+  expect(html).toContain("t.standbyPeriods.push(group.key)");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
-  expect(html).toContain("!dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
+  expect(html).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
@@ -999,7 +999,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
 });
 
 
-test("allocation engine enforces daily staffing, mixed pairs, one duty per day, three standbys and workload spread", async ({ page }) => {
+test("allocation engine enforces daily staffing, mixed pairs, one duty per day, stage-based period standbys and workload spread", async ({ page }) => {
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1038,7 +1038,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   }
   expect(assignedTeacherIds.size).toBe(112);
 
-  await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
+  await expect(page.locator("#policy-standby-count")).toHaveText("13 من 13");
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
     { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
@@ -1278,7 +1278,7 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
   await expect(mathDayCard).toHaveCount(1);
   // The subject-conflicted teacher must be excluded from both committee seats and standby.
   await expect(mathDayCard).not.toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(mathDayCard).toContainText("الاحتياط (1 / 1)");
 });
 
 
@@ -1405,7 +1405,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم العلوم");
   await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
   await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
 });
 
 
@@ -1599,7 +1599,7 @@ test("standby excludes teachers on subject-correction release and excused dates"
   await expect(nextDayCard).toHaveCount(1);
   await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
   await expect(nextDayCard).not.toContainText("معلم معتذر");
-  await expect(nextDayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(nextDayCard).toContainText("الاحتياط (1 / 1)");
 });
 
 
@@ -1704,7 +1704,7 @@ test("grade eleven selected tracks exclude matching teachers from all daily stan
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (2 / 2)");
   await expect(dayCard).not.toContainText("معلم الإنجليزية");
   await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
   await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
@@ -1820,7 +1820,7 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (1 / 1)");
   for (const [, teacherId] of restricted) {
     const teacher = [...payload.teachers.omani, ...payload.teachers.expat].find(item => item.id === teacherId);
     await expect(dayCard).not.toContainText(teacher.name);
@@ -1904,8 +1904,8 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
 });
 
 
-test("allocation is not saved when subject conflicts leave fewer than three eligible daily standbys", async ({ page }) => {
-  const teachers = Array.from({ length: 5 }, (_, index) => ({
+test("allocation is not saved when subject conflicts leave fewer than the required period standbys", async ({ page }) => {
+  const teachers = Array.from({ length: 3 }, (_, index) => ({
     id: `standby-shortage-teacher-${index + 1}`,
     name: index === 0 ? "معلم رياضيات" : `معلم احتياط متاح ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
@@ -1939,7 +1939,7 @@ test("allocation is not saved when subject conflicts leave fewer than three elig
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#toast-container")).toContainText("ثلاثة معلمين احتياط مؤهلين");
+  await expect(page.locator("#toast-container")).toContainText("المطلوب 1 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -2035,7 +2035,7 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
     const date = dates[dayIndex].date;
     const names = selectedStandbys[dayIndex];
-    expect(names).toHaveLength(3);
+    expect(names).toHaveLength(1);
     for (const name of names) {
       const teacher = teacherByName.get(name);
       expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
@@ -2048,30 +2048,40 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   }
 });
 
-test("duplicate teacher IDs cannot inflate the eligible daily standby pool", async ({ page }) => {
+test("duplicate teacher IDs cannot inflate the eligible standby count for two active stages", async ({ page }) => {
   const teachers = [
-    { id: "a-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "b-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "y-standby", name: "احتياط أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "z-duplicate", name: "احتياط مكرر 1", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "z-duplicate", name: "احتياط مكرر 2", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "math-conflict", name: "معلم رياضيات", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] }
+    { id: "monitor-1", name: "مراقب واحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-2", name: "مراقب اثنان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-3", name: "مراقب ثلاثة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-4", name: "مراقب أربعة", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 1", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 2", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }
   ];
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
       {
-        id: "standby-duplicate-id-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        id: "standby-duplicate-grade9", stageId: "grade9", grade: "تاسع", day: "الأحد",
         date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
-        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+        endMin: 600, hours: 2, subject: "اختبار تاسع", subjKeys: ["اختبار تاسع"]
+      },
+      {
+        id: "standby-duplicate-grade10", stageId: "grade10", grade: "عاشر", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار عاشر", subjKeys: ["اختبار عاشر"]
       }
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
+    lockedCommittees: {
+      "standby-duplicate-grade9_c1": { inv1Id: "monitor-1", inv2Id: "monitor-2" },
+      "standby-duplicate-grade10_c7": { inv1Id: "monitor-3", inv2Id: "monitor-4" }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -2083,6 +2093,6 @@ test("duplicate teacher IDs cannot inflate the eligible daily standby pool", asy
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#toast-container")).toContainText("يتوفر 2 فقط من ثلاثة معلمين احتياط مؤهلين");
+  await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
