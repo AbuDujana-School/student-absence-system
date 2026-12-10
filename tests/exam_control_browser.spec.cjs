@@ -1244,5 +1244,5 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
   await expect(mathDayCard).toHaveCount(1);
   // The subject-conflicted teacher must be excluded from both committee seats and standby.
   await expect(mathDayCard).not.toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (2 / 3)");
+  await expect(mathDayCard).toContainText("الاحتياط (3 / 3)");
 });
