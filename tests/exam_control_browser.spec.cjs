@@ -784,13 +784,40 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
 
 
 
-test("manager can add a stage and an exam to the canonical schedule without losing existing rows", async ({ page }) => {
+test("schedule manager shows only the three exam grades and saves a new exam without dropping other grades", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#tab-schedule")).toBeVisible();
-  await expect(page.locator(".schedule-exam-row")).toHaveCount(29);
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف التاسع");
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف العاشر");
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف الحادي عشر");
+  await expect(page.locator("#btn-schedule-add-stage")).toBeHidden();
+
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(8);
+  await page.locator("#btn-schedule-add-exam").click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(9);
+
+  const newRow = page.locator("#schedule-exam-rows .schedule-exam-row").last();
+  await newRow.locator('[data-field="subject"]').fill("اللغة العربية — اختبار إضافي");
+  await newRow.locator('[data-field="date"]').fill("2027-01-05");
+  await newRow.locator('[data-field="start"]').fill("08:00");
+  await newRow.locator('[data-field="end"]').fill("10:00");
+  await newRow.locator('[data-field="periodId"]').selectOption("1");
+  await page.locator("#btn-schedule-save").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.examSchedule) &&
+    call.payload.examSchedule.length === 30 &&
+    call.payload.examSchedule.some(exam => exam.grade === "تاسع" && exam.subject === "اللغة العربية — اختبار إضافي" && exam.date === "2027/01/05") &&
+    call.payload.examSchedule.some(exam => exam.id === "g10_1") &&
+    call.payload.examSchedule.some(exam => exam.id === "g11_13")
+  ), { timeout: 15000 }).toBe(true);
+});
 
   await page.locator("#schedule-new-stage-label").fill("الصف الخامس");
   await page.locator("#schedule-new-stage-sections").fill("5");
@@ -978,7 +1005,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
-  expect(html).toContain("// Mixed nationality is only a final preference after workload and rest.");
+  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(html).toContain("t.standbyPeriods.push(group.key)");
@@ -1293,7 +1320,7 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
 
 
 function buildInsufficientMonitorRosterPayload() {
-  const teachers = Array.from({ length: 14 }, (_, index) => ({
+  const teachers = Array.from({ length: 12 }, (_, index) => ({
     id: `shortage-teacher-${index + 1}`,
     name: `معلم عجز ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
@@ -2326,7 +2353,8 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   const firstBefore = before.assignments.find(item => item.uid === "duty-day-one_c1");
   const outgoingId = firstBefore.inv1Id;
 
-  await page.locator('[data-open-stage="grade9"]').click();
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
@@ -2361,7 +2389,8 @@ test("two monitors can exchange their assignments across different days atomical
   const firstTeacherId = firstBefore.inv1Id;
   const secondTeacherId = secondBefore.inv1Id;
 
-  await page.locator('[data-open-stage="grade9"]').click();
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
