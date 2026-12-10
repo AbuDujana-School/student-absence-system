@@ -9,6 +9,8 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
+  './exam-control-integration.js?v=20261209-exam-control-1',
+  './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png'
@@ -118,22 +120,34 @@ self.addEventListener('fetch', event => {
   // Never inject scripts by regex/string replacement in the Service Worker:
   // an injected </script> can terminate the surrounding inline script early.
   if (request.mode === 'navigate') {
-    // Show the locally saved login page immediately. Revalidate it in the
-    // service-worker lifetime so a slow GitHub Pages response cannot hold the
-    // PWA launch screen open while the user is waiting to enter the PIN.
-    const cachedPagePromise = caches.match('./index.html');
+    // GitHub Pages hosts this app below /student-absence-system/. Treat only
+    // that scope root and its index.html alias as the home/login document.
+    const scopeUrl = new URL(self.registration.scope);
+    const scopePath = scopeUrl.pathname.endsWith('/') ? scopeUrl.pathname : scopeUrl.pathname + '/';
+    const isHomeNavigation = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+
+    // Each navigation must read and refresh its own document cache entry.
+    // The app home keeps its historical index.html cache key for fast PWA launch.
+    const navigationCacheKey = isHomeNavigation
+      ? './index.html'
+      : new Request(new URL(url.pathname, url.origin).href, { method: 'GET' });
+    const cachedPagePromise = caches.match(navigationCacheKey);
+
+    // Return a cached copy immediately, then refresh that same page in the
+    // Service Worker lifetime. Never store exam-command.html as index.html.
     event.waitUntil(cachedPagePromise.then(async cached => {
       if (!cached) return;
       try {
         const response = await fetchWithTimeout(request, 7000);
         if (response && response.ok && url.origin === self.location.origin) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put('./index.html', response.clone());
+          await cache.put(navigationCacheKey, response.clone());
         }
       } catch {
-        // Keep the cached login page available when the network is slow/offline.
+        // Keep the requested cached page available when the network is slow/offline.
       }
     }));
+
     event.respondWith((async () => {
       const cached = await cachedPagePromise;
       if (cached) return cached;
@@ -141,15 +155,21 @@ self.addEventListener('fetch', event => {
         const response = await fetchWithTimeout(request, 7000);
         if (response && response.ok && url.origin === self.location.origin) {
           const cache = await caches.open(CACHE_NAME);
-          cache.put('./index.html', response.clone()).catch(() => {});
+          cache.put(navigationCacheKey, response.clone()).catch(() => {});
         }
         return response;
       } catch (error) {
-        const fallback = await caches.match('./') || await caches.match('./index.html');
-        if (fallback) return fallback;
-        return new Response('التطبيق غير متاح حالياً. افتحه مرة واحدة مع اتصال بالإنترنت.', {
-          status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
+        // Falling back to index.html is valid only for the home screen.
+        if (isHomeNavigation) {
+          const fallback = await caches.match('./') || await caches.match('./index.html');
+          if (fallback) return fallback;
+        }
+        return new Response(
+          isHomeNavigation
+            ? 'التطبيق غير متاح حالياً. افتحه مرة واحدة مع اتصال بالإنترنت.'
+            : 'الصفحة المطلوبة غير متاحة حالياً. اتصل بالإنترنت وحاول مرة أخرى.',
+          { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+        );
       }
     })());
     return;

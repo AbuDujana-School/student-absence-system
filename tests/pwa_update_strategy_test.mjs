@@ -38,22 +38,28 @@ test('service worker updates rotate both application caches', () => {
   assert.match(sw, /fetch\(request,\s*\{\s*cache:\s*'no-store'/);
 });
 
-test('installed PWA serves cached PIN login immediately and revalidates in the background', () => {
+test('installed PWA serves the requested cached page immediately and revalidates that page in the background', () => {
   const start = sw.indexOf("  if (request.mode === 'navigate') {");
   const end = sw.indexOf("\n\n  event.respondWith((async () => {", start);
   assert.ok(start >= 0 && end > start, "navigation handler must exist");
   const navigation = sw.slice(start, end);
   const responsePath = navigation.slice(navigation.indexOf("event.respondWith("));
-  assert.ok(navigation.includes("const cachedPagePromise = caches.match('./index.html')"));
+
+  assert.ok(navigation.includes("const isHomeNavigation = url.pathname === scopePath || url.pathname === scopePath + 'index.html';"));
+  assert.ok(navigation.includes("const navigationCacheKey = isHomeNavigation"));
+  assert.ok(navigation.includes("? './index.html'"));
+  assert.ok(navigation.includes(": new Request(new URL(url.pathname, url.origin).href, { method: 'GET' });"));
+  assert.ok(navigation.includes("const cachedPagePromise = caches.match(navigationCacheKey);"));
   assert.match(navigation, /event\.waitUntil\(cachedPagePromise\.then\(async cached => \{/);
   assert.match(responsePath, /const cached = await cachedPagePromise;\s*if \(cached\) return cached;/);
   assert.ok(
     responsePath.indexOf("if (cached) return cached;") < responsePath.indexOf("fetchWithTimeout(request, 7000)"),
-    "cached login must be returned before the network fallback"
+    "a cached page must be returned before its network fallback"
   );
-  assert.match(navigation, /await cache\.put\('\.\/index\.html', response\.clone\(\)\)/);
+  assert.ok(navigation.includes("await cache.put(navigationCacheKey, response.clone())"));
+  assert.ok(navigation.includes("if (isHomeNavigation)"));
+  assert.ok(!navigation.includes("cache.put('./index.html'"), "non-home pages must never overwrite the login page cache");
 });
-
 test('installed pages refresh after a new worker controls the login page', () => {
   assert.match(html, /hadControllerAtStartup = Boolean\(navigator\.serviceWorker\.controller\)/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\("controllerchange"/);
