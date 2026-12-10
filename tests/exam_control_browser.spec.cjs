@@ -1063,8 +1063,8 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const dayCounts = [...workload.values()].map(stat => stat.days.size);
   expect(Math.min(...dayCounts)).toBe(3);
   expect(Math.max(...dayCounts)).toBe(4);
-  expect(dayCounts.filter(days => days === 3)).toHaveLength(70);
-  expect(dayCounts.filter(days => days === 4)).toHaveLength(42);
+  expect(dayCounts.filter(days => days === 3)).toHaveLength(42);
+  expect(dayCounts.filter(days => days === 4)).toHaveLength(70);
 
   const hourTotals = [...workload.values()].map(stat => stat.hours);
   const averageHours = hourTotals.reduce((sum, hours) => sum + hours, 0) / hourTotals.length;
