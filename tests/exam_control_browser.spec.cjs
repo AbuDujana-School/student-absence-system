@@ -762,6 +762,11 @@ test("teacher directory filters and department cards remain readable in dark and
       filterBackground: getComputedStyle(filter).backgroundColor,
       filterText: getComputedStyle(filter).color,
       refreshText: getComputedStyle(document.getElementById("btn-exam-refresh")).color,
+      refreshStyle: document.getElementById("btn-exam-refresh").getAttribute("style"),
+      refreshInlineColor: document.getElementById("btn-exam-refresh").style.getPropertyValue("color"),
+      refreshInlinePriority: document.getElementById("btn-exam-refresh").style.getPropertyPriority("color"),
+      refreshCount: document.querySelectorAll("#btn-exam-refresh").length,
+      bodyClass: document.body.className,
       backText: getComputedStyle(document.getElementById("btn-back-school")).color,
       importText: getComputedStyle(document.getElementById("btn-import-school-teachers")).color,
       importPlaceholder: getComputedStyle(document.getElementById("bulk-omani"), "::placeholder").color
@@ -771,6 +776,7 @@ test("teacher directory filters and department cards remain readable in dark and
   expect(light.cardText).toBe("rgb(23, 32, 51)");
   expect(light.filterBackground).toBe("rgb(255, 255, 255)");
   expect(light.filterText).toBe("rgb(23, 32, 51)");
+  console.log("EXAM_THEME_LIGHT_DEBUG", JSON.stringify(light));
   expect(light.refreshText).toBe("rgb(23, 32, 51)");
   expect(light.backText).toBe("rgb(23, 32, 51)");
   expect(light.importText).toBe("rgb(6, 95, 70)");
