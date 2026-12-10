@@ -543,35 +543,101 @@ test("committees home route is a read-only view for the general system administr
 
 
 function buildPrintCenterPayload() {
-  const firstTeacher = {
-    id: "print-teacher-1",
-    name: "المعلم الأول للاختبار",
-    nat: "عماني",
-    subject: "غير محدد (يراقب الكل)",
+  const teachers = Array.from({ length: 112 }, (_, index) => ({
+    id: `print-teacher-${index + 1}`,
+    name: index === 0 ? "المعلم الأول للاختبار"
+      : index === 1 ? "المعلم الثاني للاختبار"
+      : `معلم اختبار ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
     excludedDates: []
+  }));
+  const dates = {
+    g9: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g10: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g11: ["2026/12/20", "2026/12/21", "2026/12/21", "2026/12/22", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/27", "2026/12/28", "2026/12/28", "2026/12/29", "2026/12/30"]
   };
-  const secondTeacher = {
-    id: "print-teacher-2",
-    name: "المعلم الثاني للاختبار",
-    nat: "وافد",
-    subject: "غير محدد (يراقب الكل)",
-    excludedDates: []
-  };
+  const committeeRecords = [];
+  dates.g9.forEach((date, examIndex) => {
+    for (let number = 1; number <= 6; number++) committeeRecords.push({ uid: `g9_${examIndex + 1}_c${number}`, date });
+  });
+  dates.g10.forEach((date, examIndex) => {
+    for (let number = 7; number <= 14; number++) committeeRecords.push({ uid: `g10_${examIndex + 1}_c${number}`, date });
+  });
+  dates.g11.forEach((date, examIndex) => {
+    const numbers = examIndex === 0 ? [15] : examIndex === 1 ? [15] : examIndex === 2 ? [16] : [15, 16, 17, 18, 19, 20, 21];
+    numbers.forEach(number => committeeRecords.push({ uid: `g11_${examIndex + 1}_c${number}`, date }));
+  });
+  const activeDates = [...new Set(committeeRecords.map(record => record.date))].sort();
+  const assignments = committeeRecords.map(record => {
+    const dayIndex = activeDates.indexOf(record.date);
+    const sameDay = committeeRecords.filter(item => item.date === record.date);
+    const committeeIndex = sameDay.findIndex(item => item.uid === record.uid);
+    const pairIndex = (dayIndex * 28 + committeeIndex) % 56;
+    return {
+      uid: record.uid,
+      inv1Id: teachers[pairIndex * 2].id,
+      inv2Id: teachers[pairIndex * 2 + 1].id
+    };
+  });
   return {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
-    teachers: { omani: [firstTeacher], expat: [secondTeacher] },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
     distributionDirty: false,
     distributionVersion: 18,
     lastDistributedAt: "2026-12-10T06:30:00.000Z",
-    assignments: [
-      { uid: "g9_1_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g10_1_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g11_1_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g9_2_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g10_2_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g11_2_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id }
-    ]
+    assignments
+  };
+}
+
+function buildAllocationPolicyPayload() {
+  const teachers = Array.from({ length: 112 }, (_, index) => ({
+    id: `allocation-teacher-${index + 1}`,
+    name: `معلم توزيع ${index + 1}`,
+    // The first two records deliberately have unconfirmed nationality/classification.
+    // They remain in the fairness denominator but must not masquerade as the opposite category.
+    nat: index < 2 ? "غير محدد" : (index % 2 === 0 ? "عماني" : "وافد"),
+    nationalityNeedsReview: index < 2,
+    classificationNeedsReview: index < 2,
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const dates = {
+    g9: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g10: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g11: ["2026/12/20", "2026/12/21", "2026/12/21", "2026/12/22", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/27", "2026/12/28", "2026/12/28", "2026/12/29", "2026/12/30"]
+  };
+  const g11Selection = Object.fromEntries(Array.from({ length: 13 }, (_, index) => [`g11_${index + 1}`, [15, 16, 17, 18, 19, 20, 21]]));
+  const dateByUid = new Map();
+  dates.g9.forEach((date, examIndex) => {
+    for (let number = 1; number <= 6; number++) dateByUid.set(`g9_${examIndex + 1}_c${number}`, date);
+  });
+  dates.g10.forEach((date, examIndex) => {
+    for (let number = 7; number <= 14; number++) dateByUid.set(`g10_${examIndex + 1}_c${number}`, date);
+  });
+  dates.g11.forEach((date, examIndex) => {
+    for (let number = 15; number <= 21; number++) dateByUid.set(`g11_${examIndex + 1}_c${number}`, date);
+  });
+  return {
+    payload: {
+      ...EMPTY_EXAM_PAYLOAD,
+      g11Selection,
+      teachers: {
+        omani: teachers.filter(teacher => teacher.nat === "عماني"),
+        // Preserve unconfirmed entries in the stored roster rather than dropping them.
+        expat: teachers.filter(teacher => teacher.nat !== "عماني")
+      },
+      distributionDirty: true,
+      assignments: null
+    },
+    dateByUid,
+    nationalityById: new Map(teachers.map(teacher => [teacher.id, teacher.nat]))
   };
 }
 
@@ -604,8 +670,10 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator('[data-print-date-mode="tomorrow"]')).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-print-action="monitors"]').click();
   await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الاثنين");
-  await expect(page.locator("#print-area")).toContainText("المعلم الأول للاختبار");
-  await expect(page.locator("#print-area")).toContainText("المعلم الثاني للاختبار");
+  // The expanded synthetic roster intentionally distributes the next day's names
+  // across the pool; assert the actual assigned names rather than the first two roster entries.
+  await expect(page.locator("#print-area")).toContainText("معلم اختبار 57");
+  await expect(page.locator("#print-area")).toContainText("معلم اختبار 86");
   await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
   await expect(page.locator("#print-area")).not.toContainText("9/1");
 
@@ -617,7 +685,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   expect(waUrl).toContain("https://wa.me/?text=");
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
   expect(message).toContain("المراقبون ليوم الاثنين");
-  expect(message).toContain("1. المعلم الأول للاختبار");
+  expect(message).toContain("معلم اختبار 57");
   expect(message).not.toContain("لجنة رقم");
 
   // The duplicate signing-only action is removed; the comprehensive sheet is the sole daily PDF.
@@ -786,4 +854,233 @@ test("teacher directory filters and department cards remain readable in dark and
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
   await page.locator("#t-filter-excuse").selectOption("none");
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+});
+
+
+test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
+  expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
+  expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
+  expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
+  expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
+  expect(html).toContain("if (totalT < dailyRequirement.peak * 2 + 3)");
+  expect(html).toContain("statusEl.className = totalT < peakDaily * 2 + 3");
+  expect(html).not.toContain("totalT < peak * 2 + 3");
+  expect(html).not.toContain("state.teachers.omani.length < peak");
+  expect(html).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
+  expect(html).toContain("// Workload, rest and spreading always outrank nationality composition.");
+  expect(html).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
+  expect(html).not.toContain("const oppositeNationalityPool = nationality =>");
+  expect(html).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
+  expect(html).toContain("const targetHours = averageWorkHours * progress;");
+  expect(html).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
+  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(html).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
+  expect(html).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
+  expect(html).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
+  expect(html).not.toContain("hasEligibleOppositeForPair");
+  expect(html).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
+  expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
+  expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
+  expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
+  expect(html).toContain("// Mixed nationality is only a final preference after workload and rest.");
+  expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
+  expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
+  expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
+  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
+  expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
+  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
+  expect(html).toContain("!hasSameDay(teacherMap[teacher.id], c)");
+  expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
+  expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
+  expect(html).toContain("if (!validation.ok) return { ok: false, error:");
+  expect(html).toContain("state.lastValidation.requiresReview");
+  expect(html).toContain("String(inv.subject).includes('غير محدد')");
+  expect(html).toContain("body:not(.theme-light) #allocation-policy-overview");
+  expect(html).toContain("policy-minimum-staff");
+});
+
+
+test("allocation engine enforces daily staffing, mixed pairs, one duty per day, three standbys and workload spread", async ({ page }) => {
+  const fixture = buildAllocationPolicyPayload();
+  const calls = await openExam(page, { role: "admin", payload: fixture.payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
+  ), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
+  ).at(-1).payload;
+  expect(saved.assignments).toHaveLength(203);
+
+  const byTeacherAndDate = new Set();
+  const assignedTeacherIds = new Set();
+  for (const assignment of saved.assignments) {
+    expect(assignment.inv1Id).toBeTruthy();
+    expect(assignment.inv2Id).toBeTruthy();
+    const pairNationalities = [
+      fixture.nationalityById.get(assignment.inv1Id),
+      fixture.nationalityById.get(assignment.inv2Id)
+    ];
+    if (!pairNationalities.every(nat => ["عماني", "وافد"].includes(nat))) {
+      expect(pairNationalities).toContain("غير محدد");
+    }
+    const date = fixture.dateByUid.get(assignment.uid);
+    expect(date).toBeTruthy();
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      assignedTeacherIds.add(teacherId);
+      const key = teacherId + "|" + date;
+      expect(byTeacherAndDate.has(key)).toBe(false);
+      byTeacherAndDate.add(key);
+    }
+  }
+  expect(assignedTeacherIds.size).toBe(112);
+
+  await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
+  const workload = new Map(Array.from({ length: 112 }, (_, index) => [
+    `allocation-teacher-${index + 1}`,
+    { hours: 0, days: new Set(), standbyCount: 0, name: `معلم توزيع ${index + 1}` }
+  ]));
+  for (const assignment of saved.assignments) {
+    const date = fixture.dateByUid.get(assignment.uid);
+    const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
+    const scheduledExam = saved.examSchedule.find(exam => exam.id === examId);
+    const monitoringHours = Number(scheduledExam?.hours);
+    expect(Number.isFinite(monitoringHours) && monitoringHours > 0).toBe(true);
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      const stat = workload.get(teacherId);
+      stat.hours += monitoringHours;
+      stat.days.add(date);
+    }
+  }
+  const assignedIdsByDate = new Map();
+  for (const assignment of saved.assignments) {
+    const date = fixture.dateByUid.get(assignment.uid);
+    if (!assignedIdsByDate.has(date)) assignedIdsByDate.set(date, new Set());
+    assignedIdsByDate.get(date).add(assignment.inv1Id);
+    assignedIdsByDate.get(date).add(assignment.inv2Id);
+  }
+  // Nationality is a soft pairing preference; fairness swaps may legitimately leave a same-nationality pair.
+  const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
+  const expectedStandbyByDate = activeDates.map(date => {
+    const candidates = [...workload.entries()]
+      .filter(([, stat]) => !stat.days.has(date))
+      .sort((a, b) =>
+        b[1].hours - a[1].hours ||
+        b[1].days.size - a[1].days.size ||
+        a[1].standbyCount - b[1].standbyCount ||
+        a[0].localeCompare(b[0])
+      );
+    const selected = candidates.slice(0, 3);
+    selected.forEach(([, stat]) => stat.standbyCount++);
+    return selected.map(([, stat]) => stat.name);
+  });
+  const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
+    cards.map(card => {
+      const standbyLine = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
+      return standbyLine ? [...standbyLine.querySelectorAll("span")].map(span => span.textContent.trim()).filter(name => name && !name.includes("عجز احتياط")) : [];
+    })
+  );
+  expect(actualStandbyByDate).toEqual(expectedStandbyByDate);
+  await expect(page.locator("#policy-roster-count")).toHaveText("112");
+  const mixedCount = Number((await page.locator("#policy-mixed-count").textContent()).split(" من ")[0]);
+  expect(mixedCount).toBeGreaterThan(0);
+  expect(mixedCount).toBeLessThan(203);
+  const spread = await page.locator("#policy-spread-count").textContent();
+  expect(Number(String(spread).split(" من ")[0].trim())).toBeGreaterThan(0);
+  expect(Number(String(spread).split(" من ")[1].trim())).toBe(112);
+  await expect(page.locator("#policy-review-note")).toContainText("ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة");
+
+  const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(output, { recursive: true });
+  await page.screenshot({ path: path.join(output, "allocation-policy-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  await page.screenshot({ path: path.join(output, "allocation-policy-light.png"), fullPage: true, animations: "disabled" });
+});
+
+
+function buildExactCoveragePayload() {
+  const teachers = Array.from({ length: 24 }, (_, index) => ({
+    id: `exact-coverage-teacher-${index + 1}`,
+    name: `معلم تغطية ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "coverage-day-1", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار تجريبي أول", subjKeys: ["اختبار تجريبي أول"] },
+    { id: "coverage-day-2", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار تجريبي ثانٍ", subjKeys: ["اختبار تجريبي ثانٍ"] }
+  ];
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("exact monitor-seat coverage keeps every retained teacher assigned through fairness passes", async ({ page }) => {
+  const payload = buildExactCoveragePayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ).at(-1).payload;
+  expect(saved.assignments).toHaveLength(12);
+
+  const assignedTeacherIds = new Set();
+  const byTeacherAndDate = new Set();
+  const dateByUid = new Map();
+  for (const exam of payload.examSchedule) {
+    for (let committee = 1; committee <= 6; committee++) {
+      dateByUid.set(`${exam.id}_c${committee}`, exam.date);
+    }
+  }
+  for (const assignment of saved.assignments) {
+    const date = dateByUid.get(assignment.uid);
+    expect(date).toBeTruthy();
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      expect(teacherId).toBeTruthy();
+      assignedTeacherIds.add(teacherId);
+      const key = teacherId + "|" + date;
+      expect(byTeacherAndDate.has(key)).toBe(false);
+      byTeacherAndDate.add(key);
+    }
+  }
+
+  // 12 committees × 2 seats = 24 seats, exactly matching the retained roster.
+  expect(assignedTeacherIds.size).toBe(24);
+  expect([...assignedTeacherIds].sort()).toEqual(
+    Array.from({ length: 24 }, (_, index) => `exact-coverage-teacher-${index + 1}`).sort()
+  );
+  await expect(page.locator("#policy-roster-count")).toHaveText("24");
+  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+  await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
 });
