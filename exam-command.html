@@ -3148,7 +3148,7 @@
         state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
         next.forEach(ex => {
           const stage = state.examStages.find(item => item.id === ex.stageId);
-          if (stage?.id === 'grade11' && !Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = [];
+          if (stage?.id === 'grade11' && !Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = ExamConfig.G11_COMMITTEES.slice();
         });
         ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(next);
@@ -3172,6 +3172,8 @@
       while (used.has(id)) id = 'manual_' + (++n);
       const date = state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
+      if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
+      ExamConfig.replaceSchedule(state.examSchedule);
       renderScheduleManager();
       const row = document.querySelector('[data-exam-id="' + id + '"]');
       row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3221,6 +3223,7 @@
       }
       state.examSchedule = state.examSchedule.map(ex => ex.stageId === id ? { ...ex, grade: label } : ex);
       ExamConfig.replaceStages(state.examStages);
+      ExamConfig.replaceSchedule(state.examSchedule);
       renderScheduleManager();
       showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
     }
