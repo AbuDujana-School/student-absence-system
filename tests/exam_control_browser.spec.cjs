@@ -908,9 +908,11 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     }
   }
 
-  await expect(page.locator("#policy-standby-count")).toHaveText("9 / 9");
+  await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
+  await expect(page.locator("#policy-mixed-count")).toHaveText("203 من 203");
   const spread = await page.locator("#policy-spread-count").textContent();
-  expect(Number(String(spread).split("/")[0].trim())).toBeGreaterThan(0);
+  expect(Number(String(spread).split(" من ")[0].trim())).toBeGreaterThan(0);
+  expect(Number(String(spread).split(" من ")[1].trim())).toBe(112);
   await expect(page.locator("#policy-review-note")).toContainText("مؤشرات التوزيع مكتملة");
 
   const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
