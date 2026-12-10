@@ -1799,7 +1799,8 @@
       return sel;
     }
 
-    function defaultG11CommitteeSubjects() {      const map = {};
+    function defaultG11CommitteeSubjects() {
+      const map = {};
       ExamConfig.EXAMS_G11.forEach(ex => {
         if (ex.trackOptions && ex.trackOptions.length) {
           map[ex.id] = {};
@@ -1809,6 +1810,71 @@
         }
       });
       return map;
+    }
+
+    function getG11SectionSetting(exam, committeeNum) {
+      const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
+      if (saved && ['none','single','groups'].includes(saved.status)) {
+        return {
+          status: saved.status,
+          subject: String(saved.subject || ''),
+          groups: Array.isArray(saved.groups) ? saved.groups.map((group,index) => ({
+            id: String(group.id || 'group-' + index),
+            name: String(group.name || ''),
+            subject: String(group.subject || ''),
+            room: String(group.room || 'القاعة نفسها')
+          })) : []
+        };
+      }
+      const selected = (state.g11Selection?.[exam.id] || []).map(Number).includes(Number(committeeNum));
+      if (!selected) return { status: 'none', subject: '', groups: [] };
+      const selectedTrack = state.g11CommitteeSubjects?.[exam.id]?.[committeeNum];
+      const subject = String(selectedTrack || (exam.trackOptions?.[0]) || exam.subject || '');
+      return { status: 'single', subject, groups: [] };
+    }
+
+    function normalizeG11ClassSettings(value) {
+      const result = {};
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+      Object.entries(value).slice(0,1000).forEach(([examId, classes]) => {
+        if (!classes || typeof classes !== 'object' || Array.isArray(classes)) return;
+        const cleanClasses = {};
+        Object.entries(classes).slice(0,100).forEach(([num, raw]) => {
+          if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
+          cleanClasses[num] = {
+            status: raw.status,
+            subject: String(raw.subject || '').slice(0,120),
+            groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
+              id: String(group?.id || 'group-' + index).slice(0,80),
+              name: String(group?.name || '').slice(0,80),
+              subject: String(group?.subject || '').slice(0,120),
+              room: String(group?.room || 'القاعة نفسها').slice(0,80)
+            })) : []
+          };
+        });
+        result[String(examId).slice(0,100)] = cleanClasses;
+      });
+      return result;
+    }
+
+    function getG11SubjectKeys(subject, exam) {
+      const value = String(subject || '').trim();
+      if (!value) return [];
+      if (value.includes('الجغرافيا')) return ['الجغرافيا الاقتصادية'];
+      if (value.includes('الحضارة')) return ['الحضارة الإسلامية'];
+      if (value.includes('التاريخ')) return ['التاريخ'];
+      if (value.includes('الرياضيات')) return ['الرياضيات'];
+      if (value.includes('الفيزياء')) return ['الفيزياء'];
+      if (value.includes('الكيمياء')) return ['الكيمياء'];
+      if (value.includes('الأحياء')) return ['الأحياء'];
+      if (value.includes('العلوم البيئية')) return ['العلوم البيئية'];
+      if (value.includes('تقنية المعلومات')) return ['تقنية المعلومات'];
+      if (value.includes('الرياضة المدرسية')) return ['الرياضة المدرسية'];
+      if (value.includes('الفنون التشكيلية')) return ['الفنون التشكيلية'];
+      if (value.includes('المهارات الموسيقية')) return ['المهارات الموسيقية'];
+      if (value.includes('المهارات الحياتية')) return ['المهارات الحياتية'];
+      if (value.includes('الدراسات الاجتماعية')) return ['الدراسات الاجتماعية'];
+      return [value];
     }
 
     function makeSampleTeachers(omaniN, expatN) {
@@ -1967,7 +2033,7 @@
           state.g11CommitteeSubjects = base;
         }
         if (parsed.g11ClassSettings && typeof parsed.g11ClassSettings === 'object' && !Array.isArray(parsed.g11ClassSettings)) {
-          state.g11ClassSettings = parsed.g11ClassSettings;
+          state.g11ClassSettings = normalizeG11ClassSettings(parsed.g11ClassSettings);
         }
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
@@ -2504,17 +2570,51 @@
         const exams = schedule.filter(ex => ex.stageId === stage.id || (!ex.stageId && ex.grade === stage.label));
         const numbers = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers : [];
         exams.forEach(ex => {
-          const selectedNums = stage.id === 'grade11'
-            ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
-            : numbers;
-          selectedNums.forEach((num, index) => {
+          if (stage.id !== 'grade11') {
+            numbers.forEach(num => {
+              const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
+              list.push({ ...ex, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
+                uid: `${ex.id}_c${num}`, examId: ex.id,
+                committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+            });
+            return;
+          }
+
+          // A missing class-specific configuration falls back to the saved v6 checklist/track
+          // settings. Explicit "none" suppresses the committee without disturbing legacy IDs.
+          numbers.forEach(num => {
+            const setting = getG11SectionSetting(ex, num);
+            if (setting.status === 'none') return;
             const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
-            let subject = ex.subject;
-            let subjKeys = ex.subjKeys || [ex.subject];
-            if (stage.id === 'grade11' && ex.trackOptions && ex.trackOptions.length) {
-              const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-              subject = chosen;
-              subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
+            if (setting.status === 'groups' && setting.groups.length) {
+              const validGroups = setting.groups.filter(group => group.name.trim() && group.subject.trim());
+              if (!validGroups.length) return;
+              const rooms = new Map();
+              validGroups.forEach(group => {
+                const room = group.room.trim() || 'القاعة نفسها';
+                if (!rooms.has(room)) rooms.set(room, []);
+                rooms.get(room).push(group);
+              });
+              const roomEntries = [...rooms.entries()];
+              roomEntries.forEach(([room, roomGroups], roomIndex) => {
+                const subject = roomGroups.map(group => group.name.trim() + ': ' + group.subject.trim()).join('؛ ');
+                const subjKeys = [...new Set(roomGroups.flatMap(group => getG11SubjectKeys(group.subject, ex)))];
+                const uid = roomEntries.length === 1 || roomIndex === 0
+                  ? `${ex.id}_c${num}`
+                  : `${ex.id}_c${num}_room_${roomIndex + 1}_${room.replace(/[^\u0600-\u06FF\w-]/g, '').slice(0,18) || roomIndex + 1}`;
+                const roomLabel = roomEntries.length > 1 ? ' — ' + room : '';
+                list.push({ ...ex, subject, subjKeys, uid, examId: ex.id,
+                  committeeNum: num, classLabel: cls, groupNames: roomGroups.map(group => group.name),
+                  room, committeeLabel: `لجنة ${num} (${cls})${roomLabel}` });
+              });
+              return;
+            }
+
+            let subject = setting.subject || ex.subject;
+            let subjKeys = getG11SubjectKeys(subject, ex);
+            if (ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
+              subject = state.g11CommitteeSubjects[ex.id][num];
+              subjKeys = ex.id === 'g11_1' ? ['الرياضيات'] : getG11SubjectKeys(subject, ex);
             }
             list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id,
               committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
