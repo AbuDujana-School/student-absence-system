@@ -1502,3 +1502,62 @@ test("locked committee cannot bypass subject-conflict validation", async ({ page
   await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+function buildStandbyReleaseAndExcusePayload() {
+  const dates = {
+    dayOne: "2026/12/20",
+    dayTwo: "2026/12/21",
+    dayThree: "2026/12/22"
+  };
+  const teachers = Array.from({ length: 12 }, (_, index) => ({
+    id: `standby-release-teacher-${index + 1}`,
+    name: index === 0 ? "معلم تصحيح الرياضيات" : index === 1 ? "معلم معتذر" : `معلم متاح ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: index === 1 ? [dates.dayTwo] : []
+  }));
+  const examSchedule = [
+    { id: "release-math", subject: "الرياضيات", subjKeys: ["الرياضيات"], date: dates.dayOne, day: "الأحد" },
+    { id: "release-other-one", subject: "اختبار آخر", subjKeys: ["اختبار آخر"], date: dates.dayOne, day: "الأحد" },
+    { id: "release-other-two", subject: "اختبار اليوم التالي", subjKeys: ["اختبار اليوم التالي"], date: dates.dayTwo, day: "الاثنين" },
+    { id: "release-other-three", subject: "اختبار اليوم الثالث", subjKeys: ["اختبار اليوم الثالث"], date: dates.dayThree, day: "الثلاثاء" }
+  ].map((exam, index) => ({
+    ...exam, stageId: "grade9", grade: "تاسع", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, hours: 2
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [
+      { uid: "release-math_c1", inv1Id: "standby-release-teacher-3", inv2Id: "standby-release-teacher-4" },
+      { uid: "release-other-one_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" },
+      { uid: "release-other-two_c1", inv1Id: "standby-release-teacher-5", inv2Id: "standby-release-teacher-6" },
+      { uid: "release-other-three_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" }
+    ],
+    distributionDirty: false
+  };
+}
+
+test("standby excludes teachers on subject-correction release and excused dates", async ({ page }) => {
+  const payload = buildStandbyReleaseAndExcusePayload();
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const nextDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  await expect(nextDayCard).toHaveCount(1);
+  await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
+  await expect(nextDayCard).not.toContainText("معلم معتذر");
+  await expect(nextDayCard).toContainText("الاحتياط (3 / 3)");
+});
