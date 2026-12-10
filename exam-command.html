@@ -5536,33 +5536,221 @@
     document.getElementById('chk-swap-override').addEventListener('change', renderSwapCandidates);
     document.getElementById('btn-close-swap').addEventListener('click', () => document.getElementById('modal-swap').classList.add('hidden'));
 
+    function cloneAssignmentSnapshot() {
+      return (state.assignments || []).map(c => ({
+        ...c,
+        inv1: c.inv1 ? { ...c.inv1 } : null,
+        inv2: c.inv2 ? { ...c.inv2 } : null
+      }));
+    }
+
+    function cloneStandbyPins() {
+      return Object.fromEntries(Object.entries(state.standbyManualByPeriod || {}).map(([key, ids]) => [key, Array.isArray(ids) ? ids.slice() : []]));
+    }
+
+    function captureDutyEditSnapshot() {
+      return {
+        assignments: cloneAssignmentSnapshot(),
+        lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+        standbyManualByPeriod: cloneStandbyPins()
+      };
+    }
+
+    function restoreDutyEditSnapshot(snapshot) {
+      state.assignments = snapshot.assignments;
+      state.lockedCommittees = snapshot.lockedCommittees;
+      state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
+      recomputeDerivedState();
+    }
+
+    function toTeacherAssignmentRecord(teacher) {
+      return {
+        id: teacher.id,
+        name: teacher.name,
+        nat: teacher.nat,
+        subject: teacher.subject,
+        nationalityNeedsReview: teacher.nationalityNeedsReview,
+        classificationNeedsReview: teacher.classificationNeedsReview,
+        directoryGroup: teacher.directoryGroup,
+        directoryGroupLabel: teacher.directoryGroupLabel
+      };
+    }
+
     document.getElementById('modal-swap-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
-      const issuesText = btn.dataset.swapIssues;
       const { uid, role } = state.swapTarget;
       const c = state.assignments.find(x => x.uid === uid);
       const newTM = state.teacherStats.find(t => t.id === newTId);
       if (!c || !newTM) return;
 
-      const oldName = (role === 1 ? c.inv1?.name : c.inv2?.name) || 'فارغ';
-      if (role === 1) c.inv1 = { id: newTM.id, name: newTM.name, nat: newTM.nat, subject: newTM.subject };
-      else c.inv2 = { id: newTM.id, name: newTM.name, nat: newTM.nat, subject: newTM.subject };
+      const periodKey = getExamPeriodKey(c);
+      const period = state.standbyByPeriod?.[periodKey];
+      const currentStandbyIds = new Set((period?.teachers || []).map(t => t.id));
+      if (!currentStandbyIds.has(newTId)) {
+        showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
+        return;
+      }
+      const previousMonitor = role === 1 ? c.inv1 : c.inv2;
+      if (!previousMonitor || previousMonitor.id === newTId) return;
+      const snapshot = captureDutyEditSnapshot();
 
+      if (role === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
+      else c.inv2 = toTeacherAssignmentRecord(newTM);
       if (c.inv1 && c.inv2) {
         state.lockedCommittees[c.uid] = { inv1Id: c.inv1.id, inv2Id: c.inv2.id };
       }
 
-      logAudit(issuesText ? 'تبديل استثنائي موثق' : 'تبديل يدوي آمن',
-        `${c.committeeLabel} (${c.subject}): ${oldName} ← ${newTM.name}${issuesText ? ` [سبب التجاوز: ${issuesText}]` : ''}`);
+      const pinned = new Set((state.standbyManualByPeriod[periodKey] || []).map(String));
+      pinned.delete(String(newTId));
+      pinned.add(String(previousMonitor.id));
+      state.standbyManualByPeriod[periodKey] = [...pinned];
 
       recomputeDerivedState();
+      const refreshedPeriod = state.standbyByPeriod?.[periodKey];
+      const formerMonitorIsStandby = (refreshedPeriod?.teachers || []).some(t => t.id === previousMonitor.id);
+      if (!state.lastValidation?.ok || !state.standbyPlan?.ok || !formerMonitorIsStandby) {
+        const reason = state.standbyPlan?.shortages?.[0];
+        restoreDutyEditSnapshot(snapshot);
+        showToast(reason
+          ? 'تعذر التبديل: احتياط ' + reason.label + ' يوم ' + reason.date + ' لا يكتمل بعد التغيير.'
+          : 'تعذر التبديل بسبب تعارض في الجدول. أُعيدت التكليفات كما كانت.', 'error');
+        return;
+      }
+
+      logAudit('تبديل مراقب مع احتياط الفترة',
+        `${c.committeeLabel} (${c.subject}): ${previousMonitor.name} ← ${newTM.name}؛ أصبح ${previousMonitor.name} احتياطًا في ${period.label}`);
+
       StorageManager.save();
       document.getElementById('modal-swap').classList.add('hidden');
       if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
       renderAll();
-      showToast(`تم تعيين ${newTM.name} وتحديث الإحصائيات والاحتياط`, 'success');
+      showToast(`تم إحلال ${newTM.name} محل ${previousMonitor.name} ونقل المراقب السابق إلى احتياط الفترة.`, 'success');
+    });
+
+    function getDutyExchangeEligibilityError(teacher, committee, releasedUid) {
+      if (!teacher) return 'بيانات أحد المعلمين غير متاحة.';
+      if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تعارض تخصص مع مادة الاختبار.';
+      if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم معتذر في هذا اليوم.';
+      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) return 'هذا يوم تصحيح مادة المعلم.';
+      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطًا في هذا اليوم.';
+      if ((teacher.slots || []).some(slot => slot.uid !== releasedUid && slot.date === committee.date)) return 'لدى المعلم تكليف آخر في اليوم نفسه.';
+      return '';
+    }
+
+    function openDutyExchangeModal(uid, role) {
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      if (!current || ![1,2].includes(Number(role))) return;
+      const teacher = Number(role) === 1 ? current.inv1 : current.inv2;
+      if (!teacher) {
+        showToast('لا يوجد معلم معين في هذا المقعد ليتم تبادل تكليفه.', 'warning');
+        return;
+      }
+      state.dutyExchangeTarget = { uid, role: Number(role) };
+      document.getElementById('modal-duty-exchange-info').textContent =
+        teacher.name + ' • ' + current.day + ' ' + current.date + ' • ' + current.subject;
+      document.getElementById('modal-duty-exchange-search').value = '';
+      renderDutyExchangeCandidates();
+      document.getElementById('modal-duty-exchange').classList.remove('hidden');
+    }
+
+    function renderDutyExchangeCandidates() {
+      if (!state.dutyExchangeTarget) return;
+      const { uid, role } = state.dutyExchangeTarget;
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      if (!current) return;
+      const currentTeacher = role === 1 ? current.inv1 : current.inv2;
+      if (!currentTeacher) return;
+      const q = document.getElementById('modal-duty-exchange-search').value.trim().toLocaleLowerCase('ar');
+      const items = [];
+      (state.assignments || []).forEach(other => {
+        if (other.uid === current.uid || other.date === current.date) return;
+        [1,2].forEach(otherRole => {
+          const otherTeacher = otherRole === 1 ? other.inv1 : other.inv2;
+          if (!otherTeacher || otherTeacher.id === currentTeacher.id) return;
+          const incoming = state.teacherStats.find(t => t.id === otherTeacher.id);
+          const outgoing = state.teacherStats.find(t => t.id === currentTeacher.id);
+          const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid);
+          const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid);
+          const issues = [incomingIssue, outgoingIssue].filter(Boolean);
+          const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
+          if (q && !searchable.includes(q)) return;
+          items.push({ other, otherRole, otherTeacher, issues, ok: issues.length === 0 });
+        });
+      });
+      items.sort((a,b) =>
+        Number(b.ok) - Number(a.ok) ||
+        a.other.date.localeCompare(b.other.date) ||
+        a.other.startMin - b.other.startMin ||
+        a.otherTeacher.name.localeCompare(b.otherTeacher.name, 'ar')
+      );
+      document.getElementById('modal-duty-exchange-list').innerHTML = items.length ? items.map(item => `
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 ${item.ok ? 'hover:bg-indigo-50' : 'bg-rose-50/50'}">
+          <div class="min-w-0 flex-1">
+            <div class="font-extrabold text-slate-900 text-xs">${SecurityUtils.escapeHtml(item.otherTeacher.name)}</div>
+            <div class="text-[10px] text-slate-600 mt-1">${SecurityUtils.escapeHtml(item.other.day)} ${SecurityUtils.escapeHtml(item.other.date)} • ${SecurityUtils.escapeHtml(item.other.start)}–${SecurityUtils.escapeHtml(item.other.end)} • ${SecurityUtils.escapeHtml(item.other.grade)} • ${SecurityUtils.escapeHtml(item.other.subject)}</div>
+            <div class="text-[10px] ${item.ok ? 'text-emerald-700' : 'text-rose-700'} font-bold mt-1">${item.ok ? 'مناسب للتبادل — سيتم نقل المعلمين في التكليفين معًا' : '⛔ ' + SecurityUtils.escapeHtml(item.issues.join(' • '))}</div>
+          </div>
+          <button type="button" data-confirm-duty-exchange="${SecurityUtils.escapeHtml(item.other.uid)}" data-exchange-role="${item.otherRole}" ${item.ok ? '' : 'disabled'} class="${item.ok ? 'bg-indigo-700 hover:bg-indigo-800 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} rounded-lg px-3 py-2 text-[11px] font-extrabold shrink-0">تبادل التكليفين</button>
+        </div>
+      `).join('') : '<p class="p-4 text-xs font-bold text-slate-600">لا توجد تكليفات في أيام أخرى تطابق شروط التبادل.</p>';
+    }
+
+    function commitDutyExchange(otherUid, otherRole) {
+      if (!state.dutyExchangeTarget) return;
+      const { uid, role } = state.dutyExchangeTarget;
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      const other = (state.assignments || []).find(c => c.uid === otherUid);
+      if (!current || !other || current.date === other.date) {
+        showToast('اختر تكليفًا صحيحًا في يوم مختلف.', 'warning');
+        return;
+      }
+      const currentTeacherId = (role === 1 ? current.inv1 : current.inv2)?.id;
+      const otherTeacherId = (otherRole === 1 ? other.inv1 : other.inv2)?.id;
+      const currentTeacher = state.teacherStats.find(t => t.id === currentTeacherId);
+      const otherTeacher = state.teacherStats.find(t => t.id === otherTeacherId);
+      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid);
+      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid);
+      if (issueA || issueB) {
+        showToast('تعذر التبادل: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
+        renderDutyExchangeCandidates();
+        return;
+      }
+
+      const snapshot = captureDutyEditSnapshot();
+      if (role === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
+      else current.inv2 = toTeacherAssignmentRecord(otherTeacher);
+      if (otherRole === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
+      else other.inv2 = toTeacherAssignmentRecord(currentTeacher);
+      state.lockedCommittees[current.uid] = { inv1Id: current.inv1.id, inv2Id: current.inv2.id };
+      state.lockedCommittees[other.uid] = { inv1Id: other.inv1.id, inv2Id: other.inv2.id };
+
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok || !state.standbyPlan?.ok) {
+        const shortage = state.standbyPlan?.shortages?.[0];
+        restoreDutyEditSnapshot(snapshot);
+        showToast(shortage
+          ? 'تعذر التبادل: نقص احتياط ' + shortage.label + ' يوم ' + shortage.date + ' (' + shortage.assigned + '/' + shortage.required + ').'
+          : 'تعذر التبادل لأن أحد شروط المراقبة لم يعد متحققًا. لم تتغير التكليفات.', 'error');
+        return;
+      }
+
+      logAudit('تبادل تكليف مراقبة بين يومين',
+        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher.name} ⇄ ${otherTeacher.name} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
+      StorageManager.save();
+      document.getElementById('modal-duty-exchange').classList.add('hidden');
+      document.getElementById('modal-committee').classList.add('hidden');
+      renderAll();
+      showToast('تم تبادل التكليفين في اليومين، واعتماد المراقبين والاحتياط بعد التحقق.', 'success');
+    }
+
+    document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
+    document.getElementById('btn-close-duty-exchange').addEventListener('click', () => document.getElementById('modal-duty-exchange').classList.add('hidden'));
+    document.getElementById('modal-duty-exchange-list').addEventListener('click', e => {
+      const button = e.target.closest('[data-confirm-duty-exchange]');
+      if (!button || button.disabled) return;
+      commitDutyExchange(button.dataset.confirmDutyExchange, Number(button.dataset.exchangeRole));
     });
 
     // WhatsApp Copy Listener
