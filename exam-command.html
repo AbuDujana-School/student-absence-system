@@ -3024,6 +3024,8 @@
       applyExamReadOnlyMode();
     }
 
+    let scheduleEditorBaseline = null;
+
     function scheduleDateDay(dateValue) {
       const parts = String(dateValue || '').split('/');
       if (parts.length !== 3) return '';
@@ -3065,6 +3067,7 @@
 
     function openScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
+      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
       renderScheduleManager();
       switchTab('schedule');
     }
@@ -3090,11 +3093,8 @@
           subjKeys: old?.trackOptions ? old.subjKeys : [subject] });
       }
       if (next.length !== state.examSchedule.length) return;
-      const changed = next.some(item => {
-        const old = state.examSchedule.find(ex => ex.id === item.id);
-        return !old || ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
-      });
-      if (!changed) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
+      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages });
+      if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
       const assignedChanges = next.filter(item => {
         const old = state.examSchedule.find(ex => ex.id === item.id);
         return (state.assignments || []).some(c => c.examId === item.id) &&
@@ -3102,7 +3102,13 @@
       });
       const apply = () => {
         state.examSchedule = next;
+        state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
+        next.forEach(ex => {
+          const stage = state.examStages.find(item => item.id === ex.stageId);
+          if (stage?.id === 'grade11' && !Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = [];
+        });
         ExamConfig.replaceSchedule(next);
+        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
         markDistributionDirty('تعديل جدول الاختبارات الرسمي');
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
@@ -3783,7 +3789,7 @@
 
     function openStage(stageKey) { renderStage(stageKey); switchTab('stage'); }
 
-    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
