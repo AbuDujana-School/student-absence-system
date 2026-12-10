@@ -3618,11 +3618,12 @@
       const activeDatesForSpread = [...new Set(committees.map(c => c.date))].sort();
       const finalWindow = new Set(activeDatesForSpread.slice(-2));
       const assignedTeachers = stats.filter(t => t.slots && t.slots.length);
+      const unassignedCount = Math.max(0, rosterCount - assignedTeachers.length);
       const lateSpreadTeachers = assignedTeachers.filter(t => t.slots.some(slot => finalWindow.has(slot.date))).length;
       document.getElementById('policy-roster-count').textContent = rosterCount;
       document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' من ' + committees.length;
       document.getElementById('policy-standby-count').textContent = completeStandbyDays + ' من ' + standbyEntries.length;
-      document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + assignedTeachers.length;
+      document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
       const dailyRequirement = computePeakDailyCommitteeCount(committees);
       document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + (dailyRequirement.peak * 2 + 3) + ' (مراقبان لكل لجنة + 3 احتياط)';
       const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
@@ -3630,6 +3631,7 @@
       const reviewNote = document.getElementById('policy-review-note');
       const notices = [];
       if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
+      if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
       if (standbyShortages) notices.push(standbyShortages + ' يوم لم يكتمل فيه عدد الاحتياط الثلاثة');
       if (state.lastValidation && state.lastValidation.violations && state.lastValidation.violations.length) notices.push(state.lastValidation.violations.length + ' مخالفة تمنع الاعتماد');
       reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
@@ -4860,6 +4862,12 @@
       }
       if (state.assignments.some(c => !c.inv1 || !c.inv2)) {
         showToast('لا يمكن الطباعة: توجد لجان لم يكتمل تعيين مراقبيها.', 'error');
+        return false;
+      }
+      const assignedTeacherIds = new Set(state.assignments.flatMap(c => [c.inv1?.id, c.inv2?.id].filter(Boolean)));
+      const unassignedTeacher = [...state.teachers.omani, ...state.teachers.expat].find(t => !assignedTeacherIds.has(t.id));
+      if (unassignedTeacher) {
+        showToast('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة. راجع القائمة واحذف من لا يدخل في المراقبة أو أعد التوزيع.', 'error');
         return false;
       }
       const activeDates = [...new Set(state.assignments.map(c => c.date))];
