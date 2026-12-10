@@ -810,6 +810,8 @@ test("teacher directory filters and department cards remain readable in dark and
 test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
+  expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
+  expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
   expect(html).toContain("const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
