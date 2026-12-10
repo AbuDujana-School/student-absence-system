@@ -628,6 +628,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#toast-container")).toContainText("لا توجد لجان أو تكليفات في التاريخ المحدد.");
+  await expect(page.locator("#toast-container > div").last()).toBeVisible();
   const layerOrder = await page.evaluate(() => ({
     toast: Number(getComputedStyle(document.querySelector("#toast-container")).zIndex),
     dialog: Number(getComputedStyle(document.querySelector("#modal-print-center")).zIndex)
