@@ -1993,7 +1993,6 @@
     function openExamViewerCommittee(uid) {
       const item = getExamViewerRecords().find(function (record) { return record.uid === uid; });
       if (!item) return;
-      const title = "لجنة " + item.committeeNum + " (" + examViewerClassCode(item) + ")";
       const dateLabel = ExamConfig.EXAM_DATES_LABELS[item.date] || (item.day + " " + item.date);
       document.getElementById("exam-viewer-modal-committee").innerHTML = "لجنة رقم " + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' <bdi dir="ltr">(' + SecurityUtils.escapeHtml(examViewerClassCode(item)) + ")</bdi>";
       document.getElementById("exam-viewer-modal-title").textContent = "تفاصيل لجنة الاختبار";
