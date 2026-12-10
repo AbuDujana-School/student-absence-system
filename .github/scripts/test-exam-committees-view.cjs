@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('exam-command.html', 'utf8');
+const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
+const index = fs.readFileSync('index.html', 'utf8');
+const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+
+assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
+assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
+for (const grade of ['all', 'grade9', 'grade10', 'grade11']) {
+  assert.ok(html.includes('data-view-grade="' + grade + '"'), 'Missing grade filter ' + grade);
+}
+for (const period of ['all', 'today', 'tomorrow', 'range']) {
+  assert.ok(html.includes('data-view-date="' + period + '"'), 'Missing date filter ' + period);
+}
+assert.match(html, /id="exam-viewer-date-from" type="date"/);
+assert.match(html, /id="exam-viewer-date-to" type="date"/);
+assert.match(html, /function examViewerClassCode\(committee\)/);
+assert.match(html, /String\(gradeNumber\) \+ "\/" \+ String\(sectionNumber\)/, 'Committee labels must use English numerals such as 9/1');
+assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?state\.assignments[\s\S]*?getActiveCommittees\(\)/, 'Viewer must combine the existing schedule and saved assignments');
+assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
+assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');
+assert.match(html, /examCloudAccess\.canManage && !EXAM_COMMITTEES_VIEWER_MODE/, 'Viewer must skip local recovery');
+assert.match(html, /examCloudAccess\.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE/, 'Viewer must skip legacy import');
+assert.match(html, /if \(EXAM_COMMITTEES_VIEWER_MODE\)[\s\S]*?setupExamViewer\(\)[\s\S]*?return;/, 'Viewer boot must exit before admin dashboard initialization');
+
+assert.match(integration, /title: 'الاختبارات النهائية'/, 'Home card must be a viewing entry');
+assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must open the read-only view');
+assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
+assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
+assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
+assert.match(serviceWorker, /abudujana-app-v102/);
+assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
+
+const start = html.indexOf('<div id="exam-viewer-root"');
+const end = html.indexOf('<!-- Modal: Generic Confirmation Guard', start);
+assert.ok(start >= 0 && end > start, 'Viewer markup must be a standalone body section');
+const viewerMarkup = html.slice(start, end);
+assert.doesNotMatch(viewerMarkup, /btn-run-algo|btn-clear-teachers|btn-preset|data-g11-all|data-g11-none|data-comm-pick/, 'The viewer must not expose committee editing or admin controls');
+
+console.log('Exam committees view separation tests passed.');

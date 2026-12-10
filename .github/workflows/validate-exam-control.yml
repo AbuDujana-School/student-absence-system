@@ -10,6 +10,7 @@ on:
       - ".github/scripts/test-sw-navigation.cjs"
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
+      - ".github/scripts/test-exam-committees-view.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -26,6 +27,7 @@ on:
       - ".github/scripts/test-sw-navigation.cjs"
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
+      - ".github/scripts/test-exam-committees-view.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -73,6 +75,7 @@ jobs:
           node .github/scripts/test-sw-navigation.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
+          node .github/scripts/test-exam-committees-view.cjs
       - name: Verify school app integration remains minimal
         shell: bash
         run: |
