@@ -1291,13 +1291,13 @@
 
     // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
     function examClassCode(grade, committeeNum) {
-      if (grade === "تاسع") return "9/" + String(Number(committeeNum));
-      if (grade === "عاشر") return "10/" + String(Number(committeeNum) - 6);
-      if (grade === "حادي عشر") return "11/" + String(Number(committeeNum) - 14);
       const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
         ? state.examStages.find(item => item.label === grade) : null;
       const section = stage && Array.isArray(stage.committeeNumbers)
         ? stage.committeeNumbers.indexOf(Number(committeeNum)) + 1 : Number(committeeNum);
+      if (stage?.id === "grade9") return "9/" + String(section);
+      if (stage?.id === "grade10") return "10/" + String(section);
+      if (stage?.id === "grade11") return "11/" + String(section);
       return String(grade) + " " + String(section > 0 ? section : committeeNum);
     }
 
@@ -1985,10 +1985,7 @@
             ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
             : numbers;
           selectedNums.forEach((num, index) => {
-            const cls = ['grade9','grade10','grade11'].includes(stage.id) &&
-              ['تاسع','عاشر','حادي عشر'].includes(stage.label)
-              ? ExamConfig.getClassLabel(stage.label, num)
-              : stage.label + ' ' + (numbers.indexOf(num) + 1);
+            const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
             let subject = ex.subject;
             let subjKeys = ex.subjKeys || [ex.subject];
             if (stage.id === 'grade11' && ex.trackOptions && ex.trackOptions.length) {
@@ -3025,7 +3022,7 @@
                         const cls = ExamConfig.getClassLabel('حادي عشر', num);
                         const isChecked = selected.includes(num);
                         if (!ex.trackOptions) {
-                          return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup('حادي عشر', num)})</span></label>`;
+                          return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num)})</span></label>`;
                         }
                         const currentTrack = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
                         return `
