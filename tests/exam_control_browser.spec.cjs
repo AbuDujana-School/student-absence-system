@@ -1182,9 +1182,9 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
 
 
 function buildStandbySubjectEligibilityPayload() {
-  const teachers = Array.from({ length: 24 }, (_, index) => ({
+  const teachers = Array.from({ length: 27 }, (_, index) => ({
     id: `standby-subject-teacher-${index + 1}`,
-    name: index === 0 ? "معلم رياضيات للاحتياط" : `معلم احتياط تجريبي ${index + 1}`,
+    name: index === 0 ? "معلم رياضيات" : `معلم احتياط تجريبي ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
     subject: index === 0 ? "الرياضيات" : "أخصائي",
     directoryGroup: index === 0 ? "math" : "specialists",
@@ -1240,15 +1240,9 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
     assignment.inv1Id === "standby-subject-teacher-1" || assignment.inv2Id === "standby-subject-teacher-1"
   )).toBe(false);
 
-  const dayCards = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
-    cards.map(card => ({
-      text: card.textContent,
-      standbyNames: [...card.querySelectorAll("div")]
-        .filter(element => element.textContent.includes("الاحتياط ("))
-        .flatMap(element => [...element.querySelectorAll("span")].map(span => span.textContent.trim()))
-    }))
-  );
-  const mathDayCard = dayCards.find(card => card.text.includes("2026/12/20") || card.text.includes("الأحد"));
-  expect(mathDayCard).toBeTruthy();
-  expect(mathDayCard.standbyNames).toContain("معلم رياضيات للاحتياط");
+  const mathDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(mathDayCard).toHaveCount(1);
+  // The subject-conflicted teacher must be excluded from both committee seats and standby.
+  await expect(mathDayCard).not.toContainText("معلم رياضيات");
+  await expect(mathDayCard).toContainText("الاحتياط (2 / 3)");
 });
