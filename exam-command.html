@@ -2880,7 +2880,7 @@
       stageCardContainer.innerHTML = customStages.map(stage => {
         const examCount = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
         return '<button type="button" data-open-custom-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right glass-panel rounded-2xl p-5 border border-sky-300/30 bg-gradient-to-br from-sky-500/15 to-teal-600/10 flex flex-col justify-between min-h-[150px] cursor-pointer group">' +
-          '<div class="flex items-center justify-between gap-2"><span class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-300/30 flex items-center justify-center text-lg font-black text-sky-100">' + SecurityUtils.escapeHtml(String(stage.label).replace(/^الصف\\s*/, '').slice(0,3)) + '</span>' +
+          '<div class="flex items-center justify-between gap-2"><span class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-300/30 flex items-center justify-center text-lg font-black text-sky-100">' + SecurityUtils.escapeHtml(String(stage.label).replace(/^الصف\s*/, '').slice(0,3)) + '</span>' +
           '<span class="text-[11px] font-bold rounded-full px-2.5 py-1 bg-white/10 text-sky-100">' + stage.committeeNumbers.length + ' فصول</span></div>' +
           '<div class="mt-3"><h3 class="font-black text-white text-lg">لجان ' + SecurityUtils.escapeHtml(stage.label) + '</h3><p class="text-xs text-slate-300 mt-1">' + examCount + ' اختبارات في الجدول الرسمي</p></div>' +
           '<div class="mt-3 pt-2 border-t border-white/10 text-xs font-bold text-sky-100">فتح وإدارة اللجان ←</div></button>';
@@ -3203,6 +3203,7 @@
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
       renderScheduleManager();
+      renderDashboard();
       const row = document.querySelector('[data-exam-id="' + id + '"]');
       row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       row?.querySelector('[data-field="subject"]')?.focus();
@@ -3253,6 +3254,7 @@
       ExamConfig.replaceStages(state.examStages);
       ExamConfig.replaceSchedule(state.examSchedule);
       renderScheduleManager();
+      renderDashboard();
       showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
     }
 
@@ -3270,6 +3272,7 @@
       state.examStages.push({ id, label, sections, committeeNumbers: Array.from({length: sections}, (_,i) => first + i), sortOrder: 99 + state.examStages.length, tone: 'custom' });
       input.value = '';
       renderScheduleManager();
+      renderDashboard();
       showToast('أضيفت المرحلة. أضف اختبارات لها ثم احفظ الجدول.', 'success');
     }
 
