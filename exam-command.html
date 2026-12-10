@@ -3254,8 +3254,11 @@
         if (k.some(x => ['الدراسات الاجتماعية','هذا وطني','الجغرافيا الاقتصادية','التاريخ','الحضارة الإسلامية'].includes(x))) {
           return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', matchSubjects: ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'الدراسات الاجتماعية', ...k] };
         }
+        if (k.includes('المهارات الحياتية')) {
+          return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية'] };
+        }
         if (k.some(x => ['تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'].includes(x))) {
-          return { groupId: 'activities', groupLabel: 'معلمو الرياضة / الفنون / الموسيقى', matchSubjects: k };
+          return { groupId: 'activities', groupLabel: 'معلمو تقنية المعلومات / الرياضة / الفنون / الموسيقى', matchSubjects: k };
         }
         return { groupId: k[0] || exam.subject, groupLabel: `معلمو ${k[0] || exam.subject}`, matchSubjects: k };
       },
