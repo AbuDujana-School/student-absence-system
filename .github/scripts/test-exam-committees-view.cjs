@@ -102,7 +102,7 @@ assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computePeakDailyCommitteeCount(committees)'), 'Staffing needs must count all committees in the busiest day, not only simultaneous periods');
 assert.ok(html.includes('const minimumDailyStaff = peakDaily * 2 + 3'), 'The busiest day must have two unique monitors per committee plus three standbys');
-assert.ok(html.includes("const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')"), 'Committee pairing must prefer the opposite nationality without a fixed Omani-first priority');
+assert.ok(html.includes("const oppositeNationalityPool = nationality =>") && html.includes("hasKnownNationality(t) && t.nat !== nationality"), 'Committee pairing must prefer only the confirmed opposite nationality without a fixed Omani-first priority');
 assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>'), 'Validation must require a mixed pair whenever an eligible opposite-category teacher is free that day');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(html.includes("if (a.hours !== b.hours) return b.hours - a.hours;"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
