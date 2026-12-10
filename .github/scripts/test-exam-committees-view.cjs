@@ -85,7 +85,7 @@ assert.doesNotMatch(viewerMarkup, /btn-run-algo|btn-clear-teachers|btn-preset|da
 
 assert.ok(html.includes("function classifySchoolDepartment(raw)"), 'School staff must be classified by department');
 assert.ok(["groupId:'science'","groupId:'social'","groupId:'math'","groupId:'activities'"].every(value => html.includes(value)), 'Science, social studies, mathematics and life-skills departments must be grouped');
-assert.ok(html.includes("if(/إدار|ادار|admin/.test(v))return{excluded:true}"), 'Administration staff must be excluded from invigilation import');
+assert.ok(html.includes("/إدار|ادار|admin/.test(v))return{excluded:true}"), 'Administration staff must be excluded from invigilation import');
 assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
 assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']) {
