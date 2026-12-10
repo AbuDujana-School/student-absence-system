@@ -377,6 +377,90 @@ test("Exam Control refuses API access from preview and non-official project path
 });
 
 
+test("Exam Control return buttons restore the school home in the same tab", async ({ page }) => {
+  await page.addInitScript((token) => {
+    sessionStorage.setItem("abuDujana_appSession", token);
+    const style = document.createElement("style");
+    style.textContent = ".hidden{display:none!important}";
+    document.documentElement.appendChild(style);
+  }, "e".repeat(64));
+
+  const homeHtml = [
+    "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>School home</title></head><body>",
+    "<main id=\"school-home-marker\"><h1>القائمة الرئيسية للمدرسة</h1><a id=\"open-exam\" href=\"./exam-command.html?mode=admin\">فتح الكنترول</a></main>",
+    "</body></html>"
+  ].join("");
+
+  await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
+    if (relativePath === "index.html" || relativePath === "") {
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: homeHtml });
+    }
+    const safePath = path.resolve(REPO_ROOT, relativePath || "exam-command.html");
+    if (!safePath.startsWith(REPO_ROOT + path.sep) || !fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
+      return route.fulfill({ status: 404, body: "Not found" });
+    }
+    const extension = path.extname(safePath).toLowerCase();
+    const contentType = extension === ".html" ? "text/html; charset=utf-8"
+      : extension === ".js" ? "application/javascript; charset=utf-8"
+      : extension === ".css" ? "text/css; charset=utf-8"
+      : "application/octet-stream";
+    return route.fulfill({ status: 200, contentType, body: fs.readFileSync(safePath) });
+  });
+
+  await page.route(API_URL, async (route) => {
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    if (body.action === "get_access") {
+      return jsonResponse(route, 200, {
+        can_view: true,
+        can_manage: true,
+        is_general_admin: true,
+        principal: { type: "admin", name: "مدير النظام العام" }
+      });
+    }
+    if (body.action === "get_state") {
+      return jsonResponse(route, 200, {
+        payload: EMPTY_EXAM_PAYLOAD,
+        revision: 4,
+        updated_at: "2026-12-09T00:00:00.000Z",
+        updated_by: "fixture",
+        can_manage: true
+      });
+    }
+    if (body.action === "save_state") {
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: Number(body.expected_revision || 4) + 1,
+        updated_at: "2026-12-09T00:01:00.000Z"
+      });
+    }
+    return jsonResponse(route, 400, { error: "Unexpected test action: " + String(body.action) });
+  });
+
+  await page.goto(APP_ORIGIN + APP_BASE + "index.html", { waitUntil: "domcontentloaded" });
+
+  for (const mode of ["admin", "viewer"]) {
+    await page.locator("#open-exam").evaluate((link, selectedMode) => {
+      link.href = "./exam-command.html?mode=" + selectedMode;
+    }, mode);
+    await page.locator("#open-exam").click();
+    await expect(page).toHaveURL(new RegExp("exam-command\\.html\\?mode=" + mode));
+    await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+    const returnControl = mode === "admin"
+      ? page.locator("#btn-back-school")
+      : page.locator("#exam-viewer-root header a[data-return-school]");
+    await expect(returnControl).toBeVisible();
+    await returnControl.click();
+
+    await expect(page).toHaveURL(/\/index\.html$/);
+    await expect(page.locator("#school-home-marker")).toBeVisible();
+    await expect(page.locator("#school-home-marker h1")).toContainText("القائمة الرئيسية");
+  }
+});
+
 test("committees home route is a read-only view for the general system administrator", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
 
@@ -386,6 +470,15 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-grade-filters")).toBeVisible();
   await expect(page.locator("#exam-viewer-date-filters")).toBeVisible();
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
+  const renderedClassCodes = await page.locator(".exam-viewer-class-code").allTextContents();
+  expect(renderedClassCodes).toContain("(9/1)");
+  expect(renderedClassCodes).toContain("(10/1)");
+  expect(renderedClassCodes).toContain("(11/1)");
+  const classCodeStyle = await page.locator(".exam-viewer-class-code").first().evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { direction: style.direction, unicodeBidi: style.unicodeBidi, writingMode: style.writingMode };
+  });
+  expect(classCodeStyle).toEqual({ direction: "ltr", unicodeBidi: "isolate", writingMode: "horizontal-tb" });
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("الأحد");
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("20/12/2026");
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
