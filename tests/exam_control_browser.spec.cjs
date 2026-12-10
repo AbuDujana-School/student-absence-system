@@ -546,11 +546,13 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
   await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
+  const output = path.join(__dirname, "..", "test-results", "exam-control-visual-check");
+  fs.mkdirSync(output, { recursive: true });
   const columns = page.locator("#exam-viewer-list .exam-viewer-grade-columns").first();
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
-  await page.screenshot({ path: path.join(__dirname, "..", "test-results", "exam-control-visual-check", "viewer-desktop.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: path.join(output, "viewer-desktop.png"), fullPage: true, animations: "disabled" });
 
   await page.setViewportSize({ width: 768, height: 1024 });
   const tabletColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
@@ -567,7 +569,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(mobileLayout.gridColumns).toBe(1);
   expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
   expect(mobileLayout.filterColumns).toBe(2);
-  await page.screenshot({ path: path.join(__dirname, "..", "test-results", "exam-control-visual-check", "viewer-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: path.join(output, "viewer-mobile.png"), fullPage: true, animations: "disabled" });
 });
 
 
