@@ -123,7 +123,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.getExamControlSessionPrincipal = () => window.__testExamPrincipal || null;</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -131,16 +131,23 @@ const INTEGRATION_FIXTURE = [
 async function openSchoolIntegration(page, options = {}) {
   const calls = [];
   const token = "b".repeat(64);
-  await page.addInitScript(({ sessionToken, memoryOnly }) => {
+  await page.addInitScript(({ sessionToken, memoryOnly, principal }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
+    window.__testExamPrincipal = principal;
     if (memoryOnly) {
       Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
     }
     const style = document.createElement("style");
     style.textContent = ".hidden{display:none!important}";
     document.documentElement.appendChild(style);
-  }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
+  }, {
+    sessionToken: token,
+    memoryOnly: options.memoryOnly === true,
+    principal: options.role === "teacher"
+      ? { type: "teacher", name: "معلم تجريبي" }
+      : { type: "admin", adminScope: "general", name: "مدير النظام العام" }
+  });
 
   await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -203,6 +210,24 @@ test("school integration uses the in-memory session bridge when sessionStorage i
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
   expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
+});
+
+test("verified general administrator shortcuts remain visible when the separate access probe is unavailable", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { role: "admin" });
+  await page.route(API_URL, async (route) => {
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    calls.push(body);
+    if (body.action === "get_teacher_access") {
+      return jsonResponse(route, 200, { principal_name: body.principal_name, can_view: true, can_manage: false });
+    }
+    return jsonResponse(route, 503, { error: "Temporary access probe failure" });
+  });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+  expect(calls.filter((call) => call.action === "get_access")).toHaveLength(0);
 });
 
 test("general system administrator opens the manager view and saves only to the mocked API", async ({ page }) => {
