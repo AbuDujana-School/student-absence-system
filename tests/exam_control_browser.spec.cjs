@@ -862,6 +862,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
+  expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
+  expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
   expect(html).toContain("if (totalT < peak * 2 + 3)");
   expect(html).not.toContain("state.teachers.omani.length < peak");
   expect(html).toContain("const oppositeNationalityPool = nationality =>");
