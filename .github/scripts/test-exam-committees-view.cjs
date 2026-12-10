@@ -102,6 +102,8 @@ assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computePeakDailyCommitteeCount(committees)'), 'Staffing needs must count all committees in the busiest day, not only simultaneous periods');
 assert.ok(html.includes('const minimumDailyStaff = peakDaily * 2 + 3'), 'The busiest day must have two unique monitors per committee plus three standbys');
+assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
+assert.ok(html.includes('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة'), 'Final print must be blocked while a retained teacher has no monitoring assignment');
 assert.ok(html.includes("const oppositeNationalityPool = nationality =>") && html.includes("hasKnownNationality(t) && t.nat !== nationality"), 'Committee pairing must prefer only the confirmed opposite nationality without a fixed Omani-first priority');
 assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>'), 'Validation must require a mixed pair whenever an eligible opposite-category teacher is free that day');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
