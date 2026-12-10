@@ -288,10 +288,20 @@ test("school home card and admin shortcuts are installed only for the general sy
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#examControlDashboardCard")).toContainText("الاختبارات النهائية");
+  await page.locator("#examControlDashboardCard").evaluate(card => card.after(card.cloneNode(true)));
+  await expect(page.locator("#examControlDashboardCard")).toHaveCount(2);
+  await page.locator("#dashboardSelectionView").evaluate(element => element.classList.add("hidden"));
+  await page.locator("#dashboardSelectionView").evaluate(element => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlDashboardCard")).toHaveCount(1, { timeout: 10000 });
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#examControlAdminCard")).toContainText("كنترول الاختبارات النهائية");
+  await page.locator("#examControlAdminCard").evaluate(card => card.after(card.cloneNode(true)));
+  await expect(page.locator("#examControlAdminCard")).toHaveCount(2);
+  await page.locator("#adminModal").evaluate(element => element.classList.add("hidden"));
+  await page.locator("#adminModal").evaluate(element => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlAdminCard")).toHaveCount(1, { timeout: 10000 });
 
   await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlTeacherPermissionPanel")).toBeVisible({ timeout: 10000 });
