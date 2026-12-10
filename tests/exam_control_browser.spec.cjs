@@ -1059,7 +1059,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   }
   // 203 committees create 406 teacher-day assignments across 112 retained teachers.
   // Since every teacher can work at most once per day, the best possible spread is
-  // exactly 42 teachers on four days and 70 teachers on three days.
+  // exactly 42 teachers on three days and 70 teachers on four days.
   const dayCounts = [...workload.values()].map(stat => stat.days.size);
   expect(Math.min(...dayCounts)).toBe(3);
   expect(Math.max(...dayCounts)).toBe(4);
