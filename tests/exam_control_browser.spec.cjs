@@ -1289,3 +1289,87 @@ test("allocation refuses an undersized roster without saving a partial or unsafe
   await expect(page.locator("#toast-container")).toContainText("لا يكفي");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+function buildSubjectFamilyEligibilityPayload() {
+  const restricted = [
+    { id: "family-math", name: "معلم الرياضيات", subject: "الرياضيات", directoryGroup: "math" },
+    { id: "family-science", name: "معلم العلوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
+    { id: "family-social", name: "معلم الدراسات الاجتماعية", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
+    { id: "family-activities", name: "معلم المهارات الحياتية", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities" }
+  ];
+  const teachers = [
+    ...restricted,
+    ...Array.from({ length: 16 }, (_, index) => ({
+      id: `family-general-${index + 1}`,
+      name: `معلم عام ${index + 1}`,
+      subject: "أخصائي",
+      directoryGroup: "specialists"
+    }))
+  ].map((teacher, index) => ({
+    ...teacher,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "family-math-exam", subject: "الرياضيات", subjKeys: ["الرياضيات"], startMin: 480, endMin: 600 },
+    { id: "family-science-exam", subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 600, endMin: 720 },
+    { id: "family-social-exam", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"], startMin: 720, endMin: 840 },
+    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 }
+  ].map(exam => ({
+    ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+    start: "08:00", end: "10:00", hours: 2
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("science, social studies, mathematics and life-skills teachers are blocked from their subject committees", async ({ page }) => {
+  const payload = buildSubjectFamilyEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ).at(-1).payload;
+  const blockedByExam = {
+    "family-math-exam": "family-math",
+    "family-science-exam": "family-science",
+    "family-social-exam": "family-social",
+    "family-activities-exam": "family-activities"
+  };
+  for (const assignment of saved.assignments) {
+    const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
+    const blockedTeacherId = blockedByExam[examId];
+    expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(blockedTeacherId);
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).not.toContainText("معلم الرياضيات");
+  await expect(dayCard).not.toContainText("معلم العلوم");
+  await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
+  await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+});
