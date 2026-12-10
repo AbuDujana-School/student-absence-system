@@ -21,9 +21,9 @@ assert.match(html, /id="exam-viewer-date-from" type="date"/);
 assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
-assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render its own three grade columns');
+assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render stage columns');
+assert.match(html, /const gradeDefinitions = state\.examStages\.map\(function \(stage\)/, 'Viewer stage groups must be driven by the canonical stage registry');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
-  assert.ok(html.includes('key: "' + grade + '"'), 'Missing a grade group definition for ' + grade);
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
   assert.ok(html.includes('.exam-viewer-card[data-grade-tone="' + grade + '"]'), 'Missing distinct committee card colors for ' + grade);
 }
@@ -41,6 +41,11 @@ for (const action of ['daily-comprehensive', 'monitors', 'whatsapp']) {
 assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
 assert.match(html, /function buildMonitorNamesPrintSection\(/, 'Monitor name-list sheet must exist');
 assert.match(html, /function buildDetailedMonitorsPrintSection\(/, 'Detailed today monitor sheet must exist');
+assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?state\.examStages/, 'Daily print labels must resolve custom stage names');
+assert.match(html, /function sortDailyCommittees\(rows\)[\s\S]*?state\.examStages/, 'Daily print order must follow the configured stage registry');
+assert.match(html, /const stageDefinitions = \(Array\.isArray\(state\.examStages\)[\s\S]*?buildGradePrintSection\(stage\.label/, 'Stage printouts must be generated from every configured stage');
+assert.match(html, /container\.innerHTML = stagePrintSections/, 'Stage print mode must include custom stages');
+assert.doesNotMatch(html, /container\.innerHTML = sec9 \+ sec10 \+ sec11/, 'Stage print mode must not be limited to the original three grades');
 assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution version and extraction timestamp');
 assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
 assert.match(html, /function checkPrintAllowed\(\)[\s\S]*?if \(state\.distributionDirty\)/, 'Printing must retain the stale-distribution guard');
@@ -48,7 +53,14 @@ assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing 
 assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
-assert.ok(html.includes('return String(gradeNumber) + "/" + String(sectionNumber);'), 'Committee labels must preserve the requested visible order, e.g. 9/1');
+assert.ok(html.includes('if (stage?.id === "grade9") return "9/"'), 'Ninth-grade committee labels must preserve the requested visible order, e.g. 9/1');
+assert.ok(html.includes('function renderScheduleManager()'), 'The official schedule manager must render editable records');
+assert.match(html, /const stageDefinitions = \(Array\.isArray\(state\.examStages\)[\s\S]*?buildGradePrintSection\(stage\.label/, 'Stage print reports must be generated from the canonical stage registry');
+assert.match(html, /const stageOrder = new Map\(\(state\.examStages \|\| \[\]\)\.map/, 'Automatic committee distribution must use configured stage order');
+assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?replace\(\/\^الصف/, 'Custom stage labels must not duplicate the word الصف');
+assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
+assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
+assert.ok(html.includes('data-view-grade="all"'), 'Viewer must retain an all-stages filter');
 assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?state\.assignments[\s\S]*?getActiveCommittees\(\)/, 'Viewer must combine the existing schedule and saved assignments');
 assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
 assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');

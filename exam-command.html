@@ -626,6 +626,9 @@
         <button data-tab="results" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer">
           📊 العدالة والأنصبة
         </button>
+        <button data-tab="schedule" id="nav-exam-schedule" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
+          🗓️ إدارة جدول الاختبارات
+        </button>
       </nav>
 
       <div class="flex items-center gap-2 text-xs font-bold">
@@ -646,6 +649,48 @@
 
   <!-- Main Content -->
   <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- Official editable exam schedule: manager-only -->
+    <section id="tab-schedule" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-2xl p-5 border border-teal-300/30">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-black text-white">إدارة جدول الاختبارات الرسمي</h2>
+            <p class="text-sm text-slate-300 mt-1">هذا الجدول هو مرجع مواعيد الكنترول. تُحفظ التعديلات في نفس بيانات الكنترول السحابية.</p>
+          </div>
+          <span id="schedule-record-count" class="bg-teal-400/15 text-teal-200 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold">29 اختباراً</span>
+        </div>
+        <div class="mt-4 rounded-xl bg-amber-400/10 border border-amber-300/30 p-3 text-amber-100 text-xs leading-6">
+          ⚠️ تعديل مادة أو تاريخ أو وقت اختبار مرتبط بتكليفات قائمة يعلّم التوزيع بأنه يحتاج مراجعة وإعادة اعتماد. لا تُحذف تكليفات المراقبين تلقائياً، ولا يمكن حذف اختبار له تكليفات قائمة.
+        </div>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-4 space-y-3">
+        <h3 class="font-black text-white">المراحل الدراسية</h3>
+        <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2 pt-3 border-t border-white/10">
+          <input id="schedule-new-stage-label" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" placeholder="اسم المرحلة الجديدة (مثال: الصف الخامس)" maxlength="50" />
+          <input id="schedule-new-stage-sections" type="number" min="1" max="100" value="5" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="عدد الفصول" />
+          <button id="btn-schedule-add-stage" type="button" class="rounded-xl bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 text-sm font-black">إضافة مرحلة</button>
+        </div>
+        <p class="text-[11px] text-slate-300">تُخصص أرقام لجان جديدة غير مستخدمة عند إضافة المرحلة، ولا يُعاد ترقيم اللجان الحالية.</p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-black text-white">بيانات الاختبارات</h3>
+          <div class="flex flex-wrap gap-2">
+            <select id="schedule-new-exam-stage" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="مرحلة الاختبار الجديد"></select>
+            <button id="btn-schedule-add-exam" type="button" class="rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 text-sm font-black">＋ إضافة اختبار</button>
+          </div>
+        </div>
+        <div id="schedule-exam-rows" class="space-y-2"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+          <p id="schedule-save-status" class="text-xs text-slate-300">التعديلات تحفظ في قاعدة بيانات الكنترول.</p>
+          <button id="btn-schedule-save" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 font-black">حفظ الجدول الرسمي</button>
+        </div>
+      </div>
+    </section>
 
     <!-- VIEW 1: EXAM COMMAND DASHBOARD -->
     <section id="tab-home" class="tab-panel space-y-6">
@@ -734,6 +779,8 @@
           </div>
         </button>
       </div>
+
+      <div id="home-custom-stage-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
 
       <!-- Interactive Exam Timeline -->
       <div class="glass-panel rounded-2xl p-4 space-y-3">
@@ -1193,19 +1240,65 @@
         { id: 'g11_13', grade: 'حادي عشر', day: 'الأربعاء', date: '2026/12/30', start: '08:00', end: '10:30', startMin: 480, endMin: 630, hours: 2.5, subject: 'الأحياء', elective: true, subjKeys: ['الأحياء'] }
       ];
 
+      function getDefaultSchedule() {
+        return [...EXAMS_G9, ...EXAMS_G10, ...EXAMS_G11].map(ex => ({
+          ...ex,
+          stageId: ex.grade === 'تاسع' ? 'grade9' : (ex.grade === 'عاشر' ? 'grade10' : 'grade11')
+        }));
+      }
+
+      function getDefaultStages() {
+        return [
+          { id: 'grade9', label: 'تاسع', sections: 6, committeeNumbers: G9_COMMITTEES.slice(), sortOrder: 9, tone: 'grade9' },
+          { id: 'grade10', label: 'عاشر', sections: 8, committeeNumbers: G10_COMMITTEES.slice(), sortOrder: 10, tone: 'grade10' },
+          { id: 'grade11', label: 'حادي عشر', sections: 7, committeeNumbers: G11_COMMITTEES.slice(), sortOrder: 11, tone: 'grade11' }
+        ];
+      }
+
+      function replaceStages(stages) {
+        const byId = new Map(stages.map(stage => [stage.id, stage]));
+        const g9 = byId.get('grade9'), g10 = byId.get('grade10'), g11 = byId.get('grade11');
+        if (g9) G9_COMMITTEES.splice(0, G9_COMMITTEES.length, ...g9.committeeNumbers);
+        if (g10) G10_COMMITTEES.splice(0, G10_COMMITTEES.length, ...g10.committeeNumbers);
+        if (g11) G11_COMMITTEES.splice(0, G11_COMMITTEES.length, ...g11.committeeNumbers);
+      }
+
+      function replaceSchedule(records) {
+        const groups = {
+          grade9: records.filter(ex => ex.stageId === 'grade9' || (!ex.stageId && ex.grade === 'تاسع')),
+          grade10: records.filter(ex => ex.stageId === 'grade10' || (!ex.stageId && ex.grade === 'عاشر')),
+          grade11: records.filter(ex => ex.stageId === 'grade11' || (!ex.stageId && ex.grade === 'حادي عشر'))
+        };
+        EXAMS_G9.splice(0, EXAMS_G9.length, ...groups.grade9.map(ex => ({ ...ex })));
+        EXAMS_G10.splice(0, EXAMS_G10.length, ...groups.grade10.map(ex => ({ ...ex })));
+        EXAMS_G11.splice(0, EXAMS_G11.length, ...groups.grade11.map(ex => ({ ...ex })));
+        const dates = [...new Set(records.map(ex => ex.date))].sort();
+        EXAM_DATES_ORDER.splice(0, EXAM_DATES_ORDER.length, ...dates);
+        Object.keys(EXAM_DATES_LABELS).forEach(key => delete EXAM_DATES_LABELS[key]);
+        dates.forEach(date => {
+          const item = records.find(ex => ex.date === date);
+          EXAM_DATES_LABELS[date] = (item?.day ? item.day + ' ' : '') + date;
+        });
+      }
+
       return {
         SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS,
         G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES,
-        EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel
+        EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel,
+        getDefaultSchedule, getDefaultStages, replaceStages, replaceSchedule
       };
     })();
 
     // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
     function examClassCode(grade, committeeNum) {
-      const gradeNumber = grade === "تاسع" ? 9 : (grade === "عاشر" ? 10 : 11);
-      const sectionNumber = grade === "تاسع" ? Number(committeeNum) :
-        (grade === "عاشر" ? Number(committeeNum) - 6 : Number(committeeNum) - 14);
-      return String(gradeNumber) + "/" + String(sectionNumber);
+      const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
+        ? state.examStages.find(item => item.label === grade) : null;
+      const section = stage && Array.isArray(stage.committeeNumbers)
+        ? stage.committeeNumbers.indexOf(Number(committeeNum)) + 1 : Number(committeeNum);
+      if (stage?.id === "grade9") return "9/" + String(section);
+      if (stage?.id === "grade10") return "10/" + String(section);
+      if (stage?.id === "grade11") return "11/" + String(section);
+      return String(grade) + " " + String(section > 0 ? section : committeeNum);
     }
 
     function examClassCodeMarkup(grade, committeeNum) {
@@ -1248,6 +1341,8 @@
     }
 
     let state = {
+      examSchedule: ExamConfig.getDefaultSchedule(),
+      examStages: ExamConfig.getDefaultStages(),
       activeTab: 'home',
       activeStage: 'grade9',
       activeSubTab: 'by-committee',
@@ -1282,7 +1377,9 @@
       KEY: 'exam_invigilation_v5',
       serialize() {
         return {
-          schemaVersion: 5,
+          schemaVersion: 6,
+          examSchedule: state.examSchedule,
+          examStages: state.examStages,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           teachers: state.teachers,
@@ -1310,6 +1407,50 @@
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
+        if (Number(parsed.schemaVersion) >= 6) {
+          if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
+              !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
+          const stageIds = new Set();
+          const committeeNumbers = new Set();
+          const validStages = parsed.examStages.every(stage => {
+            if (!stage || typeof stage.id !== 'string' || !stage.id.trim() ||
+                stageIds.has(stage.id) || typeof stage.label !== 'string' || !stage.label.trim() ||
+                !Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length ||
+                stage.committeeNumbers.length > 100) return false;
+            stageIds.add(stage.id);
+            for (const num of stage.committeeNumbers) {
+              if (!Number.isSafeInteger(num) || num < 1 || committeeNumbers.has(num)) return false;
+              committeeNumbers.add(num);
+            }
+            return Number(stage.sections || stage.committeeNumbers.length) === stage.committeeNumbers.length;
+          });
+          if (!validStages) return false;
+          const ids = new Set();
+          const validSchedule = parsed.examSchedule.every(ex =>
+            ex && typeof ex.id === 'string' && ex.id.trim() &&
+            !ids.has(ex.id) && (ids.add(ex.id), true) &&
+            typeof ex.stageId === 'string' && stageIds.has(ex.stageId) &&
+            typeof ex.grade === 'string' && ex.grade.trim() &&
+            parsed.examStages.find(stage => stage.id === ex.stageId)?.label === ex.grade &&
+            typeof ex.subject === 'string' && ex.subject.trim() &&
+            /^\d{4}\/\d{2}\/\d{2}$/.test(String(ex.date || '')) &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.start || '')) &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.end || '')) &&
+            Number.isSafeInteger(ex.startMin) && Number.isSafeInteger(ex.endMin) &&
+            Number(ex.endMin) > Number(ex.startMin)
+          );
+          if (!validSchedule) return false;
+          state.examSchedule = parsed.examSchedule.map(ex => ({ ...ex }));
+          state.examStages = parsed.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
+        } else {
+          // Version 5 had no editable schedule. Preserve every existing committee ID
+          // by migrating the exact built-in 29-record schedule without touching assignments.
+          state.examSchedule = ExamConfig.getDefaultSchedule();
+          state.examStages = ExamConfig.getDefaultStages();
+        }
+        ExamConfig.replaceStages(state.examStages);
+        ExamConfig.replaceSchedule(state.examSchedule);
+
         state.teachers = parsed.teachers;
         [...state.teachers.omani, ...state.teachers.expat].forEach(t => {
           if (!Array.isArray(t.excludedDates)) t.excludedDates = [];
@@ -1321,6 +1462,9 @@
           });
           state.g11Selection = migrated;
         }
+        ExamConfig.EXAMS_G11.forEach(ex => {
+          if (!Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = ExamConfig.G11_COMMITTEES.slice();
+        });
         if (parsed.g11CommitteeSubjects && typeof parsed.g11CommitteeSubjects === 'object') {
           const base = defaultG11CommitteeSubjects();
           Object.entries(parsed.g11CommitteeSubjects).forEach(([exId, clsMap]) => {
@@ -1386,10 +1530,10 @@
         const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed?.cacheVersion === 1 && parsed.payload?.schemaVersion === 5 &&
+        if (parsed?.cacheVersion === 1 && [5, 6].includes(parsed.payload?.schemaVersion) &&
             Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
         // Older local recovery snapshots are preserved, but never auto-promoted.
-        if (parsed?.schemaVersion === 5) return { cacheVersion: 0, payload: parsed, baseRevision: null };
+        if ([5, 6].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
       } catch (error) {}
       return null;
     }
@@ -1595,8 +1739,8 @@
               if (!StorageManager.hydrate(localCache.payload)) {
                 throw new Error('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها ولم نعتمدها.');
               }
-              examCloudPendingPayload = localCache.payload;
-              writeExamLocalCache(localCache.payload, examCloudRevision);
+              examCloudPendingPayload = StorageManager.serialize();
+              writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
               showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
             } else {
               examCloudLocalBackup = localCache;
@@ -1614,7 +1758,7 @@
             const legacyRaw = localStorage.getItem(StorageManager.KEY);
             if (legacyRaw) {
               const legacyPayload = JSON.parse(legacyRaw);
-              const legacyIsValid = legacyPayload?.schemaVersion === 5 &&
+              const legacyIsValid = [5, 6].includes(legacyPayload?.schemaVersion) &&
                 Array.isArray(legacyPayload?.teachers?.omani) &&
                 Array.isArray(legacyPayload?.teachers?.expat);
               if (legacyIsValid && window.confirm(
@@ -1634,8 +1778,19 @@
           }
         }
 
+        // Upgrade a legacy cloud snapshot in place only after it has been fully
+        // hydrated and assignments have been reconstructed by their unchanged UIDs.
+        if (examCloudAccess.canManage === true && cloud.payload &&
+            Number(cloud.payload.schemaVersion) < 6 && !examCloudPendingPayload) {
+          examCloudPendingPayload = StorageManager.serialize();
+          writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+          showToast('تم تجهيز ترقية جدول الاختبارات إلى المصدر الرسمي الجديد مع الحفاظ على تكليفات اللجان.', 'info');
+        }
+
         document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
         applyExamReadOnlyMode();
+        const scheduleNav = document.getElementById('nav-exam-schedule');
+        if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
         if (EXAM_COMMITTEES_VIEWER_MODE) {
           setupExamViewer();
           document.getElementById('exam-viewer-root').style.display = 'block';
@@ -1646,6 +1801,9 @@
         }
         renderAll();
         switchTab('home');
+        if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
+          openScheduleManager();
+        }
         document.body.classList.remove('exam-booting');
         document.getElementById('exam-boot-overlay')?.classList.add('hidden');
         setExamCloudStatus(examCloudAccess.canManage ? 'إدارة • مزامنة سحابية' : 'اطلاع • بيانات مباشرة', 'good');
@@ -1702,6 +1860,10 @@
           control.disabled = true;
           control.setAttribute('aria-disabled', 'true');
         });
+        document.querySelectorAll('#tab-schedule input,#tab-schedule select,#tab-schedule textarea,#tab-schedule button').forEach(control => {
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+        });
       }
     }
 
@@ -1718,7 +1880,9 @@
         '#btn-delete-selected-teachers','#btn-preset-70-70','#btn-reset-teachers',
         '#btn-save-excuse','#btn-clear-excuse','#btn-confirm-preview',
         '#btn-export-json','#btn-export-csv','#input-import-json',
-        '#btn-select-visible','#btn-unselect-all','#chk-grading-release'
+        '#btn-select-visible','#btn-unselect-all','#chk-grading-release',
+        '#nav-exam-schedule','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
+        '[data-update-stage]','[data-remove-exam]'
       ].join(','));
       if (blocked) {
         event.preventDefault();
@@ -1811,26 +1975,27 @@
 
     function getActiveCommittees() {
       const list = [];
-      ExamConfig.EXAMS_G9.forEach(ex => ExamConfig.G9_COMMITTEES.forEach(num => {
-        const cls = ExamConfig.getClassLabel('تاسع', num);
-        list.push({ ...ex, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
-      }));
-      ExamConfig.EXAMS_G10.forEach(ex => ExamConfig.G10_COMMITTEES.forEach(num => {
-        const cls = ExamConfig.getClassLabel('عاشر', num);
-        list.push({ ...ex, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
-      }));
-      ExamConfig.EXAMS_G11.forEach(ex => {
-        const selectedNums = (state.g11Selection[ex.id] || []).slice().sort((a, b) => a - b);
-        selectedNums.forEach(num => {
-          const cls = ExamConfig.getClassLabel('حادي عشر', num);
-          let subject = ex.subject;
-          let subjKeys = ex.subjKeys;
-          if (ex.trackOptions && ex.trackOptions.length) {
-            const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-            subject = chosen;
-            subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
-          }
-          list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id, committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+      const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
+      const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : ExamConfig.getDefaultSchedule();
+      stages.forEach(stage => {
+        const exams = schedule.filter(ex => ex.stageId === stage.id || (!ex.stageId && ex.grade === stage.label));
+        const numbers = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers : [];
+        exams.forEach(ex => {
+          const selectedNums = stage.id === 'grade11'
+            ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
+            : numbers;
+          selectedNums.forEach((num, index) => {
+            const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
+            let subject = ex.subject;
+            let subjKeys = ex.subjKeys || [ex.subject];
+            if (stage.id === 'grade11' && ex.trackOptions && ex.trackOptions.length) {
+              const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
+              subject = chosen;
+              subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
+            }
+            list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id,
+              committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+          });
         });
       });
       return list;
@@ -1856,9 +2021,8 @@
     }
 
     function examViewerGradeKey(grade) {
-      if (grade === "تاسع") return "grade9";
-      if (grade === "عاشر") return "grade10";
-      return "grade11";
+      const stage = (state.examStages || []).find(item => item.label === grade);
+      return stage ? stage.id : "unknown";
     }
 
     function examViewerClassCode(committee) {
@@ -1899,7 +2063,8 @@
         const dateOrder = examViewerDateKey(a.date).localeCompare(examViewerDateKey(b.date));
         if (dateOrder) return dateOrder;
         const gradeRank = function (item) {
-          return item.grade === "تاسع" ? 0 : (item.grade === "عاشر" ? 1 : 2);
+          const stage = (state.examStages || []).find(definition => definition.label === item.grade);
+          return stage ? Number(stage.sortOrder || 0) : 999;
         };
         return gradeRank(a) - gradeRank(b) ||
           a.committeeNum - b.committeeNum ||
@@ -1925,6 +2090,12 @@
       const note = document.getElementById("exam-viewer-data-note");
       const rangePanel = document.getElementById("exam-viewer-range-panel");
 
+      const gradeFilters = document.getElementById("exam-viewer-grade-filters");
+      gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع المراحل</button>' +
+        state.examStages.map(function (stage) {
+          return '<button type="button" data-view-grade="' + SecurityUtils.escapeHtml(stage.id) + '" aria-pressed="false" class="exam-viewer-filter">' +
+            SecurityUtils.escapeHtml(stage.label) + '</button>';
+        }).join("");
       document.querySelectorAll("[data-view-grade]").forEach(function (button) {
         const active = button.dataset.viewGrade === examViewerGradeFilter;
         button.classList.toggle("is-active", active);
@@ -1972,11 +2143,9 @@
       });
 
       list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
-        const gradeDefinitions = [
-        { grade: "تاسع", key: "grade9", title: "لجان الصف التاسع", tone: "grade9" },
-        { grade: "عاشر", key: "grade10", title: "لجان الصف العاشر", tone: "grade10" },
-        { grade: "حادي عشر", key: "grade11", title: "لجان الصف الحادي عشر", tone: "grade11" }
-      ];
+        const gradeDefinitions = state.examStages.map(function (stage) {
+        return { grade: stage.label, key: stage.id, title: "لجان " + stage.label, tone: stage.tone || "custom" };
+      });
       const visibleGradeDefinitions = examViewerGradeFilter === "all"
         ? gradeDefinitions
         : gradeDefinitions.filter(function (grade) { return grade.key === examViewerGradeFilter; });
@@ -2572,8 +2741,17 @@
         return { ok: false, reason: lastError };
       }
 
-      const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
-      bestResult.committees.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || gradeOrder[a.grade] - gradeOrder[b.grade] || a.committeeNum - b.committeeNum);
+      const stageOrder = new Map((state.examStages || []).map((stage, index) => [
+        stage.label,
+        Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
+      ]));
+      bestResult.committees.sort((a, b) =>
+        a.date.localeCompare(b.date) ||
+        a.startMin - b.startMin ||
+        (stageOrder.get(a.grade) ?? Number.MAX_SAFE_INTEGER) -
+          (stageOrder.get(b.grade) ?? Number.MAX_SAFE_INTEGER) ||
+        a.committeeNum - b.committeeNum
+      );
 
       state.assignments = bestResult.committees;
       state.distributionDirty = false;
@@ -2711,6 +2889,28 @@
       document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
       document.getElementById('cmd-alerts-list').innerHTML = alerts.map(a => `<span class="border px-3 py-1 rounded-xl font-bold ${a.cls}">${SecurityUtils.escapeHtml(a.text)}</span>`).join('');
 
+      // Keep stage cards driven by the same configurable stage registry.
+      const stageCardContainer = document.getElementById('home-custom-stage-cards');
+      const customStages = state.examStages.filter(stage => !['grade9','grade10','grade11'].includes(stage.id));
+      stageCardContainer.innerHTML = customStages.map(stage => {
+        const examCount = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
+        return '<button type="button" data-open-custom-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right glass-panel rounded-2xl p-5 border border-sky-300/30 bg-gradient-to-br from-sky-500/15 to-teal-600/10 flex flex-col justify-between min-h-[150px] cursor-pointer group">' +
+          '<div class="flex items-center justify-between gap-2"><span class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-300/30 flex items-center justify-center text-lg font-black text-sky-100">' + SecurityUtils.escapeHtml(String(stage.label).replace(/^الصف\s*/, '').slice(0,3)) + '</span>' +
+          '<span class="text-[11px] font-bold rounded-full px-2.5 py-1 bg-white/10 text-sky-100">' + stage.committeeNumbers.length + ' فصول</span></div>' +
+          '<div class="mt-3"><h3 class="font-black text-white text-lg">لجان ' + SecurityUtils.escapeHtml(stage.label) + '</h3><p class="text-xs text-slate-300 mt-1">' + examCount + ' اختبارات في الجدول الرسمي</p></div>' +
+          '<div class="mt-3 pt-2 border-t border-white/10 text-xs font-bold text-sky-100">فتح وإدارة اللجان ←</div></button>';
+      }).join('');
+      [['grade9','home-badge-g9'],['grade10','home-badge-g10'],['grade11','home-badge-g11']].forEach(([id,badgeId]) => {
+        const stage = state.examStages.find(item => item.id === id);
+        const card = document.querySelector('[data-open-stage="' + id + '"]');
+        if (stage && card) {
+          const heading = card.querySelector('h3');
+          if (heading) heading.textContent = 'لجان ' + stage.label;
+          const badge = document.getElementById(badgeId);
+          if (badge) badge.textContent = stage.committeeNumbers.length + ' فصول';
+        }
+      });
+
       // Timeline
       const byDate = {};
       committees.forEach(c => {
@@ -2754,7 +2954,8 @@
 
       if (stageKey === 'grade9' || stageKey === 'grade10') {
         const is9 = stageKey === 'grade9';
-        titleEl.textContent = is9 ? 'لجان الصف التاسع' : 'لجان الصف العاشر';
+        const stageConfig = state.examStages.find(item => item.id === stageKey);
+        titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
         subEl.textContent = is9
           ? '6 لجان مرقّمة (لجنة 1 إلى لجنة 6) • اضغط على أي لجنة لإدارة مراقبيها'
           : '8 لجان مرقّمة (لجنة 7 إلى لجنة 14) • اضغط على أي لجنة لإدارة مراقبيها';
@@ -2789,8 +2990,9 @@
             </div>
           `;
         }).join('');
-      } else {
-        titleEl.textContent = 'لجان الصف الحادي عشر';
+      } else if (stageKey === 'grade11') {
+        const stageConfig = state.examStages.find(item => item.id === stageKey);
+        titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
         subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
         g11Bar.classList.remove('hidden');
         grid.innerHTML = ExamConfig.EXAMS_G11.map(ex => {
@@ -2829,7 +3031,7 @@
                         const cls = ExamConfig.getClassLabel('حادي عشر', num);
                         const isChecked = selected.includes(num);
                         if (!ex.trackOptions) {
-                          return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup('حادي عشر', num)})</span></label>`;
+                          return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num)})</span></label>`;
                         }
                         const currentTrack = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
                         return `
@@ -2867,11 +3069,284 @@
             </div>
           `;
         }).join('');
+      } else {
+        const stage = state.examStages.find(item => item.id === stageKey);
+        if (!stage) { showToast('المرحلة المحددة غير موجودة في الجدول.', 'error'); return; }
+        titleEl.textContent = 'لجان ' + stage.label;
+        subEl.textContent = (stage.sections || stage.committeeNumbers.length) + ' فصول • اضغط على أي لجنة لإدارة مراقبيها';
+        g11Bar.classList.add('hidden');
+        const exams = state.examSchedule.filter(ex => ex.stageId === stage.id);
+        const comms = stage.committeeNumbers || [];
+        grid.innerHTML = exams.map(ex => {
+          const uids = comms.map(num => `${ex.id}_c${num}`);
+          return `<div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-extrabold text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-lg">${SecurityUtils.escapeHtml(ex.day)} ${SecurityUtils.escapeHtml(ex.date)}</span>
+              <span class="text-xs font-bold text-slate-600">${SecurityUtils.escapeHtml(ex.start)} - ${SecurityUtils.escapeHtml(ex.end)}</span>
+            </div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <h3 class="font-black text-slate-900 text-base">${SecurityUtils.escapeHtml(ex.subject)}</h3>
+              ${buildExamStatusBadge(uids)}
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
+              ${comms.map((num,index) => {
+                const uid = `${ex.id}_c${num}`;
+                const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
+                const locked = state.lockedCommittees[uid];
+                return `<button data-open-committee="${uid}" class="text-xs font-bold bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2.5 py-1 rounded-lg cursor-pointer"><span>لجنة ${num}</span><span class="text-[10px] opacity-75"> (${SecurityUtils.escapeHtml(stage.label)} ${index+1})</span>${locked ? ' 🔒' : ''}${hasInv ? ' ✓' : ''}</button>`;
+              }).join('')}
+            </div>
+          </div>`;
+        }).join('') || '<p class="text-sm text-slate-600">لم تُضف اختبارات لهذه المرحلة بعد.</p>';
       }
+
       renderHeaderStats();
       // Re-apply access restrictions after every dynamic stage render. Grade 11
       // track selectors are created on demand after the initial cloud boot.
       applyExamReadOnlyMode();
+    }
+
+    let scheduleEditorBaseline = null;
+
+    function scheduleDateDay(dateValue) {
+      const parts = String(dateValue || '').split('/');
+      if (parts.length !== 3) return '';
+      const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12);
+      return new Intl.DateTimeFormat('ar-OM', { weekday: 'long' }).format(date);
+    }
+
+    function scheduleTimeMinutes(value) {
+      const match = /^(\d{2}):(\d{2})$/.exec(String(value || ''));
+      return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+    }
+
+    function renderScheduleManager() {
+      const stageList = document.getElementById('schedule-stage-list');
+      const rows = document.getElementById('schedule-exam-rows');
+      if (!stageList || !rows) return;
+      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً';
+      document.getElementById('schedule-new-exam-stage').innerHTML = state.examStages.map(stage => '<option value="' + SecurityUtils.escapeHtml(stage.id) + '">' + SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
+      stageList.innerHTML = state.examStages.map(stage => {
+        const count = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
+        return '<div class="rounded-xl bg-white/10 border border-white/15 p-3 space-y-2">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] text-slate-300">' + count + ' اختبارات • ' + (stage.committeeNumbers || []).length + ' فصول</span>' +
+          '<button type="button" data-open-managed-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-xs font-bold rounded-lg bg-teal-500/20 text-teal-100 border border-teal-300/30 px-2.5 py-1.5">فتح اللجان</button></div>' +
+          '<div class="grid grid-cols-[1fr_76px_auto] gap-1.5 items-center">' +
+          '<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50" class="min-w-0 rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="اسم المرحلة" />' +
+          '<input data-stage-sections="' + SecurityUtils.escapeHtml(stage.id) + '" type="number" min="1" max="100" value="' + Number(stage.sections || (stage.committeeNumbers || []).length) + '" class="w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="عدد الفصول" />' +
+          '<button type="button" data-update-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="rounded-lg bg-indigo-600 text-white px-2 py-2 text-[11px] font-black">تحديث</button></div></div>';
+      }).join('');
+      rows.innerHTML = state.examSchedule.slice().sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.grade.localeCompare(b.grade)).map(ex => {
+        const assigned = (state.assignments || []).some(c => c.examId === ex.id);
+        return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
+          '<label class="text-[11px] text-slate-200 font-bold">المرحلة<select data-field="stageId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm">' +
+          state.examStages.map(st => '<option value="' + SecurityUtils.escapeHtml(st.id) + '" ' + (st.id === ex.stageId ? 'selected' : '') + '>' + SecurityUtils.escapeHtml(st.label) + '</option>').join('') + '</select></label>' +
+          '<label class="text-[11px] text-slate-200 font-bold">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="100" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+          '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+          '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+          '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+          '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
+          '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف</button></div></div>';
+      }).join('') || '<p class="text-sm text-slate-300">لا توجد اختبارات مضافة بعد.</p>';
+      document.getElementById('schedule-save-status').textContent = 'آخر حفظ سحابي حسب حالة الاتصال. عدد الاختبارات: ' + state.examSchedule.length;
+    }
+
+    function openScheduleManager() {
+      if (examCloudAccess?.canManage !== true) return;
+      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      renderScheduleManager();
+      switchTab('schedule');
+    }
+
+    function saveScheduleManager() {
+      if (examCloudAccess?.canManage !== true) return;
+      const next = [];
+      for (const row of document.querySelectorAll('.schedule-exam-row')) {
+        const id = row.dataset.examId;
+        const old = state.examSchedule.find(ex => ex.id === id);
+        const stageId = row.querySelector('[data-field="stageId"]').value;
+        const stage = state.examStages.find(item => item.id === stageId);
+        if (old && old.stageId !== stageId && (state.assignments || []).some(item => item.examId === id)) {
+          showToast('لا يمكن نقل اختبار مرتبط بتكليفات من مرحلة إلى أخرى؛ سيؤدي ذلك إلى تغيير معرفات اللجان. أبقِ الاختبار في مرحلته أو عالج التكليفات أولاً.', 'error');
+          return;
+        }
+        const subject = row.querySelector('[data-field="subject"]').value.trim();
+        const date = row.querySelector('[data-field="date"]').value.replace(/-/g, '/');
+        const start = row.querySelector('[data-field="start"]').value;
+        const end = row.querySelector('[data-field="end"]').value;
+        const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
+        if (!stage || !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+          showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
+          return;
+        }
+        next.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin, hours: (endMin - startMin) / 60,
+          subjKeys: old?.trackOptions ? old.subjKeys : [subject] });
+      }
+      if (next.length !== state.examSchedule.length) return;
+      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages });
+      if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
+      let baselineSchedule = state.examSchedule;
+      let baselineStages = state.examStages;
+      try {
+        const baseline = JSON.parse(scheduleEditorBaseline || 'null');
+        if (baseline && Array.isArray(baseline.examSchedule)) baselineSchedule = baseline.examSchedule;
+        if (baseline && Array.isArray(baseline.examStages)) baselineStages = baseline.examStages;
+      } catch (_) {}
+      const assignedChanges = next.filter(item => {
+        const old = baselineSchedule.find(ex => ex.id === item.id);
+        return old && (state.assignments || []).some(c => c.examId === item.id) &&
+          ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
+      });
+      const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
+      const apply = () => {
+        state.examSchedule = next;
+        state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
+        next.forEach(ex => {
+          const stage = state.examStages.find(item => item.id === ex.stageId);
+          if (stage?.id === 'grade11' && !Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = ExamConfig.G11_COMMITTEES.slice();
+        });
+        ExamConfig.replaceStages(state.examStages);
+        ExamConfig.replaceSchedule(next);
+        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+        markDistributionDirty('تعديل جدول الاختبارات الرسمي');
+        renderScheduleManager();
+        showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
+      };
+      if (assignedChanges.length || (stageConfigChanged && (state.assignments || []).length)) {
+        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + (assignedChanges.length ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات') + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
+      } else apply();
+    }
+
+    function captureScheduleEditorRows() {
+      document.querySelectorAll('.schedule-exam-row').forEach(row => {
+        const id = row.dataset.examId;
+        const existing = state.examSchedule.find(ex => ex.id === id);
+        if (!existing) return;
+        const stageId = row.querySelector('[data-field="stageId"]')?.value || existing.stageId;
+        const stage = state.examStages.find(item => item.id === stageId);
+        const subject = row.querySelector('[data-field="subject"]')?.value ?? existing.subject;
+        const date = (row.querySelector('[data-field="date"]')?.value || String(existing.date || '')).replace(/-/g, '/');
+        const start = row.querySelector('[data-field="start"]')?.value || existing.start;
+        const end = row.querySelector('[data-field="end"]')?.value || existing.end;
+        const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
+        Object.assign(existing, {
+          stageId,
+          grade: stage ? stage.label : existing.grade,
+          subject: subject.trim(),
+          date,
+          day: scheduleDateDay(date),
+          start,
+          end,
+          startMin: Number.isFinite(startMin) ? startMin : existing.startMin,
+          endMin: Number.isFinite(endMin) ? endMin : existing.endMin,
+          hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+            ? (endMin - startMin) / 60 : existing.hours,
+          subjKeys: existing.trackOptions ? existing.subjKeys : [subject.trim()]
+        });
+      });
+    }
+
+    function addScheduleExam() {
+      if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
+      const stageId = document.getElementById('schedule-new-exam-stage').value;
+      const stage = state.examStages.find(item => item.id === stageId);
+      if (!stage) return;
+      const used = new Set(state.examSchedule.map(ex => ex.id));
+      let n = state.examSchedule.length + 1, id = 'manual_' + n;
+      while (used.has(id)) id = 'manual_' + (++n);
+      const date = state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
+      if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
+      ExamConfig.replaceSchedule(state.examSchedule);
+      renderScheduleManager();
+      renderDashboard();
+      const row = document.querySelector('[data-exam-id="' + id + '"]');
+      row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row?.querySelector('[data-field="subject"]')?.focus();
+    }
+
+    function updateScheduleStage(id) {
+      if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
+      const stage = state.examStages.find(item => item.id === id);
+      if (!stage) return;
+      const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
+      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1)));
+      if (!label || state.examStages.some(item => item.id !== id && item.label === label)) {
+        showToast('اسم المرحلة مطلوب ويجب ألا يتكرر.', 'error'); return;
+      }
+      const current = stage.committeeNumbers.slice();
+      if (sections < current.length) {
+        const removed = current.slice(sections);
+        const hasAssignments = (state.assignments || []).some(item => removed.some(num => item.uid.endsWith('_c' + num)));
+        if (hasAssignments) {
+          showToast('لا يمكن تقليل عدد الفصول؛ توجد تكليفات مراقبين مرتبطة بالفصول المراد حذفها.', 'error'); return;
+        }
+      }
+      const nextNumbers = current.slice(0, sections);
+      const used = new Set(state.examStages.filter(item => item.id !== id).flatMap(item => item.committeeNumbers || []));
+      let candidate = Math.max(0, ...state.examStages.flatMap(item => item.committeeNumbers || [])) + 1;
+      while (nextNumbers.length < sections) {
+        while (used.has(candidate) || nextNumbers.includes(candidate)) candidate++;
+        nextNumbers.push(candidate++);
+      }
+      const changed = stage.label !== label || stage.sections !== sections ||
+        current.length !== nextNumbers.length || current.some((num,index) => num !== nextNumbers[index]);
+      if (!changed) { showToast('لم يطرأ تغيير على المرحلة.', 'info'); return; }
+      stage.label = label;
+      stage.sections = sections;
+      stage.committeeNumbers = nextNumbers;
+      if (id === 'grade11') {
+        state.examSchedule.filter(ex => ex.stageId === id).forEach(ex => {
+          const selected = (state.g11Selection[ex.id] || []).filter(num => nextNumbers.includes(num));
+          nextNumbers.forEach(num => { if (!current.includes(num)) selected.push(num); });
+          state.g11Selection[ex.id] = selected;
+          if (ex.trackOptions?.length) {
+            state.g11CommitteeSubjects[ex.id] = state.g11CommitteeSubjects[ex.id] || {};
+            nextNumbers.forEach(num => { if (!state.g11CommitteeSubjects[ex.id][num]) state.g11CommitteeSubjects[ex.id][num] = ex.trackOptions[0]; });
+          }
+        });
+      }
+      state.examSchedule = state.examSchedule.map(ex => ex.stageId === id ? { ...ex, grade: label } : ex);
+      ExamConfig.replaceStages(state.examStages);
+      ExamConfig.replaceSchedule(state.examSchedule);
+      renderScheduleManager();
+      renderDashboard();
+      showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
+    }
+
+    function addScheduleStage() {
+      if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
+      const input = document.getElementById('schedule-new-stage-label');
+      const label = input.value.trim();
+      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.getElementById('schedule-new-stage-sections').value) || 1)));
+      if (state.examStages.length >= 100) { showToast('وصل النظام إلى الحد الأعلى للمراحل (100 مرحلة).', 'error'); return; }
+      if (!label || state.examStages.some(stage => stage.label === label)) {
+        showToast('أدخل اسماً صحيحاً لمرحلة غير مضافة مسبقاً.', 'error'); return;
+      }
+      const used = state.examStages.flatMap(stage => stage.committeeNumbers || []);
+      const first = Math.max(0, ...used) + 1;
+      const id = 'stage_' + label.normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '') + '_' + Date.now().toString(36);
+      state.examStages.push({ id, label, sections, committeeNumbers: Array.from({length: sections}, (_,i) => first + i), sortOrder: 99 + state.examStages.length, tone: 'custom' });
+      input.value = '';
+      renderScheduleManager();
+      renderDashboard();
+      showToast('أضيفت المرحلة. أضف اختبارات لها ثم احفظ الجدول.', 'success');
+    }
+
+    function removeScheduleExam(id) {
+      if (examCloudAccess?.canManage !== true) return;
+      if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
+      const assigned = (state.assignments || []).some(c => c.examId === id);
+      if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
+      if (!window.confirm('هل تريد حذف هذا الاختبار من الجدول الرسمي؟')) return;
+      state.examSchedule = state.examSchedule.filter(ex => ex.id !== id);
+      ExamConfig.replaceSchedule(state.examSchedule);
+      markDistributionDirty('حذف اختبار من الجدول الرسمي');
+      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      renderScheduleManager();
     }
 
     function populateSubjectDropdowns() {
@@ -3211,7 +3686,10 @@
     function dailyPrintGradeLabel(grade) {
       if (grade === 'تاسع') return 'الصف التاسع';
       if (grade === 'عاشر') return 'الصف العاشر';
-      return 'الصف الحادي عشر';
+      if (grade === 'حادي عشر') return 'الصف الحادي عشر';
+      const stage = (state.examStages || []).find(item => item.label === grade);
+      const label = String(stage?.label || grade || 'غير محدد').replace(/^الصف\s*/u, '');
+      return 'الصف ' + label;
     }
 
     function dailyPrintClassCode(committee) {
@@ -3223,9 +3701,14 @@
     }
 
     function sortDailyCommittees(rows) {
-      const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
+      const stages = Array.isArray(state.examStages) ? state.examStages : [];
+      const gradeOrder = new Map(stages.map((stage, index) => [
+        stage.label,
+        Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
+      ]));
       return rows.slice().sort((a, b) =>
-        gradeOrder[a.grade] - gradeOrder[b.grade] ||
+        (gradeOrder.get(a.grade) ?? Number.MAX_SAFE_INTEGER) -
+          (gradeOrder.get(b.grade) ?? Number.MAX_SAFE_INTEGER) ||
         a.startMin - b.startMin ||
         a.committeeNum - b.committeeNum
       );
@@ -3342,9 +3825,14 @@
       pageStyle.textContent = `@media print { @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: ${isLandscape ? '8mm' : '10mm'}; } }`;
 
       const container = document.getElementById('print-area');
-      const sec9 = buildGradePrintSection('تاسع', 'الصف التاسع', committees, true);
-      const sec10 = buildGradePrintSection('عاشر', 'الصف العاشر', committees, !sec9);
-      const sec11 = buildGradePrintSection('حادي عشر', 'الصف الحادي عشر', committees, !sec9 && !sec10);
+      const stageDefinitions = (Array.isArray(state.examStages) ? state.examStages : []).slice().sort((a, b) =>
+        (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.label).localeCompare(String(b.label), 'ar')
+      );
+      const stagePrintSections = stageDefinitions.map((stage, index) => {
+        const knownLabels = { 'تاسع': 'الصف التاسع', 'عاشر': 'الصف العاشر', 'حادي عشر': 'الصف الحادي عشر' };
+        return buildGradePrintSection(stage.label, knownLabels[stage.label] || ('الصف ' + stage.label), committees, index === 0);
+      }).join('');
+      const gradeOrder = Object.fromEntries(stageDefinitions.map((stage, index) => [stage.label, index]));
 
       if (mode === 'daily') {
         if (dailyDate) {
@@ -3354,11 +3842,12 @@
           container.innerHTML = dates.map((d, idx) => buildComprehensiveDailyPrintSection(d, committees, idx === 0)).join('');
         }
       } else if (mode === 'stages') {
-        container.innerHTML = sec9 + sec10 + sec11;
+        container.innerHTML = stagePrintSections;
       } else if (mode === 'general') {
-        const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
         const sorted = committees.slice().sort((a, b) =>
-          a.date.localeCompare(b.date) || gradeOrder[a.grade] - gradeOrder[b.grade] || a.startMin - b.startMin || a.committeeNum - b.committeeNum
+          a.date.localeCompare(b.date) ||
+          (gradeOrder[a.grade] ?? Number.MAX_SAFE_INTEGER) - (gradeOrder[b.grade] ?? Number.MAX_SAFE_INTEGER) ||
+          a.startMin - b.startMin || a.committeeNum - b.committeeNum
         );
         const daySpans = computeGroupSpans(sorted, r => r.date);
         const examSpans = computeGroupSpans(sorted, r => `${r.date}|${r.grade}|${r.startMin}|${r.subject}`);
@@ -3368,7 +3857,7 @@
         ).join('');
         container.innerHTML = `
           <div>
-            ${buildOfficialHeaderHtml('الكشف العام لجميع لجان اختبارات المدرسة', `جميع المراحل (التاسع • العاشر • الحادي عشر) | عدد اللجان: ${sorted.length}`)}
+            ${buildOfficialHeaderHtml('الكشف العام لجميع لجان اختبارات المدرسة', `جميع المراحل (${stageDefinitions.map(stage => stage.label).join(' • ')}) | عدد اللجان: ${sorted.length}`)}
             <table class="w-full text-[11px] text-right mb-4">
               <thead>
                 <tr>
@@ -3502,8 +3991,25 @@
 
     function openStage(stageKey) { renderStage(stageKey); switchTab('stage'); }
 
-    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
+    document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
+    document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
+    document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
+    document.getElementById('schedule-exam-rows').addEventListener('click', event => {
+      const button = event.target.closest('[data-remove-exam]');
+      if (button) removeScheduleExam(button.dataset.removeExam);
+    });
+    document.getElementById('schedule-stage-list').addEventListener('click', event => {
+      const update = event.target.closest('[data-update-stage]');
+      if (update) { updateScheduleStage(update.dataset.updateStage); return; }
+      const button = event.target.closest('[data-open-managed-stage]');
+      if (button) { openStage(button.dataset.openManagedStage); }
+    });
     document.querySelectorAll('[data-open-stage]').forEach(btn => btn.addEventListener('click', () => openStage(btn.dataset.openStage)));
+    document.getElementById('home-custom-stage-cards').addEventListener('click', event => {
+      const button = event.target.closest('[data-open-custom-stage]');
+      if (button) openStage(button.dataset.openCustomStage);
+    });
     document.getElementById('btn-back-home').addEventListener('click', () => switchTab('home'));
     document.getElementById('btn-dirty-rerun').addEventListener('click', () => runDistribution(false));
 

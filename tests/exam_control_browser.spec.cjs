@@ -195,7 +195,9 @@ test("general system administrator opens the manager view and saves only to the 
   const calls = await openExam(page, { role: "admin" });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#exam-cloud-status")).toContainText("إدارة");
+  // The status label may advance from "إدارة" to "تم الحفظ" as soon as
+  // the one-time migration snapshot is persisted; the manager-only control is stable.
+  await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await expect(page.locator("#tab-home")).toBeVisible();
 
   await page.locator('[data-tab="teachers"]').click();
@@ -210,10 +212,14 @@ test("general system administrator opens the manager view and saves only to the 
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
 
   await page.locator("#btn-g11-default").click();
-  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(1);
-  const saveCall = calls.find((call) => call.action === "save_state");
-  expect(saveCall.expected_revision).toBe(4);
-  expect(saveCall.payload.schemaVersion).toBe(5);
+  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
+  const saveCalls = calls.filter((call) => call.action === "save_state");
+  const saveCall = saveCalls[1];
+  expect(saveCalls[0].payload.schemaVersion).toBe(6); // Safe one-time v5 -> v6 schedule migration.
+  expect(saveCall.expected_revision).toBe(5);
+  expect(saveCall.payload.schemaVersion).toBe(6);
+  expect(saveCall.payload.examSchedule).toHaveLength(29);
+  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain('g11_13');
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
 
@@ -549,6 +555,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const savesBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.evaluate(() => {
     window.print = () => { window.__printCount = (window.__printCount || 0) + 1; };
     window.open = url => { window.__openedWhatsAppUrl = String(url); return null; };
@@ -621,6 +628,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#toast-container")).toContainText("لا توجد لجان أو تكليفات في التاريخ المحدد.");
+  await expect(page.locator("#toast-container > div").last()).toBeVisible();
   const layerOrder = await page.evaluate(() => ({
     toast: Number(getComputedStyle(document.querySelector("#toast-container")).zIndex),
     dialog: Number(getComputedStyle(document.querySelector("#modal-print-center")).zIndex)
@@ -633,6 +641,51 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#toast-container")).toContainText("حدد اليوم أو غداً أو فترة زمنية صحيحة.");
 
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforePrint);
 });
 
+
+
+test("manager can add a stage and an exam to the canonical schedule without losing existing rows", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-schedule")).toBeVisible();
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#tab-schedule")).toBeVisible();
+  await expect(page.locator(".schedule-exam-row")).toHaveCount(29);
+
+  await page.locator("#schedule-new-stage-label").fill("الصف الخامس");
+  await page.locator("#schedule-new-stage-sections").fill("5");
+  await page.locator("#btn-schedule-add-stage").click();
+  await page.locator("#btn-schedule-add-exam").click();
+  const newRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
+  await newRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
+  await newRow.locator('[data-field="subject"]').fill("اللغة العربية");
+  await newRow.locator('[data-field="date"]').fill("2027-01-05");
+  await newRow.locator('[data-field="start"]').fill("08:00");
+  await newRow.locator('[data-field="end"]').fill("10:00");
+
+  await page.locator("#btn-schedule-add-exam").click();
+  const secondNewRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
+  await secondNewRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
+  await secondNewRow.locator('[data-field="subject"]').fill("العلوم");
+  await secondNewRow.locator('[data-field="date"]').fill("2027-01-05");
+  await secondNewRow.locator('[data-field="start"]').fill("11:00");
+  await secondNewRow.locator('[data-field="end"]').fill("13:00");
+  await page.locator("#btn-schedule-save").click();
+  // Stage changes affect committee configuration. Require explicit confirmation
+  // when assignments already exist and verify those assignments remain preserved.
+  if (await page.locator("#modal-confirm").isVisible()) {
+    await page.locator("#btn-confirm-ok").click();
+  }
+
+  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
+  const payload = calls.filter((call) => call.action === "save_state")[1].payload;
+  expect(payload.schemaVersion).toBe(6);
+  expect(payload.examSchedule).toHaveLength(31);
+  expect(payload.examSchedule.filter((exam) => exam.grade === "الصف الخامس" && exam.date === "2027/01/05")).toHaveLength(2);
+  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "اللغة العربية")).toBe(true);
+  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "العلوم")).toBe(true);
+  expect(payload.examStages.some((stage) => stage.label === "الصف الخامس" && stage.sections === 5)).toBe(true);
+  expect(payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+});
