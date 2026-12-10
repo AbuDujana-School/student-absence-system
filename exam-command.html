@@ -1452,7 +1452,7 @@
         if (parsed?.cacheVersion === 1 && [5, 6].includes(parsed.payload?.schemaVersion) &&
             Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
         // Older local recovery snapshots are preserved, but never auto-promoted.
-        if (parsed?.schemaVersion === 5) return { cacheVersion: 0, payload: parsed, baseRevision: null };
+        if ([5, 6].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
       } catch (error) {}
       return null;
     }
@@ -1677,7 +1677,7 @@
             const legacyRaw = localStorage.getItem(StorageManager.KEY);
             if (legacyRaw) {
               const legacyPayload = JSON.parse(legacyRaw);
-              const legacyIsValid = legacyPayload?.schemaVersion === 5 &&
+              const legacyIsValid = [5, 6].includes(legacyPayload?.schemaVersion) &&
                 Array.isArray(legacyPayload?.teachers?.omani) &&
                 Array.isArray(legacyPayload?.teachers?.expat);
               if (legacyIsValid && window.confirm(
