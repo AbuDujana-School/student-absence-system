@@ -2546,7 +2546,8 @@
                 (other.inv1?.id === t.id || other.inv2?.id === t.id))
             );
             if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
-              violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية: ${c.committeeLabel}`);
+              // Nationality mixing is a preference only; it must never override workload fairness.
+              warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`);
             } else {
               warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
             }
