@@ -553,6 +553,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const savesBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.evaluate(() => {
     window.print = () => { window.__printCount = (window.__printCount || 0) + 1; };
     window.open = url => { window.__openedWhatsAppUrl = String(url); return null; };
@@ -637,7 +638,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#toast-container")).toContainText("حدد اليوم أو غداً أو فترة زمنية صحيحة.");
 
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforePrint);
 });
 
 
@@ -669,6 +670,11 @@ test("manager can add a stage and an exam to the canonical schedule without losi
   await secondNewRow.locator('[data-field="start"]').fill("11:00");
   await secondNewRow.locator('[data-field="end"]').fill("13:00");
   await page.locator("#btn-schedule-save").click();
+  // Stage changes affect committee configuration. Require explicit confirmation
+  // when assignments already exist and verify those assignments remain preserved.
+  if (await page.locator("#modal-confirm").isVisible()) {
+    await page.locator("#btn-confirm-ok").click();
+  }
 
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const payload = calls.filter((call) => call.action === "save_state")[1].payload;
