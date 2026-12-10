@@ -1375,7 +1375,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 });
 
 
-function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks = false) {
+function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks = false, missingLockedTeacher = false) {
   const teachers = Array.from({ length: 16 }, (_, index) => ({
     id: `locked-teacher-${index + 1}`,
     name: `معلم لجنة مقفلة ${index + 1}`,
@@ -1411,7 +1411,7 @@ function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks =
     lockedCommittees: {
       "locked-exam-one_c1": {
         inv1Id: "locked-teacher-1",
-        inv2Id: invalidLock ? "locked-teacher-1" : "locked-teacher-2"
+        inv2Id: missingLockedTeacher ? "teacher-removed-from-roster" : (invalidLock ? "locked-teacher-1" : "locked-teacher-2")
       },
       ...(duplicateAcrossLocks ? {
         "locked-exam-two_c1": {
@@ -1575,5 +1575,15 @@ test("locked committees cannot assign the same teacher twice on one day", async 
 
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#toast-container")).toContainText("أكثر من لجنة في اليوم نفسه");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("locked committee with a removed teacher is not silently reassigned", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
