@@ -1175,6 +1175,21 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     expect(darkClassContrast.grade11).not.toBe(darkClassContrast.grade12);
     expect(darkClassContrast.grade11).toContain("rgb(101, 67, 38)");
     expect(darkClassContrast.grade12).toContain("rgb(12, 35, 60)");
+    // Guard against visible text from surrounding sections bleeding through the grade grid.
+    const attendanceBleed = await page.evaluate(() => {
+      const grid = document.getElementById("classesGrid");
+      const area = grid.getBoundingClientRect();
+      return Array.from(document.body.querySelectorAll("*")).filter(el => {
+        if (el === grid || grid.contains(el) || el.contains(grid) || el.closest("#classesGrid")) return false;
+        if (el.children.length > 0 || !el.textContent.trim()) return false;
+        const style = getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left < area.right && rect.right > area.left && rect.top < area.bottom && rect.bottom > area.top;
+      }).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className || "").slice(0, 100), text: el.textContent.trim().slice(0, 80), rect: (() => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; })() }));
+    });
+    console.log("Attendance text intersecting grade grid:", JSON.stringify(attendanceBleed));
+    expect(attendanceBleed, "No external visible text should intersect the attendance grade grid").toEqual([]);
     await page.screenshot({ path: save("13-attendance-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: save("13-attendance-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
