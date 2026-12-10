@@ -1835,7 +1835,7 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
     id: "subject-key-release-stage",
     label: "تاسع",
     sections: 7,
-    committeeNumbers: [1, 2, 3, 4, 5, 6, 7],
+    committeeNumbers: [15, 16, 17, 18, 19, 20, 21],
     sortOrder: 10,
     tone: "grade9"
   });
@@ -1855,7 +1855,7 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
   });
   payload.lockedCommittees = {};
   for (let index = 0; index < 7; index += 1) {
-    payload.lockedCommittees[`subject-key-release-exam_c${index + 1}`] = {
+    payload.lockedCommittees[`subject-key-release-exam_c${index + 15}`] = {
       inv1Id: `subject-key-teacher-${index * 2 + 1}`,
       inv2Id: `subject-key-teacher-${index * 2 + 2}`
     };
