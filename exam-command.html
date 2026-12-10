@@ -5859,8 +5859,8 @@
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${t.hours} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
               <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ احتياط مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
             </div>
-            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
-              ${ok ? 'استبدال' : (allowOverride ? 'تجاوز' : 'محظور')}
+            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
+              ${ok ? 'استبدال' : 'محظور'}
             </button>
           </div>
         `;
