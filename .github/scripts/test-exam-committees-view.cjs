@@ -55,6 +55,9 @@ assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must prese
 assert.match(html, /function examViewerClassCode\(committee\)/);
 assert.ok(html.includes('if (stage?.id === "grade9") return "9/"'), 'Ninth-grade committee labels must preserve the requested visible order, e.g. 9/1');
 assert.ok(html.includes('function renderScheduleManager()'), 'The official schedule manager must render editable records');
+assert.match(html, /const stageDefinitions = \(Array\.isArray\(state\.examStages\)[\s\S]*?buildGradePrintSection\(stage\.label/, 'Stage print reports must be generated from the canonical stage registry');
+assert.match(html, /const stageOrder = new Map\(\(state\.examStages \|\| \[\]\)\.map/, 'Automatic committee distribution must use configured stage order');
+assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?replace\(\/\^الصف/, 'Custom stage labels must not duplicate the word الصف');
 assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
 assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
 assert.ok(html.includes('data-view-grade="all"'), 'Viewer must retain an all-stages filter');
