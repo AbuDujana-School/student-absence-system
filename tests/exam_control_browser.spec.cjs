@@ -865,6 +865,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
   expect(html).toContain("if (!validation.ok) return { ok: false, error:");
   expect(html).toContain("state.lastValidation.requiresReview");
+  expect(html).toContain("body:not(.theme-light) #allocation-policy-overview");
+  expect(html).toContain("policy-minimum-staff");
 });
 
 
