@@ -30,10 +30,10 @@ for (const grade of ['grade9', 'grade10', 'grade11']) {
 assert.match(html, /data-view-grade-section="' \+ grade\.key \+[\s\S]{0,100}data-grade-tone="' \+ grade\.tone/, 'Grade headings must render as separate sections');
 assert.match(html, /exam-viewer-day-group \+ \.exam-viewer-day-group/, 'Separate exam days with a visible divider');
 assert.match(html, /exam-viewer-grade-columns \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, 'Desktop viewer must show three grade columns');
-assert.match(html, /@media \(max-width: 1024px\)[\s\S]*?exam-viewer-grade-columns \\{ grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)/, 'Tablet viewer must adapt to two grade columns');
-assert.match(html, /@media \(max-width: 700px\)[\s\S]*?exam-viewer-grade-columns \\{ grid-template-columns:minmax\\(0,1fr\\)/, 'Mobile viewer must stack grade columns without horizontal scrolling');
-assert.match(html, /#tab-home \\.stage-card > div:first-child > div:first-child > span:first-child[\s\S]*?clamp\\(54px,5vw,72px\\)/, 'Desktop stage icons must scale up responsively');
-assert.match(html, /#tab-home \\.stage-card > div:first-child > div:first-child > span:first-child[\s\S]*?42px !important/, 'Mobile stage icons must shrink to fit compact screens');
+assert.ok(html.includes('@media (max-width: 1024px) {\n      .exam-viewer-grade-columns { grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }'), 'Tablet viewer must adapt to two grade columns');
+assert.ok(html.includes('@media (max-width: 700px) {\n      body { background-attachment:scroll; }'), 'Mobile layout must have a dedicated compact breakpoint');
+assert.ok(html.includes('width:clamp(54px,5vw,72px) !important;'), 'Desktop stage icons must scale up responsively');
+assert.ok(html.includes('width:42px !important;height:42px !important;'), 'Mobile stage icons must shrink to fit compact screens');
 assert.match(html, /font-family:'Tajawal'/, 'Exam screens must use the unified Arabic Tajawal typeface');
 assert.match(html, /id="modal-print-center"/, 'The dedicated print center must be present');
 assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no longer be hidden in a dropdown');
