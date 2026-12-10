@@ -386,17 +386,33 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-grade-filters")).toBeVisible();
   await expect(page.locator("#exam-viewer-date-filters")).toBeVisible();
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("الأحد");
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("20/12/2026");
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
 
   await page.locator('[data-view-grade="grade9"]').click();
-  await expect(page.locator("#exam-viewer-list")).toContainText("لجنة 1 (9/1)");
-  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجنة 7 (10/1)");
+  await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
+  await expect(page.locator("#exam-viewer-list")).toContainText("(9\\1)");
+  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان الصف العاشر");
+  await expect(page.locator("#exam-viewer-list [data-view-grade-section='grade9']")).toHaveCount(8);
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
   await expect(page.locator("#exam-viewer-modal")).toBeVisible();
+  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9\\1)");
   await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv2")).not.toBeEmpty();
+  await page.locator("#exam-viewer-modal-close").click();
+
+  await page.locator('[data-view-date="range"]').click();
+  await page.locator("#exam-viewer-date-from").fill("2026-12-21");
+  await page.locator("#exam-viewer-date-to").fill("2026-12-21");
+  await page.locator("#exam-viewer-apply-range").click();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-title")).toContainText("الاثنين");
+  await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
+  await expect(page.locator("#exam-viewer-list")).toContainText("(9\\2)");
 
   expect(calls.some((call) => call.action === "save_state")).toBe(false);
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
