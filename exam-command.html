@@ -953,10 +953,6 @@
       </div>
       <p class="text-[11px] text-slate-600">يعرض النظام معلمي الاحتياط المخصصين لهذه الفترة فقط. عند الاستبدال يُنقل المراقب السابق إلى الاحتياط ويُحفظ التبديل، بعد التحقق من التخصص والتصحيح وعدم تكرار التكليف.</p>
       <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم الاحتياط..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
-      <label class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-900 cursor-pointer">
-        <input id="chk-swap-override" type="checkbox" class="accent-rose-600 w-3.5 h-3.5" />
-        <span>السماح بتجاوز استثنائي موثق (يُحفظ في سجل التعديلات)</span>
-      </label>
       <div id="modal-swap-list" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
   </div>
@@ -5810,7 +5806,6 @@
       state.swapTarget = { uid, role: Number(role) };
       document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • ${period.teachers.length}/${period.required} احتياط`;
       document.getElementById('modal-swap-search').value = '';
-      document.getElementById('chk-swap-override').checked = false;
       renderSwapCandidates();
       document.getElementById('modal-swap').classList.remove('hidden');
     }
@@ -5821,7 +5816,6 @@
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
       const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
-      const allowOverride = document.getElementById('chk-swap-override').checked;
       const otherInv = role === 1 ? c.inv2 : c.inv1;
       const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
       const standbyIds = new Set((period?.teachers || []).map(teacher => teacher.id));
@@ -5858,14 +5852,14 @@
         });
 
       document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok }) => {
-        const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
+        const canSelect = ok;
         return `
           <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
             <div class="min-w-0">
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${t.hours} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
               <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ احتياط مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
             </div>
-            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : (allowOverride ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed')} px-3 py-1 rounded-lg font-bold shrink-0">
+            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
               ${ok ? 'استبدال' : (allowOverride ? 'تجاوز' : 'محظور')}
             </button>
           </div>
@@ -5879,7 +5873,6 @@
       openSwapModal(btn.dataset.swapUid, parseInt(btn.dataset.swapRole, 10));
     });
     document.getElementById('modal-swap-search').addEventListener('input', renderSwapCandidates);
-    document.getElementById('chk-swap-override').addEventListener('change', renderSwapCandidates);
     document.getElementById('btn-close-swap').addEventListener('click', () => document.getElementById('modal-swap').classList.add('hidden'));
 
     function cloneAssignmentSnapshot() {
