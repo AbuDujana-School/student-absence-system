@@ -2616,7 +2616,7 @@
           const tm = teacherMap[t.id];
           tm.hours += c.hours;
           tm.daysSet.add(c.date);
-          tm.maxDayIdx = Math.max(tm.maxDayIdx, ExamConfig.EXAM_DATES_ORDER.indexOf(c.date));
+          tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDates.indexOf(c.date));
           if (isAfternoon(c)) tm.afternoonCount++;
           tm.slots.push(c);
         }
@@ -2703,7 +2703,7 @@
           const t = teacherMap[id];
           t.hours = t.slots.reduce((s, x) => s + x.hours, 0);
           t.daysSet = new Set(t.slots.map(x => x.date));
-          t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, ExamConfig.EXAM_DATES_ORDER.indexOf(x.date)), -1);
+          t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, activeDates.indexOf(x.date)), -1);
           t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
         };
 
@@ -2769,13 +2769,13 @@
           let swapped = false;
           for (const cLate of lateT.slots) {
             if (state.lockedCommittees[cLate.uid]) continue;
-            if (ExamConfig.EXAM_DATES_ORDER.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
+            if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
             if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap)) continue;
             if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
             for (const cEarly of earlyT.slots) {
               if (state.lockedCommittees[cEarly.uid]) continue;
               if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
-              if (ExamConfig.EXAM_DATES_ORDER.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
+              if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
               if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap)) continue;
               if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
               const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
