@@ -549,7 +549,8 @@ function buildPrintCenterPayload() {
       : index === 1 ? "المعلم الثاني للاختبار"
       : `معلم اختبار ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
-    subject: "غير محدد (يراقب الكل)",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
     excludedDates: []
   }));
   const dates = {
@@ -603,7 +604,8 @@ function buildAllocationPolicyPayload() {
     nat: index < 2 ? "غير محدد" : (index % 2 === 0 ? "عماني" : "وافد"),
     nationalityNeedsReview: index < 2,
     classificationNeedsReview: index < 2,
-    subject: "غير محدد (يراقب الكل)",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
     excludedDates: []
   }));
   const dates = {
