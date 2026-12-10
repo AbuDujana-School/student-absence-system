@@ -1408,20 +1408,38 @@
         if (Number(parsed.schemaVersion) >= 6) {
           if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
+          const stageIds = new Set();
+          const committeeNumbers = new Set();
+          const validStages = parsed.examStages.every(stage => {
+            if (!stage || typeof stage.id !== 'string' || !stage.id.trim() ||
+                stageIds.has(stage.id) || typeof stage.label !== 'string' || !stage.label.trim() ||
+                !Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length ||
+                stage.committeeNumbers.length > 100) return false;
+            stageIds.add(stage.id);
+            for (const num of stage.committeeNumbers) {
+              if (!Number.isSafeInteger(num) || num < 1 || committeeNumbers.has(num)) return false;
+              committeeNumbers.add(num);
+            }
+            return Number(stage.sections || stage.committeeNumbers.length) === stage.committeeNumbers.length;
+          });
+          if (!validStages) return false;
           const ids = new Set();
           const validSchedule = parsed.examSchedule.every(ex =>
             ex && typeof ex.id === 'string' && ex.id.trim() &&
             !ids.has(ex.id) && (ids.add(ex.id), true) &&
+            typeof ex.stageId === 'string' && stageIds.has(ex.stageId) &&
             typeof ex.grade === 'string' && ex.grade.trim() &&
+            parsed.examStages.find(stage => stage.id === ex.stageId)?.label === ex.grade &&
             typeof ex.subject === 'string' && ex.subject.trim() &&
             /^\d{4}\/\d{2}\/\d{2}$/.test(String(ex.date || '')) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.start || '')) &&
             /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.end || '')) &&
+            Number.isSafeInteger(ex.startMin) && Number.isSafeInteger(ex.endMin) &&
             Number(ex.endMin) > Number(ex.startMin)
           );
           if (!validSchedule) return false;
           state.examSchedule = parsed.examSchedule.map(ex => ({ ...ex }));
-          state.examStages = parsed.examStages.map(stage => ({ ...stage, committeeNumbers: Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers.slice() : [] }));
+          state.examStages = parsed.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
         } else {
           // Version 5 had no editable schedule. Preserve every existing committee ID
           // by migrating the exact built-in 29-record schedule without touching assignments.
