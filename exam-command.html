@@ -920,9 +920,10 @@
             <div id="modal-comm-inv1-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv1-meta" class="text-[11px] text-slate-600 font-semibold"></div>
           </div>
-          <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
-            🔄 تبديل
-          </button>
+          <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-day-exchange-pick="1" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
+          </div>
         </div>
 
         <div class="border border-indigo-200 bg-indigo-50/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
@@ -931,9 +932,10 @@
             <div id="modal-comm-inv2-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv2-meta" class="text-[11px] text-slate-600 font-semibold"></div>
           </div>
-          <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
-            🔄 تبديل
-          </button>
+          <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-day-exchange-pick="2" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
+          </div>
         </div>
       </div>
     </div>
@@ -944,17 +946,33 @@
     <div class="glass-light rounded-3xl max-w-lg w-full p-5 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 class="font-black text-slate-900 text-base">التبديل اليدوي الآمن للمراقب</h3>
+          <h3 class="font-black text-slate-900 text-base">استبدال المراقب باحتياط الفترة</h3>
           <p id="modal-swap-info" class="text-xs font-bold text-teal-700"></p>
         </div>
         <button id="btn-close-swap" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <input id="modal-swap-search" type="text" placeholder="ابحث عن المعلم البديل..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
+      <p class="text-[11px] text-slate-600">يعرض النظام معلمي الاحتياط المخصصين لهذه الفترة فقط. عند الاستبدال يُنقل المراقب السابق إلى الاحتياط ويُحفظ التبديل، بعد التحقق من التخصص والتصحيح وعدم تكرار التكليف.</p>
+      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم الاحتياط..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
       <label class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-900 cursor-pointer">
         <input id="chk-swap-override" type="checkbox" class="accent-rose-600 w-3.5 h-3.5" />
         <span>السماح بتجاوز استثنائي موثق (يُحفظ في سجل التعديلات)</span>
       </label>
       <div id="modal-swap-list" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
+    </div>
+  </div>
+
+  <div id="modal-duty-exchange" class="no-print hidden fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-duty-exchange-title">
+    <div class="glass-light rounded-3xl max-w-2xl w-full max-h-[88vh] p-5 space-y-3 flex flex-col">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="modal-duty-exchange-title" class="font-black text-slate-900 text-base">تبادل المراقبة بين يومين</h3>
+          <p id="modal-duty-exchange-info" class="text-xs font-bold text-indigo-700 mt-1"></p>
+        </div>
+        <button id="btn-close-duty-exchange" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold">إغلاق</button>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات والاحتياط قبل الحفظ.</p>
+      <input id="modal-duty-exchange-search" type="search" placeholder="ابحث باسم المعلم أو المادة أو التاريخ..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
+      <div id="modal-duty-exchange-list" class="min-h-0 flex-1 max-h-[55vh] overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
   </div>
 
@@ -1838,6 +1856,7 @@
       enableGradingRelease: true,
       editingExcuseTeacherId: null,
       swapTarget: null,
+      dutyExchangeTarget: null,
       activeCommitteeUid: null,
       pendingPreview: null,
       confirmCallback: null,
@@ -5148,6 +5167,11 @@
       if (!pickBtn || !state.activeCommitteeUid) return;
       openSwapModal(state.activeCommitteeUid, parseInt(pickBtn.dataset.commPick, 10));
     });
+    document.getElementById('modal-committee').addEventListener('click', (e) => {
+      const exchangeBtn = e.target.closest('[data-day-exchange-pick]');
+      if (!exchangeBtn || !state.activeCommitteeUid) return;
+      openDutyExchangeModal(state.activeCommitteeUid, parseInt(exchangeBtn.dataset.dayExchangePick, 10));
+    });
 
     // Grade 11 Checklists & Stage Committee Clicks
     document.getElementById('stage-exams-grid').addEventListener('click', (e) => {
@@ -5428,12 +5452,17 @@
       showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
     });
 
-    // Safe Manual Swap Modal (Blocks invalid candidates unless exception override enabled)
+    // Safe same-period standby replacement. The outgoing monitor becomes a pinned standby.
     function openSwapModal(uid, role) {
       const c = (state.assignments || []).find(x => x.uid === uid);
-      if (!c) return;
-      state.swapTarget = { uid, role };
-      document.getElementById('modal-swap-info').textContent = `${c.subject} (${c.committeeLabel}) • ${c.day} ${c.date} (${c.start}-${c.end})`;
+      if (!c || ![1,2].includes(Number(role))) return;
+      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
+      if (!period || !period.teachers.length) {
+        showToast('لا يوجد احتياط متاح لهذه الفترة. أعد التوزيع أو راجع أهلية الاحتياط.', 'warning');
+        return;
+      }
+      state.swapTarget = { uid, role: Number(role) };
+      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • ${period.teachers.length}/${period.required} احتياط`;
       document.getElementById('modal-swap-search').value = '';
       document.getElementById('chk-swap-override').checked = false;
       renderSwapCandidates();
@@ -5445,23 +5474,29 @@
       const { uid, role } = state.swapTarget;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
-      const q = document.getElementById('modal-swap-search').value.trim().toLowerCase();
+      const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
       const allowOverride = document.getElementById('chk-swap-override').checked;
       const otherInv = role === 1 ? c.inv2 : c.inv1;
-
+      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
+      const standbyIds = new Set((period?.teachers || []).map(teacher => teacher.id));
       const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const evaluated = state.teacherStats
-        .filter(t => (!otherInv || t.id !== otherInv.id) && (!q || t.name.toLowerCase().includes(q)))
+        .filter(t => standbyIds.has(t.id) && (!otherInv || t.id !== otherInv.id) &&
+          (!q || String(t.name || '').toLocaleLowerCase('ar').includes(q)))
         .map(t => {
           const issues = [];
-          if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تخصص المادة');
+          if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تعارض التخصص');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
-          if (t.slots.some(s => s.uid !== c.uid && s.date === c.date)) issues.push('ممنوع أكثر من مراقبة في اليوم نفسه');
+          if (t.slots.some(slot => slot.uid !== c.uid && slot.date === c.date)) issues.push('مكلف بمراقبة أخرى في اليوم نفسه');
+          if (isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
+              !(state.standbyManualByPeriod?.[getExamPeriodKey(c)] || []).map(String).includes(String(t.id))) {
+            issues.push('مثبت احتياطًا لفترة أخرى في اليوم نفسه');
+          }
           const pairingPreferred = hasConfirmedNationality(otherInv) && hasConfirmedNationality(t) && t.nat !== otherInv.nat;
           return { t, issues, ok: issues.length === 0, pairingPreferred };
         })
-        .sort((a, b) => {
+        .sort((a,b) => {
           if (a.ok !== b.ok) return Number(b.ok) - Number(a.ok);
           if (a.t.hours !== b.t.hours) return a.t.hours - b.t.hours;
           if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;
@@ -5472,25 +5507,24 @@
           const restedA = gapA >= 2, restedB = gapB >= 2;
           if (restedA !== restedB) return restedA ? -1 : 1;
           if (gapA !== gapB) return gapB - gapA;
-          // Mixed nationality is only a final preference after workload and rest.
           if (a.pairingPreferred !== b.pairingPreferred) return a.pairingPreferred ? -1 : 1;
           return a.t.name.localeCompare(b.t.name, 'ar');
         });
 
-      document.getElementById('modal-swap-list').innerHTML = evaluated.map(({ t, issues, ok }) => {
+      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok }) => {
         const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
         return `
-          <div class="flex items-center justify-between p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
-            <div>
+          <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
+            <div class="min-w-0">
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${t.hours} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
-              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ متاح ومطابق لجميع الشروط' : `⛔ ${issues.join(' • ')}`}</div>
+              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ احتياط مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
             </div>
-            <button data-confirm-swap="${t.id}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : (allowOverride ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed')} px-3 py-1 rounded-lg font-bold">
-              ${ok ? 'اختيار' : (allowOverride ? 'تجاوز' : 'محظور')}
+            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : (allowOverride ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed')} px-3 py-1 rounded-lg font-bold shrink-0">
+              ${ok ? 'استبدال' : (allowOverride ? 'تجاوز' : 'محظور')}
             </button>
           </div>
         `;
-      }).join('');
+      }).join('') : '<p class="p-4 text-xs font-bold text-amber-800">لا يوجد معلم احتياط مؤهل في هذه الفترة يمكنه استبدال المراقب الحالي.</p>';
     }
 
     document.getElementById('tbody-committees').addEventListener('click', (e) => {
