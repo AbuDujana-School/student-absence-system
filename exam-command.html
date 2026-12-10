@@ -2710,13 +2710,6 @@
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
           !hasSameDay(teacherMap[teacher.id], c);
-        const hasEligibleOppositeForPair = (incoming, other, committee) => {
-          if (!hasKnownNationality(incoming) || !hasKnownNationality(other) || incoming.nat !== other.nat) return false;
-          return allTeachers.some(candidate =>
-            candidate.id !== incoming.id && hasKnownNationality(candidate) && candidate.nat !== other.nat &&
-            isEligibleForCommittee(candidate, committee, other.id)
-          );
-        };
 
         function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
           const curDayIdx = activeDates.indexOf(c.date);
@@ -2818,6 +2811,7 @@
         }
 
         // Pass 3: Hours Fairness Swaps (skipping locked committees)
+        // Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.
         for (let iter = 0; iter < 600; iter++) {
           const list = Object.values(teacherMap).sort((a, b) => b.hours - a.hours || b.daysSet.size - a.daysSet.size);
           const maxT = list[0], minT = list[list.length - 1];
@@ -2830,7 +2824,6 @@
             const isInv1Max = cMax.inv1.id === maxT.id;
             if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
             const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
-            if (hasEligibleOppositeForPair(minT, otherPartner, cMax)) continue;
 
             if (!hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
               maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
@@ -2849,7 +2842,6 @@
               if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
               const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
               const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
-              if (hasEligibleOppositeForPair(minT, otherForMax, cMax) || hasEligibleOppositeForPair(maxT, otherForMin, cMin)) continue;
 
               const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
               const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
@@ -2892,7 +2884,6 @@
               const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
               const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
               const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
-              if (hasEligibleOppositeForPair(earlyT, otherForLate, cLate) || hasEligibleOppositeForPair(lateT, otherForEarly, cEarly)) continue;
               if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
               if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
 
