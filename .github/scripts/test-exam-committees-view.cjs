@@ -21,9 +21,9 @@ assert.match(html, /id="exam-viewer-date-from" type="date"/);
 assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
-assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render its own three grade columns');
+assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render stage columns');
+assert.match(html, /const gradeDefinitions = state\.examStages\.map\(function \(stage\)/, 'Viewer stage groups must be driven by the canonical stage registry');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
-  assert.ok(html.includes('key: "' + grade + '"'), 'Missing a grade group definition for ' + grade);
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
   assert.ok(html.includes('.exam-viewer-card[data-grade-tone="' + grade + '"]'), 'Missing distinct committee card colors for ' + grade);
 }
@@ -48,7 +48,11 @@ assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing 
 assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
-assert.ok(html.includes('return String(gradeNumber) + "/" + String(sectionNumber);'), 'Committee labels must preserve the requested visible order, e.g. 9/1');
+assert.ok(html.includes('if (grade === "تاسع") return "9/"'), 'Ninth-grade committee labels must preserve the requested visible order, e.g. 9/1');
+assert.ok(html.includes('function renderScheduleManager()'), 'The official schedule manager must render editable records');
+assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
+assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
+assert.ok(html.includes('data-view-grade="all"'), 'Viewer must retain an all-stages filter');
 assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?state\.assignments[\s\S]*?getActiveCommittees\(\)/, 'Viewer must combine the existing schedule and saved assignments');
 assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
 assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');
