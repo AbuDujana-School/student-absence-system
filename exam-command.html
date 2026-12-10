@@ -12,6 +12,15 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
+
+    /* Explicitly override utility-class text color for light-theme header actions. */
+    body.theme-light button#btn-exam-refresh#btn-exam-refresh,
+    body.theme-light button#btn-back-school#btn-back-school {
+      color: #172033 !important;
+      -webkit-text-fill-color: #172033 !important;
+      background: rgba(15,23,42,.08) !important;
+      border-color: rgba(15,23,42,.20) !important;
+    }
   </style>
   <style>
     body {
@@ -147,8 +156,6 @@
     body.exam-readonly #tab-teachers,
     body.exam-readonly #stage-g11-toolbar,
     body.exam-readonly #modal-swap,
-    body.exam-readonly #btn-preset-70-70,
-    body.exam-readonly #btn-reset-teachers,
     body.exam-readonly #btn-clear-teachers,
     body.exam-readonly #btn-delete-all-teachers,
     body.exam-readonly #btn-delete-selected-teachers,
@@ -263,6 +270,81 @@
     html.exam-committees-viewer body > :not(#exam-boot-overlay):not(#exam-viewer-root):not(script):not(style) { display: none !important; }
     html.exam-committees-viewer body > #exam-viewer-root { display: block !important; }
     html.exam-committees-viewer body.exam-booting > #exam-viewer-root { visibility: hidden !important; }
+  
+    /* High-contrast, accessible exam controls in both themes. */
+    .teacher-filter-control{min-height:42px;padding:9px 13px;border:1px solid #94a3b8;border-radius:12px;background:#fff!important;color:#172033!important;font-size:12px;font-weight:800;box-shadow:0 2px 7px rgba(15,23,42,.07);outline-offset:2px}
+    .teacher-filter-control:focus{border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(20,184,166,.18)}
+    .teacher-filter-search{min-width:190px;flex:1 1 190px}
+    #tab-teachers #teacher-group-overview>section{background:linear-gradient(145deg,#173b52,#1d4b58 58%,#234c43)!important;border:1px solid rgba(94,234,212,.42)!important;color:#f8fafc!important;box-shadow:0 12px 26px rgba(2,6,23,.20)!important}
+    #tab-teachers #teacher-group-overview>section :is(b,p,span){color:#f8fafc}
+    #tab-teachers #teacher-group-overview>section .text-slate-200{color:#e2e8f0!important}
+    #tab-teachers #teacher-group-overview>section .text-slate-300{color:#cbd5e1!important}
+    #tab-teachers #teacher-group-overview>section .text-teal-200{color:#99f6e4!important}
+    #tab-teachers #teacher-group-overview>section .bg-white\/15{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.18)}
+    #tab-teachers #teacher-group-overview>section .bg-emerald-500\/20{background:#065f46!important;color:#ecfdf5!important}
+    #tab-teachers #teacher-group-overview>section .bg-amber-500\/20{background:#92400e!important;color:#fffbeb!important}
+    #tab-teachers #teacher-group-overview>section .bg-rose-500\/20{background:#9f1239!important;color:#fff1f2!important}
+    #tab-teachers #tbody-manage-teachers tr:hover{background:#ecfeff!important}
+    #tab-teachers #tbody-manage-teachers input[type=text],#tab-teachers #tbody-manage-teachers select{min-height:36px;color:#172033!important;background:#fff!important;border-color:#94a3b8!important}
+    #tab-teachers #tbody-manage-teachers button{font-weight:900}
+    body.theme-light #tab-teachers .glass-light{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section{background:linear-gradient(145deg,#f0fdfa,#e0f2fe 60%,#f8fafc)!important;border:1px solid #94a3b8!important;color:#172033!important;box-shadow:0 10px 24px rgba(15,23,42,.10)!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section :is(b,p,span){color:#172033!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .text-slate-200,
+    body.theme-light #tab-teachers #teacher-group-overview>section .text-slate-300{color:#334155!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .text-teal-200{color:#115e59!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .bg-white\/15{background:#dbeafe!important;border-color:#93c5fd!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .bg-emerald-500\/20{background:#d1fae5!important;color:#065f46!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .bg-amber-500\/20{background:#fef3c7!important;color:#92400e!important}
+    body.theme-light #tab-teachers #teacher-group-overview>section .bg-rose-500\/20{background:#ffe4e6!important;color:#9f1239!important}
+    body.theme-light #tab-teachers .teacher-filter-control{background:#fff!important;color:#172033!important;border-color:#64748b!important}
+    body.theme-light #tab-teachers .teacher-filter-control::placeholder{color:#64748b!important;opacity:1}
+    body.theme-light #exam-viewer-root .glass-panel{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+    body.theme-light #exam-viewer-root :is(h2,h3){color:#172033!important}
+    body.theme-light #exam-viewer-root .exam-viewer-filter{background:#f1f5f9!important;color:#172033!important;border-color:#64748b!important}
+    body.theme-light #exam-viewer-root .exam-viewer-filter:hover{background:#e2e8f0!important}
+    body.theme-light #exam-viewer-root .exam-viewer-filter.is-active{background:linear-gradient(135deg,#0f766e,#0d9488)!important;color:#fff!important;border-color:#0f766e!important}
+    body.theme-light #exam-viewer-data-note{background:#eff6ff!important;color:#1e3a8a!important;border-color:#93c5fd!important}
+    body.theme-light #exam-viewer-empty{background:#fff!important;color:#334155!important;border-color:#cbd5e1!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-group{background:linear-gradient(145deg,#f8fafc,#eef2ff)!important;border-color:#94a3b8!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-heading{border-bottom-color:#cbd5e1!important;background:linear-gradient(110deg,#d1fae5,#dbeafe,#fef3c7)!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-title{color:#172033!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-date{color:#334155!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-count{background:#fff!important;color:#172033!important;border-color:#94a3b8!important}
+    body.theme-light #exam-viewer-root .exam-viewer-grade-section{background:#fff!important;border-color:#94a3b8!important}
+    body.theme-light #exam-viewer-root .exam-viewer-grade-title{color:#172033!important}
+    body.theme-light #exam-viewer-root .exam-viewer-grade-count{color:#475569!important}
+    body.theme-light #exam-viewer-root .exam-viewer-card{background:#fff!important;border-color:#94a3b8!important}
+    body.theme-light #exam-viewer-root .exam-viewer-card-title{color:#172033!important}
+    body.theme-light #exam-viewer-root .exam-viewer-card :is(span,small,strong){color:#334155}
+    body.theme-light #exam-viewer-root .exam-viewer-card .exam-viewer-class-code{color:#172033!important}
+    @media(max-width:640px){.teacher-filter-control{width:100%;min-width:0}.teacher-filter-search{flex-basis:100%}#tab-teachers #teacher-group-overview{grid-template-columns:1fr!important}}
+
+  
+    /* Keep header actions and import controls legible over the light glass surface. */
+    html body.theme-light #btn-exam-refresh.text-white,
+    html body.theme-light #btn-back-school.text-white,
+    html body.theme-light #exam-viewer-root header a[data-return-school]{
+      background:rgba(15,23,42,.08)!important;color:#172033!important;
+      border-color:rgba(15,23,42,.20)!important;
+    }
+    html body.theme-light header.glass-panel button#btn-exam-refresh.text-white,
+    html body.theme-light header.glass-panel button#btn-back-school.text-white{
+      color:#172033!important;
+      background:rgba(15,23,42,.08)!important;
+      border-color:rgba(15,23,42,.20)!important;
+    }
+    body.theme-light #btn-exam-refresh:hover,
+    body.theme-light #btn-back-school:hover,
+    body.theme-light #exam-viewer-root header a[data-return-school]:hover{background:rgba(15,23,42,.13)!important}
+    body.theme-light #exam-cloud-status{background:#e2e8f0!important;color:#334155!important;border-color:#cbd5e1!important}
+    body.theme-light #grading-release-label{background:#f1f5f9!important;color:#172033!important;border-color:#94a3b8!important}
+    body.theme-light #btn-import-school-teachers{background:#d1fae5!important;color:#065f46!important;border-color:#6ee7b7!important}
+    body.theme-light #btn-export-json{background:#d1fae5!important;color:#065f46!important;border-color:#6ee7b7!important}
+    body.theme-light #label-import-exam-backup{background:#dbeafe!important;color:#1e40af!important;border-color:#93c5fd!important}
+    body.theme-light #tab-teachers textarea{color:#172033!important;background:#fff!important;border-color:#94a3b8!important}
+    body.theme-light #tab-teachers textarea::placeholder{color:#64748b!important;opacity:1}
+
   </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -832,7 +914,7 @@
           <p class="text-xs text-slate-300 mt-1">استيراد أسماء المدرسة وتصنيفاتها فقط؛ الجنسية وأيام التفريغ وتعديلات هذا القسم تحفظ مستقلة داخل كنترول الاختبارات.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
+          <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
             <input id="chk-grading-release" type="checkbox" checked class="accent-teal-400 w-4 h-4" />
             <span>تفريغ التصحيح المتسلسل</span>
           </label>
@@ -840,16 +922,10 @@
           <button id="btn-export-json" class="bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/40 text-emerald-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
             💾 نسخة احتياطية كاملة
           </button>
-          <label class="bg-sky-500/25 hover:bg-sky-500/40 border border-sky-300/40 text-sky-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
+          <label id="label-import-exam-backup" class="bg-sky-500/25 hover:bg-sky-500/40 border border-sky-300/40 text-sky-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
             📂 استيراد نسخة
             <input id="input-import-json" type="file" accept=".json" class="hidden" />
           </label>
-          <button id="btn-preset-70-70" class="bg-indigo-500/30 hover:bg-indigo-500/45 border border-indigo-300/40 text-white px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
-            تجريبي 70+70
-          </button>
-          <button id="btn-reset-teachers" class="bg-white/15 hover:bg-white/25 border border-white/20 text-white px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
-            تجريبي 45+25
-          </button>
         </div>
       </div>
 
@@ -899,7 +975,7 @@
       <div class="glass-light rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <div>
-            <h3 class="font-black text-slate-900 text-base">شريط الفرز، التخصصات، وأيام الأعذار</h3>
+            <h3 class="font-black text-slate-900 text-base">شريط الفرز والتخصصات وأيام الاعتذار</h3>
             <p class="text-xs text-slate-500">تعديل أي معلم يضع إشارة لإعادة احتساب التوزيع تلقائياً.</p>
           </div>
           <div class="flex flex-wrap gap-2 text-xs font-bold">
@@ -911,16 +987,21 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-3 rounded-2xl">
-          <select id="t-filter-nat" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+          <select id="t-filter-nat" aria-label="فرز حسب الجنسية" title="فرز حسب الجنسية" class="teacher-filter-control">
             <option value="all">الكل (عماني + وافد)</option>
             <option value="عماني">العمانيون فقط</option>
             <option value="وافد">الوافدون فقط</option>
             <option value="غير محدد">الجنسية بحاجة للتأكيد</option>
           </select>
-          <select id="t-filter-subject" class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white">
+          <select id="t-filter-subject" aria-label="فرز حسب التخصص" title="فرز حسب التخصص" class="teacher-filter-control">
             <option value="all">كل التخصصات</option>
           </select>
-          <input id="t-filter-search" type="text" placeholder="ابحث بالاسم..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-44 bg-white focus:outline-none focus:border-teal-600" />
+          <select id="t-filter-excuse" aria-label="فرز حسب أيام الاعتذار" title="فرز حسب أيام الاعتذار" class="teacher-filter-control">
+            <option value="all">كل أيام الاعتذار</option>
+            <option value="has">لديهم أيام اعتذار</option>
+            <option value="none">بدون أيام اعتذار</option>
+          </select>
+          <input id="t-filter-search" type="text" placeholder="ابحث باسم المعلم..." aria-label="البحث باسم المعلم" class="teacher-filter-control teacher-filter-search" />
           <div class="flex-1"></div>
           <button id="btn-select-visible" class="bg-white hover:bg-slate-200 border border-slate-300 text-slate-800 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">تحديد المعروضين</button>
           <button id="btn-unselect-all" class="bg-white hover:bg-slate-200 border border-slate-300 text-slate-600 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">إلغاء التحديد</button>
@@ -1885,7 +1966,7 @@
         '#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
         '#btn-bulk-expat','#btn-bulk-smart','#btn-apply-bulk-subject','#btn-apply-bulk-omani',
         '#btn-apply-bulk-expat','#btn-clear-teachers','#btn-delete-all-teachers',
-        '#btn-delete-selected-teachers','#btn-preset-70-70','#btn-reset-teachers',
+        '#btn-delete-selected-teachers',
         '#btn-save-excuse','#btn-clear-excuse','#btn-confirm-preview',
         '#btn-export-json','#btn-export-csv','#input-import-json',
         '#btn-select-visible','#btn-unselect-all','#chk-grading-release',
@@ -3363,7 +3444,11 @@
     }
 
     function populateSubjectDropdowns() {
-      document.getElementById('t-filter-subject').innerHTML = '<option value="all">كل التخصصات</option>' + ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
+      const subjectFilter = document.getElementById('t-filter-subject');
+      const selectedSubject = subjectFilter.value || 'all';
+      subjectFilter.innerHTML = '<option value="all">كل التخصصات</option>' + ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
+      if ([...subjectFilter.options].some(option => option.value === selectedSubject)) subjectFilter.value = selectedSubject;
+      document.getElementById('t-filter-excuse').innerHTML = '<option value="all">كل أيام الاعتذار</option><option value="has">لديهم أيام اعتذار</option><option value="none">بدون أيام اعتذار</option>' + ExamConfig.EXAM_DATES_ORDER.map(date => `<option value="${SecurityUtils.escapeHtml(date)}">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date)}</option>`).join('');
       document.getElementById('bulk-assign-subject').innerHTML = ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
     }
 
@@ -3373,7 +3458,7 @@
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     function stableSchoolTeacherId(name){let hash=2166136261;for(const char of normalizeTeacherDirectoryName(name)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return'school_'+(hash>>>0).toString(36);}
     async function importSchoolTeacherDirectory(){if(examCloudAccess?.canManage!==true){showToast('استيراد الدليل متاح لمدير كنترول الاختبارات فقط.','error');return;}const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
-    function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
+    function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,excuseVal=document.getElementById('t-filter-excuse')?.value||'all',searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{const excluded=Array.isArray(t.excludedDates)?t.excludedDates:[];if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;if(excuseVal==='has'&&!excluded.length)return false;if(excuseVal==='none'&&excluded.length)return false;if(excuseVal!=='all'&&excuseVal!=='has'&&excuseVal!=='none'&&!excluded.includes(excuseVal))return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
     function renderTeacherDirectoryOverview(groups){const root=document.getElementById('teacher-group-overview');if(!root)return;root.innerHTML=groups.length?groups.map(group=>{const names=group.teachers.map(t=>SecurityUtils.escapeHtml(t.name)).join('، '),days=ExamConfig.EXAM_DATES_ORDER.map(date=>{const dayNames=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return dayNames.length?`<p class="mt-1 text-[10px] text-slate-600"><b>${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}:</b> ${dayNames.join('، ')}</p>`:'';}).join('');return`<section class="rounded-2xl border border-white/15 bg-white/10 p-4 text-white shadow-lg"><div class="flex items-center justify-between gap-2"><b class="text-sm">${SecurityUtils.escapeHtml(group.label)}</b><span class="rounded-full bg-white/15 px-2 py-1 text-[10px]">${group.teachers.length} معلم</span></div><p class="mt-2 text-[10px] leading-5 text-slate-200">${names}</p><div class="mt-2 flex flex-wrap gap-1 text-[10px]"><span class="rounded-full bg-emerald-500/20 px-2 py-1">عماني ${group.teachers.filter(t=>t.nat==='عماني').length}</span><span class="rounded-full bg-amber-500/20 px-2 py-1">وافد ${group.teachers.filter(t=>t.nat==='وافد').length}</span><span class="rounded-full bg-rose-500/20 px-2 py-1">غير مؤكد ${group.teachers.filter(t=>t.nat==='غير محدد').length}</span></div>${days?`<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b>${days}</div>`:'<p class="mt-3 text-[10px] text-slate-300">لم تحدد أيام التفريغ بعد.</p>'}</section>`;}).join(''):'<div class="rounded-2xl border border-dashed border-white/20 p-4 text-center text-xs text-slate-300">استورد دليل المدرسة لعرض الأسماء حسب الأقسام.</div>';}
     function renderTeachers(){const all=[...state.teachers.omani,...state.teachers.expat];document.getElementById('omani-badge').textContent=all.filter(t=>t.nat==='عماني').length;document.getElementById('expat-badge').textContent=all.filter(t=>t.nat==='وافد').length;document.getElementById('unknown-nat-badge').textContent=all.filter(t=>t.nat==='غير محدد').length;document.getElementById('unassigned-badge').textContent=all.filter(t=>t.classificationNeedsReview===true||!t.subject||t.subject==='غير محدد (يراقب الكل)').length;document.getElementById('selected-teachers-count').textContent=state.selectedTeacherIds.size;const statsById=Object.fromEntries((state.teacherStats||[]).map(t=>[t.id,t])),filtered=getFilteredTeachersList(),groups=getTeacherDirectoryGroups(filtered);renderTeacherDirectoryOverview(getTeacherDirectoryGroups(all));const tbody=document.getElementById('tbody-manage-teachers');if(!filtered.length){tbody.innerHTML='<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">لا يوجد معلمون مطابقون للبحث</td></tr>';}else{let rowNumber=0;tbody.innerHTML=groups.map(group=>{const dayBadges=ExamConfig.EXAM_DATES_ORDER.map(date=>{const names=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return names.length?`<span class="inline-flex rounded-full bg-teal-50 text-teal-800 px-2 py-1 text-[10px] mr-1 mb-1">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}: ${names.join('، ')}</span>`:'';}).join(''),heading=`<tr class="bg-slate-100"><td colspan="8" class="px-3 py-3 border-y border-slate-200"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-900">${SecurityUtils.escapeHtml(group.label)}</b><span class="text-[10px] font-bold text-slate-600">${group.teachers.length} معلم • ${group.teachers.filter(t=>t.nat==='عماني').length} عماني • ${group.teachers.filter(t=>t.nat==='وافد').length} وافد • ${group.teachers.filter(t=>t.nat==='غير محدد').length} غير مؤكد</span></div>${dayBadges||'<div class="mt-1 text-[10px] text-slate-500">أيام التفريغ للتصحيح: لم تحدد بعد</div>'}</td></tr>`,rows=group.teachers.map(t=>{rowNumber++;const subject=t.subject||'غير محدد (يراقب الكل)',exc=(t.excludedDates||[]).length,stats=statsById[t.id],natLabel=t.nat==='غير محدد'?'حدد الجنسية':t.nat,natStyle=t.nat==='عماني'?'bg-emerald-100 text-emerald-800':t.nat==='وافد'?'bg-amber-100 text-amber-800':'bg-rose-100 text-rose-800';return`<tr class="hover:bg-slate-50"><td class="p-2.5 text-center"><input type="checkbox" data-sel-teacher="${t.id}" ${state.selectedTeacherIds.has(t.id)?'checked':''} class="accent-teal-700 w-4 h-4 cursor-pointer" /></td><td class="p-2.5 text-center text-slate-400 font-bold">${rowNumber}</td><td class="p-2.5"><input type="text" data-row-name="${t.id}" value="${SecurityUtils.escapeHtml(t.name)}" class="w-full min-w-36 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-extrabold text-slate-800 bg-white" aria-label="تعديل الاسم" /></td><td class="p-2.5"><button data-toggle-nat="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${natStyle}">${natLabel} ⇄</button></td><td class="p-2.5"><select data-row-subj="${t.id}" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white">${ExamConfig.SUBJECT_OPTIONS.map(opt=>`<option value="${SecurityUtils.escapeHtml(opt)}" ${opt===subject?'selected':''}>${SecurityUtils.escapeHtml(opt)}</option>`).join('')}</select></td><td class="p-2.5 text-center"><button data-open-excuse="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${exc?'bg-rose-100 text-rose-800 border border-rose-300':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${exc?`تفريغ (${exc})`:'تفريغ التصحيح'}</button></td><td class="p-2.5 text-center text-xs font-bold text-teal-800">${stats?`${stats.hours} س`:'—'}</td><td class="p-2.5 text-center"><button data-del-teacher="${t.id}" class="text-rose-600 hover:text-rose-800 text-xs font-bold cursor-pointer">حذف</button></td></tr>`;}).join('');return heading+rows;}).join('');}renderHeaderStats();}
     function renderResults() {
@@ -4264,6 +4349,7 @@
     // Teacher List Filters & Bulk Actions
     document.getElementById('t-filter-nat').addEventListener('change', renderTeachers);
     document.getElementById('t-filter-subject').addEventListener('change', renderTeachers);
+    document.getElementById('t-filter-excuse').addEventListener('change', renderTeachers);
     document.getElementById('t-filter-search').addEventListener('input', renderTeachers);
     document.getElementById('btn-select-visible').addEventListener('click', () => { getFilteredTeachersList().forEach(t => state.selectedTeacherIds.add(t.id)); renderTeachers(); });
     document.getElementById('btn-unselect-all').addEventListener('click', () => { state.selectedTeacherIds.clear(); renderTeachers(); });
@@ -4517,28 +4603,6 @@
     });
 
     // Protected Presets & Clear (Requires Confirm Modal)
-    document.getElementById('btn-preset-70-70').addEventListener('click', () => {
-      openConfirmModal('تحميل بيانات تجريبية (70+70)', 'سيتم استبدال قائمة المعلمين الحالية بـ 140 اسماً تجريبياً وتفعيل الوضع التجريبي.', () => {
-        state.teachers = makeSampleTeachers(70, 70);
-        state.isDemoMode = true;
-        state.lockedCommittees = {};
-        state.selectedTeacherIds.clear();
-        markDistributionDirty('تحميل بيانات تجريبية 70+70');
-        renderAll();
-        showToast('تم تحميل الوضع التجريبي (70+70)', 'info');
-      });
-    });
-    document.getElementById('btn-reset-teachers').addEventListener('click', () => {
-      openConfirmModal('تحميل بيانات تجريبية (45+25)', 'سيتم استبدال قائمة المعلمين الحالية بـ 70 اسماً تجريبياً وتفعيل الوضع التجريبي.', () => {
-        state.teachers = makeSampleTeachers(45, 25);
-        state.isDemoMode = true;
-        state.lockedCommittees = {};
-        state.selectedTeacherIds.clear();
-        markDistributionDirty('تحميل بيانات تجريبية 45+25');
-        renderAll();
-        showToast('تم تحميل الوضع التجريبي (45+25)', 'info');
-      });
-    });
     function handleDeleteAllTeachers() {
       const total = (state.teachers.omani?.length || 0) + (state.teachers.expat?.length || 0);
       if (total === 0) {
@@ -4604,6 +4668,25 @@
     function applyTheme(theme) {
       const isLight = theme === 'light';
       document.body.classList.toggle('theme-light', isLight);
+      // Inline theme tokens keep the small header/import controls readable even
+      // when utility-class colors are supplied by the external Tailwind CDN.
+      const setThemeInline = (id, lightStyles) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        Object.entries(lightStyles).forEach(([property, value]) => {
+          const cssProperty = property.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+          if (isLight) element.style.setProperty(cssProperty, value, 'important');
+          else element.style.removeProperty(cssProperty);
+        });
+      };
+      const mutedAction = { color: '#172033', background: 'rgba(15,23,42,.08)', borderColor: 'rgba(15,23,42,.20)' };
+      setThemeInline('btn-exam-refresh', mutedAction);
+      setThemeInline('btn-back-school', mutedAction);
+      setThemeInline('exam-cloud-status', { color: '#334155', background: '#e2e8f0', borderColor: '#cbd5e1' });
+      setThemeInline('grading-release-label', { color: '#172033', background: '#f1f5f9', borderColor: '#94a3b8' });
+      setThemeInline('btn-import-school-teachers', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
+      setThemeInline('btn-export-json', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
+      setThemeInline('label-import-exam-backup', { color: '#1e40af', background: '#dbeafe', borderColor: '#93c5fd' });
       const iconEl = document.getElementById('theme-toggle-icon');
       const labelEl = document.getElementById('theme-toggle-label');
       if (iconEl) iconEl.textContent = isLight ? '🌙' : '☀️';
@@ -4615,13 +4698,7 @@
     });
     try {
       const savedTheme = localStorage.getItem('exam_invigilation_theme');
-      if (savedTheme === 'light') {
-        document.body.classList.add('theme-light');
-        const iconEl = document.getElementById('theme-toggle-icon');
-        const labelEl = document.getElementById('theme-toggle-label');
-        if (iconEl) iconEl.textContent = '🌙';
-        if (labelEl) labelEl.textContent = 'ليلي';
-      }
+      if (savedTheme === 'light') applyTheme('light');
     } catch (e) {}
 
     // Preserve the original stale-distribution print guard and legacy report dispatcher.

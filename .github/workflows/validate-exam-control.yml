@@ -109,3 +109,11 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run mocked Exam Control role and persistence tests
         run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line
+      - name: Upload Exam Control visual verification screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exam-control-day-night-visual-check
+          path: test-results/exam-control-visual-check/
+          if-no-files-found: warn
+          retention-days: 14

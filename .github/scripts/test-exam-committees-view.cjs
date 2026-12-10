@@ -72,9 +72,9 @@ assert.match(integration, /title: 'الاختبارات النهائية'/, 'Hom
 assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must open the read-only view');
 assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
 assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
-assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
-assert.match(serviceWorker, /abudujana-app-v105/);
-assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
+assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-2/);
+assert.match(serviceWorker, /abudujana-app-v106/);
+assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-2/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
 const end = html.indexOf('<!-- Modal: Generic Confirmation Guard', start);
@@ -109,5 +109,14 @@ assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teache
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
 assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
 assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
+
+
+assert.ok(html.includes('id="t-filter-subject"') && html.includes('id="t-filter-excuse"'), 'Teacher filter bar must expose subject and excuse-day filters');
+assert.match(html, /function getFilteredTeachersList\(\)[\s\S]*?excluded\.includes\(excuseVal\)/, 'Excuse-day filter must filter by the selected actual exam date');
+assert.doesNotMatch(html, /id="btn-preset-70-70"|id="btn-reset-teachers"|makeSampleTeachers\(70, 70\)|makeSampleTeachers\(45, 25\)/, 'Destructive demo presets must be removed');
+assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-filter/, 'Viewer filters must have explicit high-contrast light-theme styling');
+assert.match(html, /body\.theme-light #tab-teachers #teacher-group-overview>section/, 'Teacher department cards must have explicit light-theme text and background contrast');
+assert.ok(integration.includes("querySelectorAll('[id=\"' + HOME_CARD_ID + '\"]')"), 'Home exam card installation must remove duplicate instances');
+assert.ok(integration.includes("querySelectorAll('[id=\"' + ADMIN_CARD_ID + '\"]')"), 'Admin exam card installation must remove duplicate instances');
 
 console.log('Exam committees view separation tests passed.');

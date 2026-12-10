@@ -108,7 +108,11 @@
 
   function installHomeCard() {
     const dashboard = document.getElementById('dashboardSelectionView');
-    if (!dashboard || document.getElementById(HOME_CARD_ID)) return;
+    if (!dashboard) return;
+    const existingCards = [...document.querySelectorAll('[id="' + HOME_CARD_ID + '"]')];
+    if (existingCards.length > 1) existingCards.slice(1).forEach(card => card.remove());
+    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) return;
+    existingCards.forEach(card => card.remove());
     const grid = dashboard.querySelector('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3') || dashboard.querySelector('.grid');
     if (!grid) return;
     const card = createExamCard({
@@ -124,7 +128,11 @@
   function installAdminCard() {
     const menuHome = document.getElementById('tab-dashboard');
     const grid = menuHome?.parentElement;
-    if (!grid || document.getElementById(ADMIN_CARD_ID)) return;
+    if (!grid) return;
+    const existingCards = [...document.querySelectorAll('[id="' + ADMIN_CARD_ID + '"]')];
+    if (existingCards.length > 1) existingCards.slice(1).forEach(card => card.remove());
+    if (existingCards.length === 1 && grid.contains(existingCards[0])) return;
+    existingCards.forEach(card => card.remove());
     const card = document.createElement('button');
     card.type = 'button';
     card.id = ADMIN_CARD_ID;
