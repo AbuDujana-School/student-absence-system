@@ -5027,6 +5027,7 @@
       const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
       const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
       const standbyPeriods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === dateKey);
+      const standbyCount = standbyPeriods.reduce((total, period) => total + (period.teachers || []).length, 0);
       const standbyHtml = standbyPeriods.length
         ? '<section class="mt-4">' +
             '<h3 class="font-black text-xs mb-2">معلمو الاحتياط حسب فترة الاختبار — (' + SecurityUtils.escapeHtml(dayLabel) + ')</h3>' +
@@ -5043,7 +5044,7 @@
         : '';
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
         buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
-          'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyList.length + ' احتياط',
+          'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyCount + ' احتياط',
           { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
           '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
