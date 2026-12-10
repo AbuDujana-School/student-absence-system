@@ -87,7 +87,7 @@ async function openExam(page, options = {}) {
 
     if (body.action === "get_state") {
       return jsonResponse(route, 200, {
-        payload: EMPTY_EXAM_PAYLOAD,
+        payload: options.payload || EMPTY_EXAM_PAYLOAD,
         revision: 4,
         updated_at: "2026-12-09T00:00:00.000Z",
         updated_by: "fixture",
@@ -241,7 +241,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(0);
 
   await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#print-dropdown-menu")).toBeVisible();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -392,13 +392,13 @@ test("committees home route is a read-only view for the general system administr
 
   await page.locator('[data-view-grade="grade9"]').click();
   await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9\\1)");
+  await expect(page.locator("#exam-viewer-list")).toContainText("(9/1)");
   await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان الصف العاشر");
   await expect(page.locator("#exam-viewer-list [data-view-grade-section='grade9']")).toHaveCount(8);
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
   await expect(page.locator("#exam-viewer-modal")).toBeVisible();
-  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9\\1)");
+  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9/1)");
   await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
@@ -412,8 +412,128 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-title")).toContainText("الاثنين");
   await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9\\2)");
+  await expect(page.locator("#exam-viewer-list")).toContainText("(9/2)");
 
   expect(calls.some((call) => call.action === "save_state")).toBe(false);
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
+
+
+function buildPrintCenterPayload() {
+  const firstTeacher = {
+    id: "print-teacher-1",
+    name: "المعلم الأول للاختبار",
+    nat: "عماني",
+    subject: "غير محدد (يراقب الكل)",
+    excludedDates: []
+  };
+  const secondTeacher = {
+    id: "print-teacher-2",
+    name: "المعلم الثاني للاختبار",
+    nat: "وافد",
+    subject: "غير محدد (يراقب الكل)",
+    excludedDates: []
+  };
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
+    teachers: { omani: [firstTeacher], expat: [secondTeacher] },
+    distributionDirty: false,
+    distributionVersion: 18,
+    lastDistributedAt: "2026-12-10T06:30:00.000Z",
+    assignments: [
+      { uid: "g9_1_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
+      { uid: "g10_1_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
+      { uid: "g11_1_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
+      { uid: "g9_2_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
+      { uid: "g10_2_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
+      { uid: "g11_2_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id }
+    ]
+  };
+}
+
+test("Print Center date modes, daily signing sheet, full daily sheet, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    window.print = () => { window.__printCount = (window.__printCount || 0) + 1; };
+    window.open = url => { window.__openedWhatsAppUrl = String(url); return null; };
+  });
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator('[data-print-date-mode="today"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#print-center-range")).toBeHidden();
+
+  // Today: the monitor output is detailed by class, exam, committee and both assigned teachers.
+  await page.locator('[data-print-action="monitors"]').click();
+  await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الأحد");
+  await expect(page.locator("#print-area")).toContainText("9/1");
+  await expect(page.locator("#print-area")).toContainText("لجنة رقم 1");
+  await expect(page.locator("#print-area")).toContainText("المعلم الأول للاختبار");
+  await expect(page.locator("#print-area")).toContainText("المعلم الثاني للاختبار");
+
+  // Tomorrow: the monitor list contains names only, never committee or class details.
+  await page.locator("#btn-print-menu").click();
+  await page.locator('[data-print-date-mode="tomorrow"]').click();
+  await expect(page.locator('[data-print-date-mode="tomorrow"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator('[data-print-action="monitors"]').click();
+  await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الاثنين");
+  await expect(page.locator("#print-area")).toContainText("المعلم الأول للاختبار");
+  await expect(page.locator("#print-area")).toContainText("المعلم الثاني للاختبار");
+  await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
+  await expect(page.locator("#print-area")).not.toContainText("9/1");
+
+  // WhatsApp shares the same selected day and only unique assigned monitor names.
+  await page.locator("#btn-print-menu").click();
+  await page.locator('[data-print-date-mode="tomorrow"]').click();
+  await page.locator('[data-print-action="whatsapp"]').click();
+  const waUrl = await page.evaluate(() => window.__openedWhatsAppUrl);
+  expect(waUrl).toContain("https://wa.me/?text=");
+  const message = decodeURIComponent(waUrl.split("?text=")[1]);
+  expect(message).toContain("المراقبون ليوم الاثنين");
+  expect(message).toContain("1. المعلم الأول للاختبار");
+  expect(message).not.toContain("لجنة رقم");
+
+  // A date range prints one page per selected exam day.
+  await page.locator('[data-print-date-mode="range"]').click();
+  await expect(page.locator("#print-center-range")).toBeVisible();
+  await page.locator("#print-center-date-from").fill("2026-12-20");
+  await page.locator("#print-center-date-to").fill("2026-12-21");
+  await page.locator('[data-print-action="daily-signature"]').click();
+  const signatureHtml = await page.locator("#print-area").innerHTML();
+  const signatureText = await page.locator("#print-area").innerText();
+  expect(signatureText).toContain("كشف المراقبة اليومي للتوقيع");
+  expect(signatureText).toContain("الأحد 2026/12/20");
+  expect(signatureText).toContain("الاثنين 2026/12/21");
+  expect(signatureText).toContain("9/1");
+  expect(signatureText).toContain("10/1");
+  expect(signatureText).toContain("11/1");
+  expect(signatureText).toContain("08:00 – 09:30");
+  expect(signatureText).toContain("لجنة رقم 15");
+  expect(signatureText).toContain("المعلم الأول للاختبار");
+  expect(signatureText).toContain("المعلم الثاني للاختبار");
+  expect(signatureHtml).toContain("daily-observer-second");
+  expect(signatureText).not.toContain("إصدار رقم");
+  expect(signatureText).not.toContain("2026-12-10T06:30:00.000Z");
+
+  // The comprehensive sheet groups all three grades with heavy separators and includes both dates.
+  await page.locator("#btn-print-menu").click();
+  await page.locator('[data-print-date-mode="range"]').click();
+  await page.locator("#print-center-date-from").fill("2026-12-20");
+  await page.locator("#print-center-date-to").fill("2026-12-21");
+  await page.locator('[data-print-action="daily-comprehensive"]').click();
+  const comprehensiveHtml = await page.locator("#print-area").innerHTML();
+  const comprehensiveText = await page.locator("#print-area").innerText();
+  expect(comprehensiveText).toContain("الكشف اليومي الشامل للمراقبة");
+  expect(comprehensiveText).toContain("لجان الصف التاسع");
+  expect(comprehensiveText).toContain("لجان الصف العاشر");
+  expect(comprehensiveText).toContain("لجان الصف الحادي عشر");
+  expect(comprehensiveText).toContain("9/1");
+  expect(comprehensiveText).toContain("10/1");
+  expect(comprehensiveText).toContain("11/1");
+  expect((comprehensiveHtml.match(/daily-grade-divider/g) || []).length).toBeGreaterThanOrEqual(6);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+

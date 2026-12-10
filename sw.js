@@ -1,5 +1,5 @@
-// 2026-12-10: refresh the cached Exam Control document after the committees viewer layout update.
-const CACHE_NAME = 'abudujana-app-v102';
+// 2026-12-10: refresh the cached Exam Control print center, daily reports, and committee viewer layout.
+const CACHE_NAME = 'abudujana-app-v103';
 const APP_SHELL = [
   './',
   './index.html',

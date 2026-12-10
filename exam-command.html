@@ -68,8 +68,30 @@
       .split-cell { padding: 0 !important; vertical-align: middle !important; }
       .split-top { padding: 5px 7px; border-bottom: 1px solid #64748b; min-height: 24px; }
       .split-bottom { padding: 5px 7px; min-height: 24px; }
+
+      .daily-print-table { table-layout:fixed; font-size:10px; }
+      .daily-print-table th { font-size:10px; font-weight:900; background:#e2e8f0 !important; }
+      .daily-print-table td { padding:4px 5px !important; vertical-align:middle !important; }
+      .daily-class-code { direction:ltr; unicode-bidi:isolate; display:inline-block; font-family:Arial,sans-serif; font-size:13px; font-weight:900; white-space:nowrap; }
+      .daily-subject-cell { font-size:10px; font-weight:900; text-align:center; }
+      .daily-exam-time { display:block; direction:ltr; unicode-bidi:isolate; margin-top:3px; color:#475569; font-size:9px; font-weight:800; white-space:nowrap; }
+      .daily-observers-cell { padding:0 !important; font-size:9px; font-weight:800; }
+      .daily-observer-first, .daily-observer-second { min-height:24px; padding:5px 6px; display:flex; align-items:center; }
+      .daily-observer-second { border-top:1px dashed #64748b; }
+      .daily-signature-cell { padding:0 !important; }
+      .daily-signature-cell > div { min-height:24px; border-bottom:1px solid #cbd5e1; }
+      .daily-signature-cell > div:last-child { border-bottom:0; }
+      .daily-grade-divider td { border-top:3px solid #0f172a !important; border-bottom:1px solid #0f172a !important; background:#e2e8f0 !important; color:#0f172a !important; padding:6px 8px !important; font-weight:900 !important; text-align:right; }
+
       tbody tr:nth-child(even) { background-color: #f8fafc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
+      .print-center-card { min-height:112px; }
+      .print-center-date-button[aria-pressed="true"] { background:#0f766e !important; color:#fff !important; border-color:#0f766e !important; box-shadow:0 5px 14px rgba(15,118,110,.18); }
+      .exam-viewer-grade-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:stretch; }
+      .exam-viewer-grade-section { min-width:0; }
+      @media (max-width:900px) {
+        .exam-viewer-grade-columns { grid-template-columns:repeat(3,minmax(215px,1fr)); overflow-x:auto; padding-bottom:8px; }
+      }
     /* Light Mode Theme */
     body.theme-light {
       background: radial-gradient(circle at 10% 15%, rgba(20, 184, 166, 0.14), transparent 38%),
@@ -111,8 +133,6 @@
     body.theme-light #tab-teachers .glass-panel .bg-indigo-500\/30 { background: #e0e7ff !important; color: #3730a3 !important; border-color: #a5b4fc !important; }
     body.theme-light #tab-teachers .glass-panel .bg-emerald-500\/25 { background: #d1fae5 !important; color: #065f46 !important; border-color: #6ee7b7 !important; }
     body.theme-light #tab-teachers .glass-panel .bg-sky-500\/25 { background: #e0f2fe !important; color: #075985 !important; border-color: #7dd3fc !important; }
-    body.theme-light #print-dropdown-menu { background: #ffffff; border-color: rgba(15, 23, 42, 0.15); color: #0f172a; }
-    body.theme-light #print-dropdown-menu button:hover { background: #f1f5f9; }
     body.theme-light #btn-theme-toggle { background: rgba(15, 23, 42, 0.07); color: #0f172a; border-color: rgba(15, 23, 42, 0.14); }
     body.theme-light #btn-print-menu { background: rgba(15, 23, 42, 0.07); color: #0f172a; border-color: rgba(15, 23, 42, 0.14); }
 
@@ -185,7 +205,7 @@
     #exam-viewer-grade-filters [data-view-grade="grade9"].is-active { background:linear-gradient(135deg,#0f766e,#14b8a6); border-color:#5eead4; }
     #exam-viewer-grade-filters [data-view-grade="grade10"].is-active { background:linear-gradient(135deg,#1d4ed8,#0ea5e9); border-color:#93c5fd; }
     #exam-viewer-grade-filters [data-view-grade="grade11"].is-active { background:linear-gradient(135deg,#b45309,#d97706); border-color:#fcd34d; }
-    .exam-viewer-day-group { position:relative; overflow:hidden; border:1px solid rgba(148,163,184,.22); border-radius:26px; padding:16px; background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025)); box-shadow:0 16px 34px rgba(2,6,23,.16); }
+    .exam-viewer-day-group { position:relative; overflow:visible; border:1px solid rgba(148,163,184,.22); border-radius:26px; padding:16px; background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025)); box-shadow:0 16px 34px rgba(2,6,23,.16); }
     .exam-viewer-day-group + .exam-viewer-day-group { margin-top:26px; border-top:3px solid rgba(45,212,191,.58); }
     .exam-viewer-day-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:-16px -16px 20px; padding:17px 18px; border-bottom:1px solid rgba(255,255,255,.14); background:linear-gradient(110deg,rgba(15,118,110,.32),rgba(30,64,175,.20),rgba(15,23,42,.15)); }
     .exam-viewer-day-heading-main { display:flex; align-items:center; gap:12px; min-width:0; }
@@ -194,7 +214,7 @@
     .exam-viewer-day-date { display:inline-flex; align-items:center; gap:6px; color:#dbeafe; font-size:12px; font-weight:800; }
     .exam-viewer-day-count { border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.10); color:#fff; border-radius:999px; padding:7px 12px; font-size:11px; font-weight:900; white-space:nowrap; }
     .exam-viewer-grade-section { border:1px solid rgba(148,163,184,.24); border-radius:22px; padding:14px; }
-    .exam-viewer-grade-section + .exam-viewer-grade-section { margin-top:18px; }
+    .exam-viewer-grade-section + .exam-viewer-grade-section { margin-top:0; }
     .exam-viewer-grade-section[data-grade-tone="grade9"] { background:rgba(20,184,166,.075); border-color:rgba(45,212,191,.30); }
     .exam-viewer-grade-section[data-grade-tone="grade10"] { background:rgba(59,130,246,.075); border-color:rgba(96,165,250,.32); }
     .exam-viewer-grade-section[data-grade-tone="grade11"] { background:rgba(245,158,11,.075); border-color:rgba(251,191,36,.32); }
@@ -476,23 +496,77 @@
     </div>
   </div>
 
-  <!-- Modal: Daily Sign-In Sheet Selector -->
-  <div id="modal-daily-print" class="no-print hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-light rounded-3xl max-w-xl w-full p-5 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+  <!-- Print Center: shared date filter and all print outputs -->
+  <div id="modal-print-center" class="no-print hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="print-center-title">
+    <div class="glass-light rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-5">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <h3 class="font-black text-slate-900 text-base">📅 طباعة كشف المراقبة اليومي للتوقيع</h3>
-          <p class="text-xs font-bold text-teal-700 mt-0.5">اختر يوماً محدداً لطباعة كشفه المستقل مع خانات توقيع المراقبين والاحتياط</p>
+          <h2 id="print-center-title" class="text-xl font-black text-slate-900">🖨️ مركز الطباعة</h2>
+          <p class="text-xs font-bold text-slate-500 mt-1">اختر اليوم أو الفترة، ثم اختر الكشف المطلوب أو قائمة المراقبين.</p>
         </div>
-        <button id="btn-close-daily-print" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
+        <button id="btn-close-print-center" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold">إغلاق</button>
       </div>
-      <div id="modal-daily-print-days" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-      <div class="flex justify-between items-center gap-2 pt-3 border-t border-slate-200">
-        <span class="text-[11px] text-slate-500 font-semibold">يُطبع بمقاس A4 عمودي مع دمج الصفوف وخانات التوقيع</span>
-        <button id="btn-print-all-days-sep" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer shadow">
-          🖨️ طباعة جميع الأيام (صفحة لكل يوم)
-        </button>
-      </div>
+
+      <section class="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-black text-slate-900 text-sm">الفترة الزمنية</h3>
+          <span id="print-center-date-summary" class="text-[11px] font-extrabold text-teal-800">التاريخ الافتراضي: اليوم</span>
+        </div>
+        <div id="print-center-date-modes" class="grid grid-cols-3 gap-2">
+          <button type="button" data-print-date-mode="today" aria-pressed="true" class="print-center-date-button border border-slate-200 bg-white text-slate-700 rounded-xl px-3 py-2.5 text-xs font-extrabold">اليوم</button>
+          <button type="button" data-print-date-mode="tomorrow" aria-pressed="false" class="print-center-date-button border border-slate-200 bg-white text-slate-700 rounded-xl px-3 py-2.5 text-xs font-extrabold">غداً</button>
+          <button type="button" data-print-date-mode="range" aria-pressed="false" class="print-center-date-button border border-slate-200 bg-white text-slate-700 rounded-xl px-3 py-2.5 text-xs font-extrabold">من تاريخ إلى تاريخ</button>
+        </div>
+        <div id="print-center-range" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="text-xs font-extrabold text-slate-700">من تاريخ
+            <input id="print-center-date-from" type="date" class="block w-full mt-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900" />
+          </label>
+          <label class="text-xs font-extrabold text-slate-700">إلى تاريخ
+            <input id="print-center-date-to" type="date" class="block w-full mt-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900" />
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-teal-200 pt-2">
+          <span class="text-[11px] font-bold text-slate-600">اللجان والمراقبون في الفترة المحددة</span>
+          <strong id="print-center-count" class="text-xs font-black text-teal-800">0 لجنة • 0 مراقب</strong>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h3 class="font-black text-slate-900 text-sm">الكشوف اليومية</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" data-print-action="daily-signature" class="print-center-card text-right rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-white hover:border-teal-500 p-4 transition">
+            <span class="text-2xl">📝</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">كشف المراقبة اليومي للتوقيع</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">الصف، المادة ووقتها، رقم اللجنة، المراقبان، وخانات التوقيع.</span>
+          </button>
+          <button type="button" data-print-action="daily-comprehensive" class="print-center-card text-right rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white hover:border-blue-500 p-4 transition">
+            <span class="text-2xl">📋</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">الكشف اليومي الشامل</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">جميع لجان التاسع والعاشر والحادي عشر في كشف واحد مع فواصل واضحة.</span>
+          </button>
+          <button type="button" data-print-action="monitors" class="print-center-card text-right rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white hover:border-emerald-500 p-4 transition">
+            <span class="text-2xl">👥</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">المراقبون</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">تفاصيل تكليف اليوم، أو قائمة أسماء المراقبين لغدٍ، حسب الاختيار.</span>
+          </button>
+          <button type="button" data-print-action="whatsapp" class="print-center-card text-right rounded-2xl border border-green-200 bg-gradient-to-br from-green-50 to-white hover:border-green-500 p-4 transition">
+            <span class="text-2xl">💬</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">مشاركة المراقبين عبر واتساب</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">رسالة مرتبة باسم اليوم والتاريخ وقائمة أسماء المعلمين المكلفين.</span>
+          </button>
+        </div>
+      </section>
+
+      <details class="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <summary class="cursor-pointer text-xs font-black text-slate-800">الكشوف الأخرى</summary>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+          <button data-print-mode="stages" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">📑 كشف المراحل (التاسع • العاشر • الحادي عشر)</button>
+          <button data-print-mode="general" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">📋 الكشف العام لجميع اللجان والاحتياط</button>
+          <button data-print-mode="teachers" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">👨‍🏫 كشف الأنصبة والتفريغ</button>
+          <button data-print-mode="doors" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">🚪 بطاقات أبواب اللجان</button>
+        </div>
+      </details>
+      <p class="text-[10px] text-slate-500 font-semibold border-t border-slate-200 pt-3">تُطبع الكشوف اليومية على مقاس A4، وتُستخرج الأسماء والتكليفات من التوزيع المعتمد دون تعديل البيانات.</p>
     </div>
   </div>
 
@@ -518,45 +592,9 @@
           <span>توزيع المراقبة</span>
         </button>
 
-        <div class="relative">
-          <button id="btn-print-menu" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer">
-            <span>🖨️</span><span>مركز الطباعة</span><span class="text-[10px] opacity-80">▾</span>
-          </button>
-          <div id="print-dropdown-menu" class="hidden absolute left-0 mt-2 w-64 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/20 shadow-2xl p-2 z-50 space-y-1 text-right">
-            <button id="btn-open-daily-print" class="w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <div class="text-xs font-extrabold text-teal-300">📅 الكشف اليومي للتوقيع</div>
-                <div class="text-[10px] opacity-75">طباعة يوم محدد لتوقيع المراقبين</div>
-              </div>
-              <span class="text-xs">←</span>
-            </button>
-            <div class="border-t border-white/10 my-1"></div>
-            <button data-print-mode="stages" class="btn-print-mode w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold">📑 كشف المراحل (PDF)</div>
-                <div class="text-[10px] opacity-75">التاسع • العاشر • الحادي عشر</div>
-              </div>
-            </button>
-            <button data-print-mode="general" class="btn-print-mode w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold">📋 الكشف العام الشامل</div>
-                <div class="text-[10px] opacity-75">جميع اللجان والاحتياط في جدول واحد</div>
-              </div>
-            </button>
-            <button data-print-mode="teachers" class="btn-print-mode w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold">👨‍🏫 كشف الأنصبة والتفريغ</div>
-                <div class="text-[10px] opacity-75">أنصبة المعلمين وجدول التصحيح</div>
-              </div>
-            </button>
-            <button data-print-mode="doors" class="btn-print-mode w-full text-right px-3 py-2 rounded-xl hover:bg-white/10 transition flex items-center justify-between gap-2 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold">🚪 بطاقات أبواب اللجان</div>
-                <div class="text-[10px] opacity-75">ملصقات أرقام اللجان والأوقات</div>
-              </div>
-            </button>
-          </div>
-        </div>
+        <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer">
+          <span>🖨️</span><span>مركز الطباعة</span>
+        </button>
 
         <button id="btn-theme-toggle" title="تبديل الوضع النهاري / الليلي" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1 cursor-pointer">
           <span id="theme-toggle-icon">☀️</span>
@@ -1807,7 +1845,7 @@
       const gradeNumber = committee.grade === "تاسع" ? 9 : (committee.grade === "عاشر" ? 10 : 11);
       const sectionNumber = committee.grade === "تاسع" ? committee.committeeNum :
         (committee.grade === "عاشر" ? committee.committeeNum - 6 : committee.committeeNum - 14);
-      return String(gradeNumber) + "\\" + String(sectionNumber);
+      return String(gradeNumber) + "/" + String(sectionNumber);
     }
 
     function getExamViewerRecords() {
@@ -1916,61 +1954,63 @@
         byDate.get(key).records.push(item);
       });
 
-      const gradeDefinitions = [
+      list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
+        const gradeDefinitions = [
         { grade: "تاسع", key: "grade9", title: "لجان الصف التاسع", tone: "grade9" },
         { grade: "عاشر", key: "grade10", title: "لجان الصف العاشر", tone: "grade10" },
         { grade: "حادي عشر", key: "grade11", title: "لجان الصف الحادي عشر", tone: "grade11" }
       ];
-
-      list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
-        const gradeSections = gradeDefinitions.map(function (grade) {
-          const gradeRecords = dayGroup.records.filter(function (item) {
-            return item.grade === grade.grade;
-          });
-          if (!gradeRecords.length) return "";
-
-          const cards = gradeRecords.map(function (item) {
-            const classCode = examViewerClassCode(item);
-            const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
-            const assignmentLabel = assignedCount === 2 ? "اكتمل تعيين المراقبين" :
-              (assignedCount === 1 ? "مراقب واحد مُعيّن" : "أسماء المراقبين غير معتمدة بعد");
-            return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
-              '" data-grade-tone="' + grade.tone +
-              '" aria-label="لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' (' + SecurityUtils.escapeHtml(classCode) + ')"' +
-              ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
-                '<div class="exam-viewer-card-top">' +
-                  '<span class="exam-viewer-card-title">لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + '</span>' +
-                  '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
-                '</div>' +
-                '<div class="mt-3 rounded-xl bg-white/80 border border-slate-200 p-3">' +
-                  '<div class="text-[10px] font-extrabold text-slate-500">مادة الاختبار</div>' +
-                  '<div class="text-sm font-black text-slate-900 mt-1">' + SecurityUtils.escapeHtml(item.subject) + '</div>' +
-                '</div>' +
-                '<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">' +
-                  '<span>⏰ ' + SecurityUtils.escapeHtml(item.start) + ' – ' + SecurityUtils.escapeHtml(item.end) + '</span>' +
-                  '<span class="rounded-full px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap ' +
-                    (assignedCount === 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' +
-                    SecurityUtils.escapeHtml(assignedCount + "/2 مراقبين") +
-                  '</span>' +
-                '</div>' +
-                '<div class="mt-3 pt-2 border-t border-slate-200 text-[10px] font-extrabold ' +
-                  (assignedCount === 2 ? 'text-emerald-700' : 'text-amber-700') + '">' +
-                  SecurityUtils.escapeHtml(assignmentLabel) + ' • اضغط لعرض التفاصيل' +
-                '</div>' +
-              '</button>';
-          }).join("");
-
-          return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key +
-            '" data-grade-tone="' + grade.tone + '">' +
-              '<header class="exam-viewer-grade-heading">' +
-                '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' +
-                  grade.title +
-                '</h4>' +
-                '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة في هذا اليوم</span>' +
-              '</header>' +
-              '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + cards + '</div>' +
-            '</section>';
+      const visibleGradeDefinitions = examViewerGradeFilter === "all"
+        ? gradeDefinitions
+        : gradeDefinitions.filter(function (grade) { return grade.key === examViewerGradeFilter; });
+      const gradeSections = visibleGradeDefinitions.map(function (grade) {
+        const gradeRecords = dayGroup.records.filter(function (item) {
+          return item.grade === grade.grade;
+        });
+        const cards = gradeRecords.map(function (item) {
+          const classCode = examViewerClassCode(item);
+          const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
+          const assignmentLabel = assignedCount === 2 ? "اكتمل تعيين المراقبين" :
+            (assignedCount === 1 ? "مراقب واحد مُعيّن" : "أسماء المراقبين غير معتمدة بعد");
+          return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
+            '" data-grade-tone="' + grade.tone +
+            '" aria-label="لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' (' + SecurityUtils.escapeHtml(classCode) + ')"' +
+            ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
+              '<div class="exam-viewer-card-top">' +
+                '<span class="exam-viewer-card-title">لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + '</span>' +
+                '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
+              '</div>' +
+              '<div class="mt-3 rounded-xl bg-white/80 border border-slate-200 p-3">' +
+                '<div class="text-[10px] font-extrabold text-slate-500">مادة الاختبار</div>' +
+                '<div class="text-sm font-black text-slate-900 mt-1">' + SecurityUtils.escapeHtml(item.subject) + '</div>' +
+              '</div>' +
+              '<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">' +
+                '<span>⏰ ' + SecurityUtils.escapeHtml(item.start) + ' – ' + SecurityUtils.escapeHtml(item.end) + '</span>' +
+                '<span class="rounded-full px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap ' +
+                  (assignedCount === 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' +
+                  SecurityUtils.escapeHtml(assignedCount + "/2 مراقبين") +
+                '</span>' +
+              '</div>' +
+              '<div class="mt-3 pt-2 border-t border-slate-200 text-[10px] font-extrabold ' +
+                (assignedCount === 2 ? 'text-emerald-700' : 'text-amber-700') + '">' +
+                SecurityUtils.escapeHtml(assignmentLabel) + ' • اضغط لعرض التفاصيل' +
+              '</div>' +
+            '</button>';
         }).join("");
+        const cardsContent = gradeRecords.length
+          ? '<div class="grid grid-cols-1 gap-3">' + cards + '</div>'
+          : '<div class="rounded-xl border border-dashed border-slate-300 bg-white/65 px-3 py-6 text-center text-xs font-bold text-slate-500">لا توجد لجان لهذا الصف في هذا اليوم</div>';
+        return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key +
+          '" data-grade-tone="' + grade.tone + '">' +
+            '<header class="exam-viewer-grade-heading">' +
+              '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' +
+                grade.title +
+              '</h4>' +
+              '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة في هذا اليوم</span>' +
+            '</header>' +
+            cardsContent +
+          '</section>';
+      }).join("");
 
         return '<section class="exam-viewer-day-group" data-view-day="' + SecurityUtils.escapeHtml(examViewerDateKey(dayGroup.date)) + '">' +
           '<header class="exam-viewer-day-heading">' +
@@ -1985,7 +2025,7 @@
             '</div>' +
             '<span class="exam-viewer-day-count">' + dayGroup.records.length + ' لجنة في هذا اليوم</span>' +
           '</header>' +
-          '<div class="space-y-4">' + gradeSections + '</div>' +
+          '<div class="exam-viewer-grade-columns">' + gradeSections + '</div>' +
         '</section>';
       }).join("");
     }
@@ -3063,30 +3103,28 @@
     // =========================================================================
     // MODULE 9: Report Engine (4 Official A4 Print Modes + Landscape/Portrait)
     // =========================================================================
-    function buildOfficialHeaderHtml(sectionTitle, subtitle) {
+    function buildOfficialHeaderHtml(sectionTitle, subtitle, options = {}) {
       const demoBanner = state.isDemoMode
-        ? `<div class="demo-watermark rounded px-2 py-1 text-[10px] font-extrabold text-center mb-2">⚠️ تنبيه: هذا الكشف صادر من الوضع التجريبي (بيانات افتراضية) — يُرجى إدخال أسماء المعلمين الفعليين للاعتماد الرسمي</div>`
+        ? '<div class="demo-watermark rounded px-2 py-1 text-[10px] font-extrabold text-center mb-2">⚠️ تنبيه: هذا الكشف صادر من الوضع التجريبي (بيانات افتراضية) — يُرجى إدخال أسماء المعلمين الفعليين للاعتماد الرسمي</div>'
         : '';
-      return `
-        ${demoBanner}
-        <div class="print-header-box rounded-lg p-3 mb-3 flex items-center justify-between">
-          <div class="text-right leading-relaxed">
-            <div class="font-extrabold text-xs">سلطنة عُمان</div>
-            <div class="font-extrabold text-xs">وزارة التعليم</div>
-            <div class="font-bold text-xs">المديرية العامة للتعليم بالسويق</div>
-            <div class="font-extrabold text-xs text-teal-800">مدرسة أبو دجانة الأنصاري للبنين (9 – 12)</div>
-          </div>
-          <div class="text-center flex-1 px-4">
-            <div class="print-grade-banner inline-block px-5 py-1.5 rounded-lg font-black text-sm mb-1">${SecurityUtils.escapeHtml(sectionTitle)}</div>
-            <div class="text-[11px] font-bold text-slate-600">الفصل الدراسي الأول • الدور الأول • للعام الدراسي 2026 / 2027 م</div>
-            ${subtitle ? `<div class="text-[10px] font-bold text-slate-700 mt-0.5">${SecurityUtils.escapeHtml(subtitle)}</div>` : ''}
-          </div>
-          <div class="text-left text-[10px] font-bold text-slate-600 leading-relaxed">
-            <div>إصدار رقم: #${state.distributionVersion}</div>
-            <div>${SecurityUtils.escapeHtml(state.lastDistributedAt || SecurityUtils.nowStamp())}</div>
-          </div>
-        </div>
-      `;
+      const meta = options.hideMeta
+        ? '<div class="w-24" aria-hidden="true"></div>'
+        : '<div class="text-left text-[10px] font-bold text-slate-600 leading-relaxed"><div>إصدار رقم: #' + state.distributionVersion + '</div><div>' + SecurityUtils.escapeHtml(state.lastDistributedAt || SecurityUtils.nowStamp()) + '</div></div>';
+      return '<div>' + demoBanner +
+        '<div class="print-header-box rounded-lg p-3 mb-3 flex items-center justify-between">' +
+          '<div class="text-right leading-relaxed">' +
+            '<div class="font-extrabold text-xs">سلطنة عُمان</div>' +
+            '<div class="font-extrabold text-xs">وزارة التعليم</div>' +
+            '<div class="font-bold text-xs">المديرية العامة للتعليم بالسويق</div>' +
+            '<div class="font-extrabold text-xs text-teal-800">مدرسة أبو دجانة الأنصاري للبنين (9 – 12)</div>' +
+          '</div>' +
+          '<div class="text-center flex-1 px-4">' +
+            '<div class="print-grade-banner inline-block px-5 py-1.5 rounded-lg font-black text-sm mb-1">' + SecurityUtils.escapeHtml(sectionTitle) + '</div>' +
+            '<div class="text-[11px] font-bold text-slate-600">الفصل الدراسي الأول • الدور الأول • للعام الدراسي 2026 / 2027 م</div>' +
+            (subtitle ? '<div class="text-[10px] font-bold text-slate-700 mt-0.5">' + SecurityUtils.escapeHtml(subtitle) + '</div>' : '') +
+          '</div>' +
+          meta +
+        '</div></div>';
     }
 
     function computeGroupSpans(rows, keyFn) {
@@ -3153,67 +3191,140 @@
       `;
     }
 
-    function buildDailyPrintSection(dateStr, committees, isFirst) {
+    function dailyPrintGradeLabel(grade) {
+      if (grade === 'تاسع') return 'الصف التاسع';
+      if (grade === 'عاشر') return 'الصف العاشر';
+      return 'الصف الحادي عشر';
+    }
+
+    function dailyPrintClassCode(committee) {
+      const gradeNumber = committee.grade === 'تاسع' ? 9 : (committee.grade === 'عاشر' ? 10 : 11);
+      const sectionNumber = committee.grade === 'تاسع' ? Number(committee.committeeNum) :
+        (committee.grade === 'عاشر' ? Number(committee.committeeNum) - 6 : Number(committee.committeeNum) - 14);
+      return String(gradeNumber) + '/' + String(sectionNumber);
+    }
+
+    function normalizePrintDate(value) {
+      return String(value || '').slice(0, 10).replace(/-/g, '/');
+    }
+
+    function sortDailyCommittees(rows) {
       const gradeOrder = { 'تاسع': 1, 'عاشر': 2, 'حادي عشر': 3 };
-      const rows = committees
-        .filter(c => c.date === dateStr)
-        .slice()
-        .sort((a, b) => gradeOrder[a.grade] - gradeOrder[b.grade] || a.startMin - b.startMin || a.committeeNum - b.committeeNum);
+      return rows.slice().sort((a, b) =>
+        gradeOrder[a.grade] - gradeOrder[b.grade] ||
+        a.startMin - b.startMin ||
+        a.committeeNum - b.committeeNum
+      );
+    }
+
+    function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
+      let previousGrade = null;
+      const output = [];
+      rows.forEach(function (committee) {
+        if (includeGradeDividers && committee.grade !== previousGrade) {
+          output.push('<tr class="daily-grade-divider"><td colspan="5">' +
+            'لجان ' + dailyPrintGradeLabel(committee.grade) +
+            '</td></tr>');
+          previousGrade = committee.grade;
+        }
+        const firstName = committee.inv1 && committee.inv1.name ? SecurityUtils.escapeHtml(committee.inv1.name) : '—';
+        const secondName = committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : '—';
+        output.push(
+          '<tr class="daily-committee-row">' +
+            '<td class="text-center align-middle"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(committee)) + '</bdi></td>' +
+            '<td class="daily-subject-cell">' + SecurityUtils.escapeHtml(committee.subject) +
+              '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(committee.start) + ' – ' + SecurityUtils.escapeHtml(committee.end) + '</bdi></td>' +
+            '<td class="text-center align-middle font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(committee.committeeNum)) + '</td>' +
+            '<td class="daily-observers-cell">' +
+              '<div class="daily-observer-first">' + firstName + '</div>' +
+              '<div class="daily-observer-second">' + secondName + '</div>' +
+            '</td>' +
+            '<td class="daily-signature-cell"><div></div><div></div></td>' +
+          '</tr>'
+        );
+      });
+      return output.join('');
+    }
+
+    function buildDailyPrintSection(dateStr, committees, isFirst) {
+      const dateKey = normalizePrintDate(dateStr);
+      const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
       if (rows.length === 0) return '';
+      const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
+      const standbyList = (state.standbyByDate && state.standbyByDate[dateKey]) || [];
+      return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
+        buildOfficialHeaderHtml('كشف المراقبة اليومي للتوقيع — ' + dayLabel, 'عدد اللجان: ' + rows.length + ' لجنة', { hideMeta: true }) +
+        '<table class="daily-print-table w-full text-right mb-4">' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
+          '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
+          '<tbody>' + buildDailyCommitteeRows(rows, false) + '</tbody>' +
+        '</table>' +
+        (standbyList.length ? '<h3 class="font-black text-xs mb-1 mt-3">معلمو الاحتياط المكلفون ليوم (' + SecurityUtils.escapeHtml(dayLabel) + '):</h3>' +
+          '<table class="w-full text-[11px] text-right mb-4"><thead><tr><th class="w-10 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead><tbody>' +
+          standbyList.map((st, i) => '<tr><td class="text-center font-bold">' + (i + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(st.name) + '</td><td style="height:24px"></td></tr>').join('') +
+          '</tbody></table>' : '') +
+        '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
+      '</div>';
+    }
 
-      const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateStr] || dateStr;
-      const gradeSpans = computeGroupSpans(rows, r => r.grade);
-      const examSpans = computeGroupSpans(rows, r => `${r.grade}|${r.startMin}|${r.subject}`);
-      const standbyList = (state.standbyByDate && state.standbyByDate[dateStr]) || [];
+    function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
+      const dateKey = normalizePrintDate(dateStr);
+      const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
+      if (rows.length === 0) return '';
+      const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
+      return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
+        buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel, 'جميع الصفوف واللجان • ' + rows.length + ' لجنة', { hideMeta: true }) +
+        '<table class="daily-print-table w-full text-right mb-4">' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
+          '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
+          '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
+        '</table>' +
+        '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
+      '</div>';
+    }
 
-      return `
-        <div class="${isFirst ? '' : 'print-break'}">
-          ${buildOfficialHeaderHtml(`كشف المراقبة اليومي للتوقيع — ${dayLabel}`, `عدد اللجان: ${rows.length} لجنة • الاحتياط: ${standbyList.length} معلمين`)}
-          <table class="w-full text-[11px] text-right mb-4">
-            <thead>
-              <tr>
-                <th class="w-20 text-center">الصف</th>
-                <th class="w-16 text-center">لجنة رقم</th>
-                <th class="text-center">المادة</th>
-                <th class="w-24 text-center">الوقت</th>
-                <th>المراقبون</th>
-                <th class="w-36 text-center">التوقيع</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map((c, idx) => `
-                <tr>
-                  ${gradeSpans[idx] > 0 ? `<td rowspan="${gradeSpans[idx]}" class="text-center font-extrabold align-middle bg-slate-50">${c.grade}</td>` : ''}
-                  <td class="text-center font-extrabold align-middle">${c.committeeNum}<div class="text-[9px] font-normal text-slate-600">${SecurityUtils.escapeHtml(c.classLabel || '')}</div></td>
-                  ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="font-extrabold text-center align-middle">${SecurityUtils.escapeHtml(c.subject)}</td>` : ''}
-                  ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
-                  <td class="split-cell font-semibold">
-                    <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                    <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</div>
-                  </td>
-                  <td class="split-cell">
-                    <div class="split-top"></div>
-                    <div class="split-bottom"></div>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          ${standbyList.length ? `
-            <h3 class="font-black text-xs mb-1 mt-3">معلمو الاحتياط المكلفون ليوم (${dayLabel}):</h3>
-            <table class="w-full text-[11px] text-right mb-4">
-              <thead><tr><th class="w-10 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>
-              <tbody>
-                ${standbyList.map((st, i) => `<tr><td class="text-center font-bold">${i + 1}</td><td class="font-bold">${SecurityUtils.escapeHtml(st.name)}</td><td style="height:24px;"></td></tr>`).join('')}
-              </tbody>
-            </table>
-          ` : ''}
-          <div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4">
-            <div>رئيس لجنة الامتحانات: ______________________</div>
-            <div>يعتمد / مدير المدرسة: ______________________</div>
-          </div>
-        </div>
-      `;
+    function getAssignedMonitorNames(dateStr, committees) {
+      const names = new Set();
+      committees.filter(c => normalizePrintDate(c.date) === normalizePrintDate(dateStr)).forEach(c => {
+        if (c.inv1 && c.inv1.name) names.add(String(c.inv1.name).trim());
+        if (c.inv2 && c.inv2.name) names.add(String(c.inv2.name).trim());
+      });
+      return Array.from(names).filter(Boolean).sort((a, b) => a.localeCompare(b, 'ar'));
+    }
+
+    function buildMonitorNamesPrintSection(dateStr, committees, isFirst) {
+      const dateKey = normalizePrintDate(dateStr);
+      const label = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
+      const names = getAssignedMonitorNames(dateKey, committees);
+      return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
+        buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'عدد المعلمين المكلفين: ' + names.length, { hideMeta: true }) +
+        (names.length
+          ? '<table class="w-full text-[11px] text-right mb-4"><thead><tr><th class="w-14 text-center">م</th><th>اسم المعلم المكلف بالمراقبة</th></tr></thead><tbody>' +
+            names.map((name, index) => '<tr><td class="text-center font-black">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(name) + '</td></tr>').join('') +
+            '</tbody></table>'
+          : '<p class="rounded-xl border border-slate-300 bg-slate-50 p-5 text-center font-bold text-slate-600">لا توجد أسماء مراقبين مكلفين في هذا التاريخ.</p>') +
+      '</div>';
+    }
+
+    function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
+      const dateKey = normalizePrintDate(dateStr);
+      const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
+      if (!rows.length) return '';
+      const label = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
+      return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
+        buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + rows.length + ' لجنة', { hideMeta: true }) +
+        '<table class="daily-print-table w-full text-right mb-4">' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:50%"></colgroup>' +
+          '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th></tr></thead>' +
+          '<tbody>' + rows.map(c =>
+            '<tr class="daily-committee-row">' +
+              '<td class="text-center"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(c)) + '</bdi></td>' +
+              '<td class="daily-subject-cell">' + SecurityUtils.escapeHtml(c.subject) + '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(c.start) + ' – ' + SecurityUtils.escapeHtml(c.end) + '</bdi></td>' +
+              '<td class="text-center font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(c.committeeNum)) + '</td>' +
+              '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div><div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : '—') + '</div></td>' +
+            '</tr>'
+          ).join('') + '</tbody></table>' +
+      '</div>';
     }
 
     function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDate = null) {
@@ -4024,19 +4135,7 @@
       }
     } catch (e) {}
 
-    // Print Dropdown Toggle
-    const printMenuBtn = document.getElementById('btn-print-menu');
-    const printDropdown = document.getElementById('print-dropdown-menu');
-    printMenuBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      printDropdown.classList.toggle('hidden');
-    });
-    document.addEventListener('click', (e) => {
-      if (!printDropdown.contains(e.target) && e.target !== printMenuBtn) {
-        printDropdown.classList.add('hidden');
-      }
-    });
-
+    // Preserve the original stale-distribution print guard and legacy report dispatcher.
     function checkPrintAllowed() {
       if (!state.assignments || !state.teacherStats) {
         showToast('لا يوجد توزيع نشط — اضغط «توزيع المراقبة» أولاً', 'warning');
@@ -4051,57 +4150,190 @@
 
     function executePrint(mode, dailyDate = null) {
       if (!checkPrintAllowed()) return;
-      const totalHours = state.assignments.reduce((s, c) => s + c.hours, 0);
+      const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
       window.print();
     }
 
-    function openDailyPrintModal() {
-      if (!checkPrintAllowed()) return;
-      const container = document.getElementById('modal-daily-print-days');
-      container.innerHTML = ExamConfig.EXAM_DATES_ORDER.map(d => {
-        const count = state.assignments.filter(c => c.date === d).length;
-        const label = ExamConfig.EXAM_DATES_LABELS[d] || d;
-        return `
-          <button data-daily-date="${d}" ${count === 0 ? 'disabled' : ''} class="border border-slate-200 hover:border-teal-600 hover:bg-teal-50 rounded-2xl p-3 text-right transition cursor-pointer disabled:opacity-40">
-            <div class="text-xs font-black text-slate-900">${label}</div>
-            <div class="text-[11px] font-bold text-teal-700 mt-1">${count} لجنة • 🖨️ طباعة</div>
-          </button>
-        `;
-      }).join('');
-      document.getElementById('modal-daily-print').classList.remove('hidden');
+    // Print Center: Oman-local date selector and print actions.
+    let printDateMode = 'today';
+
+    function omanDateInputValue(offsetDays = 0) {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone: 'Asia/Muscat', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date());
+      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+      const date = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) + Number(offsetDays || 0), 12));
+      return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0');
     }
 
-    document.getElementById('btn-open-daily-print').addEventListener('click', () => {
-      printDropdown.classList.add('hidden');
-      openDailyPrintModal();
+    function dateInputToKey(value) {
+      return String(value || '').slice(0, 10).replace(/-/g, '/');
+    }
+
+    function getSelectedPrintDates() {
+      if (printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
+      if (printDateMode === 'tomorrow') return [dateInputToKey(omanDateInputValue(1))];
+      const from = document.getElementById('print-center-date-from').value;
+      const to = document.getElementById('print-center-date-to').value;
+      if (!from || !to || from > to) return [];
+      const start = new Date(from + 'T12:00:00Z');
+      const end = new Date(to + 'T12:00:00Z');
+      const dayCount = Math.floor((end - start) / 86400000) + 1;
+      if (!Number.isFinite(dayCount) || dayCount < 1 || dayCount > 366) return [];
+      const dates = [];
+      for (let i = 0; i < dayCount; i++) {
+        const date = new Date(start.getTime() + i * 86400000);
+        dates.push(date.getUTCFullYear() + '/' + String(date.getUTCMonth() + 1).padStart(2, '0') + '/' + String(date.getUTCDate()).padStart(2, '0'));
+      }
+      return dates;
+    }
+
+    function updatePrintCenterSummary() {
+      const dates = getSelectedPrintDates();
+      document.querySelectorAll('[data-print-date-mode]').forEach(button => {
+        const active = button.dataset.printDateMode === printDateMode;
+        button.setAttribute('aria-pressed', String(active));
+        button.classList.toggle('is-active', active);
+      });
+      document.getElementById('print-center-range').classList.toggle('hidden', printDateMode !== 'range');
+      const summary = document.getElementById('print-center-date-summary');
+      const count = document.getElementById('print-center-count');
+      if (!dates.length) {
+        summary.textContent = 'يرجى تحديد فترة صحيحة لا تتجاوز سنة واحدة.';
+        count.textContent = '0 لجنة • 0 مراقب';
+        return;
+      }
+      const dateLabel = date => ExamConfig.EXAM_DATES_LABELS[date] || date;
+      summary.textContent = dates.length === 1
+        ? dateLabel(dates[0])
+        : 'الفترة: ' + dateLabel(dates[0]) + ' — ' + dateLabel(dates[dates.length - 1]);
+      const dateSet = new Set(dates);
+      const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
+      const names = new Set();
+      selected.forEach(committee => {
+        if (committee.inv1?.name) names.add(committee.inv1.name);
+        if (committee.inv2?.name) names.add(committee.inv2.name);
+      });
+      count.textContent = selected.length + ' لجنة • ' + names.size + ' مراقب';
+    }
+
+    function openPrintCenter() {
+      printDateMode = 'today';
+      document.getElementById('print-center-date-from').value = omanDateInputValue(0);
+      document.getElementById('print-center-date-to').value = omanDateInputValue(0);
+      updatePrintCenterSummary();
+      document.getElementById('modal-print-center').classList.remove('hidden');
+    }
+
+    function executePrintForSelectedDates(action) {
+      if (!checkPrintAllowed()) return;
+      const dates = getSelectedPrintDates();
+      if (!dates.length) {
+        showToast('حدد اليوم أو غداً أو فترة زمنية صحيحة.', 'warning');
+        return;
+      }
+      const dateSet = new Set(dates);
+      const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
+      if (!selected.length) {
+        showToast('لا توجد لجان أو تكليفات في التاريخ المحدد.', 'warning');
+        return;
+      }
+      const availableDates = dates.filter(date => selected.some(committee => normalizePrintDate(committee.date) === date));
+      const container = document.getElementById('print-area');
+      const isFirst = index => index === 0;
+      const isSingleToday = printDateMode === 'today';
+      let content = '';
+      if (action === 'daily-signature') {
+        content = availableDates.map((date, index) => buildDailyPrintSection(date, selected, isFirst(index))).join('');
+      } else if (action === 'daily-comprehensive') {
+        content = availableDates.map((date, index) => buildComprehensiveDailyPrintSection(date, selected, isFirst(index))).join('');
+      } else if (action === 'monitors') {
+        content = isSingleToday
+          ? availableDates.map((date, index) => buildDetailedMonitorsPrintSection(date, selected, isFirst(index))).join('')
+          : availableDates.map((date, index) => buildMonitorNamesPrintSection(date, selected, isFirst(index))).join('');
+      }
+      if (!content) {
+        showToast('لا توجد أسماء مراقبين مكلفين للطباعة في الفترة المحددة.', 'warning');
+        return;
+      }
+      document.getElementById('modal-print-center').classList.add('hidden');
+      document.getElementById('print-page-style').textContent = '@media print { @page { size: A4 portrait; margin: 9mm; } }';
+      container.innerHTML = content;
+      window.print();
+    }
+
+    function buildMonitorWhatsAppMessage(dates, committees) {
+      const lines = ['*المراقبون في مدرسة أبو دجانة الأنصاري*'];
+      dates.forEach(date => {
+        const dateRows = committees.filter(committee => normalizePrintDate(committee.date) === date);
+        if (!dateRows.length) return;
+        const label = ExamConfig.EXAM_DATES_LABELS[date] || date;
+        const names = getAssignedMonitorNames(date, dateRows);
+        lines.push('', '*المراقبون ليوم ' + label + '*');
+        if (!names.length) lines.push('لا توجد أسماء مراقبين مكلفين.');
+        else names.forEach((name, index) => lines.push((index + 1) + '. ' + name));
+      });
+      return lines.join('\n');
+    }
+
+    function shareMonitorListToWhatsApp() {
+      if (!checkPrintAllowed()) return;
+      const dates = getSelectedPrintDates();
+      if (!dates.length) {
+        showToast('حدد تاريخاً أو فترة صحيحة أولاً.', 'warning');
+        return;
+      }
+      const dateSet = new Set(dates);
+      const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
+      const message = buildMonitorWhatsAppMessage(dates, selected);
+      if (!selected.length || !message.includes('\n1. ')) {
+        showToast('لا توجد أسماء مراقبين مكلفين في الفترة المحددة للمشاركة.', 'warning');
+        return;
+      }
+      const url = 'https://wa.me/?text=' + encodeURIComponent(message);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    const printMenuBtn = document.getElementById('btn-print-menu');
+    const printCenterModal = document.getElementById('modal-print-center');
+    printMenuBtn.addEventListener('click', openPrintCenter);
+    document.getElementById('btn-close-print-center').addEventListener('click', () => printCenterModal.classList.add('hidden'));
+    printCenterModal.addEventListener('click', event => {
+      if (event.target === printCenterModal) printCenterModal.classList.add('hidden');
     });
-    document.getElementById('btn-close-daily-print').addEventListener('click', () => {
-      document.getElementById('modal-daily-print').classList.add('hidden');
+    document.getElementById('print-center-date-modes').addEventListener('click', event => {
+      const button = event.target.closest('[data-print-date-mode]');
+      if (!button) return;
+      printDateMode = button.dataset.printDateMode;
+      updatePrintCenterSummary();
     });
-    document.getElementById('modal-daily-print-days').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-daily-date]');
-      if (!btn || btn.disabled) return;
-      document.getElementById('modal-daily-print').classList.add('hidden');
-      executePrint('daily', btn.dataset.dailyDate);
-    });
-    document.getElementById('btn-print-all-days-sep').addEventListener('click', () => {
-      document.getElementById('modal-daily-print').classList.add('hidden');
-      executePrint('daily', null);
+    document.getElementById('print-center-date-from').addEventListener('change', updatePrintCenterSummary);
+    document.getElementById('print-center-date-to').addEventListener('change', updatePrintCenterSummary);
+    printCenterModal.addEventListener('click', event => {
+      const actionButton = event.target.closest('[data-print-action]');
+      if (!actionButton) return;
+      const action = actionButton.dataset.printAction;
+      if (action === 'whatsapp') {
+        shareMonitorListToWhatsApp();
+        return;
+      }
+      executePrintForSelectedDates(action);
     });
 
+    // Existing non-daily reports remain available inside the print center.
+    document.querySelectorAll('.btn-print-mode').forEach(btn => {
+      btn.addEventListener('click', () => {
+        printCenterModal.classList.add('hidden');
+        executePrint(btn.dataset.printMode);
+      });
+    });
+
+    // Timeline shortcuts retain their existing one-day print behavior.
     document.getElementById('cmd-timeline').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-quick-daily]');
       if (!btn) return;
       executePrint('daily', btn.dataset.quickDaily);
-    });
-
-    // Print Guard: Blocks Printing Outdated / Dirty Distributions
-    document.querySelectorAll('.btn-print-mode').forEach(btn => {
-      btn.addEventListener('click', () => {
-        printDropdown.classList.add('hidden');
-        executePrint(btn.dataset.printMode);
-      });
     });
 
     document.getElementById('filter-date').addEventListener('change', renderFilteredTables);

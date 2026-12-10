@@ -4,7 +4,7 @@ const vm = require('node:vm');
 
 const origin = 'https://abudujana-school.github.io';
 const scope = origin + '/student-absence-system/';
-const cacheName = 'abudujana-app-v102';
+const cacheName = 'abudujana-app-v103';
 const entries = new Map();
 const registered = {};
 const failingPaths = new Set();
