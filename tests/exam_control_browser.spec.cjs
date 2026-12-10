@@ -602,10 +602,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.locator("#print-center-date-to").fill("2026-12-21");
 
   // The comprehensive sheet groups all three grades with heavy separators and includes both dates.
-  await page.locator("#btn-print-menu").click();
-  await page.locator('[data-print-date-mode="range"]').click();
-  await page.locator("#print-center-date-from").fill("2026-12-20");
-  await page.locator("#print-center-date-to").fill("2026-12-21");
+  // The Print Center remains open after WhatsApp sharing, so reuse the selected range.
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   const comprehensiveHtml = await page.locator("#print-area").innerHTML();
   const comprehensiveText = await page.locator("#print-area").innerText();
