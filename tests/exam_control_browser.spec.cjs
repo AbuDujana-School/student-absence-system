@@ -867,8 +867,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
-  expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap)");
-  expect(html).toContain("!hasSameDay(teacherMap[t.id], c)");
+  expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
+  expect(html).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
   expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
   expect(html).toContain("if (!validation.ok) return { ok: false, error:");
