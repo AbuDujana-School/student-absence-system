@@ -873,8 +873,13 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#btn-run-algo").click();
-  await expect.poll(() => calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
-  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  await page.waitForTimeout(150);
+  const allocationToast = await page.locator("#toast-container").innerText();
+  const saves = calls.filter(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments) && call.payload.assignments.length);
+  console.log("ALLOCATION_RESULT_TOAST:", allocationToast);
+  console.log("ALLOCATION_SAVE_COUNT:", saves.length);
+  expect(saves.length).toBeGreaterThan(0);
+  const saved = saves.at(-1).payload;
   expect(saved.assignments).toHaveLength(203);
 
   const byTeacherAndDate = new Set();
