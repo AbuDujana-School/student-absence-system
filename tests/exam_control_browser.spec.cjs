@@ -1448,3 +1448,57 @@ test("invalid locked committee with a duplicate monitor is rejected without savi
   await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+function buildLockedSubjectConflictPayload() {
+  const teachers = Array.from({ length: 16 }, (_, index) => ({
+    id: `locked-subject-teacher-${index + 1}`,
+    name: index === 0 ? "معلم الرياضيات المقفل" : `معلم لجنة ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "locked-math-exam", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "locked-other-exam", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "10:00", end: "12:00", startMin: 600,
+        endMin: 720, hours: 2, subject: "اختبار آخر", subjKeys: ["اختبار آخر"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "locked-math-exam_c1": {
+        inv1Id: "locked-subject-teacher-1",
+        inv2Id: "locked-subject-teacher-2"
+      }
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("locked committee cannot bypass subject-conflict validation", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
