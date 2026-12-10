@@ -2781,29 +2781,31 @@
             const candidateRecord = allTeachers.find(t => t.id === candidate.id);
             const orderedCommittees = committees.filter(c => !state.lockedCommittees[c.uid])
               .slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
+            const replacementOptions = [];
             for (const c of orderedCommittees) {
               if (!isEligibleForCommittee(candidateRecord, c)) continue;
               for (const role of [1, 2]) {
                 const slotKey = role === 1 ? 'inv1' : 'inv2';
-                const otherKey = role === 1 ? 'inv2' : 'inv1';
                 const current = c[slotKey];
-                const other = c[otherKey];
+                const other = c[role === 1 ? 'inv2' : 'inv1'];
                 if (!current || !teacherMap[current.id] || teacherMap[current.id].slots.length <= 1) continue;
-                const candidateKnown = hasKnownNationality(candidateRecord);
-                const currentKnown = hasKnownNationality(current);
-                if (candidateKnown && currentKnown && candidateRecord.nat !== current.nat) continue;
-                if (candidateKnown && !currentKnown && other && hasKnownNationality(other) && other.nat === candidateRecord.nat) continue;
-
-                const currentStats = teacherMap[current.id];
-                currentStats.slots = currentStats.slots.filter(slot => slot.uid !== c.uid);
-                candidate.slots.push(c);
-                c[slotKey] = { ...candidateRecord };
-                recomputeOne(current.id);
-                recomputeOne(candidate.id);
-                placed = true;
-                break;
+                const preservesMixedPair = hasKnownNationality(candidateRecord) &&
+                  hasKnownNationality(other) && candidateRecord.nat !== other.nat;
+                replacementOptions.push({ c, slotKey, current, preservesMixedPair });
               }
-              if (placed) break;
+            }
+            // Preserve a confirmed mixed pair when possible, but never exclude a retained
+            // teacher from invigilation solely because their nationality differs.
+            replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));
+            const option = replacementOptions[0];
+            if (option) {
+              const currentStats = teacherMap[option.current.id];
+              currentStats.slots = currentStats.slots.filter(slot => slot.uid !== option.c.uid);
+              candidate.slots.push(option.c);
+              option.c[option.slotKey] = { ...candidateRecord };
+              recomputeOne(option.current.id);
+              recomputeOne(candidate.id);
+              placed = true;
             }
           }
         }
@@ -2819,8 +2821,6 @@
             if (state.lockedCommittees[cMax.uid]) continue;
             if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
             const isInv1Max = cMax.inv1.id === maxT.id;
-            const replacedSeatNat = isInv1Max ? cMax.inv1.nat : cMax.inv2.nat;
-            if (minT.nat !== replacedSeatNat) continue;
             if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
 
             if (!hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
@@ -2837,8 +2837,6 @@
               if (cMax.hours <= cMin.hours) continue;
               if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
               const isInv1Min = cMin.inv1.id === minT.id;
-              const replacedMinSeatNat = isInv1Min ? cMin.inv1.nat : cMin.inv2.nat;
-              if (maxT.nat !== replacedMinSeatNat) continue;
               if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
 
               const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
@@ -2880,9 +2878,6 @@
               if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap)) continue;
               if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
               const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
-              const lateSeatNat = isInv1Late ? cLate.inv1.nat : cLate.inv2.nat;
-              const earlySeatNat = isInv1Early ? cEarly.inv1.nat : cEarly.inv2.nat;
-              if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;
               if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
               if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
 
