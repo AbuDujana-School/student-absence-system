@@ -2968,9 +2968,11 @@
       const activeDates = [...new Set(committees.map(c => c.date))].sort();
       const standbyByDate = {};
       activeDates.forEach(date => {
+        const dayCommittees = committees.filter(c => c.date === date);
         const pool = Object.values(tMap).filter(t =>
           !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date) &&
-          !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap)
+          !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
+          !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
         );
         pool.sort((a, b) => {
           if (a.hours !== b.hours) return b.hours - a.hours;
