@@ -3244,6 +3244,7 @@
 
     function removeScheduleExam(id) {
       if (examCloudAccess?.canManage !== true) return;
+      if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
       const assigned = (state.assignments || []).some(c => c.examId === id);
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
       if (!window.confirm('هل تريد حذف هذا الاختبار من الجدول الرسمي؟')) return;
