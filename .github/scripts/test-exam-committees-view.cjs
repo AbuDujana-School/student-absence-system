@@ -35,7 +35,7 @@ assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no lon
 for (const mode of ['today', 'tomorrow', 'range']) {
   assert.ok(html.includes('data-print-date-mode="' + mode + '"'), 'Missing Print Center date mode ' + mode);
 }
-for (const action of ['daily-signature', 'daily-comprehensive', 'monitors', 'whatsapp']) {
+for (const action of ['daily-comprehensive', 'monitors', 'whatsapp']) {
   assert.ok(html.includes('data-print-action="' + action + '"'), 'Missing Print Center action ' + action);
 }
 assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
@@ -61,7 +61,7 @@ assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must ope
 assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
 assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
 assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
-assert.match(serviceWorker, /abudujana-app-v104/);
+assert.match(serviceWorker, /abudujana-app-v105/);
 assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');

@@ -545,7 +545,7 @@ function buildPrintCenterPayload() {
   };
 }
 
-test("Print Center date modes, daily signing sheet, full daily sheet, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
+test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -589,33 +589,16 @@ test("Print Center date modes, daily signing sheet, full daily sheet, monitor li
   expect(message).toContain("1. المعلم الأول للاختبار");
   expect(message).not.toContain("لجنة رقم");
 
-  // A date range prints one page per selected exam day.
+  // The duplicate signing-only action is removed; the comprehensive sheet is the sole daily PDF.
+  await expect(page.locator('[data-print-action="daily-signature"]')).toHaveCount(0);
+  await expect(page.locator('[data-print-action="daily-comprehensive"]')).toHaveCount(1);
   await page.locator('[data-print-date-mode="range"]').click();
   await expect(page.locator("#print-center-range")).toBeVisible();
   await page.locator("#print-center-date-from").fill("2026-12-20");
   await page.locator("#print-center-date-to").fill("2026-12-21");
-  await page.locator('[data-print-action="daily-signature"]').click();
-  const signatureHtml = await page.locator("#print-area").innerHTML();
-  const signatureText = await page.locator("#print-area").innerText();
-  expect(signatureText).toContain("كشف المراقبة اليومي للتوقيع");
-  expect(signatureText).toContain("الأحد 2026/12/20");
-  expect(signatureText).toContain("الاثنين 2026/12/21");
-  expect(signatureText).toContain("9/1");
-  expect(signatureText).toContain("10/1");
-  expect(signatureText).toContain("11/1");
-  expect(signatureText).toContain("08:00 – 09:30");
-  expect(signatureText).toContain("لجنة رقم 15");
-  expect(signatureText).toContain("المعلم الأول للاختبار");
-  expect(signatureText).toContain("المعلم الثاني للاختبار");
-  expect(signatureHtml).toContain("daily-observer-second");
-  expect(signatureText).not.toContain("إصدار رقم");
-  expect(signatureText).not.toContain("2026-12-10T06:30:00.000Z");
 
   // The comprehensive sheet groups all three grades with heavy separators and includes both dates.
-  await page.locator("#btn-print-menu").click();
-  await page.locator('[data-print-date-mode="range"]').click();
-  await page.locator("#print-center-date-from").fill("2026-12-20");
-  await page.locator("#print-center-date-to").fill("2026-12-21");
+  // The Print Center remains open after WhatsApp sharing, so reuse the selected range.
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   const comprehensiveHtml = await page.locator("#print-area").innerHTML();
   const comprehensiveText = await page.locator("#print-area").innerText();
@@ -627,6 +610,29 @@ test("Print Center date modes, daily signing sheet, full daily sheet, monitor li
   expect(comprehensiveText).toContain("10/1");
   expect(comprehensiveText).toContain("11/1");
   expect((comprehensiveHtml.match(/daily-grade-divider/g) || []).length).toBeGreaterThanOrEqual(6);
+  expect(comprehensiveHtml).toContain("daily-signature-cell");
+
+  // No-exam and invalid-range errors must stay visible above the open Print Center.
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator('[data-print-date-mode="range"]').click();
+  await page.locator("#print-center-date-from").fill("2026-12-25");
+  await page.locator("#print-center-date-to").fill("2026-12-25");
+  await page.locator('[data-print-action="daily-comprehensive"]').click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#toast-container")).toContainText("لا توجد لجان أو تكليفات في التاريخ المحدد.");
+  const layerOrder = await page.evaluate(() => ({
+    toast: Number(getComputedStyle(document.querySelector("#toast-container")).zIndex),
+    dialog: Number(getComputedStyle(document.querySelector("#modal-print-center")).zIndex)
+  }));
+  expect(layerOrder.toast).toBeGreaterThan(layerOrder.dialog);
+
+  await page.locator("#print-center-date-from").fill("2026-12-23");
+  await page.locator("#print-center-date-to").fill("2026-12-22");
+  await page.locator('[data-print-action="daily-comprehensive"]').click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#toast-container")).toContainText("حدد اليوم أو غداً أو فترة زمنية صحيحة.");
+
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
