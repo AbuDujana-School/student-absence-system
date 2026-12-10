@@ -1310,25 +1310,6 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, .2), inset 0 1px rgba(255, 255, 255, .05) !important;
   }
 
-  /* Keep the behavior-section toolbar readable in both themes. */
-  body:not(.login-mode) #behaviorClassesView > div:first-child button,
-  body:not(.login-mode) #behaviorClassesView > div:first-child span {
-    color: #115e59 !important;
-    border-color: rgba(13, 148, 136, .28) !important;
-    background-color: #e6f4f1 !important;
-    opacity: 1 !important;
-    -webkit-text-fill-color: #115e59 !important;
-  }
-
-  html.dark body:not(.login-mode) #behaviorClassesView > div:first-child button,
-  html.dark body:not(.login-mode) #behaviorClassesView > div:first-child span {
-    color: #b8f3e5 !important;
-    border-color: rgba(94, 234, 212, .28) !important;
-    background-color: #123c36 !important;
-    opacity: 1 !important;
-    -webkit-text-fill-color: #b8f3e5 !important;
-  }
-
   body:not(.login-mode) #classesGrid button,
   body:not(.login-mode) #behaviorClassesGrid button {
     min-height: 106px;
