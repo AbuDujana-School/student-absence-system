@@ -1909,6 +1909,111 @@ test("allocation is not saved when subject conflicts leave fewer than three elig
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
+test("multi-day standby coverage respects subject conflicts, excuses and next-day correction releases", async ({ page }) => {
+  const dates = [
+    { date: "2026/12/20", day: "الأحد", subject: "الرياضيات", key: "الرياضيات" },
+    { date: "2026/12/21", day: "الاثنين", subject: "الكيمياء", key: "الكيمياء" },
+    { date: "2026/12/22", day: "الثلاثاء", subject: "الدراسات الاجتماعية", key: "الدراسات الاجتماعية" },
+    { date: "2026/12/23", day: "الأربعاء", subject: "اللغة العربية", key: "اللغة العربية" }
+  ];
+  const teachers = [
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `math-specialist-${i + 1}`, name: `معلم رياضيات ${i + 1}`, nat: i % 2 ? "وافد" : "عماني", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `science-specialist-${i + 1}`, name: `معلم كيمياء ${i + 1}`, nat: i % 2 ? "عماني" : "وافد", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", excludedDates: [] })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `social-specialist-${i + 1}`, name: `معلم اجتماعيات ${i + 1}`, nat: i % 2 ? "وافد" : "عماني", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", excludedDates: [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({
+      id: `general-specialist-${i + 1}`,
+      name: `أخصائي عام ${i + 1}`,
+      nat: i % 2 ? "وافد" : "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: i === 0 ? ["2026/12/21"] : i === 1 ? ["2026/12/22"] : []
+    }))
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }],
+    examSchedule: dates.map((exam, index) => ({
+      id: `standby-multi-day-${index + 1}`,
+      stageId: "grade9",
+      grade: "تاسع",
+      day: exam.day,
+      date: exam.date,
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: exam.subject,
+      subjKeys: [exam.key]
+    })),
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ), { timeout: 10000 }).toBe(true);
+  await expect(page.locator("#policy-standby-count")).toHaveText("4 من 4");
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ).at(-1).payload;
+  const dateByUid = new Map(dates.map((exam, index) => [`standby-multi-day-${index + 1}_c1`, exam.date]));
+  const assignedByDate = new Map();
+  for (const assignment of saved.assignments) {
+    const date = dateByUid.get(assignment.uid);
+    if (!assignedByDate.has(date)) assignedByDate.set(date, new Set());
+    assignedByDate.get(date).add(assignment.inv1Id);
+    assignedByDate.get(date).add(assignment.inv2Id);
+  }
+
+  const selectedStandbys = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
+    cards.map(card => {
+      const line = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
+      return line ? [...line.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean) : [];
+    })
+  );
+  expect(selectedStandbys).toHaveLength(4);
+  const teacherByName = new Map(teachers.map(teacher => [teacher.name, teacher]));
+  const releaseKeysByDate = new Map([
+    ["2026/12/21", new Set(["الرياضيات"])],
+    ["2026/12/22", new Set(["الكيمياء"])],
+    ["2026/12/23", new Set(["الدراسات الاجتماعية"])]
+  ]);
+  const blockedKeys = teacher => {
+    if (teacher.directoryGroup === "math") return ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"];
+    if (teacher.directoryGroup === "science") return ["العلوم", "الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    if (teacher.directoryGroup === "social") return ["الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الحضارة الإسلامية", "الجغرافيا الاقتصادية"];
+    return [];
+  };
+  for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
+    const date = dates[dayIndex].date;
+    const names = selectedStandbys[dayIndex];
+    expect(names).toHaveLength(3);
+    for (const name of names) {
+      const teacher = teacherByName.get(name);
+      expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
+      expect(assignedByDate.get(date)?.has(teacher.id) || false).toBe(false);
+      expect(teacher.excludedDates.includes(date)).toBe(false);
+      expect(blockedKeys(teacher)).not.toContain(dates[dayIndex].key);
+      const releaseKeys = releaseKeysByDate.get(date);
+      if (releaseKeys) expect(blockedKeys(teacher).some(key => releaseKeys.has(key))).toBe(false);
+    }
+  }
+});
+
 test("duplicate teacher IDs cannot inflate the eligible daily standby pool", async ({ page }) => {
   const teachers = [
     { id: "a-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
