@@ -172,6 +172,9 @@ async function openSchoolIntegration(page, options = {}) {
     const isAdmin = options.role !== "teacher";
 
     if (body.action === "get_access") {
+      if (options.accessUnavailable === true) {
+        return jsonResponse(route, 503, { error: "Temporary access probe failure" });
+      }
       return jsonResponse(route, 200, {
         can_view: options.canView !== false,
         can_manage: isAdmin,
@@ -213,16 +216,7 @@ test("school integration uses the in-memory session bridge when sessionStorage i
 });
 
 test("verified general administrator shortcuts remain visible when the separate access probe is unavailable", async ({ page }) => {
-  const calls = await openSchoolIntegration(page, { role: "admin" });
-  await page.route(API_URL, async (route) => {
-    let body = {};
-    try { body = route.request().postDataJSON() || {}; } catch (_) {}
-    calls.push(body);
-    if (body.action === "get_teacher_access") {
-      return jsonResponse(route, 200, { principal_name: body.principal_name, can_view: true, can_manage: false });
-    }
-    return jsonResponse(route, 503, { error: "Temporary access probe failure" });
-  });
+  const calls = await openSchoolIntegration(page, { role: "admin", accessUnavailable: true });
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
