@@ -4687,13 +4687,7 @@
     });
     try {
       const savedTheme = localStorage.getItem('exam_invigilation_theme');
-      if (savedTheme === 'light') {
-        document.body.classList.add('theme-light');
-        const iconEl = document.getElementById('theme-toggle-icon');
-        const labelEl = document.getElementById('theme-toggle-label');
-        if (iconEl) iconEl.textContent = '🌙';
-        if (labelEl) labelEl.textContent = 'ليلي';
-      }
+      if (savedTheme === 'light') applyTheme('light');
     } catch (e) {}
 
     // Preserve the original stale-distribution print guard and legacy report dispatcher.
