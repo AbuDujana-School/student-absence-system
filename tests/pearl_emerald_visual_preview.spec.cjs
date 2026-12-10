@@ -1080,8 +1080,10 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
           { start: time(now + 60), end: time(now + 70) }
         ]
       };
-      document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal")
+      document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal,#loginView")
         .forEach(node => node.classList.add("hidden"));
+      document.body.classList.remove("login-mode");
+      document.body.style.overflow = "";
       renderClassesGrid();
       renderBehaviorClassesGrid();
       document.getElementById("classesView").classList.remove("hidden");
@@ -1301,6 +1303,20 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       renderBehaviorClassesGrid();
     });
     const behaviorGrid = page.locator("#behaviorClassesGrid");
+    const behaviorBleed = await page.evaluate(() => {
+      const grid = document.getElementById("behaviorClassesGrid");
+      const area = grid.getBoundingClientRect();
+      return Array.from(document.body.querySelectorAll("*")).filter(el => {
+        if (el === grid || grid.contains(el) || el.contains(grid) || el.closest("#behaviorClassesGrid")) return false;
+        if (el.children.length > 0 || !el.textContent.trim()) return false;
+        const style = getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left < area.right && rect.right > area.left && rect.top < area.bottom && rect.bottom > area.top;
+      }).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className || "").slice(0, 100), text: el.textContent.trim().slice(0, 80) }));
+    });
+    console.log("Behavior text intersecting grade grid:", JSON.stringify(behaviorBleed));
+    expect(behaviorBleed, "No external visible text should intersect the behavior grade grid").toEqual([]);
     await expect(behaviorGrid.locator(".pe-grade-col")).toHaveCount(4);
     await expect(behaviorGrid.locator(".pe-grade-count")).toHaveCount(0);
     await expect(behaviorGrid.locator(".pe-grade-head")).toHaveText(["التاسع", "العاشر", "الحادي عشر", "الثاني عشر"]);
