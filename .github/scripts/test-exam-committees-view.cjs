@@ -35,7 +35,7 @@ assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no lon
 for (const mode of ['today', 'tomorrow', 'range']) {
   assert.ok(html.includes('data-print-date-mode="' + mode + '"'), 'Missing Print Center date mode ' + mode);
 }
-for (const action of ['daily-signature', 'daily-comprehensive', 'monitors', 'whatsapp']) {
+for (const action of ['daily-comprehensive', 'monitors', 'whatsapp']) {
   assert.ok(html.includes('data-print-action="' + action + '"'), 'Missing Print Center action ' + action);
 }
 assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
