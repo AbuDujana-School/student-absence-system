@@ -6448,6 +6448,9 @@ function readAppAuthToken() {
   if (appAuthSession?.token) return appAuthSession.token;
   try { return sessionStorage.getItem(APP_AUTH_SESSION_KEY) || ""; } catch (error) { return ""; }
 }
+// Same-document bridge for isolated modules that need the active app session.
+// This also supports browsers where sessionStorage is blocked but memory auth works.
+window.getExamControlSessionToken = readAppAuthToken;
 function clearAppAuthSession() { appAuthSession = null; try { sessionStorage.removeItem(APP_AUTH_SESSION_KEY); } catch (error) {} }
 function hasUnexpiredAppAuthSession() {
   const session = appAuthSession;
