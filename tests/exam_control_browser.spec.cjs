@@ -210,9 +210,11 @@ test("general system administrator opens the manager view and saves only to the 
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
 
   await page.locator("#btn-g11-default").click();
-  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(1);
-  const saveCall = calls.find((call) => call.action === "save_state");
-  expect(saveCall.expected_revision).toBe(4);
+  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
+  const saveCalls = calls.filter((call) => call.action === "save_state");
+  const saveCall = saveCalls[1];
+  expect(saveCalls[0].payload.schemaVersion).toBe(6); // Safe one-time v5 -> v6 schedule migration.
+  expect(saveCall.expected_revision).toBe(5);
   expect(saveCall.payload.schemaVersion).toBe(6);
   expect(saveCall.payload.examSchedule).toHaveLength(29);
   expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain('g11_13');
@@ -638,3 +640,33 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+
+
+test("manager can add a stage and an exam to the canonical schedule without losing existing rows", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-schedule")).toBeVisible();
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#tab-schedule")).toBeVisible();
+  await expect(page.locator(".schedule-exam-row")).toHaveCount(29);
+
+  await page.locator("#schedule-new-stage-label").fill("الصف الخامس");
+  await page.locator("#schedule-new-stage-sections").fill("5");
+  await page.locator("#btn-schedule-add-stage").click();
+  await page.locator("#btn-schedule-add-exam").click();
+  const newRow = page.locator(".schedule-exam-row").last();
+  await newRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
+  await newRow.locator('[data-field="subject"]').fill("اللغة العربية");
+  await newRow.locator('[data-field="date"]').fill("2027-01-05");
+  await newRow.locator('[data-field="start"]').fill("08:00");
+  await newRow.locator('[data-field="end"]').fill("10:00");
+  await page.locator("#btn-schedule-save").click();
+
+  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
+  const payload = calls.filter((call) => call.action === "save_state")[1].payload;
+  expect(payload.schemaVersion).toBe(6);
+  expect(payload.examSchedule).toHaveLength(30);
+  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "اللغة العربية")).toBe(true);
+  expect(payload.examStages.some((stage) => stage.label === "الصف الخامس" && stage.sections === 5)).toBe(true);
+  expect(payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+});
