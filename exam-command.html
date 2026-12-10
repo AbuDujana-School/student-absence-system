@@ -2485,12 +2485,12 @@
             if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
               requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
             }
-            if (inv.classificationNeedsReview === true || !inv.subject || String(inv.subject).includes('غير محدد')) {
+            if (inv.classificationNeedsReview === true || !inv.subject || (String(inv.subject).includes('غير محدد') && !String(inv.subject).includes('يراقب الكل'))) {
               requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
             }
             if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
             if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
-            if (this.isGradingReleaseDay(inv, c.date, releaseMap)) warnings.push(`استعانة يوم تصحيح (${inv.name}) في ${c.committeeLabel}`);
+            if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
             const key = `${inv.id}|${c.date}`;
             if (!byTeacherDate[key]) byTeacherDate[key] = [];
             byTeacherDate[key].push(c);
