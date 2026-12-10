@@ -4665,7 +4665,9 @@
         const element = document.getElementById(id);
         if (!element) return;
         Object.entries(lightStyles).forEach(([property, value]) => {
-          element.style[property] = isLight ? value : '';
+          const cssProperty = property.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+          if (isLight) element.style.setProperty(cssProperty, value, 'important');
+          else element.style.removeProperty(cssProperty);
         });
       };
       const mutedAction = { color: '#172033', background: 'rgba(15,23,42,.08)', borderColor: 'rgba(15,23,42,.20)' };
