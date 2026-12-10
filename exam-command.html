@@ -780,6 +780,8 @@
         </button>
       </div>
 
+      <div id="home-custom-stage-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
       <!-- Interactive Exam Timeline -->
       <div class="glass-panel rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2872,6 +2874,28 @@
       document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
       document.getElementById('cmd-alerts-list').innerHTML = alerts.map(a => `<span class="border px-3 py-1 rounded-xl font-bold ${a.cls}">${SecurityUtils.escapeHtml(a.text)}</span>`).join('');
 
+      // Keep stage cards driven by the same configurable stage registry.
+      const stageCardContainer = document.getElementById('home-custom-stage-cards');
+      const customStages = state.examStages.filter(stage => !['grade9','grade10','grade11'].includes(stage.id));
+      stageCardContainer.innerHTML = customStages.map(stage => {
+        const examCount = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
+        return '<button type="button" data-open-custom-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right glass-panel rounded-2xl p-5 border border-sky-300/30 bg-gradient-to-br from-sky-500/15 to-teal-600/10 flex flex-col justify-between min-h-[150px] cursor-pointer group">' +
+          '<div class="flex items-center justify-between gap-2"><span class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-300/30 flex items-center justify-center text-lg font-black text-sky-100">' + SecurityUtils.escapeHtml(String(stage.label).replace(/^الصف\\s*/, '').slice(0,3)) + '</span>' +
+          '<span class="text-[11px] font-bold rounded-full px-2.5 py-1 bg-white/10 text-sky-100">' + stage.committeeNumbers.length + ' فصول</span></div>' +
+          '<div class="mt-3"><h3 class="font-black text-white text-lg">لجان ' + SecurityUtils.escapeHtml(stage.label) + '</h3><p class="text-xs text-slate-300 mt-1">' + examCount + ' اختبارات في الجدول الرسمي</p></div>' +
+          '<div class="mt-3 pt-2 border-t border-white/10 text-xs font-bold text-sky-100">فتح وإدارة اللجان ←</div></button>';
+      }).join('');
+      [['grade9','home-badge-g9'],['grade10','home-badge-g10'],['grade11','home-badge-g11']].forEach(([id,badgeId]) => {
+        const stage = state.examStages.find(item => item.id === id);
+        const card = document.querySelector('[data-open-stage="' + id + '"]');
+        if (stage && card) {
+          const heading = card.querySelector('h3');
+          if (heading) heading.textContent = 'لجان ' + stage.label;
+          const badge = document.getElementById(badgeId);
+          if (badge) badge.textContent = stage.committeeNumbers.length + ' فصول';
+        }
+      });
+
       // Timeline
       const byDate = {};
       committees.forEach(c => {
@@ -3905,6 +3929,10 @@
       if (button) { openStage(button.dataset.openManagedStage); }
     });
     document.querySelectorAll('[data-open-stage]').forEach(btn => btn.addEventListener('click', () => openStage(btn.dataset.openStage)));
+    document.getElementById('home-custom-stage-cards').addEventListener('click', event => {
+      const button = event.target.closest('[data-open-custom-stage]');
+      if (button) openStage(button.dataset.openCustomStage);
+    });
     document.getElementById('btn-back-home').addEventListener('click', () => switchTab('home'));
     document.getElementById('btn-dirty-rerun').addEventListener('click', () => runDistribution(false));
 
