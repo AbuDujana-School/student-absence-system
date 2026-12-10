@@ -3770,14 +3770,14 @@
     function renderHeaderStats() {
       const committees = getActiveCommittees();
       const { peak } = computePeakConcurrent(committees);
-      const { peak: peakDaily } = computePeakDailyCommitteeCount(committees);
+      const dailyRequirement = computeDailyStaffRequirement(committees);
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const peakEl = document.getElementById('hdr-peak-concurrent');
       if (peakEl) peakEl.textContent = peak;
       document.getElementById('nav-teacher-count').textContent = totalT;
       const statusEl = document.getElementById('hdr-omani-status');
       if (statusEl) {
-        statusEl.className = totalT < peakDaily * 2 + 3
+        statusEl.className = totalT < dailyRequirement.peak
           ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'
           : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
       }
@@ -3787,7 +3787,7 @@
       const committees = getActiveCommittees();
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const { peak, peakDate } = computePeakConcurrent(committees);
-      const dailyRequirement = computePeakDailyCommitteeCount(committees);
+      const dailyRequirement = computeDailyStaffRequirement(committees);
       const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
       const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
@@ -3812,9 +3812,12 @@
       const alerts = [];
       if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
       if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
-      if (totalT < dailyRequirement.peak * 2 + 3) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لليوم الأكثر تكليفاً: ${dailyRequirement.peak} لجنة وثلاثة احتياط في ${dailyRequirement.peakDate}.` });
-      Object.entries(state.standbyByDate || {}).forEach(([d, list]) => {
-        if (list.length < 3) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${d}: ${list.length}/3 فقط` });
+      if (totalT < dailyRequirement.peak) {
+        const peakInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
+        alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakInfo?.committeeCount || 0} لجنة و${peakInfo?.requiredStandby || 0} احتياط حسب المراحل النشطة.` });
+      }
+      Object.values(state.standbyByPeriod || {}).forEach(period => {
+        if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });
       });
       if (alerts.length === 0) alerts.push({ cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100', text: '✅ جميع المؤشرات سليمة وجاهزة للاعتماد والطباعة.' });
       document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
@@ -4353,8 +4356,8 @@
 
       const rosterCount = stats.length;
       const mixedCommittees = committees.filter(c => c.inv1 && c.inv2 && ['عماني', 'وافد'].includes(c.inv1.nat) && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv1.nat !== c.inv2.nat).length;
-      const standbyEntries = Object.values(state.standbyByDate || {});
-      const completeStandbyDays = standbyEntries.filter(list => Array.isArray(list) && list.length === 3).length;
+      const standbyEntries = Object.values(state.standbyByPeriod || {});
+      const completeStandbyPeriods = standbyEntries.filter(period => Array.isArray(period.teachers) && period.teachers.length === period.required).length;
       const activeDatesForSpread = [...new Set(committees.map(c => c.date))].sort();
       const finalWindow = new Set(activeDatesForSpread.slice(-2));
       const assignedTeachers = stats.filter(t => t.slots && t.slots.length);
@@ -4362,17 +4365,17 @@
       const lateSpreadTeachers = assignedTeachers.filter(t => t.slots.some(slot => finalWindow.has(slot.date))).length;
       document.getElementById('policy-roster-count').textContent = rosterCount;
       document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' من ' + committees.length;
-      document.getElementById('policy-standby-count').textContent = completeStandbyDays + ' من ' + standbyEntries.length;
+      document.getElementById('policy-standby-count').textContent = completeStandbyPeriods + ' من ' + standbyEntries.length;
       document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
-      const dailyRequirement = computePeakDailyCommitteeCount(committees);
-      document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + (dailyRequirement.peak * 2 + 3) + ' (مراقبان لكل لجنة + 3 احتياط)';
+      const dailyRequirement = computeDailyStaffRequirement(committees);
+      document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب لجان الفترات والاحتياط المطلوب (' + dailyRequirement.peakDate + ')';
       const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
-      const standbyShortages = standbyEntries.filter(list => !Array.isArray(list) || list.length < 3).length;
+      const standbyShortages = (state.standbyPlan?.shortages || []).length;
       const reviewNote = document.getElementById('policy-review-note');
       const notices = [];
       if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
       if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
-      if (standbyShortages) notices.push(standbyShortages + ' يوم لم يكتمل فيه عدد الاحتياط الثلاثة');
+      if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب المراحل النشطة');
       if (state.lastValidation && state.lastValidation.violations && state.lastValidation.violations.length) notices.push(state.lastValidation.violations.length + ' مخالفة تمنع الاعتماد');
       reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
       reviewNote.className = notices.length ? 'rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-3 py-2 text-xs font-extrabold' : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 text-xs font-extrabold';
@@ -4393,8 +4396,20 @@
       const container = document.getElementById('daily-summary-list');
       container.innerHTML = uniqueDates.map(date => {
         const dayComms = committees.filter(c => c.date === date);
+        const periods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === date);
         const standby = state.standbyByDate[date] || [];
-        const deficit = standby.length < 3;
+        const required = Number(state.standbyRequirementByDate?.[date] || 0);
+        const deficit = periods.some(period => period.teachers.length < period.required);
+        const periodHtml = periods.map(period => `
+          <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (مراحل نشطة: ${period.stageIds.length})</strong>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1">
+              ${period.teachers.map(teacher => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(teacher.name)}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
         return `
           <div class="border ${deficit ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50'} rounded-xl p-2.5">
             <div class="flex items-center justify-between gap-2 mb-1">
@@ -4402,9 +4417,9 @@
               <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">${dayComms.length} لجنة (${dayComms.length * 2} مراقب)</span>
             </div>
             <div class="text-[11px] text-slate-700">
-              <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / 3):</strong>
-              ${standby.length ? standby.map(s => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(s.name)}</span>`).join('') : 'لا يوجد متاح'}
-              ${deficit ? '<span class="text-rose-700 font-extrabold mr-1">⚠️ عجز احتياط</span>' : ''}
+              <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / ${required}):</strong>
+              ${periodHtml || '<span class="text-slate-500">لا يوجد احتياط مطلوب في هذا اليوم.</span>'}
+              ${deficit ? '<span class="text-rose-700 font-extrabold mr-1">⚠️ عجز احتياط في فترة نشطة</span>' : ''}
             </div>
           </div>
         `;
@@ -4696,16 +4711,19 @@
       if (rows.length === 0) return '';
       const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
       const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
-      const standbyList = (state.standbyByDate && state.standbyByDate[dateKey]) || [];
-      const standbyHtml = standbyList.length
+      const standbyPeriods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === dateKey);
+      const standbyHtml = standbyPeriods.length
         ? '<section class="mt-4">' +
-            '<h3 class="font-black text-xs mb-2">معلمو الاحتياط المكلفون ليوم (' + SecurityUtils.escapeHtml(dayLabel) + ') — ' + standbyList.length + '</h3>' +
-            '<table class="w-full text-[11px] text-right mb-4">' +
-              '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
-              '<tbody>' + standbyList.map((teacher, index) =>
-                '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
-              ).join('') + '</tbody>' +
-            '</table>' +
+            '<h3 class="font-black text-xs mb-2">معلمو الاحتياط حسب فترة الاختبار — (' + SecurityUtils.escapeHtml(dayLabel) + ')</h3>' +
+            standbyPeriods.map(period =>
+              '<div class="mb-3"><h4 class="font-extrabold text-[11px] mb-1">' + SecurityUtils.escapeHtml(period.label) + ' — المطلوب ' + period.required + ' احتياط</h4>' +
+              '<table class="w-full text-[11px] text-right mb-2">' +
+                '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
+                '<tbody>' + period.teachers.map((teacher, index) =>
+                  '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
+                ).join('') + '</tbody>' +
+              '</table></div>'
+            ).join('') +
           '</section>'
         : '';
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
@@ -4799,8 +4817,10 @@
         const daySpans = computeGroupSpans(sorted, r => r.date);
         const examSpans = computeGroupSpans(sorted, r => `${r.date}|${r.grade}|${r.startMin}|${r.subject}`);
 
-        const standbyHtml = Object.entries(state.standbyByDate).sort().map(([d, list]) =>
-          `<tr><td class="font-bold">${ExamConfig.EXAM_DATES_LABELS[d] || d}</td><td class="text-center font-bold">${list.length} / 3</td><td>${list.map(x => SecurityUtils.escapeHtml(x.name)).join(' • ')}</td></tr>`
+        const standbyHtml = Object.values(state.standbyByPeriod || {}).sort((a,b) =>
+          a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId)
+        ).map(period =>
+          `<tr><td class="font-bold">${ExamConfig.EXAM_DATES_LABELS[period.date] || period.date}</td><td>${SecurityUtils.escapeHtml(period.label)}</td><td class="text-center font-bold">${period.teachers.length} / ${period.required}</td><td>${period.teachers.map(x => SecurityUtils.escapeHtml(x.name)).join(' • ')}</td></tr>`
         ).join('');
         container.innerHTML = `
           <div>
@@ -4839,7 +4859,7 @@
             </table>
             <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط اليومي:</h3>
             <table class="w-full text-[11px] text-right mb-4">
-              <thead><tr><th class="w-40">اليوم والتاريخ</th><th class="w-20 text-center">العدد</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
+              <thead><tr><th class="w-32">اليوم والتاريخ</th><th class="w-28">الفترة</th><th class="w-20 text-center">العدد / المطلوب</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
               <tbody>${standbyHtml}</tbody>
             </table>
           </div>
@@ -5653,10 +5673,9 @@
         showToast('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة. راجع القائمة واحذف من لا يدخل في المراقبة أو أعد التوزيع.', 'error');
         return false;
       }
-      const activeDates = [...new Set(state.assignments.map(c => c.date))];
-      const standbyShortage = activeDates.find(date => (state.standbyByDate?.[date] || []).length !== 3);
+      const standbyShortage = state.standbyPlan?.shortages?.[0];
       if (standbyShortage) {
-        showToast('لا يمكن الطباعة: يجب استكمال ثلاثة معلمين احتياط لكل يوم. اليوم: ' + standbyShortage, 'error');
+        showToast('لا يمكن الطباعة: احتياط الفترة ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' غير مكتمل (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').', 'error');
         return false;
       }
       return true;
