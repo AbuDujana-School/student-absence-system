@@ -576,7 +576,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
   const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
   const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
-  const desktopStageColumns = await page.locator("#tab-home > .grid:nth-of-type(2)").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
   expect(desktopIconWidth).toBeGreaterThanOrEqual(54);
   expect(desktopStageColumns).toBe(3);
 
