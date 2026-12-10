@@ -873,6 +873,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
   expect(html).not.toContain("const oppositeNationalityPool = nationality =>");
   expect(html).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
+  expect(html).toContain("const targetHours = averageWorkHours * progress;");
+  expect(html).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
+  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
+  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
