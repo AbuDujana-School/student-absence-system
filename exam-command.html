@@ -4091,10 +4091,17 @@
         titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
         subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
         g11Bar.classList.remove('hidden');
+        const activeG11ByExam = new Map();
+        getActiveCommittees().filter(committee => committee.stageId === 'grade11').forEach(committee => {
+          if (!activeG11ByExam.has(committee.examId)) activeG11ByExam.set(committee.examId, []);
+          activeG11ByExam.get(committee.examId).push(committee);
+        });
         grid.innerHTML = ExamConfig.EXAMS_G11.map(ex => {
           const selected = (state.g11Selection[ex.id] || []).slice().sort((a, b) => a - b);
           const isOpen = state.openChecklistId === ex.id;
-          const uids = selected.map(n => `${ex.id}_c${n}`);
+          const activeExamCommittees = (activeG11ByExam.get(ex.id) || []).slice()
+            .sort((a,b) => a.committeeNum - b.committeeNum || String(a.uid).localeCompare(String(b.uid)));
+          const uids = activeExamCommittees.map(committee => committee.uid);
           return `
             <div class="glass-light rounded-2xl p-4 flex flex-col justify-between ${selected.length === 0 ? 'opacity-65' : ''}">
               <div>
@@ -4147,19 +4154,21 @@
                 ` : ''}
               </div>
               <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
-                ${selected.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : selected.map(num => {
-                  const uid = `${ex.id}_c${num}`;
-                  const cls = ExamConfig.getClassLabel('حادي عشر', num);
+                \${activeExamCommittees.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : activeExamCommittees.map(committee => {
+                  const num = committee.committeeNum;
+                  const uid = committee.uid;
                   const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
                   const locked = state.lockedCommittees[uid];
-                  let trackBadge = '';
-                  if (ex.trackOptions) {
-                    const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-                    const shortLabel = chosen.replace('الرياضيات ', '').replace(' المدرسية', '').replace(' التشكيلية', '').replace('المهارات ', '');
-                    const badgeColor = chosen.includes('متقدمة') || chosen.includes('فنون') ? 'bg-indigo-100 text-indigo-800' : (chosen.includes('موسيق') ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
-                    trackBadge = `<span class="text-[9px] px-1.5 py-0.2 rounded font-extrabold ${badgeColor}">${SecurityUtils.escapeHtml(shortLabel)}</span>`;
+                  let detailBadge = '';
+                  if (committee.groupNames?.length) {
+                    detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-indigo-100 text-indigo-800">\${SecurityUtils.escapeHtml(committee.groupNames.join(' / '))}: \${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
+                    if (committee.room && committee.room !== 'القاعة نفسها') {
+                      detailBadge += \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-100 text-amber-800">\${SecurityUtils.escapeHtml(committee.room)}</span>\`;
+                    }
+                  } else if (committee.subject && committee.subject !== ex.subject) {
+                    detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-emerald-100 text-emerald-800">\${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
                   }
-                  return `<button data-open-committee="${uid}" class="text-xs font-bold bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1"><span>لجنة ${num}</span><span class="text-[10px] opacity-75">(${examClassCodeMarkup('حادي عشر', num)})</span>${trackBadge}${locked ? '<span>🔒</span>' : ''}${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>`;
+                  return \`<button data-open-committee="\${uid}" class="text-xs font-bold bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1 flex-wrap"><span>لجنة \${num}</span><span class="text-[10px] opacity-75">(\${examClassCodeMarkup('حادي عشر', num)})</span>\${detailBadge}\${locked ? '<span>🔒</span>' : ''}\${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>\`;
                 }).join('')}
               </div>
             </div>
