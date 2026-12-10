@@ -3283,6 +3283,25 @@
           };
         }
 
+        // A valid allocation must leave three genuinely eligible standby teachers on every exam day.
+        // The headcount pre-check alone cannot account for subject conflicts, excuses or correction days.
+        for (const date of activeDates) {
+          const dayCommittees = committees.filter(c => c.date === date);
+          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
+          const eligibleStandbyCount = allTeachers.filter(t =>
+            !assignedIds.has(t.id) &&
+            !ConstraintValidator.isExcused(t, date) &&
+            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
+            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+          ).length;
+          if (eligibleStandbyCount < 3) {
+            return {
+              ok: false,
+              error: `لا يمكن اعتماد التوزيع يوم ${date}: يتوفر ${eligibleStandbyCount} فقط من ثلاثة معلمين احتياط مؤهلين بعد استبعاد التعارضات والاعتذارات وأيام التصحيح.`
+            };
+          }
+        }
+
         const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
         if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
         const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
