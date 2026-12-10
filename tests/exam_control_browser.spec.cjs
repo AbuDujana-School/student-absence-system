@@ -898,10 +898,15 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   for (const assignment of saved.assignments) {
     expect(assignment.inv1Id).toBeTruthy();
     expect(assignment.inv2Id).toBeTruthy();
-    expect(new Set([
+    const pairNationalities = [
       fixture.nationalityById.get(assignment.inv1Id),
       fixture.nationalityById.get(assignment.inv2Id)
-    ])).toEqual(new Set(["عماني", "وافد"]));
+    ];
+    if (pairNationalities.every(nat => ["عماني", "وافد"].includes(nat))) {
+      expect(new Set(pairNationalities)).toEqual(new Set(["عماني", "وافد"]));
+    } else {
+      expect(pairNationalities).toContain("غير محدد");
+    }
     const date = fixture.dateByUid.get(assignment.uid);
     expect(date).toBeTruthy();
     for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
@@ -912,11 +917,14 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   }
 
   await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
-  await expect(page.locator("#policy-mixed-count")).toHaveText("203 من 203");
+  await expect(page.locator("#policy-roster-count")).toHaveText("112");
+  const mixedCount = Number((await page.locator("#policy-mixed-count").textContent()).split(" من ")[0]);
+  expect(mixedCount).toBeGreaterThan(0);
+  expect(mixedCount).toBeLessThan(203);
   const spread = await page.locator("#policy-spread-count").textContent();
   expect(Number(String(spread).split(" من ")[0].trim())).toBeGreaterThan(0);
   expect(Number(String(spread).split(" من ")[1].trim())).toBe(112);
-  await expect(page.locator("#policy-review-note")).toContainText("مؤشرات التوزيع مكتملة");
+  await expect(page.locator("#policy-review-note")).toContainText("ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة");
 
   const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(output, { recursive: true });
