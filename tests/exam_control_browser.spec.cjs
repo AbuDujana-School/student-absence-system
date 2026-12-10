@@ -1675,3 +1675,120 @@ test("grade eleven selected tracks exclude matching teachers from all daily stan
   await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
   await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
 });
+
+function buildEverySubjectKeyEligibilityPayload() {
+  const cases = [
+    { key: "الفيزياء", group: "science", family: "science", name: "معلم الفيزياء" },
+    { key: "الكيمياء", group: "science", family: "science", name: "معلم الكيمياء" },
+    { key: "الأحياء", group: "science", family: "science", name: "معلم الأحياء" },
+    { key: "العلوم البيئية", group: "science", family: "science", name: "معلم العلوم البيئية" },
+    { key: "التاريخ", group: "social", family: "social", name: "معلم التاريخ" },
+    { key: "الجغرافيا الاقتصادية", group: "social", family: "social", name: "معلم الجغرافيا" },
+    { key: "هذا وطني", group: "social", family: "social", name: "معلم هذا وطني" },
+    { key: "الحضارة الإسلامية", group: "social", family: "social", name: "معلم الحضارة الإسلامية" },
+    { key: "الرياضيات الأساسية", group: "math", family: "math", name: "معلم الرياضيات الأساسية" },
+    { key: "الرياضيات المتقدمة", group: "math", family: "math", name: "معلم الرياضيات المتقدمة" },
+    { key: "تقنية المعلومات", group: "activities-it", family: "activities", name: "معلم تقنية المعلومات" },
+    { key: "الرياضة المدرسية", group: "activities-sports", family: "activities", name: "معلم الرياضة المدرسية" },
+    { key: "الفنون التشكيلية", group: "activities-arts", family: "activities", name: "معلم الفنون التشكيلية" },
+    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" }
+  ];
+  const restricted = cases.map((item, index) => ({
+    id: `subject-key-teacher-${index + 1}`,
+    name: item.name,
+    subject: item.key,
+    directoryGroup: item.group,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const general = Array.from({ length: 50 }, (_, index) => ({
+    id: `subject-key-general-${index + 1}`,
+    name: `أخصائي عام ${index + 1}`,
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const stages = cases.map((item, index) => ({
+    id: `subject-key-stage-${index + 1}`,
+    label: "تاسع",
+    sections: 1,
+    committeeNumbers: [index + 1],
+    sortOrder: 9,
+    tone: "grade9"
+  }));
+  const examSchedule = cases.map((item, index) => ({
+    id: `subject-key-exam-${index + 1}`,
+    stageId: `subject-key-stage-${index + 1}`,
+    grade: "تاسع",
+    day: "الأحد",
+    date: "2026/12/20",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: item.key,
+    subjKeys: [item.key]
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: stages,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: [...restricted, ...general].filter(teacher => teacher.nat === "عماني"),
+      expat: [...restricted, ...general].filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee"(async ({ page }) => {
+  const payload = buildEverySubjectKeyEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+  ).at(-1).payload;
+  const restricted = [
+    ["الفيزياء", "subject-key-teacher-1"],
+    ["الكيمياء", "subject-key-teacher-2"],
+    ["الأحياء", "subject-key-teacher-3"],
+    ["العلوم البيئية", "subject-key-teacher-4"],
+    ["التاريخ", "subject-key-teacher-5"],
+    ["الجغرافيا الاقتصادية", "subject-key-teacher-6"],
+    ["هذا وطني", "subject-key-teacher-7"],
+    ["الحضارة الإسلامية", "subject-key-teacher-8"],
+    ["الرياضيات الأساسية", "subject-key-teacher-9"],
+    ["الرياضيات المتقدمة", "subject-key-teacher-10"],
+    ["تقنية المعلومات", "subject-key-teacher-11"],
+    ["الرياضة المدرسية", "subject-key-teacher-12"],
+    ["الفنون التشكيلية", "subject-key-teacher-13"],
+    ["المهارات الموسيقية", "subject-key-teacher-14"]
+  ];
+  for (let index = 0; index < restricted.length; index += 1) {
+    const assignment = saved.assignments.find(item => item.uid === `subject-key-exam-${index + 1}_c${index + 1}`);
+    expect(assignment, `missing assignment for ${restricted[index][0]}`).toBeTruthy();
+    expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(restricted[index][1]);
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  for (const [, teacherId] of restricted) {
+    const teacher = [...payload.teachers.omani, ...payload.teachers.expat].find(item => item.id === teacherId);
+    await expect(dayCard).not.toContainText(teacher.name);
+  }
+});
