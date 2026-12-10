@@ -663,8 +663,10 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator('[data-print-date-mode="tomorrow"]')).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-print-action="monitors"]').click();
   await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الاثنين");
-  await expect(page.locator("#print-area")).toContainText("المعلم الأول للاختبار");
-  await expect(page.locator("#print-area")).toContainText("المعلم الثاني للاختبار");
+  // The expanded synthetic roster intentionally distributes the next day's names
+  // across the pool; assert the actual assigned names rather than the first two roster entries.
+  await expect(page.locator("#print-area")).toContainText("معلم اختبار 57");
+  await expect(page.locator("#print-area")).toContainText("معلم اختبار 88");
   await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
   await expect(page.locator("#print-area")).not.toContainText("9/1");
 
