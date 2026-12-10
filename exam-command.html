@@ -4261,10 +4261,10 @@
             '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
               '<label class="text-[11px] text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\\//g,\'-\') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
               '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
               '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">الفترة<input type="hidden" data-field="periodId" value="' + SecurityUtils.escapeHtml(ex.periodId || 'auto') + '" /><select data-period-select class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
               '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
                 '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
@@ -4504,9 +4504,12 @@
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
       if (!window.confirm('هل تريد حذف هذا الاختبار من الجدول الرسمي؟')) return;
       state.examSchedule = state.examSchedule.filter(ex => ex.id !== id);
+      delete state.g11Selection[id];
+      delete state.g11CommitteeSubjects[id];
+      delete state.g11ClassSettings[id];
       ExamConfig.replaceSchedule(state.examSchedule);
       markDistributionDirty('حذف اختبار من الجدول الرسمي');
-      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
     }
 
