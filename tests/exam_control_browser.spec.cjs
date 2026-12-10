@@ -893,29 +893,36 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
   await page.locator("#btn-confirm-preview").click();
 
   await page.locator("#bulk-expat").fill(
-    "اختبار فني مختبر علوم - فني مختبر علوم\nاختبار أخصائي توجيه مهني - أخصائي توجيه مهني\nاختبار أخصائي أنظمة مدرسية - أخصائي أنظمة مدرسية"
+    "اختبار فني مختبر علوم - فني مختبر علوم\nاختبار أخصائي توجيه مهني - أخصائي توجيه مهني\nاختبار أخصائي أنظمة مدرسية - أخصائي أنظمة مدرسية\nاختبار معلم مهارات حياتية - مهارات حياتية\nاختبار معلم إنجليزي - اللغة الإنجليزية"
   );
   await page.locator("#btn-bulk-expat").click();
-  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(3);
+  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(5);
   await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(2)).toHaveText("وافد");
   await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(4)).toHaveText("فنيو مختبر العلوم");
   await expect(page.locator("#modal-preview-tbody tr").nth(1).locator("td").nth(4)).toHaveText("أخصائيو التوجيه المهني");
   await expect(page.locator("#modal-preview-tbody tr").nth(2).locator("td").nth(4)).toHaveText("أخصائيو الأنظمة المدرسية");
+  await expect(page.locator("#modal-preview-tbody tr").nth(3).locator("td").nth(4)).toHaveText("معلمو المهارات الحياتية");
+  await expect(page.locator("#modal-preview-tbody tr").nth(4).locator("td").nth(4)).toHaveText("معلمو اللغة الإنجليزية");
   await page.locator("#btn-confirm-preview").click();
 
   await expect(page.locator("#omani-badge")).toHaveText("2");
-  await expect(page.locator("#expat-badge")).toHaveText("3");
+  await expect(page.locator("#expat-badge")).toHaveText("5");
   const groups = await page.locator("#teacher-group-overview > section b").allTextContents();
   expect(groups).toEqual([
+    "معلمو اللغة الإنجليزية",
     "معلمو الرياضيات",
     "معلمو قسم العلوم",
+    "معلمو المهارات الحياتية",
     "أخصائيو التوجيه المهني",
     "أخصائيو الأنظمة المدرسية",
     "فنيو مختبر العلوم"
   ]);
-  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(5);
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(7);
   await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "عماني" })).toHaveCount(2);
-  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "وافد" })).toHaveCount(3);
+  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "وافد" })).toHaveCount(5);
+  const visibleTeacherSubjects = await page.locator("#tbody-manage-teachers [data-row-subj]").evaluateAll(selects => selects.map(select => select.value));
+  expect(visibleTeacherSubjects).toContain("المهارات الحياتية");
+  await expect(page.locator("#t-filter-subject option[value='المهارات الحياتية']")).toHaveCount(1);
 });
 
 
@@ -926,12 +933,15 @@ test("teacher directory filters and department cards remain readable in dark and
       { id: "visual-math-1", name: "معلم رياضيات أول", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: ["2026/12/15"] },
       { id: "visual-math-2", name: "معلم رياضيات ثانٍ", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: [] }
     ],
-    expat: []
+    expat: [
+      { id: "visual-life-skills-legacy", name: "معلم مهارات حياتية قديم", nat: "وافد", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities", directoryGroupLabel: "معلمو الأنشطة", excludedDates: [] }
+    ]
   };
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator('[data-tab="teachers"]').click();
-  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(1);
+  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(2);
+  await expect(page.locator("#teacher-group-overview > section b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
   await expect(page.locator("#t-filter-excuse")).toBeVisible();
   // Let the one-time migration toast clear so the screenshots show the actual filter bar unobstructed.
@@ -984,6 +994,9 @@ test("teacher directory filters and department cards remain readable in dark and
   expect(light.importPlaceholder).toBe("rgb(100, 116, 139)");
   await page.screenshot({ path: path.join(output, "teachers-light.png"), fullPage: true, animations: "disabled" });
 
+  await page.locator("#t-filter-subject").selectOption("المهارات الحياتية");
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+  await expect(page.locator("#tbody-manage-teachers [data-row-subj]")).toHaveValue("المهارات الحياتية");
   await page.locator("#t-filter-subject").selectOption("الرياضيات");
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(2);
   await page.locator("#t-filter-excuse").selectOption("has");
@@ -1382,7 +1395,9 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-math", name: "معلم الرياضيات", subject: "الرياضيات", directoryGroup: "math" },
     { id: "family-science", name: "معلم العلوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
     { id: "family-social", name: "معلم الدراسات الاجتماعية", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
-    { id: "family-activities", name: "معلم المهارات الحياتية", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities" }
+    { id: "family-it", name: "معلم تقنية المعلومات", subject: "تقنية المعلومات", directoryGroup: "activities-it" },
+    { id: "family-english", name: "معلم اللغة الإنجليزية", subject: "اللغة الإنجليزية", directoryGroup: "english" },
+    { id: "family-life-skills", name: "معلم المهارات الحياتية", subject: "المهارات الحياتية", directoryGroup: "activities-life-skills" }
   ];
   const teachers = [
     ...restricted,
@@ -1401,7 +1416,9 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-math-exam", subject: "الرياضيات", subjKeys: ["الرياضيات"], startMin: 480, endMin: 600 },
     { id: "family-science-exam", subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 600, endMin: 720 },
     { id: "family-social-exam", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"], startMin: 720, endMin: 840 },
-    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 }
+    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 },
+    { id: "family-life-skills-exam", subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"], startMin: 960, endMin: 1080 },
+    { id: "family-english-exam", subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"], startMin: 1080, endMin: 1200 }
   ].map(exam => ({
     ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
     start: "08:00", end: "10:00", hours: 2
@@ -1432,18 +1449,20 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
   ), { timeout: 10000 }).toBe(true);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
   ).at(-1).payload;
   const blockedByExam = {
     "family-math-exam": "family-math",
     "family-science-exam": "family-science",
     "family-social-exam": "family-social",
-    "family-activities-exam": "family-activities"
+    "family-activities-exam": "family-it",
+    "family-life-skills-exam": "family-life-skills",
+    "family-english-exam": "family-english"
   };
   for (const assignment of saved.assignments) {
     const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
@@ -1456,8 +1475,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم الرياضيات");
   await expect(dayCard).not.toContainText("معلم العلوم");
   await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
-  await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
-  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
+  await expect(dayCard).toContainText("الاحتياط (6 / 6)");
 });
 
 
@@ -1777,7 +1795,8 @@ function buildEverySubjectKeyEligibilityPayload() {
     { key: "تقنية المعلومات", group: "activities-it", family: "activities", name: "معلم تقنية المعلومات" },
     { key: "الرياضة المدرسية", group: "activities-sports", family: "activities", name: "معلم الرياضة المدرسية" },
     { key: "الفنون التشكيلية", group: "activities-arts", family: "activities", name: "معلم الفنون التشكيلية" },
-    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" }
+    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" },
+    { key: "المهارات الحياتية", group: "activities-life-skills", family: "life-skills", name: "معلم المهارات الحياتية" }
   ];
   const restricted = cases.map((item, index) => ({
     id: `subject-key-teacher-${index + 1}`,
@@ -1833,7 +1852,7 @@ function buildEverySubjectKeyEligibilityPayload() {
   };
 }
 
-test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
+test("every science, social-studies, mathematics, activity, and standalone life-skills subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1841,12 +1860,12 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 15
   ), { timeout: 15000 }).toBe(true);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 15
   ).at(-1).payload;
   const restricted = [
     ["الفيزياء", "subject-key-teacher-1"],
@@ -1862,7 +1881,8 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
     ["تقنية المعلومات", "subject-key-teacher-11"],
     ["الرياضة المدرسية", "subject-key-teacher-12"],
     ["الفنون التشكيلية", "subject-key-teacher-13"],
-    ["المهارات الموسيقية", "subject-key-teacher-14"]
+    ["المهارات الموسيقية", "subject-key-teacher-14"],
+    ["المهارات الحياتية", "subject-key-teacher-15"]
   ];
   for (let index = 0; index < restricted.length; index += 1) {
     const assignment = saved.assignments.find(item => item.uid === `subject-key-exam-${index + 1}_c${index + 1}`);

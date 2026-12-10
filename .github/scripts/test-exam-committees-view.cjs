@@ -97,10 +97,17 @@ assert.ok(["groupId: 'science'","groupId: 'social'","groupId: 'math'","groupId: 
 assert.ok(html.includes("/إدار|ادار|admin/.test(v)"), 'Administration staff must be excluded from invigilation import');
 assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
 assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
-for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']) {
+for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
-assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must not invigilate any life-skills exam');
+assert.ok(html.includes("return ['المهارات الحياتية']"), 'Life-skills teachers must be blocked only from their own subject');
+assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية']"), 'Life-skills must have a standalone subject-conflict rule');
+assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
+assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
+assert.ok(html.includes("const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')"), 'Teacher rows must display legacy life-skills records with the canonical standalone label');
+assert.ok(html.includes("normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية'"), 'Teacher department cards must group legacy life-skills records into the independent section');
+assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
+assert.ok(html.includes("if (k.includes('المهارات الحياتية'))") && html.includes("groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']"), 'Life-skills grading release must remain separate from other activities');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
 assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && directoryReader.includes('onupgradeneeded') && directoryReader.includes('req.transaction?.abort()'), 'School directory import must abort a version-upgrade race and never create or upgrade the school database');
