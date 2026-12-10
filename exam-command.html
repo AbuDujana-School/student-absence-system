@@ -3043,7 +3043,7 @@
           if (!t.standbyDates.includes(group.date)) t.standbyDates.push(group.date);
         });
         const entry = {
-          key: group.key, date: group.date, periodId: group.periodId, label: group.label,
+          key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
           required: group.stageIds.length, stageIds: group.stageIds.slice(),
           committeeCount: group.committees.length,
           teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
@@ -4400,7 +4400,7 @@
           endMin: Number.isFinite(endMin) ? endMin : existing.endMin,
           hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
             ? (endMin - startMin) / 60 : existing.hours,
-          periodId: row.querySelector('[data-field="periodId"]')?.value || '',
+          periodId: (() => { const selected = row.querySelector('[data-field="periodId"]')?.value || ''; return selected === 'auto' ? '' : selected; })(),
           subjKeys: existing.trackOptions ? existing.subjKeys : [subject.trim()]
         });
       });
