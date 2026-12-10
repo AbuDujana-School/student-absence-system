@@ -1041,7 +1041,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
-    { hours: 0, days: new Set(), standbyCount: 0, name: `معلم توزيع ${index + 1}` }
+    { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
   ]));
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
@@ -1049,11 +1049,33 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     const scheduledExam = saved.examSchedule.find(exam => exam.id === examId);
     const monitoringHours = Number(scheduledExam?.hours);
     expect(Number.isFinite(monitoringHours) && monitoringHours > 0).toBe(true);
+    const isAfternoon = Number(scheduledExam?.startMin) >= 600;
     for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
       const stat = workload.get(teacherId);
       stat.hours += monitoringHours;
       stat.days.add(date);
+      if (isAfternoon) stat.afternoonCount++;
     }
+  }
+  // 203 committees create 406 teacher-day assignments across 112 retained teachers.
+  // Since every teacher can work at most once per day, the best possible spread is
+  // exactly 42 teachers on four days and 70 teachers on three days.
+  const dayCounts = [...workload.values()].map(stat => stat.days.size);
+  expect(Math.min(...dayCounts)).toBe(3);
+  expect(Math.max(...dayCounts)).toBe(4);
+  expect(dayCounts.filter(days => days === 3)).toHaveLength(70);
+  expect(dayCounts.filter(days => days === 4)).toHaveLength(42);
+
+  const hourTotals = [...workload.values()].map(stat => stat.hours);
+  const averageHours = hourTotals.reduce((sum, hours) => sum + hours, 0) / hourTotals.length;
+  const hoursFairness = Math.max(0, Math.min(100, Math.round(
+    100 - ((Math.max(...hourTotals) - Math.min(...hourTotals)) / Math.max(averageHours, 1)) * 35
+  )));
+  expect(hoursFairness).toBeGreaterThanOrEqual(93);
+
+  const afternoonCounts = [...workload.values()].map(stat => stat.afternoonCount);
+  const afternoonSpread = Math.max(...afternoonCounts) - Math.min(...afternoonCounts);
+  expect(afternoonSpread).toBeLessThanOrEqual(1);
   }
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
