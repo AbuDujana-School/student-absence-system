@@ -4307,13 +4307,32 @@
         );
         if (!cand.length) return null;
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
-        cand.sort((a, b) =>
-          a.hours - b.hours ||
-          a.daysSet.size - b.daysSet.size ||
-          ((pairedNat && hasConfirmedNationality(a) && a.nat !== pairedNat) !== (pairedNat && hasConfirmedNationality(b) && b.nat !== pairedNat)
-            ? ((pairedNat && hasConfirmedNationality(a) && a.nat !== pairedNat) ? -1 : 1) : 0) ||
-          a.id.localeCompare(b.id)
-        );
+        const activeDates = [...new Set((state.assignments || []).map(item => item.date))].sort();
+        const currentDayIndex = activeDates.indexOf(c.date);
+        const progress = activeDates.length ? (currentDayIndex + 1) / activeDates.length : 1;
+        const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
+        const targetHours = averageWorkHours * progress;
+        const afternoon = c.startMin >= 600;
+        cand.sort((a, b) => {
+          const deficitA = targetHours - a.hours;
+          const deficitB = targetHours - b.hours;
+          if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
+          if (a.hours !== b.hours) return a.hours - b.hours;
+          if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;
+          if (a.daysSet.size !== b.daysSet.size) return a.daysSet.size - b.daysSet.size;
+          const gapA = currentDayIndex - a.maxDayIdx;
+          const gapB = currentDayIndex - b.maxDayIdx;
+          const restedA = gapA >= 2, restedB = gapB >= 2;
+          if (restedA !== restedB) return restedA ? -1 : 1;
+          if (gapA !== gapB) return gapB - gapA;
+          // Nationality is only a final tie-break after workload and rest are equal.
+          if (pairedNat) {
+            const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
+            const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
+            if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+          }
+          return a.id.localeCompare(b.id);
+        });
         return cand[0];
       };
 
