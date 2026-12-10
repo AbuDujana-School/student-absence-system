@@ -398,7 +398,7 @@ test("committees home route is a read-only view for the general system administr
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
   await expect(page.locator("#exam-viewer-modal")).toBeVisible();
-  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9\\1)");
+  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9/1)");
   await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
