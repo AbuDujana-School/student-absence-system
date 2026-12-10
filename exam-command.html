@@ -4259,11 +4259,12 @@
           const groupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
           return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
             '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
-            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
               '<label class="text-[11px] text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\\//g,\'-\') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
               '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
               '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">الفترة<input type="hidden" data-field="periodId" value="' + SecurityUtils.escapeHtml(ex.periodId || '') + '" /><select data-period-select class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">الفترة<input type="hidden" data-field="periodId" value="' + SecurityUtils.escapeHtml(ex.periodId || 'auto') + '" /><select data-period-select class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
               '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
                 '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
@@ -4305,7 +4306,7 @@
           }
         }
       }
-      const next = [];
+      const nextStageRecords = [];
       for (const row of document.querySelectorAll('.schedule-exam-row')) {
         const id = row.dataset.examId;
         const old = state.examSchedule.find(ex => ex.id === id);
@@ -4325,20 +4326,26 @@
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
-        next.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin,
+        nextStageRecords.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin,
           periodId: periodId === 'auto' ? '' : periodId,
           hours: (endMin - startMin) / 60,
           subjKeys: old?.trackOptions ? old.subjKeys : [subject] });
       }
-      if (next.length !== state.examSchedule.length) return;
-      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages });
+      if (nextStageRecords.length !== state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId).length) return;
+      const next = [
+        ...state.examSchedule.filter(ex => ex.stageId !== scheduleManagerStageId),
+        ...nextStageRecords
+      ].sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
       let baselineSchedule = state.examSchedule;
       let baselineStages = state.examStages;
+      let baselineG11Settings = state.g11ClassSettings;
       try {
         const baseline = JSON.parse(scheduleEditorBaseline || 'null');
         if (baseline && Array.isArray(baseline.examSchedule)) baselineSchedule = baseline.examSchedule;
         if (baseline && Array.isArray(baseline.examStages)) baselineStages = baseline.examStages;
+        if (baseline && baseline.g11ClassSettings) baselineG11Settings = baseline.g11ClassSettings;
       } catch (_) {}
       const assignedChanges = next.filter(item => {
         const old = baselineSchedule.find(ex => ex.id === item.id);
@@ -4346,6 +4353,7 @@
           ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
       });
       const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
+      const g11SettingsChanged = JSON.stringify(baselineG11Settings) !== JSON.stringify(state.g11ClassSettings);
       const apply = () => {
         state.examSchedule = next;
         state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
@@ -4355,13 +4363,16 @@
         });
         ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(next);
-        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
         markDistributionDirty('تعديل جدول الاختبارات الرسمي');
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
       };
-      if (assignedChanges.length || (stageConfigChanged && (state.assignments || []).length)) {
-        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + (assignedChanges.length ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات') + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
+      if (assignedChanges.length || ((stageConfigChanged || g11SettingsChanged) && (state.assignments || []).length)) {
+        const affectedLabel = assignedChanges.length
+          ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات'
+          : (g11SettingsChanged ? 'إعدادات شعب الحادي عشر المرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات');
+        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + affectedLabel + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
       } else apply();
     }
 
