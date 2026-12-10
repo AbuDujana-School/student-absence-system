@@ -1193,10 +1193,44 @@
         { id: 'g11_13', grade: 'حادي عشر', day: 'الأربعاء', date: '2026/12/30', start: '08:00', end: '10:30', startMin: 480, endMin: 630, hours: 2.5, subject: 'الأحياء', elective: true, subjKeys: ['الأحياء'] }
       ];
 
+      function getDefaultSchedule() {
+        return [...EXAMS_G9, ...EXAMS_G10, ...EXAMS_G11].map(ex => ({
+          ...ex,
+          stageId: ex.grade === 'تاسع' ? 'grade9' : (ex.grade === 'عاشر' ? 'grade10' : 'grade11')
+        }));
+      }
+
+      function getDefaultStages() {
+        return [
+          { id: 'grade9', label: 'تاسع', sections: 6, committeeNumbers: G9_COMMITTEES.slice(), sortOrder: 9, tone: 'grade9' },
+          { id: 'grade10', label: 'عاشر', sections: 8, committeeNumbers: G10_COMMITTEES.slice(), sortOrder: 10, tone: 'grade10' },
+          { id: 'grade11', label: 'حادي عشر', sections: 7, committeeNumbers: G11_COMMITTEES.slice(), sortOrder: 11, tone: 'grade11' }
+        ];
+      }
+
+      function replaceSchedule(records) {
+        const groups = {
+          'تاسع': records.filter(ex => ex.grade === 'تاسع'),
+          'عاشر': records.filter(ex => ex.grade === 'عاشر'),
+          'حادي عشر': records.filter(ex => ex.grade === 'حادي عشر')
+        };
+        EXAMS_G9.splice(0, EXAMS_G9.length, ...groups['تاسع'].map(ex => ({ ...ex })));
+        EXAMS_G10.splice(0, EXAMS_G10.length, ...groups['عاشر'].map(ex => ({ ...ex })));
+        EXAMS_G11.splice(0, EXAMS_G11.length, ...groups['حادي عشر'].map(ex => ({ ...ex })));
+        const dates = [...new Set(records.map(ex => ex.date))].sort();
+        EXAM_DATES_ORDER.splice(0, EXAM_DATES_ORDER.length, ...dates);
+        Object.keys(EXAM_DATES_LABELS).forEach(key => delete EXAM_DATES_LABELS[key]);
+        dates.forEach(date => {
+          const item = records.find(ex => ex.date === date);
+          EXAM_DATES_LABELS[date] = (item?.day ? item.day + ' ' : '') + date;
+        });
+      }
+
       return {
         SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS,
         G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES,
-        EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel
+        EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel,
+        getDefaultSchedule, getDefaultStages, replaceSchedule
       };
     })();
 
@@ -1248,6 +1282,8 @@
     }
 
     let state = {
+      examSchedule: ExamConfig.getDefaultSchedule(),
+      examStages: ExamConfig.getDefaultStages(),
       activeTab: 'home',
       activeStage: 'grade9',
       activeSubTab: 'by-committee',
@@ -1282,7 +1318,9 @@
       KEY: 'exam_invigilation_v5',
       serialize() {
         return {
-          schemaVersion: 5,
+          schemaVersion: 6,
+          examSchedule: state.examSchedule,
+          examStages: state.examStages,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           teachers: state.teachers,
@@ -1310,6 +1348,31 @@
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
+        if (Number(parsed.schemaVersion) >= 6) {
+          if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
+              !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
+          const ids = new Set();
+          const validSchedule = parsed.examSchedule.every(ex =>
+            ex && typeof ex.id === 'string' && ex.id.trim() &&
+            !ids.has(ex.id) && (ids.add(ex.id), true) &&
+            typeof ex.grade === 'string' && ex.grade.trim() &&
+            typeof ex.subject === 'string' && ex.subject.trim() &&
+            /^\d{4}\/\d{2}\/\d{2}$/.test(String(ex.date || '')) &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.start || '')) &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(String(ex.end || '')) &&
+            Number(ex.endMin) > Number(ex.startMin)
+          );
+          if (!validSchedule) return false;
+          state.examSchedule = parsed.examSchedule.map(ex => ({ ...ex }));
+          state.examStages = parsed.examStages.map(stage => ({ ...stage, committeeNumbers: Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers.slice() : [] }));
+        } else {
+          // Version 5 had no editable schedule. Preserve every existing committee ID
+          // by migrating the exact built-in 29-record schedule without touching assignments.
+          state.examSchedule = ExamConfig.getDefaultSchedule();
+          state.examStages = ExamConfig.getDefaultStages();
+        }
+        ExamConfig.replaceSchedule(state.examSchedule);
+
         state.teachers = parsed.teachers;
         [...state.teachers.omani, ...state.teachers.expat].forEach(t => {
           if (!Array.isArray(t.excludedDates)) t.excludedDates = [];
@@ -1386,7 +1449,7 @@
         const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed?.cacheVersion === 1 && parsed.payload?.schemaVersion === 5 &&
+        if (parsed?.cacheVersion === 1 && [5, 6].includes(parsed.payload?.schemaVersion) &&
             Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
         // Older local recovery snapshots are preserved, but never auto-promoted.
         if (parsed?.schemaVersion === 5) return { cacheVersion: 0, payload: parsed, baseRevision: null };
