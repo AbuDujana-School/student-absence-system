@@ -123,7 +123,7 @@
     card.type = 'button';
     card.id = ADMIN_CARD_ID;
     card.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-teal-400 transition-all';
-    card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول الاختبارات النهائية</span>';
+    card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول الاختبارات النهائية</span><small class="block text-[10px] font-bold text-teal-700">إدارة جدول الاختبارات الرسمي</small>';
     card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=admin'; });
     const timetable = document.getElementById('tab-timetable');
     if (timetable && timetable.parentElement === grid) timetable.insertAdjacentElement('afterend', card);
