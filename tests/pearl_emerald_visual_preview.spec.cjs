@@ -1328,8 +1328,18 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     await expect(modal.locator("#pePeriodClassPill .pe-class-label-ltr")).toHaveCSS("unicode-bidi", "isolate");
     await page.evaluate(() => document.getElementById("selectPeriodModal")?.classList.add("hidden"));
     await expect(behaviorGrid.locator(".pe-class-stat")).toHaveCount(0);
+    const behaviorToolbarLight = await page.locator("#behaviorClassesView > div:first-child").evaluate(el => {
+      const controls = Array.from(el.querySelectorAll("button,span"));
+      return controls.map(node => ({ color: getComputedStyle(node).color, fill: getComputedStyle(node).webkitTextFillColor, opacity: getComputedStyle(node).opacity }));
+    });
+    expect(behaviorToolbarLight.length).toBeGreaterThanOrEqual(2);
+    expect(behaviorToolbarLight.every(item => item.color === "rgb(17, 94, 89)" && item.fill === "rgb(17, 94, 89)" && item.opacity === "1")).toBe(true);
     await page.screenshot({ path: save("15-behavior-classes-mobile-light.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.add("dark"));
+    const behaviorToolbarDark = await page.locator("#behaviorClassesView > div:first-child").evaluate(el =>
+      Array.from(el.querySelectorAll("button,span")).map(node => ({ color: getComputedStyle(node).color, fill: getComputedStyle(node).webkitTextFillColor, opacity: getComputedStyle(node).opacity }))
+    );
+    expect(behaviorToolbarDark.every(item => item.color === "rgb(184, 243, 229)" && item.fill === "rgb(184, 243, 229)" && item.opacity === "1")).toBe(true);
     await page.screenshot({ path: save("15-behavior-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
 
