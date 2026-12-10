@@ -168,7 +168,7 @@ async function openSchoolIntegration(page, options = {}) {
   await page.route(API_URL, async (route) => {
     let body = {};
     try { body = route.request().postDataJSON() || {}; } catch (_) {}
-    calls.push(body);
+    calls.push({ ...body, authorization: route.request().headers()["authorization"] || "" });
     const isAdmin = options.role !== "teacher";
 
     if (body.action === "get_access") {
@@ -206,13 +206,17 @@ async function openSchoolIntegration(page, options = {}) {
   return calls;
 }
 
-test("school integration uses the in-memory session bridge when sessionStorage is blocked", async ({ page }) => {
+test("school integration keeps the in-memory session bridge for admin permission operations", async ({ page }) => {
   const calls = await openSchoolIntegration(page, { memoryOnly: true });
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
-  expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
+  await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlTeacherPermissionPanel")).toBeVisible({ timeout: 10000 });
+  const permissionCall = calls.find((call) => call.action === "get_teacher_access");
+  expect(permissionCall?.authorization).toBe("Bearer " + "b".repeat(64));
+  expect(calls.filter((call) => call.action === "get_access")).toHaveLength(0);
 });
 
 test("verified general administrator shortcuts remain visible when the separate access probe is unavailable", async ({ page }) => {
