@@ -110,4 +110,16 @@ assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-d
 assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
 assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
 
+
+const examControlFunction = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
+assert.match(html, /function markDistributionDirty\\(reason\\)[\\s\\S]*?state\\.distributionDirty = true;/, 'Every teacher-data edit must mark the distribution stale even before the first assignment');
+assert.match(html, /data-row-nat=/, 'Teacher nationality must be selected explicitly, not cycled through hidden states');
+assert.match(html, /const natSel = e\\.target\\.closest\\('\\[data-row-nat\\]'\\)/, 'Changing nationality must update the teacher record and reclassify the teacher list');
+assert.match(html, /#teacher-filter-bar[\\s\\S]*?#teacher-table-shell/, 'Teacher filters and table must have a dedicated high-contrast visual system');
+assert.match(html, /#modal-excuse-days label/, 'Excuse-day selection must use readable, high-contrast labels');
+assert.doesNotMatch(html, /makeSampleTeachers|btn-preset-70-70|btn-reset-teachers|70\\+70|45\\+25|isDemoMode|demo-watermark/, 'Approximate demo rosters and demo-mode UI must be fully removed');
+assert.match(examControlFunction, /function validExamPayload\\(value: unknown\\)[\\s\\S]*?value\\.schemaVersion !== 6/, 'The deployed exam-control source must accept the frontend schema version 6');
+assert.match(examControlFunction, /Array\\.isArray\\(value\\.examSchedule\\)[\\s\\S]*?Array\\.isArray\\(value\\.examStages\\)/, 'The edge function must validate the schema-6 schedule and stage records');
+assert.match(examControlFunction, /p_payload: body\\.payload/, 'The validated payload must be the payload saved to the independent exam-control store');
+
 console.log('Exam committees view separation tests passed.');
