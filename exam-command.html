@@ -915,8 +915,8 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
-            <input id="chk-grading-release" type="checkbox" checked class="accent-teal-400 w-4 h-4" />
-            <span>تفريغ التصحيح المتسلسل</span>
+            <input id="chk-grading-release" type="checkbox" checked disabled aria-disabled="true" class="accent-teal-400 w-4 h-4" />
+            <span>تفريغ المعلم للتصحيح في اليوم التالي (قاعدة ثابتة)</span>
           </label>
           <button id="btn-import-school-teachers" class="bg-teal-500/25 hover:bg-teal-500/40 border border-teal-300/40 text-teal-100 px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer">⬇️ استيراد أسماء المدرسة (قراءة فقط)</button>
           <button id="btn-export-json" class="bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/40 text-emerald-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
@@ -1572,7 +1572,7 @@
           });
           state.g11CommitteeSubjects = base;
         }
-        if (typeof parsed.enableGradingRelease === 'boolean') state.enableGradingRelease = parsed.enableGradingRelease;
+        state.enableGradingRelease = true; // Official invigilation rule: next-day correction release cannot be disabled.
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
@@ -2414,7 +2414,6 @@
         return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
       },
       isGradingReleaseDay(teacherObj, date, releaseMap) {
-        if (!state.enableGradingRelease) return false;
         const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup);
         if (keys.length === 0) return false;
         const blockedToday = releaseMap[date];
@@ -2443,17 +2442,15 @@
         });
         uniqueExams.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
 
-        const nextFreeIdxByGroup = {};
         const releaseMap = {};
         const scheduleRows = [];
 
         uniqueExams.forEach(ex => {
           const examDayIdx = ExamConfig.EXAM_DATES_ORDER.indexOf(ex.date);
           const grp = this.getGradingGroupForExam(ex);
-          const earliest = examDayIdx + 1;
-          const prevFree = nextFreeIdxByGroup[grp.groupId] || 0;
-          const assignedIdx = Math.max(earliest, prevFree);
-          nextFreeIdxByGroup[grp.groupId] = assignedIdx + 1;
+          // Each teacher is released on the exact next exam day after their subject's exam.
+          // Exams from the same subject on the same date share that next-day release.
+          const assignedIdx = examDayIdx + 1;
 
           let releaseDateLabel = '';
           if (assignedIdx < ExamConfig.EXAM_DATES_ORDER.length) {
@@ -2671,6 +2668,9 @@
             if (ta.daysSet.size !== tb.daysSet.size) return ta.daysSet.size - tb.daysSet.size;
             const gapA = curDayIdx - ta.maxDayIdx;
             const gapB = curDayIdx - tb.maxDayIdx;
+            // Prefer a teacher who has had at least one full exam day away from monitoring.
+            const restedA = gapA >= 2, restedB = gapB >= 2;
+            if (restedA !== restedB) return restedA ? -1 : 1;
             if (gapA !== gapB) return gapB - gapA;
             return a.id.localeCompare(b.id);
           });
@@ -4686,10 +4686,8 @@
       );
     });
 
-    document.getElementById('chk-grading-release').addEventListener('change', (e) => {
-      state.enableGradingRelease = e.target.checked;
-      markDistributionDirty(e.target.checked ? 'تفعيل تفريغ التصحيح' : 'تعطيل تفريغ التصحيح');
-    });
+    document.getElementById('chk-grading-release').checked = true;
+    document.getElementById('chk-grading-release').disabled = true;
     document.getElementById('btn-run-algo').addEventListener('click', () => runDistribution(false));
     document.getElementById('btn-run-algo-empty').addEventListener('click', () => runDistribution(false));
 
@@ -4750,6 +4748,12 @@
       }
       if (state.assignments.some(c => !c.inv1 || !c.inv2)) {
         showToast('لا يمكن الطباعة: توجد لجان لم يكتمل تعيين مراقبيها.', 'error');
+        return false;
+      }
+      const activeDates = [...new Set(state.assignments.map(c => c.date))];
+      const standbyShortage = activeDates.find(date => (state.standbyByDate?.[date] || []).length !== 3);
+      if (standbyShortage) {
+        showToast('لا يمكن الطباعة: يجب استكمال ثلاثة معلمين احتياط لكل يوم. اليوم: ' + standbyShortage, 'error');
         return false;
       }
       return true;
