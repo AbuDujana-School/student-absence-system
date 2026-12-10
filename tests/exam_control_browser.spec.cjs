@@ -983,6 +983,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("!dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
@@ -1040,7 +1041,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
-    { hours: 0, days: new Set(), standbyCount: 0, name: `معلم توزيع ${index + 1}` }
+    { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
   ]));
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
@@ -1048,12 +1049,46 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     const scheduledExam = saved.examSchedule.find(exam => exam.id === examId);
     const monitoringHours = Number(scheduledExam?.hours);
     expect(Number.isFinite(monitoringHours) && monitoringHours > 0).toBe(true);
+    const isAfternoon = Number(scheduledExam?.startMin) >= 600;
     for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
       const stat = workload.get(teacherId);
       stat.hours += monitoringHours;
       stat.days.add(date);
+      if (isAfternoon) stat.afternoonCount++;
     }
   }
+  // 203 committees create 406 teacher-day assignments across 112 retained teachers.
+  // Since every teacher can work at most once per day, the best possible spread is
+  // exactly 42 teachers on three days and 70 teachers on four days.
+  const dayCounts = [...workload.values()].map(stat => stat.days.size);
+  expect(Math.min(...dayCounts)).toBe(3);
+  expect(Math.max(...dayCounts)).toBe(4);
+  expect(dayCounts.filter(days => days === 3)).toHaveLength(42);
+  expect(dayCounts.filter(days => days === 4)).toHaveLength(70);
+
+  const hourTotals = [...workload.values()].map(stat => stat.hours);
+  const averageHours = hourTotals.reduce((sum, hours) => sum + hours, 0) / hourTotals.length;
+  const hoursFairness = Math.max(0, Math.min(100, Math.round(
+    100 - ((Math.max(...hourTotals) - Math.min(...hourTotals)) / Math.max(averageHours, 1)) * 35
+  )));
+  expect(hoursFairness).toBeGreaterThanOrEqual(98);
+  expect(Math.min(...hourTotals)).toBe(7.5);
+  expect(Math.max(...hourTotals)).toBe(8);
+  expect(hourTotals.filter(hours => hours === 7.5)).toHaveLength(52);
+  expect(hourTotals.filter(hours => hours === 8)).toHaveLength(60);
+
+  const afternoonCounts = [...workload.values()].map(stat => stat.afternoonCount);
+  const afternoonSpread = Math.max(...afternoonCounts) - Math.min(...afternoonCounts);
+  expect(afternoonSpread).toBe(1);
+  expect(afternoonCounts.filter(count => count === 0)).toHaveLength(56);
+  expect(afternoonCounts.filter(count => count === 1)).toHaveLength(56);
+
+  await expect(page.locator("#metric-hours-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-days-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-afternoon-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-safety-pct")).toHaveText("100%");
+  await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8");
+  await expect(page.locator("#stat-days-range")).toContainText("3 - 4");
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
@@ -1177,4 +1212,877 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
   await expect(page.locator("#policy-roster-count")).toHaveText("24");
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
+});
+
+
+function buildStandbySubjectEligibilityPayload() {
+  const teachers = Array.from({ length: 27 }, (_, index) => ({
+    id: `standby-subject-teacher-${index + 1}`,
+    name: index === 0 ? "معلم رياضيات" : `معلم احتياط تجريبي ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "standby-math-day", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "standby-other-day", stageId: "grade9", grade: "تاسع", day: "الاثنين",
+        date: "2026/12/21", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار تجريبي آخر", subjKeys: ["اختبار تجريبي آخر"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("standby selection excludes a teacher whose subject conflicts with any exam that day", async ({ page }) => {
+  const payload = buildStandbySubjectEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ).at(-1).payload;
+  const mathDayAssignments = saved.assignments.filter(assignment => assignment.uid.startsWith("standby-math-day_"));
+  expect(mathDayAssignments).toHaveLength(6);
+  expect(mathDayAssignments.some(assignment =>
+    assignment.inv1Id === "standby-subject-teacher-1" || assignment.inv2Id === "standby-subject-teacher-1"
+  )).toBe(false);
+
+  const mathDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(mathDayCard).toHaveCount(1);
+  // The subject-conflicted teacher must be excluded from both committee seats and standby.
+  await expect(mathDayCard).not.toContainText("معلم رياضيات");
+  await expect(mathDayCard).toContainText("الاحتياط (3 / 3)");
+});
+
+
+function buildInsufficientMonitorRosterPayload() {
+  const teachers = Array.from({ length: 14 }, (_, index) => ({
+    id: `shortage-teacher-${index + 1}`,
+    name: `معلم عجز ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "shortage-exam-day", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار عجز تجريبي", subjKeys: ["اختبار عجز تجريبي"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("allocation refuses an undersized roster without saving a partial or unsafe schedule", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildInsufficientMonitorRosterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("لا يكفي");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+function buildSubjectFamilyEligibilityPayload() {
+  const restricted = [
+    { id: "family-math", name: "معلم الرياضيات", subject: "الرياضيات", directoryGroup: "math" },
+    { id: "family-science", name: "معلم العلوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
+    { id: "family-social", name: "معلم الدراسات الاجتماعية", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
+    { id: "family-activities", name: "معلم المهارات الحياتية", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities" }
+  ];
+  const teachers = [
+    ...restricted,
+    ...Array.from({ length: 16 }, (_, index) => ({
+      id: `family-general-${index + 1}`,
+      name: `معلم عام ${index + 1}`,
+      subject: "أخصائي",
+      directoryGroup: "specialists"
+    }))
+  ].map((teacher, index) => ({
+    ...teacher,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "family-math-exam", subject: "الرياضيات", subjKeys: ["الرياضيات"], startMin: 480, endMin: 600 },
+    { id: "family-science-exam", subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 600, endMin: 720 },
+    { id: "family-social-exam", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"], startMin: 720, endMin: 840 },
+    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 }
+  ].map(exam => ({
+    ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+    start: "08:00", end: "10:00", hours: 2
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("science, social studies, mathematics and life-skills teachers are blocked from their subject committees", async ({ page }) => {
+  const payload = buildSubjectFamilyEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ).at(-1).payload;
+  const blockedByExam = {
+    "family-math-exam": "family-math",
+    "family-science-exam": "family-science",
+    "family-social-exam": "family-social",
+    "family-activities-exam": "family-activities"
+  };
+  for (const assignment of saved.assignments) {
+    const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
+    const blockedTeacherId = blockedByExam[examId];
+    expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(blockedTeacherId);
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).not.toContainText("معلم الرياضيات");
+  await expect(dayCard).not.toContainText("معلم العلوم");
+  await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
+  await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+});
+
+
+function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks = false, missingLockedTeacher = false) {
+  const teachers = Array.from({ length: 16 }, (_, index) => ({
+    id: `locked-teacher-${index + 1}`,
+    name: `معلم لجنة مقفلة ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "locked-exam-one", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار اللجنة المقفلة", subjKeys: ["اختبار اللجنة المقفلة"]
+      },
+      {
+        id: "locked-exam-two", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "10:00", end: "12:00", startMin: 600,
+        endMin: 720, hours: 2, subject: "اختبار لجنة أخرى", subjKeys: ["اختبار لجنة أخرى"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "locked-exam-one_c1": {
+        inv1Id: "locked-teacher-1",
+        inv2Id: missingLockedTeacher ? "teacher-removed-from-roster" : (invalidLock ? "locked-teacher-1" : "locked-teacher-2")
+      },
+      ...(duplicateAcrossLocks ? {
+        "locked-exam-two_c1": {
+          inv1Id: "locked-teacher-1",
+          inv2Id: "locked-teacher-3"
+        }
+      } : {})
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("valid locked committee keeps its assigned monitors through allocation and fairness passes", async ({ page }) => {
+  const payload = buildLockedCommitteePayload(false);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const locked = saved.assignments.find(assignment => assignment.uid === "locked-exam-one_c1");
+  expect(locked).toBeTruthy();
+  expect(locked.inv1Id).toBe("locked-teacher-1");
+  expect(locked.inv2Id).toBe("locked-teacher-2");
+});
+
+test("invalid locked committee with a duplicate monitor is rejected without saving", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+function buildLockedSubjectConflictPayload() {
+  const teachers = Array.from({ length: 16 }, (_, index) => ({
+    id: `locked-subject-teacher-${index + 1}`,
+    name: index === 0 ? "معلم الرياضيات المقفل" : `معلم لجنة ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "locked-math-exam", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "locked-other-exam", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "10:00", end: "12:00", startMin: 600,
+        endMin: 720, hours: 2, subject: "اختبار آخر", subjKeys: ["اختبار آخر"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "locked-math-exam_c1": {
+        inv1Id: "locked-subject-teacher-1",
+        inv2Id: "locked-subject-teacher-2"
+      }
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("locked committee cannot bypass subject-conflict validation", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+function buildStandbyReleaseAndExcusePayload() {
+  const dates = {
+    dayOne: "2026/12/20",
+    dayTwo: "2026/12/21",
+    dayThree: "2026/12/22"
+  };
+  const teachers = Array.from({ length: 12 }, (_, index) => ({
+    id: `standby-release-teacher-${index + 1}`,
+    name: index === 0 ? "معلم تصحيح الرياضيات" : index === 1 ? "معلم معتذر" : `معلم متاح ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: index === 1 ? [dates.dayTwo] : []
+  }));
+  const examSchedule = [
+    { id: "release-math", subject: "الرياضيات", subjKeys: ["الرياضيات"], date: dates.dayOne, day: "الأحد" },
+    { id: "release-other-one", subject: "اختبار آخر", subjKeys: ["اختبار آخر"], date: dates.dayOne, day: "الأحد" },
+    { id: "release-other-two", subject: "اختبار اليوم التالي", subjKeys: ["اختبار اليوم التالي"], date: dates.dayTwo, day: "الاثنين" },
+    { id: "release-other-three", subject: "اختبار اليوم الثالث", subjKeys: ["اختبار اليوم الثالث"], date: dates.dayThree, day: "الثلاثاء" }
+  ].map((exam, index) => ({
+    ...exam, stageId: "grade9", grade: "تاسع", start: "08:00", end: "10:00",
+    startMin: 480, endMin: 600, hours: 2
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [
+      { uid: "release-math_c1", inv1Id: "standby-release-teacher-3", inv2Id: "standby-release-teacher-4" },
+      { uid: "release-other-one_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" },
+      { uid: "release-other-two_c1", inv1Id: "standby-release-teacher-5", inv2Id: "standby-release-teacher-6" },
+      { uid: "release-other-three_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" }
+    ],
+    distributionDirty: false
+  };
+}
+
+test("standby excludes teachers on subject-correction release and excused dates", async ({ page }) => {
+  const payload = buildStandbyReleaseAndExcusePayload();
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const nextDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  await expect(nextDayCard).toHaveCount(1);
+  await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
+  await expect(nextDayCard).not.toContainText("معلم معتذر");
+  await expect(nextDayCard).toContainText("الاحتياط (3 / 3)");
+});
+
+
+test("locked committees cannot assign the same teacher twice on one day", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true) });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("أكثر من لجنة في اليوم نفسه");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("locked committee with a removed teacher is not silently reassigned", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+function buildGradeElevenTrackStandbyPayload() {
+  const restricted = [
+    { id: "g11-track-english", name: "معلم الإنجليزية", subject: "اللغة الإنجليزية", directoryGroup: "english" },
+    { id: "g11-track-sports", name: "معلم الرياضة المدرسية", subject: "الرياضة المدرسية", directoryGroup: "activities-sports" },
+    { id: "g11-track-arts", name: "معلم الفنون التشكيلية", subject: "الفنون التشكيلية", directoryGroup: "activities-arts" }
+  ];
+  const teachers = [
+    ...restricted,
+    ...Array.from({ length: 24 }, (_, index) => ({
+      id: `g11-track-general-${index + 1}`,
+      name: `معلم احتياط حادي عشر ${index + 1}`,
+      subject: "أخصائي",
+      directoryGroup: "specialists"
+    }))
+  ].map((teacher, index) => ({
+    ...teacher,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade11", label: "حادي عشر", sections: 7, committeeNumbers: [15, 16, 17, 18, 19, 20, 21], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      {
+        id: "g11_2", stageId: "grade11", grade: "حادي عشر", day: "الاثنين",
+        date: "2026/12/21", start: "08:00", end: "10:30", startMin: 480,
+        endMin: 630, hours: 2.5, subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"]
+      },
+      {
+        id: "g11_3", stageId: "grade11", grade: "حادي عشر", day: "الاثنين",
+        date: "2026/12/21", start: "11:00", end: "13:00", startMin: 660,
+        endMin: 780, hours: 2, subject: "الرياضة المدرسية / الفنون التشكيلية / المهارات الموسيقية",
+        subjKeys: ["الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"],
+        elective: true,
+        trackOptions: ["الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"]
+      }
+    ],
+    g11Selection: { g11_2: [15], g11_3: [16, 17] },
+    g11CommitteeSubjects: {
+      g11_3: { 16: "الرياضة المدرسية", 17: "الفنون التشكيلية" }
+    },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("grade eleven selected tracks exclude matching teachers from all daily standby candidates", async ({ page }) => {
+  const payload = buildGradeElevenTrackStandbyPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ).at(-1).payload;
+  const blockedByCommittee = {
+    "g11_2_c15": "g11-track-english",
+    "g11_3_c16": "g11-track-sports",
+    "g11_3_c17": "g11-track-arts"
+  };
+  for (const assignment of saved.assignments) {
+    const blockedTeacherId = blockedByCommittee[assignment.uid];
+    if (blockedTeacherId) {
+      expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(blockedTeacherId);
+    }
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).not.toContainText("معلم الإنجليزية");
+  await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
+  await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
+});
+
+function buildEverySubjectKeyEligibilityPayload() {
+  const cases = [
+    { key: "الفيزياء", group: "science", family: "science", name: "معلم الفيزياء" },
+    { key: "الكيمياء", group: "science", family: "science", name: "معلم الكيمياء" },
+    { key: "الأحياء", group: "science", family: "science", name: "معلم الأحياء" },
+    { key: "العلوم البيئية", group: "science", family: "science", name: "معلم العلوم البيئية" },
+    { key: "التاريخ", group: "social", family: "social", name: "معلم التاريخ" },
+    { key: "الجغرافيا الاقتصادية", group: "social", family: "social", name: "معلم الجغرافيا" },
+    { key: "هذا وطني", group: "social", family: "social", name: "معلم هذا وطني" },
+    { key: "الحضارة الإسلامية", group: "social", family: "social", name: "معلم الحضارة الإسلامية" },
+    { key: "الرياضيات الأساسية", group: "math", family: "math", name: "معلم الرياضيات الأساسية" },
+    { key: "الرياضيات المتقدمة", group: "math", family: "math", name: "معلم الرياضيات المتقدمة" },
+    { key: "تقنية المعلومات", group: "activities-it", family: "activities", name: "معلم تقنية المعلومات" },
+    { key: "الرياضة المدرسية", group: "activities-sports", family: "activities", name: "معلم الرياضة المدرسية" },
+    { key: "الفنون التشكيلية", group: "activities-arts", family: "activities", name: "معلم الفنون التشكيلية" },
+    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" }
+  ];
+  const restricted = cases.map((item, index) => ({
+    id: `subject-key-teacher-${index + 1}`,
+    name: item.name,
+    subject: item.key,
+    directoryGroup: item.group,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const general = Array.from({ length: 50 }, (_, index) => ({
+    id: `subject-key-general-${index + 1}`,
+    name: `أخصائي عام ${index + 1}`,
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  const stages = cases.map((item, index) => ({
+    id: `subject-key-stage-${index + 1}`,
+    label: "تاسع",
+    sections: 1,
+    committeeNumbers: [index + 1],
+    sortOrder: 9,
+    tone: "grade9"
+  }));
+  const examSchedule = cases.map((item, index) => ({
+    id: `subject-key-exam-${index + 1}`,
+    stageId: `subject-key-stage-${index + 1}`,
+    grade: "تاسع",
+    day: "الأحد",
+    date: "2026/12/20",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: item.key,
+    subjKeys: [item.key]
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: stages,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: [...restricted, ...general].filter(teacher => teacher.nat === "عماني"),
+      expat: [...restricted, ...general].filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
+  const payload = buildEverySubjectKeyEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+  ).at(-1).payload;
+  const restricted = [
+    ["الفيزياء", "subject-key-teacher-1"],
+    ["الكيمياء", "subject-key-teacher-2"],
+    ["الأحياء", "subject-key-teacher-3"],
+    ["العلوم البيئية", "subject-key-teacher-4"],
+    ["التاريخ", "subject-key-teacher-5"],
+    ["الجغرافيا الاقتصادية", "subject-key-teacher-6"],
+    ["هذا وطني", "subject-key-teacher-7"],
+    ["الحضارة الإسلامية", "subject-key-teacher-8"],
+    ["الرياضيات الأساسية", "subject-key-teacher-9"],
+    ["الرياضيات المتقدمة", "subject-key-teacher-10"],
+    ["تقنية المعلومات", "subject-key-teacher-11"],
+    ["الرياضة المدرسية", "subject-key-teacher-12"],
+    ["الفنون التشكيلية", "subject-key-teacher-13"],
+    ["المهارات الموسيقية", "subject-key-teacher-14"]
+  ];
+  for (let index = 0; index < restricted.length; index += 1) {
+    const assignment = saved.assignments.find(item => item.uid === `subject-key-exam-${index + 1}_c${index + 1}`);
+    expect(assignment, `missing assignment for ${restricted[index][0]}`).toBeTruthy();
+    expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(restricted[index][1]);
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  for (const [, teacherId] of restricted) {
+    const teacher = [...payload.teachers.omani, ...payload.teachers.expat].find(item => item.id === teacherId);
+    await expect(dayCard).not.toContainText(teacher.name);
+  }
+});
+
+
+test("locked committee cannot bypass a teacher's explicit excuse date", async ({ page }) => {
+  const payload = buildLockedCommitteePayload(false);
+  const excusedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "locked-teacher-1");
+  excusedTeacher.excludedDates = ["2026/12/20"];
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
+  const payload = buildLockedSubjectConflictPayload();
+  payload.examSchedule[1].date = "2026/12/21";
+  payload.examSchedule[1].day = "الاثنين";
+  payload.lockedCommittees = {
+    "locked-other-exam_c1": {
+      inv1Id: "locked-subject-teacher-1",
+      inv2Id: "locked-subject-teacher-3"
+    }
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("all fourteen subject sub-subject teachers are blocked from locked committees on their correction-release day", async ({ page }) => {
+  const payload = buildEverySubjectKeyEligibilityPayload();
+  payload.examStages.push({
+    id: "subject-key-release-stage",
+    label: "تاسع",
+    sections: 7,
+    committeeNumbers: [15, 16, 17, 18, 19, 20, 21],
+    sortOrder: 10,
+    tone: "grade9"
+  });
+  payload.examSchedule.push({
+    id: "subject-key-release-exam",
+    stageId: "subject-key-release-stage",
+    grade: "تاسع",
+    day: "الاثنين",
+    date: "2026/12/21",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار متابعة",
+    subjKeys: ["اختبار متابعة"]
+  });
+  payload.lockedCommittees = {};
+  for (let index = 0; index < 7; index += 1) {
+    payload.lockedCommittees[`subject-key-release-exam_c${index + 15}`] = {
+      inv1Id: `subject-key-teacher-${index * 2 + 1}`,
+      inv2Id: `subject-key-teacher-${index * 2 + 2}`
+    };
+  }
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("allocation is not saved when subject conflicts leave fewer than three eligible daily standbys", async ({ page }) => {
+  const teachers = Array.from({ length: 5 }, (_, index) => ({
+    id: `standby-shortage-teacher-${index + 1}`,
+    name: index === 0 ? "معلم رياضيات" : `معلم احتياط متاح ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "standby-shortage-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("ثلاثة معلمين احتياط مؤهلين");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+test("multi-day standby coverage respects subject conflicts, excuses and next-day correction releases", async ({ page }) => {
+  const dates = [
+    { date: "2026/12/20", day: "الأحد", subject: "الرياضيات", key: "الرياضيات" },
+    { date: "2026/12/21", day: "الاثنين", subject: "الكيمياء", key: "الكيمياء" },
+    { date: "2026/12/22", day: "الثلاثاء", subject: "الدراسات الاجتماعية", key: "الدراسات الاجتماعية" },
+    { date: "2026/12/23", day: "الأربعاء", subject: "اللغة العربية", key: "اللغة العربية" }
+  ];
+  const teachers = [
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `math-specialist-${i + 1}`, name: `معلم رياضيات ${i + 1}`, nat: i % 2 ? "وافد" : "عماني", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `science-specialist-${i + 1}`, name: `معلم كيمياء ${i + 1}`, nat: i % 2 ? "عماني" : "وافد", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", excludedDates: [] })),
+    ...Array.from({ length: 2 }, (_, i) => ({ id: `social-specialist-${i + 1}`, name: `معلم اجتماعيات ${i + 1}`, nat: i % 2 ? "وافد" : "عماني", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", excludedDates: [] })),
+    ...Array.from({ length: 12 }, (_, i) => ({
+      id: `general-specialist-${i + 1}`,
+      name: `أخصائي عام ${i + 1}`,
+      nat: i % 2 ? "وافد" : "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: i === 0 ? ["2026/12/21"] : i === 1 ? ["2026/12/22"] : []
+    }))
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }],
+    examSchedule: dates.map((exam, index) => ({
+      id: `standby-multi-day-${index + 1}`,
+      stageId: "grade9",
+      grade: "تاسع",
+      day: exam.day,
+      date: exam.date,
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: exam.subject,
+      subjKeys: [exam.key]
+    })),
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ), { timeout: 10000 }).toBe(true);
+  await expect(page.locator("#policy-standby-count")).toHaveText("4 من 4");
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ).at(-1).payload;
+  const dateByUid = new Map(dates.map((exam, index) => [`standby-multi-day-${index + 1}_c1`, exam.date]));
+  const assignedByDate = new Map();
+  for (const assignment of saved.assignments) {
+    const date = dateByUid.get(assignment.uid);
+    if (!assignedByDate.has(date)) assignedByDate.set(date, new Set());
+    assignedByDate.get(date).add(assignment.inv1Id);
+    assignedByDate.get(date).add(assignment.inv2Id);
+  }
+
+  const selectedStandbys = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
+    cards.map(card => {
+      const line = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
+      return line ? [...line.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean) : [];
+    })
+  );
+  expect(selectedStandbys).toHaveLength(4);
+  const teacherByName = new Map(teachers.map(teacher => [teacher.name, teacher]));
+  const releaseKeysByDate = new Map([
+    ["2026/12/21", new Set(["الرياضيات"])],
+    ["2026/12/22", new Set(["الكيمياء"])],
+    ["2026/12/23", new Set(["الدراسات الاجتماعية"])]
+  ]);
+  const blockedKeys = teacher => {
+    if (teacher.directoryGroup === "math") return ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"];
+    if (teacher.directoryGroup === "science") return ["العلوم", "الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    if (teacher.directoryGroup === "social") return ["الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الحضارة الإسلامية", "الجغرافيا الاقتصادية"];
+    return [];
+  };
+  for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
+    const date = dates[dayIndex].date;
+    const names = selectedStandbys[dayIndex];
+    expect(names).toHaveLength(3);
+    for (const name of names) {
+      const teacher = teacherByName.get(name);
+      expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
+      expect(assignedByDate.get(date)?.has(teacher.id) || false).toBe(false);
+      expect(teacher.excludedDates.includes(date)).toBe(false);
+      expect(blockedKeys(teacher)).not.toContain(dates[dayIndex].key);
+      const releaseKeys = releaseKeysByDate.get(date);
+      if (releaseKeys) expect(blockedKeys(teacher).some(key => releaseKeys.has(key))).toBe(false);
+    }
+  }
+});
+
+test("duplicate teacher IDs cannot inflate the eligible daily standby pool", async ({ page }) => {
+  const teachers = [
+    { id: "a-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "b-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "y-standby", name: "احتياط أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 1", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 2", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "math-conflict", name: "معلم رياضيات", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] }
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "standby-duplicate-id-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("يتوفر 2 فقط من ثلاثة معلمين احتياط مؤهلين");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
