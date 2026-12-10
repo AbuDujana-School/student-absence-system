@@ -958,7 +958,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const minimumDailyStaff = dailyRequirement.peak");
   expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
-  expect(html).toContain("if (totalT < minimumDailyStaff)");
+  expect(html).toContain("if (totalCount < minimumDailyStaff)");
   expect(html).toContain("statusEl.className = totalT < dailyRequirement.peak");
   expect(html).not.toContain("totalT < peak * 2 + 3");
   expect(html).not.toContain("state.teachers.omani.length < peak");
@@ -1096,28 +1096,38 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  // Nationality is a soft pairing preference; fairness swaps may legitimately leave a same-nationality pair.
-  const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
-  const expectedStandbyByDate = activeDates.map(date => {
-    const candidates = [...workload.entries()]
-      .filter(([, stat]) => !stat.days.has(date))
-      .sort((a, b) =>
-        b[1].hours - a[1].hours ||
-        b[1].days.size - a[1].days.size ||
-        a[1].standbyCount - b[1].standbyCount ||
-        a[0].localeCompare(b[0])
-      );
-    const selected = candidates.slice(0, 3);
-    selected.forEach(([, stat]) => stat.standbyCount++);
-    return selected.map(([, stat]) => stat.name);
-  });
+  // Each distinct active academic stage contributes one standby per period.
+  // Early-finishing stages disappear from later dates; G11 afternoon sessions remain independent.
+  const expectedStandbyCountsByDate = [
+    [3], [3, 1], [3, 1], [3], [3], [3, 1], [3, 1], [3], [1]
+  ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
-      const standbyLine = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
-      return standbyLine ? [...standbyLine.querySelectorAll("span")].map(span => span.textContent.trim()).filter(name => name && !name.includes("عجز احتياط")) : [];
+      const periods = [...card.querySelectorAll("div.mt-1")]
+        .filter(element => element.querySelector("strong"));
+      return periods.map(period => {
+        const summary = period.querySelector("strong")?.textContent || "";
+        const match = summary.match(/(\\d+)\\s*\\/\\s*(\\d+)\\s*احتياط/);
+        const names = [...period.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean);
+        return { assigned: match ? Number(match[1]) : -1, required: match ? Number(match[2]) : -1, names };
+      });
     })
   );
-  expect(actualStandbyByDate).toEqual(expectedStandbyByDate);
+  expect(actualStandbyByDate.map(periods => periods.map(period => period.required))).toEqual(expectedStandbyCountsByDate);
+  const teacherIdByName = new Map([...workload.entries()].map(([id, stat]) => [stat.name, id]));
+  for (let dateIndex = 0; dateIndex < actualStandbyByDate.length; dateIndex++) {
+    const usedOnDate = new Set();
+    for (const period of actualStandbyByDate[dateIndex]) {
+      expect(period.assigned).toBe(period.required);
+      for (const name of period.names) {
+        const id = teacherIdByName.get(name);
+        expect(id, "unknown standby teacher: " + name).toBeTruthy();
+        expect(assignedIdsByDate.get([...assignedIdsByDate.keys()].sort()[dateIndex])?.has(id) || false).toBe(false);
+        expect(usedOnDate.has(id)).toBe(false);
+        usedOnDate.add(id);
+      }
+    }
+  }
   await expect(page.locator("#policy-roster-count")).toHaveText("112");
   const mixedCount = Number((await page.locator("#policy-mixed-count").textContent()).split(" من ")[0]);
   expect(mixedCount).toBeGreaterThan(0);
