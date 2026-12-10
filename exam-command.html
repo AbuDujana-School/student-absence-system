@@ -2709,9 +2709,6 @@
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
           !hasSameDay(teacherMap[teacher.id], c);
-        const oppositeNationalityPool = nationality => hasKnownNationality({ nat: nationality }) && ['عماني', 'وافد'].includes(nationality)
-          ? allTeachers.filter(t => hasKnownNationality(t) && t.nat !== nationality)
-          : [];
 
         function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
           const curDayIdx = activeDates.indexOf(c.date);
