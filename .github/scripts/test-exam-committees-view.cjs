@@ -109,8 +109,8 @@ assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-o
 assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
-assert.ok(html.includes('function computePeakDailyCommitteeCount(committees)'), 'Staffing needs must count all committees in the busiest day, not only simultaneous periods');
-assert.ok(html.includes('const minimumDailyStaff = peakDaily * 2 + 3'), 'The busiest day must have two unique monitors per committee plus three standbys');
+assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
+assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the stage-based standby count for every active period');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة'), 'Final print must be blocked while a retained teacher has no monitoring assignment');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") && html.includes("// Workload, rest and spreading always outrank nationality composition.") && html.includes("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.") && !html.includes("const oppositeNationalityPool = nationality =>"), 'Committee workload fairness must outrank nationality pairing, which is only a tie-breaker');
@@ -123,7 +123,7 @@ assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة ف
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes("state.lastValidation.requiresReview"), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
 assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
-assert.ok(html.includes("state.standbyByDate?.[date] || []).length !== 3"), 'Print must require exactly three standby teachers for every active exam day');
+assert.ok(html.includes('const standbyShortage = state.standbyPlan?.shortages?.[0]'), 'Print must be blocked when any active period lacks the required stage-based standby count');
 assert.ok(html.includes("const assignedIdx = examDayIdx + 1;"), 'Correction release must be the exact next exam day, not a later serialized day');
 assert.ok(html.includes("a.hours !== b.hours) return b.hours - a.hours"), 'Standby ranking must be descending by monitoring hours');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
