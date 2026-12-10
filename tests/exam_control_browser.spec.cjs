@@ -879,10 +879,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
   expect(html).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
   expect(html).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
-  expect(html).toContain("const hasEligibleOppositeForPair = (incoming, other, committee) => {");
-  expect(html).toContain("if (hasEligibleOppositeForPair(minT, otherPartner, cMax)) continue;");
-  expect(html).toContain("if (hasEligibleOppositeForPair(minT, otherForMax, cMax) || hasEligibleOppositeForPair(maxT, otherForMin, cMin)) continue;");
-  expect(html).toContain("if (hasEligibleOppositeForPair(earlyT, otherForLate, cLate) || hasEligibleOppositeForPair(lateT, otherForEarly, cEarly)) continue;");
+  expect(html).not.toContain("hasEligibleOppositeForPair");
+  expect(html).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
@@ -969,20 +967,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  for (const assignment of saved.assignments) {
-    const nat1 = fixture.nationalityById.get(assignment.inv1Id);
-    const nat2 = fixture.nationalityById.get(assignment.inv2Id);
-    if (!["عماني", "وافد"].includes(nat1) || nat1 !== nat2) continue;
-    const date = fixture.dateByUid.get(assignment.uid);
-    const maxPairHours = Math.max(workload.get(assignment.inv1Id).hours, workload.get(assignment.inv2Id).hours);
-    const hasFairnessCompatibleOpposite = [...workload.entries()].some(([teacherId, stat]) =>
-      fixture.nationalityById.get(teacherId) !== nat1 &&
-      ["عماني", "وافد"].includes(fixture.nationalityById.get(teacherId)) &&
-      !assignedIdsByDate.get(date).has(teacherId) &&
-      stat.hours <= maxPairHours + 0.01
-    );
-    expect(hasFairnessCompatibleOpposite).toBe(false);
-  }
+  // Nationality is a soft pairing preference; fairness swaps may legitimately leave a same-nationality pair.
   const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
   const expectedStandbyByDate = activeDates.map(date => {
     const candidates = [...workload.entries()]
