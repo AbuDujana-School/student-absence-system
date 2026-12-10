@@ -72,6 +72,28 @@ jobs:
               raise SystemExit("Invalid OPTIONS response body with status 204 detected")
           PY
           node --check /tmp/exam-command-inline.js
+      - name: Smoke-test deployed Exam Control CORS preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const url = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
+          const response = await fetch(url, {
+            method: "OPTIONS",
+            headers: {
+              Origin: "https://abudujana-school.github.io",
+              "Access-Control-Request-Method": "POST",
+              "Access-Control-Request-Headers": "authorization, apikey, content-type"
+            }
+          });
+          const body = await response.text();
+          const allowOrigin = response.headers.get("access-control-allow-origin");
+          const allowMethods = response.headers.get("access-control-allow-methods") || "";
+          if (response.status !== 204 || body !== "" || !allowOrigin || !allowMethods.includes("POST")) {
+            throw new Error(`Exam Control preflight failed: status=${response.status}, bodyLength=${body.length}, allowOrigin=${allowOrigin}, allowMethods=${allowMethods}`);
+          }
+          console.log("Exam Control CORS preflight passed: bodyless HTTP 204 with POST allowed.");
+          JS
       - name: Validate Service Worker syntax and navigation behavior
         shell: bash
         run: |
