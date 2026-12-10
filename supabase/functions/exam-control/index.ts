@@ -102,7 +102,9 @@ async function getAccess(principal: Principal) {
 }
 
 function validExamPayload(value: unknown): value is Record<string, unknown> {
-  if (!isPlainObject(value) || value.schemaVersion !== 5) return false;
+  if (!isPlainObject(value) || value.schemaVersion !== 6) return false;
+  if (!Array.isArray(value.examSchedule) || value.examSchedule.length < 1 || value.examSchedule.length > 1000) return false;
+  if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
   const teachers = value.teachers;
   if (!isPlainObject(teachers) || !Array.isArray(teachers.omani) || !Array.isArray(teachers.expat)) return false;
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
