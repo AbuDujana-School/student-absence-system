@@ -3256,7 +3256,7 @@
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
         buildOfficialHeaderHtml('كشف المراقبة اليومي للتوقيع — ' + dayLabel, 'عدد اللجان: ' + rows.length + ' لجنة', { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
-          '<colgroup><col style="width:13%"><col style="width:25%"><col style="width:18%"><col style="width:27%"><col style="width:17%"></colgroup>' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
           '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
           '<tbody>' + buildDailyCommitteeRows(rows, false) + '</tbody>' +
         '</table>' +
@@ -3276,7 +3276,7 @@
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
         buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel, 'جميع الصفوف واللجان • ' + rows.length + ' لجنة', { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
-          '<colgroup><col style="width:13%"><col style="width:25%"><col style="width:18%"><col style="width:27%"><col style="width:17%"></colgroup>' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
           '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
           '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
         '</table>' +
@@ -3315,7 +3315,7 @@
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
         buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + rows.length + ' لجنة', { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
-          '<colgroup><col style="width:13%"><col style="width:25%"><col style="width:18%"><col style="width:44%"></colgroup>' +
+          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:50%"></colgroup>' +
           '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th></tr></thead>' +
           '<tbody>' + rows.map(c =>
             '<tr class="daily-committee-row">' +
