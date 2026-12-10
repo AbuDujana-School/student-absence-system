@@ -28,9 +28,23 @@ for (const grade of ['grade9', 'grade10', 'grade11']) {
 }
 assert.match(html, /data-view-grade-section="' \+ grade\.key \+[\s\S]{0,100}data-grade-tone="' \+ grade\.tone/, 'Grade headings must render as separate sections');
 assert.match(html, /exam-viewer-day-group \+ \.exam-viewer-day-group/, 'Separate exam days with a visible divider');
+assert.match(html, /exam-viewer-grade-columns \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, 'All three grade columns must appear side by side for each day');
+assert.match(html, /id="modal-print-center"/, 'The dedicated print center must be present');
+assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no longer be hidden in a dropdown');
+for (const mode of ['today', 'tomorrow', 'range']) {
+  assert.ok(html.includes('data-print-date-mode="' + mode + '"'), 'Missing Print Center date mode ' + mode);
+}
+for (const action of ['daily-signature', 'daily-comprehensive', 'monitors', 'whatsapp']) {
+  assert.ok(html.includes('data-print-action="' + action + '"'), 'Missing Print Center action ' + action);
+}
+assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
+assert.match(html, /function buildMonitorNamesPrintSection\(/, 'Monitor name-list sheet must exist');
+assert.match(html, /function buildDetailedMonitorsPrintSection\(/, 'Detailed today monitor sheet must exist');
+assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution version and extraction timestamp');
+assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
-assert.ok(html.includes('return String(gradeNumber) + "\\\\" + String(sectionNumber);'), 'Committee labels must keep grade/section order and the requested visible separator, e.g. 9\\\\1');
+assert.ok(html.includes('return String(gradeNumber) + "/" + String(sectionNumber);'), 'Committee labels must preserve the requested visible order, e.g. 9/1');
 assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?state\.assignments[\s\S]*?getActiveCommittees\(\)/, 'Viewer must combine the existing schedule and saved assignments');
 assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
 assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');
@@ -43,7 +57,7 @@ assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must ope
 assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
 assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
 assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
-assert.match(serviceWorker, /abudujana-app-v102/);
+assert.match(serviceWorker, /abudujana-app-v103/);
 assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
