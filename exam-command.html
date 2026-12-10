@@ -4688,13 +4688,21 @@
           const pairingPreferred = hasConfirmedNationality(otherInv) && hasConfirmedNationality(t) && t.nat !== otherInv.nat;
           return { t, issues, ok: issues.length === 0, pairingPreferred };
         })
-        .sort((a, b) =>
-          (b.ok - a.ok) ||
-          a.t.hours - b.t.hours ||
-          a.t.daysSet.size - b.t.daysSet.size ||
-          (b.pairingPreferred - a.pairingPreferred) ||
-          a.t.name.localeCompare(b.t.name, 'ar')
-        );
+        .sort((a, b) => {
+          if (a.ok !== b.ok) return Number(b.ok) - Number(a.ok);
+          if (a.t.hours !== b.t.hours) return a.t.hours - b.t.hours;
+          if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;
+          if (a.t.daysSet.size !== b.t.daysSet.size) return a.t.daysSet.size - b.t.daysSet.size;
+          const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);
+          const gapA = currentDayIndex - a.t.maxDayIdx;
+          const gapB = currentDayIndex - b.t.maxDayIdx;
+          const restedA = gapA >= 2, restedB = gapB >= 2;
+          if (restedA !== restedB) return restedA ? -1 : 1;
+          if (gapA !== gapB) return gapB - gapA;
+          // Mixed nationality is only a final preference after workload and rest.
+          if (a.pairingPreferred !== b.pairingPreferred) return a.pairingPreferred ? -1 : 1;
+          return a.t.name.localeCompare(b.t.name, 'ar');
+        });
 
       document.getElementById('modal-swap-list').innerHTML = evaluated.map(({ t, issues, ok }) => {
         const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
