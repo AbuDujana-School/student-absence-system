@@ -4202,7 +4202,6 @@
     }
 
     function openPrintCenter() {
-      if (!checkPrintAllowed()) return;
       printDateMode = 'today';
       document.getElementById('print-center-date-from').value = omanDateInputValue(0);
       document.getElementById('print-center-date-to').value = omanDateInputValue(0);
@@ -4211,7 +4210,6 @@
     }
 
     function executePrintForSelectedDates(action) {
-      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد اليوم أو غداً أو فترة زمنية صحيحة.', 'warning');
@@ -4262,7 +4260,6 @@
     }
 
     function shareMonitorListToWhatsApp() {
-      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد تاريخاً أو فترة صحيحة أولاً.', 'warning');
