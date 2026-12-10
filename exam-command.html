@@ -541,6 +541,7 @@
               <th class="p-2 border-b">الاسم</th>
               <th class="p-2 border-b">الفئة</th>
               <th class="p-2 border-b">التخصص المستنتج</th>
+              <th class="p-2 border-b">القسم الوظيفي</th>
               <th class="p-2 border-b">الحالة</th>
             </tr>
           </thead>
@@ -944,7 +945,7 @@
       <div class="glass-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-xl font-black text-white">دليل معلمي ومراقبي الاختبارات حسب الأقسام</h2>
-          <p class="text-xs text-slate-300 mt-1">استيراد أسماء المدرسة وتصنيفاتها فقط؛ الجنسية وأيام التفريغ وتعديلات هذا القسم تحفظ مستقلة داخل كنترول الاختبارات.</p>
+          <p class="text-xs text-slate-300 mt-1">أدخل كل معلم في السطر الخاص به بصيغة: الاسم - المسمى الوظيفي / التخصص. تحدد خانة الإدخال الجنسية تلقائيًا، ويصنف النظام المعلمين حسب أقسامهم ومسمياتهم دون إدخال أسماء مسبقًا.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
@@ -967,10 +968,10 @@
         <div class="glass-light rounded-2xl p-4 flex flex-col justify-between border-t-4 border-emerald-600">
           <div>
             <div class="flex items-center justify-between mb-2">
-              <h3 class="font-black text-emerald-800 text-sm">1. لصق المعلمين العمانيين</h3>
+              <h3 class="font-black text-emerald-800 text-sm">1. إضافة المعلمين العمانيين</h3>
               <span class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">معاينة وفحص</span>
             </div>
-            <textarea id="bulk-omani" rows="4" placeholder="أ. سالم المحروقي - رياضيات&#10;أ. خالد البلوشي - اللغة الإنجليزية" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:outline-none focus:border-emerald-600 bg-white"></textarea>
+            <textarea id="bulk-omani" rows="4" placeholder="اسم المعلم - المسمى الوظيفي / التخصص&#10;مثال: معلم - اللغة العربية" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:outline-none focus:border-emerald-600 bg-white"></textarea>
           </div>
           <button id="btn-bulk-omani" class="mt-2.5 w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2 rounded-xl text-xs font-extrabold cursor-pointer">
             👁️ معاينة وإضافة للقائمة العمانية
@@ -980,10 +981,10 @@
         <div class="glass-light rounded-2xl p-4 flex flex-col justify-between border-t-4 border-amber-500">
           <div>
             <div class="flex items-center justify-between mb-2">
-              <h3 class="font-black text-amber-800 text-sm">2. لصق المعلمين الوافدين</h3>
+              <h3 class="font-black text-amber-800 text-sm">2. إضافة المعلمين الوافدين</h3>
               <span class="text-[11px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">معاينة وفحص</span>
             </div>
-            <textarea id="bulk-expat" rows="4" placeholder="أ. محمود حسن - علوم&#10;أ. طارق إبراهيم - اللغة العربية" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-600 bg-white"></textarea>
+            <textarea id="bulk-expat" rows="4" placeholder="اسم المعلم - المسمى الوظيفي / التخصص&#10;مثال: معلم - الرياضيات" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:outline-none focus:border-amber-600 bg-white"></textarea>
           </div>
           <button id="btn-bulk-expat" class="mt-2.5 w-full bg-amber-600 hover:bg-amber-700 text-white py-2 rounded-xl text-xs font-extrabold cursor-pointer">
             👁️ معاينة وإضافة للقائمة الوافدة
@@ -993,7 +994,7 @@
         <div class="glass-light rounded-2xl p-4 flex flex-col justify-between border-t-4 border-indigo-600">
           <div>
             <div class="flex items-center justify-between mb-2">
-              <h3 class="font-black text-indigo-900 text-sm">3. الفرز الذكي التلقائي (مختلط / Excel)</h3>
+              <h3 class="font-black text-indigo-900 text-sm">3. إدخال مختلط مع تحديد الجنسية تلقائيًا</h3>
               <span class="text-[11px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">فرز عماني/وافد</span>
             </div>
             <textarea id="bulk-smart" rows="4" placeholder="أ. حمد الراشدي | عماني | رياضيات&#10;أ. ياسر علي | وافد | لغة إنجليزية" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:outline-none focus:border-indigo-600 bg-white"></textarea>
@@ -2086,25 +2087,44 @@
     }
 
     function parseBulkLines(text, defaultNat) {
-      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const lines = String(text || '').split('\n').map(line => line.trim()).filter(Boolean);
       const parsed = [];
       for (const line of lines) {
-        const parts = line.split(/[\t|\-،,]+/).map(p => p.trim()).filter(Boolean);
-        let name = parts[0] || line;
-        let nat = defaultNat;
-        let subject = 'غير محدد (يراقب الكل)';
-        for (let i = 1; i < parts.length; i++) {
-          const p = parts[i];
-          if (p.includes('عماني')) nat = 'عماني';
-          else if (p.includes('وافد')) nat = 'وافد';
-          else {
-            const m = matchSubjectKeyword(p);
-            if (m !== 'غير محدد (يراقب الكل)') subject = m;
-          }
-        }
+        // Preserve the full teacher name: split only on an explicit field separator.
+        const tabOrPipe = line.split(/[\t|]/).map(part => part.trim()).filter(Boolean);
+        const dashParts = tabOrPipe.length > 1
+          ? tabOrPipe
+          : (line.match(/^(.*?)\s+[-–—]\s+(.*?)$/) || []).slice(1).map(part => part.trim()).filter(Boolean);
+        const parts = dashParts.length ? dashParts : [line];
+        const name = parts.shift() || line;
+        let nat = defaultNat === 'وافد' ? 'وافد' : 'عماني';
+        const roleParts = [];
+        parts.forEach(part => {
+          if (/عماني/.test(part)) nat = 'عماني';
+          else if (/وافد/.test(part)) nat = 'وافد';
+          else roleParts.push(part);
+        });
+        const rawRole = roleParts.join(' ').trim();
+        const classification = rawRole ? classifySchoolDepartment(rawRole) : {
+          groupId: 'unclassified',
+          groupLabel: 'موظفون يحتاجون مراجعة التخصص',
+          subject: 'غير محدد (يلزم تحديد التخصص)'
+        };
+        const safeClassification = classification.excluded ? {
+          groupId: 'unclassified',
+          groupLabel: 'موظفون يحتاجون مراجعة التخصص',
+          subject: 'غير محدد (يلزم تحديد التخصص)'
+        } : classification;
         parsed.push({
           id: `${nat === 'عماني' ? 'om' : 'ex'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          name, nat, subject, excludedDates: []
+          name,
+          nat,
+          subject: safeClassification.subject || matchSubjectKeyword(rawRole),
+          directoryGroup: safeClassification.groupId || 'unclassified',
+          directoryGroupLabel: safeClassification.groupLabel || 'موظفون يحتاجون مراجعة التخصص',
+          classificationNeedsReview: safeClassification.groupId === 'unclassified',
+          sourceCategory: 'إضافة يدوية',
+          excludedDates: []
         });
       }
       return parsed;
@@ -2438,11 +2458,11 @@
 
     const ConstraintValidator = {
       getBlockedKeys(subject, directoryGroup) {
-        if (['specialists','career','technical'].includes(directoryGroup)) return [];
+        if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech'].includes(directoryGroup)) return [];
         if (directoryGroup === 'science' || subject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
         if (directoryGroup === 'social' || subject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || subject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية'];
         if (directoryGroup === 'math' || subject === 'الرياضيات') return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'];
-        if (directoryGroup === 'activities' || subject === 'مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
+        if (['activities','activities-life-skills','activities-it','activities-sports','activities-arts','activities-music'].includes(directoryGroup) || subject === 'مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
         if (directoryGroup === 'unclassified' || subject === 'غير محدد (يلزم تحديد التخصص)') return ['__NEEDS_CLASSIFICATION__'];
         if (!subject || subject === 'غير محدد (يراقب الكل)' || subject === 'أخصائي' || subject === 'فني' || subject === 'إداري / أخرى') return [];
         return [subject];
@@ -3582,8 +3602,32 @@
     }
 
     function normalizeTeacherDirectoryName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
-    function classifySchoolDepartment(raw){const v=String(raw||'').trim().toLocaleLowerCase('ar');if(/(^|\s)(test|تست)(\s|$)|اختبار تجريبي/.test(v)||/إدار|ادار|admin/.test(v))return{excluded:true};if(/علوم|فيزيا|كيميا|أحياء|احياء|بيئ/.test(v))return{groupId:'science',groupLabel:'معلمو قسم العلوم',subject:'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'};if(/دراس|وطني|تاريخ|جغراف|حضار/.test(v))return{groupId:'social',groupLabel:'معلمو الدراسات الاجتماعية',subject:'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)'};if(/رياضيات/.test(v))return{groupId:'math',groupLabel:'معلمو الرياضيات',subject:'الرياضيات'};if(/مهارات حياتي|تقن|حاسوب|رياضة|فنون|موسيق/.test(v))return{groupId:'activities',groupLabel:'معلمو المهارات الحياتية والأنشطة',subject:'مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)'};if(/إنجليز|انجليز/.test(v))return{groupId:'english',groupLabel:'معلمو اللغة الإنجليزية',subject:'اللغة الإنجليزية'};if(/عربي/.test(v))return{groupId:'arabic',groupLabel:'معلمو اللغة العربية',subject:'اللغة العربية'};if(/إسلام|اسلام/.test(v))return{groupId:'islamic',groupLabel:'معلمو التربية الإسلامية',subject:'التربية الإسلامية'};if(/أخصائي|اخصائي|اختصاصي/.test(v))return{groupId:'specialists',groupLabel:'الأخصائيون',subject:'أخصائي'};if(/توجيه مهني/.test(v))return{groupId:'career',groupLabel:'التوجيه المهني',subject:'غير محدد (يراقب الكل)'};if(/فني/.test(v))return{groupId:'technical',groupLabel:'الفنيون',subject:'فني'};return{groupId:'unclassified',groupLabel:'موظفون يحتاجون مراجعة التخصص',subject:'غير محدد (يلزم تحديد التخصص)'};}
-    function getTeacherDirectoryGroups(list){const groups=new Map();(list||[]).forEach(t=>{const id=t.directoryGroup||'general';if(!groups.has(id))groups.set(id,{id,label:t.directoryGroupLabel||'موظفون آخرون',teachers:[]});groups.get(id).teachers.push(t);});const order=['english','math','arabic','islamic','science','social','activities','specialists','career','technical','unclassified'];return[...groups.values()].sort((x,y)=>(order.indexOf(x.id)<0?99:order.indexOf(x.id))-(order.indexOf(y.id)<0?99:order.indexOf(y.id)));}
+    function classifySchoolDepartment(raw) {
+      const v = String(raw || '').trim().toLocaleLowerCase('ar');
+      if (/(^|\s)(test|تست)(\s|$)|اختبار تجريبي/.test(v) || /إدار|ادار|admin/.test(v)) return { excluded: true };
+      // Specific non-teaching job titles must be checked before broad science/specialist keywords.
+      if (/فني.*مختبر.*علوم|مختبر.*علوم.*فني/.test(v)) return { groupId: 'science-lab-tech', groupLabel: 'فنيو مختبر العلوم', subject: 'فني' };
+      if (/توجيه مهني/.test(v)) return { groupId: 'career', groupLabel: 'أخصائيو التوجيه المهني', subject: 'أخصائي' };
+      if (/أنظمة مدرسية|انظمة مدرسية/.test(v)) return { groupId: 'school-systems', groupLabel: 'أخصائيو الأنظمة المدرسية', subject: 'أخصائي' };
+      if (/أنشطة مدرسية|انشطة مدرسية/.test(v)) return { groupId: 'school-activities-specialist', groupLabel: 'أخصائيو الأنشطة المدرسية', subject: 'أخصائي' };
+      if (/مصادر التعلم/.test(v)) return { groupId: 'learning-resources', groupLabel: 'أخصائيو مصادر التعلم', subject: 'أخصائي' };
+      if (/نفسي/.test(v)) return { groupId: 'psychological', groupLabel: 'الأخصائيون النفسيون', subject: 'أخصائي' };
+      if (/فني/.test(v)) return { groupId: 'technical', groupLabel: 'الفنيون', subject: 'فني' };
+      if (/أخصائي|اخصائي|اختصاصي/.test(v)) return { groupId: 'specialists', groupLabel: 'أخصائيون آخرون', subject: 'أخصائي' };
+      if (/علوم|فيزيا|كيميا|أحياء|احياء|بيئ/.test(v)) return { groupId: 'science', groupLabel: 'معلمو قسم العلوم', subject: 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' };
+      if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
+      if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
+      if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)' };
+      if (/تقن|حاسوب/.test(v)) return { groupId: 'activities-it', groupLabel: 'معلمو تقنية المعلومات', subject: 'تقنية المعلومات' };
+      if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
+      if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
+      if (/موسيق/.test(v)) return { groupId: 'activities-music', groupLabel: 'معلمو المهارات الموسيقية', subject: 'المهارات الموسيقية' };
+      if (/إنجليز|انجليز/.test(v)) return { groupId: 'english', groupLabel: 'معلمو اللغة الإنجليزية', subject: 'اللغة الإنجليزية' };
+      if (/عربي/.test(v)) return { groupId: 'arabic', groupLabel: 'معلمو اللغة العربية', subject: 'اللغة العربية' };
+      if (/إسلام|اسلام/.test(v)) return { groupId: 'islamic', groupLabel: 'معلمو التربية الإسلامية', subject: 'التربية الإسلامية' };
+      return { groupId: 'unclassified', groupLabel: 'موظفون يحتاجون مراجعة التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
+    }
+    function getTeacherDirectoryGroups(list){const groups=new Map();(list||[]).forEach(t=>{const id=t.directoryGroup||'general';if(!groups.has(id))groups.set(id,{id,label:t.directoryGroupLabel||'موظفون آخرون',teachers:[]});groups.get(id).teachers.push(t);});const order=['english','math','arabic','islamic','science','social','activities-life-skills','activities-it','activities-sports','activities-arts','activities-music','activities','career','school-systems','school-activities-specialist','learning-resources','psychological','specialists','science-lab-tech','technical','unclassified'];return[...groups.values()].sort((x,y)=>(order.indexOf(x.id)<0?99:order.indexOf(x.id))-(order.indexOf(y.id)<0?99:order.indexOf(y.id)));}
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     function stableSchoolTeacherId(name){let hash=2166136261;for(const char of normalizeTeacherDirectoryName(name)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return'school_'+(hash>>>0).toString(36);}
     async function importSchoolTeacherDirectory(){if(examCloudAccess?.canManage!==true){showToast('استيراد الدليل متاح لمدير كنترول الاختبارات فقط.','error');return;}const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
@@ -4468,6 +4512,7 @@
             <td class="p-2 font-bold">${SecurityUtils.escapeHtml(t.name)}</td>
             <td class="p-2">${t.nat}</td>
             <td class="p-2">${SecurityUtils.escapeHtml(t.subject)}</td>
+            <td class="p-2">${SecurityUtils.escapeHtml(t.directoryGroupLabel || 'موظفون يحتاجون مراجعة التخصص')}</td>
             <td class="p-2 font-bold ${isDup ? 'text-rose-700' : 'text-emerald-700'}">${isDup ? 'مكرر (سيُتجاهل)' : 'جديد'}</td>
           </tr>
         `;
