@@ -93,10 +93,13 @@ for (const blockedSubject of ['هذا وطني','الحضارة الإسلامي
 }
 assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must not invigilate any life-skills exam');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline',1)") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
+const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
+assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && !directoryReader.includes('onupgradeneeded'), 'School directory import must not create or upgrade the school database');
+assert.ok(directoryReader.includes("classifySchoolDepartment(category+' '+name)"), 'Test accounts must be excluded by both account name and category');
 assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-only school directory import action must exist');
 assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
-assert.ok(html.includes("filter(t => t.nat === 'عماني' || t.nat === 'وافد')"), 'Unverified nationality must not enter the distribution engine');
+assert.match(html, /const allTeachers = \[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]\.filter\(t => \(t\.nat === 'عماني' \|\| t\.nat === 'وافد'\) && t\.classificationNeedsReview !== true\)/, 'Only verified nationalities and classified staff may enter the distribution engine');
 assert.ok(html.includes("classificationNeedsReview !== true"), 'Unclassified school staff must not enter the distribution engine until reviewed');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(html.includes("groupId:'science'") && html.includes("groupId:'activities'") && html.includes("groupId:'specialists'") && html.includes("groupId:'career'") && html.includes("groupId:'technical'"), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
