@@ -542,6 +542,35 @@ test("committees home route is a read-only view for the general system administr
 });
 
 
+test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+  await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
+  const columns = page.locator("#exam-viewer-list .exam-viewer-grade-columns").first();
+  await expect(columns).toBeVisible();
+  const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(desktopColumns).toBe(3);
+  await page.screenshot({ path: path.join(__dirname, "..", "test-results", "exam-control-visual-check", "viewer-desktop.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const tabletColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(tabletColumns).toBe(2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  const mobileLayout = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    gridColumns: getComputedStyle(document.querySelector("#exam-viewer-list .exam-viewer-grade-columns")).gridTemplateColumns.split(" ").length,
+    filterColumns: getComputedStyle(document.querySelector("#exam-viewer-grade-filters")).gridTemplateColumns.split(" ").length
+  }));
+  expect(mobileLayout.gridColumns).toBe(1);
+  expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
+  expect(mobileLayout.filterColumns).toBe(2);
+  await page.screenshot({ path: path.join(__dirname, "..", "test-results", "exam-control-visual-check", "viewer-mobile.png"), fullPage: true, animations: "disabled" });
+});
+
+
 function buildPrintCenterPayload() {
   const teachers = Array.from({ length: 112 }, (_, index) => ({
     id: `print-teacher-${index + 1}`,
