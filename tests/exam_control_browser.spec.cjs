@@ -577,7 +577,22 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
+
+  // Verify the manager home has real, visible grade actions before capturing
+  // its mobile evidence; a visible panel alone can hide an unfinished render.
+  const stageCards = page.locator("#tab-home button.stage-card[data-open-stage]");
+  await expect(stageCards).toHaveCount(3);
+  for (let index = 0; index < 3; index += 1) {
+    const card = stageCards.nth(index);
+    await expect(card).toBeVisible();
+    await expect(card.locator("h3")).toBeVisible();
+    await expect(card.locator("h3")).not.toBeEmpty();
+    await expect(card).toContainText("فتح وإدارة اللجان");
+    await expect(card.locator("span").first()).toHaveText(String(index + 9));
+  }
+
   const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
   const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
   const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
