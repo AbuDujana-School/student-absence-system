@@ -96,6 +96,8 @@ assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-o
 assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("filter(t => t.nat === 'عماني' || t.nat === 'وافد')"), 'Unverified nationality must not enter the distribution engine');
+assert.ok(html.includes("classificationNeedsReview !== true"), 'Unclassified school staff must not enter the distribution engine until reviewed');
+assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
 assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
 assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
