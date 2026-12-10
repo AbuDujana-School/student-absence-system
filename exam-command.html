@@ -4659,6 +4659,23 @@
     function applyTheme(theme) {
       const isLight = theme === 'light';
       document.body.classList.toggle('theme-light', isLight);
+      // Inline theme tokens keep the small header/import controls readable even
+      // when utility-class colors are supplied by the external Tailwind CDN.
+      const setThemeInline = (id, lightStyles) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        Object.entries(lightStyles).forEach(([property, value]) => {
+          element.style[property] = isLight ? value : '';
+        });
+      };
+      const mutedAction = { color: '#172033', background: 'rgba(15,23,42,.08)', borderColor: 'rgba(15,23,42,.20)' };
+      setThemeInline('btn-exam-refresh', mutedAction);
+      setThemeInline('btn-back-school', mutedAction);
+      setThemeInline('exam-cloud-status', { color: '#334155', background: '#e2e8f0', borderColor: '#cbd5e1' });
+      setThemeInline('grading-release-label', { color: '#172033', background: '#f1f5f9', borderColor: '#94a3b8' });
+      setThemeInline('btn-import-school-teachers', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
+      setThemeInline('btn-export-json', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
+      setThemeInline('label-import-exam-backup', { color: '#1e40af', background: '#dbeafe', borderColor: '#93c5fd' });
       const iconEl = document.getElementById('theme-toggle-icon');
       const labelEl = document.getElementById('theme-toggle-label');
       if (iconEl) iconEl.textContent = isLight ? '🌙' : '☀️';
