@@ -27,7 +27,7 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(sw.includes("cache.addAll(STARTUP_ASSETS)"));
   assert.ok(sw.includes("const shellRequests = APP_SHELL.map(path => {"));
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
-  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v103';/);
+  assert.match(sw, /const CACHE_NAME = 'abudujana-app-v104';/);
   assert.match(sw, /const RUNTIME_CACHE = 'abudujana-static-v96';/);
   assert.equal(appBuildVersion, '2026-12-08-behavior-period-status-colors-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
