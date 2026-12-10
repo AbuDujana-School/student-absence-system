@@ -93,10 +93,10 @@
         <span class="block text-xs font-semibold leading-6" style="color:#d9f5f3">${description}</span>
       </span>
       <span class="relative z-10 mt-6 flex items-center justify-between border-t border-white/15 pt-4 text-xs font-extrabold" style="color:#ccfbf1">
-        <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'فتح كنترول الاختبارات'}</span>
+        <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'عرض لجان الاختبارات'}</span>
         <span class="flex h-9 w-9 items-center justify-center rounded-full" style="background:rgba(255,255,255,.18)"><i class="fa-solid fa-arrow-left"></i></span>
       </span>`;
-    card.addEventListener('click', () => { window.location.href = './exam-command.html'; });
+    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=viewer'; });
     return card;
   }
 
@@ -107,8 +107,8 @@
     if (!grid) return;
     const card = createExamCard({
       id: HOME_CARD_ID,
-      title: 'كنترول الاختبارات النهائية',
-      description: 'إدارة ومتابعة لجان الاختبارات وتوزيع المراقبين والاحتياط والنتائج والتقارير.'
+      title: 'الاختبارات النهائية',
+      description: 'عرض لجان الاختبارات والمواد ومواعيدها وأسماء المراقبين.'
     });
     const substitutionCard = document.getElementById('substitutionDashboardCard');
     if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
@@ -123,8 +123,8 @@
     card.type = 'button';
     card.id = ADMIN_CARD_ID;
     card.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-teal-400 transition-all';
-    card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول إدارة الاختبارات</span>';
-    card.addEventListener('click', () => { window.location.href = './exam-command.html'; });
+    card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول الاختبارات النهائية</span>';
+    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=admin'; });
     const timetable = document.getElementById('tab-timetable');
     if (timetable && timetable.parentElement === grid) timetable.insertAdjacentElement('afterend', card);
     else grid.appendChild(card);
@@ -145,7 +145,7 @@
       <p class="text-[11px] leading-6 text-sky-900 dark:text-sky-200">هذه الصلاحيات مستقلة عن صلاحيات المدرسة العامة، وتحفظ في سجل خاص بالكنترول. لا تمنح أو تسحب أي صلاحية للغياب أو السلوكيات أو الطلاب.</p>
       <label class="flex items-start gap-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-white/80 dark:bg-slate-900/70 p-3 cursor-pointer">
         <input id="examTeacherCanView" type="checkbox" class="mt-1 h-4 w-4 accent-sky-600">
-        <span><b class="block text-xs text-slate-800 dark:text-white">👁️ الاطلاع على الاختبارات النهائية</b><small class="block mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-300">إظهار أيقونة كنترول الاختبارات في الشاشة الرئيسية والسماح بالاطلاع والطباعة فقط.</small></span>
+        <span><b class="block text-xs text-slate-800 dark:text-white">👁️ الاطلاع على الاختبارات النهائية</b><small class="block mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-300">إظهار أيقونة الاختبارات النهائية في الشاشة الرئيسية والسماح بالاطلاع والطباعة فقط.</small></span>
       </label>
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-sky-200 dark:border-sky-800 pt-3">
         <span id="examTeacherPermissionStatus" class="text-[10px] font-bold text-slate-500 dark:text-slate-300" aria-live="polite">يتم تحميل صلاحيات الكنترول...</span>

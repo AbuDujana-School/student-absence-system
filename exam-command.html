@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>if (new URLSearchParams(location.search).get("mode") === "viewer") document.documentElement.classList.add("exam-committees-viewer");</script>
   <title>EXAM COMMAND • كنترول الاختبارات النهائية — مدرسة أبو دجانة الأنصاري</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -159,6 +160,29 @@
     body.exam-readonly #tab-stage input[type="checkbox"] { pointer-events:none !important; opacity:.45 !important; }
     #exam-cloud-status { min-width: 120px; text-align:center; }
     #btn-back-school { white-space: nowrap; }
+
+    .exam-viewer-filter {
+      border: 1px solid rgba(255,255,255,.20);
+      background: rgba(255,255,255,.09);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      transition: .18s ease;
+    }
+    .exam-viewer-filter:hover { background: rgba(255,255,255,.16); }
+    .exam-viewer-filter.is-active {
+      background: linear-gradient(135deg,#0f766e,#0d9488);
+      border-color: rgba(94,234,212,.75);
+      color: #fff;
+      box-shadow: 0 5px 16px rgba(13,148,136,.28);
+    }
+    .exam-viewer-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    .exam-viewer-card:hover { transform: translateY(-3px); border-color: #0d9488; box-shadow: 0 15px 30px rgba(15,23,42,.12); }
+    html.exam-committees-viewer body > :not(#exam-boot-overlay):not(#exam-viewer-root):not(script):not(style) { display: none !important; }
+    html.exam-committees-viewer body > #exam-viewer-root { display: block !important; }
+    html.exam-committees-viewer body.exam-booting > #exam-viewer-root { visibility: hidden !important; }
   </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -176,6 +200,96 @@
 
   <!-- Toast Notification -->
   <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <div id="exam-viewer-root" dir="rtl" style="display:none" class="min-h-screen w-full pb-10">
+    <header class="sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(18px)">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
+          <div>
+            <h1 class="text-lg sm:text-2xl font-black text-white">الاختبارات النهائية</h1>
+            <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
+          </div>
+        </div>
+        <a href="./index.html" class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-5 sm:py-7 space-y-4">
+      <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-white">اللجان حسب الصف</h2>
+            <p class="text-xs text-slate-300 mt-1">اختر الصف والفترة لعرض اللجان والاختبارات المرتبطة بها.</p>
+          </div>
+          <span id="exam-viewer-count" class="rounded-full px-3 py-1.5 text-xs font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span>
+        </div>
+        <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
+          <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">الجميع</button>
+          <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">لجان التاسع</button>
+          <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">لجان العاشر</button>
+          <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">لجان الحادي عشر</button>
+        </div>
+        <div class="border-t border-white/10 pt-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-white">فترة الاختبارات</h3>
+            <div id="exam-viewer-date-filters" class="flex flex-wrap gap-2">
+              <button type="button" data-view-date="all" aria-pressed="true" class="exam-viewer-filter is-active">الجميع</button>
+              <button type="button" data-view-date="today" aria-pressed="false" class="exam-viewer-filter">اليوم</button>
+              <button type="button" data-view-date="tomorrow" aria-pressed="false" class="exam-viewer-filter">غداً</button>
+              <button type="button" data-view-date="range" aria-pressed="false" class="exam-viewer-filter">من تاريخ إلى تاريخ</button>
+            </div>
+          </div>
+          <div id="exam-viewer-range-panel" class="hidden rounded-2xl p-3 border border-white/15 flex flex-wrap items-end gap-3" style="background:rgba(255,255,255,.06)">
+            <label class="flex-1 min-w-[145px] space-y-1.5">
+              <span class="block text-xs font-bold text-slate-200">من تاريخ</span>
+              <input id="exam-viewer-date-from" type="date" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 px-3 py-2 text-sm font-bold" />
+            </label>
+            <label class="flex-1 min-w-[145px] space-y-1.5">
+              <span class="block text-xs font-bold text-slate-200">إلى تاريخ</span>
+              <input id="exam-viewer-date-to" type="date" class="w-full rounded-xl border border-slate-300 bg-white text-slate-900 px-3 py-2 text-sm font-bold" />
+            </label>
+            <button id="exam-viewer-apply-range" type="button" class="rounded-xl px-5 py-2.5 text-xs font-extrabold text-white" style="background:#0f766e">عرض الفترة</button>
+          </div>
+        </div>
+        <div id="exam-viewer-data-note" class="rounded-xl border border-sky-300/20 px-3 py-2 text-xs leading-6 text-sky-100" style="background:rgba(14,165,233,.08)" aria-live="polite"></div>
+      </section>
+
+      <section class="space-y-3">
+        <div id="exam-viewer-list" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" aria-live="polite"></div>
+        <div id="exam-viewer-empty" class="hidden glass-panel rounded-2xl p-8 text-center text-sm font-bold text-slate-200">لا توجد لجان ضمن الصف والفترة المحددين.</div>
+      </section>
+    </main>
+
+    <div id="exam-viewer-modal" class="hidden fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-sm p-4 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="exam-viewer-modal-title">
+      <div class="glass-light rounded-3xl max-w-xl w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+          <div>
+            <span id="exam-viewer-modal-committee" class="inline-block rounded-full px-3 py-1 text-xs font-black text-teal-800 bg-teal-100">لجنة</span>
+            <h2 id="exam-viewer-modal-title" class="text-lg font-black text-slate-900 mt-2">تفاصيل الاختبار</h2>
+            <p id="exam-viewer-modal-meta" class="text-xs font-bold text-slate-600 mt-1"></p>
+          </div>
+          <button id="exam-viewer-modal-close" type="button" class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold">إغلاق</button>
+        </div>
+        <div class="rounded-2xl border border-teal-200 bg-teal-50 p-4">
+          <div class="text-xs font-extrabold text-teal-800">مادة الاختبار</div>
+          <div id="exam-viewer-modal-subject" class="text-lg font-black text-slate-900 mt-1"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <div class="text-xs font-extrabold text-emerald-800">المراقب الأول</div>
+            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div>
+          </div>
+          <div class="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
+            <div class="text-xs font-extrabold text-indigo-800">المراقب الثاني</div>
+            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div>
+          </div>
+        </div>
+        <p id="exam-viewer-modal-status" class="text-xs leading-6 text-slate-600"></p>
+      </div>
+    </div>
+  </div>
+
 
   <!-- Modal: Generic Confirmation Guard (Never replaces real data silently) -->
   <div id="modal-confirm" class="no-print hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -876,6 +990,8 @@
     // =========================================================================
     // MODULE 1: Security & Formatting Utilities
     // =========================================================================
+    const EXAM_COMMITTEES_VIEWER_MODE = new URLSearchParams(location.search).get("mode") === "viewer";
+
     const SecurityUtils = {
       escapeHtml(str) {
         return String(str ?? '')
@@ -1362,7 +1478,7 @@
         // Restore only an unsynced local snapshot based on the exact cloud
         // revision currently loaded. If another device has advanced the server,
         // retain the local backup for download instead of overwriting newer data.
-        if (examCloudAccess.canManage) {
+        if (examCloudAccess.canManage && !EXAM_COMMITTEES_VIEWER_MODE) {
           const localCache = readExamLocalCache();
           if (localCache?.payload) {
             const sameAsCloud = !!cloud.payload &&
@@ -1386,7 +1502,7 @@
         // One-time, explicit migration from the original standalone browser key.
         // The old key is never deleted or overwritten; import is offered only when
         // the isolated cloud store is empty and no newer recovery cache exists.
-        if (examCloudAccess.canManage === true && !cloud.payload &&
+        if (examCloudAccess.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE && !cloud.payload &&
             !localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY)) {
           try {
             const legacyRaw = localStorage.getItem(StorageManager.KEY);
@@ -1414,6 +1530,14 @@
 
         document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
         applyExamReadOnlyMode();
+        if (EXAM_COMMITTEES_VIEWER_MODE) {
+          setupExamViewer();
+          document.getElementById('exam-viewer-root').style.display = 'block';
+          document.body.classList.remove('exam-booting');
+          document.getElementById('exam-boot-overlay')?.classList.add('hidden');
+          setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
+          return;
+        }
         renderAll();
         switchTab('home');
         document.body.classList.remove('exam-booting');
@@ -1449,7 +1573,7 @@
     }
 
     function applyExamReadOnlyMode() {
-      const readOnly = examCloudAccess?.canManage !== true;
+      const readOnly = EXAM_COMMITTEES_VIEWER_MODE || examCloudAccess?.canManage !== true;
       document.body.classList.toggle('exam-readonly', readOnly);
       if (readOnly) {
         // Lock every editable control inside the stage panel, including the
@@ -1604,6 +1728,203 @@
         });
       });
       return list;
+    }
+
+
+    let examViewerGradeFilter = "all";
+    let examViewerDateFilter = "all";
+    let examViewerDateFrom = "";
+    let examViewerDateTo = "";
+
+    function examViewerDateKey(value) {
+      return String(value || "").slice(0, 10).replace(/-/g, "/");
+    }
+
+    function examViewerTodayKey(offsetDays) {
+      const date = new Date();
+      date.setHours(12, 0, 0, 0);
+      date.setDate(date.getDate() + (Number(offsetDays) || 0));
+      return date.getFullYear() + "/" +
+        String(date.getMonth() + 1).padStart(2, "0") + "/" +
+        String(date.getDate()).padStart(2, "0");
+    }
+
+    function examViewerGradeKey(grade) {
+      if (grade === "تاسع") return "grade9";
+      if (grade === "عاشر") return "grade10";
+      return "grade11";
+    }
+
+    function examViewerClassCode(committee) {
+      const gradeNumber = committee.grade === "تاسع" ? 9 : (committee.grade === "عاشر" ? 10 : 11);
+      const sectionNumber = committee.grade === "تاسع" ? committee.committeeNum :
+        (committee.grade === "عاشر" ? committee.committeeNum - 6 : committee.committeeNum - 14);
+      return String(gradeNumber) + "/" + String(sectionNumber);
+    }
+
+    function getExamViewerRecords() {
+      const assignedByUid = new Map((state.assignments || []).map(function (item) { return [item.uid, item]; }));
+      return getActiveCommittees().map(function (scheduled) {
+        const assignment = assignedByUid.get(scheduled.uid);
+        return {
+          ...scheduled,
+          inv1: assignment && assignment.inv1 ? assignment.inv1 : null,
+          inv2: assignment && assignment.inv2 ? assignment.inv2 : null
+        };
+      });
+    }
+
+    function getExamViewerFilteredRecords() {
+      let records = getExamViewerRecords();
+      if (examViewerGradeFilter !== "all") {
+        records = records.filter(function (item) { return examViewerGradeKey(item.grade) === examViewerGradeFilter; });
+      }
+      if (examViewerDateFilter === "today") {
+        const key = examViewerTodayKey(0);
+        records = records.filter(function (item) { return examViewerDateKey(item.date) === key; });
+      } else if (examViewerDateFilter === "tomorrow") {
+        const key = examViewerTodayKey(1);
+        records = records.filter(function (item) { return examViewerDateKey(item.date) === key; });
+      } else if (examViewerDateFilter === "range") {
+        if (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo) return [];
+        records = records.filter(function (item) {
+          const key = examViewerDateKey(item.date);
+          return key >= examViewerDateFrom && key <= examViewerDateTo;
+        });
+      }
+      return records.sort(function (a, b) {
+        return a.committeeNum - b.committeeNum ||
+          examViewerDateKey(a.date).localeCompare(examViewerDateKey(b.date)) ||
+          (a.startMin || 0) - (b.startMin || 0);
+      });
+    }
+
+    function renderExamViewer() {
+      const list = document.getElementById("exam-viewer-list");
+      const empty = document.getElementById("exam-viewer-empty");
+      const count = document.getElementById("exam-viewer-count");
+      const note = document.getElementById("exam-viewer-data-note");
+      const rangePanel = document.getElementById("exam-viewer-range-panel");
+
+      document.querySelectorAll("[data-view-grade]").forEach(function (button) {
+        const active = button.dataset.viewGrade === examViewerGradeFilter;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      document.querySelectorAll("[data-view-date]").forEach(function (button) {
+        const active = button.dataset.viewDate === examViewerDateFilter;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      rangePanel.classList.toggle("hidden", examViewerDateFilter !== "range");
+
+      if (state.distributionDirty) {
+        note.textContent = "تنبيه: توجد تعديلات في بيانات الاختبارات لم يُعتمد توزيع المراقبة بعدها. راجع لوحة التحكم قبل الاعتماد النهائي.";
+      } else if (!state.assignments || !state.assignments.length) {
+        note.textContent = "تُعرض مواعيد اللجان المعتمدة في جدول الاختبارات. ستظهر أسماء المراقبين هنا بعد حفظ التوزيع من لوحة التحكم.";
+      } else {
+        note.textContent = "هذه واجهة اطلاع فقط. بيانات اللجان وأسماء المراقبين تُحدّث من لوحة تحكم كنترول الاختبارات النهائية.";
+      }
+
+      if (examViewerDateFilter === "range" &&
+          (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo)) {
+        list.innerHTML = "";
+        count.textContent = "0 لجنة";
+        empty.textContent = "حدد تاريخ البداية والنهاية بشكل صحيح لعرض اللجان.";
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      const records = getExamViewerFilteredRecords();
+      count.textContent = records.length + " لجنة";
+      empty.classList.toggle("hidden", records.length > 0);
+      empty.textContent = "لا توجد لجان ضمن الصف والفترة المحددين.";
+      list.innerHTML = records.map(function (item) {
+        const title = "لجنة " + item.committeeNum + " (" + examViewerClassCode(item) + ")";
+        const dateLabel = ExamConfig.EXAM_DATES_LABELS[item.date] || (item.day + " " + item.date);
+        const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
+        const assignmentLabel = assignedCount === 2 ? "اكتمل تعيين المراقبين" :
+          (assignedCount === 1 ? "مراقب واحد مُعيّن" : "أسماء المراقبين غير معتمدة بعد");
+        return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) + '" class="exam-viewer-card glass-light rounded-2xl p-4 text-right w-full border border-white/60 shadow-sm">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<span class="text-base sm:text-lg font-black text-slate-900">' + SecurityUtils.escapeHtml(title) + '</span>' +
+            '<span class="rounded-full bg-teal-100 text-teal-800 px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">لجنة اختبار</span>' +
+          '</div>' +
+          '<div class="mt-3 rounded-xl bg-slate-50 border border-slate-200 p-3">' +
+            '<div class="text-[10px] font-extrabold text-slate-500">مادة الاختبار</div>' +
+            '<div class="text-sm font-black text-slate-900 mt-1">' + SecurityUtils.escapeHtml(item.subject) + '</div>' +
+          '</div>' +
+          '<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">' +
+            '<span>📅 ' + SecurityUtils.escapeHtml(dateLabel) + '</span>' +
+            '<span>⏰ ' + SecurityUtils.escapeHtml(item.start) + ' – ' + SecurityUtils.escapeHtml(item.end) + '</span>' +
+          '</div>' +
+          '<div class="mt-3 pt-2 border-t border-slate-200 text-[10px] font-extrabold ' + (assignedCount === 2 ? 'text-emerald-700' : 'text-amber-700') + '">' +
+            SecurityUtils.escapeHtml(assignmentLabel) + ' • اضغط لعرض التفاصيل' +
+          '</div>' +
+        '</button>';
+      }).join("");
+    }
+
+    function openExamViewerCommittee(uid) {
+      const item = getExamViewerRecords().find(function (record) { return record.uid === uid; });
+      if (!item) return;
+      const title = "لجنة " + item.committeeNum + " (" + examViewerClassCode(item) + ")";
+      const dateLabel = ExamConfig.EXAM_DATES_LABELS[item.date] || (item.day + " " + item.date);
+      document.getElementById("exam-viewer-modal-committee").textContent = title;
+      document.getElementById("exam-viewer-modal-title").textContent = "تفاصيل لجنة الاختبار";
+      document.getElementById("exam-viewer-modal-subject").textContent = item.subject;
+      document.getElementById("exam-viewer-modal-meta").textContent =
+        dateLabel + " • " + item.start + " – " + item.end + " • المدة " + item.hours + " ساعة";
+      document.getElementById("exam-viewer-modal-inv1").textContent =
+        item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد";
+      document.getElementById("exam-viewer-modal-inv2").textContent =
+        item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد";
+      document.getElementById("exam-viewer-modal-status").textContent = state.distributionDirty
+        ? "التوزيع الحالي يحتاج إلى مراجعة واعتماد من لوحة التحكم."
+        : "للاطلاع فقط؛ تعديل أسماء المراقبين وتوزيع اللجان متاحان من لوحة التحكم.";
+      document.getElementById("exam-viewer-modal").classList.remove("hidden");
+    }
+
+    function setupExamViewer() {
+      const root = document.getElementById("exam-viewer-root");
+      if (!root || root.dataset.initialized === "true") return;
+      root.dataset.initialized = "true";
+
+      document.getElementById("exam-viewer-grade-filters").addEventListener("click", function (event) {
+        const button = event.target.closest("[data-view-grade]");
+        if (!button) return;
+        examViewerGradeFilter = button.dataset.viewGrade;
+        renderExamViewer();
+      });
+
+      document.getElementById("exam-viewer-date-filters").addEventListener("click", function (event) {
+        const button = event.target.closest("[data-view-date]");
+        if (!button) return;
+        examViewerDateFilter = button.dataset.viewDate;
+        renderExamViewer();
+      });
+
+      document.getElementById("exam-viewer-apply-range").addEventListener("click", function () {
+        examViewerDateFrom = examViewerDateKey(document.getElementById("exam-viewer-date-from").value);
+        examViewerDateTo = examViewerDateKey(document.getElementById("exam-viewer-date-to").value);
+        examViewerDateFilter = "range";
+        renderExamViewer();
+      });
+
+      document.getElementById("exam-viewer-list").addEventListener("click", function (event) {
+        const card = event.target.closest("[data-view-committee]");
+        if (card) openExamViewerCommittee(card.dataset.viewCommittee);
+      });
+
+      document.getElementById("exam-viewer-modal-close").addEventListener("click", function () {
+        document.getElementById("exam-viewer-modal").classList.add("hidden");
+      });
+      document.getElementById("exam-viewer-modal").addEventListener("click", function (event) {
+        if (event.target.id === "exam-viewer-modal") {
+          document.getElementById("exam-viewer-modal").classList.add("hidden");
+        }
+      });
+      renderExamViewer();
     }
 
     function computePeakConcurrent(committees) {

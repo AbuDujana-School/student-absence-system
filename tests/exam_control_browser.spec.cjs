@@ -106,7 +106,7 @@ async function openExam(page, options = {}) {
     return jsonResponse(route, 400, { error: "Unexpected test action: " + String(body.action) });
   });
 
-  await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
+  await page.goto(options.url || APP_URL, { waitUntil: "domcontentloaded" });
   return calls;
 }
 
@@ -267,10 +267,11 @@ test("school home card and admin shortcuts are installed only for the general sy
   const calls = await openSchoolIntegration(page, { role: "admin" });
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
-  await expect(page.locator("#examControlDashboardCard")).toContainText("كنترول الاختبارات النهائية");
+  await expect(page.locator("#examControlDashboardCard")).toContainText("الاختبارات النهائية");
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#examControlAdminCard")).toContainText("كنترول الاختبارات النهائية");
 
   await page.locator("#teacherPermissionsModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlTeacherPermissionPanel")).toBeVisible({ timeout: 10000 });
@@ -373,4 +374,30 @@ test("Exam Control refuses API access from preview and non-official project path
     await expect(page.locator("#exam-boot-title")).toContainText("تعذر");
     expect(calls, "No production API request is allowed from " + target).toHaveLength(0);
   }
+});
+
+
+test("committees home route is a read-only view for the general system administrator", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-viewer-root")).toBeVisible();
+  await expect(page.locator("#tab-home")).toBeHidden();
+  await expect(page.locator("#exam-viewer-grade-filters")).toBeVisible();
+  await expect(page.locator("#exam-viewer-date-filters")).toBeVisible();
+  await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
+
+  await page.locator('[data-view-grade="grade9"]').click();
+  await expect(page.locator("#exam-viewer-list")).toContainText("لجنة 1 (9/1)");
+  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجنة 7 (10/1)");
+
+  await page.locator("#exam-viewer-list [data-view-committee]").first().click();
+  await expect(page.locator("#exam-viewer-modal")).toBeVisible();
+  await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
+  await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
+  await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
+  await expect(page.locator("#exam-viewer-modal-inv2")).not.toBeEmpty();
+
+  expect(calls.some((call) => call.action === "save_state")).toBe(false);
+  expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
