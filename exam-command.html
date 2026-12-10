@@ -2530,10 +2530,15 @@
           if (c.inv1.id === c.inv2.id) {
             violations.push(`تكرار نفس المعلم في ${c.committeeLabel}`);
           }
-          if (c.inv1.nat === c.inv2.nat && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')) {
+          const inv1HasKnownNationality = ['عماني', 'وافد'].includes(c.inv1.nat) && c.inv1.nationalityNeedsReview !== true;
+          const inv2HasKnownNationality = ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
+          const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
+          if (!isMixedNationality && (inv1HasKnownNationality || inv2HasKnownNationality)) {
+            const referenceNationality = inv1HasKnownNationality ? c.inv1.nat : c.inv2.nat;
             const roster = [...state.teachers.omani, ...state.teachers.expat];
             const hasEligibleOpposite = roster.some(t =>
-              t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
+              t.id !== c.inv1.id && t.id !== c.inv2.id &&
+              t.nat !== referenceNationality && ['عماني', 'وافد'].includes(t.nat) &&
               t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
               t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
               !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
@@ -2541,10 +2546,10 @@
               !committees.some(other => other.uid !== c.uid && other.date === c.date &&
                 (other.inv1?.id === t.id || other.inv2?.id === t.id))
             );
-            if (hasEligibleOpposite) {
+            if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
               violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية: ${c.committeeLabel}`);
             } else {
-              warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة: ${c.committeeLabel}`);
+              warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
             }
           }
           [c.inv1, c.inv2].forEach(inv => {
@@ -2695,17 +2700,22 @@
           unlocked.sort((a, b) => (isAfternoon(b) - isAfternoon(a)) || b.hours - a.hours || a.date.localeCompare(b.date) || a.committeeNum - b.committeeNum);
         }
 
+        const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
+        const isEligibleForCommittee = (teacher, c, excludeId = null) =>
+          teacher.id !== excludeId && !ConstraintValidator.isExcused(teacher, c.date) &&
+          !ConstraintValidator.isSubjectConflict(teacher, c) &&
+          !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
+          !hasSameDay(teacherMap[teacher.id], c);
+        const oppositeNationalityPool = nationality => hasKnownNationality({ nat: nationality }) && ['عماني', 'وافد'].includes(nationality)
+          ? allTeachers.filter(t => hasKnownNationality(t) && t.nat !== nationality)
+          : [];
+
         function pickDeterministic(pool, c, excludeId) {
           const curDayIdx = activeDates.indexOf(c.date);
           const aft = isAfternoon(c);
           // Hard constraints: no same-day double duty, no subject conflict, no excuse,
           // and no monitoring on the teacher's next-day correction release.
-          const candidates = pool.filter(t =>
-            t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-            !ConstraintValidator.isSubjectConflict(t, c) &&
-            !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
-            !hasSameDay(teacherMap[t.id], c)
-          );
+          const candidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
           if (candidates.length === 0) return null;
 
           candidates.sort((a, b) => {
@@ -2734,20 +2744,29 @@
 
         for (const c of unlocked) {
           if (!c.inv1) {
-            const pool = c.inv2 && (c.inv2.nat === 'عماني' || c.inv2.nat === 'وافد')
-              ? allTeachers.filter(t => t.nat !== c.inv2.nat)
-              : allTeachers;
-            const t1 = pickDeterministic(pool, c, c.inv2?.id || null) || pickDeterministic(allTeachers, c, c.inv2?.id || null);
+            let preferredPool = oppositeNationalityPool(c.inv2?.nat);
+            if (!c.inv2) {
+              // Pick either confirmed nationality by workload fairness, but only from
+              // candidates who have an eligible opposite-category partner available.
+              const pairablePool = allTeachers.filter(t =>
+                hasKnownNationality(t) &&
+                allTeachers.some(other =>
+                  other.id !== t.id && hasKnownNationality(other) && other.nat !== t.nat &&
+                  isEligibleForCommittee(other, c, t.id)
+                )
+              );
+              preferredPool = pairablePool;
+            }
+            const t1 = pickDeterministic(preferredPool, c, c.inv2?.id || null) ||
+              pickDeterministic(allTeachers, c, c.inv2?.id || null);
             if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t1, c, 1);
           }
           if (!c.inv2) {
-            const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')
-              ? allTeachers.filter(t => t.nat !== c.inv1.nat)
-              : allTeachers;
-            // Mixed nationality is preferred whenever an eligible opposite-category teacher exists.
-            // If not, use any other eligible teacher and flag the non-mixed committee in validation.
-            const t2 = pickDeterministic(oppositePool, c, c.inv1?.id || null) ||
+            const preferredPool = oppositeNationalityPool(c.inv1?.nat);
+            // Unknown nationality remains in the full fairness pool, but is never
+            // mistaken for the opposite confirmed nationality when pairing.
+            const t2 = pickDeterministic(preferredPool, c, c.inv1?.id || null) ||
               pickDeterministic(allTeachers, c, c.inv1?.id || null);
             if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
             assignSlot(t2, c, 2);
