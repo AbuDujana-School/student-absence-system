@@ -574,7 +574,7 @@ function buildPrintCenterPayload() {
     const dayIndex = activeDates.indexOf(record.date);
     const sameDay = committeeRecords.filter(item => item.date === record.date);
     const committeeIndex = sameDay.findIndex(item => item.uid === record.uid);
-    const pairIndex = committeeIndex === 0 ? 0 : ((dayIndex % 2) * 27 + committeeIndex) % 56;
+    const pairIndex = (dayIndex * 28 + committeeIndex) % 56;
     return {
       uid: record.uid,
       inv1Id: teachers[pairIndex * 2].id,
