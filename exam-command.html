@@ -2962,12 +2962,21 @@
       })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
     }
 
+    // Rebuilt once with the current schedule; hot allocation loops only read this Set.
+    let activeStandbyPeriodKeysForAllocation = new Set();
+
+    function refreshActiveStandbyPeriodKeys(committees) {
+      activeStandbyPeriodKeysForAllocation = new Set(
+        getStandbyPeriodGroups(committees || []).map(group => group.key)
+      );
+    }
+
     function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
       const prefix = String(date || '') + '|';
-      const activeKeys = new Set(getStandbyPeriodGroups(getActiveCommittees()).map(group => group.key));
+      const id = String(teacherId);
       return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
-        key.startsWith(prefix) && activeKeys.has(key) &&
-        Array.isArray(ids) && ids.map(String).includes(String(teacherId))
+        key.startsWith(prefix) && activeStandbyPeriodKeysForAllocation.has(key) &&
+        Array.isArray(ids) && ids.some(value => String(value) === id)
       );
     }
 
@@ -3264,6 +3273,7 @@
     // =========================================================================
     function recomputeDerivedState() {
       const committees = state.assignments || [];
+      refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const { releaseMap, scheduleRows } = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = scheduleRows;
@@ -3792,6 +3802,7 @@
 
     function runDistribution(silent = false) {
       const committees = getActiveCommittees();
+      refreshActiveStandbyPeriodKeys(committees);
       if (committees.length === 0) {
         if (!silent) showToast('لا توجد أي لجان مفعّلة للتوزيع!', 'error');
         return { ok: false, reason: 'no_committees' };
