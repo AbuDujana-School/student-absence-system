@@ -730,6 +730,8 @@ test("teacher directory filters and department cards remain readable in dark and
   await expect(page.locator("#teacher-group-overview > section")).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
   await expect(page.locator("#t-filter-excuse")).toBeVisible();
+  // Let the one-time migration toast clear so the screenshots show the actual filter bar unobstructed.
+  await page.waitForTimeout(5000);
 
   const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(output, { recursive: true });
