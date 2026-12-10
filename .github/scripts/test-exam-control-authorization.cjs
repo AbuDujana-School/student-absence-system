@@ -53,11 +53,11 @@ assert.ok(rpcNames.every(name => name.startsWith('exam_control_')), 'Every datab
 
 assert.doesNotMatch(
   backend,
-  /\\.rpc\\(\\s*["']exam_control_log_event["']/,
+  /\.rpc\(\s*["']exam_control_log_event["']/,
   'The Edge Function must not append a second audit write; the atomic save/access RPCs own their audit rows'
 );
-assert.match(atomicAuditMigration, /insert into exam_control\\.audit_events[\\s\\S]*?state_saved/i);
-assert.match(atomicAuditMigration, /insert into exam_control\\.audit_events[\\s\\S]*?teacher_access_updated/i);
+assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?state_saved/i);
+assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?teacher_access_updated/i);
 
 const getAccessStart = backend.indexOf('async function getAccess(');
 const getAccessEnd = backend.indexOf('function validExamPayload(', getAccessStart);
