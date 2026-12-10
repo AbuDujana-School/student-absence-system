@@ -2825,7 +2825,9 @@
             if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
             const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
-            if (!hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
+            // Never remove a teacher's final monitoring assignment during a fairness transfer.
+            // Retained teachers must remain represented in the final monitoring roster.
+            if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
               maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
               minT.slots.push(cMax);
               if (isInv1Max) cMax.inv1 = { ...minT };
