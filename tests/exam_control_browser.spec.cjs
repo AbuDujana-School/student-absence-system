@@ -1587,3 +1587,91 @@ test("locked committee with a removed teacher is not silently reassigned", async
   await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+function buildGradeElevenTrackStandbyPayload() {
+  const restricted = [
+    { id: "g11-track-english", name: "معلم الإنجليزية", subject: "اللغة الإنجليزية", directoryGroup: "english" },
+    { id: "g11-track-sports", name: "معلم الرياضة المدرسية", subject: "الرياضة المدرسية", directoryGroup: "activities-sports" },
+    { id: "g11-track-arts", name: "معلم الفنون التشكيلية", subject: "الفنون التشكيلية", directoryGroup: "activities-arts" }
+  ];
+  const teachers = [
+    ...restricted,
+    ...Array.from({ length: 24 }, (_, index) => ({
+      id: `g11-track-general-${index + 1}`,
+      name: `معلم احتياط حادي عشر ${index + 1}`,
+      subject: "أخصائي",
+      directoryGroup: "specialists"
+    }))
+  ].map((teacher, index) => ({
+    ...teacher,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade11", label: "حادي عشر", sections: 7, committeeNumbers: [15, 16, 17, 18, 19, 20, 21], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      {
+        id: "g11_2", stageId: "grade11", grade: "حادي عشر", day: "الاثنين",
+        date: "2026/12/21", start: "08:00", end: "10:30", startMin: 480,
+        endMin: 630, hours: 2.5, subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"]
+      },
+      {
+        id: "g11_3", stageId: "grade11", grade: "حادي عشر", day: "الاثنين",
+        date: "2026/12/21", start: "11:00", end: "13:00", startMin: 660,
+        endMin: 780, hours: 2, subject: "الرياضة المدرسية / الفنون التشكيلية / المهارات الموسيقية",
+        subjKeys: ["الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"],
+        elective: true,
+        trackOptions: ["الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"]
+      }
+    ],
+    g11Selection: { g11_2: [15], g11_3: [16, 17] },
+    g11CommitteeSubjects: {
+      g11_3: { 16: "الرياضة المدرسية", 17: "الفنون التشكيلية" }
+    },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("grade eleven selected tracks exclude matching teachers from all daily standby candidates", async ({ page }) => {
+  const payload = buildGradeElevenTrackStandbyPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ).at(-1).payload;
+  const blockedByCommittee = {
+    "g11_2_c15": "g11-track-english",
+    "g11_3_c16": "g11-track-sports",
+    "g11_3_c17": "g11-track-arts"
+  };
+  for (const assignment of saved.assignments) {
+    const blockedTeacherId = blockedByCommittee[assignment.uid];
+    if (blockedTeacherId) {
+      expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(blockedTeacherId);
+    }
+  }
+
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  await expect(dayCard).toHaveCount(1);
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).not.toContainText("معلم الإنجليزية");
+  await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
+  await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
+});
