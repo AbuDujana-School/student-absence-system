@@ -61,7 +61,7 @@ assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must ope
 assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
 assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
 assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
-assert.match(serviceWorker, /abudujana-app-v103/);
+assert.match(serviceWorker, /abudujana-app-v104/);
 assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
