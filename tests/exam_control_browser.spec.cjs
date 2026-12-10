@@ -783,6 +783,59 @@ test("manager can add a stage and an exam to the canonical schedule without losi
 });
 
 
+test("manual teacher entry assigns nationality and classifies teachers by job title", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  await expect(page.locator("#bulk-omani")).toBeVisible();
+  await expect(page.locator("#bulk-expat")).toBeVisible();
+  await expect(page.locator("#bulk-omani").getAttribute("placeholder")).resolves.toContain("المسمى الوظيفي");
+  await expect(page.locator("#bulk-expat").getAttribute("placeholder")).resolves.toContain("المسمى الوظيفي");
+
+  await page.locator("#bulk-omani").fill(
+    "اختبار معلم رياضيات - الرياضيات\nاختبار معلم كيمياء - الكيمياء"
+  );
+  await page.locator("#btn-bulk-omani").click();
+  await expect(page.locator("#modal-import-preview")).toBeVisible();
+  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(2);
+  await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(2)).toHaveText("عماني");
+  await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(4)).toHaveText("معلمو الرياضيات");
+  await expect(page.locator("#modal-preview-tbody tr").nth(1).locator("td").nth(4)).toHaveText("معلمو قسم العلوم");
+  await page.locator("#btn-confirm-preview").click();
+
+  await page.locator("#bulk-expat").fill(
+    "اختبار فني مختبر علوم - فني مختبر علوم\nاختبار أخصائي توجيه مهني - أخصائي توجيه مهني\nاختبار أخصائي أنظمة مدرسية - أخصائي أنظمة مدرسية"
+  );
+  await page.locator("#btn-bulk-expat").click();
+  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(3);
+  await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(2)).toHaveText("وافد");
+  await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(4)).toHaveText("فنيو مختبر العلوم");
+  await expect(page.locator("#modal-preview-tbody tr").nth(1).locator("td").nth(4)).toHaveText("أخصائيو التوجيه المهني");
+  await expect(page.locator("#modal-preview-tbody tr").nth(2).locator("td").nth(4)).toHaveText("أخصائيو الأنظمة المدرسية");
+  await page.locator("#btn-confirm-preview").click();
+
+  await expect(page.locator("#omani-badge")).toHaveText("2");
+  await expect(page.locator("#expat-badge")).toHaveText("3");
+  const groups = await page.locator("#teacher-group-overview > section b").allTextContents();
+  expect(groups).toEqual([
+    "معلمو الرياضيات",
+    "معلمو قسم العلوم",
+    "أخصائيو التوجيه المهني",
+    "أخصائيو الأنظمة المدرسية",
+    "فنيو مختبر العلوم"
+  ]);
+  const saved = await page.evaluate(() => ({
+    omani: state.teachers.omani.map(t => ({ nat: t.nat, group: t.directoryGroup, subject: t.subject })),
+    expat: state.teachers.expat.map(t => ({ nat: t.nat, group: t.directoryGroup, subject: t.subject }))
+  }));
+  expect(saved.omani.every(t => t.nat === "عماني")).toBe(true);
+  expect(saved.omani.map(t => t.group)).toEqual(["math", "science"]);
+  expect(saved.expat.every(t => t.nat === "وافد")).toBe(true);
+  expect(saved.expat.map(t => t.group)).toEqual(["science-lab-tech", "career", "school-systems"]);
+});
+
+
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
