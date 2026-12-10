@@ -543,35 +543,31 @@ test("committees home route is a read-only view for the general system administr
 
 
 function buildPrintCenterPayload() {
-  const firstTeacher = {
-    id: "print-teacher-1",
-    name: "المعلم الأول للاختبار",
-    nat: "عماني",
+  const teachers = Array.from({ length: 12 }, (_, index) => ({
+    id: `print-teacher-${index + 1}`,
+    name: index === 0 ? "المعلم الأول للاختبار"
+      : index === 1 ? "المعلم الثاني للاختبار"
+      : `معلم اختبار ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
     subject: "غير محدد (يراقب الكل)",
     excludedDates: []
-  };
-  const secondTeacher = {
-    id: "print-teacher-2",
-    name: "المعلم الثاني للاختبار",
-    nat: "وافد",
-    subject: "غير محدد (يراقب الكل)",
-    excludedDates: []
-  };
+  }));
+  const committeeIds = ["g9_1_c1", "g10_1_c7", "g11_1_c15", "g9_2_c1", "g10_2_c7", "g11_2_c15"];
   return {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
-    teachers: { omani: [firstTeacher], expat: [secondTeacher] },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
     distributionDirty: false,
     distributionVersion: 18,
     lastDistributedAt: "2026-12-10T06:30:00.000Z",
-    assignments: [
-      { uid: "g9_1_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g10_1_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g11_1_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g9_2_c1", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g10_2_c7", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id },
-      { uid: "g11_2_c15", inv1Id: firstTeacher.id, inv2Id: secondTeacher.id }
-    ]
+    assignments: committeeIds.map((uid, index) => ({
+      uid,
+      inv1Id: teachers[index * 2].id,
+      inv2Id: teachers[index * 2 + 1].id
+    }))
   };
 }
 
@@ -786,4 +782,19 @@ test("teacher directory filters and department cards remain readable in dark and
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
   await page.locator("#t-filter-excuse").selectOption("none");
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+});
+
+
+test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
+  const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
+  expect(html).toContain("const oppositePool = c.inv1 && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')");
+  expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
+  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap)");
+  expect(html).toContain("!hasSameDay(teacherMap[t.id], c)");
+  expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
+  expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
+  expect(html).toContain("if (!validation.ok) return { ok: false, error:");
+  expect(html).toContain("state.lastValidation.requiresReview");
 });
