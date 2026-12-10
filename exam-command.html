@@ -4138,6 +4138,26 @@
       }
     } catch (e) {}
 
+    // Preserve the original stale-distribution print guard and legacy report dispatcher.
+    function checkPrintAllowed() {
+      if (!state.assignments || !state.teacherStats) {
+        showToast('لا يوجد توزيع نشط — اضغط «توزيع المراقبة» أولاً', 'warning');
+        return false;
+      }
+      if (state.distributionDirty) {
+        showToast('النتائج الحالية قديمة بعد تعديل البيانات! اضغط «إعادة التوزيع الآن» قبل الطباعة.', 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function executePrint(mode, dailyDate = null) {
+      if (!checkPrintAllowed()) return;
+      const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
+      renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
+      window.print();
+    }
+
     // Print Center: Oman-local date selector and print actions.
     let printDateMode = 'today';
 
@@ -4210,6 +4230,7 @@
     }
 
     function executePrintForSelectedDates(action) {
+      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد اليوم أو غداً أو فترة زمنية صحيحة.', 'warning');
@@ -4260,6 +4281,7 @@
     }
 
     function shareMonitorListToWhatsApp() {
+      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد تاريخاً أو فترة صحيحة أولاً.', 'warning');
