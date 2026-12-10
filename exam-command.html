@@ -712,6 +712,77 @@
       -webkit-text-fill-color:#647b88 !important;
       opacity:1;
     }
+
+    /* Keep primary stage cards legible and layered above their glass surfaces. */
+    #tab-home button.stage-card {
+      isolation:isolate;
+      position:relative;
+      color:#f8fafc !important;
+    }
+    #tab-home button.stage-card > div {
+      position:relative;
+      z-index:1;
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+    }
+    #tab-home button.stage-card h3 {
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+      color:#f8fafc !important;
+      -webkit-text-fill-color:#f8fafc !important;
+    }
+    #tab-home button.stage-card p {
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+      color:#dbeafe !important;
+      -webkit-text-fill-color:#dbeafe !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade9"] {
+      background:linear-gradient(145deg,rgba(14,116,144,.82),rgba(15,35,55,.94)) !important;
+      border-color:rgba(125,211,252,.55) !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade10"] {
+      background:linear-gradient(145deg,rgba(49,46,129,.86),rgba(19,38,65,.94)) !important;
+      border-color:rgba(165,180,252,.55) !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade11"] {
+      background:linear-gradient(145deg,rgba(6,95,70,.86),rgba(18,49,57,.94)) !important;
+      border-color:rgba(110,231,183,.55) !important;
+    }
+    #tab-home button.stage-card > div:last-child {
+      border-color:rgba(255,255,255,.24) !important;
+    }
+    #tab-home button.stage-card > div:last-child > span:first-child {
+      color:#ccfbf1 !important;
+      -webkit-text-fill-color:#ccfbf1 !important;
+    }
+    #tab-home button.stage-card > div:last-child > span:last-child {
+      color:#f8fafc !important;
+      -webkit-text-fill-color:#f8fafc !important;
+    }
+    body.theme-light #tab-home button.stage-card {
+      background:linear-gradient(145deg,#ffffff,#eaf4f7) !important;
+      border-color:rgba(47,94,117,.30) !important;
+    }
+    body.theme-light #tab-home button.stage-card h3 {
+      color:#173b50 !important;
+      -webkit-text-fill-color:#173b50 !important;
+    }
+    body.theme-light #tab-home button.stage-card p {
+      color:#425b6a !important;
+      -webkit-text-fill-color:#425b6a !important;
+    }
+    body.theme-light #tab-home button.stage-card > div:last-child > span:first-child {
+      color:#0f766e !important;
+      -webkit-text-fill-color:#0f766e !important;
+    }
+    body.theme-light #tab-home button.stage-card > div:last-child > span:last-child {
+      color:#173b50 !important;
+      -webkit-text-fill-color:#173b50 !important;
+    }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
