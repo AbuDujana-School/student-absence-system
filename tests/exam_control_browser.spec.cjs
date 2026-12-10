@@ -1071,11 +1071,24 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const hoursFairness = Math.max(0, Math.min(100, Math.round(
     100 - ((Math.max(...hourTotals) - Math.min(...hourTotals)) / Math.max(averageHours, 1)) * 35
   )));
-  expect(hoursFairness).toBeGreaterThanOrEqual(93);
+  expect(hoursFairness).toBeGreaterThanOrEqual(98);
+  expect(Math.min(...hourTotals)).toBe(7.5);
+  expect(Math.max(...hourTotals)).toBe(8);
+  expect(hourTotals.filter(hours => hours === 7.5)).toHaveLength(52);
+  expect(hourTotals.filter(hours => hours === 8)).toHaveLength(60);
 
   const afternoonCounts = [...workload.values()].map(stat => stat.afternoonCount);
   const afternoonSpread = Math.max(...afternoonCounts) - Math.min(...afternoonCounts);
-  expect(afternoonSpread).toBeLessThanOrEqual(1);
+  expect(afternoonSpread).toBe(1);
+  expect(afternoonCounts.filter(count => count === 0)).toHaveLength(56);
+  expect(afternoonCounts.filter(count => count === 1)).toHaveLength(56);
+
+  await expect(page.locator("#metric-hours-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-days-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-afternoon-pct")).toHaveText("100%");
+  await expect(page.locator("#metric-safety-pct")).toHaveText("100%");
+  await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8");
+  await expect(page.locator("#stat-days-range")).toContainText("3 - 4");
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
