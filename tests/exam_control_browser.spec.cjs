@@ -205,12 +205,10 @@ test("school integration uses the in-memory session bridge when sessionStorage i
   expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
 });
 
-test("general system administrator opens the manager view and saves only to the mocked API", async ({ page }) => {
+test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  // The status label may advance from "إدارة" to "تم الحفظ" as soon as
-  // the one-time migration snapshot is persisted; the manager-only control is stable.
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await expect(page.locator("#tab-home")).toBeVisible();
 
@@ -220,12 +218,17 @@ test("general system administrator opens the manager view and saves only to the 
   await page.locator('[data-tab="home"]').click();
   await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
-  await expect(page.locator("#btn-g11-default")).toBeVisible();
-  await expect(page.locator("#btn-g11-default")).toBeEnabled();
-  await page.locator('[data-toggle-checklist="g11_1"]').click();
-  await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
+  await expect(page.locator("#btn-g11-default")).toBeHidden();
 
-  await page.locator("#btn-g11-default").click();
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade11"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(13);
+  const firstGrade11Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
+  const firstGrade11ExamId = await firstGrade11Exam.getAttribute("data-exam-id");
+  await firstGrade11Exam.locator('[data-g11-class-status][data-class-num="15"]').selectOption("none");
+  await page.locator("#btn-schedule-save").click();
+
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const saveCalls = calls.filter((call) => call.action === "save_state");
   const saveCall = saveCalls[1];
@@ -233,7 +236,8 @@ test("general system administrator opens the manager view and saves only to the 
   expect(saveCall.expected_revision).toBe(5);
   expect(saveCall.payload.schemaVersion).toBe(6);
   expect(saveCall.payload.examSchedule).toHaveLength(29);
-  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain('g11_13');
+  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+  expect(saveCall.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
 
@@ -573,7 +577,54 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
+
+  // Verify the manager home has real, visible grade actions before capturing
+  // its mobile evidence; a visible panel alone can hide an unfinished render.
+  const stageCards = page.locator("#tab-home button.stage-card[data-open-stage]");
+  await expect(stageCards).toHaveCount(3);
+  for (let index = 0; index < 3; index += 1) {
+    const card = stageCards.nth(index);
+    await expect(card).toBeVisible();
+    await expect(card.locator("h3")).toBeVisible();
+    await expect(card.locator("h3")).not.toBeEmpty();
+    await expect(card.locator("p")).toBeVisible();
+    await expect(card.locator("p")).not.toBeEmpty();
+    await expect(card).toContainText("فتح وإدارة اللجان");
+    await expect(card.locator("span").first()).toHaveText(String(index + 9));
+
+    const visualState = await card.evaluate((element) => {
+      const heading = element.querySelector("h3");
+      const description = element.querySelector("p");
+      const icon = element.querySelector(":scope > div:first-child > div:first-child > span:first-child");
+      const headingStyle = getComputedStyle(heading);
+      const descriptionStyle = getComputedStyle(description);
+      const iconRect = icon.getBoundingClientRect();
+      return {
+        title: heading.textContent.trim(),
+        description: description.textContent.trim(),
+        cardOpacity: getComputedStyle(element).opacity,
+        headingColor: headingStyle.color,
+        headingOpacity: headingStyle.opacity,
+        headingDisplay: headingStyle.display,
+        descriptionOpacity: descriptionStyle.opacity,
+        descriptionDisplay: descriptionStyle.display,
+        iconWidth: iconRect.width,
+        iconHeight: iconRect.height
+      };
+    });
+    const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
+    expect(visualState.cardOpacity).toBe("1");
+    expect(visualState.headingOpacity).toBe("1");
+    expect(visualState.descriptionOpacity).toBe("1");
+    expect(visualState.headingDisplay).not.toBe("none");
+    expect(visualState.descriptionDisplay).not.toBe("none");
+    expect(visualState.headingColor).toBe(lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)");
+    expect(visualState.iconWidth).toBeGreaterThanOrEqual(38);
+    expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
+  }
+
   const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
   const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
   const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
@@ -784,48 +835,39 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
 
 
 
-test("manager can add a stage and an exam to the canonical schedule without losing existing rows", async ({ page }) => {
+test("schedule manager shows only the three exam grades and saves a new exam without dropping other grades", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#tab-schedule")).toBeVisible();
-  await expect(page.locator(".schedule-exam-row")).toHaveCount(29);
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف التاسع");
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف العاشر");
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف الحادي عشر");
+  await expect(page.locator("#btn-schedule-add-stage")).toBeHidden();
 
-  await page.locator("#schedule-new-stage-label").fill("الصف الخامس");
-  await page.locator("#schedule-new-stage-sections").fill("5");
-  await page.locator("#btn-schedule-add-stage").click();
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(8);
   await page.locator("#btn-schedule-add-exam").click();
-  const newRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
-  await newRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
-  await newRow.locator('[data-field="subject"]').fill("اللغة العربية");
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(9);
+
+  const newRow = page.locator("#schedule-exam-rows .schedule-exam-row").last();
+  await newRow.locator('[data-field="subject"]').fill("اللغة العربية — اختبار إضافي");
   await newRow.locator('[data-field="date"]').fill("2027-01-05");
   await newRow.locator('[data-field="start"]').fill("08:00");
   await newRow.locator('[data-field="end"]').fill("10:00");
-
-  await page.locator("#btn-schedule-add-exam").click();
-  const secondNewRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
-  await secondNewRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
-  await secondNewRow.locator('[data-field="subject"]').fill("العلوم");
-  await secondNewRow.locator('[data-field="date"]').fill("2027-01-05");
-  await secondNewRow.locator('[data-field="start"]').fill("11:00");
-  await secondNewRow.locator('[data-field="end"]').fill("13:00");
+  await newRow.locator('[data-field="periodId"]').selectOption("1");
   await page.locator("#btn-schedule-save").click();
-  // Stage changes affect committee configuration. Require explicit confirmation
-  // when assignments already exist and verify those assignments remain preserved.
-  if (await page.locator("#modal-confirm").isVisible()) {
-    await page.locator("#btn-confirm-ok").click();
-  }
 
-  await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
-  const payload = calls.filter((call) => call.action === "save_state")[1].payload;
-  expect(payload.schemaVersion).toBe(6);
-  expect(payload.examSchedule).toHaveLength(31);
-  expect(payload.examSchedule.filter((exam) => exam.grade === "الصف الخامس" && exam.date === "2027/01/05")).toHaveLength(2);
-  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "اللغة العربية")).toBe(true);
-  expect(payload.examSchedule.some((exam) => exam.grade === "الصف الخامس" && exam.subject === "العلوم")).toBe(true);
-  expect(payload.examStages.some((stage) => stage.label === "الصف الخامس" && stage.sections === 5)).toBe(true);
-  expect(payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.examSchedule) &&
+    call.payload.examSchedule.length === 30 &&
+    call.payload.examSchedule.some(exam => exam.grade === "تاسع" && exam.subject === "اللغة العربية — اختبار إضافي" && exam.date === "2027/01/05") &&
+    call.payload.examSchedule.some(exam => exam.id === "g10_1") &&
+    call.payload.examSchedule.some(exam => exam.id === "g11_13")
+  ), { timeout: 15000 }).toBe(true);
 });
 
 
@@ -955,11 +997,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
-  expect(html).toContain("const minimumDailyStaff = peakDaily * 2 + 3");
+  expect(html).toContain("const minimumDailyStaff = dailyRequirement.peak");
   expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
-  expect(html).toContain("if (totalT < dailyRequirement.peak * 2 + 3)");
-  expect(html).toContain("statusEl.className = totalT < peakDaily * 2 + 3");
+  expect(html).toContain("if (totalCount < minimumDailyStaff)");
+  expect(html).toContain("statusEl.className = totalT < dailyRequirement.peak");
   expect(html).not.toContain("totalT < peak * 2 + 3");
   expect(html).not.toContain("state.teachers.omani.length < peak");
   expect(html).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
@@ -978,15 +1020,15 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
-  expect(html).toContain("// Mixed nationality is only a final preference after workload and rest.");
+  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
-  expect(html).toContain("chosen.forEach(t => t.standbyDates.push(date));");
-  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
-  expect(html).toContain("!dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
+  expect(html).toContain("t.standbyPeriods.push(group.key)");
+  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
+  expect(html).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
-  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
   expect(html).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
@@ -999,7 +1041,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
 });
 
 
-test("allocation engine enforces daily staffing, mixed pairs, one duty per day, three standbys and workload spread", async ({ page }) => {
+test("allocation engine enforces daily staffing, mixed pairs, one duty per day, stage-based period standbys and workload spread", async ({ page }) => {
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1038,7 +1080,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   }
   expect(assignedTeacherIds.size).toBe(112);
 
-  await expect(page.locator("#policy-standby-count")).toHaveText("9 من 9");
+  await expect(page.locator("#policy-standby-count")).toHaveText("13 من 13");
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
     { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
@@ -1096,28 +1138,38 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  // Nationality is a soft pairing preference; fairness swaps may legitimately leave a same-nationality pair.
-  const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
-  const expectedStandbyByDate = activeDates.map(date => {
-    const candidates = [...workload.entries()]
-      .filter(([, stat]) => !stat.days.has(date))
-      .sort((a, b) =>
-        b[1].hours - a[1].hours ||
-        b[1].days.size - a[1].days.size ||
-        a[1].standbyCount - b[1].standbyCount ||
-        a[0].localeCompare(b[0])
-      );
-    const selected = candidates.slice(0, 3);
-    selected.forEach(([, stat]) => stat.standbyCount++);
-    return selected.map(([, stat]) => stat.name);
-  });
+  // Each distinct active academic stage contributes one standby per period.
+  // Early-finishing stages disappear from later dates; G11 afternoon sessions remain independent.
+  const expectedStandbyCountsByDate = [
+    [3], [3, 1], [3, 1], [3], [3], [3, 1], [3, 1], [3], [1]
+  ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
-      const standbyLine = [...card.querySelectorAll("div")].find(element => element.textContent.includes("الاحتياط ("));
-      return standbyLine ? [...standbyLine.querySelectorAll("span")].map(span => span.textContent.trim()).filter(name => name && !name.includes("عجز احتياط")) : [];
+      const periods = [...card.querySelectorAll("div.mt-1")]
+        .filter(element => element.querySelector("strong"));
+      return periods.map(period => {
+        const summary = period.querySelector("strong")?.textContent || "";
+        const match = summary.match(/(\d+)\s*\/\s*(\d+)\s*احتياط/);
+        const names = [...period.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean);
+        return { assigned: match ? Number(match[1]) : -1, required: match ? Number(match[2]) : -1, names };
+      });
     })
   );
-  expect(actualStandbyByDate).toEqual(expectedStandbyByDate);
+  expect(actualStandbyByDate.map(periods => periods.map(period => period.required))).toEqual(expectedStandbyCountsByDate);
+  const teacherIdByName = new Map([...workload.entries()].map(([id, stat]) => [stat.name, id]));
+  for (let dateIndex = 0; dateIndex < actualStandbyByDate.length; dateIndex++) {
+    const usedOnDate = new Set();
+    for (const period of actualStandbyByDate[dateIndex]) {
+      expect(period.assigned).toBe(period.required);
+      for (const name of period.names) {
+        const id = teacherIdByName.get(name);
+        expect(id, "unknown standby teacher: " + name).toBeTruthy();
+        expect(assignedIdsByDate.get([...assignedIdsByDate.keys()].sort()[dateIndex])?.has(id) || false).toBe(false);
+        expect(usedOnDate.has(id)).toBe(false);
+        usedOnDate.add(id);
+      }
+    }
+  }
   await expect(page.locator("#policy-roster-count")).toHaveText("112");
   const mixedCount = Number((await page.locator("#policy-mixed-count").textContent()).split(" من ")[0]);
   expect(mixedCount).toBeGreaterThan(0);
@@ -1278,12 +1330,12 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
   await expect(mathDayCard).toHaveCount(1);
   // The subject-conflicted teacher must be excluded from both committee seats and standby.
   await expect(mathDayCard).not.toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(mathDayCard).toContainText("الاحتياط (1 / 1)");
 });
 
 
 function buildInsufficientMonitorRosterPayload() {
-  const teachers = Array.from({ length: 14 }, (_, index) => ({
+  const teachers = Array.from({ length: 12 }, (_, index) => ({
     id: `shortage-teacher-${index + 1}`,
     name: `معلم عجز ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
@@ -1405,7 +1457,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم العلوم");
   await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
   await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
 });
 
 
@@ -1599,7 +1651,7 @@ test("standby excludes teachers on subject-correction release and excused dates"
   await expect(nextDayCard).toHaveCount(1);
   await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
   await expect(nextDayCard).not.toContainText("معلم معتذر");
-  await expect(nextDayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(nextDayCard).toContainText("الاحتياط (1 / 1)");
 });
 
 
@@ -1704,7 +1756,7 @@ test("grade eleven selected tracks exclude matching teachers from all daily stan
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (2 / 2)");
   await expect(dayCard).not.toContainText("معلم الإنجليزية");
   await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
   await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
@@ -1820,7 +1872,7 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (1 / 1)");
   for (const [, teacherId] of restricted) {
     const teacher = [...payload.teachers.omani, ...payload.teachers.expat].find(item => item.id === teacherId);
     await expect(dayCard).not.toContainText(teacher.name);
@@ -1904,8 +1956,8 @@ test("all fourteen subject sub-subject teachers are blocked from locked committe
 });
 
 
-test("allocation is not saved when subject conflicts leave fewer than three eligible daily standbys", async ({ page }) => {
-  const teachers = Array.from({ length: 5 }, (_, index) => ({
+test("allocation is not saved when subject conflicts leave fewer than the required period standbys", async ({ page }) => {
+  const teachers = Array.from({ length: 3 }, (_, index) => ({
     id: `standby-shortage-teacher-${index + 1}`,
     name: index === 0 ? "معلم رياضيات" : `معلم احتياط متاح ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
@@ -1939,7 +1991,7 @@ test("allocation is not saved when subject conflicts leave fewer than three elig
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#toast-container")).toContainText("ثلاثة معلمين احتياط مؤهلين");
+  await expect(page.locator("#toast-container")).toContainText("المطلوب 1 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -2035,7 +2087,7 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
     const date = dates[dayIndex].date;
     const names = selectedStandbys[dayIndex];
-    expect(names).toHaveLength(3);
+    expect(names).toHaveLength(1);
     for (const name of names) {
       const teacher = teacherByName.get(name);
       expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
@@ -2048,30 +2100,40 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   }
 });
 
-test("duplicate teacher IDs cannot inflate the eligible daily standby pool", async ({ page }) => {
+test("duplicate teacher IDs cannot inflate the eligible standby count for two active stages", async ({ page }) => {
   const teachers = [
-    { id: "a-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "b-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "y-standby", name: "احتياط أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "z-duplicate", name: "احتياط مكرر 1", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "z-duplicate", name: "احتياط مكرر 2", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "math-conflict", name: "معلم رياضيات", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] }
+    { id: "monitor-1", name: "مراقب واحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-2", name: "مراقب اثنان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-3", name: "مراقب ثلاثة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "monitor-4", name: "مراقب أربعة", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 1", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+    { id: "z-duplicate", name: "احتياط مكرر 2", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }
   ];
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
       {
-        id: "standby-duplicate-id-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        id: "standby-duplicate-grade9", stageId: "grade9", grade: "تاسع", day: "الأحد",
         date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
-        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+        endMin: 600, hours: 2, subject: "اختبار تاسع", subjKeys: ["اختبار تاسع"]
+      },
+      {
+        id: "standby-duplicate-grade10", stageId: "grade10", grade: "عاشر", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار عاشر", subjKeys: ["اختبار عاشر"]
       }
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
+    lockedCommittees: {
+      "standby-duplicate-grade9_c1": { inv1Id: "monitor-1", inv2Id: "monitor-2" },
+      "standby-duplicate-grade10_c7": { inv1Id: "monitor-3", inv2Id: "monitor-4" }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -2083,6 +2145,353 @@ test("duplicate teacher IDs cannot inflate the eligible daily standby pool", asy
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#toast-container")).toContainText("يتوفر 2 فقط من ثلاثة معلمين احتياط مؤهلين");
+  await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+function buildStagePeriodAndEarlyFinishPayload() {
+  const teachers = Array.from({ length: 18 }, (_, index) => ({
+    id: "period-teacher-" + (index + 1),
+    name: "معلم فترات " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
+      { id: "grade11", label: "حادي عشر", sections: 1, committeeNumbers: [15], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      { id: "early-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار التاسع", subjKeys: ["اختبار التاسع"] },
+      { id: "early-g10", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار العاشر", subjKeys: ["اختبار العاشر"] },
+      { id: "g11-period-one", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار الحادي عشر الأول", subjKeys: ["اختبار الحادي عشر الأول"] },
+      { id: "g11-period-two", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20", periodId: "2", start: "11:00", end: "13:00", startMin: 660, endMin: 780, hours: 2, subject: "اختبار الحادي عشر الثاني", subjKeys: ["اختبار الحادي عشر الثاني"] },
+      { id: "g11-later-day", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2026/12/21", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار الحادي عشر الأخير", subjKeys: ["اختبار الحادي عشر الأخير"] }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("standby follows the active stages in each period after grades nine and ten finish", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildStagePeriodAndEarlyFinishPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+  ).at(-1).payload;
+  expect(saved.assignments).toHaveLength(5);
+
+  const laterDayAssignments = saved.assignments.filter(item =>
+    item.uid.startsWith("g11-later-day_")
+  );
+  expect(laterDayAssignments).toHaveLength(1);
+  expect(saved.assignments.some(item => item.uid.startsWith("early-g9_") && item.date === "2026/12/21")).toBe(false);
+  expect(saved.assignments.some(item => item.uid.startsWith("early-g10_") && item.date === "2026/12/21")).toBe(false);
+
+  const sunday = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  const monday = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  await expect(sunday).toContainText("الاحتياط (4 / 4)");
+  await expect(sunday).toContainText("الفترة الأولى");
+  await expect(sunday).toContainText("3 / 3 احتياط");
+  await expect(sunday).toContainText("الفترة الثانية");
+  await expect(sunday).toContainText("1 / 1 احتياط");
+  await expect(monday).toContainText("1 لجنة");
+  await expect(monday).toContainText("الاحتياط (1 / 1)");
+  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+
+  // The operational grade screens must use the same real schedule as allocation.
+  // Grades nine and ten have one exam only; grade eleven continues on Monday.
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(1);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار التاسع");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار العاشر");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار الحادي عشر");
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade10"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(1);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار العاشر");
+  await expect(page.locator("#stage-exams-grid")).not.toContainText("اختبار التاسع");
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade11"]').click();
+  await expect(page.locator("#stage-exams-grid > div")).toHaveCount(3);
+  await expect(page.locator("#stage-exams-grid")).toContainText("اختبار الحادي عشر الأخير");
+});
+
+function buildG11ClassSettingsPayload() {
+  const teachers = Array.from({ length: 24 }, (_, index) => ({
+    id: "g11-section-teacher-" + (index + 1),
+    name: "معلم الحادي عشر " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade11", label: "حادي عشر", sections: 4, committeeNumbers: [15, 16, 17, 18], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      { id: "g11-section-settings", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار اختياري", subjKeys: ["اختبار اختياري"] }
+    ],
+    g11Selection: { "g11-section-settings": [15, 16, 17, 18] },
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {
+      "g11-section-settings": {
+        "15": { status: "none", subject: "", groups: [] },
+        "16": { status: "single", subject: "الأحياء", groups: [] },
+        "17": {
+          status: "groups", subject: "", groups: [
+            { id: "same-a", name: "المجموعة أ", subject: "الجغرافيا الاقتصادية", room: "القاعة نفسها" },
+            { id: "same-b", name: "المجموعة ب", subject: "التاريخ", room: "القاعة نفسها" }
+          ]
+        },
+        "18": {
+          status: "groups", subject: "", groups: [
+            { id: "split-a", name: "المجموعة أ", subject: "الجغرافيا الاقتصادية", room: "قاعة أ" },
+            { id: "split-b", name: "المجموعة ب", subject: "التاريخ", room: "قاعة ب" }
+          ]
+        }
+      }
+    },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("grade eleven no-exam sections, different subjects in one room, and separate rooms create the correct committees", async ({ page }) => {
+  const payload = buildG11ClassSettingsPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+  ).at(-1).payload;
+  const uids = saved.assignments.map(item => item.uid);
+
+  expect(uids).toContain("g11-section-settings_c16");
+  expect(uids).toContain("g11-section-settings_c17");
+  expect(uids).toContain("g11-section-settings_c18");
+  expect(uids.filter(uid => uid.startsWith("g11-section-settings_c18_room_"))).toHaveLength(1);
+  expect(uids.some(uid => uid.endsWith("_c15"))).toBe(false);
+  expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
+  expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
+  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 1");
+  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (1 / 1)");
+});
+
+test("schedule manager starts with three grade cards and saves one grade without dropping the others", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#tab-schedule")).toBeVisible();
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(8);
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade10"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(8);
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
+
+  await page.locator('#schedule-exam-rows .schedule-exam-row[data-exam-id="g9_1"] [data-field="periodId"]').selectOption("2");
+  await page.locator("#btn-schedule-save").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.examSchedule) &&
+    call.payload.examSchedule.length === 29 &&
+    call.payload.examSchedule.some(exam => exam.id === "g9_1" && exam.periodId === "2") &&
+    call.payload.examSchedule.some(exam => exam.id === "g10_1") &&
+    call.payload.examSchedule.some(exam => exam.id === "g11_13")
+  ), { timeout: 15000 }).toBe(true);
+});
+
+function buildDutySwapFixture() {
+  const teachers = Array.from({ length: 10 }, (_, index) => ({
+    id: "duty-swap-teacher-" + (index + 1),
+    name: "معلم تبديل " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "duty-day-one", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار أول", subjKeys: ["اختبار أول"] },
+      { id: "duty-day-two", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار ثانٍ", subjKeys: ["اختبار ثانٍ"] }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("monitor can be replaced by the standby teacher and the outgoing monitor becomes the reserved standby", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 15000 }).toBe(true);
+  const before = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const firstBefore = before.assignments.find(item => item.uid === "duty-day-one_c1");
+  const outgoingId = firstBefore.inv1Id;
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  await expect(page.locator("#modal-swap")).toBeVisible();
+  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
+  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) &&
+    call.payload.assignments.some(item => item.uid === "duty-day-one_c1" && item.inv1Id !== outgoingId) &&
+    Array.isArray(call.payload.standbyManualByPeriod?.["2026/12/20|1"]) &&
+    call.payload.standbyManualByPeriod["2026/12/20|1"].includes(outgoingId)
+  ), { timeout: 15000 }).toBe(true);
+});
+
+test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 15000 }).toBe(true);
+  const before = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const firstBefore = before.assignments.find(item => item.uid === "duty-day-one_c1");
+  const secondBefore = before.assignments.find(item => item.uid === "duty-day-two_c1");
+  const firstTeacherId = firstBefore.inv1Id;
+  const secondTeacherId = secondBefore.inv1Id;
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
+  await expect(page.locator("#modal-duty-exchange")).toBeVisible();
+  await expect(page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]')).toHaveCount(1);
+  await page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]').click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call =>
+      call.action === "save_state" && call.payload &&
+      Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+    ).at(-1)?.payload;
+    if (!saved) return false;
+    const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
+    const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
+    return first?.inv1Id === secondTeacherId && second?.inv1Id === firstTeacherId;
+  }, { timeout: 15000 }).toBe(true);
+});
+
+
+function buildIncompleteG11GroupPayload() {
+  const teachers = Array.from({ length: 20 }, (_, index) => ({
+    id: "g11-incomplete-teacher-" + (index + 1),
+    name: "معلم حادي عشر اختبار " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade11", label: "حادي عشر", sections: 3, committeeNumbers: [15, 16, 17], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [
+      { id: "g11-incomplete-groups", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار الحادي عشر", subjKeys: ["اختبار الحادي عشر"] }
+    ],
+    g11Selection: { "g11-incomplete-groups": [15, 16, 17] },
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {
+      "g11-incomplete-groups": {
+        "15": { status: "single", subject: "الأحياء", groups: [] },
+        "16": {
+          status: "groups", subject: "", groups: [
+            { id: "incomplete-a", name: "المجموعة أ", subject: "الجغرافيا الاقتصادية", room: "القاعة نفسها" },
+            { id: "incomplete-b", name: "المجموعة ب", subject: "", room: "القاعة نفسها" }
+          ]
+        },
+        "17": { status: "none", subject: "", groups: [] }
+      }
+    },
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("incomplete grade eleven group subjects block allocation instead of silently omitting a group", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildIncompleteG11GroupPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
+  expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
 });

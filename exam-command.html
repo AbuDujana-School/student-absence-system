@@ -712,6 +712,77 @@
       -webkit-text-fill-color:#647b88 !important;
       opacity:1;
     }
+
+    /* Keep primary stage cards legible and layered above their glass surfaces. */
+    #tab-home button.stage-card {
+      isolation:isolate;
+      position:relative;
+      color:#f8fafc !important;
+    }
+    #tab-home button.stage-card > div {
+      position:relative;
+      z-index:1;
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+    }
+    #tab-home button.stage-card h3 {
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+      color:#f8fafc !important;
+      -webkit-text-fill-color:#f8fafc !important;
+    }
+    #tab-home button.stage-card p {
+      display:block;
+      visibility:visible !important;
+      opacity:1 !important;
+      color:#dbeafe !important;
+      -webkit-text-fill-color:#dbeafe !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade9"] {
+      background:linear-gradient(145deg,rgba(14,116,144,.82),rgba(15,35,55,.94)) !important;
+      border-color:rgba(125,211,252,.55) !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade10"] {
+      background:linear-gradient(145deg,rgba(49,46,129,.86),rgba(19,38,65,.94)) !important;
+      border-color:rgba(165,180,252,.55) !important;
+    }
+    #tab-home button.stage-card[data-open-stage="grade11"] {
+      background:linear-gradient(145deg,rgba(6,95,70,.86),rgba(18,49,57,.94)) !important;
+      border-color:rgba(110,231,183,.55) !important;
+    }
+    #tab-home button.stage-card > div:last-child {
+      border-color:rgba(255,255,255,.24) !important;
+    }
+    #tab-home button.stage-card > div:last-child > span:first-child {
+      color:#ccfbf1 !important;
+      -webkit-text-fill-color:#ccfbf1 !important;
+    }
+    #tab-home button.stage-card > div:last-child > span:last-child {
+      color:#f8fafc !important;
+      -webkit-text-fill-color:#f8fafc !important;
+    }
+    body.theme-light #tab-home button.stage-card {
+      background:linear-gradient(145deg,#ffffff,#eaf4f7) !important;
+      border-color:rgba(47,94,117,.30) !important;
+    }
+    body.theme-light #tab-home button.stage-card h3 {
+      color:#173b50 !important;
+      -webkit-text-fill-color:#173b50 !important;
+    }
+    body.theme-light #tab-home button.stage-card p {
+      color:#425b6a !important;
+      -webkit-text-fill-color:#425b6a !important;
+    }
+    body.theme-light #tab-home button.stage-card > div:last-child > span:first-child {
+      color:#0f766e !important;
+      -webkit-text-fill-color:#0f766e !important;
+    }
+    body.theme-light #tab-home button.stage-card > div:last-child > span:last-child {
+      color:#173b50 !important;
+      -webkit-text-fill-color:#173b50 !important;
+    }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -920,9 +991,10 @@
             <div id="modal-comm-inv1-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv1-meta" class="text-[11px] text-slate-600 font-semibold"></div>
           </div>
-          <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
-            🔄 تبديل
-          </button>
+          <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-day-exchange-pick="1" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
+          </div>
         </div>
 
         <div class="border border-indigo-200 bg-indigo-50/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
@@ -931,9 +1003,10 @@
             <div id="modal-comm-inv2-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv2-meta" class="text-[11px] text-slate-600 font-semibold"></div>
           </div>
-          <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
-            🔄 تبديل
-          </button>
+          <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+            <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-day-exchange-pick="2" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
+          </div>
         </div>
       </div>
     </div>
@@ -944,17 +1017,29 @@
     <div class="glass-light rounded-3xl max-w-lg w-full p-5 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 class="font-black text-slate-900 text-base">التبديل اليدوي الآمن للمراقب</h3>
+          <h3 class="font-black text-slate-900 text-base">استبدال المراقب باحتياط الفترة</h3>
           <p id="modal-swap-info" class="text-xs font-bold text-teal-700"></p>
         </div>
         <button id="btn-close-swap" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <input id="modal-swap-search" type="text" placeholder="ابحث عن المعلم البديل..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
-      <label class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] font-bold text-amber-900 cursor-pointer">
-        <input id="chk-swap-override" type="checkbox" class="accent-rose-600 w-3.5 h-3.5" />
-        <span>السماح بتجاوز استثنائي موثق (يُحفظ في سجل التعديلات)</span>
-      </label>
+      <p class="text-[11px] text-slate-600">يعرض النظام معلمي الاحتياط المخصصين لهذه الفترة فقط. عند الاستبدال يُنقل المراقب السابق إلى الاحتياط ويُحفظ التبديل، بعد التحقق من التخصص والتصحيح وعدم تكرار التكليف.</p>
+      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم الاحتياط..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
       <div id="modal-swap-list" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
+    </div>
+  </div>
+
+  <div id="modal-duty-exchange" class="no-print hidden fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-duty-exchange-title">
+    <div class="glass-light rounded-3xl max-w-2xl w-full max-h-[88vh] p-5 space-y-3 flex flex-col">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="modal-duty-exchange-title" class="font-black text-slate-900 text-base">تبادل المراقبة بين يومين</h3>
+          <p id="modal-duty-exchange-info" class="text-xs font-bold text-indigo-700 mt-1"></p>
+        </div>
+        <button id="btn-close-duty-exchange" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold">إغلاق</button>
+      </div>
+      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات والاحتياط قبل الحفظ.</p>
+      <input id="modal-duty-exchange-search" type="search" placeholder="ابحث باسم المعلم أو المادة أو التاريخ..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
+      <div id="modal-duty-exchange-list" class="min-h-0 flex-1 max-h-[55vh] overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
   </div>
 
@@ -1106,7 +1191,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-black text-white">إدارة جدول الاختبارات الرسمي</h2>
-            <p class="text-sm text-slate-300 mt-1">هذا الجدول هو مرجع مواعيد الكنترول. تُحفظ التعديلات في نفس بيانات الكنترول السحابية.</p>
+            <p class="text-sm text-slate-300 mt-1">اختر الصف ثم راجع أيام الاختبارات وفتراتها. ينتهي جدول كل مرحلة وفق آخر يوم اختبار لها، دون إنشاء لجان في الأيام التالية.</p>
           </div>
           <span id="schedule-record-count" class="bg-teal-400/15 text-teal-200 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold">29 اختباراً</span>
         </div>
@@ -1116,19 +1201,18 @@
       </div>
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
-        <h3 class="font-black text-white">المراحل الدراسية</h3>
+        <h3 class="font-black text-white">اختر المرحلة الدراسية</h3>
         <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2 pt-3 border-t border-white/10">
-          <input id="schedule-new-stage-label" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" placeholder="اسم المرحلة الجديدة (مثال: الصف الخامس)" maxlength="50" />
-          <input id="schedule-new-stage-sections" type="number" min="1" max="100" value="5" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="عدد الفصول" />
-          <button id="btn-schedule-add-stage" type="button" class="rounded-xl bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 text-sm font-black">إضافة مرحلة</button>
+        <div class="hidden" aria-hidden="true">
+          <input id="schedule-new-stage-label" maxlength="50" />
+          <input id="schedule-new-stage-sections" type="number" value="5" />
+          <button id="btn-schedule-add-stage" type="button">إضافة مرحلة</button>
         </div>
-        <p class="text-[11px] text-slate-300">تُخصص أرقام لجان جديدة غير مستخدمة عند إضافة المرحلة، ولا يُعاد ترقيم اللجان الحالية.</p>
       </div>
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-black text-white">بيانات الاختبارات</h3>
+          <h3 id="schedule-selected-stage-title" class="font-black text-white">جدول الصف التاسع</h3>
           <div class="flex flex-wrap gap-2">
             <select id="schedule-new-exam-stage" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="مرحلة الاختبار الجديد"></select>
             <button id="btn-schedule-add-exam" type="button" class="rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 text-sm font-black">＋ إضافة اختبار</button>
@@ -1451,13 +1535,13 @@
 
         <section id="allocation-policy-overview" class="glass-light rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-300/80 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، والاحتياط اليومي.</p></div>
+            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب المراحل النشطة.</p></div>
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط اليومي</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">أيام اكتمل فيها 3 احتياط</span></article>
+            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها احتياط المراحل النشطة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-indigo-100 to-white border border-indigo-300"><span class="block text-[10px] font-extrabold text-indigo-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-indigo-950 mt-1">0 / 0</strong><span class="block text-[10px] text-indigo-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -1781,7 +1865,8 @@
       return sel;
     }
 
-    function defaultG11CommitteeSubjects() {      const map = {};
+    function defaultG11CommitteeSubjects() {
+      const map = {};
       ExamConfig.EXAMS_G11.forEach(ex => {
         if (ex.trackOptions && ex.trackOptions.length) {
           map[ex.id] = {};
@@ -1791,6 +1876,71 @@
         }
       });
       return map;
+    }
+
+    function getG11SectionSetting(exam, committeeNum) {
+      const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
+      if (saved && ['none','single','groups'].includes(saved.status)) {
+        return {
+          status: saved.status,
+          subject: String(saved.subject || ''),
+          groups: Array.isArray(saved.groups) ? saved.groups.map((group,index) => ({
+            id: String(group.id || 'group-' + index),
+            name: String(group.name || ''),
+            subject: String(group.subject || ''),
+            room: String(group.room || 'القاعة نفسها')
+          })) : []
+        };
+      }
+      const selected = (state.g11Selection?.[exam.id] || []).map(Number).includes(Number(committeeNum));
+      if (!selected) return { status: 'none', subject: '', groups: [] };
+      const selectedTrack = state.g11CommitteeSubjects?.[exam.id]?.[committeeNum];
+      const subject = String(selectedTrack || (exam.trackOptions?.[0]) || exam.subject || '');
+      return { status: 'single', subject, groups: [] };
+    }
+
+    function normalizeG11ClassSettings(value) {
+      const result = {};
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+      Object.entries(value).slice(0,1000).forEach(([examId, classes]) => {
+        if (!classes || typeof classes !== 'object' || Array.isArray(classes)) return;
+        const cleanClasses = {};
+        Object.entries(classes).slice(0,100).forEach(([num, raw]) => {
+          if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
+          cleanClasses[num] = {
+            status: raw.status,
+            subject: String(raw.subject || '').slice(0,120),
+            groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
+              id: String(group?.id || 'group-' + index).slice(0,80),
+              name: String(group?.name || '').slice(0,80),
+              subject: String(group?.subject || '').slice(0,120),
+              room: String(group?.room || 'القاعة نفسها').slice(0,80)
+            })) : []
+          };
+        });
+        result[String(examId).slice(0,100)] = cleanClasses;
+      });
+      return result;
+    }
+
+    function getG11SubjectKeys(subject, exam) {
+      const value = String(subject || '').trim();
+      if (!value) return [];
+      if (value.includes('الجغرافيا')) return ['الجغرافيا الاقتصادية'];
+      if (value.includes('الحضارة')) return ['الحضارة الإسلامية'];
+      if (value.includes('التاريخ')) return ['التاريخ'];
+      if (value.includes('الرياضيات')) return ['الرياضيات'];
+      if (value.includes('الفيزياء')) return ['الفيزياء'];
+      if (value.includes('الكيمياء')) return ['الكيمياء'];
+      if (value.includes('الأحياء')) return ['الأحياء'];
+      if (value.includes('العلوم البيئية')) return ['العلوم البيئية'];
+      if (value.includes('تقنية المعلومات')) return ['تقنية المعلومات'];
+      if (value.includes('الرياضة المدرسية')) return ['الرياضة المدرسية'];
+      if (value.includes('الفنون التشكيلية')) return ['الفنون التشكيلية'];
+      if (value.includes('المهارات الموسيقية')) return ['المهارات الموسيقية'];
+      if (value.includes('المهارات الحياتية')) return ['المهارات الحياتية'];
+      if (value.includes('الدراسات الاجتماعية')) return ['الدراسات الاجتماعية'];
+      return [value];
     }
 
     function makeSampleTeachers(omaniN, expatN) {
@@ -1821,6 +1971,11 @@
       assignments: null,
       teacherStats: null,
       standbyByDate: {},
+      standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
+      standbyByPeriod: {},
+      standbyRequirementByDate: {},
+      standbyManualByPeriod: {},
+      g11ClassSettings: {},
       releaseMap: {},
       gradingReleaseSchedule: [],
       lockedCommittees: {},
@@ -1833,6 +1988,7 @@
       enableGradingRelease: true,
       editingExcuseTeacherId: null,
       swapTarget: null,
+      dutyExchangeTarget: null,
       activeCommitteeUid: null,
       pendingPreview: null,
       confirmCallback: null,
@@ -1848,6 +2004,8 @@
           examStages: state.examStages,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
+          g11ClassSettings: state.g11ClassSettings,
+          standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
           isDemoMode: state.isDemoMode,
@@ -1939,6 +2097,12 @@
             }
           });
           state.g11CommitteeSubjects = base;
+        }
+        if (parsed.g11ClassSettings && typeof parsed.g11ClassSettings === 'object' && !Array.isArray(parsed.g11ClassSettings)) {
+          state.g11ClassSettings = normalizeG11ClassSettings(parsed.g11ClassSettings);
+        }
+        if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
+          state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
         state.enableGradingRelease = true; // Official invigilation rule: next-day correction release cannot be disabled.
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
@@ -2464,6 +2628,24 @@
       return parsed;
     }
 
+    function getScheduleConfigurationIssues() {
+      const issues = [];
+      (state.examSchedule || []).filter(ex => ex.stageId === 'grade11').forEach(exam => {
+        const stage = (state.examStages || []).find(item => item.id === 'grade11');
+        (stage?.committeeNumbers || []).forEach(num => {
+          const setting = getG11SectionSetting(exam, num);
+          if (setting.status === 'single' && !String(setting.subject || exam.subject || '').trim()) {
+            issues.push('حدد مادة اختبار الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '.');
+          } else if (setting.status === 'groups') {
+            if (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim())) {
+              issues.push('أكمل اسم ومادة جميع مجموعات الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '، أو غيّر حالتها إلى «لا يوجد اختبار».');
+            }
+          }
+        });
+      });
+      return issues;
+    }
+
     function getActiveCommittees() {
       const list = [];
       const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
@@ -2472,17 +2654,57 @@
         const exams = schedule.filter(ex => ex.stageId === stage.id || (!ex.stageId && ex.grade === stage.label));
         const numbers = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers : [];
         exams.forEach(ex => {
-          const selectedNums = stage.id === 'grade11'
-            ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
-            : numbers;
-          selectedNums.forEach((num, index) => {
+          if (stage.id !== 'grade11') {
+            numbers.forEach(num => {
+              const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
+              list.push({ ...ex, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
+                uid: `${ex.id}_c${num}`, examId: ex.id,
+                committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+            });
+            return;
+          }
+
+          // A missing class-specific configuration falls back to the saved v6 checklist/track
+          // settings. Explicit "none" suppresses the committee without disturbing legacy IDs.
+          numbers.forEach(num => {
+            const setting = getG11SectionSetting(ex, num);
+            if (setting.status === 'none') return;
             const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
-            let subject = ex.subject;
-            let subjKeys = ex.subjKeys || [ex.subject];
-            if (stage.id === 'grade11' && ex.trackOptions && ex.trackOptions.length) {
-              const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-              subject = chosen;
-              subjKeys = (ex.id === 'g11_1') ? ['الرياضيات'] : [chosen];
+            if (setting.status === 'groups') {
+              if (setting.groups.length < 2) return;
+              const validGroups = setting.groups;
+              if (validGroups.length < 2 || validGroups.some(group => !group.name.trim() || !group.subject.trim())) return;
+              const rooms = new Map();
+              validGroups.forEach(group => {
+                const room = group.room.trim() || 'القاعة نفسها';
+                if (!rooms.has(room)) rooms.set(room, []);
+                rooms.get(room).push(group);
+              });
+              const roomEntries = [...rooms.entries()].sort((a,b) => {
+                const aDefault = a[0] === 'القاعة نفسها', bDefault = b[0] === 'القاعة نفسها';
+                if (aDefault !== bDefault) return aDefault ? -1 : 1;
+                return a[0].localeCompare(b[0], 'ar');
+              });
+              roomEntries.forEach(([room, roomGroups], roomIndex) => {
+                const subject = roomGroups.map(group => group.name.trim() + ': ' + group.subject.trim()).join('؛ ');
+                const subjKeys = [...new Set(roomGroups.flatMap(group => getG11SubjectKeys(group.subject, ex)))];
+                const uid = roomEntries.length === 1 || roomIndex === 0
+                  ? `${ex.id}_c${num}`
+                  : `${ex.id}_c${num}_room_${roomIndex + 1}_${room.replace(/[^\u0600-\u06FF\w-]/g, '').slice(0,18) || roomIndex + 1}`;
+                const roomLabel = roomEntries.length > 1 ? ' — ' + room : '';
+                list.push({ ...ex, subject, subjKeys, uid, examId: ex.id,
+                  committeeNum: num, classLabel: cls, groupNames: roomGroups.map(group => group.name),
+                  room, committeeLabel: `لجنة ${num} (${cls})${roomLabel}` });
+              });
+              return;
+            }
+
+            let subject = setting.subject || ex.subject;
+            let subjKeys = getG11SubjectKeys(subject, ex);
+            const hasExplicitSectionSetting = !!state.g11ClassSettings?.[ex.id]?.[num];
+            if (!hasExplicitSectionSetting && ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
+              subject = state.g11CommitteeSubjects[ex.id][num];
+              subjKeys = ex.id === 'g11_1' ? ['الرياضيات'] : getG11SubjectKeys(subject, ex);
             }
             list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id,
               committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
@@ -2782,9 +3004,208 @@
       return { peak, peakDate };
     }
 
+    function getExamPeriodId(record) {
+      const explicit = String(record?.periodId || record?.periodNumber || record?.period || '').trim();
+      if (explicit) return explicit;
+      const startMin = Number(record?.startMin);
+      if (Number.isFinite(startMin)) return 'start-' + startMin;
+      return 'start-' + String(record?.start || 'unknown');
+    }
+
+    function getExamPeriodKey(record) {
+      return String(record?.date || '') + '|' + getExamPeriodId(record);
+    }
+
+    function getExamPeriodLabel(record) {
+      if (record?.periodLabel) return String(record.periodLabel);
+      const periodId = getExamPeriodId(record);
+      if (!periodId.startsWith('start-')) return ({ '1': 'الفترة الأولى', '2': 'الفترة الثانية', '3': 'الفترة الثالثة' }[periodId] || 'الفترة ' + periodId);
+      const start = String(record?.start || '').trim();
+      const end = String(record?.end || '').trim();
+      return start && end ? 'الفترة ' + start + '–' + end : (start ? 'الفترة ' + start : 'الفترة');
+    }
+
+    function getStandbyPeriodGroups(committees) {
+      const groups = new Map();
+      (committees || []).forEach(c => {
+        const key = getExamPeriodKey(c);
+        if (!groups.has(key)) {
+          groups.set(key, {
+            key,
+            date: String(c.date || ''),
+            periodId: getExamPeriodId(c),
+            label: getExamPeriodLabel(c),
+            startMin: Number(c.startMin) || 0,
+            committees: [],
+            stageIds: new Set()
+          });
+        }
+        const group = groups.get(key);
+        group.committees.push(c);
+        const stageLabel = String((state.examStages || []).find(stage => stage.id === c.stageId)?.label || c.grade || c.stageId || 'unknown');
+        group.stageIds.add(stageLabel);
+      });
+      return [...groups.values()].map(group => ({
+        ...group,
+        stageIds: [...group.stageIds].sort()
+      })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
+    }
+
+    // Rebuilt once with the current schedule; hot allocation loops only read this Set.
+    let activeStandbyPeriodKeysForAllocation = new Set();
+
+    function refreshActiveStandbyPeriodKeys(committees) {
+      activeStandbyPeriodKeysForAllocation = new Set(
+        getStandbyPeriodGroups(committees || []).map(group => group.key)
+      );
+    }
+
+    function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
+      const prefix = String(date || '') + '|';
+      const id = String(teacherId);
+      return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
+        key.startsWith(prefix) && activeStandbyPeriodKeysForAllocation.has(key) &&
+        Array.isArray(ids) && ids.some(value => String(value) === id)
+      );
+    }
+
+    function computeDailyStaffRequirement(committees) {
+      const groups = getStandbyPeriodGroups(committees || []);
+      const byDate = new Map();
+      groups.forEach(group => {
+        if (!byDate.has(group.date)) byDate.set(group.date, { date: group.date, committeeCount: 0, requiredStandby: 0, periods: [] });
+        const row = byDate.get(group.date);
+        row.committeeCount += group.committees.length;
+        row.requiredStandby += group.stageIds.length;
+        row.periods.push({ key: group.key, label: group.label, required: group.stageIds.length, stageIds: group.stageIds.slice() });
+      });
+      const details = [...byDate.values()].map(row => ({
+        ...row,
+        minimumTeachers: row.committeeCount * 2 + row.requiredStandby
+      })).sort((a,b) => a.date.localeCompare(b.date));
+      return details.reduce((best, row) => row.minimumTeachers > best.peak
+        ? { peak: row.minimumTeachers, peakDate: row.date, details }
+        : best, { peak: 0, peakDate: '', details });
+    }
+
+    function buildStandbyPlan(committees, teacherStats, releaseMap) {
+      const groups = getStandbyPeriodGroups(committees || []);
+      const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [t.id, t]));
+      const assignedByDate = new Map();
+      (committees || []).forEach(c => {
+        if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
+        [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(id));
+      });
+      const byPeriod = {};
+      const byDate = {};
+      const requirementByDate = {};
+      const shortages = [];
+      const standbyRank = (a,b) =>
+        (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+        ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
+        ((a.standbyPeriods?.length || 0) - (b.standbyPeriods?.length || 0)) ||
+        String(a.id).localeCompare(String(b.id));
+
+      const periodStates = groups.map(group => {
+        const assignedIds = assignedByDate.get(group.date) || new Set();
+        const eligible = [...teacherById.values()].filter(t =>
+          !assignedIds.has(t.id) &&
+          !ConstraintValidator.isExcused(t, group.date) &&
+          !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+          !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+        );
+        return {
+          group,
+          eligible,
+          eligibleById: new Map(eligible.map(t => [t.id, t])),
+          pinnedIds: [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))],
+          chosen: [],
+          issues: []
+        };
+      });
+
+      // Allocate scarce and manually reserved periods first. This avoids consuming
+      // a teacher who is the only eligible standby for a later period on the same day.
+      const statesByDate = new Map();
+      periodStates.forEach(periodState => {
+        const date = periodState.group.date;
+        if (!statesByDate.has(date)) statesByDate.set(date, []);
+        statesByDate.get(date).push(periodState);
+      });
+
+      statesByDate.forEach((dailyStates, date) => {
+        const usedStandby = new Set();
+        dailyStates.sort((a,b) => {
+          const aPinned = Math.min(a.pinnedIds.length, a.group.stageIds.length);
+          const bPinned = Math.min(b.pinnedIds.length, b.group.stageIds.length);
+          if (aPinned !== bPinned) return bPinned - aPinned;
+          const aSlots = Math.max(0, a.group.stageIds.length - aPinned);
+          const bSlots = Math.max(0, b.group.stageIds.length - bPinned);
+          const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots;
+          const bSlack = b.eligible.filter(t => !b.pinnedIds.includes(String(t.id))).length - bSlots;
+          return aSlack - bSlack ||
+            a.group.startMin - b.group.startMin ||
+            a.group.periodId.localeCompare(b.group.periodId);
+        });
+
+        dailyStates.forEach(periodState => {
+          const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
+          if (pinnedIds.length > group.stageIds.length) {
+            issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+          }
+          pinnedIds.forEach(id => {
+            const teacher = eligibleById.get(id);
+            if (!teacher) {
+              issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
+            } else if (usedStandby.has(id)) {
+              issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
+            } else if (chosen.length < group.stageIds.length) {
+              chosen.push(teacher);
+              usedStandby.add(id);
+            }
+          });
+
+          eligible.filter(t => !pinnedIds.includes(String(t.id)) &&
+            !chosen.some(x => x.id === t.id) && !usedStandby.has(t.id))
+            .sort(standbyRank)
+            .slice(0, Math.max(0, group.stageIds.length - chosen.length))
+            .forEach(t => {
+              chosen.push(t);
+              usedStandby.add(t.id);
+            });
+
+          chosen.forEach(t => {
+            if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
+            if (!t.standbyPeriods.includes(group.key)) t.standbyPeriods.push(group.key);
+            if (!Array.isArray(t.standbyDates)) t.standbyDates = [];
+            if (!t.standbyDates.includes(date)) t.standbyDates.push(date);
+          });
+
+          const entry = {
+            key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
+            required: group.stageIds.length, stageIds: group.stageIds.slice(),
+            committeeCount: group.committees.length,
+            teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+          };
+          byPeriod[group.key] = entry;
+          byDate[date] = byDate[date] || [];
+          byDate[date].push(...entry.teachers);
+          requirementByDate[date] = (requirementByDate[date] || 0) + entry.required;
+          if (issues.length || chosen.length < entry.required) {
+            shortages.push({
+              date, periodId: group.periodId, label: group.label,
+              required: entry.required, assigned: chosen.length,
+              missing: Math.max(0, entry.required - chosen.length), issues
+            });
+          }
+        });
+      });
+      return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
+    }
+
     function computePeakDailyCommitteeCount(committees) {
       const byDate = {};
-      committees.forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
+      (committees || []).forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
       return Object.entries(byDate).reduce((best, [date, count]) =>
         count > best.peak ? { peak: count, peakDate: date } : best,
       { peak: 0, peakDate: '' });
@@ -2941,6 +3362,7 @@
     // =========================================================================
     function recomputeDerivedState() {
       const committees = state.assignments || [];
+      refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const { releaseMap, scheduleRows } = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = scheduleRows;
@@ -2948,7 +3370,7 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
       allTeachers.forEach(t => {
-        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], slots: [] };
+        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: [] };
       });
 
       committees.forEach(c => {
@@ -2964,29 +3386,13 @@
         });
       });
 
-      // Recompute 3 standby teachers per active exam day directly from actual assignments
-      const activeDates = [...new Set(committees.map(c => c.date))].sort();
-      const standbyByDate = {};
-      activeDates.forEach(date => {
-        const dayCommittees = committees.filter(c => c.date === date);
-        const pool = Object.values(tMap).filter(t =>
-          !t.daysSet.has(date) && !ConstraintValidator.isExcused(t, date) &&
-          !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-          !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
-        );
-        pool.sort((a, b) => {
-          if (a.hours !== b.hours) return b.hours - a.hours;
-          if (a.daysSet.size !== b.daysSet.size) return b.daysSet.size - a.daysSet.size;
-          if (a.standbyDates.length !== b.standbyDates.length) return a.standbyDates.length - b.standbyDates.length;
-          return a.id.localeCompare(b.id);
-        });
-        const chosen = pool.slice(0, 3);
-        chosen.forEach(t => t.standbyDates.push(date));
-        standbyByDate[date] = chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }));
-      });
-
-      state.teacherStats = Object.values(tMap);
-      state.standbyByDate = standbyByDate;
+      const stats = Object.values(tMap);
+      const standbyPlan = buildStandbyPlan(committees, stats, releaseMap);
+      state.teacherStats = stats;
+      state.standbyByPeriod = standbyPlan.byPeriod;
+      state.standbyByDate = standbyPlan.byDate;
+      state.standbyRequirementByDate = standbyPlan.requirementByDate;
+      state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
     }
@@ -3098,6 +3504,7 @@
           teacher.id !== excludeId && !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(teacher.id, c.date) &&
           !hasSameDay(teacherMap[teacher.id], c);
 
         function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
@@ -3209,7 +3616,7 @@
           let improved = false;
           for (const cMax of maxT.slots) {
             if (state.lockedCommittees[cMax.uid]) continue;
-            if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
+            if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
             const isInv1Max = cMax.inv1.id === maxT.id;
             if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
             const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
@@ -3228,7 +3635,7 @@
             for (const cMin of minT.slots) {
               if (state.lockedCommittees[cMin.uid]) continue;
               if (cMax.hours <= cMin.hours) continue;
-              if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
+              if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
               const isInv1Min = cMin.inv1.id === minT.id;
               if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
               const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
@@ -3264,13 +3671,13 @@
           for (const cLate of lateT.slots) {
             if (state.lockedCommittees[cLate.uid]) continue;
             if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-            if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap)) continue;
+            if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
             if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
             for (const cEarly of earlyT.slots) {
               if (state.lockedCommittees[cEarly.uid]) continue;
               if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
               if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-              if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap)) continue;
+              if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
               if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
               const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
               const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -3295,21 +3702,24 @@
         // Unlike the earlier max/min-only pass, this can unlock balanced exchanges between
         // teachers who are not currently the global extremes. Every exchange preserves
         // each teacher's number of duty days and is checked against locks, subject rules,
-        // excuses, correction releases, day-span fairness, and the three-standby minimum.
+        // excuses, correction releases, day-span fairness, and per-period standby eligibility.
         const exchangeStats = Object.values(teacherMap);
         const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
-        const standbyEligibleByDate = new Map();
-        const standbyCountByDate = new Map();
-        for (const date of activeDates) {
-          const dayCommittees = committees.filter(c => c.date === date);
+        const standbyEligibleByPeriod = new Map();
+        const standbyCountByPeriod = new Map();
+        const standbyGroupsForExchange = getStandbyPeriodGroups(committees);
+        for (const group of standbyGroupsForExchange) {
+          const assignedIds = new Set(committees.filter(c => c.date === group.date)
+            .flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
+          const pinnedInThisPeriod = new Set((state.standbyManualByPeriod?.[group.key] || []).map(String));
           const eligibleIds = new Set(exchangeStats.filter(t =>
-            !ConstraintValidator.isExcused(t, date) &&
-            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+            !ConstraintValidator.isExcused(t, group.date) &&
+            !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+            !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c)) &&
+            (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
           ).map(t => t.id));
-          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-          standbyEligibleByDate.set(date, eligibleIds);
-          standbyCountByDate.set(date, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
+          standbyEligibleByPeriod.set(group.key, eligibleIds);
+          standbyCountByPeriod.set(group.key, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
         }
 
         const countValues = values => {
@@ -3366,9 +3776,11 @@
                   if (ConstraintValidator.isExcused(highT, cLow.date) ||
                       ConstraintValidator.isSubjectConflict(highT, cLow) ||
                       ConstraintValidator.isGradingReleaseDay(highT, cLow.date, releaseMap) ||
+                      isTeacherPinnedAsStandbyOnDate(highT.id, cLow.date) ||
                       ConstraintValidator.isExcused(lowT, cHigh.date) ||
                       ConstraintValidator.isSubjectConflict(lowT, cHigh) ||
-                      ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap)) continue;
+                      ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap) ||
+                      isTeacherPinnedAsStandbyOnDate(lowT.id, cHigh.date)) continue;
 
                   const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
                   const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
@@ -3402,20 +3814,25 @@
                       nextAfternoonSpread > currentAfternoonSpread ||
                       nextDayEndSpread > currentDayEndSpread) continue;
 
-                  let nextLowStandbyCount = null, nextHighStandbyCount = null;
+                  const nextStandbyCounts = [];
+                  let preservesStandby = true;
                   if (cLow.date !== cHigh.date) {
-                    const lowDateEligible = standbyEligibleByDate.get(cLow.date);
-                    const highDateEligible = standbyEligibleByDate.get(cHigh.date);
-                    nextLowStandbyCount = standbyCountByDate.get(cLow.date) +
-                      Number(lowDateEligible.has(lowT.id)) - Number(lowDateEligible.has(highT.id));
-                    nextHighStandbyCount = standbyCountByDate.get(cHigh.date) +
-                      Number(highDateEligible.has(highT.id)) - Number(highDateEligible.has(lowT.id));
-                    if (nextLowStandbyCount < 3 || nextHighStandbyCount < 3) continue;
+                    for (const group of standbyGroupsForExchange) {
+                      if (group.date !== cLow.date && group.date !== cHigh.date) continue;
+                      const eligibleIds = standbyEligibleByPeriod.get(group.key);
+                      const currentCount = standbyCountByPeriod.get(group.key);
+                      const delta = group.date === cLow.date
+                        ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
+                        : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
+                      const nextCount = currentCount + delta;
+                      if (nextCount < group.stageIds.length) { preservesStandby = false; break; }
+                      nextStandbyCounts.push([group.key, nextCount]);
+                    }
                   }
+                  if (!preservesStandby) continue;
 
                   bestExchange = {
-                    lowT, highT, cLow, cHigh, lowRole, highRole,
-                    nextLowStandbyCount, nextHighStandbyCount
+                    lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts
                   };
                   bestDelta = combinedDelta;
                 }
@@ -3424,7 +3841,7 @@
           }
 
           if (!bestExchange) break;
-          const { lowT, highT, cLow, cHigh, lowRole, highRole, nextLowStandbyCount, nextHighStandbyCount } = bestExchange;
+          const { lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts } = bestExchange;
           const lowRecord = exchangeTeacherRecords[lowT.id];
           const highRecord = exchangeTeacherRecords[highT.id];
           if (lowRole === 'inv1') cLow.inv1 = { ...highRecord };
@@ -3439,10 +3856,7 @@
           recomputeOne(lowT.id);
           recomputeOne(highT.id);
 
-          if (cLow.date !== cHigh.date) {
-            standbyCountByDate.set(cLow.date, nextLowStandbyCount);
-            standbyCountByDate.set(cHigh.date, nextHighStandbyCount);
-          }
+          (nextStandbyCounts || []).forEach(([key, count]) => standbyCountByPeriod.set(key, count));
         }
 
         // Final coverage invariant: when the number of available monitor seats can cover
@@ -3456,29 +3870,17 @@
           };
         }
 
-        // A valid allocation must leave three genuinely eligible standby teachers on every exam day.
-        // The headcount pre-check alone cannot account for subject conflicts, excuses or correction days.
-        for (const date of activeDates) {
-          const dayCommittees = committees.filter(c => c.date === date);
-          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-          // Match recomputeDerivedState's ID-keyed teacher map so duplicate roster rows
-          // cannot inflate the eligible standby count beyond the actual selectable pool.
-          const uniqueTeachersById = allTeachers.reduce((map, teacher) => {
-            map[teacher.id] = teacher;
-            return map;
-          }, {});
-          const eligibleStandbyCount = Object.values(uniqueTeachersById).filter(t =>
-            !assignedIds.has(t.id) &&
-            !ConstraintValidator.isExcused(t, date) &&
-            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
-            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
-          ).length;
-          if (eligibleStandbyCount < 3) {
-            return {
-              ok: false,
-              error: `لا يمكن اعتماد التوزيع يوم ${date}: يتوفر ${eligibleStandbyCount} فقط من ثلاثة معلمين احتياط مؤهلين بعد استبعاد التعارضات والاعتذارات وأيام التصحيح.`
-            };
-          }
+        // Independently build the per-period standby plan. Every period needs one
+        // standby per active stage, with no teacher repeated on the same date.
+        const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
+        if (!standbyPlan.ok) {
+          const shortage = standbyPlan.shortages[0];
+          return {
+            ok: false,
+            error: shortage
+              ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب المراحل النشطة، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
+              : 'تعذر استكمال الاحتياط للفترات النشطة.'
+          };
         }
 
         const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
@@ -3490,7 +3892,13 @@
     };
 
     function runDistribution(silent = false) {
+      const configurationIssues = getScheduleConfigurationIssues();
+      if (configurationIssues.length) {
+        if (!silent) showToast(configurationIssues[0], 'error');
+        return { ok: false, reason: configurationIssues[0] };
+      }
       const committees = getActiveCommittees();
+      refreshActiveStandbyPeriodKeys(committees);
       if (committees.length === 0) {
         if (!silent) showToast('لا توجد أي لجان مفعّلة للتوزيع!', 'error');
         return { ok: false, reason: 'no_committees' };
@@ -3501,10 +3909,11 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const totalCount = allTeachers.length;
 
-      const { peak: peakDaily, peakDate: peakDailyDate } = computePeakDailyCommitteeCount(committees);
-      const minimumDailyStaff = peakDaily * 2 + 3; // two unique monitors per committee plus three standbys.
+      const dailyRequirement = computeDailyStaffRequirement(committees);
+      const minimumDailyStaff = dailyRequirement.peak;
+      const peakDateInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
       if (totalCount < minimumDailyStaff) {
-        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي لليوم الأكثر تكليفاً: ${peakDaily} لجنة تحتاج ${peakDaily * 2} مراقباً وثلاثة احتياط (الإجمالي ${minimumDailyStaff}) في ${peakDailyDate}.`;
+        const msg = `إجمالي المعلمين (${totalCount}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakDateInfo?.committeeCount || 0} لجنة تحتاج ${(peakDateInfo?.committeeCount || 0) * 2} مراقباً و${peakDateInfo?.requiredStandby || 0} احتياط حسب المراحل النشطة في الفترات (الإجمالي ${minimumDailyStaff}).`;
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
@@ -3630,14 +4039,14 @@
     function renderHeaderStats() {
       const committees = getActiveCommittees();
       const { peak } = computePeakConcurrent(committees);
-      const { peak: peakDaily } = computePeakDailyCommitteeCount(committees);
+      const dailyRequirement = computeDailyStaffRequirement(committees);
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const peakEl = document.getElementById('hdr-peak-concurrent');
       if (peakEl) peakEl.textContent = peak;
       document.getElementById('nav-teacher-count').textContent = totalT;
       const statusEl = document.getElementById('hdr-omani-status');
       if (statusEl) {
-        statusEl.className = totalT < peakDaily * 2 + 3
+        statusEl.className = totalT < dailyRequirement.peak
           ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'
           : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
       }
@@ -3647,7 +4056,7 @@
       const committees = getActiveCommittees();
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const { peak, peakDate } = computePeakConcurrent(committees);
-      const dailyRequirement = computePeakDailyCommitteeCount(committees);
+      const dailyRequirement = computeDailyStaffRequirement(committees);
       const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
       const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
@@ -3672,9 +4081,12 @@
       const alerts = [];
       if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
       if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
-      if (totalT < dailyRequirement.peak * 2 + 3) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لليوم الأكثر تكليفاً: ${dailyRequirement.peak} لجنة وثلاثة احتياط في ${dailyRequirement.peakDate}.` });
-      Object.entries(state.standbyByDate || {}).forEach(([d, list]) => {
-        if (list.length < 3) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${d}: ${list.length}/3 فقط` });
+      if (totalT < dailyRequirement.peak) {
+        const peakInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
+        alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakInfo?.committeeCount || 0} لجنة و${peakInfo?.requiredStandby || 0} احتياط حسب المراحل النشطة.` });
+      }
+      Object.values(state.standbyByPeriod || {}).forEach(period => {
+        if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });
       });
       if (alerts.length === 0) alerts.push({ cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100', text: '✅ جميع المؤشرات سليمة وجاهزة للاعتماد والطباعة.' });
       document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
@@ -3746,13 +4158,13 @@
       if (stageKey === 'grade9' || stageKey === 'grade10') {
         const is9 = stageKey === 'grade9';
         const stageConfig = state.examStages.find(item => item.id === stageKey);
+        const comms = (stageConfig?.committeeNumbers || (is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES)).slice();
         titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
-        subEl.textContent = is9
-          ? '6 لجان مرقّمة (لجنة 1 إلى لجنة 6) • اضغط على أي لجنة لإدارة مراقبيها'
-          : '8 لجان مرقّمة (لجنة 7 إلى لجنة 14) • اضغط على أي لجنة لإدارة مراقبيها';
+        subEl.textContent = comms.length + ' شعبة • الاختبارات المعروضة من الجدول الرسمي المحفوظ فقط';
         g11Bar.classList.add('hidden');
-        const exams = is9 ? ExamConfig.EXAMS_G9 : ExamConfig.EXAMS_G10;
-        const comms = is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES;
+        const exams = (state.examSchedule || []).filter(ex =>
+          ex.stageId === stageKey || (!ex.stageId && ex.grade === stageConfig?.label)
+        ).slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
         const badgeCls = is9 ? 'text-sky-800 bg-sky-100' : 'text-indigo-800 bg-indigo-100';
         const pillCls = is9 ? 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-300 text-indigo-900';
         grid.innerHTML = exams.map(ex => {
@@ -3784,12 +4196,23 @@
       } else if (stageKey === 'grade11') {
         const stageConfig = state.examStages.find(item => item.id === stageKey);
         titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
-        subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
-        g11Bar.classList.remove('hidden');
-        grid.innerHTML = ExamConfig.EXAMS_G11.map(ex => {
-          const selected = (state.g11Selection[ex.id] || []).slice().sort((a, b) => a - b);
+        const g11Numbers = (stageConfig?.committeeNumbers || ExamConfig.G11_COMMITTEES).slice();
+        subEl.textContent = g11Numbers.length + ' شعبة • المواد والمجموعات والفترات من الجدول الرسمي المحفوظ';
+        g11Bar.classList.add('hidden');
+        const activeG11ByExam = new Map();
+        getActiveCommittees().filter(committee => committee.stageId === 'grade11').forEach(committee => {
+          if (!activeG11ByExam.has(committee.examId)) activeG11ByExam.set(committee.examId, []);
+          activeG11ByExam.get(committee.examId).push(committee);
+        });
+        const g11Exams = (state.examSchedule || []).filter(ex =>
+          ex.stageId === 'grade11' || (!ex.stageId && ex.grade === (stageConfig?.label || 'حادي عشر'))
+        ).slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+        grid.innerHTML = g11Exams.map(ex => {
+          const activeExamCommittees = (activeG11ByExam.get(ex.id) || []).slice()
+            .sort((a,b) => a.committeeNum - b.committeeNum || String(a.uid).localeCompare(String(b.uid)));
+          const selected = [...new Set(activeExamCommittees.map(committee => committee.committeeNum))].sort((a,b) => a-b);
           const isOpen = state.openChecklistId === ex.id;
-          const uids = selected.map(n => `${ex.id}_c${n}`);
+          const uids = activeExamCommittees.map(committee => committee.uid);
           return `
             <div class="glass-light rounded-2xl p-4 flex flex-col justify-between ${selected.length === 0 ? 'opacity-65' : ''}">
               <div>
@@ -3842,19 +4265,21 @@
                 ` : ''}
               </div>
               <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
-                ${selected.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : selected.map(num => {
-                  const uid = `${ex.id}_c${num}`;
-                  const cls = ExamConfig.getClassLabel('حادي عشر', num);
+                \${activeExamCommittees.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : activeExamCommittees.map(committee => {
+                  const num = committee.committeeNum;
+                  const uid = committee.uid;
                   const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
                   const locked = state.lockedCommittees[uid];
-                  let trackBadge = '';
-                  if (ex.trackOptions) {
-                    const chosen = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
-                    const shortLabel = chosen.replace('الرياضيات ', '').replace(' المدرسية', '').replace(' التشكيلية', '').replace('المهارات ', '');
-                    const badgeColor = chosen.includes('متقدمة') || chosen.includes('فنون') ? 'bg-indigo-100 text-indigo-800' : (chosen.includes('موسيق') ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800');
-                    trackBadge = `<span class="text-[9px] px-1.5 py-0.2 rounded font-extrabold ${badgeColor}">${SecurityUtils.escapeHtml(shortLabel)}</span>`;
+                  let detailBadge = '';
+                  if (committee.groupNames?.length) {
+                    detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-indigo-100 text-indigo-800">\${SecurityUtils.escapeHtml(committee.groupNames.join(' / '))}: \${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
+                    if (committee.room && committee.room !== 'القاعة نفسها') {
+                      detailBadge += \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-100 text-amber-800">\${SecurityUtils.escapeHtml(committee.room)}</span>\`;
+                    }
+                  } else if (committee.subject && committee.subject !== ex.subject) {
+                    detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-emerald-100 text-emerald-800">\${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
                   }
-                  return `<button data-open-committee="${uid}" class="text-xs font-bold bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1"><span>لجنة ${num}</span><span class="text-[10px] opacity-75">(${examClassCodeMarkup('حادي عشر', num)})</span>${trackBadge}${locked ? '<span>🔒</span>' : ''}${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>`;
+                  return \`<button data-open-committee="\${uid}" class="text-xs font-bold bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1 flex-wrap"><span>لجنة \${num}</span><span class="text-[10px] opacity-75">(\${examClassCodeMarkup('حادي عشر', num)})</span>\${detailBadge}\${locked ? '<span>🔒</span>' : ''}\${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>\`;
                 }).join('')}
               </div>
             </div>
@@ -3898,6 +4323,7 @@
     }
 
     let scheduleEditorBaseline = null;
+    let scheduleManagerStageId = 'grade9';
 
     function scheduleDateDay(dateValue) {
       const parts = String(dateValue || '').split('/');
@@ -3911,47 +4337,138 @@
       return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
     }
 
+    function renderG11SectionSettingsEditor(exam, stage) {
+      const numbers = stage.committeeNumbers || [];
+      return '<div class="mt-3 rounded-xl border border-teal-200/30 bg-slate-950/20 p-3">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><b class="text-xs text-teal-100">تحديد الاختبارات لكل شعبة في هذا اليوم والفترة</b><span class="text-[10px] text-slate-300">اختر: لا يوجد اختبار / مادة واحدة / مجموعات</span></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">' +
+        numbers.map((num,index) => {
+          const setting = getG11SectionSetting(exam, num);
+          const cls = '11/' + (index + 1);
+          const status = setting.status;
+          const subjectInput = status === 'single'
+            ? '<label class="block text-[10px] text-slate-300 mt-2">المادة<input data-g11-class-subject data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" value="' + SecurityUtils.escapeHtml(setting.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs" placeholder="اسم المادة" /></label>'
+            : '';
+          const groupRows = status === 'groups' ? '<div class="space-y-2 mt-2">' + setting.groups.map((group,groupIndex) =>
+            '<div class="rounded-lg border border-white/15 bg-white/5 p-2 space-y-1.5">' +
+              '<div class="flex items-center justify-between gap-2"><b class="text-[10px] text-teal-100">' + SecurityUtils.escapeHtml(group.name || ('مجموعة ' + (groupIndex + 1))) + '</b>' +
+                (setting.groups.length > 2 ? '<button type="button" data-g11-remove-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" class="text-[10px] text-rose-200">حذف المجموعة</button>' : '') +
+              '</div>' +
+              '<input data-g11-group-field="name" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.name) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="اسم المجموعة: أ / ب" />' +
+              '<input data-g11-group-field="subject" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.subject) + '" maxlength="120" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="مادة هذه المجموعة" />' +
+              '<input data-g11-group-field="room" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.room) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="القاعة نفسها أو اسم القاعة" />' +
+            '</div>'
+          ).join('') + '<button type="button" data-g11-add-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="w-full rounded-lg border border-teal-200/40 text-teal-100 py-1.5 text-[10px] font-bold">＋ إضافة مجموعة أخرى</button></div>' : '';
+          return '<section class="rounded-xl bg-white/10 border border-white/15 p-2.5">' +
+            '<div class="flex items-center justify-between gap-2"><b class="text-sm font-black text-white" dir="ltr">' + cls + '</b>' +
+            '<span class="text-[9px] font-bold text-slate-300">' + (status === 'none' ? 'مستبعدة من هذه الفترة' : status === 'groups' ? setting.groups.length + ' مجموعات' : 'اختبار واحد') + '</span></div>' +
+            '<select data-g11-class-status data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="mt-2 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs font-bold">' +
+              '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>لا يوجد اختبار</option>' +
+              '<option value="single" ' + (status === 'single' ? 'selected' : '') + '>مادة واحدة</option>' +
+              '<option value="groups" ' + (status === 'groups' ? 'selected' : '') + '>تقسيم إلى مجموعات</option>' +
+            '</select>' + subjectInput + groupRows + '</section>';
+        }).join('') + '</div></div>';
+    }
+
     function renderScheduleManager() {
       const stageList = document.getElementById('schedule-stage-list');
       const rows = document.getElementById('schedule-exam-rows');
       if (!stageList || !rows) return;
-      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً';
-      document.getElementById('schedule-new-exam-stage').innerHTML = state.examStages.map(stage => '<option value="' + SecurityUtils.escapeHtml(stage.id) + '">' + SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
-      stageList.innerHTML = state.examStages.map(stage => {
-        const count = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
-        return '<div class="rounded-xl bg-white/10 border border-white/15 p-3 space-y-2">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] text-slate-300">' + count + ' اختبارات • ' + (stage.committeeNumbers || []).length + ' فصول</span>' +
-          '<button type="button" data-open-managed-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-xs font-bold rounded-lg bg-teal-500/20 text-teal-100 border border-teal-300/30 px-2.5 py-1.5">فتح اللجان</button></div>' +
-          '<div class="grid grid-cols-[1fr_76px_auto] gap-1.5 items-center">' +
-          '<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50" class="min-w-0 rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="اسم المرحلة" />' +
-          '<input data-stage-sections="' + SecurityUtils.escapeHtml(stage.id) + '" type="number" min="1" max="100" value="' + Number(stage.sections || (stage.committeeNumbers || []).length) + '" class="w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="عدد الفصول" />' +
-          '<button type="button" data-update-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="rounded-lg bg-indigo-600 text-white px-2 py-2 text-[11px] font-black">تحديث</button></div></div>';
+      const fixedStages = ['grade9','grade10','grade11']
+        .map(id => state.examStages.find(stage => stage.id === id))
+        .filter(Boolean);
+      if (!fixedStages.some(stage => stage.id === scheduleManagerStageId)) scheduleManagerStageId = fixedStages[0]?.id || 'grade9';
+      const selectedStage = state.examStages.find(stage => stage.id === scheduleManagerStageId);
+      const selectedExams = state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId)
+        .slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً في المراحل الثلاث';
+      document.getElementById('schedule-new-exam-stage').innerHTML = fixedStages.map(stage =>
+        '<option value="' + SecurityUtils.escapeHtml(stage.id) + '" ' + (stage.id === scheduleManagerStageId ? 'selected' : '') + '>' +
+        SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
+      stageList.innerHTML = fixedStages.map(stage => {
+        const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
+        const lastDate = exams.length ? exams[exams.length - 1].date : '';
+        const active = stage.id === scheduleManagerStageId;
+        const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
+        const note = stage.id === 'grade11' ? 'تحكم مستقل في الشعب والمواد والمجموعات' : 'جميع الشعب تدخل تلقائيًا في كل اختبار';
+        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right rounded-2xl border-2 p-3 sm:p-4 transition ' +
+          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
+          '<div class="flex items-center justify-between gap-2"><span class="text-lg font-black text-white">' + title + '</span>' +
+          '<span class="rounded-xl px-3 py-1 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
+          '<div class="mt-2 text-[11px] text-slate-200">' + exams.length + ' اختبارات • ' + note + '</div>' +
+          '<div class="mt-1 text-[10px] text-slate-300">' + (lastDate ? 'آخر اختبار: ' + SecurityUtils.escapeHtml(lastDate) : 'لا توجد اختبارات') + '</div></button>';
       }).join('');
-      rows.innerHTML = state.examSchedule.slice().sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.grade.localeCompare(b.grade)).map(ex => {
-        const assigned = (state.assignments || []).some(c => c.examId === ex.id);
-        return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
-          '<label class="text-[11px] text-slate-200 font-bold">المرحلة<select data-field="stageId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm">' +
-          state.examStages.map(st => '<option value="' + SecurityUtils.escapeHtml(st.id) + '" ' + (st.id === ex.stageId ? 'selected' : '') + '>' + SecurityUtils.escapeHtml(st.label) + '</option>').join('') + '</select></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="100" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
-          '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف</button></div></div>';
-      }).join('') || '<p class="text-sm text-slate-300">لا توجد اختبارات مضافة بعد.</p>';
-      document.getElementById('schedule-save-status').textContent = 'آخر حفظ سحابي حسب حالة الاتصال. عدد الاختبارات: ' + state.examSchedule.length;
+
+      const title = selectedStage
+        ? (selectedStage.id === 'grade9' ? 'جدول الصف التاسع' : selectedStage.id === 'grade10' ? 'جدول الصف العاشر' : 'جدول الصف الحادي عشر')
+        : 'جدول الاختبارات';
+      document.getElementById('schedule-selected-stage-title').textContent = title;
+      const byDate = new Map();
+      selectedExams.forEach(ex => {
+        if (!byDate.has(ex.date)) byDate.set(ex.date, []);
+        byDate.get(ex.date).push(ex);
+      });
+      const dayHtml = [...byDate.entries()].map(([date, dayExams]) => {
+        dayExams.sort((a,b) => a.startMin - b.startMin || a.id.localeCompare(b.id));
+        const day = dayExams[0]?.day || scheduleDateDay(date);
+        const examHtml = dayExams.map(ex => {
+          const assigned = (state.assignments || []).some(c => c.examId === ex.id);
+          const period = getExamPeriodLabel(ex);
+          const periodOptions = ['auto','1','2','3'].map(value =>
+            '<option value="' + value + '" ' + ((String(ex.periodId || 'auto') === value) ? 'selected' : '') + '>' +
+              (value === 'auto' ? 'تلقائي حسب الوقت' : value === '1' ? 'الفترة الأولى' : value === '2' ? 'الفترة الثانية' : 'الفترة الثالثة') +
+            '</option>').join('');
+          const groupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
+          return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
+            '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
+              '<label class="text-[11px] text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
+              '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
+                '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
+            '</div>' + groupEditor + '</div>';
+        }).join('');
+        return '<section class="rounded-2xl border border-white/15 bg-slate-950/20 p-3 sm:p-4 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">' +
+            '<div class="font-black text-white">' + SecurityUtils.escapeHtml(day) + ' <span class="text-xs text-slate-300">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
+            '<span class="text-[10px] font-bold text-slate-300">' + dayExams.length + ' فترات اختبار مسجلة</span></div>' +
+          examHtml + '</section>';
+      }).join('');
+      rows.innerHTML = dayHtml || '<p class="text-sm text-slate-300 rounded-xl border border-white/15 bg-white/5 p-4">لا توجد اختبارات لهذا الصف بعد. أضف اختبارًا لتحديد تاريخه وفترته.</p>';
+      document.getElementById('schedule-save-status').textContent =
+        'الصف المختار: ' + (selectedStage?.label || '') + ' • ' + selectedExams.length +
+        ' اختبارات. ينتهي الجدول عند آخر يوم مسجل لهذه المرحلة فقط.';
     }
 
     function openScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
-      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
       switchTab('schedule');
     }
 
     function saveScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
-      const next = [];
+      captureScheduleEditorRows();
+      const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
+      for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
+        for (const num of (g11Stage?.committeeNumbers || [])) {
+          const setting = getG11SectionSetting(exam, num);
+          if (setting.status === 'single' && !setting.subject.trim()) {
+            showToast('حدد مادة الشعبة ' + examClassCode(exam.grade, num) + ' أو اختر «لا يوجد اختبار».', 'error');
+            return;
+          }
+          if (setting.status === 'groups' &&
+              (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim() || !group.room.trim()))) {
+            showToast('أكمل اسم ومادة وقاعة مجموعتين على الأقل للشعبة ' + examClassCode(exam.grade, num) + '، أو اختر مادة واحدة.', 'error');
+            return;
+          }
+        }
+      }
+      const nextStageRecords = [];
       for (const row of document.querySelectorAll('.schedule-exam-row')) {
         const id = row.dataset.examId;
         const old = state.examSchedule.find(ex => ex.id === id);
@@ -3965,23 +4482,32 @@
         const date = row.querySelector('[data-field="date"]').value.replace(/-/g, '/');
         const start = row.querySelector('[data-field="start"]').value;
         const end = row.querySelector('[data-field="end"]').value;
+        const periodId = row.querySelector('[data-field="periodId"]')?.value || '';
         const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
         if (!stage || !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
-        next.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin, hours: (endMin - startMin) / 60,
+        nextStageRecords.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin,
+          periodId: periodId === 'auto' ? '' : periodId,
+          hours: (endMin - startMin) / 60,
           subjKeys: old?.trackOptions ? old.subjKeys : [subject] });
       }
-      if (next.length !== state.examSchedule.length) return;
-      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages });
+      if (nextStageRecords.length !== state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId).length) return;
+      const next = [
+        ...state.examSchedule.filter(ex => ex.stageId !== scheduleManagerStageId),
+        ...nextStageRecords
+      ].sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+      const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
       let baselineSchedule = state.examSchedule;
       let baselineStages = state.examStages;
+      let baselineG11Settings = state.g11ClassSettings;
       try {
         const baseline = JSON.parse(scheduleEditorBaseline || 'null');
         if (baseline && Array.isArray(baseline.examSchedule)) baselineSchedule = baseline.examSchedule;
         if (baseline && Array.isArray(baseline.examStages)) baselineStages = baseline.examStages;
+        if (baseline && baseline.g11ClassSettings) baselineG11Settings = baseline.g11ClassSettings;
       } catch (_) {}
       const assignedChanges = next.filter(item => {
         const old = baselineSchedule.find(ex => ex.id === item.id);
@@ -3989,6 +4515,7 @@
           ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
       });
       const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
+      const g11SettingsChanged = JSON.stringify(baselineG11Settings) !== JSON.stringify(state.g11ClassSettings);
       const apply = () => {
         state.examSchedule = next;
         state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
@@ -3998,13 +4525,16 @@
         });
         ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(next);
-        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+        scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
         markDistributionDirty('تعديل جدول الاختبارات الرسمي');
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
       };
-      if (assignedChanges.length || (stageConfigChanged && (state.assignments || []).length)) {
-        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + (assignedChanges.length ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات') + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
+      if (assignedChanges.length || ((stageConfigChanged || g11SettingsChanged) && (state.assignments || []).length)) {
+        const affectedLabel = assignedChanges.length
+          ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات'
+          : (g11SettingsChanged ? 'إعدادات شعب الحادي عشر المرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات');
+        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + affectedLabel + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
       } else apply();
     }
 
@@ -4032,6 +4562,7 @@
           endMin: Number.isFinite(endMin) ? endMin : existing.endMin,
           hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
             ? (endMin - startMin) / 60 : existing.hours,
+          periodId: (() => { const selected = row.querySelector('[data-field="periodId"]')?.value || ''; return selected === 'auto' ? '' : selected; })(),
           subjKeys: existing.trackOptions ? existing.subjKeys : [subject.trim()]
         });
       });
@@ -4040,13 +4571,14 @@
     function addScheduleExam() {
       if (examCloudAccess?.canManage !== true) return;
       captureScheduleEditorRows();
-      const stageId = document.getElementById('schedule-new-exam-stage').value;
+      const stageId = scheduleManagerStageId || document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
       if (!stage) return;
       const used = new Set(state.examSchedule.map(ex => ex.id));
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
-      const date = state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
+      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
@@ -4134,9 +4666,12 @@
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
       if (!window.confirm('هل تريد حذف هذا الاختبار من الجدول الرسمي؟')) return;
       state.examSchedule = state.examSchedule.filter(ex => ex.id !== id);
+      delete state.g11Selection[id];
+      delete state.g11CommitteeSubjects[id];
+      delete state.g11ClassSettings[id];
       ExamConfig.replaceSchedule(state.examSchedule);
       markDistributionDirty('حذف اختبار من الجدول الرسمي');
-      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
     }
 
@@ -4213,8 +4748,8 @@
 
       const rosterCount = stats.length;
       const mixedCommittees = committees.filter(c => c.inv1 && c.inv2 && ['عماني', 'وافد'].includes(c.inv1.nat) && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv1.nat !== c.inv2.nat).length;
-      const standbyEntries = Object.values(state.standbyByDate || {});
-      const completeStandbyDays = standbyEntries.filter(list => Array.isArray(list) && list.length === 3).length;
+      const standbyEntries = Object.values(state.standbyByPeriod || {});
+      const completeStandbyPeriods = standbyEntries.filter(period => Array.isArray(period.teachers) && period.teachers.length === period.required).length;
       const activeDatesForSpread = [...new Set(committees.map(c => c.date))].sort();
       const finalWindow = new Set(activeDatesForSpread.slice(-2));
       const assignedTeachers = stats.filter(t => t.slots && t.slots.length);
@@ -4222,17 +4757,17 @@
       const lateSpreadTeachers = assignedTeachers.filter(t => t.slots.some(slot => finalWindow.has(slot.date))).length;
       document.getElementById('policy-roster-count').textContent = rosterCount;
       document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' من ' + committees.length;
-      document.getElementById('policy-standby-count').textContent = completeStandbyDays + ' من ' + standbyEntries.length;
+      document.getElementById('policy-standby-count').textContent = completeStandbyPeriods + ' من ' + standbyEntries.length;
       document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
-      const dailyRequirement = computePeakDailyCommitteeCount(committees);
-      document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + (dailyRequirement.peak * 2 + 3) + ' (مراقبان لكل لجنة + 3 احتياط)';
+      const dailyRequirement = computeDailyStaffRequirement(committees);
+      document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب لجان الفترات والاحتياط المطلوب (' + dailyRequirement.peakDate + ')';
       const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
-      const standbyShortages = standbyEntries.filter(list => !Array.isArray(list) || list.length < 3).length;
+      const standbyShortages = (state.standbyPlan?.shortages || []).length;
       const reviewNote = document.getElementById('policy-review-note');
       const notices = [];
       if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
       if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
-      if (standbyShortages) notices.push(standbyShortages + ' يوم لم يكتمل فيه عدد الاحتياط الثلاثة');
+      if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب المراحل النشطة');
       if (state.lastValidation && state.lastValidation.violations && state.lastValidation.violations.length) notices.push(state.lastValidation.violations.length + ' مخالفة تمنع الاعتماد');
       reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
       reviewNote.className = notices.length ? 'rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-3 py-2 text-xs font-extrabold' : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 text-xs font-extrabold';
@@ -4253,8 +4788,20 @@
       const container = document.getElementById('daily-summary-list');
       container.innerHTML = uniqueDates.map(date => {
         const dayComms = committees.filter(c => c.date === date);
+        const periods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === date);
         const standby = state.standbyByDate[date] || [];
-        const deficit = standby.length < 3;
+        const required = Number(state.standbyRequirementByDate?.[date] || 0);
+        const deficit = periods.some(period => period.teachers.length < period.required);
+        const periodHtml = periods.map(period => `
+          <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (مراحل نشطة: ${period.stageIds.length})</strong>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1">
+              ${period.teachers.map(teacher => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(teacher.name)}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
         return `
           <div class="border ${deficit ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50'} rounded-xl p-2.5">
             <div class="flex items-center justify-between gap-2 mb-1">
@@ -4262,9 +4809,9 @@
               <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">${dayComms.length} لجنة (${dayComms.length * 2} مراقب)</span>
             </div>
             <div class="text-[11px] text-slate-700">
-              <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / 3):</strong>
-              ${standby.length ? standby.map(s => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(s.name)}</span>`).join('') : 'لا يوجد متاح'}
-              ${deficit ? '<span class="text-rose-700 font-extrabold mr-1">⚠️ عجز احتياط</span>' : ''}
+              <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / ${required}):</strong>
+              ${periodHtml || '<span class="text-slate-500">لا يوجد احتياط مطلوب في هذا اليوم.</span>'}
+              ${deficit ? '<span class="text-rose-700 font-extrabold mr-1">⚠️ عجز احتياط في فترة نشطة</span>' : ''}
             </div>
           </div>
         `;
@@ -4556,21 +5103,25 @@
       if (rows.length === 0) return '';
       const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
       const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
-      const standbyList = (state.standbyByDate && state.standbyByDate[dateKey]) || [];
-      const standbyHtml = standbyList.length
+      const standbyPeriods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === dateKey);
+      const standbyCount = standbyPeriods.reduce((total, period) => total + (period.teachers || []).length, 0);
+      const standbyHtml = standbyPeriods.length
         ? '<section class="mt-4">' +
-            '<h3 class="font-black text-xs mb-2">معلمو الاحتياط المكلفون ليوم (' + SecurityUtils.escapeHtml(dayLabel) + ') — ' + standbyList.length + '</h3>' +
-            '<table class="w-full text-[11px] text-right mb-4">' +
-              '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
-              '<tbody>' + standbyList.map((teacher, index) =>
-                '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
-              ).join('') + '</tbody>' +
-            '</table>' +
+            '<h3 class="font-black text-xs mb-2">معلمو الاحتياط حسب فترة الاختبار — (' + SecurityUtils.escapeHtml(dayLabel) + ')</h3>' +
+            standbyPeriods.map(period =>
+              '<div class="mb-3"><h4 class="font-extrabold text-[11px] mb-1">' + SecurityUtils.escapeHtml(period.label) + ' — المطلوب ' + period.required + ' احتياط</h4>' +
+              '<table class="w-full text-[11px] text-right mb-2">' +
+                '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
+                '<tbody>' + period.teachers.map((teacher, index) =>
+                  '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
+                ).join('') + '</tbody>' +
+              '</table></div>'
+            ).join('') +
           '</section>'
         : '';
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
         buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
-          'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyList.length + ' احتياط',
+          'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyCount + ' احتياط',
           { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
           '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
@@ -4659,8 +5210,10 @@
         const daySpans = computeGroupSpans(sorted, r => r.date);
         const examSpans = computeGroupSpans(sorted, r => `${r.date}|${r.grade}|${r.startMin}|${r.subject}`);
 
-        const standbyHtml = Object.entries(state.standbyByDate).sort().map(([d, list]) =>
-          `<tr><td class="font-bold">${ExamConfig.EXAM_DATES_LABELS[d] || d}</td><td class="text-center font-bold">${list.length} / 3</td><td>${list.map(x => SecurityUtils.escapeHtml(x.name)).join(' • ')}</td></tr>`
+        const standbyHtml = Object.values(state.standbyByPeriod || {}).sort((a,b) =>
+          a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId)
+        ).map(period =>
+          `<tr><td class="font-bold">${ExamConfig.EXAM_DATES_LABELS[period.date] || period.date}</td><td>${SecurityUtils.escapeHtml(period.label)}</td><td class="text-center font-bold">${period.teachers.length} / ${period.required}</td><td>${period.teachers.map(x => SecurityUtils.escapeHtml(x.name)).join(' • ')}</td></tr>`
         ).join('');
         container.innerHTML = `
           <div>
@@ -4697,9 +5250,9 @@
                 `).join('')}
               </tbody>
             </table>
-            <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط اليومي:</h3>
+            <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط حسب الفترة في اليوم:</h3>
             <table class="w-full text-[11px] text-right mb-4">
-              <thead><tr><th class="w-40">اليوم والتاريخ</th><th class="w-20 text-center">العدد</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
+              <thead><tr><th class="w-32">اليوم والتاريخ</th><th class="w-28">الفترة</th><th class="w-20 text-center">العدد / المطلوب</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
               <tbody>${standbyHtml}</tbody>
             </table>
           </div>
@@ -4803,14 +5356,105 @@
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
-      const button = event.target.closest('[data-remove-exam]');
-      if (button) removeScheduleExam(button.dataset.removeExam);
+      const removeExam = event.target.closest('[data-remove-exam]');
+      if (removeExam) { removeScheduleExam(removeExam.dataset.removeExam); return; }
+      const addGroup = event.target.closest('[data-g11-add-group]');
+      if (addGroup) {
+        captureScheduleEditorRows();
+        const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
+        const num = Number(addGroup.dataset.classNum);
+        if (!exam) return;
+        const setting = getG11SectionSetting(exam, num);
+        const letters = ['أ','ب','ج','د','هـ','و','ز','ح','ط','ي'];
+        setting.status = 'groups';
+        setting.groups.push({
+          id: 'group-' + (setting.groups.length + 1),
+          name: 'المجموعة ' + (letters[setting.groups.length] || String(setting.groups.length + 1)),
+          subject: '',
+          room: setting.groups[0]?.room || 'القاعة نفسها'
+        });
+        state.g11ClassSettings[exam.id] = state.g11ClassSettings[exam.id] || {};
+        state.g11ClassSettings[exam.id][num] = setting;
+        markDistributionDirty('إضافة مجموعة اختبار لشعبة الحادي عشر');
+        renderScheduleManager();
+        return;
+      }
+      const removeGroup = event.target.closest('[data-g11-remove-group]');
+      if (removeGroup) {
+        captureScheduleEditorRows();
+        const exam = state.examSchedule.find(item => item.id === removeGroup.dataset.examId);
+        const num = Number(removeGroup.dataset.classNum);
+        const index = Number(removeGroup.dataset.groupIndex);
+        if (!exam) return;
+        const setting = getG11SectionSetting(exam, num);
+        if (setting.groups.length <= 2) {
+          showToast('يجب أن تبقى مجموعتان على الأقل عند اختيار تقسيم الشعبة.', 'warning');
+          return;
+        }
+        setting.groups.splice(index, 1);
+        state.g11ClassSettings[exam.id] = state.g11ClassSettings[exam.id] || {};
+        state.g11ClassSettings[exam.id][num] = setting;
+        markDistributionDirty('حذف مجموعة اختبار من شعبة الحادي عشر');
+        renderScheduleManager();
+      }
+    });
+    function applyG11ScheduleField(source, shouldRender) {
+      captureScheduleEditorRows();
+      const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
+      const num = Number(source.dataset.classNum);
+      if (!exam) return;
+      const setting = getG11SectionSetting(exam, num);
+      if (source.matches('[data-g11-class-status]')) {
+        setting.status = source.value;
+        if (setting.status === 'none') setting.groups = [];
+        if (setting.status === 'single' && !setting.subject) setting.subject = exam.subject || '';
+        if (setting.status === 'groups' && setting.groups.length < 2) {
+          const defaultSubject = setting.subject || exam.subject || '';
+          setting.groups = [
+            { id: 'group-1', name: 'المجموعة أ', subject: defaultSubject, room: 'القاعة نفسها' },
+            { id: 'group-2', name: 'المجموعة ب', subject: '', room: 'القاعة نفسها' }
+          ];
+        }
+      } else if (source.matches('[data-g11-class-subject]')) {
+        setting.status = 'single';
+        setting.subject = source.value.trim();
+      } else {
+        const index = Number(source.dataset.groupIndex);
+        const field = source.dataset.g11GroupField;
+        if (!setting.groups[index] || !['name','subject','room'].includes(field)) return;
+        setting.status = 'groups';
+        setting.groups[index][field] = source.value.trim();
+      }
+      state.g11ClassSettings[exam.id] = state.g11ClassSettings[exam.id] || {};
+      state.g11ClassSettings[exam.id][num] = setting;
+      const selected = new Set((state.g11Selection[exam.id] || []).map(Number));
+      if (setting.status === 'none') selected.delete(num); else selected.add(num);
+      state.g11Selection[exam.id] = [...selected].sort((a,b) => a-b);
+      if (shouldRender) {
+        markDistributionDirty('تعديل اختيار اختبار أو مادة لشعبة الحادي عشر');
+        renderScheduleManager();
+      }
+    }
+
+    document.getElementById('schedule-exam-rows').addEventListener('input', event => {
+      const field = event.target.closest('[data-g11-class-subject], [data-g11-group-field]');
+      if (field) applyG11ScheduleField(field, false);
+    });
+
+    document.getElementById('schedule-exam-rows').addEventListener('change', event => {
+      const field = event.target.closest('[data-g11-class-status], [data-g11-class-subject], [data-g11-group-field]');
+      if (!field) return;
+      applyG11ScheduleField(field, field.matches('[data-g11-class-status]'));
+      if (!field.matches('[data-g11-class-status]')) {
+        markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
+      }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
-      const update = event.target.closest('[data-update-stage]');
-      if (update) { updateScheduleStage(update.dataset.updateStage); return; }
-      const button = event.target.closest('[data-open-managed-stage]');
-      if (button) { openStage(button.dataset.openManagedStage); }
+      const button = event.target.closest('[data-schedule-stage]');
+      if (!button) return;
+      captureScheduleEditorRows();
+      scheduleManagerStageId = button.dataset.scheduleStage;
+      renderScheduleManager();
     });
     document.querySelectorAll('[data-open-stage]').forEach(btn => btn.addEventListener('click', () => openStage(btn.dataset.openStage)));
     document.getElementById('home-custom-stage-cards').addEventListener('click', event => {
@@ -4988,6 +5632,11 @@
       if (!pickBtn || !state.activeCommitteeUid) return;
       openSwapModal(state.activeCommitteeUid, parseInt(pickBtn.dataset.commPick, 10));
     });
+    document.getElementById('modal-committee').addEventListener('click', (e) => {
+      const exchangeBtn = e.target.closest('[data-day-exchange-pick]');
+      if (!exchangeBtn || !state.activeCommitteeUid) return;
+      openDutyExchangeModal(state.activeCommitteeUid, parseInt(exchangeBtn.dataset.dayExchangePick, 10));
+    });
 
     // Grade 11 Checklists & Stage Committee Clicks
     document.getElementById('stage-exams-grid').addEventListener('click', (e) => {
@@ -5003,15 +5652,41 @@
         const exId = trackAllBtn.dataset.g11TrackAll;
         const val = trackAllBtn.dataset.trackVal;
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
-        ExamConfig.G11_COMMITTEES.forEach(num => { state.g11CommitteeSubjects[exId][num] = val; });
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        ExamConfig.G11_COMMITTEES.forEach(num => {
+          state.g11CommitteeSubjects[exId][num] = val;
+          state.g11ClassSettings[exId][num] = { status: 'single', subject: val, groups: [] };
+        });
+        state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
         markDistributionDirty('تعديل مسارات لجان الحادي عشر');
         renderStage('grade11');
         return;
       }
       const allBtn = e.target.closest('[data-g11-all]');
-      if (allBtn) { state.g11Selection[allBtn.dataset.g11All] = ExamConfig.G11_COMMITTEES.slice(); markDistributionDirty('تعديل لجان الحادي عشر'); renderStage('grade11'); return; }
+      if (allBtn) {
+        const exId = allBtn.dataset.g11All;
+        state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        const exam = state.examSchedule.find(item => item.id === exId);
+        ExamConfig.G11_COMMITTEES.forEach(num => {
+          if (!state.g11ClassSettings[exId][num] || state.g11ClassSettings[exId][num].status === 'none') {
+            const subject = state.g11CommitteeSubjects?.[exId]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
+            state.g11ClassSettings[exId][num] = { status: 'single', subject, groups: [] };
+          }
+        });
+        markDistributionDirty('تعديل لجان الحادي عشر');
+        renderStage('grade11');
+        return;
+      }
       const noneBtn = e.target.closest('[data-g11-none]');
-      if (noneBtn) { state.g11Selection[noneBtn.dataset.g11None] = []; markDistributionDirty('تعديل لجان الحادي عشر'); renderStage('grade11'); }
+      if (noneBtn) {
+        const exId = noneBtn.dataset.g11None;
+        state.g11Selection[exId] = [];
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        ExamConfig.G11_COMMITTEES.forEach(num => { state.g11ClassSettings[exId][num] = { status: 'none', subject: '', groups: [] }; });
+        markDistributionDirty('تعديل لجان الحادي عشر');
+        renderStage('grade11');
+      }
     });
 
     document.getElementById('stage-exams-grid').addEventListener('change', (e) => {
@@ -5020,6 +5695,9 @@
         const exId = trackSel.dataset.g11Track, num = parseInt(trackSel.dataset.clsNum, 10);
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
         state.g11CommitteeSubjects[exId][num] = trackSel.value;
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        state.g11ClassSettings[exId][num] = { status: 'single', subject: trackSel.value, groups: [] };
+        if (!(state.g11Selection[exId] || []).includes(num)) state.g11Selection[exId] = [...(state.g11Selection[exId] || []), num];
         markDistributionDirty('تعديل تخصص/مسار صف في الحادي عشر');
         renderStage('grade11');
         return;
@@ -5031,12 +5709,28 @@
       if (cb.checked && !arr.includes(num)) arr.push(num);
       if (!cb.checked) arr = arr.filter(x => x !== num);
       state.g11Selection[id] = arr;
+      if (!state.g11ClassSettings[id]) state.g11ClassSettings[id] = {};
+      if (cb.checked) {
+        const current = getG11SectionSetting(state.examSchedule.find(item => item.id === id), num);
+        // Enabling a grouped class must preserve its named groups and room split.
+        // A checkbox toggle may activate/deactivate a class, never flatten groups.
+        if (current.status !== 'groups') {
+          const exam = state.examSchedule.find(item => item.id === id);
+          const subject = state.g11CommitteeSubjects?.[id]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
+          state.g11ClassSettings[id][num] = { status: 'single', subject, groups: [] };
+        } else {
+          state.g11ClassSettings[id][num] = current;
+        }
+      } else {
+        state.g11ClassSettings[id][num] = { status: 'none', subject: '', groups: [] };
+      }
       markDistributionDirty('تعديل شعب مادة اختيارية');
       renderStage('grade11');
     });
 
     document.getElementById('btn-g11-default').addEventListener('click', () => {
       state.g11Selection = defaultG11Selection();
+      state.g11ClassSettings = {};
       markDistributionDirty('تفعيل جميع لجان الحادي عشر');
       renderStage('grade11');
       showToast('تم تفعيل جميع اللجان السبع لكل مواد الحادي عشر', 'info');
@@ -5268,14 +5962,18 @@
       showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
     });
 
-    // Safe Manual Swap Modal (Blocks invalid candidates unless exception override enabled)
+    // Safe same-period standby replacement. The outgoing monitor becomes a pinned standby.
     function openSwapModal(uid, role) {
       const c = (state.assignments || []).find(x => x.uid === uid);
-      if (!c) return;
-      state.swapTarget = { uid, role };
-      document.getElementById('modal-swap-info').textContent = `${c.subject} (${c.committeeLabel}) • ${c.day} ${c.date} (${c.start}-${c.end})`;
+      if (!c || ![1,2].includes(Number(role))) return;
+      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
+      if (!period || !period.teachers.length) {
+        showToast('لا يوجد احتياط متاح لهذه الفترة. أعد التوزيع أو راجع أهلية الاحتياط.', 'warning');
+        return;
+      }
+      state.swapTarget = { uid, role: Number(role) };
+      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • ${period.teachers.length}/${period.required} احتياط`;
       document.getElementById('modal-swap-search').value = '';
-      document.getElementById('chk-swap-override').checked = false;
       renderSwapCandidates();
       document.getElementById('modal-swap').classList.remove('hidden');
     }
@@ -5285,23 +5983,28 @@
       const { uid, role } = state.swapTarget;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
-      const q = document.getElementById('modal-swap-search').value.trim().toLowerCase();
-      const allowOverride = document.getElementById('chk-swap-override').checked;
+      const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
       const otherInv = role === 1 ? c.inv2 : c.inv1;
-
+      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
+      const standbyIds = new Set((period?.teachers || []).map(teacher => teacher.id));
       const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const evaluated = state.teacherStats
-        .filter(t => (!otherInv || t.id !== otherInv.id) && (!q || t.name.toLowerCase().includes(q)))
+        .filter(t => standbyIds.has(t.id) && (!otherInv || t.id !== otherInv.id) &&
+          (!q || String(t.name || '').toLocaleLowerCase('ar').includes(q)))
         .map(t => {
           const issues = [];
-          if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تخصص المادة');
+          if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تعارض التخصص');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
-          if (t.slots.some(s => s.uid !== c.uid && s.date === c.date)) issues.push('ممنوع أكثر من مراقبة في اليوم نفسه');
+          if (t.slots.some(slot => slot.uid !== c.uid && slot.date === c.date)) issues.push('مكلف بمراقبة أخرى في اليوم نفسه');
+          if (isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
+              !(state.standbyManualByPeriod?.[getExamPeriodKey(c)] || []).map(String).includes(String(t.id))) {
+            issues.push('مثبت احتياطًا لفترة أخرى في اليوم نفسه');
+          }
           const pairingPreferred = hasConfirmedNationality(otherInv) && hasConfirmedNationality(t) && t.nat !== otherInv.nat;
           return { t, issues, ok: issues.length === 0, pairingPreferred };
         })
-        .sort((a, b) => {
+        .sort((a,b) => {
           if (a.ok !== b.ok) return Number(b.ok) - Number(a.ok);
           if (a.t.hours !== b.t.hours) return a.t.hours - b.t.hours;
           if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;
@@ -5312,25 +6015,24 @@
           const restedA = gapA >= 2, restedB = gapB >= 2;
           if (restedA !== restedB) return restedA ? -1 : 1;
           if (gapA !== gapB) return gapB - gapA;
-          // Mixed nationality is only a final preference after workload and rest.
           if (a.pairingPreferred !== b.pairingPreferred) return a.pairingPreferred ? -1 : 1;
           return a.t.name.localeCompare(b.t.name, 'ar');
         });
 
-      document.getElementById('modal-swap-list').innerHTML = evaluated.map(({ t, issues, ok }) => {
-        const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
+      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok }) => {
+        const canSelect = ok;
         return `
-          <div class="flex items-center justify-between p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
-            <div>
+          <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
+            <div class="min-w-0">
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${t.hours} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
-              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ متاح ومطابق لجميع الشروط' : `⛔ ${issues.join(' • ')}`}</div>
+              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ احتياط مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
             </div>
-            <button data-confirm-swap="${t.id}" data-swap-issues="${SecurityUtils.escapeHtml(issues.join('، '))}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : (allowOverride ? 'bg-amber-600 hover:bg-amber-700 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed')} px-3 py-1 rounded-lg font-bold">
-              ${ok ? 'اختيار' : (allowOverride ? 'تجاوز' : 'محظور')}
+            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
+              ${ok ? 'استبدال' : 'محظور'}
             </button>
           </div>
         `;
-      }).join('');
+      }).join('') : '<p class="p-4 text-xs font-bold text-amber-800">لا يوجد معلم احتياط مؤهل في هذه الفترة يمكنه استبدال المراقب الحالي.</p>';
     }
 
     document.getElementById('tbody-committees').addEventListener('click', (e) => {
@@ -5339,36 +6041,223 @@
       openSwapModal(btn.dataset.swapUid, parseInt(btn.dataset.swapRole, 10));
     });
     document.getElementById('modal-swap-search').addEventListener('input', renderSwapCandidates);
-    document.getElementById('chk-swap-override').addEventListener('change', renderSwapCandidates);
     document.getElementById('btn-close-swap').addEventListener('click', () => document.getElementById('modal-swap').classList.add('hidden'));
+
+    function cloneAssignmentSnapshot() {
+      return (state.assignments || []).map(c => ({
+        ...c,
+        inv1: c.inv1 ? { ...c.inv1 } : null,
+        inv2: c.inv2 ? { ...c.inv2 } : null
+      }));
+    }
+
+    function cloneStandbyPins() {
+      return Object.fromEntries(Object.entries(state.standbyManualByPeriod || {}).map(([key, ids]) => [key, Array.isArray(ids) ? ids.slice() : []]));
+    }
+
+    function captureDutyEditSnapshot() {
+      return {
+        assignments: cloneAssignmentSnapshot(),
+        lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+        standbyManualByPeriod: cloneStandbyPins()
+      };
+    }
+
+    function restoreDutyEditSnapshot(snapshot) {
+      state.assignments = snapshot.assignments;
+      state.lockedCommittees = snapshot.lockedCommittees;
+      state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
+      recomputeDerivedState();
+    }
+
+    function toTeacherAssignmentRecord(teacher) {
+      return {
+        id: teacher.id,
+        name: teacher.name,
+        nat: teacher.nat,
+        subject: teacher.subject,
+        nationalityNeedsReview: teacher.nationalityNeedsReview,
+        classificationNeedsReview: teacher.classificationNeedsReview,
+        directoryGroup: teacher.directoryGroup,
+        directoryGroupLabel: teacher.directoryGroupLabel
+      };
+    }
 
     document.getElementById('modal-swap-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
-      const issuesText = btn.dataset.swapIssues;
       const { uid, role } = state.swapTarget;
       const c = state.assignments.find(x => x.uid === uid);
       const newTM = state.teacherStats.find(t => t.id === newTId);
       if (!c || !newTM) return;
 
-      const oldName = (role === 1 ? c.inv1?.name : c.inv2?.name) || 'فارغ';
-      if (role === 1) c.inv1 = { id: newTM.id, name: newTM.name, nat: newTM.nat, subject: newTM.subject };
-      else c.inv2 = { id: newTM.id, name: newTM.name, nat: newTM.nat, subject: newTM.subject };
+      const periodKey = getExamPeriodKey(c);
+      const period = state.standbyByPeriod?.[periodKey];
+      const currentStandbyIds = new Set((period?.teachers || []).map(t => t.id));
+      if (!currentStandbyIds.has(newTId)) {
+        showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
+        return;
+      }
+      const previousMonitor = role === 1 ? c.inv1 : c.inv2;
+      if (!previousMonitor || previousMonitor.id === newTId) return;
+      const snapshot = captureDutyEditSnapshot();
 
+      if (role === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
+      else c.inv2 = toTeacherAssignmentRecord(newTM);
       if (c.inv1 && c.inv2) {
         state.lockedCommittees[c.uid] = { inv1Id: c.inv1.id, inv2Id: c.inv2.id };
       }
 
-      logAudit(issuesText ? 'تبديل استثنائي موثق' : 'تبديل يدوي آمن',
-        `${c.committeeLabel} (${c.subject}): ${oldName} ← ${newTM.name}${issuesText ? ` [سبب التجاوز: ${issuesText}]` : ''}`);
+      const pinned = new Set((state.standbyManualByPeriod[periodKey] || []).map(String));
+      pinned.delete(String(newTId));
+      pinned.add(String(previousMonitor.id));
+      state.standbyManualByPeriod[periodKey] = [...pinned];
 
       recomputeDerivedState();
+      const refreshedPeriod = state.standbyByPeriod?.[periodKey];
+      const formerMonitorIsStandby = (refreshedPeriod?.teachers || []).some(t => t.id === previousMonitor.id);
+      if (!state.lastValidation?.ok || !state.standbyPlan?.ok || !formerMonitorIsStandby) {
+        const reason = state.standbyPlan?.shortages?.[0];
+        restoreDutyEditSnapshot(snapshot);
+        showToast(reason
+          ? 'تعذر التبديل: احتياط ' + reason.label + ' يوم ' + reason.date + ' لا يكتمل بعد التغيير.'
+          : 'تعذر التبديل بسبب تعارض في الجدول. أُعيدت التكليفات كما كانت.', 'error');
+        return;
+      }
+
+      logAudit('تبديل مراقب مع احتياط الفترة',
+        `${c.committeeLabel} (${c.subject}): ${previousMonitor.name} ← ${newTM.name}؛ أصبح ${previousMonitor.name} احتياطًا في ${period.label}`);
+
       StorageManager.save();
       document.getElementById('modal-swap').classList.add('hidden');
       if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
       renderAll();
-      showToast(`تم تعيين ${newTM.name} وتحديث الإحصائيات والاحتياط`, 'success');
+      showToast(`تم إحلال ${newTM.name} محل ${previousMonitor.name} ونقل المراقب السابق إلى احتياط الفترة.`, 'success');
+    });
+
+    function getDutyExchangeEligibilityError(teacher, committee, releasedUid) {
+      if (!teacher) return 'بيانات أحد المعلمين غير متاحة.';
+      if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تعارض تخصص مع مادة الاختبار.';
+      if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم معتذر في هذا اليوم.';
+      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) return 'هذا يوم تصحيح مادة المعلم.';
+      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطًا في هذا اليوم.';
+      if ((teacher.slots || []).some(slot => slot.uid !== releasedUid && slot.date === committee.date)) return 'لدى المعلم تكليف آخر في اليوم نفسه.';
+      return '';
+    }
+
+    function openDutyExchangeModal(uid, role) {
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      if (!current || ![1,2].includes(Number(role))) return;
+      const teacher = Number(role) === 1 ? current.inv1 : current.inv2;
+      if (!teacher) {
+        showToast('لا يوجد معلم معين في هذا المقعد ليتم تبادل تكليفه.', 'warning');
+        return;
+      }
+      state.dutyExchangeTarget = { uid, role: Number(role) };
+      document.getElementById('modal-duty-exchange-info').textContent =
+        teacher.name + ' • ' + current.day + ' ' + current.date + ' • ' + current.subject;
+      document.getElementById('modal-duty-exchange-search').value = '';
+      renderDutyExchangeCandidates();
+      document.getElementById('modal-duty-exchange').classList.remove('hidden');
+    }
+
+    function renderDutyExchangeCandidates() {
+      if (!state.dutyExchangeTarget) return;
+      const { uid, role } = state.dutyExchangeTarget;
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      if (!current) return;
+      const currentTeacher = role === 1 ? current.inv1 : current.inv2;
+      if (!currentTeacher) return;
+      const q = document.getElementById('modal-duty-exchange-search').value.trim().toLocaleLowerCase('ar');
+      const items = [];
+      (state.assignments || []).forEach(other => {
+        if (other.uid === current.uid || other.date === current.date) return;
+        [1,2].forEach(otherRole => {
+          const otherTeacher = otherRole === 1 ? other.inv1 : other.inv2;
+          if (!otherTeacher || otherTeacher.id === currentTeacher.id) return;
+          const incoming = state.teacherStats.find(t => t.id === otherTeacher.id);
+          const outgoing = state.teacherStats.find(t => t.id === currentTeacher.id);
+          const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid);
+          const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid);
+          const issues = [incomingIssue, outgoingIssue].filter(Boolean);
+          const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
+          if (q && !searchable.includes(q)) return;
+          items.push({ other, otherRole, otherTeacher, issues, ok: issues.length === 0 });
+        });
+      });
+      items.sort((a,b) =>
+        Number(b.ok) - Number(a.ok) ||
+        a.other.date.localeCompare(b.other.date) ||
+        a.other.startMin - b.other.startMin ||
+        a.otherTeacher.name.localeCompare(b.otherTeacher.name, 'ar')
+      );
+      document.getElementById('modal-duty-exchange-list').innerHTML = items.length ? items.map(item => `
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 ${item.ok ? 'hover:bg-indigo-50' : 'bg-rose-50/50'}">
+          <div class="min-w-0 flex-1">
+            <div class="font-extrabold text-slate-900 text-xs">${SecurityUtils.escapeHtml(item.otherTeacher.name)}</div>
+            <div class="text-[10px] text-slate-600 mt-1">${SecurityUtils.escapeHtml(item.other.day)} ${SecurityUtils.escapeHtml(item.other.date)} • ${SecurityUtils.escapeHtml(item.other.start)}–${SecurityUtils.escapeHtml(item.other.end)} • ${SecurityUtils.escapeHtml(item.other.grade)} • ${SecurityUtils.escapeHtml(item.other.subject)}</div>
+            <div class="text-[10px] ${item.ok ? 'text-emerald-700' : 'text-rose-700'} font-bold mt-1">${item.ok ? 'مناسب للتبادل — سيتم نقل المعلمين في التكليفين معًا' : '⛔ ' + SecurityUtils.escapeHtml(item.issues.join(' • '))}</div>
+          </div>
+          <button type="button" data-confirm-duty-exchange="${SecurityUtils.escapeHtml(item.other.uid)}" data-exchange-role="${item.otherRole}" ${item.ok ? '' : 'disabled'} class="${item.ok ? 'bg-indigo-700 hover:bg-indigo-800 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} rounded-lg px-3 py-2 text-[11px] font-extrabold shrink-0">تبادل التكليفين</button>
+        </div>
+      `).join('') : '<p class="p-4 text-xs font-bold text-slate-600">لا توجد تكليفات في أيام أخرى تطابق شروط التبادل.</p>';
+    }
+
+    function commitDutyExchange(otherUid, otherRole) {
+      if (!state.dutyExchangeTarget) return;
+      const { uid, role } = state.dutyExchangeTarget;
+      const current = (state.assignments || []).find(c => c.uid === uid);
+      const other = (state.assignments || []).find(c => c.uid === otherUid);
+      if (!current || !other || current.date === other.date) {
+        showToast('اختر تكليفًا صحيحًا في يوم مختلف.', 'warning');
+        return;
+      }
+      const currentTeacherId = (role === 1 ? current.inv1 : current.inv2)?.id;
+      const otherTeacherId = (otherRole === 1 ? other.inv1 : other.inv2)?.id;
+      const currentTeacher = state.teacherStats.find(t => t.id === currentTeacherId);
+      const otherTeacher = state.teacherStats.find(t => t.id === otherTeacherId);
+      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid);
+      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid);
+      if (issueA || issueB) {
+        showToast('تعذر التبادل: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
+        renderDutyExchangeCandidates();
+        return;
+      }
+
+      const snapshot = captureDutyEditSnapshot();
+      if (role === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
+      else current.inv2 = toTeacherAssignmentRecord(otherTeacher);
+      if (otherRole === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
+      else other.inv2 = toTeacherAssignmentRecord(currentTeacher);
+      state.lockedCommittees[current.uid] = { inv1Id: current.inv1.id, inv2Id: current.inv2.id };
+      state.lockedCommittees[other.uid] = { inv1Id: other.inv1.id, inv2Id: other.inv2.id };
+
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok || !state.standbyPlan?.ok) {
+        const shortage = state.standbyPlan?.shortages?.[0];
+        restoreDutyEditSnapshot(snapshot);
+        showToast(shortage
+          ? 'تعذر التبادل: نقص احتياط ' + shortage.label + ' يوم ' + shortage.date + ' (' + shortage.assigned + '/' + shortage.required + ').'
+          : 'تعذر التبادل لأن أحد شروط المراقبة لم يعد متحققًا. لم تتغير التكليفات.', 'error');
+        return;
+      }
+
+      logAudit('تبادل تكليف مراقبة بين يومين',
+        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher.name} ⇄ ${otherTeacher.name} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
+      StorageManager.save();
+      document.getElementById('modal-duty-exchange').classList.add('hidden');
+      document.getElementById('modal-committee').classList.add('hidden');
+      renderAll();
+      showToast('تم تبادل التكليفين في اليومين، واعتماد المراقبين والاحتياط بعد التحقق.', 'success');
+    }
+
+    document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
+    document.getElementById('btn-close-duty-exchange').addEventListener('click', () => document.getElementById('modal-duty-exchange').classList.add('hidden'));
+    document.getElementById('modal-duty-exchange-list').addEventListener('click', e => {
+      const button = e.target.closest('[data-confirm-duty-exchange]');
+      if (!button || button.disabled) return;
+      commitDutyExchange(button.dataset.confirmDutyExchange, Number(button.dataset.exchangeRole));
     });
 
     // WhatsApp Copy Listener
@@ -5513,10 +6402,9 @@
         showToast('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة. راجع القائمة واحذف من لا يدخل في المراقبة أو أعد التوزيع.', 'error');
         return false;
       }
-      const activeDates = [...new Set(state.assignments.map(c => c.date))];
-      const standbyShortage = activeDates.find(date => (state.standbyByDate?.[date] || []).length !== 3);
+      const standbyShortage = state.standbyPlan?.shortages?.[0];
       if (standbyShortage) {
-        showToast('لا يمكن الطباعة: يجب استكمال ثلاثة معلمين احتياط لكل يوم. اليوم: ' + standbyShortage, 'error');
+        showToast('لا يمكن الطباعة: احتياط الفترة ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' غير مكتمل (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').', 'error');
         return false;
       }
       return true;
