@@ -893,29 +893,36 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
   await page.locator("#btn-confirm-preview").click();
 
   await page.locator("#bulk-expat").fill(
-    "اختبار فني مختبر علوم - فني مختبر علوم\nاختبار أخصائي توجيه مهني - أخصائي توجيه مهني\nاختبار أخصائي أنظمة مدرسية - أخصائي أنظمة مدرسية"
+    "اختبار فني مختبر علوم - فني مختبر علوم\nاختبار أخصائي توجيه مهني - أخصائي توجيه مهني\nاختبار أخصائي أنظمة مدرسية - أخصائي أنظمة مدرسية\nاختبار معلم مهارات حياتية - مهارات حياتية\nاختبار معلم إنجليزي - اللغة الإنجليزية"
   );
   await page.locator("#btn-bulk-expat").click();
-  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(3);
+  await expect(page.locator("#modal-preview-tbody tr")).toHaveCount(5);
   await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(2)).toHaveText("وافد");
   await expect(page.locator("#modal-preview-tbody tr").nth(0).locator("td").nth(4)).toHaveText("فنيو مختبر العلوم");
   await expect(page.locator("#modal-preview-tbody tr").nth(1).locator("td").nth(4)).toHaveText("أخصائيو التوجيه المهني");
   await expect(page.locator("#modal-preview-tbody tr").nth(2).locator("td").nth(4)).toHaveText("أخصائيو الأنظمة المدرسية");
+  await expect(page.locator("#modal-preview-tbody tr").nth(3).locator("td").nth(4)).toHaveText("معلمو المهارات الحياتية");
+  await expect(page.locator("#modal-preview-tbody tr").nth(4).locator("td").nth(4)).toHaveText("معلمو اللغة الإنجليزية");
   await page.locator("#btn-confirm-preview").click();
 
   await expect(page.locator("#omani-badge")).toHaveText("2");
-  await expect(page.locator("#expat-badge")).toHaveText("3");
+  await expect(page.locator("#expat-badge")).toHaveText("5");
   const groups = await page.locator("#teacher-group-overview > section b").allTextContents();
   expect(groups).toEqual([
+    "معلمو اللغة الإنجليزية",
     "معلمو الرياضيات",
     "معلمو قسم العلوم",
+    "معلمو المهارات الحياتية",
     "أخصائيو التوجيه المهني",
     "أخصائيو الأنظمة المدرسية",
     "فنيو مختبر العلوم"
   ]);
-  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(5);
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(7);
   await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "عماني" })).toHaveCount(2);
-  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "وافد" })).toHaveCount(3);
+  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "وافد" })).toHaveCount(5);
+  const visibleTeacherSubjects = await page.locator("#tbody-manage-teachers [data-row-subj]").evaluateAll(selects => selects.map(select => select.value));
+  expect(visibleTeacherSubjects).toContain("المهارات الحياتية");
+  await expect(page.locator("#t-filter-subject option[value='المهارات الحياتية']")).toHaveCount(1);
 });
 
 
@@ -926,12 +933,15 @@ test("teacher directory filters and department cards remain readable in dark and
       { id: "visual-math-1", name: "معلم رياضيات أول", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: ["2026/12/15"] },
       { id: "visual-math-2", name: "معلم رياضيات ثانٍ", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: [] }
     ],
-    expat: []
+    expat: [
+      { id: "visual-life-skills-legacy", name: "معلم مهارات حياتية قديم", nat: "وافد", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities", directoryGroupLabel: "معلمو الأنشطة", excludedDates: [] }
+    ]
   };
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator('[data-tab="teachers"]').click();
-  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(1);
+  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(2);
+  await expect(page.locator("#teacher-group-overview > section b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
   await expect(page.locator("#t-filter-excuse")).toBeVisible();
   // Let the one-time migration toast clear so the screenshots show the actual filter bar unobstructed.
@@ -984,6 +994,9 @@ test("teacher directory filters and department cards remain readable in dark and
   expect(light.importPlaceholder).toBe("rgb(100, 116, 139)");
   await page.screenshot({ path: path.join(output, "teachers-light.png"), fullPage: true, animations: "disabled" });
 
+  await page.locator("#t-filter-subject").selectOption("المهارات الحياتية");
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+  await expect(page.locator("#tbody-manage-teachers [data-row-subj]")).toHaveValue("المهارات الحياتية");
   await page.locator("#t-filter-subject").selectOption("الرياضيات");
   await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(2);
   await page.locator("#t-filter-excuse").selectOption("has");
