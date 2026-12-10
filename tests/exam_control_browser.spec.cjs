@@ -195,7 +195,9 @@ test("general system administrator opens the manager view and saves only to the 
   const calls = await openExam(page, { role: "admin" });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#exam-cloud-status")).toContainText("إدارة");
+  // The status label may advance from "إدارة" to "تم الحفظ" as soon as
+  // the one-time migration snapshot is persisted; the manager-only control is stable.
+  await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await expect(page.locator("#tab-home")).toBeVisible();
 
   await page.locator('[data-tab="teachers"]').click();
