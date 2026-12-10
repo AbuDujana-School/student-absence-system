@@ -3631,7 +3631,7 @@
         // Unlike the earlier max/min-only pass, this can unlock balanced exchanges between
         // teachers who are not currently the global extremes. Every exchange preserves
         // each teacher's number of duty days and is checked against locks, subject rules,
-        // excuses, correction releases, day-span fairness, and the three-standby minimum.
+        // excuses, correction releases, day-span fairness, and per-period standby eligibility.
         const exchangeStats = Object.values(teacherMap);
         const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
         const standbyEligibleByPeriod = new Map();
@@ -3640,10 +3640,12 @@
         for (const group of standbyGroupsForExchange) {
           const assignedIds = new Set(committees.filter(c => c.date === group.date)
             .flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
+          const pinnedInThisPeriod = new Set((state.standbyManualByPeriod?.[group.key] || []).map(String));
           const eligibleIds = new Set(exchangeStats.filter(t =>
             !ConstraintValidator.isExcused(t, group.date) &&
             !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-            !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+            !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c)) &&
+            (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
           ).map(t => t.id));
           standbyEligibleByPeriod.set(group.key, eligibleIds);
           standbyCountByPeriod.set(group.key, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
