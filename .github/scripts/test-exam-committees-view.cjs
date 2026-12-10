@@ -106,7 +106,7 @@ assert.ok(html.includes("const oppositeNationalityPool = nationality =>") && htm
 assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>'), 'Validation must require a mixed pair whenever an eligible opposite-category teacher is free that day');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(html.includes("if (a.hours !== b.hours) return b.hours - a.hours;"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
-assert.ok(html.includes("!hasSameDay(teacherMap[t.id], c)"), 'A teacher must never be assigned to two committees on the same day');
+assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
