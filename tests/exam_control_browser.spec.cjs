@@ -1373,3 +1373,78 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
   await expect(dayCard).toContainText("الاحتياط (3 / 3)");
 });
+
+
+function buildLockedCommitteePayload(invalidLock = false) {
+  const teachers = Array.from({ length: 16 }, (_, index) => ({
+    id: `locked-teacher-${index + 1}`,
+    name: `معلم لجنة مقفلة ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "locked-exam-one", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار اللجنة المقفلة", subjKeys: ["اختبار اللجنة المقفلة"]
+      },
+      {
+        id: "locked-exam-two", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "10:00", end: "12:00", startMin: 600,
+        endMin: 720, hours: 2, subject: "اختبار لجنة أخرى", subjKeys: ["اختبار لجنة أخرى"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "locked-exam-one_c1": {
+        inv1Id: "locked-teacher-1",
+        inv2Id: invalidLock ? "locked-teacher-1" : "locked-teacher-2"
+      }
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("valid locked committee keeps its assigned monitors through allocation and fairness passes", async ({ page }) => {
+  const payload = buildLockedCommitteePayload(false);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const locked = saved.assignments.find(assignment => assignment.uid === "locked-exam-one_c1");
+  expect(locked).toBeTruthy();
+  expect(locked.inv1Id).toBe("locked-teacher-1");
+  expect(locked.inv2Id).toBe("locked-teacher-2");
+});
+
+test("invalid locked committee with a duplicate monitor is rejected without saving", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
