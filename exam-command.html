@@ -3096,7 +3096,7 @@
       const alerts = [];
       if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
       if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
-      if (state.teachers.omani.length < peak) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عجز في أقصى تزامن (${peak} لجنة في ${peakDate}).` });
+      if (totalT < peak * 2 + 3) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لأقصى تزامن: ${peak} لجنة وثلاثة احتياط في ${peakDate}.` });
       Object.entries(state.standbyByDate || {}).forEach(([d, list]) => {
         if (list.length < 3) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${d}: ${list.length}/3 فقط` });
       });
