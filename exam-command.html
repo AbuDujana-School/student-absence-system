@@ -3288,7 +3288,13 @@
         for (const date of activeDates) {
           const dayCommittees = committees.filter(c => c.date === date);
           const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-          const eligibleStandbyCount = allTeachers.filter(t =>
+          // Match recomputeDerivedState's ID-keyed teacher map so duplicate roster rows
+          // cannot inflate the eligible standby count beyond the actual selectable pool.
+          const uniqueTeachersById = allTeachers.reduce((map, teacher) => {
+            map[teacher.id] = teacher;
+            return map;
+          }, {});
+          const eligibleStandbyCount = Object.values(uniqueTeachersById).filter(t =>
             !assignedIds.has(t.id) &&
             !ConstraintValidator.isExcused(t, date) &&
             !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
