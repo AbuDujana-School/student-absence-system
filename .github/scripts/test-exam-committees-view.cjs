@@ -123,7 +123,7 @@ assert.ok(html.includes("const assignedIdx = examDayIdx + 1;"), 'Correction rele
 assert.ok(html.includes("a.hours !== b.hours) return b.hours - a.hours"), 'Standby ranking must be descending by monitoring hours');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
-assert.ok(html.includes("groupId:'science'") && html.includes("groupId:'activities'") && html.includes("groupId:'specialists'") && html.includes("groupId:'career'") && html.includes("groupId:'technical'"), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
+assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
 assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
