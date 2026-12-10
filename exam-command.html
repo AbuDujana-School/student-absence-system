@@ -311,6 +311,25 @@
     body.theme-light #exam-viewer-root .exam-viewer-card .exam-viewer-class-code{color:#172033!important}
     @media(max-width:640px){.teacher-filter-control{width:100%;min-width:0}.teacher-filter-search{flex-basis:100%}#tab-teachers #teacher-group-overview{grid-template-columns:1fr!important}}
 
+  
+    /* Keep header actions and import controls legible over the light glass surface. */
+    body.theme-light #btn-exam-refresh,
+    body.theme-light #btn-back-school,
+    body.theme-light #exam-viewer-root header a[data-return-school]{
+      background:rgba(15,23,42,.08)!important;color:#172033!important;
+      border-color:rgba(15,23,42,.20)!important;
+    }
+    body.theme-light #btn-exam-refresh:hover,
+    body.theme-light #btn-back-school:hover,
+    body.theme-light #exam-viewer-root header a[data-return-school]:hover{background:rgba(15,23,42,.13)!important}
+    body.theme-light #exam-cloud-status{background:#e2e8f0!important;color:#334155!important;border-color:#cbd5e1!important}
+    body.theme-light #grading-release-label{background:#f1f5f9!important;color:#172033!important;border-color:#94a3b8!important}
+    body.theme-light #btn-import-school-teachers{background:#d1fae5!important;color:#065f46!important;border-color:#6ee7b7!important}
+    body.theme-light #btn-export-json{background:#d1fae5!important;color:#065f46!important;border-color:#6ee7b7!important}
+    body.theme-light #label-import-exam-backup{background:#dbeafe!important;color:#1e40af!important;border-color:#93c5fd!important}
+    body.theme-light #tab-teachers textarea{color:#172033!important;background:#fff!important;border-color:#94a3b8!important}
+    body.theme-light #tab-teachers textarea::placeholder{color:#64748b!important;opacity:1}
+
   </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -880,7 +899,7 @@
           <p class="text-xs text-slate-300 mt-1">استيراد أسماء المدرسة وتصنيفاتها فقط؛ الجنسية وأيام التفريغ وتعديلات هذا القسم تحفظ مستقلة داخل كنترول الاختبارات.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
+          <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
             <input id="chk-grading-release" type="checkbox" checked class="accent-teal-400 w-4 h-4" />
             <span>تفريغ التصحيح المتسلسل</span>
           </label>
@@ -888,7 +907,7 @@
           <button id="btn-export-json" class="bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/40 text-emerald-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
             💾 نسخة احتياطية كاملة
           </button>
-          <label class="bg-sky-500/25 hover:bg-sky-500/40 border border-sky-300/40 text-sky-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
+          <label id="label-import-exam-backup" class="bg-sky-500/25 hover:bg-sky-500/40 border border-sky-300/40 text-sky-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
             📂 استيراد نسخة
             <input id="input-import-json" type="file" accept=".json" class="hidden" />
           </label>
