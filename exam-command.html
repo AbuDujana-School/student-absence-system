@@ -2902,6 +2902,17 @@
           if (!swapped) break;
         }
 
+        // Final coverage invariant: when the number of available monitor seats can cover
+        // the retained roster, every retained teacher must still have a real assignment.
+        // This independently catches regressions in any later fairness/day-spread pass.
+        const unassignedRetainedTeachers = Object.values(teacherMap).filter(t => t.slots.length === 0);
+        if (committees.length * 2 >= allTeachers.length && unassignedRetainedTeachers.length) {
+          return {
+            ok: false,
+            error: `تعذر اعتماد التوزيع: ${unassignedRetainedTeachers.length} معلم من القائمة بلا تكليف رغم كفاية خانات المراقبة.`
+          };
+        }
+
         const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
         if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
         const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
