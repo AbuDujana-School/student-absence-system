@@ -91,6 +91,7 @@ assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject res
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
+assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must not invigilate any life-skills exam');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline',1)") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-only school directory import action must exist');
 assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
