@@ -598,7 +598,11 @@ function buildAllocationPolicyPayload() {
   const teachers = Array.from({ length: 112 }, (_, index) => ({
     id: `allocation-teacher-${index + 1}`,
     name: `معلم توزيع ${index + 1}`,
-    nat: index % 2 === 0 ? "عماني" : "وافد",
+    // The first two records deliberately have unconfirmed nationality/classification.
+    // They remain in the fairness denominator but must not masquerade as the opposite category.
+    nat: index < 2 ? "غير محدد" : (index % 2 === 0 ? "عماني" : "وافد"),
+    nationalityNeedsReview: index < 2,
+    classificationNeedsReview: index < 2,
     subject: "غير محدد (يراقب الكل)",
     excludedDates: []
   }));
@@ -624,7 +628,8 @@ function buildAllocationPolicyPayload() {
       g11Selection,
       teachers: {
         omani: teachers.filter(teacher => teacher.nat === "عماني"),
-        expat: teachers.filter(teacher => teacher.nat === "وافد")
+        // Preserve unconfirmed entries in the stored roster rather than dropping them.
+        expat: teachers.filter(teacher => teacher.nat !== "عماني")
       },
       distributionDirty: true,
       assignments: null
@@ -890,7 +895,10 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   for (const assignment of saved.assignments) {
     expect(assignment.inv1Id).toBeTruthy();
     expect(assignment.inv2Id).toBeTruthy();
-    expect(fixture.nationalityById.get(assignment.inv1Id)).not.toBe(fixture.nationalityById.get(assignment.inv2Id));
+    expect(new Set([
+      fixture.nationalityById.get(assignment.inv1Id),
+      fixture.nationalityById.get(assignment.inv2Id)
+    ])).toEqual(new Set(["عماني", "وافد"]));
     const date = fixture.dateByUid.get(assignment.uid);
     expect(date).toBeTruthy();
     for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
