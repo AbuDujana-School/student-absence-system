@@ -543,7 +543,7 @@ test("committees home route is a read-only view for the general system administr
 
 
 function buildPrintCenterPayload() {
-  const teachers = Array.from({ length: 12 }, (_, index) => ({
+  const teachers = Array.from({ length: 112 }, (_, index) => ({
     id: `print-teacher-${index + 1}`,
     name: index === 0 ? "المعلم الأول للاختبار"
       : index === 1 ? "المعلم الثاني للاختبار"
@@ -552,7 +552,34 @@ function buildPrintCenterPayload() {
     subject: "غير محدد (يراقب الكل)",
     excludedDates: []
   }));
-  const committeeIds = ["g9_1_c1", "g10_1_c7", "g11_1_c15", "g9_2_c1", "g10_2_c7", "g11_2_c15"];
+  const dates = {
+    g9: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g10: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g11: ["2026/12/20", "2026/12/21", "2026/12/21", "2026/12/22", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/27", "2026/12/28", "2026/12/28", "2026/12/29", "2026/12/30"]
+  };
+  const committeeRecords = [];
+  dates.g9.forEach((date, examIndex) => {
+    for (let number = 1; number <= 6; number++) committeeRecords.push({ uid: `g9_${examIndex + 1}_c${number}`, date });
+  });
+  dates.g10.forEach((date, examIndex) => {
+    for (let number = 7; number <= 14; number++) committeeRecords.push({ uid: `g10_${examIndex + 1}_c${number}`, date });
+  });
+  dates.g11.forEach((date, examIndex) => {
+    const numbers = examIndex === 0 ? [15] : examIndex === 1 ? [15] : examIndex === 2 ? [16] : [15, 16, 17, 18, 19, 20, 21];
+    numbers.forEach(number => committeeRecords.push({ uid: `g11_${examIndex + 1}_c${number}`, date }));
+  });
+  const activeDates = [...new Set(committeeRecords.map(record => record.date))].sort();
+  const assignments = committeeRecords.map(record => {
+    const dayIndex = activeDates.indexOf(record.date);
+    const sameDay = committeeRecords.filter(item => item.date === record.date);
+    const committeeIndex = sameDay.findIndex(item => item.uid === record.uid);
+    const pairIndex = (dayIndex * 28 + committeeIndex) % 56;
+    return {
+      uid: record.uid,
+      inv1Id: teachers[pairIndex * 2].id,
+      inv2Id: teachers[pairIndex * 2 + 1].id
+    };
+  });
   return {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
@@ -563,14 +590,9 @@ function buildPrintCenterPayload() {
     distributionDirty: false,
     distributionVersion: 18,
     lastDistributedAt: "2026-12-10T06:30:00.000Z",
-    assignments: committeeIds.map((uid, index) => ({
-      uid,
-      inv1Id: teachers[index * 2].id,
-      inv2Id: teachers[index * 2 + 1].id
-    }))
+    assignments
   };
 }
-
 test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
