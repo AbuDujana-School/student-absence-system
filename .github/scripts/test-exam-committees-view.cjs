@@ -43,6 +43,9 @@ assert.match(html, /function buildMonitorNamesPrintSection\(/, 'Monitor name-lis
 assert.match(html, /function buildDetailedMonitorsPrintSection\(/, 'Detailed today monitor sheet must exist');
 assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution version and extraction timestamp');
 assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
+assert.match(html, /function checkPrintAllowed\(\)[\s\S]*?if \(state\.distributionDirty\)/, 'Printing must retain the stale-distribution guard');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing non-daily and timeline print actions must remain available');
+assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
 assert.ok(html.includes('return String(gradeNumber) + "/" + String(sectionNumber);'), 'Committee labels must preserve the requested visible order, e.g. 9/1');
