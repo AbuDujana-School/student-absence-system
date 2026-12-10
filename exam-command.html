@@ -4303,8 +4303,9 @@
         if (!cand.length) return null;
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
         const activeDates = [...new Set((state.assignments || []).map(item => item.date))].sort();
-        const currentDayIndex = activeDates.indexOf(c.date);
-        const progress = activeDates.length ? (currentDayIndex + 1) / activeDates.length : 1;
+        const activeDayIndex = activeDates.indexOf(c.date);
+        const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);
+        const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;
         const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
         const targetHours = averageWorkHours * progress;
         const afternoon = c.startMin >= 600;
