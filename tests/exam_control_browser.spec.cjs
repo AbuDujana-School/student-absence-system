@@ -123,6 +123,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -130,12 +131,16 @@ const INTEGRATION_FIXTURE = [
 async function openSchoolIntegration(page, options = {}) {
   const calls = [];
   const token = "b".repeat(64);
-  await page.addInitScript((sessionToken) => {
+  await page.addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
+    window.__testExamSessionToken = sessionToken;
+    if (memoryOnly) {
+      Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
+    }
     const style = document.createElement("style");
     style.textContent = ".hidden{display:none!important}";
     document.documentElement.appendChild(style);
-  }, token);
+  }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
   await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -190,6 +195,15 @@ async function openSchoolIntegration(page, options = {}) {
   await page.goto(APP_ORIGIN + APP_BASE + "index.html", { waitUntil: "domcontentloaded" });
   return calls;
 }
+
+test("school integration uses the in-memory session bridge when sessionStorage is blocked", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { memoryOnly: true });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
+  await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+  expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
+});
 
 test("general system administrator opens the manager view and saves only to the mocked API", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });

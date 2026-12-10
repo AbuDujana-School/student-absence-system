@@ -15,8 +15,14 @@
   let permissionLoadSequence = 0;
 
   function appToken() {
-    // This module opens as a separate document, so only the app's sessionStorage
-    // token can be safely reused across that navigation.
+    // Prefer the authenticated app's in-memory session bridge. This is essential
+    // when sessionStorage is blocked but the school app remains authenticated.
+    try {
+      const token = typeof window.getExamControlSessionToken === 'function'
+        ? window.getExamControlSessionToken()
+        : '';
+      if (/^[a-f0-9]{64}$/i.test(token || '')) return token;
+    } catch (_) {}
     try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
     catch (_) { return ''; }
   }
