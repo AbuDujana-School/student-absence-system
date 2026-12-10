@@ -678,7 +678,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   expect(waUrl).toContain("https://wa.me/?text=");
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
   expect(message).toContain("المراقبون ليوم الاثنين");
-  expect(message).toContain("1. المعلم الأول للاختبار");
+  expect(message).toContain("1. معلم اختبار 57");
   expect(message).not.toContain("لجنة رقم");
 
   // The duplicate signing-only action is removed; the comprehensive sheet is the sole daily PDF.
