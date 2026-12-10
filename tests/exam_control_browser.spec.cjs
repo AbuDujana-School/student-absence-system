@@ -654,7 +654,7 @@ test("manager can add a stage and an exam to the canonical schedule without losi
   await page.locator("#schedule-new-stage-sections").fill("5");
   await page.locator("#btn-schedule-add-stage").click();
   await page.locator("#btn-schedule-add-exam").click();
-  const newRow = page.locator(".schedule-exam-row").last();
+  const newRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
   await newRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
   await newRow.locator('[data-field="subject"]').fill("اللغة العربية");
   await newRow.locator('[data-field="date"]').fill("2027-01-05");
@@ -662,7 +662,7 @@ test("manager can add a stage and an exam to the canonical schedule without losi
   await newRow.locator('[data-field="end"]').fill("10:00");
 
   await page.locator("#btn-schedule-add-exam").click();
-  const secondNewRow = page.locator(".schedule-exam-row").last();
+  const secondNewRow = page.locator('.schedule-exam-row:has(input[data-field="subject"][value=""])').last();
   await secondNewRow.locator('[data-field="stageId"]').selectOption({ label: "الصف الخامس" });
   await secondNewRow.locator('[data-field="subject"]').fill("العلوم");
   await secondNewRow.locator('[data-field="date"]').fill("2027-01-05");
