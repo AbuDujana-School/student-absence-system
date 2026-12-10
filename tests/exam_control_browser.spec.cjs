@@ -901,4 +901,11 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const spread = await page.locator("#policy-spread-count").textContent();
   expect(Number(String(spread).split("/")[0].trim())).toBeGreaterThan(0);
   await expect(page.locator("#policy-review-note")).toContainText("مؤشرات التوزيع مكتملة");
+
+  const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(output, { recursive: true });
+  await page.screenshot({ path: path.join(output, "allocation-policy-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  await page.screenshot({ path: path.join(output, "allocation-policy-light.png"), fullPage: true, animations: "disabled" });
 });
