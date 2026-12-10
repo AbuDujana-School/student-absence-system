@@ -345,7 +345,40 @@
     body.theme-light #tab-teachers textarea{color:#172033!important;background:#fff!important;border-color:#94a3b8!important}
     body.theme-light #tab-teachers textarea::placeholder{color:#64748b!important;opacity:1}
 
-  </style>
+  
+    /* Allocation policy dashboard: keep the dark theme rich rather than washing the whole panel white. */
+    body:not(.theme-light) #allocation-policy-overview {
+      background: linear-gradient(135deg, rgba(15,35,57,.97), rgba(7,55,54,.94)) !important;
+      border-color: rgba(100,160,174,.42) !important;
+      color: #e2e8f0 !important;
+    }
+    body:not(.theme-light) #allocation-policy-overview h3 { color: #f8fafc !important; }
+    body:not(.theme-light) #allocation-policy-overview p:not(#policy-review-note) { color: #cbd5e1 !important; }
+    body:not(.theme-light) #allocation-policy-overview .border-b { border-color: rgba(148,163,184,.30) !important; }
+    body:not(.theme-light) #allocation-policy-overview article {
+      background: linear-gradient(135deg, rgba(30,64,91,.92), rgba(15,45,64,.92)) !important;
+      border-color: rgba(100,160,174,.45) !important;
+    }
+    body:not(.theme-light) #allocation-policy-overview article:nth-child(2) {
+      background: linear-gradient(135deg, rgba(6,78,59,.94), rgba(8,47,53,.94)) !important;
+      border-color: rgba(45,212,191,.38) !important;
+    }
+    body:not(.theme-light) #allocation-policy-overview article:nth-child(3) {
+      background: linear-gradient(135deg, rgba(120,53,15,.90), rgba(69,35,23,.94)) !important;
+      border-color: rgba(251,191,36,.38) !important;
+    }
+    body:not(.theme-light) #allocation-policy-overview article:nth-child(4) {
+      background: linear-gradient(135deg, rgba(49,46,129,.92), rgba(30,41,82,.94)) !important;
+      border-color: rgba(129,140,248,.42) !important;
+    }
+    body:not(.theme-light) #allocation-policy-overview article span { color: #dbeafe !important; }
+    body:not(.theme-light) #allocation-policy-overview article strong { color: #ffffff !important; }
+    body:not(.theme-light) #policy-review-note {
+      background: rgba(6,78,59,.72) !important;
+      border-color: rgba(52,211,153,.42) !important;
+      color: #d1fae5 !important;
+    }
+</style>
 </head>
 <body class="flex flex-col exam-booting">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
@@ -1087,7 +1120,7 @@
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
+            <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط اليومي</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">أيام اكتمل فيها 3 احتياط</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-indigo-100 to-white border border-indigo-300"><span class="block text-[10px] font-extrabold text-indigo-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-indigo-950 mt-1">0 / 0</strong><span class="block text-[10px] text-indigo-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
@@ -3533,9 +3566,11 @@
       const assignedTeachers = stats.filter(t => t.slots && t.slots.length);
       const lateSpreadTeachers = assignedTeachers.filter(t => t.slots.some(slot => finalWindow.has(slot.date))).length;
       document.getElementById('policy-roster-count').textContent = rosterCount;
-      document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' / ' + committees.length;
-      document.getElementById('policy-standby-count').textContent = completeStandbyDays + ' / ' + standbyEntries.length;
-      document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' / ' + assignedTeachers.length;
+      document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' من ' + committees.length;
+      document.getElementById('policy-standby-count').textContent = completeStandbyDays + ' من ' + standbyEntries.length;
+      document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + assignedTeachers.length;
+      const dailyRequirement = computePeakDailyCommitteeCount(committees);
+      document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + (dailyRequirement.peak * 2 + 3) + ' (مراقبان لكل لجنة + 3 احتياط)';
       const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
       const standbyShortages = standbyEntries.filter(list => !Array.isArray(list) || list.length < 3).length;
       const reviewNote = document.getElementById('policy-review-note');
