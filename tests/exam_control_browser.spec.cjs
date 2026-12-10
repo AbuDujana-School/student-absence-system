@@ -759,13 +759,21 @@ test("teacher directory filters and department cards remain readable in dark and
       cardBackground: getComputedStyle(card).backgroundImage,
       cardText: getComputedStyle(title).color,
       filterBackground: getComputedStyle(filter).backgroundColor,
-      filterText: getComputedStyle(filter).color
+      filterText: getComputedStyle(filter).color,
+      refreshText: getComputedStyle(document.getElementById("btn-exam-refresh")).color,
+      backText: getComputedStyle(document.getElementById("btn-back-school")).color,
+      importText: getComputedStyle(document.getElementById("btn-import-school-teachers")).color,
+      importPlaceholder: getComputedStyle(document.getElementById("bulk-omani"), "::placeholder").color
     };
   });
   expect(light.cardBackground).toContain("linear-gradient");
   expect(light.cardText).toBe("rgb(23, 32, 51)");
   expect(light.filterBackground).toBe("rgb(255, 255, 255)");
   expect(light.filterText).toBe("rgb(23, 32, 51)");
+  expect(light.refreshText).toBe("rgb(23, 32, 51)");
+  expect(light.backText).toBe("rgb(23, 32, 51)");
+  expect(light.importText).toBe("rgb(6, 95, 70)");
+  expect(light.importPlaceholder).toBe("rgb(100, 116, 139)");
   await page.screenshot({ path: path.join(output, "teachers-light.png"), fullPage: true, animations: "disabled" });
 
   await page.locator("#t-filter-subject").selectOption("الرياضيات");
