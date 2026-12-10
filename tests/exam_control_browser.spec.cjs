@@ -876,6 +876,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const targetHours = averageWorkHours * progress;");
   expect(html).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
   expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(html).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
+  expect(html).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
   expect(html).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
