@@ -31,6 +31,10 @@ const rpcMigration = fs.readFileSync(
   'supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql',
   'utf8'
 );
+const atomicAuditMigration = fs.readFileSync(
+  'supabase/migrations/20261209184403_exam_control_atomic_audit.sql',
+  'utf8'
+);
 
 assert.match(backend, /Bearer \(\[a-f0-9\]\{64\}\)/i, 'Only a valid 64-character app session token is accepted');
 assert.match(backend, /\.from\(["']app_sessions["']\)[\s\S]*?\.eq\(["']token_hash["'],\s*tokenHash\)/, 'The app session must be verified by its stored SHA-256 token hash');
@@ -46,6 +50,14 @@ assert.deepEqual(
 const rpcNames = [...backend.matchAll(/\.rpc\(\s*["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(rpcNames.length > 0, 'Exam Control must use its private RPC gateway');
 assert.ok(rpcNames.every(name => name.startsWith('exam_control_')), 'Every database RPC must be scoped to Exam Control');
+
+assert.doesNotMatch(
+  backend,
+  /\\.rpc\\(\\s*["']exam_control_log_event["']/,
+  'The Edge Function must not append a second audit write; the atomic save/access RPCs own their audit rows'
+);
+assert.match(atomicAuditMigration, /insert into exam_control\\.audit_events[\\s\\S]*?state_saved/i);
+assert.match(atomicAuditMigration, /insert into exam_control\\.audit_events[\\s\\S]*?teacher_access_updated/i);
 
 const getAccessStart = backend.indexOf('async function getAccess(');
 const getAccessEnd = backend.indexOf('function validExamPayload(', getAccessStart);
