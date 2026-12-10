@@ -1081,7 +1081,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         ]
       };
       document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal,#loginView")
-        .forEach(node => node.classList.add("hidden"));
+        .forEach(node => { node.classList.add("hidden"); node.style.setProperty("display", "none", "important"); });
       document.body.classList.remove("login-mode");
       document.body.style.overflow = "";
       renderClassesGrid();
