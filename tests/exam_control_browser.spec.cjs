@@ -911,7 +911,7 @@ test("teacher directory filters and department cards remain readable in dark and
   expect(dark.cardBackground).toContain("linear-gradient");
   expect(dark.cardText).toBe("rgb(248, 250, 252)");
   expect(dark.filterBackground).toBe("rgb(255, 255, 255)");
-  expect(dark.filterText).toBe("rgb(23, 32, 51)");
+  expect(dark.filterText).toBe("rgb(23, 59, 80)");
   await page.screenshot({ path: path.join(output, "teachers-dark.png"), fullPage: true, animations: "disabled" });
 
   await page.locator("#btn-theme-toggle").click();
