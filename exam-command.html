@@ -4317,7 +4317,10 @@
 
       const t1 = pickDry(state.teacherStats, null);
       if (!t1) { showToast('لا يوجد مرشح متاح للمراقب الأول دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
-      const oppositePool = ['عماني', 'وافد'].includes(t1.nat) ? state.teacherStats.filter(t => t.nat !== t1.nat) : state.teacherStats;
+      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
+      const oppositePool = hasConfirmedNationality(t1)
+        ? state.teacherStats.filter(t => hasConfirmedNationality(t) && t.nat !== t1.nat)
+        : state.teacherStats.filter(hasConfirmedNationality);
       const t2 = pickDry(oppositePool, t1.id) || pickDry(state.teacherStats, t1.id);
       if (!t2) { showToast('لا يوجد مرشح متاح للمراقب الثاني دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
 
