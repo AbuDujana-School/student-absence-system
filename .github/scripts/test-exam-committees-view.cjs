@@ -111,6 +111,7 @@ assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لج
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes("state.lastValidation.requiresReview"), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
+assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
 assert.ok(html.includes("state.standbyByDate?.[date] || []).length !== 3"), 'Print must require exactly three standby teachers for every active exam day');
 assert.ok(html.includes("const assignedIdx = examDayIdx + 1;"), 'Correction release must be the exact next exam day, not a later serialized day');
 assert.ok(html.includes("a.hours !== b.hours) return b.hours - a.hours"), 'Standby ranking must be descending by monitoring hours');
