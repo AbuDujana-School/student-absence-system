@@ -589,8 +589,40 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card).toBeVisible();
     await expect(card.locator("h3")).toBeVisible();
     await expect(card.locator("h3")).not.toBeEmpty();
+    await expect(card.locator("p")).toBeVisible();
+    await expect(card.locator("p")).not.toBeEmpty();
     await expect(card).toContainText("فتح وإدارة اللجان");
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
+
+    const visualState = await card.evaluate((element) => {
+      const heading = element.querySelector("h3");
+      const description = element.querySelector("p");
+      const icon = element.querySelector(":scope > div:first-child > div:first-child > span:first-child");
+      const headingStyle = getComputedStyle(heading);
+      const descriptionStyle = getComputedStyle(description);
+      const iconRect = icon.getBoundingClientRect();
+      return {
+        title: heading.textContent.trim(),
+        description: description.textContent.trim(),
+        cardOpacity: getComputedStyle(element).opacity,
+        headingColor: headingStyle.color,
+        headingOpacity: headingStyle.opacity,
+        headingDisplay: headingStyle.display,
+        descriptionOpacity: descriptionStyle.opacity,
+        descriptionDisplay: descriptionStyle.display,
+        iconWidth: iconRect.width,
+        iconHeight: iconRect.height
+      };
+    });
+    const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
+    expect(visualState.cardOpacity).toBe("1");
+    expect(visualState.headingOpacity).toBe("1");
+    expect(visualState.descriptionOpacity).toBe("1");
+    expect(visualState.headingDisplay).not.toBe("none");
+    expect(visualState.descriptionDisplay).not.toBe("none");
+    expect(visualState.headingColor).toBe(lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)");
+    expect(visualState.iconWidth).toBeGreaterThanOrEqual(38);
+    expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
   }
 
   const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
