@@ -703,3 +703,65 @@ test("manager can add a stage and an exam to the canonical schedule without losi
   expect(payload.examStages.some((stage) => stage.label === "الصف الخامس" && stage.sections === 5)).toBe(true);
   expect(payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
 });
+
+
+test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [
+      { id: "visual-math-1", name: "معلم رياضيات أول", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: ["2026/12/15"] },
+      { id: "visual-math-2", name: "معلم رياضيات ثانٍ", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات", excludedDates: [] }
+    ],
+    expat: []
+  };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(1);
+  await expect(page.locator("#t-filter-subject")).toBeVisible();
+  await expect(page.locator("#t-filter-excuse")).toBeVisible();
+
+  const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(output, { recursive: true });
+  const dark = await page.evaluate(() => {
+    const card = document.querySelector("#teacher-group-overview > section");
+    const title = card?.querySelector("b");
+    const filter = document.getElementById("t-filter-excuse");
+    return {
+      cardBackground: getComputedStyle(card).backgroundImage,
+      cardText: getComputedStyle(title).color,
+      filterBackground: getComputedStyle(filter).backgroundColor,
+      filterText: getComputedStyle(filter).color
+    };
+  });
+  expect(dark.cardBackground).toContain("linear-gradient");
+  expect(dark.cardText).toBe("rgb(248, 250, 252)");
+  expect(dark.filterBackground).toBe("rgb(255, 255, 255)");
+  expect(dark.filterText).toBe("rgb(23, 32, 51)");
+  await page.screenshot({ path: path.join(output, "teachers-dark.png"), fullPage: true, animations: "disabled" });
+
+  await page.evaluate(() => document.body.classList.add("theme-light"));
+  const light = await page.evaluate(() => {
+    const card = document.querySelector("#teacher-group-overview > section");
+    const title = card?.querySelector("b");
+    const filter = document.getElementById("t-filter-excuse");
+    return {
+      cardBackground: getComputedStyle(card).backgroundImage,
+      cardText: getComputedStyle(title).color,
+      filterBackground: getComputedStyle(filter).backgroundColor,
+      filterText: getComputedStyle(filter).color
+    };
+  });
+  expect(light.cardBackground).toContain("linear-gradient");
+  expect(light.cardText).toBe("rgb(23, 32, 51)");
+  expect(light.filterBackground).toBe("rgb(255, 255, 255)");
+  expect(light.filterText).toBe("rgb(23, 32, 51)");
+  await page.screenshot({ path: path.join(output, "teachers-light.png"), fullPage: true, animations: "disabled" });
+
+  await page.locator("#t-filter-subject").selectOption("الرياضيات");
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(2);
+  await page.locator("#t-filter-excuse").selectOption("has");
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+  await page.locator("#t-filter-excuse").selectOption("none");
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(1);
+});
