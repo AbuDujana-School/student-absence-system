@@ -3223,8 +3223,7 @@
       rows.forEach(function (committee) {
         if (includeGradeDividers && committee.grade !== previousGrade) {
           output.push('<tr class="daily-grade-divider"><td colspan="5">' +
-            dailyPrintGradeLabel(committee.grade) + ' — لجان ' +
-            (committee.grade === 'تاسع' ? '1 إلى 6' : (committee.grade === 'عاشر' ? '7 إلى 14' : '15 إلى 21')) +
+            'لجان ' + dailyPrintGradeLabel(committee.grade) +
             '</td></tr>');
           previousGrade = committee.grade;
         }
