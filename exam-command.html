@@ -1468,13 +1468,13 @@
 
         <section id="allocation-policy-overview" class="glass-light rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-300/80 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، والاحتياط اليومي.</p></div>
+            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب المراحل النشطة.</p></div>
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط اليومي</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">أيام اكتمل فيها 3 احتياط</span></article>
+            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط اليومي</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها احتياط المراحل النشطة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-indigo-100 to-white border border-indigo-300"><span class="block text-[10px] font-extrabold text-indigo-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-indigo-950 mt-1">0 / 0</strong><span class="block text-[10px] text-indigo-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -2595,7 +2595,11 @@
                 if (!rooms.has(room)) rooms.set(room, []);
                 rooms.get(room).push(group);
               });
-              const roomEntries = [...rooms.entries()];
+              const roomEntries = [...rooms.entries()].sort((a,b) => {
+                const aDefault = a[0] === 'القاعة نفسها', bDefault = b[0] === 'القاعة نفسها';
+                if (aDefault !== bDefault) return aDefault ? -1 : 1;
+                return a[0].localeCompare(b[0], 'ar');
+              });
               roomEntries.forEach(([room, roomGroups], roomIndex) => {
                 const subject = roomGroups.map(group => group.name.trim() + ': ' + group.subject.trim()).join('؛ ');
                 const subjKeys = [...new Set(roomGroups.flatMap(group => getG11SubjectKeys(group.subject, ex)))];
@@ -5478,15 +5482,41 @@
         const exId = trackAllBtn.dataset.g11TrackAll;
         const val = trackAllBtn.dataset.trackVal;
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
-        ExamConfig.G11_COMMITTEES.forEach(num => { state.g11CommitteeSubjects[exId][num] = val; });
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        ExamConfig.G11_COMMITTEES.forEach(num => {
+          state.g11CommitteeSubjects[exId][num] = val;
+          state.g11ClassSettings[exId][num] = { status: 'single', subject: val, groups: [] };
+        });
+        state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
         markDistributionDirty('تعديل مسارات لجان الحادي عشر');
         renderStage('grade11');
         return;
       }
       const allBtn = e.target.closest('[data-g11-all]');
-      if (allBtn) { state.g11Selection[allBtn.dataset.g11All] = ExamConfig.G11_COMMITTEES.slice(); markDistributionDirty('تعديل لجان الحادي عشر'); renderStage('grade11'); return; }
+      if (allBtn) {
+        const exId = allBtn.dataset.g11All;
+        state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        const exam = state.examSchedule.find(item => item.id === exId);
+        ExamConfig.G11_COMMITTEES.forEach(num => {
+          if (!state.g11ClassSettings[exId][num] || state.g11ClassSettings[exId][num].status === 'none') {
+            const subject = state.g11CommitteeSubjects?.[exId]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
+            state.g11ClassSettings[exId][num] = { status: 'single', subject, groups: [] };
+          }
+        });
+        markDistributionDirty('تعديل لجان الحادي عشر');
+        renderStage('grade11');
+        return;
+      }
       const noneBtn = e.target.closest('[data-g11-none]');
-      if (noneBtn) { state.g11Selection[noneBtn.dataset.g11None] = []; markDistributionDirty('تعديل لجان الحادي عشر'); renderStage('grade11'); }
+      if (noneBtn) {
+        const exId = noneBtn.dataset.g11None;
+        state.g11Selection[exId] = [];
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        ExamConfig.G11_COMMITTEES.forEach(num => { state.g11ClassSettings[exId][num] = { status: 'none', subject: '', groups: [] }; });
+        markDistributionDirty('تعديل لجان الحادي عشر');
+        renderStage('grade11');
+      }
     });
 
     document.getElementById('stage-exams-grid').addEventListener('change', (e) => {
@@ -5495,6 +5525,9 @@
         const exId = trackSel.dataset.g11Track, num = parseInt(trackSel.dataset.clsNum, 10);
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
         state.g11CommitteeSubjects[exId][num] = trackSel.value;
+        if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
+        state.g11ClassSettings[exId][num] = { status: 'single', subject: trackSel.value, groups: [] };
+        if (!(state.g11Selection[exId] || []).includes(num)) state.g11Selection[exId] = [...(state.g11Selection[exId] || []), num];
         markDistributionDirty('تعديل تخصص/مسار صف في الحادي عشر');
         renderStage('grade11');
         return;
@@ -5506,12 +5539,21 @@
       if (cb.checked && !arr.includes(num)) arr.push(num);
       if (!cb.checked) arr = arr.filter(x => x !== num);
       state.g11Selection[id] = arr;
+      if (!state.g11ClassSettings[id]) state.g11ClassSettings[id] = {};
+      if (cb.checked) {
+        const exam = state.examSchedule.find(item => item.id === id);
+        const subject = state.g11CommitteeSubjects?.[id]?.[num] || exam?.trackOptions?.[0] || exam?.subject || '';
+        state.g11ClassSettings[id][num] = { status: 'single', subject, groups: [] };
+      } else {
+        state.g11ClassSettings[id][num] = { status: 'none', subject: '', groups: [] };
+      }
       markDistributionDirty('تعديل شعب مادة اختيارية');
       renderStage('grade11');
     });
 
     document.getElementById('btn-g11-default').addEventListener('click', () => {
       state.g11Selection = defaultG11Selection();
+      state.g11ClassSettings = {};
       markDistributionDirty('تفعيل جميع لجان الحادي عشر');
       renderStage('grade11');
       showToast('تم تفعيل جميع اللجان السبع لكل مواد الحادي عشر', 'info');
