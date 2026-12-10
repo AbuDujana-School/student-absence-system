@@ -241,7 +241,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(0);
 
   await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#print-dropdown-menu")).toBeVisible();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
