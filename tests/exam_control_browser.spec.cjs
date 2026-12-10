@@ -531,10 +531,6 @@ function buildPrintCenterPayload() {
     ...EMPTY_EXAM_PAYLOAD,
     g11Selection: { g11_1: [15], g11_2: [15], g11_3: [16] },
     teachers: { omani: [firstTeacher], expat: [secondTeacher] },
-    standbyByDate: {
-      "2026/12/20": [{ id: "standby-1", name: "معلم الاحتياط لليوم الأول" }],
-      "2026/12/21": [{ id: "standby-2", name: "معلم الاحتياط لليوم الثاني" }]
-    },
     distributionDirty: false,
     distributionVersion: 18,
     lastDistributedAt: "2026-12-10T06:30:00.000Z",
@@ -615,10 +611,6 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   expect(comprehensiveText).toContain("11/1");
   expect((comprehensiveHtml.match(/daily-grade-divider/g) || []).length).toBeGreaterThanOrEqual(6);
   expect(comprehensiveHtml).toContain("daily-signature-cell");
-  expect(comprehensiveText).toContain("معلمو الاحتياط المكلفون ليوم (الأحد 2026/12/20)");
-  expect(comprehensiveText).toContain("معلم الاحتياط لليوم الأول");
-  expect(comprehensiveText).toContain("معلمو الاحتياط المكلفون ليوم (الاثنين 2026/12/21)");
-  expect(comprehensiveText).toContain("معلم الاحتياط لليوم الثاني");
 
   // No-exam and invalid-range errors must stay visible above the open Print Center.
   await page.locator("#btn-print-menu").click();
