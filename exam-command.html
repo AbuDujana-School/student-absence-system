@@ -2498,7 +2498,21 @@
             violations.push(`تكرار نفس المعلم في ${c.committeeLabel}`);
           }
           if (c.inv1.nat === c.inv2.nat && (c.inv1.nat === 'عماني' || c.inv1.nat === 'وافد')) {
-            warnings.push(`اللجنة غير مختلطة الجنسية لعدم توفر فئة مقابلة: ${c.committeeLabel}`);
+            const roster = [...state.teachers.omani, ...state.teachers.expat];
+            const hasEligibleOpposite = roster.some(t =>
+              t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
+              t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
+              t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
+              !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
+              !this.isGradingReleaseDay(t, c.date, releaseMap) &&
+              !committees.some(other => other.uid !== c.uid && other.date === c.date &&
+                (other.inv1?.id === t.id || other.inv2?.id === t.id))
+            );
+            if (hasEligibleOpposite) {
+              violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية: ${c.committeeLabel}`);
+            } else {
+              warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة: ${c.committeeLabel}`);
+            }
           }
           [c.inv1, c.inv2].forEach(inv => {
             if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
