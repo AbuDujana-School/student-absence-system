@@ -1747,7 +1747,7 @@ function buildEverySubjectKeyEligibilityPayload() {
   };
 }
 
-test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee"(async ({ page }) => {
+test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
