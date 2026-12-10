@@ -697,6 +697,21 @@
     body:not(.theme-light) #tab-teachers .glass-light :is(h2,h3,p) {
       color:#e6f1f5;
     }
+
+    /* White form controls need dark text in dark mode for readable values. */
+    body:not(.theme-light) #tab-teachers input:not([type="checkbox"]):not([type="radio"]),
+    body:not(.theme-light) #tab-teachers select,
+    body:not(.theme-light) #tab-teachers textarea {
+      color:#173b50 !important;
+      -webkit-text-fill-color:#173b50 !important;
+      caret-color:#087f68;
+    }
+    body:not(.theme-light) #tab-teachers input::placeholder,
+    body:not(.theme-light) #tab-teachers textarea::placeholder {
+      color:#647b88 !important;
+      -webkit-text-fill-color:#647b88 !important;
+      opacity:1;
+    }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
