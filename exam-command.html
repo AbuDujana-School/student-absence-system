@@ -655,6 +655,48 @@
     }
     #tab-home .glass-panel :is(h2,h3) { text-wrap:balance; }
     #tab-home .glass-panel :is(p,small) { line-height:1.7; }
+
+    /* Dark-mode polish for the teacher directory: keep panels and table
+       surfaces within the same glass palette while preserving white inputs. */
+    body:not(.theme-light) #tab-teachers .glass-light {
+      background:linear-gradient(145deg,rgba(20,58,73,.96),rgba(11,39,55,.94)) !important;
+      border-color:rgba(148,213,220,.24) !important;
+      box-shadow:0 14px 34px rgba(1,14,25,.28),inset 0 1px 0 rgba(255,255,255,.08) !important;
+      color:#e6f1f5 !important;
+    }
+    body:not(.theme-light) #tab-teachers .max-h-\\[440px\\] {
+      background:rgba(8,31,45,.94) !important;
+      border-color:rgba(148,213,220,.22) !important;
+    }
+    body:not(.theme-light) #tab-teachers table thead {
+      background:#183f50 !important;
+      color:#e8f4f6 !important;
+    }
+    body:not(.theme-light) #tab-teachers table thead th {
+      border-color:rgba(148,213,220,.18) !important;
+      color:#e8f4f6 !important;
+    }
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers tr {
+      background:rgba(255,255,255,.035) !important;
+      border-color:rgba(148,213,220,.13) !important;
+    }
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers tr:nth-child(even) {
+      background:rgba(255,255,255,.065) !important;
+    }
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers td {
+      border-color:rgba(148,213,220,.13) !important;
+      color:#dcebf0;
+    }
+    body:not(.theme-light) #tab-teachers .bg-teal-50 {
+      background:rgba(10,90,82,.28) !important;
+      border-color:rgba(45,212,191,.24) !important;
+    }
+    body:not(.theme-light) #tab-teachers .text-teal-900 {
+      color:#b9f3e8 !important;
+    }
+    body:not(.theme-light) #tab-teachers .glass-light :is(h2,h3,p) {
+      color:#e6f1f5;
+    }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
