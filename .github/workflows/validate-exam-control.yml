@@ -65,6 +65,11 @@ jobs:
               raise SystemExit("Legacy recovery key must remain available")
           if "exam-control" not in html:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
+          edge = Path("supabase/functions/exam-control/index.ts").read_text(encoding="utf-8")
+          if 'new Response(null, { status: 204, headers: corsHeaders })' not in edge:
+              raise SystemExit("Exam-control OPTIONS must return a bodyless 204 response")
+          if 'new Response("ok", { status: 204' in edge:
+              raise SystemExit("Invalid OPTIONS response body with status 204 detected")
           PY
           node --check /tmp/exam-command-inline.js
       - name: Validate Service Worker syntax and navigation behavior
