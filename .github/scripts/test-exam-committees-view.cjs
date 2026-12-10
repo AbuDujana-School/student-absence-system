@@ -48,7 +48,7 @@ assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing 
 assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
 assert.match(html, /function examViewerClassCode\(committee\)/);
-assert.ok(html.includes('if (grade === "تاسع") return "9/"'), 'Ninth-grade committee labels must preserve the requested visible order, e.g. 9/1');
+assert.ok(html.includes('if (stage?.id === "grade9") return "9/"'), 'Ninth-grade committee labels must preserve the requested visible order, e.g. 9/1');
 assert.ok(html.includes('function renderScheduleManager()'), 'The official schedule manager must render editable records');
 assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
 assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
