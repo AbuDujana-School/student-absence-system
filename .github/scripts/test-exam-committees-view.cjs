@@ -101,6 +101,8 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.match(html, /const allTeachers = \[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]\.filter\(t => \(t\.nat === 'عماني' \|\| t\.nat === 'وافد'\) && t\.classificationNeedsReview !== true\)/, 'Only verified nationalities and classified staff may enter the distribution engine');
 assert.ok(html.includes("classificationNeedsReview !== true"), 'Unclassified school staff must not enter the distribution engine until reviewed');
+assert.ok(html.includes("AllocationEngine.runStrategy(committees, allTeachers, allTeachers.filter(t => t.nat === 'عماني'), releaseMap, mode)"), 'Only verified and classified Omani teachers may enter the first-invigilator pool');
+assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(html.includes("groupId:'science'") && html.includes("groupId:'activities'") && html.includes("groupId:'specialists'") && html.includes("groupId:'career'") && html.includes("groupId:'technical'"), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
