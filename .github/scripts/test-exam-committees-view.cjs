@@ -83,21 +83,21 @@ const viewerMarkup = html.slice(start, end);
 assert.doesNotMatch(viewerMarkup, /btn-run-algo|btn-clear-teachers|btn-preset|data-g11-all|data-g11-none|data-comm-pick/, 'The viewer must not expose committee editing or admin controls');
 
 
-assert.match(html, /function classifySchoolDepartment\\(raw\\)/, 'School staff must be classified by their department');
-assert.match(html, /groupId:'science'[\\s\\S]*?groupId:'social'[\\s\\S]*?groupId:'math'[\\s\\S]*?groupId:'activities'/, 'Science, social studies, mathematics and life-skills departments must be grouped');
+assert.ok(html.includes("function classifySchoolDepartment(raw)"), 'School staff must be classified by department');
+assert.ok(["groupId:'science'","groupId:'social'","groupId:'math'","groupId:'activities'"].every(value => html.includes(value)), 'Science, social studies, mathematics and life-skills departments must be grouped');
 assert.ok(html.includes("if (/إدار|ادار|admin/.test(v))return{excluded:true}"), 'Administration staff must be excluded from invigilation import');
-assert.match(html, /test\\|تست/, 'Test accounts must be excluded from the school directory import');
-assert.match(html, /getBlockedKeys\\(subject, directoryGroup\\)/, 'Subject restrictions must use the imported department group');
+assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
+assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
-assert.match(html, /async function readSchoolTeacherDirectory\\(\\)[\\s\\S]*?indexedDB\\.open\\('abuDujanaOffline',1\\)[\\s\\S]*?readonly/, 'School directory must be read from the local snapshot only');
-assert.match(html, /id="btn-import-school-teachers"/, 'The explicit read-only school directory import action must exist');
-assert.match(html, /data-row-name=/, 'Imported teacher names must be editable inside the exam control');
-assert.match(html, /value="غير محدد"/, 'Unknown nationality must be reviewable');
-assert.match(html, /filter\\(t => t\\.nat === 'عماني' \\|\\| t\\.nat === 'وافد'\\)/, 'Unverified nationality must not enter the distribution engine');
-assert.doesNotMatch(html, /id="btn-clear-teachers"|id="btn-delete-all-teachers"/, 'Bulk deletion must be removed from the teacher management area');
-assert.match(html, /securityAction.*clearExamTeachers/, 'The security-only deletion route must be supported');
-assert.match(index, /securityAction=clearExamTeachers/, 'Bulk deletion entry must live in the school security section');
+assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline',1)") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
+assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-only school directory import action must exist');
+assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
+assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
+assert.ok(html.includes("filter(t => t.nat === 'عماني' || t.nat === 'وافد')"), 'Unverified nationality must not enter the distribution engine');
+assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
+assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
+assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
 
 console.log('Exam committees view separation tests passed.');
