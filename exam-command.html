@@ -1124,7 +1124,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-black text-white">إدارة جدول الاختبارات الرسمي</h2>
-            <p class="text-sm text-slate-300 mt-1">هذا الجدول هو مرجع مواعيد الكنترول. تُحفظ التعديلات في نفس بيانات الكنترول السحابية.</p>
+            <p class="text-sm text-slate-300 mt-1">اختر الصف ثم راجع أيام الاختبارات وفتراتها. ينتهي جدول كل مرحلة وفق آخر يوم اختبار لها، دون إنشاء لجان في الأيام التالية.</p>
           </div>
           <span id="schedule-record-count" class="bg-teal-400/15 text-teal-200 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold">29 اختباراً</span>
         </div>
@@ -1134,19 +1134,18 @@
       </div>
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
-        <h3 class="font-black text-white">المراحل الدراسية</h3>
+        <h3 class="font-black text-white">اختر المرحلة الدراسية</h3>
         <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_120px_auto] gap-2 pt-3 border-t border-white/10">
-          <input id="schedule-new-stage-label" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" placeholder="اسم المرحلة الجديدة (مثال: الصف الخامس)" maxlength="50" />
-          <input id="schedule-new-stage-sections" type="number" min="1" max="100" value="5" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="عدد الفصول" />
-          <button id="btn-schedule-add-stage" type="button" class="rounded-xl bg-teal-600 hover:bg-teal-500 text-white px-4 py-2 text-sm font-black">إضافة مرحلة</button>
+        <div class="hidden" aria-hidden="true">
+          <input id="schedule-new-stage-label" maxlength="50" />
+          <input id="schedule-new-stage-sections" type="number" value="5" />
+          <button id="btn-schedule-add-stage" type="button">إضافة مرحلة</button>
         </div>
-        <p class="text-[11px] text-slate-300">تُخصص أرقام لجان جديدة غير مستخدمة عند إضافة المرحلة، ولا يُعاد ترقيم اللجان الحالية.</p>
       </div>
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-black text-white">بيانات الاختبارات</h3>
+          <h3 id="schedule-selected-stage-title" class="font-black text-white">جدول الصف التاسع</h3>
           <div class="flex flex-wrap gap-2">
             <select id="schedule-new-exam-stage" class="rounded-xl bg-white text-slate-900 px-3 py-2 text-sm font-bold" aria-label="مرحلة الاختبار الجديد"></select>
             <button id="btn-schedule-add-exam" type="button" class="rounded-xl bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 text-sm font-black">＋ إضافة اختبار</button>
@@ -4160,6 +4159,7 @@
     }
 
     let scheduleEditorBaseline = null;
+    let scheduleManagerStageId = 'grade9';
 
     function scheduleDateDay(dateValue) {
       const parts = String(dateValue || '').split('/');
@@ -4173,40 +4173,114 @@
       return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
     }
 
+    function renderG11SectionSettingsEditor(exam, stage) {
+      const numbers = stage.committeeNumbers || [];
+      return '<div class="mt-3 rounded-xl border border-teal-200/30 bg-slate-950/20 p-3">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><b class="text-xs text-teal-100">تحديد الاختبارات لكل شعبة في هذا اليوم والفترة</b><span class="text-[10px] text-slate-300">اختر: لا يوجد اختبار / مادة واحدة / مجموعات</span></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">' +
+        numbers.map((num,index) => {
+          const setting = getG11SectionSetting(exam, num);
+          const cls = '11/' + (index + 1);
+          const status = setting.status;
+          const subjectInput = status === 'single'
+            ? '<label class="block text-[10px] text-slate-300 mt-2">المادة<input data-g11-class-subject data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" value="' + SecurityUtils.escapeHtml(setting.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs" placeholder="اسم المادة" /></label>'
+            : '';
+          const groupRows = status === 'groups' ? '<div class="space-y-2 mt-2">' + setting.groups.map((group,groupIndex) =>
+            '<div class="rounded-lg border border-white/15 bg-white/5 p-2 space-y-1.5">' +
+              '<div class="flex items-center justify-between gap-2"><b class="text-[10px] text-teal-100">' + SecurityUtils.escapeHtml(group.name || ('مجموعة ' + (groupIndex + 1))) + '</b>' +
+                (setting.groups.length > 2 ? '<button type="button" data-g11-remove-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" class="text-[10px] text-rose-200">حذف المجموعة</button>' : '') +
+              '</div>' +
+              '<input data-g11-group-field="name" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.name) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="اسم المجموعة: أ / ب" />' +
+              '<input data-g11-group-field="subject" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.subject) + '" maxlength="120" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="مادة هذه المجموعة" />' +
+              '<input data-g11-group-field="room" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.room) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="القاعة نفسها أو اسم القاعة" />' +
+            '</div>'
+          ).join('') + '<button type="button" data-g11-add-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="w-full rounded-lg border border-teal-200/40 text-teal-100 py-1.5 text-[10px] font-bold">＋ إضافة مجموعة أخرى</button></div>' : '';
+          return '<section class="rounded-xl bg-white/10 border border-white/15 p-2.5">' +
+            '<div class="flex items-center justify-between gap-2"><b class="text-sm font-black text-white" dir="ltr">' + cls + '</b>' +
+            '<span class="text-[9px] font-bold text-slate-300">' + (status === 'none' ? 'مستبعدة من هذه الفترة' : status === 'groups' ? setting.groups.length + ' مجموعات' : 'اختبار واحد') + '</span></div>' +
+            '<select data-g11-class-status data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="mt-2 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs font-bold">' +
+              '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>لا يوجد اختبار</option>' +
+              '<option value="single" ' + (status === 'single' ? 'selected' : '') + '>مادة واحدة</option>' +
+              '<option value="groups" ' + (status === 'groups' ? 'selected' : '') + '>تقسيم إلى مجموعات</option>' +
+            '</select>' + subjectInput + groupRows + '</section>';
+        }).join('') + '</div></div>';
+    }
+
     function renderScheduleManager() {
       const stageList = document.getElementById('schedule-stage-list');
       const rows = document.getElementById('schedule-exam-rows');
       if (!stageList || !rows) return;
-      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً';
-      document.getElementById('schedule-new-exam-stage').innerHTML = state.examStages.map(stage => '<option value="' + SecurityUtils.escapeHtml(stage.id) + '">' + SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
-      stageList.innerHTML = state.examStages.map(stage => {
-        const count = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
-        return '<div class="rounded-xl bg-white/10 border border-white/15 p-3 space-y-2">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[11px] text-slate-300">' + count + ' اختبارات • ' + (stage.committeeNumbers || []).length + ' فصول</span>' +
-          '<button type="button" data-open-managed-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-xs font-bold rounded-lg bg-teal-500/20 text-teal-100 border border-teal-300/30 px-2.5 py-1.5">فتح اللجان</button></div>' +
-          '<div class="grid grid-cols-[1fr_76px_auto] gap-1.5 items-center">' +
-          '<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50" class="min-w-0 rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="اسم المرحلة" />' +
-          '<input data-stage-sections="' + SecurityUtils.escapeHtml(stage.id) + '" type="number" min="1" max="100" value="' + Number(stage.sections || (stage.committeeNumbers || []).length) + '" class="w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs font-bold" aria-label="عدد الفصول" />' +
-          '<button type="button" data-update-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="rounded-lg bg-indigo-600 text-white px-2 py-2 text-[11px] font-black">تحديث</button></div></div>';
+      const fixedStages = ['grade9','grade10','grade11']
+        .map(id => state.examStages.find(stage => stage.id === id))
+        .filter(Boolean);
+      if (!fixedStages.some(stage => stage.id === scheduleManagerStageId)) scheduleManagerStageId = fixedStages[0]?.id || 'grade9';
+      const selectedStage = state.examStages.find(stage => stage.id === scheduleManagerStageId);
+      const selectedExams = state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId)
+        .slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً في المراحل الثلاث';
+      document.getElementById('schedule-new-exam-stage').innerHTML = fixedStages.map(stage =>
+        '<option value="' + SecurityUtils.escapeHtml(stage.id) + '" ' + (stage.id === scheduleManagerStageId ? 'selected' : '') + '>' +
+        SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
+      stageList.innerHTML = fixedStages.map(stage => {
+        const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
+        const lastDate = exams.length ? exams[exams.length - 1].date : '';
+        const active = stage.id === scheduleManagerStageId;
+        const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
+        const note = stage.id === 'grade11' ? 'تحكم مستقل في الشعب والمواد والمجموعات' : 'جميع الشعب تدخل تلقائيًا في كل اختبار';
+        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right rounded-2xl border-2 p-3 sm:p-4 transition ' +
+          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
+          '<div class="flex items-center justify-between gap-2"><span class="text-lg font-black text-white">' + title + '</span>' +
+          '<span class="rounded-xl px-3 py-1 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
+          '<div class="mt-2 text-[11px] text-slate-200">' + exams.length + ' اختبارات • ' + note + '</div>' +
+          '<div class="mt-1 text-[10px] text-slate-300">' + (lastDate ? 'آخر اختبار: ' + SecurityUtils.escapeHtml(lastDate) : 'لا توجد اختبارات') + '</div></button>';
       }).join('');
-      rows.innerHTML = state.examSchedule.slice().sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.grade.localeCompare(b.grade)).map(ex => {
-        const assigned = (state.assignments || []).some(c => c.examId === ex.id);
-        return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
-          '<label class="text-[11px] text-slate-200 font-bold">المرحلة<select data-field="stageId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm">' +
-          state.examStages.map(st => '<option value="' + SecurityUtils.escapeHtml(st.id) + '" ' + (st.id === ex.stageId ? 'selected' : '') + '>' + SecurityUtils.escapeHtml(st.label) + '</option>').join('') + '</select></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="100" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-          '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
-          '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف</button></div></div>';
-      }).join('') || '<p class="text-sm text-slate-300">لا توجد اختبارات مضافة بعد.</p>';
-      document.getElementById('schedule-save-status').textContent = 'آخر حفظ سحابي حسب حالة الاتصال. عدد الاختبارات: ' + state.examSchedule.length;
+
+      const title = selectedStage
+        ? (selectedStage.id === 'grade9' ? 'جدول الصف التاسع' : selectedStage.id === 'grade10' ? 'جدول الصف العاشر' : 'جدول الصف الحادي عشر')
+        : 'جدول الاختبارات';
+      document.getElementById('schedule-selected-stage-title').textContent = title;
+      const byDate = new Map();
+      selectedExams.forEach(ex => {
+        if (!byDate.has(ex.date)) byDate.set(ex.date, []);
+        byDate.get(ex.date).push(ex);
+      });
+      const dayHtml = [...byDate.entries()].map(([date, dayExams]) => {
+        dayExams.sort((a,b) => a.startMin - b.startMin || a.id.localeCompare(b.id));
+        const day = dayExams[0]?.day || scheduleDateDay(date);
+        const examHtml = dayExams.map(ex => {
+          const assigned = (state.assignments || []).some(c => c.examId === ex.id);
+          const period = getExamPeriodLabel(ex);
+          const periodOptions = ['auto','1','2','3'].map(value =>
+            '<option value="' + value + '" ' + ((String(ex.periodId || 'auto') === value) ? 'selected' : '') + '>' +
+              (value === 'auto' ? 'تلقائي حسب الوقت' : value === '1' ? 'الفترة الأولى' : value === '2' ? 'الفترة الثانية' : 'الفترة الثالثة') +
+            '</option>').join('');
+          const groupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
+          return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
+            '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">' +
+              '<label class="text-[11px] text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+              '<label class="text-[11px] text-slate-200 font-bold">الفترة<input type="hidden" data-field="periodId" value="' + SecurityUtils.escapeHtml(ex.periodId || '') + '" /><select data-period-select class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
+              '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
+                '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
+            '</div>' + groupEditor + '</div>';
+        }).join('');
+        return '<section class="rounded-2xl border border-white/15 bg-slate-950/20 p-3 sm:p-4 space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">' +
+            '<div class="font-black text-white">' + SecurityUtils.escapeHtml(day) + ' <span class="text-xs text-slate-300">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
+            '<span class="text-[10px] font-bold text-slate-300">' + dayExams.length + ' فترات اختبار مسجلة</span></div>' +
+          examHtml + '</section>';
+      }).join('');
+      rows.innerHTML = dayHtml || '<p class="text-sm text-slate-300 rounded-xl border border-white/15 bg-white/5 p-4">لا توجد اختبارات لهذا الصف بعد. أضف اختبارًا لتحديد تاريخه وفترته.</p>';
+      document.getElementById('schedule-save-status').textContent =
+        'الصف المختار: ' + (selectedStage?.label || '') + ' • ' + selectedExams.length +
+        ' اختبارات. ينتهي الجدول عند آخر يوم مسجل لهذه المرحلة فقط.';
     }
 
     function openScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
-      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
       switchTab('schedule');
     }
