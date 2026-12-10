@@ -1395,7 +1395,7 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-math", name: "معلم الرياضيات", subject: "الرياضيات", directoryGroup: "math" },
     { id: "family-science", name: "معلم العلوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
     { id: "family-social", name: "معلم الدراسات الاجتماعية", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
-    { id: "family-activities", name: "معلم المهارات الحياتية", subject: "مهارات حياتية (شامل: تقنية المعلومات/رياضة/فنون/موسيقى)", directoryGroup: "activities" }
+    { id: "family-life-skills", name: "معلم المهارات الحياتية", subject: "المهارات الحياتية", directoryGroup: "activities-life-skills" }
   ];
   const teachers = [
     ...restricted,
@@ -1414,7 +1414,8 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-math-exam", subject: "الرياضيات", subjKeys: ["الرياضيات"], startMin: 480, endMin: 600 },
     { id: "family-science-exam", subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 600, endMin: 720 },
     { id: "family-social-exam", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"], startMin: 720, endMin: 840 },
-    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 }
+    { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 },
+    { id: "family-life-skills-exam", subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"], startMin: 960, endMin: 1080 }
   ].map(exam => ({
     ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
     start: "08:00", end: "10:00", hours: 2
@@ -1445,18 +1446,19 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
   ), { timeout: 10000 }).toBe(true);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
   ).at(-1).payload;
   const blockedByExam = {
     "family-math-exam": "family-math",
     "family-science-exam": "family-science",
     "family-social-exam": "family-social",
-    "family-activities-exam": "family-activities"
+    "family-activities-exam": "family-activities",
+    "family-life-skills-exam": "family-life-skills"
   };
   for (const assignment of saved.assignments) {
     const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
@@ -1469,8 +1471,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم الرياضيات");
   await expect(dayCard).not.toContainText("معلم العلوم");
   await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
-  await expect(dayCard).not.toContainText("معلم المهارات الحياتية");
-  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
+  await expect(dayCard).toContainText("الاحتياط (5 / 5)");
 });
 
 
@@ -1790,7 +1791,8 @@ function buildEverySubjectKeyEligibilityPayload() {
     { key: "تقنية المعلومات", group: "activities-it", family: "activities", name: "معلم تقنية المعلومات" },
     { key: "الرياضة المدرسية", group: "activities-sports", family: "activities", name: "معلم الرياضة المدرسية" },
     { key: "الفنون التشكيلية", group: "activities-arts", family: "activities", name: "معلم الفنون التشكيلية" },
-    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" }
+    { key: "المهارات الموسيقية", group: "activities-music", family: "activities", name: "معلم المهارات الموسيقية" },
+    { key: "المهارات الحياتية", group: "activities-life-skills", family: "life-skills", name: "معلم المهارات الحياتية" }
   ];
   const restricted = cases.map((item, index) => ({
     id: `subject-key-teacher-${index + 1}`,
@@ -1846,7 +1848,7 @@ function buildEverySubjectKeyEligibilityPayload() {
   };
 }
 
-test("every science, social-studies, mathematics, and life-skills sub-subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
+test("every science, social-studies, mathematics, activity, and standalone life-skills subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1854,12 +1856,12 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 15
   ), { timeout: 15000 }).toBe(true);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 14
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 15
   ).at(-1).payload;
   const restricted = [
     ["الفيزياء", "subject-key-teacher-1"],
@@ -1875,7 +1877,8 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
     ["تقنية المعلومات", "subject-key-teacher-11"],
     ["الرياضة المدرسية", "subject-key-teacher-12"],
     ["الفنون التشكيلية", "subject-key-teacher-13"],
-    ["المهارات الموسيقية", "subject-key-teacher-14"]
+    ["المهارات الموسيقية", "subject-key-teacher-14"],
+    ["المهارات الحياتية", "subject-key-teacher-15"]
   ];
   for (let index = 0; index < restricted.length; index += 1) {
     const assignment = saved.assignments.find(item => item.uid === `subject-key-exam-${index + 1}_c${index + 1}`);
