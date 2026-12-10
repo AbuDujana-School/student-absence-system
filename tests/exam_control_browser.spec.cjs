@@ -205,12 +205,10 @@ test("school integration uses the in-memory session bridge when sessionStorage i
   expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
 });
 
-test("general system administrator opens the manager view and saves only to the mocked API", async ({ page }) => {
+test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  // The status label may advance from "إدارة" to "تم الحفظ" as soon as
-  // the one-time migration snapshot is persisted; the manager-only control is stable.
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await expect(page.locator("#tab-home")).toBeVisible();
 
@@ -220,12 +218,17 @@ test("general system administrator opens the manager view and saves only to the 
   await page.locator('[data-tab="home"]').click();
   await page.locator('#tab-home [data-open-stage="grade11"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
-  await expect(page.locator("#btn-g11-default")).toBeVisible();
-  await expect(page.locator("#btn-g11-default")).toBeEnabled();
-  await page.locator('[data-toggle-checklist="g11_1"]').click();
-  await expect(page.locator('#tab-stage select[data-g11-track]:enabled').first()).toBeEnabled();
+  await expect(page.locator("#btn-g11-default")).toBeHidden();
 
-  await page.locator("#btn-g11-default").click();
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade11"]').click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(13);
+  const firstGrade11Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
+  const firstGrade11ExamId = await firstGrade11Exam.getAttribute("data-exam-id");
+  await firstGrade11Exam.locator('[data-g11-class-status][data-class-num="15"]').selectOption("none");
+  await page.locator("#btn-schedule-save").click();
+
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const saveCalls = calls.filter((call) => call.action === "save_state");
   const saveCall = saveCalls[1];
@@ -233,7 +236,8 @@ test("general system administrator opens the manager view and saves only to the 
   expect(saveCall.expected_revision).toBe(5);
   expect(saveCall.payload.schemaVersion).toBe(6);
   expect(saveCall.payload.examSchedule).toHaveLength(29);
-  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain('g11_13');
+  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+  expect(saveCall.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
 
@@ -973,11 +977,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(html).toContain("t.standbyPeriods.push(group.key)");
-  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(html).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
-  expect(html).toContain("if (a.hours !== b.hours) return b.hours - a.hours;");
+  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
   expect(html).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
