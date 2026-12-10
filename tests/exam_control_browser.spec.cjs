@@ -1005,3 +1005,82 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("body")).toHaveClass(/theme-light/);
   await page.screenshot({ path: path.join(output, "allocation-policy-light.png"), fullPage: true, animations: "disabled" });
 });
+
+
+function buildExactCoveragePayload() {
+  const teachers = Array.from({ length: 24 }, (_, index) => ({
+    id: `exact-coverage-teacher-${index + 1}`,
+    name: `معلم تغطية ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "coverage-day-1", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار تجريبي أول", subjKeys: ["اختبار تجريبي أول"] },
+    { id: "coverage-day-2", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اختبار تجريبي ثانٍ", subjKeys: ["اختبار تجريبي ثانٍ"] }
+  ];
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("exact monitor-seat coverage keeps every retained teacher assigned through fairness passes", async ({ page }) => {
+  const payload = buildExactCoveragePayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ).at(-1).payload;
+  expect(saved.assignments).toHaveLength(12);
+
+  const assignedTeacherIds = new Set();
+  const byTeacherAndDate = new Set();
+  const dateByUid = new Map();
+  for (const exam of payload.examSchedule) {
+    for (let committee = 1; committee <= 6; committee++) {
+      dateByUid.set(`${exam.id}_c${committee}`, exam.date);
+    }
+  }
+  for (const assignment of saved.assignments) {
+    const date = dateByUid.get(assignment.uid);
+    expect(date).toBeTruthy();
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      expect(teacherId).toBeTruthy();
+      assignedTeacherIds.add(teacherId);
+      const key = teacherId + "|" + date;
+      expect(byTeacherAndDate.has(key)).toBe(false);
+      byTeacherAndDate.add(key);
+    }
+  }
+
+  // 12 committees × 2 seats = 24 seats, exactly matching the retained roster.
+  expect(assignedTeacherIds.size).toBe(24);
+  expect([...assignedTeacherIds].sort()).toEqual(
+    Array.from({ length: 24 }, (_, index) => `exact-coverage-teacher-${index + 1}`).sort()
+  );
+  await expect(page.locator("#policy-roster-count")).toHaveText("24");
+  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+  await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
+});
