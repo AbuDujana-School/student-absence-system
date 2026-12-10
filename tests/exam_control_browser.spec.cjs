@@ -1076,7 +1076,6 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const afternoonCounts = [...workload.values()].map(stat => stat.afternoonCount);
   const afternoonSpread = Math.max(...afternoonCounts) - Math.min(...afternoonCounts);
   expect(afternoonSpread).toBeLessThanOrEqual(1);
-  }
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
