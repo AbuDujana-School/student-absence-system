@@ -1762,6 +1762,9 @@
         }
         renderAll();
         switchTab('home');
+        if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
+          openScheduleManager();
+        }
         document.body.classList.remove('exam-booting');
         document.getElementById('exam-boot-overlay')?.classList.add('hidden');
         setExamCloudStatus(examCloudAccess.canManage ? 'إدارة • مزامنة سحابية' : 'اطلاع • بيانات مباشرة', 'good');
