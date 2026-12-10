@@ -6451,6 +6451,8 @@ function readAppAuthToken() {
 // Same-document bridge for isolated modules that need the active app session.
 // This also supports browsers where sessionStorage is blocked but memory auth works.
 window.getExamControlSessionToken = readAppAuthToken;
+// Expose only the server-verified principal returned by app_login/app_session.
+window.getExamControlSessionPrincipal = function () { return appAuthSession?.principal || null; };
 function clearAppAuthSession() { appAuthSession = null; try { sessionStorage.removeItem(APP_AUTH_SESSION_KEY); } catch (error) {} }
 function hasUnexpiredAppAuthSession() {
   const session = appAuthSession;
