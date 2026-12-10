@@ -2739,7 +2739,7 @@
       let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
 
       for (const mode of strategies) {
-        const res = AllocationEngine.runStrategy(committees, allTeachers, state.teachers.omani, releaseMap, mode);
+        const res = AllocationEngine.runStrategy(committees, allTeachers, allTeachers.filter(t => t.nat === 'عماني'), releaseMap, mode);
         if (res.ok) {
           if (!bestResult || res.compositeScore > bestResult.compositeScore) {
             bestResult = res;
@@ -4271,7 +4271,7 @@
     document.getElementById('btn-apply-bulk-subject').addEventListener('click', () => {
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const subj = document.getElementById('bulk-assign-subject').value;
-      [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) t.subject = subj; });
+      [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) { const group = classifySchoolDepartment(subj); t.subject = subj; t.directoryGroup = group.groupId || 'unclassified'; t.directoryGroupLabel = group.groupLabel || 'موظفون آخرون'; t.classificationNeedsReview = group.groupId === 'unclassified'; } });
       markDistributionDirty(`تعديل تخصص ${state.selectedTeacherIds.size} معلم`);
       renderTeachers();
       showToast(`تم تعيين "${subj}" للمحددين`, 'success');
