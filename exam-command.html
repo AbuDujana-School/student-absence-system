@@ -5241,45 +5241,56 @@
         renderScheduleManager();
       }
     });
-    document.getElementById('schedule-exam-rows').addEventListener('change', event => {
-      const statusSelect = event.target.closest('[data-g11-class-status]');
-      const classSubject = event.target.closest('[data-g11-class-subject]');
-      const groupField = event.target.closest('[data-g11-group-field]');
-      if (!statusSelect && !classSubject && !groupField) return;
+    function applyG11ScheduleField(source, shouldRender) {
       captureScheduleEditorRows();
-      const source = statusSelect || classSubject || groupField;
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
       if (!exam) return;
       const setting = getG11SectionSetting(exam, num);
-      if (statusSelect) {
-        setting.status = statusSelect.value;
+      if (source.matches('[data-g11-class-status]')) {
+        setting.status = source.value;
         if (setting.status === 'none') setting.groups = [];
         if (setting.status === 'single' && !setting.subject) setting.subject = exam.subject || '';
         if (setting.status === 'groups' && setting.groups.length < 2) {
-          const oldSubject = setting.subject || exam.subject || '';
+          const defaultSubject = setting.subject || exam.subject || '';
           setting.groups = [
-            { id: 'group-1', name: 'المجموعة أ', subject: oldSubject, room: 'القاعة نفسها' },
+            { id: 'group-1', name: 'المجموعة أ', subject: defaultSubject, room: 'القاعة نفسها' },
             { id: 'group-2', name: 'المجموعة ب', subject: '', room: 'القاعة نفسها' }
           ];
         }
-      } else if (classSubject) {
+      } else if (source.matches('[data-g11-class-subject]')) {
         setting.status = 'single';
-        setting.subject = classSubject.value.trim();
+        setting.subject = source.value.trim();
       } else {
-        const index = Number(groupField.dataset.groupIndex);
-        const field = groupField.dataset.g11GroupField;
+        const index = Number(source.dataset.groupIndex);
+        const field = source.dataset.g11GroupField;
         if (!setting.groups[index] || !['name','subject','room'].includes(field)) return;
         setting.status = 'groups';
-        setting.groups[index][field] = groupField.value.trim();
+        setting.groups[index][field] = source.value.trim();
       }
       state.g11ClassSettings[exam.id] = state.g11ClassSettings[exam.id] || {};
       state.g11ClassSettings[exam.id][num] = setting;
       const selected = new Set((state.g11Selection[exam.id] || []).map(Number));
       if (setting.status === 'none') selected.delete(num); else selected.add(num);
       state.g11Selection[exam.id] = [...selected].sort((a,b) => a-b);
-      markDistributionDirty('تعديل اختيار اختبار أو مادة لشعبة الحادي عشر');
-      renderScheduleManager();
+      if (shouldRender) {
+        markDistributionDirty('تعديل اختيار اختبار أو مادة لشعبة الحادي عشر');
+        renderScheduleManager();
+      }
+    }
+
+    document.getElementById('schedule-exam-rows').addEventListener('input', event => {
+      const field = event.target.closest('[data-g11-class-subject], [data-g11-group-field]');
+      if (field) applyG11ScheduleField(field, false);
+    });
+
+    document.getElementById('schedule-exam-rows').addEventListener('change', event => {
+      const field = event.target.closest('[data-g11-class-status], [data-g11-class-subject], [data-g11-group-field]');
+      if (!field) return;
+      applyG11ScheduleField(field, field.matches('[data-g11-class-status]'));
+      if (!field.matches('[data-g11-class-status]')) {
+        markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
+      }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
       const button = event.target.closest('[data-schedule-stage]');
