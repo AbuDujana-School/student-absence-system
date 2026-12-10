@@ -1462,6 +1462,9 @@
           });
           state.g11Selection = migrated;
         }
+        ExamConfig.EXAMS_G11.forEach(ex => {
+          if (!Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = ExamConfig.G11_COMMITTEES.slice();
+        });
         if (parsed.g11CommitteeSubjects && typeof parsed.g11CommitteeSubjects === 'object') {
           const base = defaultG11CommitteeSubjects();
           Object.entries(parsed.g11CommitteeSubjects).forEach(([exId, clsMap]) => {
@@ -3151,6 +3154,10 @@
         const old = state.examSchedule.find(ex => ex.id === id);
         const stageId = row.querySelector('[data-field="stageId"]').value;
         const stage = state.examStages.find(item => item.id === stageId);
+        if (old && old.stageId !== stageId && (state.assignments || []).some(item => item.examId === id)) {
+          showToast('لا يمكن نقل اختبار مرتبط بتكليفات من مرحلة إلى أخرى؛ سيؤدي ذلك إلى تغيير معرفات اللجان. أبقِ الاختبار في مرحلته أو عالج التكليفات أولاً.', 'error');
+          return;
+        }
         const subject = row.querySelector('[data-field="subject"]').value.trim();
         const date = row.querySelector('[data-field="date"]').value.replace(/-/g, '/');
         const start = row.querySelector('[data-field="start"]').value;
