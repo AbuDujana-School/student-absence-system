@@ -593,6 +593,47 @@ function buildPrintCenterPayload() {
     assignments
   };
 }
+
+function buildAllocationPolicyPayload() {
+  const teachers = Array.from({ length: 112 }, (_, index) => ({
+    id: `allocation-teacher-${index + 1}`,
+    name: `معلم توزيع ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "غير محدد (يراقب الكل)",
+    excludedDates: []
+  }));
+  const dates = {
+    g9: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g10: ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"],
+    g11: ["2026/12/20", "2026/12/21", "2026/12/21", "2026/12/22", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/27", "2026/12/28", "2026/12/28", "2026/12/29", "2026/12/30"]
+  };
+  const g11Selection = Object.fromEntries(Array.from({ length: 13 }, (_, index) => [`g11_${index + 1}`, [15, 16, 17, 18, 19, 20, 21]]));
+  const dateByUid = new Map();
+  dates.g9.forEach((date, examIndex) => {
+    for (let number = 1; number <= 6; number++) dateByUid.set(`g9_${examIndex + 1}_c${number}`, date);
+  });
+  dates.g10.forEach((date, examIndex) => {
+    for (let number = 7; number <= 14; number++) dateByUid.set(`g10_${examIndex + 1}_c${number}`, date);
+  });
+  dates.g11.forEach((date, examIndex) => {
+    for (let number = 15; number <= 21; number++) dateByUid.set(`g11_${examIndex + 1}_c${number}`, date);
+  });
+  return {
+    payload: {
+      ...EMPTY_EXAM_PAYLOAD,
+      g11Selection,
+      teachers: {
+        omani: teachers.filter(teacher => teacher.nat === "عماني"),
+        expat: teachers.filter(teacher => teacher.nat === "وافد")
+      },
+      distributionDirty: true,
+      assignments: null
+    },
+    dateByUid,
+    nationalityById: new Map(teachers.map(teacher => [teacher.id, teacher.nat]))
+  };
+}
+
 test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -821,4 +862,35 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
   expect(html).toContain("if (!validation.ok) return { ok: false, error:");
   expect(html).toContain("state.lastValidation.requiresReview");
+});
+
+
+test("allocation engine enforces daily staffing, mixed pairs, one duty per day, three standbys and workload spread", async ({ page }) => {
+  const fixture = buildAllocationPolicyPayload();
+  const calls = await openExam(page, { role: "admin", payload: fixture.payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(saved.assignments).toHaveLength(203);
+
+  const byTeacherAndDate = new Set();
+  for (const assignment of saved.assignments) {
+    expect(assignment.inv1Id).toBeTruthy();
+    expect(assignment.inv2Id).toBeTruthy();
+    expect(fixture.nationalityById.get(assignment.inv1Id)).not.toBe(fixture.nationalityById.get(assignment.inv2Id));
+    const date = fixture.dateByUid.get(assignment.uid);
+    expect(date).toBeTruthy();
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      const key = teacherId + "|" + date;
+      expect(byTeacherAndDate.has(key)).toBe(false);
+      byTeacherAndDate.add(key);
+    }
+  }
+
+  await expect(page.locator("#policy-standby-count")).toHaveText("9 / 9");
+  const spread = await page.locator("#policy-spread-count").textContent();
+  expect(Number(String(spread).split("/")[0].trim())).toBeGreaterThan(0);
+  await expect(page.locator("#policy-review-note")).toContainText("مؤشرات التوزيع مكتملة");
 });
