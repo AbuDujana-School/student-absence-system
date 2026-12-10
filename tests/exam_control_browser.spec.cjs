@@ -868,8 +868,10 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("statusEl.className = totalT < peakDaily * 2 + 3");
   expect(html).not.toContain("totalT < peak * 2 + 3");
   expect(html).not.toContain("state.teachers.omani.length < peak");
-  expect(html).toContain("const oppositeNationalityPool = nationality =>");
-  expect(html).toContain("hasKnownNationality(t) && t.nat !== nationality");
+  expect(html).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
+  expect(html).toContain("// Workload, rest and spreading always outrank nationality composition.");
+  expect(html).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
+  expect(html).not.toContain("const oppositeNationalityPool = nationality =>");
   expect(html).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
   expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
