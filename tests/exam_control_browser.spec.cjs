@@ -1246,3 +1246,46 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
   await expect(mathDayCard).not.toContainText("معلم رياضيات");
   await expect(mathDayCard).toContainText("الاحتياط (3 / 3)");
 });
+
+
+function buildInsufficientMonitorRosterPayload() {
+  const teachers = Array.from({ length: 14 }, (_, index) => ({
+    id: `shortage-teacher-${index + 1}`,
+    name: `معلم عجز ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [
+      {
+        id: "shortage-exam-day", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار عجز تجريبي", subjKeys: ["اختبار عجز تجريبي"]
+      }
+    ],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("allocation refuses an undersized roster without saving a partial or unsafe schedule", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildInsufficientMonitorRosterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("لا يكفي");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
