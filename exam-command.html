@@ -2995,18 +2995,37 @@
       if (!stats || stats.length === 0 || !committees || committees.length === 0) {
         return { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 0 };
       }
-      const hoursArr = stats.map(t => t.hours);
+      const gcdInteger = (a, b) => {
+        let x = Math.abs(Math.round(a)), y = Math.abs(Math.round(b));
+        while (y) { const remainder = x % y; x = y; y = remainder; }
+        return x;
+      };
+      const hoursArr = stats.map(t => Number(t.hours) || 0);
       const avgH = hoursArr.reduce((a, b) => a + b, 0) / stats.length || 1;
       const maxDiffH = Math.max(...hoursArr) - Math.min(...hoursArr);
-      const hoursPct = Math.max(0, Math.min(100, Math.round(100 - (maxDiffH / Math.max(avgH, 1)) * 35)));
+      // Compare hour balance with the smallest mathematically possible spread for
+      // the schedule's indivisible hour unit and this retained roster size.
+      const hourUnits = committees.map(c => Math.round((Number(c.hours) || 0) * 100)).filter(value => value > 0);
+      const hourQuantumUnits = hourUnits.reduce((gcd, value) => gcdInteger(gcd, value), 0) || 50;
+      const totalMonitorHourUnits = hourUnits.reduce((sum, value) => sum + value, 0) * 2;
+      const idealHoursSpread = totalMonitorHourUnits % (stats.length * hourQuantumUnits) === 0
+        ? 0 : hourQuantumUnits / 100;
+      const excessHoursSpread = Math.max(0, maxDiffH - idealHoursSpread);
+      const hoursPct = Math.max(0, Math.min(100, Math.round(100 - (excessHoursSpread / Math.max(avgH, 1)) * 35)));
 
       const daysArr = stats.map(t => t.daysSet.size);
       const maxDiffD = Math.max(...daysArr) - Math.min(...daysArr);
-      const daysPct = Math.max(0, Math.min(100, Math.round(100 - maxDiffD * 14)));
+      const totalTeacherDays = daysArr.reduce((sum, value) => sum + value, 0);
+      const idealDaysSpread = totalTeacherDays % stats.length === 0 ? 0 : 1;
+      const excessDaysSpread = Math.max(0, maxDiffD - idealDaysSpread);
+      const daysPct = Math.max(0, Math.min(100, Math.round(100 - excessDaysSpread * 14)));
 
       const aftArr = stats.map(t => t.afternoonCount);
       const maxDiffAft = Math.max(...aftArr) - Math.min(...aftArr);
-      const afternoonPct = Math.max(0, Math.min(100, Math.round(100 - maxDiffAft * 20)));
+      const totalAfternoonDuties = aftArr.reduce((sum, value) => sum + value, 0);
+      const idealAfternoonSpread = totalAfternoonDuties % stats.length === 0 ? 0 : 1;
+      const excessAfternoonSpread = Math.max(0, maxDiffAft - idealAfternoonSpread);
+      const afternoonPct = Math.max(0, Math.min(100, Math.round(100 - excessAfternoonSpread * 20)));
 
       const safetyPct = committees.length === 0 ? 0 : Math.max(0, Math.round(100 - (validation.violations.length / committees.length) * 100));
       return { hoursPct, daysPct, afternoonPct, safetyPct };
@@ -3270,6 +3289,160 @@
             if (swapped) break;
           }
           if (!swapped) break;
+        }
+
+        // Pass 5: all-pairs workload exchange refinement.
+        // Unlike the earlier max/min-only pass, this can unlock balanced exchanges between
+        // teachers who are not currently the global extremes. Every exchange preserves
+        // each teacher's number of duty days and is checked against locks, subject rules,
+        // excuses, correction releases, day-span fairness, and the three-standby minimum.
+        const exchangeStats = Object.values(teacherMap);
+        const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
+        const standbyEligibleByDate = new Map();
+        const standbyCountByDate = new Map();
+        for (const date of activeDates) {
+          const dayCommittees = committees.filter(c => c.date === date);
+          const eligibleIds = new Set(exchangeStats.filter(t =>
+            !ConstraintValidator.isExcused(t, date) &&
+            !ConstraintValidator.isGradingReleaseDay(t, date, releaseMap) &&
+            !dayCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+          ).map(t => t.id));
+          const assignedIds = new Set(dayCommittees.flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
+          standbyEligibleByDate.set(date, eligibleIds);
+          standbyCountByDate.set(date, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
+        }
+
+        const countValues = values => {
+          const counts = new Map();
+          values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
+          return counts;
+        };
+        const spreadAfterExchange = (counts, oldA, oldB, newA, newB) => {
+          const values = new Set([...counts.keys(), newA, newB]);
+          let min = Infinity, max = -Infinity;
+          for (const value of values) {
+            const count = (counts.get(value) || 0) -
+              (oldA === value ? 1 : 0) - (oldB === value ? 1 : 0) +
+              (newA === value ? 1 : 0) + (newB === value ? 1 : 0);
+            if (count > 0) { min = Math.min(min, value); max = Math.max(max, value); }
+          }
+          return max - min;
+        };
+
+        for (let iter = 0; iter < 120; iter++) {
+          const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
+            .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
+          const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
+          const afternoonCounts = countValues(list.map(t => t.afternoonCount));
+          const dayEndCounts = countValues(list.map(t => t.maxDayIdx));
+          const currentHourSpread = spreadAfterExchange(hourCounts,
+            Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()),
+            Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()));
+          const currentAfternoonSpread = spreadAfterExchange(afternoonCounts,
+            Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()),
+            Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()));
+          const currentDayEndSpread = spreadAfterExchange(dayEndCounts,
+            Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()),
+            Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()));
+
+          let bestExchange = null;
+          let bestDelta = -0.0001;
+          for (let i = 0; i < list.length; i++) {
+            const lowT = list[i];
+            for (let j = i + 1; j < list.length; j++) {
+              const highT = list[j];
+              if (highT.hours < lowT.hours + 0.01) continue;
+              for (const cLow of lowT.slots) {
+                if (state.lockedCommittees[cLow.uid]) continue;
+                const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
+                if (!lowRole) continue;
+                for (const cHigh of highT.slots) {
+                  if (cLow.uid === cHigh.uid || state.lockedCommittees[cHigh.uid]) continue;
+                  const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
+                  if (!highRole) continue;
+
+                  if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
+                      highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
+                  if (ConstraintValidator.isExcused(highT, cLow.date) ||
+                      ConstraintValidator.isSubjectConflict(highT, cLow) ||
+                      ConstraintValidator.isGradingReleaseDay(highT, cLow.date, releaseMap) ||
+                      ConstraintValidator.isExcused(lowT, cHigh.date) ||
+                      ConstraintValidator.isSubjectConflict(lowT, cHigh) ||
+                      ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap)) continue;
+
+                  const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
+                  const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
+                  const hourDelta = nextLowHours * nextLowHours + nextHighHours * nextHighHours -
+                    lowT.hours * lowT.hours - highT.hours * highT.hours;
+                  if (hourDelta > 0.0001) continue;
+
+                  const nextLowAfternoon = lowT.afternoonCount - Number(isAfternoon(cLow)) + Number(isAfternoon(cHigh));
+                  const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
+                  const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
+                    lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
+                  const combinedDelta = hourDelta + afternoonDelta * 0.1;
+                  if (combinedDelta >= bestDelta) continue;
+
+                  const nextLowMaxDay = Math.max(
+                    ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
+                    activeDates.indexOf(cHigh.date)
+                  );
+                  const nextHighMaxDay = Math.max(
+                    ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => activeDates.indexOf(s.date)),
+                    activeDates.indexOf(cLow.date)
+                  );
+                  const nextHourSpread = spreadAfterExchange(hourCounts,
+                    Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
+                    Math.round(nextLowHours * 100), Math.round(nextHighHours * 100));
+                  const nextAfternoonSpread = spreadAfterExchange(afternoonCounts,
+                    lowT.afternoonCount, highT.afternoonCount, nextLowAfternoon, nextHighAfternoon);
+                  const nextDayEndSpread = spreadAfterExchange(dayEndCounts,
+                    lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
+                  if (nextHourSpread > currentHourSpread ||
+                      nextAfternoonSpread > currentAfternoonSpread ||
+                      nextDayEndSpread > currentDayEndSpread) continue;
+
+                  let nextLowStandbyCount = null, nextHighStandbyCount = null;
+                  if (cLow.date !== cHigh.date) {
+                    const lowDateEligible = standbyEligibleByDate.get(cLow.date);
+                    const highDateEligible = standbyEligibleByDate.get(cHigh.date);
+                    nextLowStandbyCount = standbyCountByDate.get(cLow.date) +
+                      Number(lowDateEligible.has(lowT.id)) - Number(lowDateEligible.has(highT.id));
+                    nextHighStandbyCount = standbyCountByDate.get(cHigh.date) +
+                      Number(highDateEligible.has(highT.id)) - Number(highDateEligible.has(lowT.id));
+                    if (nextLowStandbyCount < 3 || nextHighStandbyCount < 3) continue;
+                  }
+
+                  bestExchange = {
+                    lowT, highT, cLow, cHigh, lowRole, highRole,
+                    nextLowStandbyCount, nextHighStandbyCount
+                  };
+                  bestDelta = combinedDelta;
+                }
+              }
+            }
+          }
+
+          if (!bestExchange) break;
+          const { lowT, highT, cLow, cHigh, lowRole, highRole, nextLowStandbyCount, nextHighStandbyCount } = bestExchange;
+          const lowRecord = exchangeTeacherRecords[lowT.id];
+          const highRecord = exchangeTeacherRecords[highT.id];
+          if (lowRole === 'inv1') cLow.inv1 = { ...highRecord };
+          else cLow.inv2 = { ...highRecord };
+          if (highRole === 'inv1') cHigh.inv1 = { ...lowRecord };
+          else cHigh.inv2 = { ...lowRecord };
+
+          lowT.slots = lowT.slots.filter(s => s.uid !== cLow.uid);
+          highT.slots = highT.slots.filter(s => s.uid !== cHigh.uid);
+          lowT.slots.push(cHigh);
+          highT.slots.push(cLow);
+          recomputeOne(lowT.id);
+          recomputeOne(highT.id);
+
+          if (cLow.date !== cHigh.date) {
+            standbyCountByDate.set(cLow.date, nextLowStandbyCount);
+            standbyCountByDate.set(cHigh.date, nextHighStandbyCount);
+          }
         }
 
         // Final coverage invariant: when the number of available monitor seats can cover
