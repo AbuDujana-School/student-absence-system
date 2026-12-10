@@ -4662,18 +4662,25 @@
       const allowOverride = document.getElementById('chk-swap-override').checked;
       const otherInv = role === 1 ? c.inv2 : c.inv1;
 
+      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const evaluated = state.teacherStats
         .filter(t => (!otherInv || t.id !== otherInv.id) && (!q || t.name.toLowerCase().includes(q)))
         .map(t => {
           const issues = [];
-          if (otherInv && ['عماني', 'وافد'].includes(otherInv.nat) && t.nat === otherInv.nat) issues.push('اللجنة غير مختلطة الجنسية');
           if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تخصص المادة');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
           if (t.slots.some(s => s.uid !== c.uid && s.date === c.date)) issues.push('ممنوع أكثر من مراقبة في اليوم نفسه');
-          return { t, issues, ok: issues.length === 0 };
+          const pairingPreferred = hasConfirmedNationality(otherInv) && hasConfirmedNationality(t) && t.nat !== otherInv.nat;
+          return { t, issues, ok: issues.length === 0, pairingPreferred };
         })
-        .sort((a, b) => (b.ok - a.ok) || a.t.hours - b.t.hours || a.t.name.localeCompare(b.t.name, 'ar'));
+        .sort((a, b) =>
+          (b.ok - a.ok) ||
+          a.t.hours - b.t.hours ||
+          a.t.daysSet.size - b.t.daysSet.size ||
+          (b.pairingPreferred - a.pairingPreferred) ||
+          a.t.name.localeCompare(b.t.name, 'ar')
+        );
 
       document.getElementById('modal-swap-list').innerHTML = evaluated.map(({ t, issues, ok }) => {
         const canSelect = ok || (allowOverride && issues.every(issue => issue === 'اللجنة غير مختلطة الجنسية'));
