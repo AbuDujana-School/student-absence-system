@@ -2585,9 +2585,10 @@
             const setting = getG11SectionSetting(ex, num);
             if (setting.status === 'none') return;
             const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
-            if (setting.status === 'groups' && setting.groups.length) {
+            if (setting.status === 'groups') {
+              if (setting.groups.length < 2) return;
               const validGroups = setting.groups.filter(group => group.name.trim() && group.subject.trim());
-              if (!validGroups.length) return;
+              if (validGroups.length < 2) return;
               const rooms = new Map();
               validGroups.forEach(group => {
                 const room = group.room.trim() || 'القاعة نفسها';
@@ -2611,7 +2612,8 @@
 
             let subject = setting.subject || ex.subject;
             let subjKeys = getG11SubjectKeys(subject, ex);
-            if (ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
+            const hasExplicitSectionSetting = !!state.g11ClassSettings?.[ex.id]?.[num];
+            if (!hasExplicitSectionSetting && ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
               subject = state.g11CommitteeSubjects[ex.id][num];
               subjKeys = ex.id === 'g11_1' ? ['الرياضيات'] : getG11SubjectKeys(subject, ex);
             }
@@ -2928,7 +2930,7 @@
     function getExamPeriodLabel(record) {
       if (record?.periodLabel) return String(record.periodLabel);
       const periodId = getExamPeriodId(record);
-      if (!periodId.startsWith('start-')) return 'الفترة ' + periodId;
+      if (!periodId.startsWith('start-')) return ({ '1': 'الفترة الأولى', '2': 'الفترة الثانية', '3': 'الفترة الثالثة' }[periodId] || 'الفترة ' + periodId);
       const start = String(record?.start || '').trim();
       const end = String(record?.end || '').trim();
       return start && end ? 'الفترة ' + start + '–' + end : (start ? 'الفترة ' + start : 'الفترة');
@@ -4287,6 +4289,22 @@
 
     function saveScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
+      const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
+      for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
+        for (const num of (g11Stage?.committeeNumbers || [])) {
+          const setting = getG11SectionSetting(exam, num);
+          if (setting.status === 'single' && !setting.subject.trim()) {
+            showToast('حدد مادة الشعبة ' + examClassCode(exam.grade, num) + ' أو اختر «لا يوجد اختبار».', 'error');
+            return;
+          }
+          if (setting.status === 'groups' &&
+              (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim() || !group.room.trim()))) {
+            showToast('أكمل اسم ومادة وقاعة مجموعتين على الأقل للشعبة ' + examClassCode(exam.grade, num) + '، أو اختر مادة واحدة.', 'error');
+            return;
+          }
+        }
+      }
       const next = [];
       for (const row of document.querySelectorAll('.schedule-exam-row')) {
         const id = row.dataset.examId;
@@ -4301,12 +4319,15 @@
         const date = row.querySelector('[data-field="date"]').value.replace(/-/g, '/');
         const start = row.querySelector('[data-field="start"]').value;
         const end = row.querySelector('[data-field="end"]').value;
+        const periodId = row.querySelector('[data-field="periodId"]')?.value || '';
         const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
         if (!stage || !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
-        next.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin, hours: (endMin - startMin) / 60,
+        next.push({ ...old, id, stageId, grade: stage.label, subject, date, day: scheduleDateDay(date), start, end, startMin, endMin,
+          periodId: periodId === 'auto' ? '' : periodId,
+          hours: (endMin - startMin) / 60,
           subjKeys: old?.trackOptions ? old.subjKeys : [subject] });
       }
       if (next.length !== state.examSchedule.length) return;
@@ -4368,6 +4389,7 @@
           endMin: Number.isFinite(endMin) ? endMin : existing.endMin,
           hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
             ? (endMin - startMin) / 60 : existing.hours,
+          periodId: row.querySelector('[data-field="periodId"]')?.value || '',
           subjKeys: existing.trackOptions ? existing.subjKeys : [subject.trim()]
         });
       });
@@ -4376,13 +4398,14 @@
     function addScheduleExam() {
       if (examCloudAccess?.canManage !== true) return;
       captureScheduleEditorRows();
-      const stageId = document.getElementById('schedule-new-exam-stage').value;
+      const stageId = scheduleManagerStageId || document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
       if (!stage) return;
       const used = new Set(state.examSchedule.map(ex => ex.id));
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
-      const date = state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
+      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
