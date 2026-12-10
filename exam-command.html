@@ -3110,7 +3110,7 @@
 
     function openScheduleManager() {
       if (examCloudAccess?.canManage !== true) return;
-      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
       renderScheduleManager();
       switchTab('schedule');
     }
@@ -3250,8 +3250,9 @@
       if (!window.confirm('هل تريد حذف هذا الاختبار من الجدول الرسمي؟')) return;
       state.examSchedule = state.examSchedule.filter(ex => ex.id !== id);
       ExamConfig.replaceSchedule(state.examSchedule);
-      renderScheduleManager();
       markDistributionDirty('حذف اختبار من الجدول الرسمي');
+      scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
+      renderScheduleManager();
     }
 
     function populateSubjectDropdowns() {
