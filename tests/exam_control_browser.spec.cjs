@@ -750,7 +750,8 @@ test("teacher directory filters and department cards remain readable in dark and
   expect(dark.filterText).toBe("rgb(23, 32, 51)");
   await page.screenshot({ path: path.join(output, "teachers-dark.png"), fullPage: true, animations: "disabled" });
 
-  await page.evaluate(() => document.body.classList.add("theme-light"));
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
   const light = await page.evaluate(() => {
     const card = document.querySelector("#teacher-group-overview > section");
     const title = card?.querySelector("b");
