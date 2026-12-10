@@ -3235,7 +3235,7 @@
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
       const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
-      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1));
+      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1)));
       if (!label || state.examStages.some(item => item.id !== id && item.label === label)) {
         showToast('اسم المرحلة مطلوب ويجب ألا يتكرر.', 'error'); return;
       }
@@ -3283,7 +3283,7 @@
       if (examCloudAccess?.canManage !== true) return;
       const input = document.getElementById('schedule-new-stage-label');
       const label = input.value.trim();
-      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.getElementById('schedule-new-stage-sections').value) || 1));
+      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.getElementById('schedule-new-stage-sections').value) || 1)));
       if (state.examStages.length >= 100) { showToast('وصل النظام إلى الحد الأعلى للمراحل (100 مرحلة).', 'error'); return; }
       if (!label || state.examStages.some(stage => stage.label === label)) {
         showToast('أدخل اسماً صحيحاً لمرحلة غير مضافة مسبقاً.', 'error'); return;
