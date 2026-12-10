@@ -3179,11 +3179,19 @@
       if (next.length !== state.examSchedule.length) return;
       const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages });
       if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
+      let baselineSchedule = state.examSchedule;
+      let baselineStages = state.examStages;
+      try {
+        const baseline = JSON.parse(scheduleEditorBaseline || 'null');
+        if (baseline && Array.isArray(baseline.examSchedule)) baselineSchedule = baseline.examSchedule;
+        if (baseline && Array.isArray(baseline.examStages)) baselineStages = baseline.examStages;
+      } catch (_) {}
       const assignedChanges = next.filter(item => {
-        const old = state.examSchedule.find(ex => ex.id === item.id);
-        return (state.assignments || []).some(c => c.examId === item.id) &&
+        const old = baselineSchedule.find(ex => ex.id === item.id);
+        return old && (state.assignments || []).some(c => c.examId === item.id) &&
           ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
       });
+      const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
       const apply = () => {
         state.examSchedule = next;
         state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
@@ -3198,8 +3206,8 @@
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
       };
-      if (assignedChanges.length) {
-        openConfirmModal('تأكيد تعديل اختبارات مرتبطة بتكليفات', 'ستتغير مواعيد أو بيانات ' + assignedChanges.length + ' اختباراً مرتبطاً بتكليفات قائمة. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
+      if (assignedChanges.length || (stageConfigChanged && (state.assignments || []).length)) {
+        openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + (assignedChanges.length ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات') + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
       } else apply();
     }
 
