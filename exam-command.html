@@ -1253,15 +1253,23 @@
         ];
       }
 
+      function replaceStages(stages) {
+        const byId = new Map(stages.map(stage => [stage.id, stage]));
+        const g9 = byId.get('grade9'), g10 = byId.get('grade10'), g11 = byId.get('grade11');
+        if (g9) G9_COMMITTEES.splice(0, G9_COMMITTEES.length, ...g9.committeeNumbers);
+        if (g10) G10_COMMITTEES.splice(0, G10_COMMITTEES.length, ...g10.committeeNumbers);
+        if (g11) G11_COMMITTEES.splice(0, G11_COMMITTEES.length, ...g11.committeeNumbers);
+      }
+
       function replaceSchedule(records) {
         const groups = {
-          'تاسع': records.filter(ex => ex.grade === 'تاسع'),
-          'عاشر': records.filter(ex => ex.grade === 'عاشر'),
-          'حادي عشر': records.filter(ex => ex.grade === 'حادي عشر')
+          grade9: records.filter(ex => ex.stageId === 'grade9' || (!ex.stageId && ex.grade === 'تاسع')),
+          grade10: records.filter(ex => ex.stageId === 'grade10' || (!ex.stageId && ex.grade === 'عاشر')),
+          grade11: records.filter(ex => ex.stageId === 'grade11' || (!ex.stageId && ex.grade === 'حادي عشر'))
         };
-        EXAMS_G9.splice(0, EXAMS_G9.length, ...groups['تاسع'].map(ex => ({ ...ex })));
-        EXAMS_G10.splice(0, EXAMS_G10.length, ...groups['عاشر'].map(ex => ({ ...ex })));
-        EXAMS_G11.splice(0, EXAMS_G11.length, ...groups['حادي عشر'].map(ex => ({ ...ex })));
+        EXAMS_G9.splice(0, EXAMS_G9.length, ...groups.grade9.map(ex => ({ ...ex })));
+        EXAMS_G10.splice(0, EXAMS_G10.length, ...groups.grade10.map(ex => ({ ...ex })));
+        EXAMS_G11.splice(0, EXAMS_G11.length, ...groups.grade11.map(ex => ({ ...ex })));
         const dates = [...new Set(records.map(ex => ex.date))].sort();
         EXAM_DATES_ORDER.splice(0, EXAM_DATES_ORDER.length, ...dates);
         Object.keys(EXAM_DATES_LABELS).forEach(key => delete EXAM_DATES_LABELS[key]);
@@ -1275,7 +1283,7 @@
         SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS,
         G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES,
         EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel,
-        getDefaultSchedule, getDefaultStages, replaceSchedule
+        getDefaultSchedule, getDefaultStages, replaceStages, replaceSchedule
       };
     })();
 
@@ -1420,6 +1428,7 @@
           state.examSchedule = ExamConfig.getDefaultSchedule();
           state.examStages = ExamConfig.getDefaultStages();
         }
+        ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(state.examSchedule);
 
         state.teachers = parsed.teachers;
@@ -1947,7 +1956,8 @@
             ? (state.g11Selection[ex.id] || []).slice().sort((a,b) => a-b)
             : numbers;
           selectedNums.forEach((num, index) => {
-            const cls = stage.id === 'grade9' || stage.id === 'grade10' || stage.id === 'grade11'
+            const cls = ['grade9','grade10','grade11'].includes(stage.id) &&
+              ['تاسع','عاشر','حادي عشر'].includes(stage.label)
               ? ExamConfig.getClassLabel(stage.label, num)
               : stage.label + ' ' + (numbers.indexOf(num) + 1);
             let subject = ex.subject;
@@ -2883,7 +2893,8 @@
 
       if (stageKey === 'grade9' || stageKey === 'grade10') {
         const is9 = stageKey === 'grade9';
-        titleEl.textContent = is9 ? 'لجان الصف التاسع' : 'لجان الصف العاشر';
+        const stageConfig = state.examStages.find(item => item.id === stageKey);
+        titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
         subEl.textContent = is9
           ? '6 لجان مرقّمة (لجنة 1 إلى لجنة 6) • اضغط على أي لجنة لإدارة مراقبيها'
           : '8 لجان مرقّمة (لجنة 7 إلى لجنة 14) • اضغط على أي لجنة لإدارة مراقبيها';
@@ -2919,7 +2930,8 @@
           `;
         }).join('');
       } else if (stageKey === 'grade11') {
-        titleEl.textContent = 'لجان الصف الحادي عشر';
+        const stageConfig = state.examStages.find(item => item.id === stageKey);
+        titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
         subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
         g11Bar.classList.remove('hidden');
         grid.innerHTML = ExamConfig.EXAMS_G11.map(ex => {
@@ -3120,6 +3132,7 @@
           const stage = state.examStages.find(item => item.id === ex.stageId);
           if (stage?.id === 'grade11' && !Array.isArray(state.g11Selection[ex.id])) state.g11Selection[ex.id] = [];
         });
+        ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(next);
         scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages });
         markDistributionDirty('تعديل جدول الاختبارات الرسمي');
@@ -3177,7 +3190,19 @@
       stage.label = label;
       stage.sections = sections;
       stage.committeeNumbers = nextNumbers;
+      if (id === 'grade11') {
+        state.examSchedule.filter(ex => ex.stageId === id).forEach(ex => {
+          const selected = (state.g11Selection[ex.id] || []).filter(num => nextNumbers.includes(num));
+          nextNumbers.forEach(num => { if (!current.includes(num)) selected.push(num); });
+          state.g11Selection[ex.id] = selected;
+          if (ex.trackOptions?.length) {
+            state.g11CommitteeSubjects[ex.id] = state.g11CommitteeSubjects[ex.id] || {};
+            nextNumbers.forEach(num => { if (!state.g11CommitteeSubjects[ex.id][num]) state.g11CommitteeSubjects[ex.id][num] = ex.trackOptions[0]; });
+          }
+        });
+      }
       state.examSchedule = state.examSchedule.map(ex => ex.stageId === id ? { ...ex, grade: label } : ex);
+      ExamConfig.replaceStages(state.examStages);
       renderScheduleManager();
       showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
     }
