@@ -53,6 +53,9 @@
     }
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 9999px; }
+    /* Keep validation and error toasts above open dialogs such as the Print Center. */
+    #toast-container { z-index: 9999 !important; pointer-events: none; }
+    #toast-container > div { pointer-events: auto; }
     @media print {
       body { background: #ffffff !important; color: #0f172a !important; font-size: 11px !important; }
       .no-print { display: none !important; }
@@ -276,7 +279,7 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+  <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm" role="status" aria-live="polite" aria-relevant="additions text"></div>
 
   <div id="exam-viewer-root" dir="rtl" style="display:none" class="min-h-screen w-full pb-10">
     <header class="sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(18px)">
@@ -543,15 +546,10 @@
       <section class="space-y-3">
         <h3 class="font-black text-slate-900 text-sm">الكشوف اليومية</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button type="button" data-print-action="daily-signature" class="print-center-card text-right rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-white hover:border-teal-500 p-4 transition">
-            <span class="text-2xl">📝</span>
-            <strong class="block text-sm font-black text-slate-900 mt-2">كشف المراقبة اليومي للتوقيع</strong>
-            <span class="block text-[11px] text-slate-600 mt-1">الصف، المادة ووقتها، رقم اللجنة، المراقبان، وخانات التوقيع.</span>
-          </button>
           <button type="button" data-print-action="daily-comprehensive" class="print-center-card text-right rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white hover:border-blue-500 p-4 transition">
             <span class="text-2xl">📋</span>
             <strong class="block text-sm font-black text-slate-900 mt-2">الكشف اليومي الشامل</strong>
-            <span class="block text-[11px] text-slate-600 mt-1">جميع لجان التاسع والعاشر والحادي عشر في كشف واحد مع فواصل واضحة.</span>
+            <span class="block text-[11px] text-slate-600 mt-1">جميع لجان الصفوف الثلاثة، والمراقبان وخانات التوقيع والاحتياط، بفواصل واضحة.</span>
           </button>
           <button type="button" data-print-action="monitors" class="print-center-card text-right rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white hover:border-emerald-500 p-4 transition">
             <span class="text-2xl">👥</span>
@@ -3262,39 +3260,34 @@
       return output.join('');
     }
 
-    function buildDailyPrintSection(dateStr, committees, isFirst) {
-      const dateKey = normalizePrintDate(dateStr);
-      const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
-      if (rows.length === 0) return '';
-      const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
-      const standbyList = (state.standbyByDate && state.standbyByDate[dateKey]) || [];
-      return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
-        buildOfficialHeaderHtml('كشف المراقبة اليومي للتوقيع — ' + dayLabel, 'عدد اللجان: ' + rows.length + ' لجنة', { hideMeta: true }) +
-        '<table class="daily-print-table w-full text-right mb-4">' +
-          '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
-          '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
-          '<tbody>' + buildDailyCommitteeRows(rows, false) + '</tbody>' +
-        '</table>' +
-        (standbyList.length ? '<h3 class="font-black text-xs mb-1 mt-3">معلمو الاحتياط المكلفون ليوم (' + SecurityUtils.escapeHtml(dayLabel) + '):</h3>' +
-          '<table class="w-full text-[11px] text-right mb-4"><thead><tr><th class="w-10 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead><tbody>' +
-          standbyList.map((st, i) => '<tr><td class="text-center font-bold">' + (i + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(st.name) + '</td><td style="height:24px"></td></tr>').join('') +
-          '</tbody></table>' : '') +
-        '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
-      '</div>';
-    }
-
     function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
       const dateKey = normalizePrintDate(dateStr);
       const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
       if (rows.length === 0) return '';
       const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
+      const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
+      const standbyList = (state.standbyByDate && state.standbyByDate[dateKey]) || [];
+      const standbyHtml = standbyList.length
+        ? '<section class="mt-4">' +
+            '<h3 class="font-black text-xs mb-2">معلمو الاحتياط المكلفون ليوم (' + SecurityUtils.escapeHtml(dayLabel) + ') — ' + standbyList.length + '</h3>' +
+            '<table class="w-full text-[11px] text-right mb-4">' +
+              '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
+              '<tbody>' + standbyList.map((teacher, index) =>
+                '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
+              ).join('') + '</tbody>' +
+            '</table>' +
+          '</section>'
+        : '';
       return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
-        buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel, 'جميع الصفوف واللجان • ' + rows.length + ' لجنة', { hideMeta: true }) +
+        buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
+          'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyList.length + ' احتياط',
+          { hideMeta: true }) +
         '<table class="daily-print-table w-full text-right mb-4">' +
           '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
           '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
           '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
         '</table>' +
+        standbyHtml +
         '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
       '</div>';
     }
@@ -3355,10 +3348,10 @@
 
       if (mode === 'daily') {
         if (dailyDate) {
-          container.innerHTML = buildDailyPrintSection(dailyDate, committees, true);
+          container.innerHTML = buildComprehensiveDailyPrintSection(dailyDate, committees, true);
         } else {
           const dates = ExamConfig.EXAM_DATES_ORDER.filter(d => committees.some(c => c.date === d));
-          container.innerHTML = dates.map((d, idx) => buildDailyPrintSection(d, committees, idx === 0)).join('');
+          container.innerHTML = dates.map((d, idx) => buildComprehensiveDailyPrintSection(d, committees, idx === 0)).join('');
         }
       } else if (mode === 'stages') {
         container.innerHTML = sec9 + sec10 + sec11;
@@ -4260,9 +4253,7 @@
       const isFirst = index => index === 0;
       const isSingleToday = printDateMode === 'today';
       let content = '';
-      if (action === 'daily-signature') {
-        content = availableDates.map((date, index) => buildDailyPrintSection(date, selected, isFirst(index))).join('');
-      } else if (action === 'daily-comprehensive') {
+      if (action === 'daily-comprehensive') {
         content = availableDates.map((date, index) => buildComprehensiveDailyPrintSection(date, selected, isFirst(index))).join('');
       } else if (action === 'monitors') {
         content = isSingleToday
