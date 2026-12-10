@@ -931,9 +931,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
       fixture.nationalityById.get(assignment.inv1Id),
       fixture.nationalityById.get(assignment.inv2Id)
     ];
-    if (pairNationalities.every(nat => ["عماني", "وافد"].includes(nat))) {
-      expect(new Set(pairNationalities)).toEqual(new Set(["عماني", "وافد"]));
-    } else {
+    if (!pairNationalities.every(nat => ["عماني", "وافد"].includes(nat))) {
       expect(pairNationalities).toContain("غير محدد");
     }
     const date = fixture.dateByUid.get(assignment.uid);
@@ -960,6 +958,27 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
       stat.hours += Number(assignment.hours);
       stat.days.add(date);
     }
+  }
+  const assignedIdsByDate = new Map();
+  for (const assignment of saved.assignments) {
+    const date = fixture.dateByUid.get(assignment.uid);
+    if (!assignedIdsByDate.has(date)) assignedIdsByDate.set(date, new Set());
+    assignedIdsByDate.get(date).add(assignment.inv1Id);
+    assignedIdsByDate.get(date).add(assignment.inv2Id);
+  }
+  for (const assignment of saved.assignments) {
+    const nat1 = fixture.nationalityById.get(assignment.inv1Id);
+    const nat2 = fixture.nationalityById.get(assignment.inv2Id);
+    if (!["عماني", "وافد"].includes(nat1) || nat1 !== nat2) continue;
+    const date = fixture.dateByUid.get(assignment.uid);
+    const maxPairHours = Math.max(workload.get(assignment.inv1Id).hours, workload.get(assignment.inv2Id).hours);
+    const hasFairnessCompatibleOpposite = [...workload.entries()].some(([teacherId, stat]) =>
+      fixture.nationalityById.get(teacherId) !== nat1 &&
+      ["عماني", "وافد"].includes(fixture.nationalityById.get(teacherId)) &&
+      !assignedIdsByDate.get(date).has(teacherId) &&
+      stat.hours <= maxPairHours + 0.01
+    );
+    expect(hasFairnessCompatibleOpposite).toBe(false);
   }
   const activeDates = [...new Set(saved.assignments.map(assignment => fixture.dateByUid.get(assignment.uid)))].sort();
   const expectedStandbyByDate = activeDates.map(date => {
