@@ -132,9 +132,9 @@ function validExamPayload(value: unknown): value is Record<string, unknown> {
     if (!isPlainObject(rawExam) || typeof rawExam.id !== "string" || !rawExam.id.trim() ||
         examIds.has(rawExam.id) || typeof rawExam.stageId !== "string" ||
         typeof rawExam.grade !== "string" || typeof rawExam.subject !== "string" || !rawExam.subject.trim() ||
-        !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(String(rawExam.date || "")) ||
-        !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(rawExam.start || "")) ||
-        !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(rawExam.end || "")) ||
+        !/^\d{4}\/\d{2}\/\d{2}$/.test(String(rawExam.date || "")) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(rawExam.start || "")) ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(rawExam.end || "")) ||
         !Number.isSafeInteger(rawExam.startMin) || !Number.isSafeInteger(rawExam.endMin) ||
         rawExam.endMin <= rawExam.startMin) return false;
     const stage = stageById.get(rawExam.stageId);
