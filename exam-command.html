@@ -2957,8 +2957,8 @@
         }
         const group = groups.get(key);
         group.committees.push(c);
-        const stageId = String(c.stageId || (state.examStages || []).find(stage => stage.label === c.grade)?.id || c.grade || 'unknown');
-        group.stageIds.add(stageId);
+        const stageLabel = String((state.examStages || []).find(stage => stage.id === c.stageId)?.label || c.grade || c.stageId || 'unknown');
+        group.stageIds.add(stageLabel);
       });
       return [...groups.values()].map(group => ({
         ...group,
@@ -2968,8 +2968,10 @@
 
     function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
       const prefix = String(date || '') + '|';
+      const activeKeys = new Set(getStandbyPeriodGroups(getActiveCommittees()).map(group => group.key));
       return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
-        key.startsWith(prefix) && Array.isArray(ids) && ids.map(String).includes(String(teacherId))
+        key.startsWith(prefix) && activeKeys.has(key) &&
+        Array.isArray(ids) && ids.map(String).includes(String(teacherId))
       );
     }
 
