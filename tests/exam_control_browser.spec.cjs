@@ -1807,3 +1807,23 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
   await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
+  const payload = buildLockedSubjectConflictPayload();
+  payload.examSchedule[1].date = "2026/12/21";
+  payload.examSchedule[1].day = "الاثنين";
+  payload.lockedCommittees = {
+    "locked-other-exam_c1": {
+      inv1Id: "locked-subject-teacher-1",
+      inv2Id: "locked-subject-teacher-3"
+    }
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
