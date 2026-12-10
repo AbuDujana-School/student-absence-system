@@ -570,6 +570,21 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
   expect(mobileLayout.filterColumns).toBe(2);
   await page.screenshot({ path: path.join(output, "viewer-mobile.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
+  const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
+  const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
+  const desktopStageColumns = await page.locator("#tab-home > .grid:nth-of-type(2)").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+  expect(desktopIconWidth).toBeGreaterThanOrEqual(54);
+  expect(desktopStageColumns).toBe(3);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
+  expect(mobileIconWidth).toBeLessThan(desktopIconWidth);
+  expect(mobileIconWidth).toBeLessThanOrEqual(44);
+  await page.screenshot({ path: path.join(output, "manager-home-mobile.png"), fullPage: true, animations: "disabled" });
 });
 
 
