@@ -3062,7 +3062,7 @@
       document.getElementById('nav-teacher-count').textContent = totalT;
       const statusEl = document.getElementById('hdr-omani-status');
       if (statusEl) {
-        statusEl.className = state.teachers.omani.length < peak
+        statusEl.className = totalT < peak * 2 + 3
           ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'
           : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
       }
