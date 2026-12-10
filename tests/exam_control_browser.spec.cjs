@@ -2366,8 +2366,8 @@ test("two monitors can exchange their assignments across different days atomical
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
   await expect(page.locator("#modal-duty-exchange")).toBeVisible();
-  await expect(page.locator("#modal-duty-exchange-list [data-confirm-duty-exchange]")).toHaveCount(1);
-  await page.locator("#modal-duty-exchange-list [data-confirm-duty-exchange]").click();
+  await expect(page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]')).toHaveCount(1);
+  await page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]').click();
 
   await expect.poll(() => {
     const saved = calls.filter(call =>
