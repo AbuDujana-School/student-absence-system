@@ -1395,6 +1395,8 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-math", name: "معلم الرياضيات", subject: "الرياضيات", directoryGroup: "math" },
     { id: "family-science", name: "معلم العلوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
     { id: "family-social", name: "معلم الدراسات الاجتماعية", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
+    { id: "family-it", name: "معلم تقنية المعلومات", subject: "تقنية المعلومات", directoryGroup: "activities-it" },
+    { id: "family-english", name: "معلم اللغة الإنجليزية", subject: "اللغة الإنجليزية", directoryGroup: "english" },
     { id: "family-life-skills", name: "معلم المهارات الحياتية", subject: "المهارات الحياتية", directoryGroup: "activities-life-skills" }
   ];
   const teachers = [
@@ -1415,7 +1417,8 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-science-exam", subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 600, endMin: 720 },
     { id: "family-social-exam", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"], startMin: 720, endMin: 840 },
     { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 },
-    { id: "family-life-skills-exam", subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"], startMin: 960, endMin: 1080 }
+    { id: "family-life-skills-exam", subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"], startMin: 960, endMin: 1080 },
+    { id: "family-english-exam", subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"], startMin: 1080, endMin: 1200 }
   ].map(exam => ({
     ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
     start: "08:00", end: "10:00", hours: 2
@@ -1446,19 +1449,20 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
   ), { timeout: 10000 }).toBe(true);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
   ).at(-1).payload;
   const blockedByExam = {
     "family-math-exam": "family-math",
     "family-science-exam": "family-science",
     "family-social-exam": "family-social",
-    "family-activities-exam": "family-activities",
-    "family-life-skills-exam": "family-life-skills"
+    "family-activities-exam": "family-it",
+    "family-life-skills-exam": "family-life-skills",
+    "family-english-exam": "family-english"
   };
   for (const assignment of saved.assignments) {
     const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
@@ -1471,7 +1475,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(dayCard).not.toContainText("معلم الرياضيات");
   await expect(dayCard).not.toContainText("معلم العلوم");
   await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
-  await expect(dayCard).toContainText("الاحتياط (5 / 5)");
+  await expect(dayCard).toContainText("الاحتياط (6 / 6)");
 });
 
 
