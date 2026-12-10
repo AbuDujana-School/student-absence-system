@@ -2777,6 +2777,45 @@
           t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
         };
 
+        // Coverage pass: if the roster is smaller than the available monitor slots,
+        // give every retained teacher at least one real committee before repeating a teacher.
+        // This keeps provisional records in the distribution too; final print still requires
+        // their nationality and subject classification to be confirmed.
+        if (committees.length * 2 >= allTeachers.length) {
+          const unassigned = Object.values(teacherMap).filter(t => t.slots.length === 0)
+            .sort((a, b) => a.id.localeCompare(b.id));
+          for (const candidate of unassigned) {
+            let placed = false;
+            const candidateRecord = allTeachers.find(t => t.id === candidate.id);
+            const orderedCommittees = committees.filter(c => !state.lockedCommittees[c.uid])
+              .slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
+            for (const c of orderedCommittees) {
+              if (!isEligibleForCommittee(candidateRecord, c)) continue;
+              for (const role of [1, 2]) {
+                const slotKey = role === 1 ? 'inv1' : 'inv2';
+                const otherKey = role === 1 ? 'inv2' : 'inv1';
+                const current = c[slotKey];
+                const other = c[otherKey];
+                if (!current || !teacherMap[current.id] || teacherMap[current.id].slots.length <= 1) continue;
+                const candidateKnown = hasKnownNationality(candidateRecord);
+                const currentKnown = hasKnownNationality(current);
+                if (candidateKnown && currentKnown && candidateRecord.nat !== current.nat) continue;
+                if (candidateKnown && !currentKnown && other && hasKnownNationality(other) && other.nat === candidateRecord.nat) continue;
+
+                const currentStats = teacherMap[current.id];
+                currentStats.slots = currentStats.slots.filter(slot => slot.uid !== c.uid);
+                candidate.slots.push(c);
+                c[slotKey] = { ...candidateRecord };
+                recomputeOne(current.id);
+                recomputeOne(candidate.id);
+                placed = true;
+                break;
+              }
+              if (placed) break;
+            }
+          }
+        }
+
         // Pass 3: Hours Fairness Swaps (skipping locked committees)
         for (let iter = 0; iter < 600; iter++) {
           const list = Object.values(teacherMap).sort((a, b) => b.hours - a.hours || b.daysSet.size - a.daysSet.size);
