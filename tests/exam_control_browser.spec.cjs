@@ -338,3 +338,39 @@ test("same GitHub Pages hostname outside the official school-app path cannot cal
   expect(calls).toHaveLength(0);
   await expect(page.locator("#examControlDashboardCard")).toHaveCount(0);
 });
+
+
+test("Exam Control refuses API access from preview and non-official project paths", async ({ page }) => {
+  const calls = [];
+  const token = "d".repeat(64);
+  await page.addInitScript((sessionToken) => {
+    sessionStorage.setItem("abuDujana_appSession", sessionToken);
+  }, token);
+
+  await page.route(API_URL, async (route) => {
+    calls.push(route.request().url());
+    return jsonResponse(route, 200, { can_view: true, can_manage: true, is_general_admin: true });
+  });
+
+  const targets = [
+    "https://preview.example.test/student-absence-system/exam-command.html",
+    "https://abudujana-school.github.io/other-project/exam-command.html",
+    "http://localhost:4173/student-absence-system/exam-command.html"
+  ];
+
+  for (const target of targets) {
+    const origin = new URL(target).origin;
+    await page.route(origin + "/**", async (route) => {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8")
+      });
+    });
+
+    await page.goto(target, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#exam-boot-overlay")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("#exam-boot-title")).toContainText("تعذر");
+    expect(calls, "No production API request is allowed from " + target).toHaveLength(0);
+  }
+});
