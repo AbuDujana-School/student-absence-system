@@ -21,6 +21,7 @@ assert.match(html, /id="exam-viewer-date-from" type="date"/);
 assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
+assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render its own three grade columns');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('key: "' + grade + '"'), 'Missing a grade group definition for ' + grade);
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
