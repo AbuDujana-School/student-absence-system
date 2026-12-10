@@ -2998,69 +2998,109 @@
         if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
         [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(id));
       });
-      const usedStandbyByDate = new Map();
       const byPeriod = {};
       const byDate = {};
       const requirementByDate = {};
       const shortages = [];
+      const standbyRank = (a,b) =>
+        (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+        ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
+        ((a.standbyPeriods?.length || 0) - (b.standbyPeriods?.length || 0)) ||
+        String(a.id).localeCompare(String(b.id));
 
-      groups.forEach(group => {
+      const periodStates = groups.map(group => {
         const assignedIds = assignedByDate.get(group.date) || new Set();
-        const alreadyStandby = usedStandbyByDate.get(group.date) || new Set();
         const eligible = [...teacherById.values()].filter(t =>
           !assignedIds.has(t.id) &&
-          !alreadyStandby.has(t.id) &&
           !ConstraintValidator.isExcused(t, group.date) &&
           !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
           !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
         );
-        const eligibleById = new Map(eligible.map(t => [t.id, t]));
-        const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
-        const chosen = [];
-        const issues = [];
-        if (pinnedIds.length > group.stageIds.length) {
-          issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
-        }
-        pinnedIds.forEach(id => {
-          const teacher = eligibleById.get(id);
-          if (!teacher) issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
-          else if (chosen.length < group.stageIds.length) chosen.push(teacher);
-        });
-        const standbyRank = (a,b) =>
-          (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
-          ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
-          ((a.standbyPeriods?.length || 0) - (b.standbyPeriods?.length || 0)) ||
-          String(a.id).localeCompare(String(b.id));
-        eligible.filter(t => !pinnedIds.includes(t.id) && !chosen.some(x => x.id === t.id))
-          .sort(standbyRank)
-          .slice(0, Math.max(0, group.stageIds.length - chosen.length))
-          .forEach(t => chosen.push(t));
-
-        chosen.forEach(t => {
-          if (!usedStandbyByDate.has(group.date)) usedStandbyByDate.set(group.date, new Set());
-          usedStandbyByDate.get(group.date).add(t.id);
-          if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
-          t.standbyPeriods.push(group.key);
-          if (!Array.isArray(t.standbyDates)) t.standbyDates = [];
-          if (!t.standbyDates.includes(group.date)) t.standbyDates.push(group.date);
-        });
-        const entry = {
-          key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
-          required: group.stageIds.length, stageIds: group.stageIds.slice(),
-          committeeCount: group.committees.length,
-          teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+        return {
+          group,
+          eligible,
+          eligibleById: new Map(eligible.map(t => [t.id, t])),
+          pinnedIds: [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))],
+          chosen: [],
+          issues: []
         };
-        byPeriod[group.key] = entry;
-        byDate[group.date] = byDate[group.date] || [];
-        byDate[group.date].push(...entry.teachers);
-        requirementByDate[group.date] = (requirementByDate[group.date] || 0) + entry.required;
-        if (issues.length || chosen.length < entry.required) {
-          shortages.push({
-            date: group.date, periodId: group.periodId, label: group.label,
-            required: entry.required, assigned: chosen.length,
-            missing: Math.max(0, entry.required - chosen.length), issues
+      });
+
+      // Allocate scarce and manually reserved periods first. This avoids consuming
+      // a teacher who is the only eligible standby for a later period on the same day.
+      const statesByDate = new Map();
+      periodStates.forEach(periodState => {
+        const date = periodState.group.date;
+        if (!statesByDate.has(date)) statesByDate.set(date, []);
+        statesByDate.get(date).push(periodState);
+      });
+
+      statesByDate.forEach((dailyStates, date) => {
+        const usedStandby = new Set();
+        dailyStates.sort((a,b) => {
+          const aPinned = Math.min(a.pinnedIds.length, a.group.stageIds.length);
+          const bPinned = Math.min(b.pinnedIds.length, b.group.stageIds.length);
+          if (aPinned !== bPinned) return bPinned - aPinned;
+          const aSlots = Math.max(0, a.group.stageIds.length - aPinned);
+          const bSlots = Math.max(0, b.group.stageIds.length - bPinned);
+          const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots;
+          const bSlack = b.eligible.filter(t => !b.pinnedIds.includes(String(t.id))).length - bSlots;
+          return aSlack - bSlack ||
+            a.group.startMin - b.group.startMin ||
+            a.group.periodId.localeCompare(b.group.periodId);
+        });
+
+        dailyStates.forEach(periodState => {
+          const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
+          if (pinnedIds.length > group.stageIds.length) {
+            issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+          }
+          pinnedIds.forEach(id => {
+            const teacher = eligibleById.get(id);
+            if (!teacher) {
+              issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
+            } else if (usedStandby.has(id)) {
+              issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
+            } else if (chosen.length < group.stageIds.length) {
+              chosen.push(teacher);
+              usedStandby.add(id);
+            }
           });
-        }
+
+          eligible.filter(t => !pinnedIds.includes(String(t.id)) &&
+            !chosen.some(x => x.id === t.id) && !usedStandby.has(t.id))
+            .sort(standbyRank)
+            .slice(0, Math.max(0, group.stageIds.length - chosen.length))
+            .forEach(t => {
+              chosen.push(t);
+              usedStandby.add(t.id);
+            });
+
+          chosen.forEach(t => {
+            if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
+            if (!t.standbyPeriods.includes(group.key)) t.standbyPeriods.push(group.key);
+            if (!Array.isArray(t.standbyDates)) t.standbyDates = [];
+            if (!t.standbyDates.includes(date)) t.standbyDates.push(date);
+          });
+
+          const entry = {
+            key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
+            required: group.stageIds.length, stageIds: group.stageIds.slice(),
+            committeeCount: group.committees.length,
+            teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+          };
+          byPeriod[group.key] = entry;
+          byDate[date] = byDate[date] || [];
+          byDate[date].push(...entry.teachers);
+          requirementByDate[date] = (requirementByDate[date] || 0) + entry.required;
+          if (issues.length || chosen.length < entry.required) {
+            shortages.push({
+              date, periodId: group.periodId, label: group.label,
+              required: entry.required, assigned: chosen.length,
+              missing: Math.max(0, entry.required - chosen.length), issues
+            });
+          }
+        });
       });
       return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
     }
