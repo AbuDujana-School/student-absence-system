@@ -1179,3 +1179,76 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
 });
+
+
+function buildStandbySubjectEligibilityPayload() {
+  const teachers = Array.from({ length: 24 }, (_, index) => ({
+    id: `standby-subject-teacher-${index + 1}`,
+    name: index === 0 ? "معلم رياضيات للاحتياط" : `معلم احتياط تجريبي ${index + 1}`,
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: index === 0 ? "الرياضيات" : "أخصائي",
+    directoryGroup: index === 0 ? "math" : "specialists",
+    excludedDates: []
+  }));
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "standby-math-day", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "standby-other-day", stageId: "grade9", grade: "تاسع", day: "الاثنين",
+        date: "2026/12/21", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اختبار تجريبي آخر", subjKeys: ["اختبار تجريبي آخر"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("standby selection excludes a teacher whose subject conflicts with any exam that day", async ({ page }) => {
+  const payload = buildStandbySubjectEligibilityPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
+  ).at(-1).payload;
+  const mathDayAssignments = saved.assignments.filter(assignment => assignment.uid.startsWith("standby-math-day_"));
+  expect(mathDayAssignments).toHaveLength(6);
+  expect(mathDayAssignments.some(assignment =>
+    assignment.inv1Id === "standby-subject-teacher-1" || assignment.inv2Id === "standby-subject-teacher-1"
+  )).toBe(false);
+
+  const dayCards = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
+    cards.map(card => ({
+      text: card.textContent,
+      standbyNames: [...card.querySelectorAll("div")]
+        .filter(element => element.textContent.includes("الاحتياط ("))
+        .flatMap(element => [...element.querySelectorAll("span")].map(span => span.textContent.trim()))
+    }))
+  );
+  const mathDayCard = dayCards.find(card => card.text.includes("2026/12/20") || card.text.includes("الأحد"));
+  expect(mathDayCard).toBeTruthy();
+  expect(mathDayCard.standbyNames).toContain("معلم رياضيات للاحتياط");
+});
