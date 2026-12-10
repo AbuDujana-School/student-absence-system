@@ -879,6 +879,10 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
   expect(html).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
   expect(html).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
+  expect(html).toContain("const hasEligibleOppositeForPair = (incoming, other, committee) => {");
+  expect(html).toContain("if (hasEligibleOppositeForPair(minT, otherPartner, cMax)) continue;");
+  expect(html).toContain("if (hasEligibleOppositeForPair(minT, otherForMax, cMax) || hasEligibleOppositeForPair(maxT, otherForMin, cMin)) continue;");
+  expect(html).toContain("if (hasEligibleOppositeForPair(earlyT, otherForLate, cLate) || hasEligibleOppositeForPair(lateT, otherForEarly, cEarly)) continue;");
   expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
