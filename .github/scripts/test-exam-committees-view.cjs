@@ -113,8 +113,9 @@ assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion ent
 
 const examControlFunction = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 assert.match(html, /function markDistributionDirty\(reason\)[\s\S]*?state\.distributionDirty = true;/, 'Every teacher-data edit must mark the distribution stale even before the first assignment');
-assert.match(html, /data-row-nat=/, 'Teacher nationality must be selected explicitly, not cycled through hidden states');
-assert.match(html, /const natSel = e\.target\.closest\('\[data-row-nat\]'\)/, 'Changing nationality must update the teacher record and reclassify the teacher list');
+assert.match(html, /data-toggle-nat=/, 'Teacher nationality must remain a click-to-toggle button');
+assert.match(html, /t\.nat = t\.nat === 'وافد' \? 'عماني' : 'وافد'/, 'Clicking nationality must alternate between expatriate and Omani');
+assert.match(html, /const natBtn = e\.target\.closest\('\[data-toggle-nat\]'\)/, 'Clicking nationality must update the teacher record and reclassify the teacher list');
 assert.match(html, /#teacher-filter-bar[\s\S]*?#teacher-table-shell/, 'Teacher filters and table must have a dedicated high-contrast visual system');
 assert.match(html, /#teacher-table-shell \.teacher-name-input/, 'Teacher names must use the clearer high-contrast input treatment');
 assert.match(html, /#modal-excuse-days label/, 'Excuse-day selection must use readable, high-contrast labels');
