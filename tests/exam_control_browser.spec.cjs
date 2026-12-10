@@ -1792,3 +1792,18 @@ test("every science, social-studies, mathematics, and life-skills sub-subject bl
     await expect(dayCard).not.toContainText(teacher.name);
   }
 });
+
+
+test("locked committee cannot bypass a teacher's explicit excuse date", async ({ page }) => {
+  const payload = buildLockedCommitteePayload(false);
+  const excusedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "locked-teacher-1");
+  excusedTeacher.excludedDates = ["2026/12/20"];
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
