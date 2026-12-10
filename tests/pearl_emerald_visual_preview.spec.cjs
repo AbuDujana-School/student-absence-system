@@ -1339,6 +1339,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     const behaviorToolbarDark = await page.locator("#behaviorClassesView > div:first-child").evaluate(el =>
       Array.from(el.querySelectorAll("button,span")).map(node => ({ color: getComputedStyle(node).color, fill: getComputedStyle(node).webkitTextFillColor, opacity: getComputedStyle(node).opacity }))
     );
+    console.log("Behavior toolbar dark computed styles:", JSON.stringify(behaviorToolbarDark), "html.dark:", await page.locator("html").evaluate(el => el.className), "body:", await page.locator("body").evaluate(el => el.className));
     expect(behaviorToolbarDark.every(item => item.color === "rgb(184, 243, 229)" && item.fill === "rgb(184, 243, 229)" && item.opacity === "1")).toBe(true);
     await page.screenshot({ path: save("15-behavior-classes-mobile-dark.png"), fullPage: true, animations: "disabled" });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
