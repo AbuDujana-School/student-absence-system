@@ -3208,8 +3208,38 @@
       } else apply();
     }
 
+    function captureScheduleEditorRows() {
+      document.querySelectorAll('.schedule-exam-row').forEach(row => {
+        const id = row.dataset.examId;
+        const existing = state.examSchedule.find(ex => ex.id === id);
+        if (!existing) return;
+        const stageId = row.querySelector('[data-field="stageId"]')?.value || existing.stageId;
+        const stage = state.examStages.find(item => item.id === stageId);
+        const subject = row.querySelector('[data-field="subject"]')?.value ?? existing.subject;
+        const date = (row.querySelector('[data-field="date"]')?.value || String(existing.date || '')).replace(/-/g, '/');
+        const start = row.querySelector('[data-field="start"]')?.value || existing.start;
+        const end = row.querySelector('[data-field="end"]')?.value || existing.end;
+        const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
+        Object.assign(existing, {
+          stageId,
+          grade: stage ? stage.label : existing.grade,
+          subject: subject.trim(),
+          date,
+          day: scheduleDateDay(date),
+          start,
+          end,
+          startMin: Number.isFinite(startMin) ? startMin : existing.startMin,
+          endMin: Number.isFinite(endMin) ? endMin : existing.endMin,
+          hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+            ? (endMin - startMin) / 60 : existing.hours,
+          subjKeys: existing.trackOptions ? existing.subjKeys : [subject.trim()]
+        });
+      });
+    }
+
     function addScheduleExam() {
       if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
       const stageId = document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
       if (!stage) return;
@@ -3229,6 +3259,7 @@
 
     function updateScheduleStage(id) {
       if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
       const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
@@ -3278,6 +3309,7 @@
 
     function addScheduleStage() {
       if (examCloudAccess?.canManage !== true) return;
+      captureScheduleEditorRows();
       const input = document.getElementById('schedule-new-stage-label');
       const label = input.value.trim();
       const sections = Math.floor(Math.max(1, Math.min(100, Number(document.getElementById('schedule-new-stage-sections').value) || 1)));
