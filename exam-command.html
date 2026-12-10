@@ -1658,8 +1658,8 @@
               if (!StorageManager.hydrate(localCache.payload)) {
                 throw new Error('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها ولم نعتمدها.');
               }
-              examCloudPendingPayload = localCache.payload;
-              writeExamLocalCache(localCache.payload, examCloudRevision);
+              examCloudPendingPayload = StorageManager.serialize();
+              writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
               showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
             } else {
               examCloudLocalBackup = localCache;
@@ -1695,6 +1695,15 @@
             console.error('Legacy exam-control migration was not applied', legacyError);
             showToast('تعذر قراءة النسخة السابقة. بقيت كما هي دون تعديل.', 'warning');
           }
+        }
+
+        // Upgrade a legacy cloud snapshot in place only after it has been fully
+        // hydrated and assignments have been reconstructed by their unchanged UIDs.
+        if (examCloudAccess.canManage === true && cloud.payload &&
+            Number(cloud.payload.schemaVersion) < 6 && !examCloudPendingPayload) {
+          examCloudPendingPayload = StorageManager.serialize();
+          writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+          showToast('تم تجهيز ترقية جدول الاختبارات إلى المصدر الرسمي الجديد مع الحفاظ على تكليفات اللجان.', 'info');
         }
 
         document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
