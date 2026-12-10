@@ -2557,6 +2557,24 @@
       return parsed;
     }
 
+    function getScheduleConfigurationIssues() {
+      const issues = [];
+      (state.examSchedule || []).filter(ex => ex.stageId === 'grade11').forEach(exam => {
+        const stage = (state.examStages || []).find(item => item.id === 'grade11');
+        (stage?.committeeNumbers || []).forEach(num => {
+          const setting = getG11SectionSetting(exam, num);
+          if (setting.status === 'single' && !String(setting.subject || exam.subject || '').trim()) {
+            issues.push('حدد مادة اختبار الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '.');
+          } else if (setting.status === 'groups') {
+            if (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim())) {
+              issues.push('أكمل اسم ومادة جميع مجموعات الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '، أو غيّر حالتها إلى «لا يوجد اختبار».');
+            }
+          }
+        });
+      });
+      return issues;
+    }
+
     function getActiveCommittees() {
       const list = [];
       const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
@@ -2583,8 +2601,8 @@
             const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
             if (setting.status === 'groups') {
               if (setting.groups.length < 2) return;
-              const validGroups = setting.groups.filter(group => group.name.trim() && group.subject.trim());
-              if (validGroups.length < 2) return;
+              const validGroups = setting.groups;
+              if (validGroups.length < 2 || validGroups.some(group => !group.name.trim() || !group.subject.trim())) return;
               const rooms = new Map();
               validGroups.forEach(group => {
                 const room = group.room.trim() || 'القاعة نفسها';
@@ -3801,6 +3819,11 @@
     };
 
     function runDistribution(silent = false) {
+      const configurationIssues = getScheduleConfigurationIssues();
+      if (configurationIssues.length) {
+        if (!silent) showToast(configurationIssues[0], 'error');
+        return { ok: false, reason: configurationIssues[0] };
+      }
       const committees = getActiveCommittees();
       refreshActiveStandbyPeriodKeys(committees);
       if (committees.length === 0) {
