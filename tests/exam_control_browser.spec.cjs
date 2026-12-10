@@ -616,8 +616,8 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator('[data-print-date-mode="range"]').click();
-  await page.locator("#print-center-date-from").fill("2026-12-22");
-  await page.locator("#print-center-date-to").fill("2026-12-22");
+  await page.locator("#print-center-date-from").fill("2026-12-25");
+  await page.locator("#print-center-date-to").fill("2026-12-25");
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#toast-container")).toContainText("لا توجد لجان أو تكليفات في التاريخ المحدد.");
