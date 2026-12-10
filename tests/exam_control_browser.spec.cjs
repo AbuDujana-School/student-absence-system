@@ -455,7 +455,7 @@ test("Exam Control return buttons restore the school home in the same tab", asyn
     await expect(returnControl).toBeVisible();
     await returnControl.click();
 
-    await expect(page).toHaveURL(/\\/index\\.html$/);
+    await expect(page).toHaveURL(/\/index\.html$/);
     await expect(page.locator("#school-home-marker")).toBeVisible();
     await expect(page.locator("#school-home-marker h1")).toContainText("القائمة الرئيسية");
   }
@@ -470,6 +470,15 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-grade-filters")).toBeVisible();
   await expect(page.locator("#exam-viewer-date-filters")).toBeVisible();
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
+  const renderedClassCodes = await page.locator(".exam-viewer-class-code").allTextContents();
+  expect(renderedClassCodes).toContain("(9/1)");
+  expect(renderedClassCodes).toContain("(10/1)");
+  expect(renderedClassCodes).toContain("(11/1)");
+  const classCodeStyle = await page.locator(".exam-viewer-class-code").first().evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { direction: style.direction, unicodeBidi: style.unicodeBidi, writingMode: style.writingMode };
+  });
+  expect(classCodeStyle).toEqual({ direction: "ltr", unicodeBidi: "isolate", writingMode: "horizontal-tb" });
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("الأحد");
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("20/12/2026");
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
