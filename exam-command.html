@@ -3041,11 +3041,25 @@
           tm.slots.push(c);
         }
 
-        // Pre-apply locked committees first!
+        // Pre-apply locked committees first. Never silently discard a lock when
+        // one of its pinned teachers has been removed or is no longer available.
         const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
+        const invalidLock = committees.find(c => {
+          const lock = state.lockedCommittees[c.uid];
+          return lock && (
+            !lock.inv1Id || !lock.inv2Id ||
+            !tById[lock.inv1Id] || !tById[lock.inv2Id]
+          );
+        });
+        if (invalidLock) {
+          return {
+            ok: false,
+            error: `تعذر احترام تثبيت ${invalidLock.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين. ألغِ التثبيت أو أعد المعلم للقائمة ثم أعد التوزيع.`
+          };
+        }
         committees.forEach(c => {
           const lock = state.lockedCommittees[c.uid];
-          if (lock && lock.inv1Id && lock.inv2Id && tById[lock.inv1Id] && tById[lock.inv2Id]) {
+          if (lock) {
             assignSlot(tById[lock.inv1Id], c, 1);
             assignSlot(tById[lock.inv2Id], c, 2);
           }
