@@ -3056,13 +3056,14 @@
     function renderHeaderStats() {
       const committees = getActiveCommittees();
       const { peak } = computePeakConcurrent(committees);
+      const { peak: peakDaily } = computePeakDailyCommitteeCount(committees);
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const peakEl = document.getElementById('hdr-peak-concurrent');
       if (peakEl) peakEl.textContent = peak;
       document.getElementById('nav-teacher-count').textContent = totalT;
       const statusEl = document.getElementById('hdr-omani-status');
       if (statusEl) {
-        statusEl.className = totalT < peak * 2 + 3
+        statusEl.className = totalT < peakDaily * 2 + 3
           ? 'bg-rose-500/25 border border-rose-400/50 text-rose-200 px-3 py-1 rounded-full'
           : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1 rounded-full';
       }
@@ -3072,6 +3073,7 @@
       const committees = getActiveCommittees();
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const { peak, peakDate } = computePeakConcurrent(committees);
+      const dailyRequirement = computePeakDailyCommitteeCount(committees);
       const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
       const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
@@ -3096,7 +3098,7 @@
       const alerts = [];
       if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
       if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
-      if (totalT < peak * 2 + 3) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لأقصى تزامن: ${peak} لجنة وثلاثة احتياط في ${peakDate}.` });
+      if (totalT < dailyRequirement.peak * 2 + 3) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لليوم الأكثر تكليفاً: ${dailyRequirement.peak} لجنة وثلاثة احتياط في ${dailyRequirement.peakDate}.` });
       Object.entries(state.standbyByDate || {}).forEach(([d, list]) => {
         if (list.length < 3) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${d}: ${list.length}/3 فقط` });
       });
