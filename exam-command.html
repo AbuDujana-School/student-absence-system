@@ -4085,13 +4085,14 @@
       if (stageKey === 'grade9' || stageKey === 'grade10') {
         const is9 = stageKey === 'grade9';
         const stageConfig = state.examStages.find(item => item.id === stageKey);
+        const stageConfig = state.examStages.find(item => item.id === stageKey);
+        const comms = (stageConfig?.committeeNumbers || (is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES)).slice();
         titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
-        subEl.textContent = is9
-          ? '6 لجان مرقّمة (لجنة 1 إلى لجنة 6) • اضغط على أي لجنة لإدارة مراقبيها'
-          : '8 لجان مرقّمة (لجنة 7 إلى لجنة 14) • اضغط على أي لجنة لإدارة مراقبيها';
+        subEl.textContent = comms.length + ' شعبة • الاختبارات المعروضة من الجدول الرسمي المحفوظ فقط';
         g11Bar.classList.add('hidden');
-        const exams = is9 ? ExamConfig.EXAMS_G9 : ExamConfig.EXAMS_G10;
-        const comms = is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES;
+        const exams = (state.examSchedule || []).filter(ex =>
+          ex.stageId === stageKey || (!ex.stageId && ex.grade === stageConfig?.label)
+        ).slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
         const badgeCls = is9 ? 'text-sky-800 bg-sky-100' : 'text-indigo-800 bg-indigo-100';
         const pillCls = is9 ? 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-300 text-indigo-900';
         grid.innerHTML = exams.map(ex => {
@@ -4123,18 +4124,22 @@
       } else if (stageKey === 'grade11') {
         const stageConfig = state.examStages.find(item => item.id === stageKey);
         titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
-        subEl.textContent = '7 لجان مرقّمة (لجنة 15 إلى لجنة 21) • اضغط على أي لجنة لإدارة مراقبيها';
-        g11Bar.classList.remove('hidden');
+        const g11Numbers = (stageConfig?.committeeNumbers || ExamConfig.G11_COMMITTEES).slice();
+        subEl.textContent = g11Numbers.length + ' شعبة • المواد والمجموعات والفترات من الجدول الرسمي المحفوظ';
+        g11Bar.classList.add('hidden');
         const activeG11ByExam = new Map();
         getActiveCommittees().filter(committee => committee.stageId === 'grade11').forEach(committee => {
           if (!activeG11ByExam.has(committee.examId)) activeG11ByExam.set(committee.examId, []);
           activeG11ByExam.get(committee.examId).push(committee);
         });
-        grid.innerHTML = ExamConfig.EXAMS_G11.map(ex => {
-          const selected = (state.g11Selection[ex.id] || []).slice().sort((a, b) => a - b);
-          const isOpen = state.openChecklistId === ex.id;
+        const g11Exams = (state.examSchedule || []).filter(ex =>
+          ex.stageId === 'grade11' || (!ex.stageId && ex.grade === (stageConfig?.label || 'حادي عشر'))
+        ).slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+        grid.innerHTML = g11Exams.map(ex => {
           const activeExamCommittees = (activeG11ByExam.get(ex.id) || []).slice()
             .sort((a,b) => a.committeeNum - b.committeeNum || String(a.uid).localeCompare(String(b.uid)));
+          const selected = [...new Set(activeExamCommittees.map(committee => committee.committeeNum))].sort((a,b) => a-b);
+          const isOpen = state.openChecklistId === ex.id;
           const uids = activeExamCommittees.map(committee => committee.uid);
           return `
             <div class="glass-light rounded-2xl p-4 flex flex-col justify-between ${selected.length === 0 ? 'opacity-65' : ''}">
