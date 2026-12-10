@@ -4085,7 +4085,6 @@
       if (stageKey === 'grade9' || stageKey === 'grade10') {
         const is9 = stageKey === 'grade9';
         const stageConfig = state.examStages.find(item => item.id === stageKey);
-        const stageConfig = state.examStages.find(item => item.id === stageKey);
         const comms = (stageConfig?.committeeNumbers || (is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES)).slice();
         titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
         subEl.textContent = comms.length + ' شعبة • الاختبارات المعروضة من الجدول الرسمي المحفوظ فقط';
