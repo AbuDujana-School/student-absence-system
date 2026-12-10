@@ -213,7 +213,9 @@ test("general system administrator opens the manager view and saves only to the 
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(1);
   const saveCall = calls.find((call) => call.action === "save_state");
   expect(saveCall.expected_revision).toBe(4);
-  expect(saveCall.payload.schemaVersion).toBe(5);
+  expect(saveCall.payload.schemaVersion).toBe(6);
+  expect(saveCall.payload.examSchedule).toHaveLength(29);
+  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain('g11_13');
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
 
