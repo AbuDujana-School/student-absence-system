@@ -2013,9 +2013,8 @@
     }
 
     function examViewerGradeKey(grade) {
-      if (grade === "تاسع") return "grade9";
-      if (grade === "عاشر") return "grade10";
-      return "grade11";
+      const stage = (state.examStages || []).find(item => item.label === grade);
+      return stage ? stage.id : "unknown";
     }
 
     function examViewerClassCode(committee) {
@@ -2056,7 +2055,8 @@
         const dateOrder = examViewerDateKey(a.date).localeCompare(examViewerDateKey(b.date));
         if (dateOrder) return dateOrder;
         const gradeRank = function (item) {
-          return item.grade === "تاسع" ? 0 : (item.grade === "عاشر" ? 1 : 2);
+          const stage = (state.examStages || []).find(definition => definition.label === item.grade);
+          return stage ? Number(stage.sortOrder || 0) : 999;
         };
         return gradeRank(a) - gradeRank(b) ||
           a.committeeNum - b.committeeNum ||
@@ -2082,6 +2082,12 @@
       const note = document.getElementById("exam-viewer-data-note");
       const rangePanel = document.getElementById("exam-viewer-range-panel");
 
+      const gradeFilters = document.getElementById("exam-viewer-grade-filters");
+      gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع المراحل</button>' +
+        state.examStages.map(function (stage) {
+          return '<button type="button" data-view-grade="' + SecurityUtils.escapeHtml(stage.id) + '" aria-pressed="false" class="exam-viewer-filter">' +
+            SecurityUtils.escapeHtml(stage.label) + '</button>';
+        }).join("");
       document.querySelectorAll("[data-view-grade]").forEach(function (button) {
         const active = button.dataset.viewGrade === examViewerGradeFilter;
         button.classList.toggle("is-active", active);
@@ -2129,11 +2135,9 @@
       });
 
       list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
-        const gradeDefinitions = [
-        { grade: "تاسع", key: "grade9", title: "لجان الصف التاسع", tone: "grade9" },
-        { grade: "عاشر", key: "grade10", title: "لجان الصف العاشر", tone: "grade10" },
-        { grade: "حادي عشر", key: "grade11", title: "لجان الصف الحادي عشر", tone: "grade11" }
-      ];
+        const gradeDefinitions = state.examStages.map(function (stage) {
+        return { grade: stage.label, key: stage.id, title: "لجان " + stage.label, tone: stage.tone || "custom" };
+      });
       const visibleGradeDefinitions = examViewerGradeFilter === "all"
         ? gradeDefinitions
         : gradeDefinitions.filter(function (grade) { return grade.key === examViewerGradeFilter; });
