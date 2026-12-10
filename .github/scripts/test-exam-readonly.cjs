@@ -35,8 +35,13 @@ assert.match(
 );
 assert.match(
   html,
+  /id="chk-grading-release" type="checkbox" checked disabled aria-disabled="true"/,
+  'Next-day subject correction release is a fixed official rule, not an optional toggle'
+);
+assert.doesNotMatch(
+  html,
   /document\.getElementById\(['"]chk-grading-release['"]\)\.addEventListener\(['"]change['"]/,
-  'Regression scope: grading-release toggle has a state-changing change handler'
+  'The fixed correction-release rule must not be disabled through a change handler'
 );
 assert.match(
   html,
