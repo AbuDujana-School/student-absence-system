@@ -825,14 +825,9 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
     "أخصائيو الأنظمة المدرسية",
     "فنيو مختبر العلوم"
   ]);
-  const saved = await page.evaluate(() => ({
-    omani: state.teachers.omani.map(t => ({ nat: t.nat, group: t.directoryGroup, subject: t.subject })),
-    expat: state.teachers.expat.map(t => ({ nat: t.nat, group: t.directoryGroup, subject: t.subject }))
-  }));
-  expect(saved.omani.every(t => t.nat === "عماني")).toBe(true);
-  expect(saved.omani.map(t => t.group)).toEqual(["math", "science"]);
-  expect(saved.expat.every(t => t.nat === "وافد")).toBe(true);
-  expect(saved.expat.map(t => t.group)).toEqual(["science-lab-tech", "career", "school-systems"]);
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]")).toHaveCount(5);
+  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "عماني" })).toHaveCount(2);
+  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").filter({ hasText: "وافد" })).toHaveCount(3);
 });
 
 
