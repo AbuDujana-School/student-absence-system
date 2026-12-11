@@ -423,18 +423,26 @@
   window.examControlResetAction = resetExamControlData;
   window.examControlRefreshAdminPanels = refreshAdminPanels;
   window.examControlLoadLegacyTeacherPermissions = syncLegacyTeacherExamPermissions;
-  window.examControlLoadLegacyTeacherPermissions = syncLegacyTeacherExamPermissions;
-  async function refreshAccessUI() {
+  async function refreshHomeCard(installWhenAllowed = true) {
     const dashboard = document.getElementById('dashboardSelectionView');
-    if (dashboard && !dashboard.classList.contains('hidden')) {
-      try {
-        const access = await getAccess(true);
-        if (access.can_view === true) installHomeCard();
-        else document.getElementById(HOME_CARD_ID)?.remove();
-      } catch (_) {
+    if (!dashboard || dashboard.classList.contains('hidden') || document.visibilityState === 'hidden') return;
+    // The periodic check is intentionally limited to an already-visible module
+    // entry. It does not poll school data or wake dashboards that lack access.
+    if (!installWhenAllowed && !document.getElementById(HOME_CARD_ID)) return;
+    try {
+      const access = await getAccess(true);
+      if (access.can_view === true) {
+        if (installWhenAllowed) installHomeCard();
+      } else {
         document.getElementById(HOME_CARD_ID)?.remove();
       }
+    } catch (_) {
+      document.getElementById(HOME_CARD_ID)?.remove();
     }
+  }
+
+  async function refreshAccessUI() {
+    await refreshHomeCard(true);
     // The former Control Panel shortcut and injected permission panel are retired.
     document.getElementById(ADMIN_CARD_ID)?.remove();
     document.getElementById('examControlTeacherPermissionPanel')?.remove();
@@ -458,6 +466,11 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refreshAccessUI();
     });
+    // A freeze initiated by another administrator removes the stale home entry
+    // within one minute. Only an active dashboard with the entry is rechecked.
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshHomeCard(false);
+    }, 60000);
     refreshAccessUI();
   }
 
