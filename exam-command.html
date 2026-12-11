@@ -2223,16 +2223,56 @@
       el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
     }
 
-    function getSchoolAppSessionToken() {
-      // Prefer the authenticated app's in-memory bridge when browser storage is blocked.
+    function requestExamControlSessionFromOpener() {
+      if (!window.opener || window.opener.closed) return Promise.resolve('');
+      const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+      return new Promise(resolve => {
+        let settled = false;
+        const finish = token => {
+          if (settled) return;
+          settled = true;
+          window.removeEventListener('message', receive);
+          clearTimeout(timeoutId);
+          resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+        };
+        const receive = event => {
+          if (event.origin !== window.location.origin ||
+              event.source !== window.opener ||
+              event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+              event.data?.requestId !== requestId) return;
+          finish(event.data.token);
+        };
+        window.addEventListener('message', receive);
+        const timeoutId = setTimeout(() => finish(''), 1800);
+        try {
+          window.opener.postMessage({
+            type: 'abu-dujana:exam-control-session-request',
+            requestId
+          }, window.location.origin);
+        } catch (_) {
+          finish('');
+        }
+      });
+    }
+
+    async function getSchoolAppSessionToken() {
+      // Prefer a same-document bridge when one is available.
       try {
         const bridgedToken = typeof window.getExamControlSessionToken === 'function'
           ? window.getExamControlSessionToken()
           : '';
         if (/^[a-f0-9]{64}$/i.test(bridgedToken || '')) return bridgedToken;
       } catch (error) {}
-      try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
-      catch (error) { return ''; }
+      // Normal browsers keep the app session in sessionStorage across same-origin navigation.
+      try {
+        const storedToken = sessionStorage.getItem('abuDujana_appSession') || '';
+        if (/^[a-f0-9]{64}$/i.test(storedToken)) return storedToken;
+      } catch (error) {}
+      // In storage-restricted browsers the school app keeps auth in memory. The
+      // integration page transfers it once to this exact same-origin child window.
+      return await requestExamControlSessionFromOpener();
     }
     
     // Shared authorization gate for every state-changing entry point.
@@ -2258,7 +2298,7 @@
         error.status = 503;
         throw error;
       }
-      const token = getSchoolAppSessionToken();
+      const token = await getSchoolAppSessionToken();
       if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
         const error = new Error('لم نعثر على جلسة دخول المدرسة. ارجع إلى التطبيق وسجّل الدخول أولاً.');
         error.status = 401;
