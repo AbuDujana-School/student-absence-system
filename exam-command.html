@@ -5064,8 +5064,6 @@
               <button data-swap-uid="${c.uid}" data-swap-role="1" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer">تبديل</button>
             </div>
             ${c.inv1 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-emerald-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason((state.teacherStats || []).find(t => t.id === c.inv1.id), c))}</p></details>` : '' }
-            <div class="hidden">
-            </div>
           </td>
           <td class="p-2.5 border border-slate-200">
             <div class="flex items-center justify-between gap-1">
