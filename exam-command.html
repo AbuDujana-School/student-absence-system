@@ -5263,7 +5263,8 @@
       const rows = Array.isArray(committees) ? committees : [];
       const today = commandTimelineTodayKey();
       const scheduledDates = rows.map(item => commandTimelineDateKey(item.date)).filter(Boolean);
-      if (scheduledDates.length) scheduledDates.push(today);
+      // Keep the actual current date selectable even when the official schedule is empty.
+      scheduledDates.push(today);
       const dates = [...new Set(scheduledDates)].sort();
       const summaryRange = document.getElementById('cmd-timeline-range');
       if (summaryRange) {
