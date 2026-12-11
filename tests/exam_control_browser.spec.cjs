@@ -3120,7 +3120,7 @@ test("failed backup import leaves the current teacher directory unchanged", asyn
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(malformedBackup))
   });
-  await expect(page.locator("#toast-container")).toContainText("ملف النسخة غير صالح");
+  await expect(page.locator("#toast-container")).toContainText("هيكل ملف النسخة الاحتياطية غير مكتمل");
 
   const teachersAfterFailedImport = await page.evaluate(() => state.teachers);
   expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
