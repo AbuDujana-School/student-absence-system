@@ -1237,6 +1237,7 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
 
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
     omani: [
@@ -1389,6 +1390,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
 
 
 test("allocation engine enforces daily staffing, mixed pairs, one duty per day, stage-based period standbys and workload spread", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -3441,6 +3443,7 @@ test("malformed nested backup collections are rejected before changing exam stat
 
 
 test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible();
@@ -3588,13 +3591,16 @@ test("exam command follows the operating-system theme until the user explicitly 
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");
 
   await page.locator('#tab-home [data-open-stage="grade11"]').click();
-  await expect(page.locator("#btn-g11-default")).toBeVisible();
+  const activeGrade11Tab = page.locator('#tab-stage .stage-switch-btn[data-open-stage="grade11"]');
+  await expect(activeGrade11Tab).toBeVisible();
   const lightStageContrast = await page.evaluate(() => ({
     heading: getComputedStyle(document.getElementById("stage-title")).color,
-    action: getComputedStyle(document.getElementById("btn-g11-default")).color
+    action: getComputedStyle(document.querySelector('#tab-stage .stage-switch-btn[data-open-stage="grade11"]')).color,
+    background: getComputedStyle(document.querySelector('#tab-stage .stage-switch-btn[data-open-stage="grade11"]')).backgroundImage
   }));
   expect(lightStageContrast.heading).toBe("rgb(23, 37, 54)");
-  expect(lightStageContrast.action).toBe("rgb(255, 255, 255)");
+  expect(lightStageContrast.action).toBe("rgb(43, 33, 9)");
+  expect(lightStageContrast.background).toContain("linear-gradient");
 
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).toHaveClass(/theme-light/);
