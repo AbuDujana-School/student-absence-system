@@ -971,7 +971,12 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
       const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
       const pseudo = getComputedStyle(card, "::before");
       const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
-      return [id, { stripe: pseudo.backgroundImage, badgeColor: badge.color }];
+      return [id, {
+        stripe: pseudo.backgroundImage,
+        badgeColor: badge.color,
+        badgeBackground: badge.backgroundColor,
+        badgeBorder: badge.borderColor
+      }];
     })
   ));
   expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
@@ -980,6 +985,9 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
   expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
   expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
+  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(224, 242, 254)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
