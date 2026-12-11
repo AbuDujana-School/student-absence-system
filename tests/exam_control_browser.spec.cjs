@@ -2641,7 +2641,8 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     "addScheduleExam",
     "updateScheduleStage",
     "addScheduleStage",
-    "removeScheduleExam"
+    "removeScheduleExam",
+    "captureScheduleEditorRows"
   ]) {
     const guardedEntry = new RegExp(
       "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
@@ -2672,6 +2673,14 @@ test("fairness diagnostics calculate population variance for hours and days with
   expect(metrics.afternoonVariance).toBe(0.6667);
   expect(metrics.hoursPct).toEqual(expect.any(Number));
   expect(metrics.daysPct).toEqual(expect.any(Number));
+});
+
+test("clear-excuse and schedule-editor paths guard local state mutation", () => {
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)/);
 });
 
 test("session handoff is limited to the authorized same-origin popup", () => {
