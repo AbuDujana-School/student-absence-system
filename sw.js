@@ -1,5 +1,5 @@
 // 2026-12-12: precache the expanded teacher-directory, dashboard and results renderers with UI helpers for offline use.
-const CACHE_NAME = 'abudujana-app-v124';
+const CACHE_NAME = 'abudujana-app-v125';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,7 +20,7 @@ const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
-// Standalone Exam Control assets must be available offline, including date, rules, management, results and print views.
+// Standalone Exam Control assets must be available offline, including date, rules, management, results and dialog views.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-1',
@@ -33,7 +33,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-dashboard-1',
   './exam-command-results-view.js?v=20261212-results-view-1',
-  './exam-command-management-view.js?v=20261212-management-view-1'
+  './exam-command-management-view.js?v=20261212-management-view-1',
+  './exam-command-dialog-views.js?v=20261212-dialog-views-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
