@@ -150,7 +150,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__sessionHandoffRequestCount = 0; window.addEventListener('message', event => { if (event.data?.type === 'abu-dujana:exam-control-session-request') window.__sessionHandoffRequestCount += 1; });</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__parentHandoffMessages = []; const ParentBroadcastChannel = window.BroadcastChannel; if (typeof ParentBroadcastChannel === 'function') { window.BroadcastChannel = class extends ParentBroadcastChannel { constructor(name) { super(name); this.addEventListener('message', event => window.__parentHandoffMessages.push({ name, type: event.data?.type || '', requestId: !!event.data?.requestId })); } postMessage(message) { window.__parentHandoffMessages.push({ type: 'sent:' + (message?.type || ''), tokenValid: /^[a-f0-9]{64}$/i.test(message?.token || '') }); return super.postMessage(message); } }; }</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -209,9 +209,22 @@ async function openSchoolIntegration(page, options = {}) {
       const source = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
       const sessionHandoffProbe = `<script>
         window.__sessionHandoffRequestCount = 0;
+        window.__sessionHandoffChannelMessages = [];
+        window.__sessionHandoffChannelNames = [];
         const NativeBroadcastChannel = window.BroadcastChannel;
         if (typeof NativeBroadcastChannel === 'function') {
           window.BroadcastChannel = class extends NativeBroadcastChannel {
+            constructor(name) {
+              super(name);
+              window.__sessionHandoffChannelNames.push(name);
+              this.addEventListener('message', event => {
+                window.__sessionHandoffChannelMessages.push({
+                  type: event.data?.type || '',
+                  requestMatches: !!event.data?.requestId,
+                  tokenValid: /^[a-f0-9]{64}$/i.test(event.data?.token || '')
+                });
+              });
+            }
             postMessage(message) {
               if (message?.type === 'abu-dujana:exam-control-session-request') {
                 window.__sessionHandoffRequestCount += 1;
@@ -292,7 +305,20 @@ test("memory-only school session is handed off once to the exam-control window",
   await page.locator("#examControlDashboardCard").click();
   const popup = await popupPromise;
 
-  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await popup.waitForTimeout(3200);
+  const handoffDebug = await popup.evaluate(() => ({
+    url: location.href,
+    bodyClass: document.body.className,
+    bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
+    requestCount: window.__sessionHandoffRequestCount,
+    channelNames: window.__sessionHandoffChannelNames || [],
+    channelMessages: window.__sessionHandoffChannelMessages || [],
+    opener: !!window.opener,
+    storageReadable: (() => { try { sessionStorage.getItem("abuDujana_appSession"); return true; } catch (_) { return false; } })()
+  }));
+  const parentHandoffDebug = await page.evaluate(() => window.__parentHandoffMessages || []);
+  console.log("EXAM_BROADCAST_HANDOFF_DEBUG " + JSON.stringify({ handoffDebug, parentHandoffDebug }));
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 8000 });
   expect(calls.some(call => call.action === "get_access")).toBe(true);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
   expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
