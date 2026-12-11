@@ -6143,6 +6143,14 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     }
 
 
+    function computePeakDailyCommitteeCount(committees) {
+      const byDate = {};
+      (committees || []).forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
+      return Object.entries(byDate).reduce((best, [date, count]) =>
+        count > best.peak ? { peak: count, peakDate: date } : best,
+      { peak: 0, peakDate: '' });
+    }
+
     const ConstraintValidator = {
       getBlockedKeys(subject, directoryGroup) {
         if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech'].includes(directoryGroup)) return [];
@@ -9727,6 +9735,38 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       if (t.standbyDates.length) lines.push(`🛡️ أيام الاحتياط: ${t.standbyDates.join('، ')}`);
       copyTextSafe(lines.join('\n'));
     });
+
+    // Protected Presets & Clear (Requires Confirm Modal)
+    function handleDeleteAllTeachers() {
+      if (!requireExamManageAccess()) return;
+      const total = (state.teachers.omani?.length || 0) + (state.teachers.expat?.length || 0);
+      if (total === 0) {
+        showToast('لا يوجد معلمون مسجلون حالياً للحذف', 'info');
+        return;
+      }
+      openConfirmModal(
+        'حذف جميع المعلمين',
+        `هل أنت متأكد من حذف جميع المعلمين (${total} معلماً) مع كافة التكليفات والأقفال وسجل التعديلات؟ لن تتمكن من التراجع إلا عبر استيراد نسخة احتياطية.`,
+        () => {
+          if (!requireExamManageAccess()) return;
+          state.teachers = { omani: [], expat: [] };
+          state.isDemoMode = false;
+          state.assignments = null;
+          state.teacherStats = null;
+          state.standbyByDate = {};
+          state.lockedCommittees = {};
+          state.validationIssues = [];
+          state.lastDistributionMeta = null;
+          logAudit('حذف مراقبي الاختبارات', 'حُذفت قائمة المراقبين وتكليفاتهم فقط من كنترول الاختبارات.');
+          state.distributionDirty = false;
+          state.dirtyReason = '';
+          state.selectedTeacherIds.clear();
+          StorageManager.save();
+          renderAll();
+          showToast('تم حذف جميع المعلمين بنجاح', 'warning');
+        }
+      );
+    }
 
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
 
