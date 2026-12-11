@@ -3577,6 +3577,20 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
   expect(mobileNav.visibleTabs).toBeGreaterThan(0);
 
+  await page.evaluate(() => showToast("اختبار موضع الإشعار", "info"));
+  const toastNavigationGap = await page.evaluate(() => {
+    const toast = document.getElementById("toast-container");
+    const nav = document.querySelector("header.no-print nav");
+    const toastRect = toast.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    return {
+      toastBottom: toastRect.bottom,
+      navTop: navRect.top,
+      gap: navRect.top - toastRect.bottom
+    };
+  });
+  expect(toastNavigationGap.gap).toBeGreaterThanOrEqual(8);
+
   const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
     background: getComputedStyle(element).backgroundImage,
     text: getComputedStyle(element.querySelector("h3")).color
