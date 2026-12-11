@@ -1484,6 +1484,25 @@
       background: linear-gradient(145deg,#fff8df,#fff 76%) !important;
       border-color: #e8d28f !important;
     }
+    /* Stage colors must stay identical on the section, card stripe, and class badge. */
+    #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"] .exam-viewer-grade-dot { background: var(--exam-stage-9) !important; }
+    #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade10"] .exam-viewer-grade-dot { background: var(--exam-stage-10) !important; }
+    #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] .exam-viewer-grade-dot { background: var(--exam-stage-11) !important; }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"]::before { background: linear-gradient(180deg,#075985,#38bdf8) !important; }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"]::before { background: linear-gradient(180deg,#047857,#34d399) !important; }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"]::before { background: linear-gradient(180deg,#a87922,#e7c36b) !important; }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code {
+      color: #075985 !important; background: #e0f2fe !important; border-color: #7dd3fc !important;
+    }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code {
+      color: #065f46 !important; background: #d1fae5 !important; border-color: #6ee7b7 !important;
+    }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code {
+      color: #785713 !important; background: #f9f0d7 !important; border-color: #e7c36b !important;
+    }
+    body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"]::before { background: linear-gradient(180deg,#075985,#38bdf8) !important; }
+    body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"]::before { background: linear-gradient(180deg,#047857,#34d399) !important; }
+    body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"]::before { background: linear-gradient(180deg,#a87922,#e7c36b) !important; }
     body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"] {
       background: rgba(224,247,255,.62) !important;
       border-color: rgba(92,200,255,.43) !important;
