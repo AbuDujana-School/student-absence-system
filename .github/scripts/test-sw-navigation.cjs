@@ -106,20 +106,25 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
+  const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
+  const precachedReports = await runtimeCache.match(reportsUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
+  assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
+  assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
+  failingPaths.add(new URL(reportsUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -149,6 +154,16 @@ async function navigate(path) {
   const offlineViewer = await viewerResponsePromise;
   assert.equal(offlineViewer.status, 200, 'Exam Control committee viewer must load from cache offline');
   assert.equal(await offlineViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
+
+  let reportsResponsePromise;
+  registered.fetch({
+    request: new Request(reportsUrl),
+    respondWith(promise) { reportsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineReports = await reportsResponsePromise;
+  assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
+  assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
 
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
