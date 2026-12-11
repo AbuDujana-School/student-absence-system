@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
@@ -40,6 +41,9 @@ test("final-exam viewing and control grants are first-class teacher permissions"
   assert.match(save, /nextPermissions\.examFinalControl\s*=\s*examControlInput\.checked/);
   assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
   assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
+  assert.match(opener, /window\.examControlLoadLegacyTeacherPermissions\?\.\(\)/);
+  assert.match(integration, /window\.examControlLoadLegacyTeacherPermissions\s*=\s*syncLegacyTeacherExamPermissions/);
+  assert.match(integration, /currentName !== name[\s\S]*?syncLegacyTeacherExamPermissions/);
   assert.match(edge, /permissions\s*=\s*body\.permissions\s+as Record<string, unknown>/);
 });
 
