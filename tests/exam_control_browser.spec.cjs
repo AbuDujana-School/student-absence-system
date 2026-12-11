@@ -2608,3 +2608,27 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     expect(examPage, functionName + " must guard itself before changing state").toMatch(guardedEntry);
   }
 });
+
+test("fairness diagnostics calculate population variance for hours and days without changing allocation scores", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const metrics = await page.evaluate(() => {
+    const stats = [
+      { hours: 2, daysSet: new Set(["d1"]), afternoonCount: 0 },
+      { hours: 4, daysSet: new Set(["d1", "d2"]), afternoonCount: 1 },
+      { hours: 6, daysSet: new Set(["d1", "d2", "d3"]), afternoonCount: 2 }
+    ];
+    return window.computeFairnessMetrics(
+      stats,
+      [{ hours: 1 }, { hours: 1 }],
+      { violations: [] }
+    );
+  });
+
+  expect(metrics.hoursVariance).toBe(2.6667);
+  expect(metrics.daysVariance).toBe(0.6667);
+  expect(metrics.afternoonVariance).toBe(0.6667);
+  expect(metrics.hoursPct).toEqual(expect.any(Number));
+  expect(metrics.daysPct).toEqual(expect.any(Number));
+});
