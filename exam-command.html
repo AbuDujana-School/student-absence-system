@@ -2023,8 +2023,7 @@ body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9
             <button id="exam-viewer-apply-range" type="button" class="rounded-xl px-5 py-2.5 text-xs font-extrabold text-white" style="background:#0f766e">عرض الفترة</button>
           </div>
         </div>
-        <div id="exam-viewer-data-note" class="hidden" aria-live="polite"></div>
-      </section>
+              </section>
 
       <section class="space-y-3">
         <div id="exam-viewer-list" class="space-y-6" aria-live="polite"></div>
@@ -4418,7 +4417,6 @@ body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9
       const list = document.getElementById("exam-viewer-list");
       const empty = document.getElementById("exam-viewer-empty");
       const count = document.getElementById("exam-viewer-count");
-      const note = document.getElementById("exam-viewer-data-note");
       const rangePanel = document.getElementById("exam-viewer-range-panel");
       const searchInput = document.getElementById("exam-viewer-search");
       const searchClear = document.getElementById("exam-viewer-search-clear");
@@ -4442,14 +4440,6 @@ body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9
         button.setAttribute("aria-pressed", String(active));
       });
       rangePanel.classList.toggle("hidden", examViewerDateFilter !== "range");
-
-      if (state.distributionDirty) {
-        note.textContent = "تنبيه: توجد تعديلات في بيانات الاختبارات لم يُعتمد توزيع المراقبة بعدها. راجع لوحة التحكم قبل الاعتماد النهائي.";
-      } else if (!state.assignments || !state.assignments.length) {
-        note.textContent = "تُعرض مواعيد اللجان المعتمدة في جدول الاختبارات. ستظهر أسماء المراقبين هنا بعد حفظ التوزيع من لوحة التحكم.";
-      } else {
-        note.textContent = "هذه واجهة اطلاع فقط. بيانات اللجان وأسماء المراقبين تُحدّث من لوحة تحكم كنترول الاختبارات النهائية.";
-      }
 
       if (examViewerDateFilter === "range" &&
           (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo)) {
