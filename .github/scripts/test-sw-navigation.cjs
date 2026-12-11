@@ -105,7 +105,7 @@ async function navigate(path) {
 
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
-  const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-1';
+  const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-2';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-1';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-1';
