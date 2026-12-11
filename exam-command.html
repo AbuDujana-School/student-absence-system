@@ -5658,7 +5658,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       const classCode = examViewerClassCode(item);
       const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
       const committeeLabel = String(item.committeeLabel || ("لجنة رقم " + item.committeeNum));
-      const committeeDisplayLabel = committeeLabel.replace(/^لجنة\\s+(\\d+)/, "لجنة رقم $1");
+      const committeeDisplayLabel = committeeLabel.replace(/^لجنة\s+(\d+)/, "لجنة رقم $1");
       const validation = state.lastValidation || {};
       const violations = Array.isArray(validation.violations) ? validation.violations : [];
       const requiresReview = Array.isArray(validation.requiresReview) ? validation.requiresReview : [];
