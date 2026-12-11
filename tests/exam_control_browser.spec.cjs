@@ -1474,6 +1474,8 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
   await expect(page.locator("#print-area")).not.toContainText("9/1");
 
+  // The report module owns the pure WhatsApp text formatter; the page owns access checks and share action.
+  await expect.poll(() => page.evaluate(() => typeof buildMonitorWhatsAppMessage)).toBe("function");
   // WhatsApp shares the same selected day and only unique assigned monitor names.
   await page.locator("#btn-print-menu").click();
   await page.locator('[data-print-date-mode="tomorrow"]').click();
