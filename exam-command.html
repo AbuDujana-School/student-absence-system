@@ -2082,6 +2082,701 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
   }
 }
 
+
+  /* Exam Operations UI — phase 1: header + committee cards only.
+     Presentation layer only; existing IDs, data attributes and handlers remain intact. */
+  :root {
+    --exam-ui-dark-bg: #070B14;
+    --exam-ui-dark-bg-2: #0D1526;
+    --exam-ui-dark-surface: #111928;
+    --exam-ui-dark-text: #F8FAFC;
+    --exam-ui-dark-muted: #94A3B8;
+    --exam-ui-dark-border: rgba(255,255,255,.08);
+    --exam-ui-light-bg: #F1F5F9;
+    --exam-ui-light-surface: #FFFFFF;
+    --exam-ui-light-text: #0F172A;
+    --exam-ui-light-muted: #475569;
+    --exam-ui-light-border: rgba(15,23,42,.08);
+    --exam-ui-gold: #D97706;
+    --exam-ui-ready-dark: #10B981;
+    --exam-ui-ready-light: #047857;
+    --exam-ui-warning-dark: #F59E0B;
+    --exam-ui-warning-light: #B45309;
+    --exam-ui-grade9-dark: #38BDF8;
+    --exam-ui-grade9-light: #0369A1;
+    --exam-ui-grade10-dark: #A78BFA;
+    --exam-ui-grade10-light: #6D28D9;
+    --exam-ui-grade11-dark: #F472B6;
+    --exam-ui-grade11-light: #BE185D;
+  }
+
+  .exam-command-header,
+  .exam-viewer-header {
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+    border-color: var(--exam-ui-dark-border) !important;
+    background: rgba(7,11,20,.92) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(125%) !important;
+    backdrop-filter: blur(16px) saturate(125%) !important;
+    box-shadow: 0 12px 30px -24px rgba(0,0,0,.8) !important;
+  }
+  .exam-command-header .exam-command-header-main,
+  .exam-command-header .exam-command-navigation,
+  .exam-viewer-header > div {
+    max-width: 1440px;
+  }
+  .exam-command-header h1,
+  .exam-viewer-header h1 {
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+    color: var(--exam-ui-dark-text) !important;
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+  }
+  .exam-command-header #exam-command-subtitle {
+    color: #B7C3D3 !important;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    line-height: 1.6 !important;
+  }
+  .exam-command-header .exam-command-header-main {
+    min-height: 76px;
+    gap: 12px 18px;
+  }
+  .exam-command-header .exam-command-header-main > div:first-child > div:first-child {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 12px !important;
+    color: #241A08 !important;
+    background: linear-gradient(145deg,#F5DFA6,#D6A64B) !important;
+    border: 1px solid rgba(255,229,166,.42);
+    box-shadow: 0 5px 16px rgba(217,119,6,.12), inset 0 1px 0 rgba(255,255,255,.55) !important;
+  }
+  .exam-command-header .exam-command-header-main > div:last-child {
+    gap: 8px;
+  }
+  .exam-command-header button,
+  .exam-command-header #exam-cloud-status,
+  .exam-viewer-header button,
+  .exam-viewer-header a {
+    min-height: 40px;
+    border-radius: 8px !important;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+    text-decoration: none;
+  }
+  .exam-command-header #btn-run-algo {
+    min-height: 42px;
+    padding-inline: 16px !important;
+    background: #D97706 !important;
+    color: #0F172A !important;
+    border: 1px solid rgba(245,158,11,.56) !important;
+    box-shadow: 0 5px 14px rgba(217,119,6,.14) !important;
+  }
+  .exam-command-header #btn-run-algo:hover {
+    background: #E58A16 !important;
+    transform: translateY(-1px);
+  }
+  .exam-command-header #btn-run-algo > span {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+  .exam-command-header #btn-print-menu,
+  .exam-command-header #btn-theme-toggle,
+  .exam-command-header #btn-exam-refresh,
+  .exam-command-header #btn-back-school {
+    color: #E2E8F0 !important;
+    background: rgba(255,255,255,.055) !important;
+    border: 1px solid rgba(255,255,255,.10) !important;
+  }
+  .exam-command-header #btn-print-menu:hover,
+  .exam-command-header #btn-theme-toggle:hover,
+  .exam-command-header #btn-exam-refresh:hover,
+  .exam-command-header #btn-back-school:hover {
+    color: #FFFFFF !important;
+    background: rgba(255,255,255,.10) !important;
+    border-color: rgba(231,195,107,.28) !important;
+    transform: translateY(-1px);
+  }
+  .exam-command-header .exam-header-sync {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .exam-command-header .exam-header-sync #exam-cloud-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0 !important;
+    min-height: 40px;
+    padding: 8px 11px !important;
+    white-space: normal;
+    line-height: 1.35;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+  }
+  .exam-command-header #exam-cloud-status::before {
+    content: "";
+    flex: 0 0 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px rgba(255,255,255,.055);
+  }
+  .exam-command-header #exam-cloud-status[data-tone="good"]::before { background: #34D399; }
+  .exam-command-header #exam-cloud-status[data-tone="busy"]::before { background: #FBBF24; }
+  .exam-command-header #exam-cloud-status[data-tone="bad"]::before { background: #FB7185; }
+  .exam-command-header #exam-cloud-status[data-tone="neutral"]::before { background: #94A3B8; }
+  .exam-command-header #btn-exam-download-local-recovery {
+    max-width: 190px;
+    white-space: normal;
+    line-height: 1.35;
+    border-radius: 8px !important;
+  }
+  .exam-command-header .exam-command-navigation {
+    gap: 12px;
+  }
+  .exam-command-header .exam-command-tabs {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 620px;
+    gap: 4px !important;
+    padding: 4px !important;
+    border-radius: 12px !important;
+    background: rgba(255,255,255,.045) !important;
+    border: 1px solid rgba(255,255,255,.08) !important;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148,163,184,.35) transparent;
+  }
+  .exam-command-header .exam-command-tabs .nav-tab {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 8px 13px !important;
+    border-radius: 8px !important;
+    color: #CBD5E1 !important;
+    background: transparent !important;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }
+  .exam-command-header .exam-command-tabs .nav-tab:hover {
+    background: rgba(255,255,255,.07) !important;
+    color: #FFFFFF !important;
+  }
+  .exam-command-header .exam-command-tabs .nav-tab.nav-pill-active {
+    color: #FFFFFF !important;
+    background: linear-gradient(135deg,#1B3448,#244458) !important;
+    border: 1px solid rgba(231,195,107,.18) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06) !important;
+  }
+  .exam-command-header #hdr-omani-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 38px;
+    padding: 7px 12px !important;
+    color: #E2E8F0 !important;
+    background: rgba(255,255,255,.05) !important;
+    border: 1px solid rgba(255,255,255,.09) !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  .exam-command-header #hdr-peak-concurrent {
+    color: #F6D78D !important;
+    font-size: 14px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .exam-command-header #dirty-banner {
+    border-radius: 0;
+    font-size: 13px;
+  }
+
+  html.exam-committees-viewer body {
+    background: linear-gradient(180deg,#070B14 0%,#0D1526 100%) !important;
+    background-attachment: fixed;
+    color: #F8FAFC !important;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+  }
+  html.exam-committees-viewer body.theme-light {
+    background: #F1F5F9 !important;
+    color: #0F172A !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root {
+    min-height: 100vh;
+    color: #F8FAFC;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root {
+    color: #0F172A;
+  }
+  .exam-viewer-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    border-bottom: 1px solid rgba(255,255,255,.08) !important;
+  }
+  .exam-viewer-header > div {
+    min-height: 68px;
+    gap: 10px 16px;
+  }
+  .exam-viewer-header #exam-viewer-school-mark {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 12px !important;
+    background: linear-gradient(145deg,#F5DFA6,#D6A64B) !important;
+    color: #241A08 !important;
+    box-shadow: 0 5px 16px rgba(217,119,6,.12), inset 0 1px 0 rgba(255,255,255,.55) !important;
+  }
+  .exam-viewer-header h1 {
+    font-size: 22px !important;
+    color: #F8FAFC !important;
+  }
+  .exam-viewer-header .exam-viewer-theme-toggle {
+    min-width: 78px;
+    padding: 8px 12px;
+    color: #E2E8F0 !important;
+    background: rgba(255,255,255,.055) !important;
+    border: 1px solid rgba(255,255,255,.12) !important;
+  }
+  .exam-viewer-header .exam-viewer-theme-toggle:hover {
+    background: rgba(255,255,255,.11) !important;
+    transform: translateY(-1px);
+  }
+  .exam-viewer-header a[data-return-school] {
+    color: #E2E8F0 !important;
+    background: rgba(255,255,255,.055) !important;
+    border-color: rgba(255,255,255,.12) !important;
+  }
+
+  body.theme-light .exam-command-header,
+  body.theme-light .exam-viewer-header {
+    background: rgba(255,255,255,.94) !important;
+    border-color: rgba(15,23,42,.08) !important;
+    box-shadow: 0 10px 28px rgba(15,23,42,.06) !important;
+  }
+  body.theme-light .exam-command-header h1,
+  body.theme-light .exam-viewer-header h1 {
+    color: #0F172A !important;
+  }
+  body.theme-light .exam-command-header #exam-command-subtitle {
+    color: #475569 !important;
+  }
+  body.theme-light .exam-command-header .exam-command-tabs {
+    background: #E8EEF5 !important;
+    border-color: rgba(15,23,42,.08) !important;
+  }
+  body.theme-light .exam-command-header .exam-command-tabs .nav-tab {
+    color: #334155 !important;
+  }
+  body.theme-light .exam-command-header .exam-command-tabs .nav-tab:hover {
+    color: #0F172A !important;
+    background: rgba(15,23,42,.055) !important;
+  }
+  body.theme-light .exam-command-header .exam-command-tabs .nav-tab.nav-pill-active {
+    color: #FFFFFF !important;
+    background: #0F766E !important;
+    border-color: rgba(15,118,110,.18) !important;
+  }
+  body.theme-light .exam-command-header #hdr-omani-status {
+    color: #334155 !important;
+    background: #F1F5F9 !important;
+    border-color: rgba(15,23,42,.08) !important;
+  }
+  body.theme-light .exam-command-header #hdr-peak-concurrent {
+    color: #92400E !important;
+  }
+  body.theme-light .exam-command-header #btn-print-menu,
+  body.theme-light .exam-command-header #btn-theme-toggle,
+  body.theme-light .exam-command-header #btn-exam-refresh,
+  body.theme-light .exam-command-header #btn-back-school,
+  body.theme-light .exam-viewer-header .exam-viewer-theme-toggle,
+  body.theme-light .exam-viewer-header a[data-return-school] {
+    color: #334155 !important;
+    background: #FFFFFF !important;
+    border-color: rgba(15,23,42,.12) !important;
+  }
+  body.theme-light .exam-command-header #btn-print-menu:hover,
+  body.theme-light .exam-command-header #btn-theme-toggle:hover,
+  body.theme-light .exam-command-header #btn-exam-refresh:hover,
+  body.theme-light .exam-command-header #btn-back-school:hover,
+  body.theme-light .exam-viewer-header .exam-viewer-theme-toggle:hover,
+  body.theme-light .exam-viewer-header a[data-return-school]:hover {
+    background: #F1F5F9 !important;
+    border-color: rgba(15,23,42,.20) !important;
+  }
+  body.theme-light .exam-command-header #btn-run-algo {
+    color: #0F172A !important;
+    background: #D97706 !important;
+    border-color: #D97706 !important;
+  }
+  body.theme-light .exam-command-header .exam-header-sync #exam-cloud-status {
+    color: #334155 !important;
+    background: #F1F5F9 !important;
+    border-color: rgba(15,23,42,.10) !important;
+  }
+  body.theme-light .exam-command-header #exam-cloud-status[data-tone="good"]::before { background: #047857; }
+  body.theme-light .exam-command-header #exam-cloud-status[data-tone="busy"]::before { background: #B45309; }
+  body.theme-light .exam-command-header #exam-cloud-status[data-tone="bad"]::before { background: #BE123C; }
+  body.theme-light .exam-command-header #exam-cloud-status[data-tone="neutral"]::before { background: #64748B; }
+  body.theme-light .exam-viewer-header .exam-viewer-theme-toggle {
+    color: #334155 !important;
+  }
+
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-group {
+    border: 1px solid rgba(148,163,184,.18) !important;
+    border-radius: 16px !important;
+    background: rgba(17,25,40,.82) !important;
+    box-shadow: 0 12px 28px rgba(2,6,23,.12) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-group {
+    background: #FFFFFF !important;
+    border-color: rgba(15,23,42,.08) !important;
+    box-shadow: 0 8px 22px rgba(15,23,42,.045) !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-heading {
+    background: linear-gradient(105deg,rgba(20,34,52,.96),rgba(17,25,40,.90)) !important;
+    border-bottom-color: rgba(255,255,255,.08) !important;
+    border-radius: 14px 14px 0 0;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-heading {
+    background: #F8FAFC !important;
+    border-bottom-color: rgba(15,23,42,.08) !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-title,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-title {
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date span,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date bdi {
+    color: #475569 !important;
+    -webkit-text-fill-color: #475569 !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-index {
+    color: #0F172A !important;
+    background: #E2E8F0 !important;
+    border-color: rgba(15,23,42,.08) !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-grade-section {
+    border: 1px solid rgba(148,163,184,.14) !important;
+    border-radius: 12px !important;
+    background: rgba(255,255,255,.025) !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section {
+    background: #F8FAFC !important;
+    border-color: rgba(15,23,42,.075) !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-grade-title {
+    color: #F8FAFC !important;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-count {
+    color: #475569 !important;
+    -webkit-text-fill-color: #475569 !important;
+  }
+
+  /* Committee cards: opaque surfaces, quiet hierarchy, real assignment seats and validation state. */
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card {
+    position: relative;
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 202px;
+    padding: 14px 16px 13px 19px !important;
+    overflow: hidden;
+    text-align: right;
+    border: 1px solid rgba(255,255,255,.08) !important;
+    border-radius: 12px !important;
+    background: #111928 !important;
+    color: #F8FAFC !important;
+    box-shadow: 0 8px 20px rgba(0,0,0,.13) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(148,163,184,.24) !important;
+    box-shadow: 0 12px 24px rgba(0,0,0,.17) !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border-color: rgba(15,23,42,.08) !important;
+    box-shadow: 0 7px 18px rgba(15,23,42,.055) !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card:hover {
+    border-color: rgba(15,23,42,.17) !important;
+    box-shadow: 0 10px 22px rgba(15,23,42,.08) !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card::before {
+    content: none !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card-accent {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: #38BDF8;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-card-accent { background: #38BDF8; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-card-accent { background: #A78BFA; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-card-accent { background: #F472B6; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-card-accent { background: #0369A1; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-card-accent { background: #6D28D9; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-card-accent { background: #BE185D; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card-top,
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-committee-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card-title {
+    min-width: 0;
+    color: #F8FAFC !important;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card-title {
+    color: #0F172A !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-class-code {
+    flex: 0 0 auto;
+    min-width: 54px;
+    min-height: 30px;
+    padding: 4px 9px !important;
+    color: #E2E8F0 !important;
+    background: rgba(148,163,184,.10) !important;
+    border: 1px solid rgba(148,163,184,.20) !important;
+    border-radius: 8px !important;
+    font-family: 'IBM Plex Sans Arabic', ui-monospace, monospace !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-class-code {
+    color: #0F172A !important;
+    background: #F1F5F9 !important;
+    border-color: rgba(15,23,42,.08) !important;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-subject-block {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: end;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-top: 1px solid rgba(255,255,255,.075);
+    border-bottom: 1px solid rgba(255,255,255,.075);
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-subject-block {
+    border-color: rgba(15,23,42,.075);
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-field-label {
+    grid-column: 1 / -1;
+    color: #94A3B8;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-field-label {
+    color: #475569;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-subject {
+    color: #F8FAFC;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-subject {
+    color: #0F172A;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-exam-time {
+    color: #CBD5E1;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-exam-time {
+    color: #475569;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-seat-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-seat-label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    color: #CBD5E1;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-seat-label strong {
+    color: #F8FAFC;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-seat-label,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-seat-label strong {
+    color: #0F172A;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-seats {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-seat-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #64748B;
+    border-radius: 50%;
+    background: transparent;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-seat-dot.is-assigned {
+    background: #10B981;
+    border-color: #10B981;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-seat-dot {
+    border-color: #64748B;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-seat-dot.is-assigned {
+    background: #047857;
+    border-color: #047857;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,.075);
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-card-footer {
+    border-color: rgba(15,23,42,.075);
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #FBBF24;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval[data-approval-state="ready"] { color: #10B981; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval[data-approval-state="missing"],
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval[data-approval-state="stale"],
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval[data-approval-state="review"] { color: #F59E0B; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval[data-approval-state="blocked"] { color: #FB7185; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-approval { color: #B45309; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-approval[data-approval-state="ready"] { color: #047857; }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-approval[data-approval-state="blocked"] { color: #BE123C; }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-approval-mark {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-open-details {
+    color: #CBD5E1;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-open-details {
+    color: #334155;
+  }
+  .exam-viewer-header .exam-viewer-theme-toggle:focus-visible,
+  .exam-command-header :focus-visible,
+  .exam-viewer-header :focus-visible,
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card:focus-visible {
+    outline: 2px solid #D97706 !important;
+    outline-offset: 3px !important;
+  }
+  @media (max-width: 760px) {
+    .exam-command-header .exam-command-header-main {
+      align-items: flex-start;
+    }
+    .exam-command-header .exam-command-header-main > div:first-child {
+      width: 100%;
+    }
+    .exam-command-header .exam-command-header-main > div:last-child {
+      width: 100%;
+      justify-content: flex-start;
+      gap: 6px;
+    }
+    .exam-command-header .exam-command-navigation {
+      align-items: stretch;
+    }
+    .exam-command-header .exam-command-tabs {
+      flex-basis: 100%;
+      width: 100%;
+      overflow-x: auto;
+    }
+    .exam-command-header #hdr-omani-status {
+      flex: 0 0 auto;
+    }
+    .exam-command-header #btn-back-school {
+      white-space: nowrap;
+    }
+    .exam-viewer-header > div {
+      align-items: center;
+    }
+    .exam-viewer-header > div > div:first-child {
+      flex: 1 1 180px;
+    }
+    .exam-viewer-header > div > div:last-child {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card {
+      min-height: 190px;
+      padding: 12px 13px 12px 16px !important;
+    }
+    html.exam-committees-viewer body #exam-viewer-root .exam-viewer-subject {
+      font-size: 15px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .exam-command-header *,
+    .exam-viewer-header *,
+    html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+    html.exam-committees-viewer body #exam-viewer-root .exam-viewer-card:hover {
+      transform: none !important;
+    }
+  }
+
 </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -2101,7 +2796,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
   <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm" role="status" aria-live="polite" aria-relevant="additions text"></div>
 
   <div id="exam-viewer-root" dir="rtl" style="display:none" class="min-h-screen w-full pb-10">
-    <header class="sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(18px)">
+    <header class="exam-viewer-header sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(16px)">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div id="exam-viewer-school-mark" class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
@@ -2111,8 +2806,9 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <a id="exam-viewer-control-button" href="./exam-command.html?mode=admin" class="hidden rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-teal-200/30" style="background:linear-gradient(135deg,#0f766e,#115e59)">⚙ الكنترول</a>
-          <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+          <a id="exam-viewer-control-button" href="./exam-command.html?mode=admin" class="hidden rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-teal-200/30" style="background:linear-gradient(135deg,#0f766e,#115e59)">الكنترول</a>
+          <button id="exam-viewer-theme-toggle" type="button" class="exam-viewer-theme-toggle" aria-label="التبديل إلى الوضع النهاري" aria-pressed="false">نهاري</button>
+          <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">العودة إلى تطبيق المدرسة</a>
         </div>
       </div>
     </header>
@@ -2436,8 +3132,8 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
   </div>
 
   <!-- Top Command Header -->
-  <header class="no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+  <header class="exam-command-header no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
+    <div class="exam-command-header-main max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-black text-xl shadow-lg">
           م
@@ -2465,16 +3161,18 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           <span id="theme-toggle-icon">☀️</span>
           <span id="theme-toggle-label" class="hidden sm:inline">نهاري</span>
         </button>
-        <span id="exam-cloud-status" class="bg-white/10 border border-white/15 text-slate-200 px-3 py-2 rounded-xl text-[10px] font-extrabold">جارٍ الاتصال...</span>
-        <button id="btn-exam-refresh" type="button" title="إعادة تحميل أحدث بيانات الكنترول" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">↻ تحديث</button>
+        <div class="exam-header-sync" role="group" aria-label="حالة مزامنة كنترول الاختبارات">
+          <span id="exam-cloud-status" data-tone="neutral" aria-live="polite" class="bg-white/10 border border-white/15 text-slate-200 px-3 py-2 rounded-xl text-[10px] font-extrabold">جارٍ الاتصال...</span>
+          <button id="btn-exam-refresh" type="button" title="إعادة تحميل أحدث بيانات الكنترول" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">تحديث</button>
+        </div>
         <button id="btn-exam-download-local-recovery" type="button" title="تنزيل نسخة محلية لم تتم مزامنتها" class="hidden bg-amber-600 hover:bg-amber-700 text-white border border-amber-300/40 font-extrabold px-3 py-2 rounded-xl text-xs transition cursor-pointer">نسخة محلية غير متزامنة</button>
         <button id="btn-back-school" type="button" data-return-school class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">↩ العودة إلى المدرسة</button>
       </div>
     </div>
 
     <!-- Navigation Bar + Compact Status -->
-    <div class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-2">
-      <nav class="flex flex-wrap gap-1.5 bg-black/25 p-1 rounded-xl border border-white/10">
+    <div class="exam-command-navigation max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-2">
+      <nav class="exam-command-tabs flex flex-nowrap gap-1.5 bg-black/25 p-1 rounded-xl border border-white/10" aria-label="أقسام كنترول الاختبارات">
         <button data-tab="home" class="nav-tab nav-pill-active px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer">
           🏠 لوحة القيادة
         </button>
@@ -3639,6 +4337,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
         bad: 'background:rgba(244,63,94,.18);color:#fecdd3;border-color:rgba(251,113,133,.4)'
       };
       el.textContent = label;
+      el.dataset.tone = Object.prototype.hasOwnProperty.call(styles, tone) ? tone : 'neutral';
       el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
     }
 
@@ -4552,6 +5251,83 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       return labels[index] || String(index + 1);
     }
 
+    function renderExamViewerCommitteeCard(item, gradeTone) {
+      const classCode = examViewerClassCode(item);
+      const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
+      const committeeLabel = String(item.committeeLabel || ("لجنة رقم " + item.committeeNum));
+      const validation = state.lastValidation || {};
+      const violations = Array.isArray(validation.violations) ? validation.violations : [];
+      const requiresReview = Array.isArray(validation.requiresReview) ? validation.requiresReview : [];
+      const hasCommitteeViolation = violations.some(function (message) {
+        return String(message || "").includes(committeeLabel);
+      });
+      const hasCommitteeReview = requiresReview.some(function (message) {
+        return String(message || "").includes(committeeLabel);
+      });
+      const hasGlobalValidationIssues = violations.length > 0 || requiresReview.length > 0;
+      let approvalState = "review";
+      let approvalLabel = "الاعتماد العام يحتاج مراجعة";
+      if (state.distributionDirty) {
+        approvalState = "stale";
+        approvalLabel = "التوزيع يحتاج إعادة اعتماد";
+      } else if (assignedCount < 2) {
+        approvalState = "missing";
+        approvalLabel = "مقاعد المراقبة ناقصة";
+      } else if (hasCommitteeViolation) {
+        approvalState = "blocked";
+        approvalLabel = "مخالفة تمنع الاعتماد";
+      } else if (hasCommitteeReview) {
+        approvalState = "review";
+        approvalLabel = "بيانات المراقبين تحتاج تأكيداً";
+      } else if (!hasGlobalValidationIssues && validation.ok === true) {
+        approvalState = "ready";
+        approvalLabel = "مكتملة وجاهزة";
+      }
+
+      const seatMarkup = [item.inv1, item.inv2].map(function (observer, index) {
+        const assigned = !!observer;
+        const seatName = index === 0 ? "المراقب الأول" : "المراقب الثاني";
+        return '<span class="exam-seat-dot' + (assigned ? ' is-assigned' : '') +
+          '" role="img" aria-label="' + seatName + (assigned ? ' معيّن' : ' شاغر') +
+          '" title="' + seatName + (assigned ? ' معيّن' : ' شاغر') + '"></span>';
+      }).join("");
+
+      return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
+        '" data-grade-tone="' + SecurityUtils.escapeHtml(gradeTone || "custom") +
+        '" aria-label="' + SecurityUtils.escapeHtml(committeeLabel + "، " + String(item.subject || "") +
+          "، " + assignedCount + " من 2 مراقبين، " + approvalLabel + "، فتح التفاصيل") + '"' +
+        ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
+          '<span class="exam-viewer-card-accent" aria-hidden="true"></span>' +
+          '<div class="exam-viewer-card-top">' +
+            '<div class="exam-viewer-committee-heading">' +
+              '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeLabel) + '</span>' +
+              '<bdi dir="ltr" class="exam-viewer-class-code">' + SecurityUtils.escapeHtml(classCode) + '</bdi>' +
+            '</div>' +
+          '</div>' +
+          '<div class="exam-viewer-subject-block">' +
+            '<span class="exam-viewer-field-label">مادة الاختبار</span>' +
+            '<strong class="exam-viewer-subject">' + SecurityUtils.escapeHtml(item.subject || "المادة غير محددة") + '</strong>' +
+            '<span class="exam-viewer-exam-time" dir="ltr">' +
+              SecurityUtils.escapeHtml(item.start || "--:--") + ' – ' + SecurityUtils.escapeHtml(item.end || "--:--") +
+            '</span>' +
+          '</div>' +
+          '<div class="exam-viewer-seat-row">' +
+            '<div class="exam-viewer-seat-label"><span>مقاعد المراقبة</span><strong>' +
+              assignedCount + ' من 2</strong></div>' +
+            '<div class="exam-viewer-seats" role="group" aria-label="مقاعد المراقبة: ' + assignedCount + ' من 2">' +
+              seatMarkup +
+            '</div>' +
+          '</div>' +
+          '<div class="exam-viewer-card-footer">' +
+            '<span class="exam-viewer-approval" data-approval-state="' + approvalState + '">' +
+              '<span class="exam-viewer-approval-mark" aria-hidden="true"></span>' +
+              SecurityUtils.escapeHtml(approvalLabel) +
+            '</span>' +
+            '<span class="exam-viewer-open-details">فتح التفاصيل <span aria-hidden="true">←</span></span>' +
+          '</div>' +
+        '</button>';
+    }
+
     function renderExamViewer() {
       const list = document.getElementById("exam-viewer-list");
       const empty = document.getElementById("exam-viewer-empty");
@@ -4620,34 +5396,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           return item.grade === grade.grade;
         });
         const cards = gradeRecords.map(function (item) {
-          const classCode = examViewerClassCode(item);
-          const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
-          const assignmentLabel = assignedCount === 2 ? "اكتمل تعيين المراقبين" :
-            (assignedCount === 1 ? "مراقب واحد مُعيّن" : "أسماء المراقبين غير معتمدة بعد");
-          return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
-            '" data-grade-tone="' + grade.tone +
-            '" aria-label="لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' (' + SecurityUtils.escapeHtml(classCode) + ')"' +
-            ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
-              '<div class="exam-viewer-card-top">' +
-                '<span class="exam-viewer-card-title">لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + '</span>' +
-                '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
-              '</div>' +
-              '<div class="mt-3 rounded-xl bg-white/80 border border-slate-200 p-3">' +
-                '<div class="text-[10px] font-extrabold text-slate-500">مادة الاختبار</div>' +
-                '<div class="text-sm font-black text-slate-900 mt-1">' + SecurityUtils.escapeHtml(item.subject) + '</div>' +
-              '</div>' +
-              '<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">' +
-                '<span>⏰ ' + SecurityUtils.escapeHtml(item.start) + ' – ' + SecurityUtils.escapeHtml(item.end) + '</span>' +
-                '<span class="rounded-full px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap ' +
-                  (assignedCount === 2 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' +
-                  SecurityUtils.escapeHtml(assignedCount + "/2 مراقبين") +
-                '</span>' +
-              '</div>' +
-              '<div class="mt-3 pt-2 border-t border-slate-200 text-[10px] font-extrabold ' +
-                (assignedCount === 2 ? 'text-emerald-700' : 'text-amber-700') + '">' +
-                SecurityUtils.escapeHtml(assignmentLabel) + ' • اضغط لعرض التفاصيل' +
-              '</div>' +
-            '</button>';
+          return renderExamViewerCommitteeCard(item, grade.tone);
         }).join("");
         const cardsContent = gradeRecords.length
           ? '<div class="grid grid-cols-1 gap-3">' + cards + '</div>'
@@ -4764,6 +5513,21 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           document.getElementById("exam-viewer-modal").classList.add("hidden");
         }
       });
+      const viewerThemeToggle = document.getElementById("exam-viewer-theme-toggle");
+      if (viewerThemeToggle) {
+        const syncViewerThemeToggle = function () {
+          const isLight = document.body.classList.contains("theme-light");
+          viewerThemeToggle.textContent = isLight ? "ليلي" : "نهاري";
+          viewerThemeToggle.setAttribute("aria-pressed", String(isLight));
+          viewerThemeToggle.setAttribute("aria-label", isLight
+            ? "التبديل إلى الوضع الليلي" : "التبديل إلى الوضع النهاري");
+        };
+        viewerThemeToggle.addEventListener("click", function () {
+          applyTheme(document.body.classList.contains("theme-light") ? "dark" : "light");
+          syncViewerThemeToggle();
+        });
+        syncViewerThemeToggle();
+      }
       const audioToggle=document.getElementById('exam-viewer-audio-toggle');
       audioToggle?.addEventListener('click',async function(){
         if(examViewerAudioEnabled){examViewerAudioEnabled=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='♫ تفعيل التنبيه الصوتي';audioToggle.classList.remove('is-enabled');return;}
