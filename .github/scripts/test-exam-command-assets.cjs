@@ -67,12 +67,12 @@ for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'Exam
 assert.match(core, /function getClassLabel\(/,
   'Core configuration must retain class-label mapping');
 assert.match(core, /function replaceSchedule\(/,
+  'Core configuration must retain canonical schedule replacement');
 assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
 assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
 assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
 assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
 assert.doesNotMatch(html, /const ConstraintValidator = \{/, 'Constraint validation must not be duplicated in the HTML');
-  'Core configuration must retain canonical schedule replacement');
 
 for (const declaration of ['function setupExamViewer(', 'function renderExamViewer(', 'function getExamViewerRecords(']) {
   assert.ok(viewer.includes(declaration), 'Extracted viewer must retain ' + declaration);
