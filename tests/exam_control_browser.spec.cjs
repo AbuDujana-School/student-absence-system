@@ -150,7 +150,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__openerHandoffRequestCount = 0; window.addEventListener('message', event => { if (event.data?.type === 'abu-dujana:exam-control-session-request') window.__openerHandoffRequestCount += 1; });</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -193,16 +193,20 @@ async function openSchoolIntegration(page, options = {}) {
       const source = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
       const sessionHandoffProbe = `<script>
         window.__sessionHandoffRequestCount = 0;
-        const NativeBroadcastChannel = window.BroadcastChannel;
-        if (typeof NativeBroadcastChannel === 'function') {
-          window.BroadcastChannel = class extends NativeBroadcastChannel {
-            postMessage(message) {
-              if (message?.type === 'abu-dujana:exam-control-session-request') {
-                window.__sessionHandoffRequestCount += 1;
+        if (${options.disableBroadcastChannel === true}) {
+          Object.defineProperty(window, 'BroadcastChannel', { configurable: true, value: undefined });
+        } else {
+          const NativeBroadcastChannel = window.BroadcastChannel;
+          if (typeof NativeBroadcastChannel === 'function') {
+            window.BroadcastChannel = class extends NativeBroadcastChannel {
+              postMessage(message) {
+                if (message?.type === 'abu-dujana:exam-control-session-request') {
+                  window.__sessionHandoffRequestCount += 1;
+                }
+                return super.postMessage(message);
               }
-              return super.postMessage(message);
-            }
-          };
+            };
+          }
         }
       </script>`;
       return route.fulfill({
@@ -285,6 +289,22 @@ test("memory-only school session is handed off once to the exam-control window",
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+});
+
+test("memory-only session falls back to the exact child window when BroadcastChannel is unavailable", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { memoryOnly: true, disableBroadcastChannel: true });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  const popupPromise = page.context().waitForEvent("page");
+  await page.locator("#examControlDashboardCard").click();
+  const popup = await popupPromise;
+
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+  expect(await page.evaluate(() => window.__openerHandoffRequestCount)).toBe(1);
+  expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(0);
+  expect(new URL(popup.url()).hash).toBe("");
 });
 
 test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
