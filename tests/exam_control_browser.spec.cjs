@@ -3495,4 +3495,34 @@ test("premium command timeline reads from the canonical exam schedule without mu
     cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
   }));
   expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileNav = await page.evaluate(() => {
+    const nav = document.querySelector("header.no-print nav");
+    const rect = nav.getBoundingClientRect();
+    return {
+      position: getComputedStyle(nav).position,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      visibleTabs: [...nav.querySelectorAll("button")].filter(button => getComputedStyle(button).display !== "none" && button.getBoundingClientRect().width > 0).length
+    };
+  });
+  expect(mobileNav.position).toBe("fixed");
+  expect(mobileNav.left).toBeGreaterThanOrEqual(0);
+  expect(mobileNav.right).toBeLessThanOrEqual(mobileNav.viewportWidth);
+  expect(mobileNav.bottom).toBeLessThan(mobileNav.viewportWidth + 500);
+  expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
+  expect(mobileNav.visibleTabs).toBeGreaterThan(0);
+
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
+    background: getComputedStyle(element).backgroundImage,
+    text: getComputedStyle(element.querySelector("h3")).color
+  }));
+  expect(lightSurface.background).toContain("linear-gradient");
+  expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
 });
