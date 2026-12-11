@@ -3446,6 +3446,14 @@ test("premium command timeline reads from the canonical exam schedule without mu
   const laneCount = await page.locator("#cmd-live-lanes .cmd-live-lane").count();
   const configuredStageCount = await page.evaluate(() => state.examStages.length);
   expect(laneCount).toBe(configuredStageCount);
+  const metricsPlacement = await page.evaluate(() =>
+    !!(document.getElementById("cmd-live-timeline").compareDocumentPosition(
+      document.getElementById("cmd-operational-metrics")
+    ) & Node.DOCUMENT_POSITION_FOLLOWING)
+  );
+  expect(metricsPlacement).toBe(true);
+  const expectedCommitteeCount = await page.evaluate(() => getActiveCommittees().length);
+  await expect.poll(() => page.locator("#cmd-kpi-committees").textContent()).toBe(String(expectedCommitteeCount));
   await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
   await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
 
