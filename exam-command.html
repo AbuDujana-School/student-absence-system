@@ -2611,7 +2611,11 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           </div>
           <div id="cmd-live-date-label" class="cmd-live-date-label" aria-live="polite">جارٍ تحميل أيام الاختبارات...</div>
         </div>
-        <div id="cmd-live-days" role="group" aria-label="اختيار يوم الاختبار"></div>
+        <div class="cmd-live-day-strip">
+          <button type="button" class="cmd-live-scroll-button" data-live-days-scroll="1" aria-label="تمرير أيام الاختبارات إلى الأمام">‹</button>
+          <div id="cmd-live-days" role="group" aria-label="اختيار يوم الاختبار"></div>
+          <button type="button" class="cmd-live-scroll-button" data-live-days-scroll="-1" aria-label="تمرير أيام الاختبارات إلى الخلف">›</button>
+        </div>
         <div class="cmd-live-board-scroll">
           <div class="cmd-live-board">
             <div class="cmd-live-axis-row">
@@ -3639,6 +3643,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
         bad: 'background:rgba(244,63,94,.18);color:#fecdd3;border-color:rgba(251,113,133,.4)'
       };
       el.textContent = label;
+      el.dataset.tone = tone;
       el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
     }
 
@@ -4426,6 +4431,30 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       return examClassCode(committee.grade, committee.committeeNum);
     }
 
+    function examViewerStageDisplayName(stage) {
+      const id = typeof stage === 'string' ? stage : stage?.id;
+      if (id === 'grade9') return 'الصف التاسع';
+      if (id === 'grade10') return 'الصف العاشر';
+      if (id === 'grade11') return 'الصف الحادي عشر';
+      return String(typeof stage === 'string' ? stage : stage?.label || 'المرحلة');
+    }
+
+    function examViewerLocalCommitteeNumber(committee) {
+      const stage = (state.examStages || []).find(item => item.id === committee.stageId || item.label === committee.grade);
+      const numbers = Array.isArray(stage?.committeeNumbers) ? stage.committeeNumbers : [];
+      const index = numbers.indexOf(Number(committee.committeeNum));
+      return index >= 0 ? index + 1 : (Number(committee.committeeNum) || 0);
+    }
+
+    function examViewerClassCodeMarkup(value) {
+      const parts = String(value || '').split('/');
+      if (parts.length !== 2) return '<bdi dir="ltr" lang="en" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(value) + ')</bdi>';
+      return '<bdi dir="ltr" lang="en" class="exam-viewer-class-code" aria-label="' + SecurityUtils.escapeHtml('(' + value + ')') + '">' +
+        '<span class="exam-code-punct">(</span><span class="exam-code-grade">' + SecurityUtils.escapeHtml(parts[0]) + '</span>' +
+        '<span class="exam-code-divider">/</span><span class="exam-code-section">' + SecurityUtils.escapeHtml(parts[1]) + '</span>' +
+        '<span class="exam-code-punct">)</span></bdi>';
+    }
+
     function examViewerDateTimeEpoch(dateValue,timeValue) {
       const d=examViewerDateKey(dateValue).split('/'),t=String(timeValue||'').split(':');
       if(d.length!==3||t.length!==2)return 0;
@@ -4461,10 +4490,15 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       });
       document.querySelectorAll('#exam-viewer-list [data-countdown-timer]').forEach(function(el){
         const start=Number(el.dataset.startAt),end=Number(el.dataset.endAt),label=el.querySelector('[data-countdown-state]'),clock=el.querySelector('[data-countdown-clock]');
+        const progress=el.querySelector('[data-countdown-progress]'),progressTrack=progress?.parentElement;
         if(!start||!end||end<=start||!label||!clock)return;
+        let progressValue=0;
         if(now<start){label.textContent='يبدأ الاختبار بعد';clock.textContent=formatExamViewerCountdown(start-now);el.dataset.timerState='upcoming';}
-        else if(now<end){label.textContent='الاختبار جارٍ • الوقت المتبقي';clock.textContent=formatExamViewerCountdown(end-now);el.dataset.timerState='running';}
-        else{label.textContent='انتهى وقت الاختبار';clock.textContent='00:00:00';el.dataset.timerState='finished';}
+        else if(now<end){label.textContent='الاختبار جارٍ • الوقت المتبقي';clock.textContent=formatExamViewerCountdown(end-now);el.dataset.timerState='running';progressValue=((now-start)/(end-start))*100;}
+        else{label.textContent='انتهى وقت الاختبار';clock.textContent='00:00:00';el.dataset.timerState='finished';progressValue=100;}
+        progressValue=Math.max(0,Math.min(100,progressValue));
+        if(progress)progress.style.width=progressValue.toFixed(2)+'%';
+        if(progressTrack)progressTrack.setAttribute('aria-valuenow',String(Math.round(progressValue)));
       });
       examViewerTimerLastNow=now;
     }
@@ -4566,7 +4600,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع المراحل</button>' +
         state.examStages.map(function (stage) {
           return '<button type="button" data-view-grade="' + SecurityUtils.escapeHtml(stage.id) + '" aria-pressed="false" class="exam-viewer-filter">' +
-            SecurityUtils.escapeHtml(stage.label) + '</button>';
+            SecurityUtils.escapeHtml(examViewerStageDisplayName(stage)) + '</button>';
         }).join("");
       document.querySelectorAll("[data-view-grade]").forEach(function (button) {
         const active = button.dataset.viewGrade === examViewerGradeFilter;
@@ -4610,7 +4644,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
 
       list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
         const gradeDefinitions = state.examStages.map(function (stage) {
-        return { grade: stage.label, key: stage.id, title: "لجان " + stage.label, tone: stage.tone || "custom" };
+        return { grade: stage.label, key: stage.id, title: "لجان " + examViewerStageDisplayName(stage), tone: stage.tone || "custom" };
       });
       const visibleGradeDefinitions = examViewerGradeFilter === "all"
         ? gradeDefinitions
@@ -4621,16 +4655,18 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
         });
         const cards = gradeRecords.map(function (item) {
           const classCode = examViewerClassCode(item);
+          const committeeOrdinal = examViewerLocalCommitteeNumber(item);
+          const classCodeMarkup = examViewerClassCodeMarkup(classCode);
           const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
           const assignmentLabel = assignedCount === 2 ? "اكتمل تعيين المراقبين" :
             (assignedCount === 1 ? "مراقب واحد مُعيّن" : "أسماء المراقبين غير معتمدة بعد");
           return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
             '" data-grade-tone="' + grade.tone +
-            '" aria-label="لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' (' + SecurityUtils.escapeHtml(classCode) + ')"' +
+            '" aria-label="لجنة ' + SecurityUtils.escapeHtml(String(committeeOrdinal)) + ' (' + SecurityUtils.escapeHtml(classCode) + ')" data-local-committee-num="' + SecurityUtils.escapeHtml(String(committeeOrdinal)) + '"' +
             ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
               '<div class="exam-viewer-card-top">' +
-                '<span class="exam-viewer-card-title">لجنة رقم ' + SecurityUtils.escapeHtml(String(item.committeeNum)) + '</span>' +
-                '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
+                '<span class="exam-viewer-card-title">لجنة ' + SecurityUtils.escapeHtml(String(committeeOrdinal)) + '</span>' +
+                classCodeMarkup +
               '</div>' +
               '<div class="mt-3 rounded-xl bg-white/80 border border-slate-200 p-3">' +
                 '<div class="text-[10px] font-extrabold text-slate-500">مادة الاختبار</div>' +
@@ -4665,7 +4701,8 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           const subjectLabel = session.subjects.size===1 ? Array.from(session.subjects)[0] : (session.subjects.size>1 ? 'اختبارات متعددة' : 'الاختبار');
           return '<div class="exam-viewer-timer" data-countdown-timer data-countdown-key="' + SecurityUtils.escapeHtml(session.key) + '" data-start-at="' + String(session.startAt||0) + '" data-end-at="' + String(session.endAt||0) + '">' +
             '<div class="exam-viewer-timer-meta"><span>' + SecurityUtils.escapeHtml(subjectLabel) + '</span><b>' + SecurityUtils.escapeHtml(session.start) + ' – ' + SecurityUtils.escapeHtml(session.end) + '</b></div>' +
-            '<div class="exam-viewer-timer-main"><span data-countdown-state>موعد الاختبار</span><strong data-countdown-clock>--:--:--</strong></div></div>';
+            '<div class="exam-viewer-timer-main"><span data-countdown-state>موعد الاختبار</span><strong data-countdown-clock>--:--:--</strong></div>' +
+            '<div class="exam-viewer-progress-track" role="progressbar" aria-label="تقدم وقت الاختبار" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="exam-viewer-progress-fill" data-countdown-progress></span></div></div>';
         }).join('');
         return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key + '" data-grade-tone="' + grade.tone + '">' +
           '<header class="exam-viewer-grade-heading"><div class="exam-viewer-grade-heading-main">' +
@@ -4697,7 +4734,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       const item = getExamViewerRecords().find(function (record) { return record.uid === uid; });
       if (!item) return;
       const dateLabel = ExamConfig.EXAM_DATES_LABELS[item.date] || (item.day + " " + item.date);
-      document.getElementById("exam-viewer-modal-committee").innerHTML = "لجنة رقم " + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' <bdi dir="ltr">(' + SecurityUtils.escapeHtml(examViewerClassCode(item)) + ")</bdi>";
+      document.getElementById("exam-viewer-modal-committee").innerHTML = "لجنة " + SecurityUtils.escapeHtml(String(examViewerLocalCommitteeNumber(item))) + " " + examViewerClassCodeMarkup(examViewerClassCode(item));
       document.getElementById("exam-viewer-modal-title").textContent = "تفاصيل لجنة الاختبار";
       document.getElementById("exam-viewer-modal-subject").textContent = item.subject;
       document.getElementById("exam-viewer-modal-meta").textContent =
@@ -6497,7 +6534,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
         const active = stage.id === scheduleManagerStageId;
         const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
         return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="schedule-stage-choice text-right rounded-2xl border-2 p-4 sm:p-5 transition ' +
-          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
+          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '" aria-pressed="' + String(active) + '">' +
           '<div class="flex items-center justify-between gap-2"><span class="text-xl font-black text-white">' + title + '</span>' +
           '<span class="rounded-xl px-3 py-1.5 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
           '<div class="mt-3 text-base font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div></button>';
@@ -7490,6 +7527,14 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       if (!button) return;
       activeCommandTimelineDate = commandTimelineDateKey(button.dataset.liveDate);
       renderCommandTimeline(getActiveCommittees());
+    });
+    document.querySelectorAll('[data-live-days-scroll]').forEach(button => {
+      button.addEventListener('click', () => {
+        const daysRoot = document.getElementById('cmd-live-days');
+        if (!daysRoot) return;
+        const direction = Number(button.dataset.liveDaysScroll || 1);
+        daysRoot.scrollBy({ left: direction * Math.max(180, daysRoot.clientWidth * 0.72), behavior: 'smooth' });
+      });
     });
 
     document.getElementById('cmd-live-lanes')?.addEventListener('click', event => {
