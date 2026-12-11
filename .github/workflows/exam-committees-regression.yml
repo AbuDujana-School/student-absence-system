@@ -8,6 +8,7 @@ on:
       - 'exam-command.css'
       - 'exam-command-core.js'
       - 'exam-command-viewer.js'
+      - 'exam-command-reports.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
@@ -21,6 +22,7 @@ on:
       - 'exam-command.css'
       - 'exam-command-core.js'
       - 'exam-command-viewer.js'
+      - 'exam-command-reports.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
@@ -46,6 +48,7 @@ jobs:
           node --check exam-control-integration.js
           node --check exam-command-core.js
           node --check exam-command-viewer.js
+          node --check exam-command-reports.js
           node --check sw.js
           node --check .github/scripts/test-exam-committees-view.cjs
       - name: Syntax-check inline JavaScript in HTML
