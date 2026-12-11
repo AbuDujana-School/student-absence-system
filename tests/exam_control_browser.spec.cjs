@@ -498,6 +498,13 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#cmd-live-days [data-live-date]")).toHaveCount(1);
+  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute(
+    "data-live-date",
+    await page.evaluate(() => commandTimelineTodayKey())
+  );
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
+  await expect(page.locator("#cmd-live-lanes .cmd-live-lane-empty")).toHaveCount(3);
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#schedule-record-count")).toContainText("0 اختباراً");
   await page.locator("#schedule-new-exam-stage").selectOption("grade11");
@@ -841,7 +848,87 @@ test("committees home route is a read-only view for the general system administr
 });
 
 
+test("exam viewer search filters by subject and assigned monitor without changing data", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const payload = buildPrintCenterPayload();
+  const calls = await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-viewer-search")).toBeVisible();
+  const target = await page.evaluate(() => {
+    const item = getExamViewerRecords().find(record =>
+      record.subject && record.inv1 && record.inv1.name && record.inv2 && record.inv2.name
+    );
+    return item ? {
+      uid: item.uid,
+      subject: item.subject,
+      monitor: item.inv1.name
+    } : null;
+  });
+  expect(target).not.toBeNull();
+  const targetCard = page.locator('[data-view-committee="' + target.uid + '"]');
+
+  await page.locator("#exam-viewer-search").fill(target.subject);
+  await expect(targetCard).toBeVisible();
+  await expect(page.locator("#exam-viewer-list")).toContainText(target.subject);
+  await expect(page.locator("#exam-viewer-search-clear")).toBeVisible();
+
+  await page.locator("#exam-viewer-search").fill(target.monitor);
+  await expect(targetCard).toBeVisible();
+  const expectedMonitorMatches = await page.evaluate(monitor => {
+    const needle = normalizeExamViewerSearchText(monitor);
+    return getExamViewerRecords().filter(record => normalizeExamViewerSearchText([
+      record.subject,
+      record.inv1 && record.inv1.name,
+      record.inv2 && record.inv2.name,
+      record.committeeLabel,
+      record.classLabel,
+      record.committeeNum,
+      record.grade
+    ].filter(Boolean).join(" ")).includes(needle)).length;
+  }, target.monitor);
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(expectedMonitorMatches);
+
+  await page.locator("#exam-viewer-search-clear").click();
+  await expect(page.locator("#exam-viewer-search")).toHaveValue("");
+  await expect(page.locator("#exam-viewer-search-clear")).toBeHidden();
+  await expect(page.locator("#exam-viewer-list [data-view-committee]").count()).resolves.toBeGreaterThan(1);
+
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
+
+test("exam viewer today and tomorrow filters always use Asia/Muscat dates", async ({ page }) => {
+  // 21:30 UTC on Dec 19 is already 01:30 on Dec 20 in Muscat.
+  await page.clock.install({ time: new Date("2026-12-19T21:30:00.000Z") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload: buildPrintCenterPayload()
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await expect.poll(() => page.evaluate(() => examViewerTodayKey(0))).toBe("2026/12/20");
+  await expect.poll(() => page.evaluate(() => examViewerTodayKey(1))).toBe("2026/12/21");
+
+  await page.locator('[data-view-date="today"]').click();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list")).toContainText("20/12/2026");
+
+  await page.locator('[data-view-date="tomorrow"]').click();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
+});
+
+
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
   await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
@@ -851,6 +938,56 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
+  const arabicIdentity = await page.evaluate(() => {
+    const title = document.querySelector("#exam-viewer-root > header h1");
+    const school = document.querySelector("#exam-viewer-root > header p");
+    const titleStyle = getComputedStyle(title);
+    const schoolStyle = getComputedStyle(school);
+    return {
+      title: title.textContent.trim(),
+      school: school.textContent.trim(),
+      titleVisible: titleStyle.display !== "none" && titleStyle.visibility === "visible" &&
+        Number(titleStyle.opacity) > 0 && title.getBoundingClientRect().height > 0,
+      schoolVisible: schoolStyle.display !== "none" && schoolStyle.visibility === "visible" &&
+        Number(schoolStyle.opacity) > 0 && school.getBoundingClientRect().height > 0
+    };
+  });
+  expect(arabicIdentity.title).toContain("الاختبارات النهائية");
+  expect(arabicIdentity.school).toContain("مدرسة أبو دجانة الأنصاري");
+  expect(arabicIdentity.titleVisible).toBe(true);
+  expect(arabicIdentity.schoolVisible).toBe(true);
+  const viewerBranding = await page.evaluate(() => ({
+    markBackground: getComputedStyle(document.getElementById("exam-viewer-school-mark")).backgroundImage,
+    controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage,
+    noteColor: getComputedStyle(document.getElementById("exam-viewer-data-note")).color,
+    noteBackground: getComputedStyle(document.getElementById("exam-viewer-data-note")).backgroundColor
+  }));
+  expect(viewerBranding.markBackground).toContain("linear-gradient");
+  expect(viewerBranding.controlBackground).toContain("linear-gradient");
+  expect(viewerBranding.noteColor).toBe("rgb(7, 89, 133)");
+  expect(viewerBranding.noteBackground).toBe("rgb(239, 248, 255)");
+  const stageCardAccents = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => {
+      const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
+      const pseudo = getComputedStyle(card, "::before");
+      const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
+      return [id, {
+        stripe: pseudo.backgroundImage,
+        badgeColor: badge.color,
+        badgeBackground: badge.backgroundColor,
+        badgeBorder: badge.borderColor
+      }];
+    })
+  ));
+  expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
+  expect(stageCardAccents.grade11.stripe).toContain("rgb(168, 121, 34)");
+  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
+  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
+  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
+  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(224, 242, 254)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -870,9 +1007,17 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     viewportWidth: window.innerWidth,
     documentWidth: document.documentElement.scrollWidth,
     gridColumns: getComputedStyle(document.querySelector("#exam-viewer-list .exam-viewer-grade-columns")).gridTemplateColumns.split(" ").length,
-    filterColumns: getComputedStyle(document.querySelector("#exam-viewer-grade-filters")).gridTemplateColumns.split(" ").length
+    filterColumns: getComputedStyle(document.querySelector("#exam-viewer-grade-filters")).gridTemplateColumns.split(" ").length,
+    periodLayoutColumns: getComputedStyle(document.getElementById("exam-viewer-period-controls")).gridTemplateColumns.split(" ").length,
+    dateFilterColumns: getComputedStyle(document.getElementById("exam-viewer-date-filters")).gridTemplateColumns.split(" ").length,
+    dateFiltersWidth: document.getElementById("exam-viewer-date-filters").getBoundingClientRect().width,
+    periodControlsWidth: document.getElementById("exam-viewer-period-controls").getBoundingClientRect().width
   }));
   expect(mobileLayout.gridColumns).toBe(1);
+  expect(mobileLayout.periodLayoutColumns).toBe(1);
+  expect(mobileLayout.dateFilterColumns).toBe(2);
+  expect(mobileLayout.dateFiltersWidth).toBeGreaterThan(0);
+  expect(mobileLayout.periodControlsWidth).toBeGreaterThanOrEqual(mobileLayout.dateFiltersWidth);
   expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
   expect(mobileLayout.filterColumns).toBe(2);
   await page.screenshot({ path: path.join(output, "viewer-mobile-viewport.png"), animations: "disabled" });
@@ -1230,6 +1375,7 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
 
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
     omani: [
@@ -1382,6 +1528,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
 
 
 test("allocation engine enforces daily staffing, mixed pairs, one duty per day, stage-based period standbys and workload spread", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -3430,4 +3577,238 @@ test("malformed nested backup collections are rejected before changing exam stat
     })));
     expect(after).toEqual(before);
   }
+});
+
+
+test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#tab-home")).toBeVisible();
+  await expect(page.locator("#cmd-live-timeline")).toBeVisible();
+
+  const dayButtons = page.locator("#cmd-live-days [data-live-date]");
+  const dayCount = await dayButtons.count();
+  expect(dayCount).toBeGreaterThan(1);
+
+  const laneCount = await page.locator("#cmd-live-lanes .cmd-live-lane").count();
+  const configuredStageCount = await page.evaluate(() => state.examStages.length);
+  expect(laneCount).toBe(configuredStageCount);
+  const metricsPlacement = await page.evaluate(() =>
+    !!(document.getElementById("cmd-live-timeline").compareDocumentPosition(
+      document.getElementById("cmd-operational-metrics")
+    ) & Node.DOCUMENT_POSITION_FOLLOWING)
+  );
+  expect(metricsPlacement).toBe(true);
+  const expectedCommitteeCount = await page.evaluate(() => getActiveCommittees().length);
+  await expect.poll(() => page.locator("#cmd-kpi-committees").textContent()).toBe(String(expectedCommitteeCount));
+  await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
+  await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
+  const axisLabelsInside = await page.locator("#cmd-live-time-axis").evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll("span")].every(label => {
+      const rect = label.getBoundingClientRect();
+      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+    });
+  });
+  expect(axisLabelsInside).toBe(true);
+
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
+  const firstScheduledDate = await page.evaluate(() =>
+    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort()[0]
+  );
+  expect(firstScheduledDate).toBeTruthy();
+  await page.locator('#cmd-live-days [data-live-date="' + firstScheduledDate + '"]').click();
+  const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
+  await expect(firstSlotButton).toBeVisible();
+  const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
+  const expectedSlotCommitteeCount = await page.evaluate(slotId => commandTimelineSlots.get(slotId).committees.length, firstSlotId);
+  const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
+  await firstSlotButton.click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
+  await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedSlotCommitteeCount);
+  await expect(page.locator("#cmd-live-slot-title")).not.toHaveText("");
+  await page.locator("#cmd-live-slot-close").click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeModal);
+
+  const before = await page.evaluate(() => JSON.stringify({
+    examSchedule: state.examSchedule,
+    examStages: state.examStages,
+    assignments: state.assignments || null,
+    lockedCommittees: state.lockedCommittees || {},
+    distributionVersion: state.distributionVersion,
+    distributionDirty: state.distributionDirty
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  const lastScheduledDate = await page.evaluate(() =>
+    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort().at(-1)
+  );
+  await page.locator('#cmd-live-days [data-live-date="' + lastScheduledDate + '"]').click();
+  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", lastScheduledDate);
+  await expect(page.locator("#cmd-live-date-label")).not.toHaveText("");
+
+  const after = await page.evaluate(() => JSON.stringify({
+    examSchedule: state.examSchedule,
+    examStages: state.examStages,
+    assignments: state.assignments || null,
+    lockedCommittees: state.lockedCommittees || {},
+    distributionVersion: state.distributionVersion,
+    distributionDirty: state.distributionDirty
+  }));
+  expect(after).toBe(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+
+  const palette = await page.evaluate(() => ({
+    gold: getComputedStyle(document.documentElement).getPropertyValue("--exam-gold").trim(),
+    emerald: getComputedStyle(document.documentElement).getPropertyValue("--exam-emerald").trim(),
+    cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
+  }));
+  expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+  const stageAccents = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => [
+      id,
+      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]'))
+        .getPropertyValue("--stage-accent").trim()
+    ])
+  ));
+  expect(stageAccents).toEqual({
+    grade9: "#5cc8ff",
+    grade10: "#34d399",
+    grade11: "#e7c36b"
+  });
+  const stageBackgrounds = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => [
+      id,
+      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]')).backgroundImage
+    ])
+  ));
+  expect(stageBackgrounds.grade9).toContain("rgb(18, 62, 90)");
+  expect(stageBackgrounds.grade10).toContain("rgb(16, 67, 52)");
+  expect(stageBackgrounds.grade11).toContain("rgb(75, 57, 24)");
+
+  const overlapLayout = await page.evaluate(() => {
+    const previousDate = activeCommandTimelineDate;
+    const today = commandTimelineTodayKey();
+    const sample = [
+      { date: today, stageId: "grade9", startMin: 480, endMin: 600, start: "08:00", end: "10:00", subject: "رياضيات", uid: "visual-overlap-a", committeeNum: 1, committeeLabel: "لجنة 1", grade: "تاسع", classLabel: "9/1" },
+      { date: today, stageId: "grade9", startMin: 540, endMin: 660, start: "09:00", end: "11:00", subject: "علوم", uid: "visual-overlap-b", committeeNum: 2, committeeLabel: "لجنة 2", grade: "تاسع", classLabel: "9/2" },
+      { date: today, stageId: "grade9", startMin: 600, endMin: 690, start: "10:00", end: "11:30", subject: "تاريخ", uid: "visual-overlap-c", committeeNum: 3, committeeLabel: "لجنة 3", grade: "تاسع", classLabel: "9/3" }
+    ];
+    renderCommandTimeline(sample);
+    const lane = document.querySelector("#cmd-live-lanes .cmd-live-lane");
+    const blocks = [...lane.querySelectorAll(".cmd-live-block")];
+    const top = blocks.map(block => getComputedStyle(block).top);
+    const height = getComputedStyle(lane.querySelector(".cmd-live-track")).height;
+    activeCommandTimelineDate = previousDate;
+    renderCommandTimeline(getActiveCommittees());
+    return { count: blocks.length, top, height };
+  });
+  expect(overlapLayout.count).toBe(3);
+  expect(overlapLayout.top[0]).not.toBe(overlapLayout.top[1]);
+  expect(overlapLayout.top[0]).toBe(overlapLayout.top[2]);
+  expect(overlapLayout.height).toBe("104px");
+
+  const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(sourceMarkup).not.toMatch(/\b(indigo|violet|purple)\b/i);
+
+  const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(visualOutput, { recursive: true });
+  const currentDayKeyForCapture = await page.evaluate(() => commandTimelineTodayKey());
+  await page.locator('#cmd-live-days [data-live-date="' + currentDayKeyForCapture + '"]').click();
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-light.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-mobile.png"), animations: "disabled" });
+  const mobileNav = await page.evaluate(() => {
+    const nav = document.querySelector("header.no-print nav");
+    const rect = nav.getBoundingClientRect();
+    return {
+      position: getComputedStyle(nav).position,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      documentWidth: document.documentElement.scrollWidth,
+      visibleTabs: [...nav.querySelectorAll("button")].filter(button => getComputedStyle(button).display !== "none" && button.getBoundingClientRect().width > 0).length
+    };
+  });
+  expect(mobileNav.position).toBe("fixed");
+  expect(mobileNav.left).toBeGreaterThanOrEqual(0);
+  expect(mobileNav.right).toBeLessThanOrEqual(mobileNav.viewportWidth);
+  expect(mobileNav.bottom).toBeLessThanOrEqual(mobileNav.viewportHeight);
+  expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
+  expect(mobileNav.visibleTabs).toBeGreaterThan(0);
+
+  await page.evaluate(() => showToast("اختبار موضع الإشعار", "info"));
+  const toastNavigationGap = await page.evaluate(() => {
+    const toast = document.getElementById("toast-container");
+    const nav = document.querySelector("header.no-print nav");
+    const toastRect = toast.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    return {
+      toastBottom: toastRect.bottom,
+      navTop: navRect.top,
+      gap: navRect.top - toastRect.bottom
+    };
+  });
+  expect(toastNavigationGap.gap).toBeGreaterThanOrEqual(8);
+
+  const alertContrast = await page.locator("#cmd-alerts-list > span").first().evaluate(element => ({
+    color: getComputedStyle(element).color,
+    background: getComputedStyle(element).backgroundColor,
+    border: getComputedStyle(element).borderTopColor
+  }));
+  expect(alertContrast.color).toBe("rgb(159, 18, 57)");
+  expect(alertContrast.background).toBe("rgb(255, 241, 242)");
+
+  const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
+    background: getComputedStyle(element).backgroundImage,
+    text: getComputedStyle(element.querySelector("h3")).color,
+    stage: getComputedStyle(element.querySelector(".cmd-live-stage-name span")).color,
+    stageMeta: getComputedStyle(element.querySelector(".cmd-live-stage-name small")).color
+  }));
+  expect(lightSurface.background).toContain("linear-gradient");
+  expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
+  expect(lightSurface.stage).toBe("rgb(23, 37, 54)");
+  expect(lightSurface.stageMeta).toBe("rgb(91, 109, 125)");
+});
+
+
+test("exam command follows the operating-system theme until the user explicitly chooses one", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
+
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");
+
+  await page.locator('#tab-home [data-open-stage="grade11"]').click();
+  const activeGrade11Tab = page.locator('#tab-stage .stage-switch-btn[data-open-stage="grade11"]');
+  await expect(activeGrade11Tab).toBeVisible();
+  const lightStageContrast = await page.evaluate(() => ({
+    heading: getComputedStyle(document.getElementById("stage-title")).color,
+    action: getComputedStyle(document.querySelector('#tab-stage .stage-switch-btn[data-open-stage="grade11"]')).color,
+    background: getComputedStyle(document.querySelector('#tab-stage .stage-switch-btn[data-open-stage="grade11"]')).backgroundImage
+  }));
+  expect(lightStageContrast.heading).toBe("rgb(23, 37, 54)");
+  expect(lightStageContrast.action).toBe("rgb(43, 33, 9)");
+  expect(lightStageContrast.background).toContain("linear-gradient");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
 });
