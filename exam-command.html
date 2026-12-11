@@ -5385,6 +5385,36 @@
       }
     }
 
+    function setCommandKpiNumber(elementId, value, suffix = '') {
+      const element = document.getElementById(elementId);
+      const target = Number(value);
+      if (!element) return;
+      if (!Number.isFinite(target)) {
+        element.textContent = String(value);
+        return;
+      }
+      const finalText = String(Math.round(target)) + suffix;
+      const reduceMotion = typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (element.dataset.commandKpiAnimated === 'true' || reduceMotion) {
+        element.textContent = finalText;
+        element.dataset.commandKpiAnimated = 'true';
+        return;
+      }
+
+      element.dataset.commandKpiAnimated = 'true';
+      const startedAt = performance.now();
+      const duration = 820;
+      const tick = now => {
+        if (!element.isConnected) return;
+        const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        element.textContent = String(Math.round(target * eased)) + suffix;
+        if (progress < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+
     function renderDashboard() {
       const committees = getActiveCommittees();
       const scheduleDates = [...new Set(committees.map(item => commandTimelineDateKey(item.date)).filter(Boolean))].sort();
@@ -5401,16 +5431,16 @@
       const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
       const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
-      document.getElementById('cmd-kpi-teachers').textContent = totalT;
+      setCommandKpiNumber('cmd-kpi-teachers', totalT);
       document.getElementById('cmd-kpi-mode').textContent = state.isDemoMode ? 'بيانات تجريبية' : 'بيانات تشغيلية معتمدة';
-      document.getElementById('cmd-kpi-committees').textContent = committees.length;
-      document.getElementById('cmd-kpi-completion').textContent = `${pct}%`;
+      setCommandKpiNumber('cmd-kpi-committees', committees.length);
+      setCommandKpiNumber('cmd-kpi-completion', pct, '%');
       document.getElementById('cmd-kpi-completion-sub').textContent = `${assigned} / ${committees.length} لجنة`;
 
       if (state.assignments && !state.distributionDirty) {
         const avgFair = Math.round((state.fairnessMetrics.hoursPct + state.fairnessMetrics.daysPct + state.fairnessMetrics.afternoonPct) / 3);
-        document.getElementById('cmd-kpi-fairness').textContent = `${avgFair}%`;
-        document.getElementById('cmd-kpi-safety').textContent = `${state.fairnessMetrics.safetyPct}%`;
+        setCommandKpiNumber('cmd-kpi-fairness', avgFair, '%');
+        setCommandKpiNumber('cmd-kpi-safety', state.fairnessMetrics.safetyPct, '%');
         document.getElementById('cmd-kpi-version').textContent = `إصدار #${state.distributionVersion}`;
       } else {
         document.getElementById('cmd-kpi-fairness').textContent = '—';
