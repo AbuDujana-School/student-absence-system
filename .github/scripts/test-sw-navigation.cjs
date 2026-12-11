@@ -110,7 +110,7 @@ async function navigate(path) {
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-1';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-1';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
-  const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-1';
+  const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-2';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
