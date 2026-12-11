@@ -310,17 +310,16 @@
   }
 
   async function refreshAdminPanels() {
+    // The school app retains only the emergency freeze/unfreeze switch in Alerts.
+    // Destructive Exam Control reset actions live inside the isolated module admin page.
     const alertsOpen = adminPanelIsOpen('sec-alerts');
-    const securityOpen = adminPanelIsOpen('sec-security');
-    if (!alertsOpen && !securityOpen) return;
+    if (!alertsOpen) return;
 
     const freezePanel = document.getElementById('examFinalFreezePanel');
-    const securityPanel = document.getElementById('examFinalSecurityPanel');
     try {
       const settings = await request('get_control_settings');
       const canAdmin = settings.can_admin === true;
-      freezePanel?.classList.toggle('hidden', !alertsOpen || !canAdmin);
-      securityPanel?.classList.toggle('hidden', !securityOpen || !canAdmin);
+      freezePanel?.classList.toggle('hidden', !canAdmin);
       if (!canAdmin) return;
 
       const frozen = settings.is_frozen === true;
@@ -338,11 +337,8 @@
           ? 'rounded-2xl bg-emerald-700 hover:bg-emerald-800 px-5 py-3 text-xs font-black text-white shadow'
           : 'rounded-2xl bg-rose-700 hover:bg-rose-800 px-5 py-3 text-xs font-black text-white shadow';
       }
-      const securityStatus = document.getElementById('examFinalSecurityStatus');
-      if (securityStatus) securityStatus.textContent = 'إجراءات التصفير مرتبطة بقاعدة الكنترول المستقلة فقط، وتُسجل في سجل تدقيق خاص.';
     } catch (error) {
       freezePanel?.classList.add('hidden');
-      securityPanel?.classList.add('hidden');
       const state = document.getElementById('examFinalFreezeStatus');
       if (state) state.textContent = error.message || 'تعذر تحميل إعدادات إدارة الاختبارات.';
     }
@@ -379,50 +375,7 @@
     }
   }
 
-  async function resetExamControlData(kind) {
-    const actions = {
-      schedule: {
-        action: 'reset_exam_schedule',
-        phrase: 'تصفير جدول الاختبارات',
-        title: 'تصفير جدول الامتحانات لجميع الصفوف والمعلمين',
-        message: 'سيتم إفراغ جدول الامتحانات لجميع الصفوف وإلغاء تكليفات اللجان والأقفال والاحتياط المرتبط بها. ستبقى قائمة المراقبين وإعدادات المراحل ودليل معلمي المدرسة كما هي.'
-      },
-      observers: {
-        action: 'reset_exam_observers',
-        phrase: 'تصفير المراقبين',
-        title: 'تصفير قائمة مراقبي الاختبارات النهائية',
-        message: 'سيتم حذف قائمة المراقبين الخاصة بكنترول الاختبارات وتكليفاتهم وأقفالها فقط. لن يتم حذف أي معلم من دليل المدرسة، ولن يتغير جدول الامتحانات.'
-      }
-    };
-    const item = actions[kind];
-    if (!item) return;
-    if (!window.confirm(item.title + '\\n\\n' + item.message + '\\n\\nهذا الإجراء لا يمكن التراجع عنه من داخل الكنترول.')) return;
-    const typed = window.prompt('للتأكيد اكتب العبارة التالية كما هي:\\n' + item.phrase);
-    if (typed !== item.phrase) {
-      showToast('لم يتم تنفيذ التصفير؛ عبارة التأكيد غير مطابقة.', 'warning');
-      return;
-    }
-
-    const status = document.getElementById('examFinalSecurityStatus');
-    const controls = [...document.querySelectorAll('#examFinalSecurityPanel button')];
-    controls.forEach(control => { control.disabled = true; });
-    if (status) status.textContent = 'جارٍ تنفيذ العملية الذرية في قاعدة بيانات الكنترول...';
-    try {
-      const result = await request(item.action);
-      if (result.ok !== true) throw new Error('لم يؤكد الخادم إتمام عملية التصفير.');
-      const suffix = result.changed === false ? ' لم تكن هناك بيانات سابقة تحتاج إلى تصفير.' : ' تم تسجيل العملية وإصدار نسخة جديدة من بيانات الكنترول.';
-      if (status) status.textContent = item.title + ' بنجاح.' + suffix;
-      showToast(item.title + ' بنجاح.', 'success');
-    } catch (error) {
-      if (status) status.textContent = error.message || 'تعذر تنفيذ التصفير.';
-      showToast(status?.textContent || 'تعذر تنفيذ التصفير.', 'error');
-    } finally {
-      controls.forEach(control => { control.disabled = false; });
-    }
-  }
-
   window.examControlToggleFreeze = toggleExamSectionFreeze;
-  window.examControlResetAction = resetExamControlData;
   window.examControlRefreshAdminPanels = refreshAdminPanels;
   window.examControlLoadLegacyTeacherPermissions = syncLegacyTeacherExamPermissions;
   async function refreshHomeCard(installWhenAllowed = true) {
@@ -469,7 +422,6 @@
     const observed = [
       document.getElementById('dashboardSelectionView'),
       document.getElementById('sec-alerts'),
-      document.getElementById('sec-security'),
       document.getElementById('teacherPermissionsModal')
     ].filter(Boolean);
     const observer = new MutationObserver(() => { refreshAccessUI(); });

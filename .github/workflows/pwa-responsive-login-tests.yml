@@ -41,8 +41,8 @@ concurrency:
 jobs:
   responsive-login:
     name: Verify phone, tablet, landscape and desktop viewports
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Check out tested commit
         uses: actions/checkout@v4

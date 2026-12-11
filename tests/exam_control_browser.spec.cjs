@@ -116,6 +116,13 @@ async function openExam(page, options = {}) {
       });
     }
 
+    if (body.action === "reset_exam_schedule" || body.action === "reset_exam_observers") {
+      if (options.role === "teacher") {
+        return jsonResponse(route, 403, { error: "إدارة أمان الكنترول متاحة لمدير النظام العام فقط." });
+      }
+      return jsonResponse(route, 200, { ok: true, changed: true, revision: 5 });
+    }
+
     if (body.action === "save_state") {
       saveAttempts += 1;
       if (options.failFirstSave && saveAttempts === 1) {
@@ -155,7 +162,7 @@ const INTEGRATION_FIXTURE = [
   "<span id=\"permTeacherName\">معلم تجريبي</span><input type=\"checkbox\" id=\"perm_p_examFinalView\" data-exam-needs-legacy=\"true\" data-exam-legacy-loaded=\"false\"><input type=\"checkbox\" id=\"perm_p_examFinalControl\" data-exam-needs-legacy=\"true\" data-exam-legacy-loaded=\"false\"><div class=\"flex justify-end\"></div>",
   "</div></div>",
   "<div id=\"sec-alerts\" class=\"hidden\"><section id=\"examFinalFreezePanel\" class=\"hidden\"><span id=\"examFinalFreezeStatus\"></span><button id=\"examFinalFreezeButton\" onclick=\"examControlToggleFreeze()\"></button></section></div>",
-  "<div id=\"sec-security\" class=\"hidden\"><section id=\"examFinalSecurityPanel\" class=\"hidden\"><span id=\"examFinalSecurityStatus\"></span><button id=\"btnResetSchedule\" onclick=\"examControlResetAction('schedule')\"></button><button id=\"btnResetObservers\" onclick=\"examControlResetAction('observers')\"></button></section></div>",
+  "<div id=\"sec-security\" class=\"hidden\"></div>",
   "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__openerHandoffRequestCount = 0; window.addEventListener('message', event => { if (event.data?.type === 'abu-dujana:exam-control-session-request') window.__openerHandoffRequestCount += 1; });</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
@@ -513,15 +520,66 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   expect(calls.some(call => call.action === "get_state")).toBe(true);
 });
 
-test("security reset buttons call isolated server actions after typed confirmation", async ({ page }) => {
-  const calls = await openSchoolIntegration(page, { role: "admin" });
-  await page.locator("#sec-security").evaluate(element => element.classList.remove("hidden"));
-  await expect(page.locator("#examFinalSecurityPanel")).toBeVisible({ timeout: 10000 });
-  await page.locator("#btnResetSchedule").click();
+test("general administrator runs isolated exam reset actions from the module security tab", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
+      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
+      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
+    ]
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-security")).toBeVisible();
+  await page.locator("#nav-exam-security").click();
+  await expect(page.locator("#tab-security")).toBeVisible();
+
+  page.on("dialog", async dialog => {
+    if (dialog.type() === "confirm") {
+      await dialog.accept();
+    } else if (dialog.type() === "prompt") {
+      await dialog.accept(dialog.message().includes("جدول") ? "تصفير جدول الاختبارات" : "تصفير المراقبين");
+    }
+  });
+
+  await page.locator("#btn-exam-reset-schedule").click();
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
-  await page.locator("#btnResetObservers").click();
+  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+
+  await page.locator("#btn-exam-reset-observers").click();
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_observers").length).toBe(1);
-  await expect(page.locator("#examFinalSecurityStatus")).toContainText("بنجاح");
+  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+});
+
+test("delegated exam managers cannot access general-administrator reset actions", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
+      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
+      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
+    ]
+  };
+  const calls = await openExam(page, {
+    role: "teacher",
+    canManage: true,
+    payload,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-security")).toBeHidden();
+
+  // Even if someone manually exposes the hidden tab, the reset handler denies the action locally.
+  await page.locator("#nav-exam-security").evaluate(element => element.classList.remove("hidden"));
+  await page.locator("#nav-exam-security").click();
+  await page.locator("#btn-exam-reset-observers").click();
+  expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
+  await expect(page.locator("#toast-container")).toContainText("مدير النظام العام فقط");
 });
 
 test("missing school app session fails closed without making any API request", async ({ page }) => {
@@ -548,6 +606,7 @@ test("final exams home entry is separate from the Control Panel and freeze is ma
   await expect(page.locator("#examControlAdminCard")).toHaveCount(0);
   await page.locator("#teacherPermissionsModal").evaluate(element => element.classList.remove("hidden"));
   await expect(page.locator("#examControlTeacherPermissionPanel")).toHaveCount(0);
+  await expect(page.locator("#examFinalSecurityPanel")).toHaveCount(0);
 
   await page.locator("#sec-alerts").evaluate(element => element.classList.remove("hidden"));
   await expect(page.locator("#examFinalFreezePanel")).toBeVisible({ timeout: 10000 });
@@ -586,8 +645,8 @@ test("teacher with viewing grant sees the exam home entry but not admin controls
   await expect(page.locator("#examControlTeacherPermissionPanel")).toHaveCount(0);
 
   await page.locator("#sec-security").evaluate(element => element.classList.remove("hidden"));
-  await expect.poll(() => calls.some(call => call.action === "get_control_settings")).toBe(true);
-  await expect(page.locator("#examFinalSecurityPanel")).toBeHidden();
+  await expect(page.locator("#examFinalSecurityPanel")).toHaveCount(0);
+  expect(calls.some(call => call.action === "get_control_settings")).toBe(false);
 });
 
 test("an active school dashboard removes its exam entry after a remote freeze", async ({ page }) => {
