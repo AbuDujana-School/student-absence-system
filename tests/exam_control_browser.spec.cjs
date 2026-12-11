@@ -3122,11 +3122,6 @@ test("failed backup import leaves the current teacher directory unchanged", asyn
   });
   await expect(page.locator("#toast-container")).toContainText("ملف النسخة غير صالح");
 
-  const downloadPromise = page.waitForEvent("download");
-  await page.locator("#btn-export-json").click();
-  const download = await downloadPromise;
-  const exportedPath = path.join("/tmp", "exam-backup-after-failed-import.json");
-  await download.saveAs(exportedPath);
-  const exported = JSON.parse(fs.readFileSync(exportedPath, "utf8"));
-  expect(exported.teachers).toEqual({ omani: [], expat: [] });
+  const teachersAfterFailedImport = await page.evaluate(() => state.teachers);
+  expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
 });
