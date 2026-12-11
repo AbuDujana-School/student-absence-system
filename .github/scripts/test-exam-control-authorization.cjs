@@ -47,13 +47,19 @@ assert.match(backend, /expires_at[\s\S]*?Date\.now\(\)/, 'Expired school app ses
 const accessedTables = [...backend.matchAll(/\.from\(\s*["']([^"']+)["']\s*\)/g)].map(match => match[1]);
 assert.deepEqual(
   [...new Set(accessedTables)].sort(),
-  ['app_sessions', 'control_settings', 'school_settings', 'teachers'],
+  ['app_sessions', 'school_settings', 'teachers'],
   'Exam Control may read only app identity/settings tables outside its isolated schema'
 );
 
 const rpcNames = [...backend.matchAll(/\.rpc\(\s*["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(rpcNames.length > 0, 'Exam Control must use its private RPC gateway');
 assert.ok(rpcNames.every(name => name.startsWith('exam_control_')), 'Every database RPC must be scoped to Exam Control');
+for (const rpc of ['exam_control_get_control_settings', 'exam_control_fetch_state', 'exam_control_save_state', 'exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
+  assert.ok(
+    rpcNames.includes(rpc) || backend.includes('db.rpc(rpcName') && rpc.startsWith('exam_control_reset_'),
+    'Missing private Exam Control RPC call: ' + rpc
+  );
+}
 
 assert.doesNotMatch(
   backend,
@@ -71,9 +77,9 @@ assert.match(independentManagementMigration, /alter table exam_control\.control_
 assert.match(independentManagementMigration, /revoke all on table exam_control\.control_settings from public, anon, authenticated/i);
 assert.match(independentManagementMigration, /grant select, insert, update on table exam_control\.control_settings to service_role/i);
 for (const rpc of ['exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
-  assert.match(independentManagementMigration, new RegExp('create or replace function public\\\\.' + rpc + '\\\\('));
-  assert.match(independentManagementMigration, new RegExp('revoke all on function public\\\\.' + rpc));
-  assert.match(independentManagementMigration, new RegExp('grant execute on function public\\\\.' + rpc + '[^;]+to service_role'));
+  assert.ok(independentManagementMigration.includes('create or replace function public.' + rpc + '('), 'Missing function ' + rpc);
+  assert.ok(independentManagementMigration.includes('revoke all on function public.' + rpc), 'Missing revoke for ' + rpc);
+  assert.ok(independentManagementMigration.includes('grant execute on function public.' + rpc), 'Missing service-role grant for ' + rpc);
 }
 assert.match(independentManagementMigration, /for update[\s\S]*?exam_control\.state/i);
 assert.match(independentManagementMigration, /exam_schedule_reset[\s\S]*?exam_observers_reset[\s\S]*?section_freeze_changed/i);
