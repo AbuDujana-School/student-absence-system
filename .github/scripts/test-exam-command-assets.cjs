@@ -19,7 +19,7 @@ const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-2';
@@ -135,6 +135,12 @@ assert.doesNotMatch(viewer, /\bstate(?:\.[A-Za-z_$][\w$]*){1,3}\s*(?:\+\+|--|(?:
   'The committee viewer module must remain read-only with respect to shared application state');
 assert.match(reports, /function buildOfficialHeaderHtml\(/,
   'The external report engine must retain the official printable report header');
+assert.match(reports, /function buildMonitorWhatsAppMessage\(/,
+  'The report engine must retain the pure WhatsApp monitor-list formatter');
+assert.doesNotMatch(html, /function buildMonitorWhatsAppMessage\(/,
+  'The WhatsApp message formatter must not be duplicated in the main HTML');
+assert.match(html, /function shareMonitorListToWhatsApp\(/,
+  'Permission-gated WhatsApp sharing must remain in the main application');
 assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
 assert.match(reports, /pageStyle\.textContent\s*=/,
@@ -174,7 +180,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v117['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v118['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
