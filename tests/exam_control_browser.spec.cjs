@@ -1168,11 +1168,18 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
+  const allocationStartedAt = Date.now();
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
   ), { timeout: 10000 }).toBe(true);
+  const allocationElapsedMs = Date.now() - allocationStartedAt;
+  test.info().annotations.push({
+    type: "allocation-benchmark",
+    description: "203 committees / 112 teachers / 3 strategies: " + allocationElapsedMs + " ms (UI click through accepted save)"
+  });
+  console.log("[allocation-benchmark] committees=203 teachers=112 strategies=3 elapsed_ms=" + allocationElapsedMs);
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
