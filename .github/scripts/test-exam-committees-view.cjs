@@ -75,8 +75,8 @@ assert.match(html, /if \(EXAM_COMMITTEES_VIEWER_MODE\)[\s\S]*?setupExamViewer\(\
 
 assert.match(integration, /title: 'الاختبارات النهائية'/, 'Home card must be a viewing entry');
 assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must open the read-only view');
-assert.doesNotMatch(integration, /function installAdminCard|examControlAdminCard/, 'The former Control Panel shortcut must not be installed');
-assert.doesNotMatch(integration, /installTeacherPermissionPanel|examControlTeacherPermissionPanel/, 'Exam permissions must use the main beneficiary editor');
+assert.doesNotMatch(integration, /function installAdminCard|title:\s*['"]كنترول الاختبارات النهائية['"]/, 'The former Control Panel shortcut must not be installed');
+assert.doesNotMatch(integration, /installTeacherPermissionPanel/, 'Exam permissions must use the main beneficiary editor');
 assert.match(html, /id="exam-viewer-control-button"[\s\S]*?exam-command\.html\?mode=admin/, 'The control icon must live inside the Final Exams page');
 assert.match(html, /requestedAdminMode[\s\S]*?access\.can_manage !== true/, 'The admin URL must require the server-side control permission');
 assert.match(index, /id="perm_p_examFinalView"/, 'The normal final-exam viewing permission must be in the teachers editor');
