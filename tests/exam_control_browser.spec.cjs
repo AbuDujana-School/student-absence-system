@@ -232,6 +232,13 @@ async function openSchoolIntegration(page, options = {}) {
         body: source.replace("</head>", sessionHandoffProbe + "</head>")
       });
     }
+    if (relativePath === "exam-command.css") {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/css; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
@@ -1611,6 +1618,7 @@ test("teacher directory filters and department cards remain readable in dark and
 
 test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(html).toContain("const minimumDailyStaff = dailyRequirement.peak");
@@ -1652,7 +1660,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(html).toContain("if (!validation.ok) return { ok: false, error:");
   expect(html).toContain("state.lastValidation.requiresReview");
   expect(html).toContain("String(inv.subject).includes('غير محدد')");
-  expect(html).toContain("body:not(.theme-light) #allocation-policy-overview");
+  expect(css).toContain("body:not(.theme-light) #allocation-policy-overview");
   expect(html).toContain("policy-minimum-staff");
 });
 
@@ -3841,7 +3849,8 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(overlapLayout.height).toBe("104px");
 
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
-  expect(sourceMarkup).not.toMatch(/\b(indigo|violet|purple)\b/i);
+  const sourceStyles = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
+  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|violet|purple)\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
