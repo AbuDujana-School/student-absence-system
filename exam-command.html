@@ -990,6 +990,7 @@
             <div class="text-[11px] font-extrabold text-emerald-800">المراقب الأول</div>
             <div id="modal-comm-inv1-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv1-meta" class="text-[11px] text-slate-600 font-semibold"></div>
+            <div id="modal-comm-inv1-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-emerald-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
@@ -1002,6 +1003,7 @@
             <div class="text-[11px] font-extrabold text-indigo-800">المراقب الثاني</div>
             <div id="modal-comm-inv2-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv2-meta" class="text-[11px] text-slate-600 font-semibold"></div>
+            <div id="modal-comm-inv2-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-indigo-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
@@ -1076,6 +1078,17 @@
           <span class="text-[11px] font-bold text-slate-600">اللجان والمراقبون في الفترة المحددة</span>
           <strong id="print-center-count" class="text-xs font-black text-teal-800">0 لجنة • 0 مراقب</strong>
         </div>
+      </section>
+
+      <section id="print-gate-checklist" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 space-y-3" aria-live="polite">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-black text-slate-900 text-sm">جاهزية الطباعة الرسمية</h3>
+            <p class="text-[10px] text-slate-600 mt-1">تظهر جميع بوابات الاعتماد السبعة وحالة كل شرط قبل الطباعة.</p>
+          </div>
+          <strong id="print-gate-progress" class="shrink-0 rounded-xl bg-slate-200 text-slate-700 px-3 py-2 text-xs font-black">0 / 7</strong>
+        </div>
+        <div id="print-gate-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
       </section>
 
       <section class="space-y-3">
@@ -2212,9 +2225,140 @@
       el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
     }
 
-    function getSchoolAppSessionToken() {
-      try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
-      catch (error) { return ''; }
+    function requestExamControlSessionFromBroadcastChannel() {
+      const params = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+      const handoffId = params.get('exam-session') || '';
+      if (!/^[a-f0-9]{48}$/i.test(handoffId)) return Promise.resolve('');
+      // Remove the short-lived channel capability before any further navigation or sharing.
+      try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {}
+      if (typeof BroadcastChannel !== 'function') return Promise.resolve('');
+
+      const channelName = 'abu-dujana:exam-session:' + handoffId;
+      const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+      return new Promise(resolve => {
+        let settled = false;
+        let channel;
+        let timeoutId = null;
+        const finish = token => {
+          if (settled) return;
+          settled = true;
+          if (timeoutId !== null) clearTimeout(timeoutId);
+          try { channel?.close(); } catch (_) {}
+          resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+        };
+        try {
+          channel = new BroadcastChannel(channelName);
+          channel.onmessage = event => {
+            if (event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+                event.data?.requestId !== requestId) return;
+            finish(event.data.token);
+          };
+          timeoutId = setTimeout(() => finish(''), 2500);
+          channel.postMessage({
+            type: 'abu-dujana:exam-control-session-request',
+            requestId
+          });
+        } catch (_) {
+          finish('');
+        }
+      });
+    }
+
+    function requestExamControlSessionFromOpener() {
+      let openerExists = false;
+      let openerClosed = true;
+      try {
+        openerExists = !!window.opener;
+        openerClosed = openerExists ? window.opener.closed : true;
+      } catch (_) {}
+      if (!openerExists || openerClosed) {
+        return Promise.resolve('');
+      }
+      const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+      return new Promise(resolve => {
+        let settled = false;
+        const finish = token => {
+          if (settled) return;
+          settled = true;
+          window.removeEventListener('message', receive);
+          clearTimeout(timeoutId);
+          resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+        };
+        const receive = event => {
+          if (event.origin !== window.location.origin ||
+              event.source !== window.opener ||
+              event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+              event.data?.requestId !== requestId) return;
+          finish(event.data.token);
+        };
+        window.addEventListener('message', receive);
+        const timeoutId = setTimeout(() => {
+          finish('');
+        }, 1800);
+        try {
+          window.opener.postMessage({
+            type: 'abu-dujana:exam-control-session-request',
+            requestId
+          }, window.location.origin);
+        } catch (error) {
+          finish('');
+        }
+      });
+    }
+
+    let examControlSessionTokenCache = '';
+    let examControlSessionTokenPromise = null;
+
+    async function getSchoolAppSessionToken() {
+      if (/^[a-f0-9]{64}$/i.test(examControlSessionTokenCache)) return examControlSessionTokenCache;
+      // Share the in-flight handoff if several API calls start during boot.
+      if (examControlSessionTokenPromise) return examControlSessionTokenPromise;
+      examControlSessionTokenPromise = (async () => {
+        let token = '';
+        // Prefer a same-document bridge when one is available.
+        let bridgePresent = false;
+        try {
+          bridgePresent = typeof window.getExamControlSessionToken === 'function';
+          token = bridgePresent ? window.getExamControlSessionToken() : '';
+        } catch (error) {}
+        // Normal browsers keep the app session in sessionStorage across same-origin navigation.
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+          try {
+            token = sessionStorage.getItem('abuDujana_appSession') || '';
+          } catch (error) {
+            token = '';
+          }
+        }
+        // In storage-restricted browsers the school app sends the token once to its authorized child.
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+          token = await requestExamControlSessionFromBroadcastChannel();
+        }
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+          token = await requestExamControlSessionFromOpener();
+        }
+        if (/^[a-f0-9]{64}$/i.test(token || '')) examControlSessionTokenCache = token;
+        return token;
+      })().finally(() => { examControlSessionTokenPromise = null; });
+      return examControlSessionTokenPromise;
+    }
+    
+    // Shared authorization gate for every state-changing entry point.
+    // The Edge Function remains the final authority; this also blocks local mutation
+    // through alternate event paths, keyboard dispatch, or direct function calls.
+    function requireExamManageAccess() {
+      if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+        showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
+        return false;
+      }
+      if (examCloudConflict) {
+        showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
+        return false;
+      }
+      return true;
     }
 
     async function examControlRequest(action, extra = {}) {
@@ -2225,7 +2369,7 @@
         error.status = 503;
         throw error;
       }
-      const token = getSchoolAppSessionToken();
+      const token = await getSchoolAppSessionToken();
       if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
         const error = new Error('لم نعثر على جلسة دخول المدرسة. ارجع إلى التطبيق وسجّل الدخول أولاً.');
         error.status = 401;
@@ -2311,6 +2455,18 @@
         if (error.status === 409) {
           examCloudConflict = true;
           examCloudPendingPayload = null;
+          // Preserve the exact local snapshot that failed its optimistic revision check.
+          // It must remain downloadable; never retry it automatically over the newer cloud state.
+          const recoveryPayload = attemptedSnapshot || readExamLocalCache()?.payload || null;
+          if (recoveryPayload) {
+            examCloudLocalBackup = {
+              cacheVersion: 1,
+              baseRevision: examCloudRevision,
+              savedAt: new Date().toISOString(),
+              payload: recoveryPayload
+            };
+            document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+          }
           attemptedSnapshot = null;
           setExamCloudStatus('تعارض نسخة • يلزم التحديث', 'bad');
           showToast(error.message, 'error');
@@ -3413,8 +3569,19 @@
 
     function computeFairnessMetrics(stats, committees, validation) {
       if (!stats || stats.length === 0 || !committees || committees.length === 0) {
-        return { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 0 };
+        return {
+          hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 0,
+          hoursVariance: 0, daysVariance: 0, afternoonVariance: 0
+        };
       }
+      // Population variance measures the squared dispersion across the full retained
+      // teacher roster. It is diagnostic only in this pass; allocation scores remain unchanged.
+      const populationVariance = values => {
+        if (!values.length) return 0;
+        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+        const variance = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / values.length;
+        return Number(variance.toFixed(4));
+      };
       const gcdInteger = (a, b) => {
         let x = Math.abs(Math.round(a)), y = Math.abs(Math.round(b));
         while (y) { const remainder = x % y; x = y; y = remainder; }
@@ -3448,7 +3615,10 @@
       const afternoonPct = Math.max(0, Math.min(100, Math.round(100 - excessAfternoonSpread * 20)));
 
       const safetyPct = committees.length === 0 ? 0 : Math.max(0, Math.round(100 - (validation.violations.length / committees.length) * 100));
-      return { hoursPct, daysPct, afternoonPct, safetyPct };
+      const hoursVariance = populationVariance(hoursArr);
+      const daysVariance = populationVariance(daysArr);
+      const afternoonVariance = populationVariance(aftArr);
+      return { hoursPct, daysPct, afternoonPct, safetyPct, hoursVariance, daysVariance, afternoonVariance };
     }
 
     // =========================================================================
@@ -3906,6 +4076,7 @@
     };
 
     function runDistribution(silent = false) {
+      if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       const configurationIssues = getScheduleConfigurationIssues();
       if (configurationIssues.length) {
         if (!silent) showToast(configurationIssues[0], 'error');
@@ -4007,6 +4178,7 @@
     }
 
     function markDistributionDirty(reason) {
+      if (!requireExamManageAccess()) return false;
       if (state.assignments) {
         state.distributionDirty = true;
         if (reason) logAudit('تعديل بيانات', `${reason} (يحتاج إعادة توزيع)`);
@@ -4458,14 +4630,14 @@
     }
 
     function openScheduleManager() {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
       switchTab('schedule');
     }
 
     function saveScheduleManager() {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
       for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
@@ -4553,6 +4725,7 @@
     }
 
     function captureScheduleEditorRows() {
+      if (!requireExamManageAccess()) return false;
       document.querySelectorAll('.schedule-exam-row').forEach(row => {
         const id = row.dataset.examId;
         const existing = state.examSchedule.find(ex => ex.id === id);
@@ -4583,7 +4756,7 @@
     }
 
     function addScheduleExam() {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const stageId = scheduleManagerStageId || document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
@@ -4604,7 +4777,7 @@
     }
 
     function updateScheduleStage(id) {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
@@ -4654,7 +4827,7 @@
     }
 
     function addScheduleStage() {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const input = document.getElementById('schedule-new-stage-label');
       const label = input.value.trim();
@@ -4674,7 +4847,7 @@
     }
 
     function removeScheduleExam(id) {
-      if (examCloudAccess?.canManage !== true) return;
+      if (!requireExamManageAccess()) return;
       if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
       const assigned = (state.assignments || []).some(c => c.examId === id);
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
@@ -4727,7 +4900,7 @@
     function getTeacherDirectoryGroups(list){const groups=new Map();(list||[]).forEach(t=>{const isLifeSkills=normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية',id=isLifeSkills?'activities-life-skills':(t.directoryGroup||'general'),label=isLifeSkills?'معلمو المهارات الحياتية':(t.directoryGroupLabel||'موظفون آخرون');if(!groups.has(id))groups.set(id,{id,label,teachers:[]});groups.get(id).teachers.push(t);});const order=['english','math','arabic','islamic','science','social','activities-life-skills','activities-it','activities-sports','activities-arts','activities-music','activities','career','school-systems','school-activities-specialist','learning-resources','psychological','specialists','science-lab-tech','technical','unclassified'];return[...groups.values()].sort((x,y)=>(order.indexOf(x.id)<0?99:order.indexOf(x.id))-(order.indexOf(y.id)<0?99:order.indexOf(y.id)));}
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     function stableSchoolTeacherId(name){let hash=2166136261;for(const char of normalizeTeacherDirectoryName(name)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return'school_'+(hash>>>0).toString(36);}
-    async function importSchoolTeacherDirectory(){if(examCloudAccess?.canManage!==true){showToast('استيراد الدليل متاح لمدير كنترول الاختبارات فقط.','error');return;}const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
+    async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
     function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,excuseVal=document.getElementById('t-filter-excuse')?.value||'all',searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{const excluded=Array.isArray(t.excludedDates)?t.excludedDates:[];if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;if(excuseVal==='has'&&!excluded.length)return false;if(excuseVal==='none'&&excluded.length)return false;if(excuseVal!=='all'&&excuseVal!=='has'&&excuseVal!=='none'&&!excluded.includes(excuseVal))return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
     function renderTeacherDirectoryOverview(groups){const root=document.getElementById('teacher-group-overview');if(!root)return;root.innerHTML=groups.length?groups.map(group=>{const names=group.teachers.map(t=>SecurityUtils.escapeHtml(t.name)).join('، '),days=ExamConfig.EXAM_DATES_ORDER.map(date=>{const dayNames=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return dayNames.length?`<p class="mt-1 text-[10px] text-slate-600"><b>${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}:</b> ${dayNames.join('، ')}</p>`:'';}).join('');return`<section class="rounded-2xl border border-white/15 bg-white/10 p-4 text-white shadow-lg"><div class="flex items-center justify-between gap-2"><b class="text-sm">${SecurityUtils.escapeHtml(group.label)}</b><span class="rounded-full bg-white/15 px-2 py-1 text-[10px]">${group.teachers.length} معلم</span></div><p class="mt-2 text-[10px] leading-5 text-slate-200">${names}</p><div class="mt-2 flex flex-wrap gap-1 text-[10px]"><span class="rounded-full bg-emerald-500/20 px-2 py-1">عماني ${group.teachers.filter(t=>t.nat==='عماني').length}</span><span class="rounded-full bg-amber-500/20 px-2 py-1">وافد ${group.teachers.filter(t=>t.nat==='وافد').length}</span><span class="rounded-full bg-rose-500/20 px-2 py-1">غير مؤكد ${group.teachers.filter(t=>t.nat==='غير محدد').length}</span></div>${days?`<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b>${days}</div>`:'<p class="mt-3 text-[10px] text-slate-300">لم تحدد أيام التفريغ بعد.</p>'}</section>`;}).join(''):'<div class="rounded-2xl border border-dashed border-white/20 p-4 text-center text-xs text-slate-300">استورد دليل المدرسة لعرض الأسماء حسب الأقسام.</div>';}
     function renderTeachers(){const all=[...state.teachers.omani,...state.teachers.expat];document.getElementById('omani-badge').textContent=all.filter(t=>t.nat==='عماني').length;document.getElementById('expat-badge').textContent=all.filter(t=>t.nat==='وافد').length;document.getElementById('unknown-nat-badge').textContent=all.filter(t=>t.nat==='غير محدد').length;document.getElementById('unassigned-badge').textContent=all.filter(t=>t.classificationNeedsReview===true||!t.subject||t.subject==='غير محدد (يراقب الكل)').length;document.getElementById('selected-teachers-count').textContent=state.selectedTeacherIds.size;const statsById=Object.fromEntries((state.teacherStats||[]).map(t=>[t.id,t])),filtered=getFilteredTeachersList(),groups=getTeacherDirectoryGroups(filtered);renderTeacherDirectoryOverview(getTeacherDirectoryGroups(all));const tbody=document.getElementById('tbody-manage-teachers');if(!filtered.length){tbody.innerHTML='<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">لا يوجد معلمون مطابقون للبحث</td></tr>';}else{let rowNumber=0;tbody.innerHTML=groups.map(group=>{const dayBadges=ExamConfig.EXAM_DATES_ORDER.map(date=>{const names=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return names.length?`<span class="inline-flex rounded-full bg-teal-50 text-teal-800 px-2 py-1 text-[10px] mr-1 mb-1">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}: ${names.join('، ')}</span>`:'';}).join(''),heading=`<tr class="bg-slate-100"><td colspan="8" class="px-3 py-3 border-y border-slate-200"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-900">${SecurityUtils.escapeHtml(group.label)}</b><span class="text-[10px] font-bold text-slate-600">${group.teachers.length} معلم • ${group.teachers.filter(t=>t.nat==='عماني').length} عماني • ${group.teachers.filter(t=>t.nat==='وافد').length} وافد • ${group.teachers.filter(t=>t.nat==='غير محدد').length} غير مؤكد</span></div>${dayBadges||'<div class="mt-1 text-[10px] text-slate-500">أيام التفريغ للتصحيح: لم تحدد بعد</div>'}</td></tr>`,rows=group.teachers.map(t=>{rowNumber++;const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)'),exc=(t.excludedDates||[]).length,stats=statsById[t.id],natLabel=t.nat==='غير محدد'?'حدد الجنسية':t.nat,natStyle=t.nat==='عماني'?'bg-emerald-100 text-emerald-800':t.nat==='وافد'?'bg-amber-100 text-amber-800':'bg-rose-100 text-rose-800';return`<tr class="hover:bg-slate-50"><td class="p-2.5 text-center"><input type="checkbox" data-sel-teacher="${t.id}" ${state.selectedTeacherIds.has(t.id)?'checked':''} class="accent-teal-700 w-4 h-4 cursor-pointer" /></td><td class="p-2.5 text-center text-slate-400 font-bold">${rowNumber}</td><td class="p-2.5"><input type="text" data-row-name="${t.id}" value="${SecurityUtils.escapeHtml(t.name)}" class="w-full min-w-36 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-extrabold text-slate-800 bg-white" aria-label="تعديل الاسم" /></td><td class="p-2.5"><button data-toggle-nat="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${natStyle}">${natLabel} ⇄</button></td><td class="p-2.5"><select data-row-subj="${t.id}" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white">${ExamConfig.SUBJECT_OPTIONS.map(opt=>`<option value="${SecurityUtils.escapeHtml(opt)}" ${opt===subject?'selected':''}>${SecurityUtils.escapeHtml(opt)}</option>`).join('')}</select></td><td class="p-2.5 text-center"><button data-open-excuse="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${exc?'bg-rose-100 text-rose-800 border border-rose-300':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${exc?`تفريغ (${exc})`:'تفريغ التصحيح'}</button></td><td class="p-2.5 text-center text-xs font-bold text-teal-800">${stats?`${stats.hours} س`:'—'}</td><td class="p-2.5 text-center"><button data-del-teacher="${t.id}" class="text-rose-600 hover:text-rose-800 text-xs font-bold cursor-pointer">حذف</button></td></tr>`;}).join('');return heading+rows;}).join('');}renderHeaderStats();}
@@ -4751,9 +4924,11 @@
 
       const m = state.fairnessMetrics;
       document.getElementById('metric-hours-pct').textContent = `${m.hoursPct}%`;
-      document.getElementById('stat-hours-range').textContent = `${minH} - ${maxH} س (متوسط ${avgH} س)`;
+      document.getElementById('stat-hours-range').textContent =
+        `${minH} - ${maxH} س (متوسط ${avgH} س) • التباين التربيعي ${Number(m.hoursVariance || 0).toFixed(2)} ساعة²`;
       document.getElementById('metric-days-pct').textContent = `${m.daysPct}%`;
-      document.getElementById('stat-days-range').textContent = `${minD} - ${maxD} أيام (متوسط ${avgD})`;
+      document.getElementById('stat-days-range').textContent =
+        `${minD} - ${maxD} أيام (متوسط ${avgD}) • التباين التربيعي ${Number(m.daysVariance || 0).toFixed(2)} يوم²`;
       document.getElementById('metric-afternoon-pct').textContent = `${m.afternoonPct}%`;
       document.getElementById('metric-safety-pct').textContent = `${m.safetyPct}%`;
       document.getElementById('stat-safety-note').textContent = state.lastValidation.violations.length === 0 ? '✅ 0 تعارض أو مخالفة' : `⚠️ ${state.lastValidation.violations.length} مخالفة`;
@@ -4888,11 +5063,15 @@
               <span class="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-semibold text-xs">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</span>
               <button data-swap-uid="${c.uid}" data-swap-role="1" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer">تبديل</button>
             </div>
+            ${c.inv1 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-emerald-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason((state.teacherStats || []).find(t => t.id === c.inv1.id), c))}</p></details>` : '' }
           </td>
           <td class="p-2.5 border border-slate-200">
             <div class="flex items-center justify-between gap-1">
               <span class="bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-semibold text-xs">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</span>
               <button data-swap-uid="${c.uid}" data-swap-role="2" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer">تبديل</button>
+            </div>
+            ${c.inv2 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-teal-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason((state.teacherStats || []).find(t => t.id === c.inv2.id), c))}</p></details>` : '' }
+            <div class="hidden">
             </div>
           </td>
         </tr>
@@ -5371,9 +5550,10 @@
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
       const removeExam = event.target.closest('[data-remove-exam]');
-      if (removeExam) { removeScheduleExam(removeExam.dataset.removeExam); return; }
+      if (removeExam) { if (!requireExamManageAccess()) return; removeScheduleExam(removeExam.dataset.removeExam); return; }
       const addGroup = event.target.closest('[data-g11-add-group]');
       if (addGroup) {
+        if (!requireExamManageAccess()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
         const num = Number(addGroup.dataset.classNum);
@@ -5395,6 +5575,7 @@
       }
       const removeGroup = event.target.closest('[data-g11-remove-group]');
       if (removeGroup) {
+        if (!requireExamManageAccess()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === removeGroup.dataset.examId);
         const num = Number(removeGroup.dataset.classNum);
@@ -5413,6 +5594,7 @@
       }
     });
     function applyG11ScheduleField(source, shouldRender) {
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
@@ -5464,6 +5646,7 @@
       }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
+      if (!requireExamManageAccess()) return;
       const button = event.target.closest('[data-schedule-stage]');
       if (!button) return;
       captureScheduleEditorRows();
@@ -5505,6 +5688,41 @@
       });
     });
 
+    // Explain the final monitor assignment using facts that can be independently
+    // verified from the accepted schedule and current workload metrics.
+    // This is descriptive evidence, not a claim that one signal alone caused selection.
+    function getMonitorSelectionReason(teacher, committee) {
+      if (!teacher || !committee) return 'لا يوجد تكليف معتمد لهذا المقعد.';
+      const stats = (state.teacherStats || []).find(item => item.id === teacher.id);
+      if (!stats) return 'بيانات النصاب غير متاحة لهذا المعلم حالياً.';
+      const roster = state.teacherStats || [];
+      const average = key => roster.reduce((sum, item) => sum + (Number(key(item)) || 0), 0) / Math.max(roster.length, 1);
+      const avgHours = average(item => item.hours);
+      const avgDays = average(item => item.daysSet?.size || 0);
+      const avgAfternoon = average(item => item.afternoonCount);
+      const facts = [];
+
+      facts.push(ConstraintValidator.isSubjectConflict(stats, committee)
+        ? 'تعارض تخصص يحتاج مراجعة'
+        : 'التخصص متوافق مع اللجنة');
+      facts.push(ConstraintValidator.isExcused(stats, committee.date)
+        ? 'يوجد اعتذار في هذا اليوم'
+        : 'لا يوجد اعتذار في هذا اليوم');
+      facts.push(ConstraintValidator.isGradingReleaseDay(stats, committee.date, state.releaseMap)
+        ? 'هذا يوم تصحيح للمعلم'
+        : 'ليس يوم تصحيح للمعلم');
+
+      const otherSameDay = (stats.slots || []).some(slot =>
+        slot.uid !== committee.uid && slot.date === committee.date
+      );
+      facts.push(otherSameDay ? 'لديه تكليف آخر في اليوم نفسه' : 'لا يوجد تكليف مراقبة آخر في اليوم');
+
+      facts.push(`الساعات: ${Number(stats.hours || 0).toFixed(1)} مقابل متوسط ${avgHours.toFixed(1)}`);
+      facts.push(`أيام المراقبة: ${stats.daysSet?.size || 0} مقابل متوسط ${avgDays.toFixed(1)}`);
+      facts.push(`الفترات المتأخرة: ${Number(stats.afternoonCount || 0)} مقابل متوسط ${avgAfternoon.toFixed(1)}`);
+      return facts.join(' • ');
+    }
+
     // Committee Modal (Safe & Atomic)
     function openCommitteeModal(uid) {
       if (!state.assignments) {
@@ -5534,9 +5752,12 @@
         const tm1 = (state.teacherStats || []).find(t => t.id === c.inv1.id);
         inv1El.textContent = c.inv1.name;
         inv1Meta.textContent = `${c.inv1.subject || 'عام'}${tm1 ? ` • ${tm1.hours} س (${tm1.daysSet.size} أيام)` : ''}`;
+        const selectionReason = getMonitorSelectionReason(tm1, c);
+        document.getElementById('modal-comm-inv1-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
       } else {
         inv1El.textContent = 'لم يتم التعيين بعد';
         inv1Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        document.getElementById('modal-comm-inv1-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
       const inv2El = document.getElementById('modal-comm-inv2-name');
@@ -5545,9 +5766,12 @@
         const tm2 = (state.teacherStats || []).find(t => t.id === c.inv2.id);
         inv2El.textContent = c.inv2.name;
         inv2Meta.textContent = `${c.inv2.subject || 'عام'}${tm2 ? ` • ${tm2.hours} س (${tm2.daysSet.size} أيام)` : ''}`;
+        const selectionReason = getMonitorSelectionReason(tm2, c);
+        document.getElementById('modal-comm-inv2-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
       } else {
         inv2El.textContent = 'لم يتم التعيين بعد';
         inv2Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        document.getElementById('modal-comm-inv2-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
       document.getElementById('modal-committee').classList.remove('hidden');
@@ -5555,6 +5779,7 @@
 
     // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
     function autoAssignSingleCommittee(uid) {
+      if (!requireExamManageAccess()) return;
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
@@ -5626,6 +5851,7 @@
       if (state.activeCommitteeUid) autoAssignSingleCommittee(state.activeCommitteeUid);
     });
     document.getElementById('btn-comm-toggle-lock').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const uid = state.activeCommitteeUid;
       if (!uid) return;
       const c = (state.assignments || []).find(x => x.uid === uid);
@@ -5663,6 +5889,7 @@
       }
       const trackAllBtn = e.target.closest('[data-g11-track-all]');
       if (trackAllBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = trackAllBtn.dataset.g11TrackAll;
         const val = trackAllBtn.dataset.trackVal;
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
@@ -5678,6 +5905,7 @@
       }
       const allBtn = e.target.closest('[data-g11-all]');
       if (allBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = allBtn.dataset.g11All;
         state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
         if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
@@ -5694,6 +5922,7 @@
       }
       const noneBtn = e.target.closest('[data-g11-none]');
       if (noneBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = noneBtn.dataset.g11None;
         state.g11Selection[exId] = [];
         if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
@@ -5706,6 +5935,7 @@
     document.getElementById('stage-exams-grid').addEventListener('change', (e) => {
       const trackSel = e.target.closest('[data-g11-track]');
       if (trackSel) {
+        if (!requireExamManageAccess()) return;
         const exId = trackSel.dataset.g11Track, num = parseInt(trackSel.dataset.clsNum, 10);
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
         state.g11CommitteeSubjects[exId][num] = trackSel.value;
@@ -5718,6 +5948,7 @@
       }
       const cb = e.target.closest('[data-g11-check]');
       if (!cb) return;
+      if (!requireExamManageAccess()) return;
       const id = cb.dataset.g11Check, num = parseInt(cb.dataset.clsNum, 10);
       let arr = state.g11Selection[id] || [];
       if (cb.checked && !arr.includes(num)) arr.push(num);
@@ -5743,6 +5974,7 @@
     });
 
     document.getElementById('btn-g11-default').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       state.g11Selection = defaultG11Selection();
       state.g11ClassSettings = {};
       markDistributionDirty('تفعيل جميع لجان الحادي عشر');
@@ -5793,6 +6025,7 @@
     document.getElementById('btn-close-preview').addEventListener('click', () => document.getElementById('modal-import-preview').classList.add('hidden'));
     document.getElementById('btn-cancel-preview').addEventListener('click', () => document.getElementById('modal-import-preview').classList.add('hidden'));
     document.getElementById('btn-confirm-preview').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const items = state.pendingPreview || [];
       if (items.length) {
         if (state.isDemoMode) {
@@ -5835,6 +6068,7 @@
     document.getElementById('btn-unselect-all').addEventListener('click', () => { state.selectedTeacherIds.clear(); renderTeachers(); });
 
     document.getElementById('btn-apply-bulk-subject').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const subj = document.getElementById('bulk-assign-subject').value;
       [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) { const group = classifySchoolDepartment(subj); t.subject = subj; t.directoryGroup = group.groupId || 'unclassified'; t.directoryGroupLabel = group.groupLabel || 'موظفون آخرون'; t.classificationNeedsReview = group.groupId === 'unclassified'; } });
@@ -5844,6 +6078,7 @@
     });
 
     function moveSelectedToNat(targetNat) {
+      if (!requireExamManageAccess()) return;
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const all = [...state.teachers.omani, ...state.teachers.expat];
       all.forEach(t => { if (state.selectedTeacherIds.has(t.id)) { t.nat = targetNat; t.nationalityNeedsReview = false; } });
@@ -5876,6 +6111,7 @@
       }
       const toggleNat = e.target.closest('[data-toggle-nat]');
       if (toggleNat) {
+        if (!requireExamManageAccess()) return;
         const all = [...state.teachers.omani, ...state.teachers.expat];
         const t = all.find(x => x.id === toggleNat.dataset.toggleNat);
         if (t) {
@@ -5890,6 +6126,7 @@
       }
       const del = e.target.closest('[data-del-teacher]');
       if (del) {
+        if (!requireExamManageAccess()) return;
         const id = del.dataset.delTeacher;
         state.teachers.omani = state.teachers.omani.filter(t => t.id !== id);
         state.teachers.expat = state.teachers.expat.filter(t => t.id !== id);
@@ -5909,16 +6146,20 @@
         return;
       }
       const nameInput = e.target.closest('[data-row-name]');
-      if (nameInput) { const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===nameInput.dataset.rowName),nextName=String(nameInput.value||'').trim();if(!nextName){nameInput.value=t?.name||'';showToast('لا يمكن ترك اسم المعلم فارغاً.','warning');return;}if(t&&nextName!==t.name){t.name=nextName;markDistributionDirty(`تعديل اسم ${nextName}`);renderTeachers();}return;}
+      if (nameInput) {
+        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===nameInput.dataset.rowName),nextName=String(nameInput.value||'').trim();if(!nextName){nameInput.value=t?.name||'';showToast('لا يمكن ترك اسم المعلم فارغاً.','warning');return;}if(t&&nextName!==t.name){t.name=nextName;markDistributionDirty(`تعديل اسم ${nextName}`);renderTeachers();}return;}
       const subjSel = e.target.closest('[data-row-subj]');
-      if (subjSel) { const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified';markDistributionDirty(`تغيير تخصص ${t.name}`);renderTeachers();} }
+      if (subjSel) {
+        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified';markDistributionDirty(`تغيير تخصص ${t.name}`);renderTeachers();} }
     });
 
     document.getElementById('btn-close-excuse').addEventListener('click', () => document.getElementById('modal-excuse').classList.add('hidden'));
     document.getElementById('btn-clear-excuse').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       document.querySelectorAll('[data-exc-date]').forEach(cb => { cb.checked = false; });
     });
     document.getElementById('btn-save-excuse').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === state.editingExcuseTeacherId);
       if (t) {
         t.excludedDates = Array.from(document.querySelectorAll('[data-exc-date]:checked')).map(cb => cb.dataset.excDate);
@@ -5940,6 +6181,7 @@
     });
 
     document.getElementById('input-import-json').addEventListener('change', (e) => {
+      if (!requireExamManageAccess()) { e.target.value = ''; return; }
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -6098,6 +6340,7 @@
     }
 
     document.getElementById('modal-swap-list').addEventListener('click', (e) => {
+      if (!requireExamManageAccess()) return;
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
@@ -6219,6 +6462,7 @@
     }
 
     function commitDutyExchange(otherUid, otherRole) {
+      if (!requireExamManageAccess()) return;
       if (!state.dutyExchangeTarget) return;
       const { uid, role } = state.dutyExchangeTarget;
       const current = (state.assignments || []).find(c => c.uid === uid);
@@ -6269,6 +6513,7 @@
     document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
     document.getElementById('btn-close-duty-exchange').addEventListener('click', () => document.getElementById('modal-duty-exchange').classList.add('hidden'));
     document.getElementById('modal-duty-exchange-list').addEventListener('click', e => {
+      if (!requireExamManageAccess()) return;
       const button = e.target.closest('[data-confirm-duty-exchange]');
       if (!button || button.disabled) return;
       commitDutyExchange(button.dataset.confirmDutyExchange, Number(button.dataset.exchangeRole));
@@ -6293,6 +6538,7 @@
 
     // Protected Presets & Clear (Requires Confirm Modal)
     function handleDeleteAllTeachers() {
+      if (!requireExamManageAccess()) return;
       const total = (state.teachers.omani?.length || 0) + (state.teachers.expat?.length || 0);
       if (total === 0) {
         showToast('لا يوجد معلمون مسجلون حالياً للحذف', 'info');
@@ -6302,6 +6548,7 @@
         'حذف جميع المعلمين',
         `هل أنت متأكد من حذف جميع المعلمين (${total} معلماً) مع كافة التكليفات والأقفال وسجل التعديلات؟ لن تتمكن من التراجع إلا عبر استيراد نسخة احتياطية.`,
         () => {
+          if (!requireExamManageAccess()) return;
           state.teachers = { omani: [], expat: [] };
           state.isDemoMode = false;
           state.assignments = null;
@@ -6323,6 +6570,7 @@
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
 
     document.getElementById('btn-delete-selected-teachers').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const count = state.selectedTeacherIds.size;
       if (count === 0) {
         showToast('يرجى تحديد معلم واحد على الأقل أولاً', 'warning');
@@ -6332,6 +6580,7 @@
         'حذف المعلمين المحددين',
         `هل أنت متأكد من حذف ${count} معلم/معلمين من القائمة؟`,
         () => {
+          if (!requireExamManageAccess()) return;
           state.teachers.omani = state.teachers.omani.filter(t => !state.selectedTeacherIds.has(t.id));
           state.teachers.expat = state.teachers.expat.filter(t => !state.selectedTeacherIds.has(t.id));
           state.selectedTeacherIds.clear();
@@ -6388,37 +6637,75 @@
       if (savedTheme === 'light') applyTheme('light');
     } catch (e) {}
 
-    // Preserve the original stale-distribution print guard and legacy report dispatcher.
+    function getPrintGateResults() {
+      const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+      const hasDistribution = assignments.length > 0 && !!state.teacherStats;
+      const validationOk = !!state.lastValidation && state.lastValidation.ok === true;
+      const needsReview = (state.lastValidation?.requiresReview || []).length > 0;
+      const seatsComplete = hasDistribution && assignments.every(committee =>
+        !!committee.inv1 && !!committee.inv2 && committee.inv1.id !== committee.inv2.id
+      );
+      const assignedTeacherIds = new Set(assignments.flatMap(committee =>
+        [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
+      ));
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const unassignedTeacher = roster.find(teacher => !assignedTeacherIds.has(teacher.id));
+      const standbyShortage = state.standbyPlan?.shortages?.[0] || null;
+      const standbyComplete = hasDistribution && state.standbyPlan?.ok === true &&
+        (state.standbyPlan?.shortages || []).length === 0;
+
+      return [
+        { id: 'distribution', label: 'وجود توزيع مراقبة نشط', ok: hasDistribution, detail: hasDistribution ? 'يوجد توزيع قابل للمراجعة.' : 'لم يُنشأ توزيع مراقبة بعد.', fix: 'distribution', action: 'فتح التوزيع' },
+        { id: 'freshness', label: 'حداثة نتائج التوزيع', ok: hasDistribution && !state.distributionDirty, detail: state.distributionDirty ? 'توجد تعديلات بعد آخر توزيع.' : (hasDistribution ? 'النتائج مواكبة للبيانات الحالية.' : 'يلزم إنشاء التوزيع أولاً.'), fix: 'distribution', action: 'مراجعة التوزيع' },
+        { id: 'validation', label: 'اجتياز التحقق المستقل', ok: validationOk, detail: validationOk ? 'لم يرصد المدقق المستقل تعارضات.' : 'التوزيع لم يجتز التحقق المستقل.', fix: 'results', action: 'مراجعة النتائج' },
+        { id: 'review', label: 'اعتماد بيانات التخصص والجنسية', ok: !needsReview, detail: needsReview ? 'توجد بيانات تحتاج إلى تأكيد.' : 'لا توجد بيانات معلقة للمراجعة.', fix: 'teachers', action: 'مراجعة المعلمين' },
+        { id: 'seats', label: 'اكتمال مقعدي كل لجنة', ok: seatsComplete, detail: seatsComplete ? 'كل لجنة لها مراقبان مختلفان.' : 'توجد لجنة ناقصة أو بها تكرار مراقب.', fix: 'home', action: 'مراجعة اللجان' },
+        { id: 'roster', label: 'إدراج جميع المعلمين في النصاب', ok: hasDistribution && !unassignedTeacher, detail: unassignedTeacher ? 'لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name : (hasDistribution ? 'جميع المعلمين في القائمة لديهم تكليف.' : 'لا يمكن فحص النصاب قبل التوزيع.'), fix: 'teachers', action: 'مراجعة قائمة المعلمين' },
+        { id: 'standby', label: 'اكتمال احتياط جميع الفترات', ok: standbyComplete, detail: standbyShortage ? 'نقص في ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').' : (standbyComplete ? 'احتياط كل فترة مكتمل.' : 'يلزم إكمال حساب الاحتياط بعد التوزيع.'), fix: 'results', action: 'مراجعة الاحتياط' }
+      ];
+    }
+
+    function renderPrintGateChecklist() {
+      const list = document.getElementById('print-gate-list');
+      const progress = document.getElementById('print-gate-progress');
+      if (!list || !progress) return;
+      const gates = getPrintGateResults();
+      const ready = gates.filter(gate => gate.ok).length;
+      progress.textContent = ready + ' / ' + gates.length;
+      progress.className = 'shrink-0 rounded-xl px-3 py-2 text-xs font-black ' +
+        (ready === gates.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
+      list.innerHTML = gates.map(gate => {
+        const tone = gate.ok
+          ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
+          : 'border-rose-200 bg-rose-50/80 text-rose-950';
+        const status = gate.ok ? 'مكتمل' : 'يحتاج معالجة';
+        const icon = gate.ok ? '✓' : '!';
+        const action = gate.ok ? '' :
+          '<button type="button" data-print-fix="' + gate.fix + '" class="shrink-0 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-[10px] font-extrabold hover:bg-white">' +
+          SecurityUtils.escapeHtml(gate.action) + '</button>';
+        return '<article data-print-gate="' + gate.id + '" data-ready="' + String(gate.ok) + '" class="min-w-0 rounded-xl border p-3 ' + tone + '">' +
+          '<div class="flex items-start gap-2"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ' +
+          (gate.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + ' text-xs font-black">' + icon + '</span>' +
+          '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-[11px] font-black">' +
+          SecurityUtils.escapeHtml(gate.label) + '</strong><span class="text-[9px] font-black">' + status + '</span></div>' +
+          '<p class="mt-1 text-[10px] leading-5 opacity-80">' + SecurityUtils.escapeHtml(gate.detail) + '</p></div></div>' +
+          (action ? '<div class="mt-2 flex justify-end">' + action + '</div>' : '') +
+          '</article>';
+      }).join('');
+    }
+
+    // Every report uses the same seven independent print gates.
     function checkPrintAllowed() {
-      if (!state.assignments || !state.teacherStats) {
-        showToast('لا يوجد توزيع نشط — اضغط «توزيع المراقبة» أولاً', 'warning');
-        return false;
-      }
+      const gates = getPrintGateResults();
+      renderPrintGateChecklist();
+      const blocked = gates.filter(gate => !gate.ok);
+      // Keep the stale-distribution guard explicit as a first-class print blocker.
       if (state.distributionDirty) {
-        showToast('النتائج الحالية قديمة بعد تعديل البيانات! اضغط «إعادة التوزيع الآن» قبل الطباعة.', 'error');
-        return false;
+        const freshnessGate = gates.find(gate => gate.id === 'freshness');
+        if (freshnessGate && !blocked.includes(freshnessGate)) blocked.push(freshnessGate);
       }
-      if (!state.lastValidation || !state.lastValidation.ok) {
-        showToast('لا يمكن الطباعة: التوزيع لم يجتز التحقق المستقل من التعارضات.', 'error');
-        return false;
-      }
-      if ((state.lastValidation.requiresReview || []).length) {
-        showToast('لا يمكن اعتماد الطباعة قبل تأكيد جنسيات وتخصصات المعلمين المكلّفين.', 'warning');
-        return false;
-      }
-      if (state.assignments.some(c => !c.inv1 || !c.inv2)) {
-        showToast('لا يمكن الطباعة: توجد لجان لم يكتمل تعيين مراقبيها.', 'error');
-        return false;
-      }
-      const assignedTeacherIds = new Set(state.assignments.flatMap(c => [c.inv1?.id, c.inv2?.id].filter(Boolean)));
-      const unassignedTeacher = [...state.teachers.omani, ...state.teachers.expat].find(t => !assignedTeacherIds.has(t.id));
-      if (unassignedTeacher) {
-        showToast('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة. راجع القائمة واحذف من لا يدخل في المراقبة أو أعد التوزيع.', 'error');
-        return false;
-      }
-      const standbyShortage = state.standbyPlan?.shortages?.[0];
-      if (standbyShortage) {
-        showToast('لا يمكن الطباعة: احتياط الفترة ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' غير مكتمل (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').', 'error');
+      if (blocked.length) {
+        showToast('الطباعة متوقفة: ' + blocked.length + ' من بوابات الاعتماد تحتاج إلى معالجة. راجع القائمة داخل مركز الطباعة.', 'warning');
         return false;
       }
       return true;
@@ -6466,6 +6753,7 @@
     }
 
     function updatePrintCenterSummary() {
+      renderPrintGateChecklist();
       const dates = getSelectedPrintDates();
       document.querySelectorAll('[data-print-date-mode]').forEach(button => {
         const active = button.dataset.printDateMode === printDateMode;
@@ -6584,6 +6872,15 @@
     });
     document.getElementById('print-center-date-from').addEventListener('change', updatePrintCenterSummary);
     document.getElementById('print-center-date-to').addEventListener('change', updatePrintCenterSummary);
+    document.getElementById('print-gate-list').addEventListener('click', event => {
+      const button = event.target.closest('[data-print-fix]');
+      if (!button) return;
+      const target = button.dataset.printFix;
+      printCenterModal.classList.add('hidden');
+      if (target === 'teachers' || target === 'results') switchTab(target);
+      else switchTab('home');
+      if (target === 'distribution') document.getElementById('btn-run-algo')?.focus();
+    });
     printCenterModal.addEventListener('click', event => {
       const actionButton = event.target.closest('[data-print-action]');
       if (!actionButton) return;

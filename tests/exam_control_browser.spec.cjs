@@ -9,6 +9,7 @@ const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-cont
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
+  // Deliberately legacy v5 fixture: boot must migrate it to the server's v6 contract.
   schemaVersion: 5,
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
@@ -37,14 +38,30 @@ function jsonResponse(route, status, body) {
 
 async function openExam(page, options = {}) {
   const calls = [];
+  let saveAttempts = 0;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
-  await page.addInitScript((sessionToken) => {
+  await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
-    const style = document.createElement("style");
-    style.textContent = ".hidden{display:none!important}";
-    document.documentElement.appendChild(style);
-  }, token);
+    if (memoryOnly) {
+      window.getExamControlSessionToken = () => sessionToken;
+      const originalGetItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        if (this === window.sessionStorage && key === "abuDujana_appSession") {
+          throw new DOMException("Storage access is blocked", "SecurityError");
+        }
+        return originalGetItem.call(this, key);
+      };
+    }
+    const appendTestStyle = () => {
+      if (!document.documentElement) return;
+      const style = document.createElement("style");
+      style.textContent = ".hidden{display:none!important}";
+      document.documentElement.appendChild(style);
+    };
+    if (document.documentElement) appendTestStyle();
+    else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
+  }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
   // Serve the real, committed Exam Control HTML from this checkout under the
   // official hostname. This preserves the production-host guard while all API
@@ -96,6 +113,16 @@ async function openExam(page, options = {}) {
     }
 
     if (body.action === "save_state") {
+      saveAttempts += 1;
+      if (options.failFirstSave && saveAttempts === 1) {
+        return route.abort("failed");
+      }
+      if (options.saveStatus === 409) {
+        return jsonResponse(route, 409, {
+          error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+          revision: 5
+        });
+      }
       return jsonResponse(route, 200, {
         ok: true,
         revision: Number(body.expected_revision || 4) + 1,
@@ -123,7 +150,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__openerHandoffRequestCount = 0; window.addEventListener('message', event => { if (event.data?.type === 'abu-dujana:exam-control-session-request') window.__openerHandoffRequestCount += 1; });</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -131,18 +158,25 @@ const INTEGRATION_FIXTURE = [
 async function openSchoolIntegration(page, options = {}) {
   const calls = [];
   const token = "b".repeat(64);
-  await page.addInitScript(({ sessionToken, memoryOnly }) => {
+  await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
     if (memoryOnly) {
       Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
     }
-    const style = document.createElement("style");
-    style.textContent = ".hidden{display:none!important}";
-    document.documentElement.appendChild(style);
+    const appendTestStyle = () => {
+      if (!document.documentElement) return;
+      const style = document.createElement("style");
+      style.textContent = ".hidden{display:none!important}";
+      document.documentElement.appendChild(style);
+    };
+    if (document.documentElement) appendTestStyle();
+    else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
   }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
-  await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+  // The popup is a separate Playwright page; route at context scope so it
+  // receives this branch's HTML and mocked assets rather than live GitHub Pages.
+  await page.context().route(APP_ORIGIN + APP_BASE + "**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
     if (relativePath === "index.html") {
@@ -155,10 +189,36 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8")
       });
     }
+    if (relativePath === "exam-command.html") {
+      const source = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+      const sessionHandoffProbe = `<script>
+        window.__sessionHandoffRequestCount = 0;
+        if (${options.disableBroadcastChannel === true}) {
+          Object.defineProperty(window, 'BroadcastChannel', { configurable: true, value: undefined });
+        } else {
+          const NativeBroadcastChannel = window.BroadcastChannel;
+          if (typeof NativeBroadcastChannel === 'function') {
+            window.BroadcastChannel = class extends NativeBroadcastChannel {
+              postMessage(message) {
+                if (message?.type === 'abu-dujana:exam-control-session-request') {
+                  window.__sessionHandoffRequestCount += 1;
+                }
+                return super.postMessage(message);
+              }
+            };
+          }
+        }
+      </script>`;
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: source.replace("</head>", sessionHandoffProbe + "</head>")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
-  await page.route(API_URL, async (route) => {
+  await page.context().route(API_URL, async (route) => {
     let body = {};
     try { body = route.request().postDataJSON() || {}; } catch (_) {}
     calls.push(body);
@@ -172,6 +232,22 @@ async function openSchoolIntegration(page, options = {}) {
         principal: isAdmin
           ? { type: "admin", name: "مدير النظام العام" }
           : { type: "teacher", name: "معلم تجريبي" }
+      });
+    }
+    if (body.action === "get_state") {
+      return jsonResponse(route, 200, {
+        payload: EMPTY_EXAM_PAYLOAD,
+        revision: 4,
+        updated_at: "2026-12-09T00:00:00.000Z",
+        updated_by: "fixture",
+        can_manage: isAdmin
+      });
+    }
+    if (body.action === "save_state") {
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: Number(body.expected_revision || 4) + 1,
+        updated_at: "2026-12-09T00:01:00.000Z"
       });
     }
     if (body.action === "get_teacher_access") {
@@ -196,13 +272,39 @@ async function openSchoolIntegration(page, options = {}) {
   return calls;
 }
 
-test("school integration uses the in-memory session bridge when sessionStorage is blocked", async ({ page }) => {
+test("memory-only school session is handed off once to the exam-control window", async ({ page }) => {
   const calls = await openSchoolIntegration(page, { memoryOnly: true });
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  const popupPromise = page.context().waitForEvent("page");
+  await page.locator("#examControlDashboardCard").click();
+  const popup = await popupPromise;
+
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+  expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
+  expect(new URL(popup.url()).hash).toBe("");
+  expect(popup.url()).not.toContain("b".repeat(64));
+
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
-  expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
+});
+
+test("memory-only session falls back to the exact child window when BroadcastChannel is unavailable", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, { memoryOnly: true, disableBroadcastChannel: true });
+
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  const popupPromise = page.context().waitForEvent("page");
+  await page.locator("#examControlDashboardCard").click();
+  const popup = await popupPromise;
+
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+  expect(await page.evaluate(() => window.__openerHandoffRequestCount)).toBe(1);
+  expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(0);
+  expect(new URL(popup.url()).hash).toBe("");
 });
 
 test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
@@ -259,6 +361,11 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect(page.locator('#tab-stage input[data-g11-check]').first()).toBeDisabled();
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled')).toHaveCount(0);
 
+  // Dispatch a non-click change event directly: function-level guards must still
+  // prevent a read-only account from mutating Grade 11 selection state.
+  await page.locator('#tab-stage input[data-g11-check]').first().dispatchEvent("change");
+  await expect(page.locator("#toast-container")).toContainText("حسابك مخصص للاطلاع والطباعة فقط.");
+
   // Exercise the capture-phase guard even if another script dispatches a click
   // programmatically against a hidden control.
   await page.locator("#btn-g11-default").evaluate((element) => element.click());
@@ -266,6 +373,8 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(7);
+  await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -1059,11 +1168,18 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
+  const allocationStartedAt = Date.now();
   await page.locator("#btn-run-algo").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
   ), { timeout: 10000 }).toBe(true);
+  const allocationElapsedMs = Date.now() - allocationStartedAt;
+  test.info().annotations.push({
+    type: "allocation-benchmark",
+    description: "203 committees / 112 teachers / 3 strategies: " + allocationElapsedMs + " ms (UI click through accepted save)"
+  });
+  console.log("[allocation-benchmark] committees=203 teachers=112 strategies=3 elapsed_ms=" + allocationElapsedMs);
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
@@ -1277,6 +1393,9 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
   await expect(page.locator("#policy-roster-count")).toHaveText("24");
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
+  await expect(page.locator("#tbody-committees details")).toHaveCount(24);
+  await expect(page.locator("#tbody-committees details").first()).toContainText("مؤشرات تكليف المراقب");
+  await expect(page.locator("#tbody-committees details p").first()).not.toBeEmpty();
 });
 
 
@@ -2418,6 +2537,9 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("مؤشرات التكليف");
+  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("التخصص متوافق مع اللجنة");
+  await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
   await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
@@ -2520,4 +2642,170 @@ test("incomplete grade eleven group subjects block allocation instead of silentl
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
   expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
+});
+
+test("exam page honors a same-document authenticated session bridge when available", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", memoryOnly: true });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.some(call => call.action === "get_access")).toBe(true);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+});
+
+test("browser payload schema version matches the exam-control Edge Function contract", () => {
+  const edgeFunction = fs.readFileSync(
+    path.join(REPO_ROOT, "supabase", "functions", "exam-control", "index.ts"),
+    "utf8"
+  );
+
+  // The browser fixture intentionally exercises legacy v5 hydration;
+  // the page serializer upgrades it before every cloud save, and the server accepts v6 only.
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
+  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
+  expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
+});
+
+test("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", saveStatus: 409 });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 10000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+
+  const localRecovery = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
+  expect(localRecovery?.payload?.schemaVersion).toBe(6);
+  expect(localRecovery?.baseRevision).toBe(4);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
+test("state-changing exam entry points enforce the same manage-access guard", () => {
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(examPage).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  for (const functionName of [
+    "markDistributionDirty",
+    "runDistribution",
+    "applyG11ScheduleField",
+    "autoAssignSingleCommittee",
+    "moveSelectedToNat",
+    "commitDutyExchange",
+    "handleDeleteAllTeachers",
+    "saveScheduleManager",
+    "addScheduleExam",
+    "updateScheduleStage",
+    "addScheduleStage",
+    "removeScheduleExam",
+    "captureScheduleEditorRows"
+  ]) {
+    const guardedEntry = new RegExp(
+      "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
+    );
+    expect(examPage, functionName + " must guard itself before changing state").toMatch(guardedEntry);
+  }
+});
+
+test("fairness diagnostics calculate population variance for hours and days without changing allocation scores", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const metrics = await page.evaluate(() => {
+    const stats = [
+      { hours: 2, daysSet: new Set(["d1"]), afternoonCount: 0 },
+      { hours: 4, daysSet: new Set(["d1", "d2"]), afternoonCount: 1 },
+      { hours: 6, daysSet: new Set(["d1", "d2", "d3"]), afternoonCount: 2 }
+    ];
+    return window.computeFairnessMetrics(
+      stats,
+      [{ hours: 1 }, { hours: 1 }],
+      { violations: [] }
+    );
+  });
+
+  expect(metrics.hoursVariance).toBe(2.6667);
+  expect(metrics.daysVariance).toBe(0.6667);
+  expect(metrics.afternoonVariance).toBe(0.6667);
+  expect(metrics.hoursPct).toEqual(expect.any(Number));
+  expect(metrics.daysPct).toEqual(expect.any(Number));
+});
+
+test("clear-excuse and schedule-editor paths guard local state mutation", () => {
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)/);
+});
+
+test("session handoff is limited to the authorized same-origin popup", () => {
+  const integration = fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8");
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(integration).toMatch(/function memoryOnlySessionToken\(\)/);
+  expect(integration).toMatch(/examControlSessionHandoffWindows\.set\(child/);
+  expect(integration).toMatch(/event\.origin !== window\.location\.origin/);
+  expect(integration).toMatch(/examControlSessionHandoffWindows\.get\(event\.source\)/);
+  expect(integration).toMatch(/window\.open\('about:blank', popupName\)/);
+  expect(integration).toMatch(/const popupName = 'exam-control-session-'/);
+  expect(integration).toMatch(/new BroadcastChannel\(channelName\)/);
+  expect(integration).toMatch(/destination\.hash = 'exam-session=' \+ handoffId/);
+  expect(examPage).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
+  expect(examPage).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
+  expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
+  expect(examPage).toMatch(/event\.source !== window\.opener/);
+  expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
+});
+
+test("exam-control manager header stays within phone, tablet and desktop viewports", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  for (const width of [360, 390, 430, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const layout = await page.evaluate(() => {
+      const toolbar = document.querySelector("header .max-w-7xl.mx-auto.px-4.py-3");
+      const controls = toolbar
+        ? [...toolbar.querySelectorAll("#btn-run-algo, #btn-print-menu, #btn-theme-toggle, #exam-cloud-status, #btn-exam-refresh, #btn-exam-download-local-recovery, #btn-back-school")]
+        : [];
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        toolbarFound: !!toolbar,
+        controlsOutside: controls.filter(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
+        }).map(element => element.id)
+      };
+    });
+
+    expect(layout.toolbarFound, "header command toolbar must exist at " + width + "px").toBe(true);
+    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px").toBeLessThanOrEqual(width + 1);
+    expect(layout.controlsOutside, "header controls must remain inside the viewport at " + width + "px").toEqual([]);
+  }
+});
+
+test("failed cloud save is retained and retried with the same revision when the browser returns online", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", failFirstSave: true });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعذر الحفظ", { timeout: 10000 });
+
+  const firstSave = calls.find(call => call.action === "save_state");
+  expect(firstSave).toBeTruthy();
+  expect(firstSave.expected_revision).toBe(4);
+  expect(firstSave.payload.schemaVersion).toBe(6);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 10000 });
+  const saves = calls.filter(call => call.action === "save_state");
+  expect(saves).toHaveLength(2);
+  expect(saves[1].expected_revision).toBe(4);
+  expect(saves[1].payload).toEqual(firstSave.payload);
+
+  const localCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
+  expect(localCache?.baseRevision).toBe(5);
 });

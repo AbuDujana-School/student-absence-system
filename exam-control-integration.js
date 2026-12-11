@@ -13,6 +13,16 @@
   let accessCache = null;
   let accessPromise = null;
   let permissionLoadSequence = 0;
+  const examControlSessionHandoffWindows = new Map();
+  const EXAM_CONTROL_SESSION_REQUEST = 'abu-dujana:exam-control-session-request';
+  const EXAM_CONTROL_SESSION_RESPONSE = 'abu-dujana:exam-control-session-response';
+  const EXAM_CONTROL_BROADCAST_PREFIX = 'abu-dujana:exam-session:';
+
+  function createSessionHandoffId() {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
 
   function appToken() {
     // Prefer the authenticated app's in-memory session bridge. This is essential
@@ -26,6 +36,128 @@
     try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
     catch (_) { return ''; }
   }
+
+  function memoryOnlySessionToken() {
+    let bridgedToken = '';
+    try {
+      bridgedToken = typeof window.getExamControlSessionToken === 'function'
+        ? window.getExamControlSessionToken()
+        : '';
+    } catch (_) {}
+    if (!/^[a-f0-9]{64}$/i.test(bridgedToken || '')) return '';
+
+    try {
+      const storedToken = sessionStorage.getItem('abuDujana_appSession') || '';
+      return storedToken === bridgedToken ? '' : bridgedToken;
+    } catch (_) {
+      return bridgedToken;
+    }
+  }
+
+  function openExamControl(mode) {
+    const path = mode === 'admin'
+      ? './exam-command.html?mode=admin'
+      : './exam-command.html?mode=viewer';
+    const token = memoryOnlySessionToken();
+    if (!token) {
+      window.location.href = path;
+      return;
+    }
+
+    // A random one-time channel identifier travels in the URL fragment; the
+    // authenticated token never enters the URL, browser history or referrer.
+    // BroadcastChannel avoids browser-dependent window.opener restrictions.
+    const popupName = 'exam-control-session-' + createSessionHandoffId();
+    const handoffId = createSessionHandoffId();
+    const channelName = EXAM_CONTROL_BROADCAST_PREFIX + handoffId;
+    let channel = null;
+    try {
+      if (typeof BroadcastChannel === 'function') channel = new BroadcastChannel(channelName);
+    } catch (_) {}
+
+    const child = window.open('about:blank', popupName);
+    if (!child) {
+      channel?.close();
+      if (typeof window.showToast === 'function') {
+        window.showToast('المتصفح منع فتح نافذة الكنترول. اسمح بفتح نافذة لهذا الموقع ثم أعد المحاولة.', 'warning');
+      }
+      return;
+    }
+
+    // Keep the exact child-window capability for the opener fallback too.
+    const handoffExpiresAt = Date.now() + 30000;
+    const handoffRecord = { token, expiresAt: handoffExpiresAt, cleanupTimer: null };
+    examControlSessionHandoffWindows.set(child, handoffRecord);
+    handoffRecord.cleanupTimer = setTimeout(() => {
+      examControlSessionHandoffWindows.delete(child);
+    }, 30000);
+
+    if (channel) {
+      let consumed = false;
+      const expiresAt = Date.now() + 30000;
+      const expiryTimer = setTimeout(() => {
+        if (!consumed) {
+          consumed = true;
+          channel.close();
+        }
+      }, 30000);
+      channel.onmessage = event => {
+        if (consumed || expiresAt <= Date.now() ||
+            event.data?.type !== EXAM_CONTROL_SESSION_REQUEST ||
+            !/^[a-z0-9-]{8,64}$/i.test(String(event.data?.requestId || ''))) return;
+        consumed = true;
+        clearTimeout(expiryTimer);
+        channel.postMessage({
+          type: EXAM_CONTROL_SESSION_RESPONSE,
+          requestId: String(event.data.requestId),
+          token
+        });
+        // Allow the queued BroadcastChannel response to dispatch before closing.
+        setTimeout(() => channel.close(), 1000);
+      };
+      try {
+        const destination = new URL(path, window.location.href);
+        destination.hash = 'exam-session=' + handoffId;
+        child.location.replace(destination.href);
+      } catch (_) {
+        clearTimeout(expiryTimer);
+        consumed = true;
+        channel.close();
+        try { child.close(); } catch (_) {}
+        if (typeof window.showToast === 'function') {
+          window.showToast('تعذر فتح نافذة الكنترول الآمنة. أعد المحاولة من التطبيق.', 'error');
+        }
+      }
+      return;
+    }
+
+    // Legacy fallback for browsers without BroadcastChannel support.
+    try {
+      child.location.replace(new URL(path, window.location.href).href);
+    } catch (_) {
+      examControlSessionHandoffWindows.delete(child);
+      try { child.close(); } catch (_) {}
+      if (typeof window.showToast === 'function') {
+        window.showToast('تعذر فتح نافذة الكنترول الآمنة. أعد المحاولة من التطبيق.', 'error');
+      }
+    }
+  }
+
+  window.addEventListener('message', event => {
+    if (event.origin !== window.location.origin ||
+        event.data?.type !== EXAM_CONTROL_SESSION_REQUEST ||
+        !event.source) return;
+    const handoff = examControlSessionHandoffWindows.get(event.source);
+    if (!handoff) return;
+    examControlSessionHandoffWindows.delete(event.source);
+    clearTimeout(handoff.cleanupTimer);
+    if (handoff.expiresAt <= Date.now() || !/^[a-f0-9]{64}$/i.test(handoff.token || '')) return;
+    event.source.postMessage({
+      type: EXAM_CONTROL_SESSION_RESPONSE,
+      requestId: String(event.data.requestId || ''),
+      token: handoff.token
+    }, event.origin);
+  });
 
   async function request(action, fields = {}) {
     if (IS_ISOLATED_PREVIEW) {
@@ -102,7 +234,7 @@
         <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'عرض لجان الاختبارات'}</span>
         <span class="flex h-9 w-9 items-center justify-center rounded-full" style="background:rgba(255,255,255,.18)"><i class="fa-solid fa-arrow-left"></i></span>
       </span>`;
-    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=viewer'; });
+    card.addEventListener('click', () => openExamControl('viewer'));
     return card;
   }
 
@@ -138,7 +270,7 @@
     card.id = ADMIN_CARD_ID;
     card.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-teal-400 transition-all';
     card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول الاختبارات النهائية</span><small class="block text-[10px] font-bold text-teal-700">إدارة جدول الاختبارات الرسمي</small>';
-    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=admin'; });
+    card.addEventListener('click', () => openExamControl('admin'));
     const timetable = document.getElementById('tab-timetable');
     if (timetable && timetable.parentElement === grid) timetable.insertAdjacentElement('afterend', card);
     else grid.appendChild(card);
