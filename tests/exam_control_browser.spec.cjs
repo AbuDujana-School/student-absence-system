@@ -246,6 +246,13 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8")
       });
     }
+    if (relativePath === "exam-command-date-utils.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-date-utils.js"), "utf8")
+      });
+    }
     if (relativePath === "exam-command-rules.js") {
       return route.fulfill({
         status: 200,
@@ -286,6 +293,20 @@ async function openSchoolIntegration(page, options = {}) {
         status: 200,
         contentType: "application/javascript; charset=utf-8",
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-dashboard.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-results-view.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8")
       });
     }
     return route.fulfill({ status: 404, body: "Not found" });
@@ -828,6 +849,13 @@ test("Exam Control refuses API access from preview and non-official project path
           body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
         });
       }
+      if (requestedFile === "exam-command-date-utils.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-date-utils.js"), "utf8")
+        });
+      }
       if (requestedFile === "exam-command-rules.js") {
         return route.fulfill({
           status: 200,
@@ -868,6 +896,20 @@ test("Exam Control refuses API access from preview and non-official project path
           status: 200,
           contentType: "application/javascript; charset=utf-8",
           body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-dashboard.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-results-view.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8")
         });
       }
       if (requestedFile !== "exam-command.html") {
@@ -1792,7 +1834,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const rules = fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8");
   const dashboard = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8");
   const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
-  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation;
+  const resultsView = fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8");
+  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation + "\\n" + resultsView;
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
