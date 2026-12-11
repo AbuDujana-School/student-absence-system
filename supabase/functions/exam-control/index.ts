@@ -85,6 +85,26 @@ async function readTeacherAccess(principalName: string) {
   return data || { can_view: false, can_manage: false, updated_at: null, updated_by: null };
 }
 
+function hasExamPermission(principal: Principal, key: string): boolean {
+  const overrides = isPlainObject(principal.permissions.additionalAdminOverrides)
+    ? principal.permissions.additionalAdminOverrides
+    : {};
+  return principal.permissions[key] === true || overrides[key] === true;
+}
+
+async function readExamControlSettings() {
+  const { data, error } = await db.from("control_settings")
+    .select("is_frozen,updated_by,updated_at")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error("Unable to read exam-control settings");
+  return {
+    is_frozen: data?.is_frozen === true,
+    updated_by: data?.updated_by ?? null,
+    updated_at: data?.updated_at ?? null,
+  };
+}
+
 async function getAccess(principal: Principal) {
   if (principal.isGeneralAdmin) {
     return { can_view: true, can_manage: true, is_general_admin: true };
@@ -93,17 +113,19 @@ async function getAccess(principal: Principal) {
   if (!teacherBackedPrincipal) {
     return { can_view: false, can_manage: false, is_general_admin: false };
   }
-  const access = await readTeacherAccess(principal.name);
+  const legacy = await readTeacherAccess(principal.name);
+  const canManage = hasExamPermission(principal, "examFinalControl") || legacy.can_manage === true;
+  const canView = canManage || hasExamPermission(principal, "examFinalView") || legacy.can_view === true;
   return {
-    can_view: access.can_view === true,
-    can_manage: false,
+    can_view: canView,
+    can_manage: canManage,
     is_general_admin: false,
   };
 }
 
 function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 6) return false;
-  if (!Array.isArray(value.examSchedule) || value.examSchedule.length < 1 || value.examSchedule.length > 1000) return false;
+  if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
 
   const stageIds = new Set<string>();
@@ -162,12 +184,53 @@ async function handle(req: Request): Promise<Response> {
   if (!principal) return reply(401, { error: "انتهت جلسة الدخول أو تعذر التحقق منها. سجّل الدخول من تطبيق المدرسة مرة أخرى." });
 
   try {
+    // These administration actions remain available to the general administrator
+    // while the module is frozen, so the freeze can be lifted only from the
+    // school Alerts area. They never expose exam data.
+    if (body.action === "get_control_settings") {
+      if (!principal.isGeneralAdmin) return reply(403, { error: "إدارة حالة قسم الاختبارات متاحة لمدير النظام العام فقط." });
+      const settings = await readExamControlSettings();
+      return reply(200, { ...settings, can_admin: true });
+    }
+
+    if (body.action === "set_control_frozen") {
+      if (!principal.isGeneralAdmin) return reply(403, { error: "تجميد الاختبارات أو إعادة تفعيلها متاح لمدير النظام العام فقط." });
+      if (typeof body.is_frozen !== "boolean") return reply(400, { error: "حالة التجميد غير صالحة." });
+      const { data, error } = await db.rpc("exam_control_set_frozen", {
+        p_is_frozen: body.is_frozen,
+        p_actor: principal.name,
+      });
+      if (error || data?.ok !== true) throw new Error("Unable to update exam-control freeze state");
+      return reply(200, { ...data, updated_by: principal.name });
+    }
+
+    if (body.action === "reset_exam_schedule" || body.action === "reset_exam_observers") {
+      if (!principal.isGeneralAdmin) return reply(403, { error: "تصفير بيانات الاختبارات متاح لمدير النظام العام فقط." });
+      const rpcName = body.action === "reset_exam_schedule"
+        ? "exam_control_reset_schedule"
+        : "exam_control_reset_observers";
+      const { data, error } = await db.rpc(rpcName, { p_actor: principal.name });
+      if (error) throw new Error("Unable to reset isolated exam-control data");
+      if (data?.frozen === true) return reply(423, { error: "قسم الاختبارات مجمّد. لا يمكن تنفيذ التصفير حتى إعادة تفعيله.", is_frozen: true });
+      if (data?.ok !== true) throw new Error("Exam-control reset was not confirmed");
+      return reply(200, { ...data, action: body.action });
+    }
+
+    const settings = await readExamControlSettings();
+    if (settings.is_frozen) {
+      return reply(423, {
+        error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة. لا يمكن فتحه أو تنفيذ أي عملية فيه.",
+        is_frozen: true,
+      });
+    }
+
     if (body.action === "get_access") {
       const access = await getAccess(principal);
       return reply(access.can_view ? 200 : 403, {
         ...access,
+        is_frozen: false,
         principal: { type: principal.type, name: principal.name },
-        error: access.can_view ? undefined : "لا تملك صلاحية الاطلاع على كنترول الاختبارات النهائية.",
+        error: access.can_view ? undefined : "لا تملك صلاحية الاطلاع على الاختبارات النهائية.",
       });
     }
 
