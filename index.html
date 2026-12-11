@@ -13776,9 +13776,9 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_security').checked = readEditableTeacherPermission(p, 'security', false);
   document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
-  const examPermissionOverrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
-  const examViewExplicit = Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView') || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
-  const examControlExplicit = Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl') || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
+  const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
+  const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
+  const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
   const examViewInput = document.getElementById('perm_p_examFinalView');
   const examControlInput = document.getElementById('perm_p_examFinalControl');
   examViewInput.checked = readEditableTeacherPermission(p, 'examFinalView', false) || readEditableTeacherPermission(p, 'examFinalControl', false);
