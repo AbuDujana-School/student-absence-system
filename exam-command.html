@@ -1041,6 +1041,7 @@
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
   <script src="./exam-command-core.js?v=20261212-core-1"></script>
+<script src="./exam-command-date-utils.js?v=20261212-date-utils-1"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-2"></script>
@@ -2232,47 +2233,6 @@
     let commandTimelineSlots = new Map();
     let commandTimelineHasAnimated = false;
 
-    function commandTimelineDateKey(value) {
-      const parts = String(value || '').replace(/-/g, '/').split('/');
-      if (parts.length !== 3) return '';
-      return String(parts[0]).padStart(4, '0') + '/' +
-        String(parts[1]).padStart(2, '0') + '/' +
-        String(parts[2]).padStart(2, '0');
-    }
-
-    function commandTimelineTodayKey() {
-      const parts = new Intl.DateTimeFormat('en', {
-        timeZone: 'Asia/Muscat',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      }).formatToParts(new Date());
-      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-      return values.year + '/' + values.month + '/' + values.day;
-    }
-
-    function commandTimelineDateLabel(value) {
-      const parts = commandTimelineDateKey(value).split('/');
-      if (parts.length !== 3 || parts.some(part => !part)) return String(value || '');
-      const date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12));
-      return new Intl.DateTimeFormat('ar-OM', {
-        timeZone: 'Asia/Muscat',
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric'
-      }).format(date);
-    }
-
-    function commandTimelineTimeMinutes(value) {
-      const parts = String(value || '').split(':');
-      if (parts.length < 2) return NaN;
-      const hour = Number(parts[0]), minute = Number(parts[1]);
-      if (!Number.isFinite(hour) || !Number.isFinite(minute)) return NaN;
-      return hour * 60 + minute;
-    }
-
-
     function openCommandTimelineSlot(slot) {
       if (!slot) return;
       const modal = document.getElementById('cmd-live-slot-modal');
@@ -2905,18 +2865,6 @@
 
     let scheduleEditorBaseline = null;
     let scheduleManagerStageId = 'grade9';
-
-    function scheduleDateDay(dateValue) {
-      const parts = String(dateValue || '').split('/');
-      if (parts.length !== 3) return '';
-      const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12);
-      return new Intl.DateTimeFormat('ar-OM', { weekday: 'long' }).format(date);
-    }
-
-    function scheduleTimeMinutes(value) {
-      const match = /^(\d{2}):(\d{2})$/.exec(String(value || ''));
-      return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
-    }
 
     function renderG11SectionSettingsEditor(exam, stage) {
       const numbers = stage.committeeNumbers || [];
@@ -4771,19 +4719,6 @@
 
     // Print Center: Oman-local date selector and print actions.
     let printDateMode = 'today';
-
-    function omanDateInputValue(offsetDays = 0) {
-      const parts = new Intl.DateTimeFormat('en', {
-        timeZone: 'Asia/Muscat', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(new Date());
-      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-      const date = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day) + Number(offsetDays || 0), 12));
-      return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0');
-    }
-
-    function dateInputToKey(value) {
-      return String(value || '').slice(0, 10).replace(/-/g, '/');
-    }
 
     function getSelectedPrintDates() {
       if (printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
