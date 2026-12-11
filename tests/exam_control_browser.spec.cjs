@@ -2904,56 +2904,35 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
 });
 
 function buildStandbyHighestWorkloadPayload() {
-  const teachers = Array.from({ length: 6 }, (_, index) => ({
-    id: "standby-rank-teacher-" + (index + 1),
-    name: "معلم عبء " + (index + 1),
-    nat: index % 2 === 0 ? "عماني" : "وافد",
-    subject: "أخصائي",
-    directoryGroup: "specialists",
-    excludedDates: []
-  }));
-  const days = [
-    { id: "standby-rank-day-one", day: "الأحد", date: "2026/12/20" },
-    { id: "standby-rank-day-two", day: "الاثنين", date: "2026/12/21" },
-    { id: "standby-rank-day-three", day: "الثلاثاء", date: "2026/12/22" }
-  ];
-  const lockedCommittees = {};
-  days.forEach((day, index) => {
-    const first = index < 2 ? 1 : 3;
-    lockedCommittees[day.id + "_c1"] = {
-      inv1Id: "standby-rank-teacher-" + first,
-      inv2Id: "standby-rank-teacher-" + (first + 1)
-    };
+  const payload = buildDutySwapFixture();
+  payload.examSchedule.push({
+    id: "duty-day-three",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الثلاثاء",
+    date: "2026/12/22",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار ثالث",
+    subjKeys: ["اختبار ثالث"]
   });
-  return {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
-    examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
-    ],
-    examSchedule: days.map(day => ({
-      ...day,
-      stageId: "grade9",
-      grade: "تاسع",
-      periodId: "1",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-      hours: 2,
-      subject: "اختبار عبء المراقبة",
-      subjKeys: ["اختبار عبء المراقبة"]
-    })),
-    g11Selection: {},
-    g11CommitteeSubjects: {},
-    lockedCommittees,
-    teachers: {
-      omani: teachers.filter(teacher => teacher.nat === "عماني"),
-      expat: teachers.filter(teacher => teacher.nat === "وافد")
+  // Lock two earlier days to the same pair. They accumulate four monitoring
+  // hours each, then become eligible again on Tuesday for standby selection.
+  payload.lockedCommittees = {
+    "duty-day-one_c1": {
+      inv1Id: "duty-swap-teacher-1",
+      inv2Id: "duty-swap-teacher-2"
     },
-    distributionDirty: true,
-    assignments: null
+    "duty-day-two_c1": {
+      inv1Id: "duty-swap-teacher-1",
+      inv2Id: "duty-swap-teacher-2"
+    }
   };
+  return payload;
 }
 
 test("standby selection prioritizes the highest accumulated monitoring hours among eligible teachers", async ({ page }) => {
@@ -2980,7 +2959,7 @@ test("standby selection prioritizes the highest accumulated monitoring hours amo
   // Teachers 1 and 2 each carry two prior two-hour monitor duties. They are
   // eligible on Tuesday, while teachers 5 and 6 have no monitoring hours.
   const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
-  await expect(tuesday).toContainText(/معلم عبء 1|معلم عبء 2/);
-  await expect(tuesday).not.toContainText(/معلم عبء 5|معلم عبء 6/);
+  await expect(tuesday).toContainText(/معلم تبديل 1|معلم تبديل 2/);
+  await expect(tuesday).not.toContainText(/معلم تبديل [5-9]|معلم تبديل 10/);
   await expect(tuesday).toContainText("الاحتياط (1 / 1)");
 });
