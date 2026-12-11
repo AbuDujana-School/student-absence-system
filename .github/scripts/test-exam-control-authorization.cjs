@@ -89,10 +89,10 @@ const getAccessEnd = backend.indexOf('function validExamPayload(', getAccessStar
 assert.notEqual(getAccessStart, -1);
 const getAccess = backend.slice(getAccessStart, getAccessEnd);
 assert.match(getAccess, /principal\.isGeneralAdmin[\s\S]*?can_view:\s*true,\s*can_manage:\s*true/);
-assert.match(getAccess, /hasExamPermission\(principal,\s*"examFinalView"\)/);
-assert.match(getAccess, /hasExamPermission\(principal,\s*"examFinalControl"\)/);
-assert.match(getAccess, /canManage\s*=\s*hasExamPermission/);
-assert.match(getAccess, /canView\s*=\s*canManage\s*\|\|\s*hasExamPermission/);
+assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalView"\)/);
+assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalControl"\)/);
+assert.match(getAccess, /controlGrant\s*===\s*null\s*\?\s*legacy\.can_manage\s*===\s*true\s*:\s*controlGrant/);
+assert.match(getAccess, /canView\s*=\s*canManage\s*\|\|/);
 assert.match(getAccess, /legacy\.can_view\s*===\s*true/);
 assert.match(getAccess, /principal\.type\s*===\s*"teacher"\s*\|\|\s*principal\.type\s*===\s*"admin"/);
 
@@ -105,7 +105,8 @@ assert.match(saveAction, /db\.rpc\(["']exam_control_save_state["']/);
 const getGrantStart = backend.indexOf('if (body.action === "get_teacher_access")');
 const setGrantStart = backend.indexOf('if (body.action === "update_teacher_access")', getGrantStart);
 const getGrantAction = backend.slice(getGrantStart, setGrantStart);
-assert.match(getGrantAction, /if\s*\(!principal\.isGeneralAdmin\)\s*return\s+reply\(403/);
+assert.match(getGrantAction, /canManageTeacherPermissions/);
+assert.match(getGrantAction, /principal\.isGeneralAdmin\s*\|\|/);
 assert.match(getGrantAction, /teacher\.role\s*!==\s*"teacher"/);
 
 const updateGrantEnd = backend.indexOf('return reply(400, { error: "Unknown exam-control action."', setGrantStart);
