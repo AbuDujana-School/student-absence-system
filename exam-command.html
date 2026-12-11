@@ -1043,7 +1043,7 @@
   <script src="./exam-command-core.js?v=20261212-core-1"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
-<script src="./exam-command-reports.js?v=20261212-reports-1"></script>
+<script src="./exam-command-reports.js?v=20261212-reports-2"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-2"></script>
@@ -4874,20 +4874,6 @@
       document.getElementById('print-page-style').textContent = '@media print { @page { size: A4 portrait; margin: 9mm; } }';
       container.innerHTML = content;
       window.print();
-    }
-
-    function buildMonitorWhatsAppMessage(dates, committees) {
-      const lines = ['*المراقبون في مدرسة أبو دجانة الأنصاري*'];
-      dates.forEach(date => {
-        const dateRows = committees.filter(committee => normalizePrintDate(committee.date) === date);
-        if (!dateRows.length) return;
-        const label = ExamConfig.EXAM_DATES_LABELS[date] || date;
-        const names = getAssignedMonitorNames(date, dateRows);
-        lines.push('', '*المراقبون ليوم ' + label + '*');
-        if (!names.length) lines.push('لا توجد أسماء مراقبين مكلفين.');
-        else names.forEach((name, index) => lines.push((index + 1) + '. ' + name));
-      });
-      return lines.join('\n');
     }
 
     function shareMonitorListToWhatsApp() {
