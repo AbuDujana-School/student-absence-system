@@ -325,6 +325,12 @@
     body.theme-light #tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading{
       background:#e2e8f0!important;
     }
+    /* Keep teacher-directory summary chips readable when the surrounding page is in dark mode. */
+    body:not(.theme-light) #tab-teachers .bg-sky-100.text-sky-800{background:#0c4a6e!important;color:#e0f2fe!important}
+    body:not(.theme-light) #tab-teachers .bg-emerald-100.text-emerald-800{background:#065f46!important;color:#ecfdf5!important}
+    body:not(.theme-light) #tab-teachers .bg-amber-100.text-amber-800{background:#92400e!important;color:#fffbeb!important}
+    body:not(.theme-light) #tab-teachers .bg-slate-100.text-slate-700{background:#334155!important;color:#f1f5f9!important}
+    body:not(.theme-light) #tab-teachers .bg-rose-100.text-rose-800{background:#9f1239!important;color:#fff1f2!important}
     body.theme-light #tab-teachers .glass-light{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
     body.theme-light #tab-teachers #teacher-group-overview>section{background:linear-gradient(145deg,#f0fdfa,#e0f2fe 60%,#f8fafc)!important;border:1px solid #94a3b8!important;color:#172033!important;box-shadow:0 10px 24px rgba(15,23,42,.10)!important}
     body.theme-light #tab-teachers #teacher-group-overview>section :is(b,p,span){color:#172033!important}
