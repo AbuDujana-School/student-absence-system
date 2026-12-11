@@ -3870,6 +3870,50 @@ test("malformed nested backup collections are rejected before changing exam stat
 });
 
 
+test("Exam Control date utilities preserve Oman-local dates and strict time parsing", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const values = await page.evaluate(() => {
+    const today = commandTimelineTodayKey();
+    const printToday = omanDateInputValue(0);
+    const printTomorrow = omanDateInputValue(1);
+    const parsedToday = new Date(printToday + "T12:00:00Z");
+    parsedToday.setUTCDate(parsedToday.getUTCDate() + 1);
+    const expectedTomorrow = parsedToday.getUTCFullYear() + "-" +
+      String(parsedToday.getUTCMonth() + 1).padStart(2, "0") + "-" +
+      String(parsedToday.getUTCDate()).padStart(2, "0");
+    return {
+      normalizedDate: commandTimelineDateKey("2026-12-09"),
+      malformedDate: commandTimelineDateKey("bad"),
+      today,
+      printToday,
+      printTomorrow,
+      expectedTomorrow,
+      dateLabel: commandTimelineDateLabel("2026/12/09"),
+      timelineMinutes: commandTimelineTimeMinutes("08:30"),
+      invalidTimelineMinutes: commandTimelineTimeMinutes("bad"),
+      scheduleDay: scheduleDateDay("2026/12/09"),
+      scheduleMinutes: scheduleTimeMinutes("08:30"),
+      invalidScheduleMinutes: scheduleTimeMinutes("8:30"),
+      inputDateKey: dateInputToKey("2026-12-09")
+    };
+  });
+  expect(values.normalizedDate).toBe("2026/12/09");
+  expect(values.malformedDate).toBe("");
+  expect(values.today).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+  expect(values.printToday).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(values.printTomorrow).toBe(values.expectedTomorrow);
+  expect(values.today).toBe(values.printToday.replace(/-/g, "/"));
+  expect(values.dateLabel).not.toBe("");
+  expect(values.timelineMinutes).toBe(510);
+  expect(Number.isNaN(values.invalidTimelineMinutes)).toBe(true);
+  expect(values.scheduleDay).not.toBe("");
+  expect(values.scheduleMinutes).toBe(510);
+  expect(Number.isNaN(values.invalidScheduleMinutes)).toBe(true);
+  expect(values.inputDateKey).toBe("2026/12/09");
+});
+
+
 test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const calls = await openExam(page, { role: "admin" });
