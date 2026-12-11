@@ -109,6 +109,9 @@ begin
   update exam_control.state
      set payload = v_payload || jsonb_build_object(
            'examSchedule', '[]'::jsonb,
+           'g11Selection', '{}'::jsonb,
+           'g11CommitteeSubjects', '{}'::jsonb,
+           'g11ClassSettings', '{}'::jsonb,
            'assignments', 'null'::jsonb,
            'lockedCommittees', '{}'::jsonb,
            'standbyManualByPeriod', '{}'::jsonb,
@@ -128,8 +131,8 @@ begin
     v_actor,
     v_next_revision,
     jsonb_build_object(
-      'cleared', jsonb_build_array('examSchedule', 'assignments', 'lockedCommittees', 'standbyManualByPeriod'),
-      'preserved', jsonb_build_array('teachers', 'examStages', 'g11Selection', 'g11CommitteeSubjects', 'g11ClassSettings')
+      'cleared', jsonb_build_array('examSchedule', 'g11Selection', 'g11CommitteeSubjects', 'g11ClassSettings', 'assignments', 'lockedCommittees', 'standbyManualByPeriod'),
+      'preserved', jsonb_build_array('teachers', 'examStages')
     )
   );
 
