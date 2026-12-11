@@ -2828,7 +2828,7 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]')).toHaveCount(1);
+  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
 
   const before = await page.evaluate(() => ({
     assignments: state.assignments.map(item => ({
