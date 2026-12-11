@@ -156,6 +156,23 @@ async function openSchoolIntegration(page, options = {}) {
   await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
+    window.__examHandoffObservedMessages = [];
+    window.addEventListener("message", event => {
+      window.__examHandoffObservedMessages.push({
+        type: event.data?.type || "",
+        origin: event.origin,
+        sourceIsOpener: event.source === window.opener,
+        hasToken: /^[a-f0-9]{64}$/i.test(event.data?.token || "")
+      });
+    });
+    if (!window.__openedExamControlPopup) {
+      const nativeOpen = window.open.bind(window);
+      window.open = (...args) => {
+        const child = nativeOpen(...args);
+        window.__openedExamControlPopup = child;
+        return child;
+      };
+    }
     if (memoryOnly) {
       Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
     }
@@ -248,8 +265,30 @@ test("memory-only school session is handed off once to the exam-control window",
   const popupPromise = page.context().waitForEvent("page");
   await page.locator("#examControlDashboardCard").click();
   const popup = await popupPromise;
-
-  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const popupErrors = [];
+  popup.on("pageerror", error => popupErrors.push(error.message));
+  popup.on("console", message => {
+    if (message.type() === "error") popupErrors.push(message.text());
+  });
+  await popup.waitForTimeout(2200);
+  const debug = await popup.evaluate(() => ({
+    bodyClass: document.body.className,
+    openerExists: !!window.opener,
+    openerClosed: window.opener ? window.opener.closed : null,
+    locationOrigin: location.origin,
+    bootTitle: document.getElementById("exam-boot-title")?.textContent || "",
+    bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
+    receivedMessages: window.__examHandoffObservedMessages || []
+  }));
+  const parentDebug = await page.evaluate(() => ({
+    requestCount: window.__sessionHandoffRequestCount,
+    messages: window.__examHandoffObservedMessages || [],
+    popupExists: !!window.__openedExamControlPopup,
+    popupClosed: window.__openedExamControlPopup ? window.__openedExamControlPopup.closed : null,
+    bridgePresent: typeof window.getExamControlSessionToken === "function"
+  }));
+  console.log("EXAM_SESSION_HANDOFF_DEBUG " + JSON.stringify({ debug, parentDebug, popupErrors }));
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 12000 });
   expect(calls.some(call => call.action === "get_access")).toBe(true);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
