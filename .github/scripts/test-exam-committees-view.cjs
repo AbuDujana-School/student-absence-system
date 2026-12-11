@@ -10,7 +10,58 @@ const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
+
+assert.match(html, /id="cmd-priority-queue"/, 'Dashboard must expose the committee priority queue');
+assert.match(html, /function renderCommandPriorityQueue\(committees\)[\s\S]*?state\.lastValidation[\s\S]*?state\.distributionDirty/, 'Priority queue must derive statuses from the canonical schedule and validation state');
+assert.match(html, /priorityRows\.slice\(0, 8\)/, 'Priority queue must remain compact and must not remove records from the canonical data');
+assert.match(html, /data-priority-open=/, 'Priority rows must route to the existing committee or stage workflow');
+assert.match(html, /renderCommandPriorityQueue\(committees\)/, 'Priority queue must refresh during the regular dashboard render');
+assert.match(html, /id="cmd-kpi-completion-bar"/, 'Completion KPI must include a live progress bar');
+assert.match(html, /setAttribute\('aria-valuenow', String\(Math\.min\(100, Math\.max\(0, pct\)\)\)\)/, 'Completion progress must expose its real percentage accessibly');
+assert.doesNotMatch(html, /21 صفاً دراسياً/, 'Dashboard must not show a hard-coded committee/class count');
+assert.match(html, /id="cmd-live-slot-modal" class="cmd-live-slot-overlay/, 'Existing timeline detail modal must keep its original ID and gain drawer styling');
+assert.match(html, /id="exam-viewer-modal" class="exam-viewer-detail-overlay/, 'Viewer detail modal must keep its original ID and gain drawer styling');
+assert.match(html, /class="cmd-live-slot-dialog glass-light/, 'Timeline detail drawer must keep the existing slot modal content');
+assert.match(html, /class="exam-viewer-detail-panel glass-light/, 'Viewer detail drawer must keep the existing committee details panel');
+assert.match(html, /@media \(max-width: 640px\)[\s\S]*?height: min\(86dvh,760px\)/, 'Committee detail panels must become bottom sheets on phones');
+assert.match(html, /@media \(max-width: 640px\)[\s\S]*?border-radius: 20px 20px 0 0 !important/, 'Mobile detail panels must have rounded top corners');
+assert.match(html, /id="cmd-live-slot-close"/, 'Existing timeline detail close action must remain available');
+assert.match(html, /id="exam-viewer-modal-close"/, 'Existing viewer detail close action must remain available');
+
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
+
+assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
+
+assert.match(html, /exam-viewer-class-code">\('\s*\+\s*SecurityUtils\.escapeHtml\(classCode\)\s*\+\s*'\)<\/bdi>/, 'Committee class codes must keep their grade-first code wrapped in parentheses');
+assert.match(html, /exam-committee-grade-code-final-colors[\s\S]*?color: #075985 !important[\s\S]*?color: #065f46 !important[\s\S]*?color: #785713 !important/, 'Grade 9, 10 and 11 class-code badges must retain their accessible light-theme colors');
+
+assert.match(html, /state\.lastValidation[\s\S]*?requiresReview/, 'Committee approval labels must be derived from the real validation state');
+assert.match(html, /data-approval-state=/, 'Committee cards must expose an explicit approval state');
+assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real monitoring seats');
+assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
+assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
+assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
+
+assert.match(html, /id="exam-cloud-last-sync"/, 'Admin header must show the last successful cloud sync time');
+assert.match(html, /EXAM_CONTROL_LAST_SYNC_KEY = 'exam_control_last_cloud_sync_v1'/, 'Last cloud sync timestamp must use a separate local UI metadata key');
+assert.match(html, /function formatExamCloudLastSync\(value\)[\s\S]*?timeZone: "Asia\/Muscat"/, 'Last sync time must display in Oman local time');
+assert.match(html, /if \(tone === 'good'\) markExamCloudSyncSuccess\(\)/, 'Last sync time must update only after a successful cloud operation');
+
+assert.match(html, /class="exam-command-header no-print/, 'Admin header must retain its root while using the new design class');
+assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain available');
+assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
+assert.match(html, /id="btn-exam-download-local-recovery"/, 'Local recovery action must remain available');
+assert.match(html, /id="hdr-peak-concurrent"/, 'Live peak concurrent committee counter must remain available');
+assert.match(html, /font-family: 'IBM Plex Sans Arabic'/, 'New exam header and committee UI must use IBM Plex Sans Arabic');
+assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
+assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
+assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #34D399;/, 'Grade-ten card accent must match the emerald grade palette in dark mode');
+assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #FBBF24;/, 'Grade-eleven card accent must match the amber grade palette in dark mode');
+assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #047857;/, 'Grade-ten card accent must match the emerald grade palette in light mode');
+assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #B45309;/, 'Grade-eleven card accent must match the amber grade palette in light mode');
+assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
+assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
+
 for (const grade of ['all', 'grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('data-view-grade="' + grade + '"'), 'Missing grade filter ' + grade);
 }
