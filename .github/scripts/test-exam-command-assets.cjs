@@ -6,13 +6,34 @@ const fs = require('node:fs');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
+const core = fs.readFileSync('exam-command-core.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
   'Exam Control must use the versioned same-origin stylesheet URL');
+assert.equal((html.match(/<script[^>]+exam-command-core\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone core script');
+assert.ok(html.includes('src="' + coreScriptHref + '"'),
+  'Exam Control must load the versioned same-origin core script');
+assert.ok(html.indexOf(coreScriptHref) < html.lastIndexOf('<script>'),
+  'Core utility/config declarations must execute before the main inline application');
+
+for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'ExamConfig']) {
+  assert.ok(core.includes('const ' + declaration),
+    'External core script must retain ' + declaration);
+}
+for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'ExamConfig']) {
+  assert.doesNotMatch(html, new RegExp('const\\s+' + declaration + '\\b'),
+    'Main HTML must not duplicate the extracted ' + declaration + ' declaration');
+}
+assert.match(core, /function getClassLabel\(/,
+  'Core configuration must retain class-label mapping');
+assert.match(core, /function replaceSchedule\(/,
+  'Core configuration must retain canonical schedule replacement');
 
 const inlineStyles = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)];
 assert.equal(inlineStyles.length, 1,
@@ -42,6 +63,8 @@ const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
   'Service Worker must precache the exact versioned stylesheet URL');
+assert.ok(assetsMatch[1].includes(coreScriptHref),
+  'Service Worker must precache the exact versioned core script URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
