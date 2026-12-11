@@ -1223,6 +1223,7 @@
       animation: cmdTimelineEnter .55s cubic-bezier(.2,.75,.22,1) both;
       transition: filter .16s ease, box-shadow .16s ease;
     }
+    .cmd-live-block.cmd-live-static { animation: none !important; }
     .cmd-live-block:hover {
       z-index: 2;
       filter: brightness(1.12);
@@ -1479,7 +1480,7 @@
         z-index: 45 !important;
         display: grid !important;
         width: auto !important;
-        grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+        grid-template-columns: repeat(auto-fit,minmax(0,1fr)) !important;
         gap: 4px !important;
         padding: 6px !important;
         border: 1px solid rgba(231,195,107,.22) !important;
@@ -5081,6 +5082,7 @@
     // committee identifiers remain the single source of truth.
     let activeCommandTimelineDate = null;
     let commandTimelineSlots = new Map();
+    let commandTimelineHasAnimated = false;
 
     function commandTimelineDateKey(value) {
       const parts = String(value || '').replace(/-/g, '/').split('/');
@@ -5288,6 +5290,11 @@
       }).join('');
 
       lanesRoot.innerHTML = stageRows || '<div class="cmd-live-lane-empty">لا توجد مراحل مهيأة.</div>';
+      if (commandTimelineHasAnimated) {
+        lanesRoot.querySelectorAll('.cmd-live-block').forEach(block => block.classList.add('cmd-live-static'));
+      } else if (lanesRoot.querySelector('.cmd-live-block')) {
+        commandTimelineHasAnimated = true;
+      }
     }
 
     function renderDashboard() {
