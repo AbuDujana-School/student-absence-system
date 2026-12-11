@@ -5414,9 +5414,9 @@
     }
 
     function markDistributionDirty(reason) {
+      if (!requireExamManageAccess()) return false;
       // Keep the manager gate, but invalidate the plan after every teacher-data
       // change, including before the first allocation exists.
-      if (!requireExamManageAccess()) return false;
       state.distributionDirty = true;
       if (reason) logAudit('تعديل بيانات', `${reason} (التوزيع يحتاج إعادة احتساب)`);
       StorageManager.save();
