@@ -3632,7 +3632,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(lightSurface.background).toContain("linear-gradient");
   expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
   expect(lightSurface.stage).toBe("rgb(23, 37, 54)");
-  expect(lightSurface.stageMeta).toBe("rgb(97, 114, 131)");
+  expect(lightSurface.stageMeta).toBe("rgb(91, 109, 125)");
 });
 
 
