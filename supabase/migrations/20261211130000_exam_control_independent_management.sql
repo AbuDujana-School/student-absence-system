@@ -330,7 +330,7 @@ begin
   end if;
 
   insert into exam_control.audit_events (event_type, actor_name, target_name, revision, details)
-  values ('state_saved', p_actor, null, v_next_revision, jsonb_build_object('schema_version', 5));
+  values ('state_saved', p_actor, null, v_next_revision, jsonb_build_object('schema_version', 6));
 
   return jsonb_build_object('ok', true, 'conflict', false, 'revision', v_next_revision, 'updated_at', v_updated_at);
 end;
