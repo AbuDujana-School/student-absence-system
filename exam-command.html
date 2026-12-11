@@ -176,14 +176,14 @@
     body.exam-readonly #tab-stage [data-g11-all],
     body.exam-readonly #tab-stage [data-g11-none],
     body.exam-readonly #tab-stage [data-g11-track-all],
+    body.exam-readonly #btn-save-excuse,
+    body.exam-readonly #btn-clear-excuse,
+    body.exam-readonly #btn-confirm-preview,
     body.exam-readonly #btn-select-visible,
     body.exam-readonly #btn-unselect-all,
     body.exam-readonly #btn-export-json,
     body.exam-readonly #btn-export-csv,
     body.exam-readonly #input-import-json,
-    body.exam-readonly #btn-save-excuse,
-    body.exam-readonly #btn-clear-excuse,
-    body.exam-readonly #btn-confirm-preview,
     body.exam-readonly [data-comm-pick],
     body.exam-readonly [data-swap-uid] { display:none !important; }
     body.exam-readonly #tab-stage input[type="checkbox"] { pointer-events:none !important; opacity:.45 !important; }
@@ -6162,7 +6162,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
     }
 
-
     function computePeakDailyCommitteeCount(committees) {
       const byDate = {};
       (committees || []).forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
@@ -7979,7 +7978,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       row?.querySelector('[data-field="subject"]')?.focus();
     }
-
 
     function updateScheduleStage(id) {
       if (!requireExamManageAccess()) return;
@@ -9837,7 +9835,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
         }
       );
     }
-
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
 
     document.getElementById('btn-delete-selected-teachers').addEventListener('click', () => {
