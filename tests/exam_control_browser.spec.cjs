@@ -2902,3 +2902,85 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
     .toContainText("معلم تبديل 10");
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
 });
+
+function buildStandbyHighestWorkloadPayload() {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "standby-rank-teacher-" + (index + 1),
+    name: "معلم عبء " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const days = [
+    { id: "standby-rank-day-one", day: "الأحد", date: "2026/12/20" },
+    { id: "standby-rank-day-two", day: "الاثنين", date: "2026/12/21" },
+    { id: "standby-rank-day-three", day: "الثلاثاء", date: "2026/12/22" }
+  ];
+  const lockedCommittees = {};
+  days.forEach((day, index) => {
+    const first = index < 2 ? 1 : 3;
+    lockedCommittees[day.id + "_c1"] = {
+      inv1Id: "standby-rank-teacher-" + first,
+      inv2Id: "standby-rank-teacher-" + (first + 1)
+    };
+  });
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: days.map(day => ({
+      ...day,
+      stageId: "grade9",
+      grade: "تاسع",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اختبار عبء المراقبة",
+      subjKeys: ["اختبار عبء المراقبة"]
+    })),
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    lockedCommittees,
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+}
+
+test("standby selection prioritizes the highest accumulated monitoring hours among eligible teachers", async ({ page }) => {
+  const payload = buildStandbyHighestWorkloadPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ).at(-1).payload;
+  expect(saved.assignments.map(item => item.uid).sort()).toEqual([
+    "standby-rank-day-one_c1",
+    "standby-rank-day-three_c1",
+    "standby-rank-day-two_c1"
+  ]);
+
+  // Teachers 1 and 2 each carry two prior two-hour monitor duties. They are
+  // eligible on Tuesday, while teachers 5 and 6 have no monitoring hours.
+  const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
+  await expect(tuesday).toContainText(/معلم عبء 1|معلم عبء 2/);
+  await expect(tuesday).not.toContainText(/معلم عبء 5|معلم عبء 6/);
+  await expect(tuesday).toContainText("الاحتياط (1 / 1)");
+});
