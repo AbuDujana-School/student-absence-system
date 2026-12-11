@@ -5,6 +5,7 @@ on:
     paths:
       - "exam-command.html"
       - "exam-command.css"
+      - "exam-command-core.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -24,6 +25,7 @@ on:
     paths:
       - "exam-command.html"
       - "exam-command.css"
+      - "exam-command-core.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -54,6 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check exam-control-integration.js
+          node --check exam-command-core.js
           python3 - <<'PY'
           import re
           from pathlib import Path
