@@ -3473,11 +3473,11 @@ test("premium command timeline reads from the canonical exam schedule without mu
   const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
   await expect(firstSlotButton).toBeVisible();
   const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
-  const expectedCommitteeCount = await page.evaluate(slotId => commandTimelineSlots.get(slotId).committees.length, firstSlotId);
+  const expectedSlotCommitteeCount = await page.evaluate(slotId => commandTimelineSlots.get(slotId).committees.length, firstSlotId);
   const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
   await firstSlotButton.click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
-  await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedCommitteeCount);
+  await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedSlotCommitteeCount);
   await expect(page.locator("#cmd-live-slot-title")).not.toHaveText("");
   await page.locator("#cmd-live-slot-close").click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
