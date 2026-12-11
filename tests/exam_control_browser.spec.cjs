@@ -3142,6 +3142,7 @@ test("malformed nested backup collections are rejected before changing exam stat
     ["invalid-g11-selection.json", { g11Selection: { malformed: "not-an-array" } }],
     ["invalid-assignments.json", { assignments: [null] }]
   ]) {
+    await expect(page.locator("#toast-container")).not.toContainText("هيكل ملف النسخة الاحتياطية غير مكتمل");
     await page.locator("#input-import-json").setInputFiles({
       name,
       mimeType: "application/json",
