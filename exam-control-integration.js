@@ -10,6 +10,7 @@
   const ADMIN_CARD_ID = 'examControlAdminCard';
   let accessCache = null;
   let accessPromise = null;
+  let permissionSyncPromise = null;
   const examControlSessionHandoffWindows = new Map();
   const EXAM_CONTROL_SESSION_REQUEST = 'abu-dujana:exam-control-session-request';
   const EXAM_CONTROL_SESSION_RESPONSE = 'abu-dujana:exam-control-session-response';
@@ -268,6 +269,40 @@
     if (status) status.textContent = message;
   }
 
+  async function syncLegacyTeacherExamPermissions() {
+    const modal = document.getElementById('teacherPermissionsModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const name = document.getElementById('permTeacherName')?.textContent?.trim() || '';
+    const view = document.getElementById('perm_p_examFinalView');
+    const control = document.getElementById('perm_p_examFinalControl');
+    if (!name || !view || !control) return;
+    const needsLegacyLoad = view.dataset.examNeedsLegacy === 'true' || control.dataset.examNeedsLegacy === 'true';
+    if (!needsLegacyLoad || (view.dataset.examLegacyLoaded === 'true' && control.dataset.examLegacyLoaded === 'true')) return;
+    if (permissionSyncPromise) return permissionSyncPromise;
+
+    permissionSyncPromise = (async () => {
+      try {
+        const legacy = await request('get_teacher_access', { principal_name: name });
+        if (!modal.isConnected || modal.classList.contains('hidden') ||
+            document.getElementById('permTeacherName')?.textContent?.trim() !== name) return;
+        if (view.dataset.examNeedsLegacy === 'true') view.checked = legacy.can_view === true || legacy.can_manage === true;
+        if (control.dataset.examNeedsLegacy === 'true') control.checked = legacy.can_manage === true;
+        view.dataset.examLegacyLoaded = 'true';
+        control.dataset.examLegacyLoaded = 'true';
+      } catch (error) {
+        if (modal.isConnected && !modal.classList.contains('hidden') &&
+            document.getElementById('permTeacherName')?.textContent?.trim() === name) {
+          view.dataset.examLegacyLoadError = error.message || 'تعذر تحميل الصلاحية السابقة.';
+          control.dataset.examLegacyLoadError = view.dataset.examLegacyLoadError;
+          showToast('تعذر تحميل صلاحية الكنترول السابقة لهذا المعلم. لم تُغيّر أي صلاحية.', 'error');
+        }
+      } finally {
+        permissionSyncPromise = null;
+      }
+    })();
+    return permissionSyncPromise;
+  }
+
   async function refreshAdminPanels() {
     const alertsOpen = adminPanelIsOpen('sec-alerts');
     const securityOpen = adminPanelIsOpen('sec-security');
@@ -397,6 +432,7 @@
     // The former Control Panel shortcut and injected permission panel are retired.
     document.getElementById(ADMIN_CARD_ID)?.remove();
     document.getElementById('examControlTeacherPermissionPanel')?.remove();
+    await syncLegacyTeacherExamPermissions();
     await refreshAdminPanels();
   }
 
@@ -404,7 +440,8 @@
     const observed = [
       document.getElementById('dashboardSelectionView'),
       document.getElementById('sec-alerts'),
-      document.getElementById('sec-security')
+      document.getElementById('sec-security'),
+      document.getElementById('teacherPermissionsModal')
     ].filter(Boolean);
     const observer = new MutationObserver(() => { refreshAccessUI(); });
     observed.forEach(target => observer.observe(target, {
