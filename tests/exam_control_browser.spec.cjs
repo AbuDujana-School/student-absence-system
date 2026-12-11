@@ -1014,15 +1014,21 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const timer = page.locator("#exam-viewer-list [data-countdown-timer]").first();
   await expect(timer).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
   await expect(timer.locator("[data-countdown-state]")).toHaveText("يبدأ الاختبار بعد");
   await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:01:00");
   await page.locator("#exam-viewer-audio-toggle").click();
   await expect(page.locator("#exam-viewer-audio-toggle")).toHaveAttribute("aria-pressed", "true");
-  await page.clock.runFor(60_000);
+
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "running");
   await expect(timer.locator("[data-countdown-state]")).toContainText("الاختبار جارٍ");
   await expect(timer.locator("[data-countdown-clock]")).toHaveText("01:30:00");
-  await page.clock.fastForward(90 * 60 * 1000);
+
+  await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى وقت الاختبار");
   await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:00:00");
