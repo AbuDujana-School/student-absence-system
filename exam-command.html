@@ -7763,10 +7763,39 @@
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       applyTheme(document.body.classList.contains('theme-light') ? 'dark' : 'light');
     });
+    const systemThemePreference = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: light)')
+      : null;
+    const applySystemTheme = (matchesLight) => {
+      applyTheme(matchesLight ? 'light' : 'dark');
+      // System-derived startup appearance is not stored as a user override.
+      try { localStorage.removeItem('exam_invigilation_theme'); } catch (e) {}
+    };
     try {
       const savedTheme = localStorage.getItem('exam_invigilation_theme');
-      if (savedTheme === 'light') applyTheme('light');
-    } catch (e) {}
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        applyTheme(savedTheme);
+      } else {
+        applySystemTheme(!!systemThemePreference?.matches);
+        if (systemThemePreference) {
+          const followSystemTheme = event => {
+            let hasUserChoice = false;
+            try {
+              const current = localStorage.getItem('exam_invigilation_theme');
+              hasUserChoice = current === 'light' || current === 'dark';
+            } catch (e) {}
+            if (!hasUserChoice) applySystemTheme(!!event.matches);
+          };
+          if (typeof systemThemePreference.addEventListener === 'function') {
+            systemThemePreference.addEventListener('change', followSystemTheme);
+          } else if (typeof systemThemePreference.addListener === 'function') {
+            systemThemePreference.addListener(followSystemTheme);
+          }
+        }
+      }
+    } catch (e) {
+      applyTheme('dark');
+    }
 
     function getPrintGateResults() {
       const assignments = Array.isArray(state.assignments) ? state.assignments : [];
