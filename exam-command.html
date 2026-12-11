@@ -4666,6 +4666,7 @@
     }
 
     function captureScheduleEditorRows() {
+      if (!requireExamManageAccess()) return false;
       document.querySelectorAll('.schedule-exam-row').forEach(row => {
         const id = row.dataset.examId;
         const existing = state.examSchedule.find(ex => ex.id === id);
@@ -5582,6 +5583,7 @@
       }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
+      if (!requireExamManageAccess()) return;
       const button = event.target.closest('[data-schedule-stage]');
       if (!button) return;
       captureScheduleEditorRows();
@@ -6090,6 +6092,7 @@
 
     document.getElementById('btn-close-excuse').addEventListener('click', () => document.getElementById('modal-excuse').classList.add('hidden'));
     document.getElementById('btn-clear-excuse').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       document.querySelectorAll('[data-exc-date]').forEach(cb => { cb.checked = false; });
     });
     document.getElementById('btn-save-excuse').addEventListener('click', () => {
