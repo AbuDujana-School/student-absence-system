@@ -3840,7 +3840,7 @@ test("teacher data edits before the first allocation mark the distribution dirty
   await page.locator('[data-tab="teachers"]').click();
 
   const nationalityButton = page.locator('#tbody-manage-teachers [data-toggle-nat="pre-allocation-nationality"]');
-  await expect(nationalityButton).toContainText("غير محدد");
+  await expect(nationalityButton).toContainText("حدد الجنسية");
   const before = await page.evaluate(() => ({
     dirty: state.distributionDirty,
     assignments: state.assignments,
