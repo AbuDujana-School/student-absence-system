@@ -879,8 +879,19 @@ test("exam viewer search filters by subject and assigned monitor without changin
 
   await page.locator("#exam-viewer-search").fill(target.monitor);
   await expect(targetCard).toBeVisible();
-  await expect(page.locator("#exam-viewer-list [data-view-committee]").count()).resolves.toBeGreaterThan(0);
-  await expect(page.locator("#exam-viewer-list")).toContainText(target.monitor);
+  const expectedMonitorMatches = await page.evaluate(monitor => {
+    const needle = normalizeExamViewerSearchText(monitor);
+    return getExamViewerRecords().filter(record => normalizeExamViewerSearchText([
+      record.subject,
+      record.inv1 && record.inv1.name,
+      record.inv2 && record.inv2.name,
+      record.committeeLabel,
+      record.classLabel,
+      record.committeeNum,
+      record.grade
+    ].filter(Boolean).join(" ")).includes(needle)).length;
+  }, target.monitor);
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(expectedMonitorMatches);
 
   await page.locator("#exam-viewer-search-clear").click();
   await expect(page.locator("#exam-viewer-search")).toHaveValue("");
