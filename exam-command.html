@@ -2259,6 +2259,9 @@
         <button data-tab="schedule" id="nav-exam-schedule" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
           🗓️ إدارة جدول الاختبارات
         </button>
+        <button data-tab="security" id="nav-exam-security" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
+          🛡️ أمان الكنترول
+        </button>
       </nav>
 
       <div class="flex items-center gap-2 text-xs font-bold">
@@ -2279,6 +2282,32 @@
 
   <!-- Main Content -->
   <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <!-- General-administrator-only security tools for the isolated Exam Control module. -->
+    <section id="tab-security" class="tab-panel hidden space-y-5">
+      <section class="glass-panel rounded-3xl border border-rose-300/35 p-5 sm:p-6 space-y-3">
+        <div class="flex items-center gap-3">
+          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-200 text-xl">🛡️</span>
+          <div>
+            <h2 class="text-lg font-black text-white">أمان وإدارة كنترول الاختبارات</h2>
+            <p class="mt-1 text-xs leading-6 text-slate-300">هذه الإجراءات خاصة بمدير النظام العام، وتؤثر على قاعدة بيانات كنترول الاختبارات فقط. لا تحذف أي معلم أو طالب أو سجل من تطبيق المدرسة.</p>
+          </div>
+        </div>
+      </section>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <article class="glass-panel rounded-2xl border border-amber-300/35 p-5 space-y-3">
+          <h3 class="font-black text-amber-100 text-sm">تصفير جدول الاختبارات</h3>
+          <p class="text-xs leading-6 text-slate-300">يفرغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. تبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.</p>
+          <button id="btn-exam-reset-schedule" type="button" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 px-4 py-3 text-xs font-black text-white">تصفير جدول الاختبارات لجميع الصفوف</button>
+        </article>
+        <article class="glass-panel rounded-2xl border border-rose-300/35 p-5 space-y-3">
+          <h3 class="font-black text-rose-100 text-sm">تصفير مراقبي الاختبارات</h3>
+          <p class="text-xs leading-6 text-slate-300">يحذف قائمة المراقبين الخاصة بالكنترول وتكليفاتهم وأقفالهم فقط. لا يحذف أي معلم من دليل المدرسة ولا يغير جدول الاختبارات.</p>
+          <button id="btn-exam-reset-observers" type="button" class="w-full rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-3 text-xs font-black text-white">تصفير جميع مراقبي الاختبارات</button>
+        </article>
+      </div>
+      <div id="exam-command-security-status" class="rounded-xl border border-white/15 bg-slate-950/35 px-4 py-3 text-xs font-bold text-slate-200" role="status" aria-live="polite">لن ينفذ أي تصفير إلا بعد التأكيد الكتابي، ويُسجل الخادم العملية في سجل تدقيق الكنترول.</div>
+    </section>
 
     <!-- Official editable exam schedule: manager-only -->
     <section id="tab-schedule" class="tab-panel hidden space-y-5">
@@ -3659,7 +3688,11 @@
         if (requestedAdminMode && access.can_manage !== true) {
           throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
         }
-        examCloudAccess = { canManage: access.can_manage === true, principal: access.principal || null };
+        examCloudAccess = {
+          canManage: access.can_manage === true,
+          isGeneralAdmin: access.is_general_admin === true,
+          principal: access.principal || null
+        };
         const cloud = await examControlRequest('get_state');
         examCloudRevision = Number(cloud.revision) || 0;
         if (cloud.payload) {
@@ -3744,6 +3777,11 @@
         applyExamReadOnlyMode();
         const scheduleNav = document.getElementById('nav-exam-schedule');
         if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
+        const securityNav = document.getElementById('nav-exam-security');
+        if (securityNav) securityNav.classList.toggle(
+          'hidden',
+          !(requestedAdminMode && examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE)
+        );
         if (EXAM_COMMITTEES_VIEWER_MODE) {
           setupExamViewer();
           document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
@@ -3775,6 +3813,77 @@
       }
     }
 
+    async function executeExamControlReset(kind) {
+      if (!requireExamManageAccess()) return;
+      if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+        showToast('إجراءات التصفير متاحة لمدير النظام العام فقط.', 'warning');
+        return;
+      }
+      const actions = {
+        schedule: {
+          action: 'reset_exam_schedule',
+          phrase: 'تصفير جدول الاختبارات',
+          title: 'تصفير جدول الاختبارات لجميع الصفوف',
+          message: 'سيتم إفراغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. ستبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.'
+        },
+        observers: {
+          action: 'reset_exam_observers',
+          phrase: 'تصفير المراقبين',
+          title: 'تصفير قائمة مراقبي الاختبارات النهائية',
+          message: 'سيتم حذف قائمة المراقبين وتكليفاتهم وأقفالهم من كنترول الاختبارات فقط. لن يُحذف أي معلم من دليل المدرسة، ولن يتغير جدول الاختبارات.'
+        }
+      };
+      const item = actions[kind];
+      if (!item) return;
+      if (!window.confirm(item.title + '\\n\\n' + item.message + '\\n\\nهذا الإجراء لا يمكن التراجع عنه من داخل الكنترول.')) return;
+      const typed = window.prompt('للتأكيد اكتب العبارة التالية كما هي:\\n' + item.phrase);
+      if (typed !== item.phrase) {
+        showToast('لم يتم تنفيذ التصفير؛ عبارة التأكيد غير مطابقة.', 'warning');
+        return;
+      }
+
+      const status = document.getElementById('exam-command-security-status');
+      const buttons = [
+        document.getElementById('btn-exam-reset-schedule'),
+        document.getElementById('btn-exam-reset-observers')
+      ].filter(Boolean);
+      buttons.forEach(button => { button.disabled = true; });
+      if (status) status.textContent = 'جارٍ التحقق من اكتمال الحفظ ثم تنفيذ العملية الذرية...';
+      try {
+        if (examCloudSaving) throw new Error('يوجد حفظ سحابي جارٍ. انتظر اكتماله ثم أعد تنفيذ العملية.');
+        if (examCloudPendingPayload) {
+          await flushExamCloudSave();
+          if (examCloudPendingPayload || examCloudLastError || examCloudConflict) {
+            throw new Error('لم يكتمل حفظ التعديلات المعلقة. لم يُنفذ التصفير.');
+          }
+        }
+
+        const result = await examControlRequest(item.action);
+        if (result.ok !== true) throw new Error('لم يؤكد الخادم إتمام عملية التصفير.');
+        const suffix = result.changed === false
+          ? ' لم تكن هناك بيانات سابقة تحتاج إلى تصفير.'
+          : ' سُجلت العملية في سجل تدقيق الكنترول.';
+        showToast(item.title + ' بنجاح.', 'success');
+
+        // Rehydrate only from the new server revision; never keep the pre-reset state in memory.
+        const cloud = await examControlRequest('get_state');
+        if (!cloud.payload || !StorageManager.hydrate(cloud.payload)) {
+          throw new Error('تم تنفيذ التصفير، لكن تعذر تحديث العرض. أعد تحميل صفحة الكنترول للتحقق من الحالة الجديدة.');
+        }
+        examCloudRevision = Number(cloud.revision) || 0;
+        examCloudPendingPayload = null;
+        writeExamLocalCache(cloud.payload, examCloudRevision);
+        renderAll();
+        switchTab('security');
+        if (status) status.textContent = item.title + ' بنجاح.' + suffix;
+      } catch (error) {
+        if (status) status.textContent = error.message || 'تعذر تنفيذ عملية التصفير.';
+        showToast(status?.textContent || 'تعذر تنفيذ عملية التصفير.', 'error');
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+
     async function revalidateExamAccess() {
       if (!examCloudAccess || document.visibilityState === 'hidden') return;
       if (Date.now() - lastExamAccessCheckAt < 20000) return;
@@ -3786,7 +3895,8 @@
           showExamBootFailure('تم سحب صلاحية الاطلاع على كنترول الاختبارات أو انتهت الجلسة. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
           return;
         }
-        if ((latest.can_manage === true) !== (examCloudAccess.canManage === true)) {
+        if ((latest.can_manage === true) !== (examCloudAccess.canManage === true) ||
+            (latest.is_general_admin === true) !== (examCloudAccess.isGeneralAdmin === true)) {
           location.reload();
         }
       } catch (error) {
@@ -8551,6 +8661,8 @@
         returnToSchoolHome();
       });
     });
+    document.getElementById('btn-exam-reset-schedule')?.addEventListener('click', () => executeExamControlReset('schedule'));
+    document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     bootExamCloud();
   </script>
 </body>
