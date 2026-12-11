@@ -342,7 +342,6 @@
     body.theme-light #exam-viewer-root .exam-viewer-filter{background:#f1f5f9!important;color:#172033!important;border-color:#64748b!important}
     body.theme-light #exam-viewer-root .exam-viewer-filter:hover{background:#e2e8f0!important}
     body.theme-light #exam-viewer-root .exam-viewer-filter.is-active{background:linear-gradient(135deg,#0f766e,#0d9488)!important;color:#fff!important;border-color:#0f766e!important}
-    body.theme-light #exam-viewer-data-note{background:#eff6ff!important;color:#1e3a8a!important;border-color:#93c5fd!important}
     body.theme-light #exam-viewer-empty{background:#fff!important;color:#334155!important;border-color:#cbd5e1!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-group{background:linear-gradient(145deg,#f8fafc,#eef2ff)!important;border-color:#94a3b8!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-heading{border-bottom-color:#cbd5e1!important;background:linear-gradient(110deg,#d1fae5,#dbeafe,#fef3c7)!important}
@@ -1657,11 +1656,6 @@
     body.theme-light #tab-schedule .bg-white\/15 { background: rgba(23,37,54,.06) !important; border-color: rgba(23,37,54,.12) !important; }
     body.theme-light #exam-viewer-root > header { background: rgba(250,247,239,.94) !important; }
     body.theme-light #exam-viewer-root > header h1 { color: #172536 !important; }
-    body.theme-light #exam-viewer-data-note {
-      color: #075985 !important;
-      background: #eff8ff !important;
-      border-color: #93c5fd !important;
-    }
     body.theme-light #exam-viewer-root > header p { color: #536577 !important; }
     body.theme-light #exam-viewer-root .exam-viewer-day-title,
     body.theme-light #exam-viewer-root .exam-viewer-grade-title { color: #172536 !important; }
@@ -1778,13 +1772,6 @@
     #exam-viewer-root main h2,
     #exam-viewer-root .exam-viewer-grade-title,
     #exam-viewer-root .exam-viewer-card-title,
-    #exam-viewer-root #exam-viewer-data-note {
-      display: block !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-      -webkit-text-fill-color: currentColor;
-      unicode-bidi: plaintext;
-    }
     #exam-viewer-root > header h1 {
       color: #f8fbff !important;
       line-height: 1.55;
@@ -1819,10 +1806,6 @@
     body.theme-light #exam-viewer-root > header p {
       color: #536577 !important;
       -webkit-text-fill-color: #536577 !important;
-    }
-    body.theme-light #exam-viewer-root #exam-viewer-data-note {
-      color: #075985 !important;
-      -webkit-text-fill-color: #075985 !important;
     }
     @media (max-width: 700px) {
       #exam-viewer-root > header h1 { font-size: 19px !important; }
@@ -1942,6 +1925,41 @@ body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row input,
 body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row select { min-height:48px; font-size:16px !important; }
 body:not(.exam-committees-viewer) #btn-print-menu,
 body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9px 14px !important; font-size:14px !important; }
+
+/* Light-theme contrast and navigation controls. */
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-white:not(button):not(button *),
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-100:not(button):not(button *) { color:#20384b !important; }
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-200,
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-300,
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-400 { color:#52677a !important; }
+body.theme-light:not(.exam-committees-viewer) header.no-print nav {
+  background:#e7eef3 !important;
+  border-color:#ccd9e2 !important;
+  box-shadow:0 6px 18px rgba(31,55,73,.08) !important;
+}
+body.theme-light:not(.exam-committees-viewer) header.no-print nav .nav-tab {
+  color:#385267 !important;
+  border-color:transparent !important;
+}
+body.theme-light:not(.exam-committees-viewer) header.no-print nav .nav-tab.nav-pill-active {
+  color:#fff !important;
+  background:linear-gradient(135deg,#0f766e,#0d9488) !important;
+  box-shadow:0 3px 9px rgba(15,118,110,.18) !important;
+}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-heading {
+  background:linear-gradient(90deg,#e2edf3,#eaf3f6) !important;
+  border-radius:12px;
+  padding:12px 14px;
+}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-heading strong { color:#17394f !important;font-size:22px !important; }
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-date { color:#214c64 !important;font-size:20px !important; }
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-heading {
+  background:linear-gradient(90deg,rgba(13,148,136,.15),rgba(30,64,90,.18));
+  border-radius:12px;
+  padding:12px 14px;
+}
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-heading strong { font-size:22px !important;color:#f8fafc !important; }
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-date { color:#d7e8f1 !important;font-size:20px !important; }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -2403,7 +2421,6 @@ body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-black text-white">إدارة جدول الاختبارات الرسمي</h2>
-            <p class="text-sm text-slate-300 mt-1">اختر الصف ثم راجع أيام الاختبارات وفتراتها. ينتهي جدول كل مرحلة وفق آخر يوم اختبار لها، دون إنشاء لجان في الأيام التالية.</p>
           </div>
           <span id="schedule-record-count" class="bg-teal-400/15 text-teal-200 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold">29 اختباراً</span>
         </div>
