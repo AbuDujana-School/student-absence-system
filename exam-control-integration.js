@@ -59,7 +59,14 @@
 
     // Keep the authenticated app alive only for memory-only sessions. A one-time,
     // same-origin message transfers the token to the exact child window we opened.
-    const child = window.open('about:blank', '_blank');
+    const popupName = 'exam-control-session-' + (
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+    );
+    // Use a unique named context rather than "_blank": some browsers implicitly
+    // apply noopener to blank-target navigations and would sever the handoff channel.
+    const child = window.open('about:blank', popupName);
     if (!child) {
       if (typeof window.showToast === 'function') {
         window.showToast('المتصفح منع فتح نافذة الكنترول. اسمح بفتح نافذة لهذا الموقع ثم أعد المحاولة.', 'warning');
