@@ -3449,6 +3449,19 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
   await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
 
+  const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
+  await expect(firstSlotButton).toBeVisible();
+  const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
+  const expectedCommitteeCount = await page.evaluate(slotId => commandTimelineSlots.get(slotId).committees.length, firstSlotId);
+  const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
+  await firstSlotButton.click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
+  await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedCommitteeCount);
+  await expect(page.locator("#cmd-live-slot-title")).not.toHaveText("");
+  await page.locator("#cmd-live-slot-close").click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeModal);
+
   const before = await page.evaluate(() => JSON.stringify({
     examSchedule: state.examSchedule,
     examStages: state.examStages,
