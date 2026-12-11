@@ -1668,7 +1668,7 @@
           <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
           <div>
             <h1 class="text-lg sm:text-2xl font-black text-white">الاختبارات النهائية</h1>
-            <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
+            <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">مدرسة أبو دجانة الأنصاري • عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -2000,7 +2000,7 @@
             <h1 class="text-base sm:text-xl font-black text-white tracking-tight">غرفة عمليات الاختبارات النهائية</h1>
             <span id="hdr-demo-pill" class="hidden bg-amber-500/30 border border-amber-300/50 text-amber-100 px-2 py-0.5 rounded-full text-[10px] font-extrabold">وضع تجريبي</span>
           </div>
-          <p id="exam-command-subtitle" class="text-[11px] text-teal-200/90 font-semibold">الفصل الدراسي الأول • الدور الأول • وفق الجدول الرسمي</p>
+          <p id="exam-command-subtitle" class="text-[11px] text-teal-200/90 font-semibold">مدرسة أبو دجانة الأنصاري • الفصل الدراسي الأول • الدور الأول • وفق الجدول الرسمي</p>
         </div>
       </div>
 
@@ -5471,9 +5471,9 @@
       const scheduleSubtitle = document.getElementById('exam-command-subtitle');
       if (scheduleSubtitle) {
         scheduleSubtitle.textContent = scheduleDates.length
-          ? 'الفصل الدراسي الأول • الدور الأول • ' + commandTimelineDateLabel(scheduleDates[0]) +
+          ? 'مدرسة أبو دجانة الأنصاري • الفصل الدراسي الأول • الدور الأول • ' + commandTimelineDateLabel(scheduleDates[0]) +
             (scheduleDates.length > 1 ? ' — ' + commandTimelineDateLabel(scheduleDates[scheduleDates.length - 1]) : '')
-          : 'الفصل الدراسي الأول • الدور الأول • لا توجد اختبارات مجدولة';
+          : 'مدرسة أبو دجانة الأنصاري • الفصل الدراسي الأول • الدور الأول • لا توجد اختبارات مجدولة';
       }
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const { peak, peakDate } = computePeakConcurrent(committees);
