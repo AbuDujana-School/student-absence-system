@@ -3547,6 +3547,15 @@ test("exam command follows the operating-system theme until the user explicitly 
   await expect(page.locator("body")).toHaveClass(/theme-light/);
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");
 
+  await page.locator('#tab-home [data-open-stage="grade11"]').click();
+  await expect(page.locator("#btn-g11-default")).toBeVisible();
+  const lightStageContrast = await page.evaluate(() => ({
+    heading: getComputedStyle(document.getElementById("stage-title")).color,
+    action: getComputedStyle(document.getElementById("btn-g11-default")).color
+  }));
+  expect(lightStageContrast.heading).toBe("rgb(23, 37, 54)");
+  expect(lightStageContrast.action).toBe("rgb(255, 255, 255)");
+
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).toHaveClass(/theme-light/);
 });
