@@ -21,6 +21,20 @@ test("teacher permission changes are committed by the authorized server before c
   assert.doesNotMatch(body, /saveSystemDataToCloud\(\)/);
 });
 
+test("final-exam viewing and control grants are first-class teacher permissions", () => {
+  const opener = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
+  const save = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
+  assert.match(html, /id="perm_p_examFinalView"/);
+  assert.match(html, /id="perm_p_examFinalControl"/);
+  assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalView', false\)/);
+  assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalControl', false\)/);
+  assert.match(save, /nextPermissions\.examFinalView\s*=\s*document\.getElementById\('perm_p_examFinalView'\)\.checked\s*\|\|\s*nextPermissions\.examFinalControl/);
+  assert.match(save, /nextPermissions\.examFinalControl\s*=\s*document\.getElementById\('perm_p_examFinalControl'\)\.checked/);
+  assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
+  assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
+  assert.match(edge, /permissions\s*=\s*body\.permissions\s+as Record<string, unknown>/);
+});
+
 test("PIN rotation is not revealed or applied locally until the server confirms it", () => {
   const body = functionBody(html, "async function showTeacherPin(idx)", "async function deleteTeacher(idx)");
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("t.pin_hash = rec.hash"));
