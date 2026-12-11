@@ -9,12 +9,14 @@ const css = fs.readFileSync('exam-command.css', 'utf8');
 const core = fs.readFileSync('exam-command-core.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
+const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -35,8 +37,14 @@ assert.equal((html.match(/<script[^>]+exam-command-reports\.js[^>]*>/g) || []).l
   'Exam Control must load exactly one standalone print/report engine');
 assert.ok(html.includes('src="' + reportsScriptHref + '"'),
   'Exam Control must load the versioned same-origin print/report engine');
-assert.ok(html.indexOf(reportsScriptHref) < html.lastIndexOf('<script>'),
-  'Print/report functions must be available before the main inline application');
+assert.ok(html.indexOf(reportsScriptHref) < html.indexOf(allocationScriptHref),
+  'Print/report engine must load before the allocation engine');
+assert.equal((html.match(/<script[^>]+exam-command-allocation\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone allocation engine');
+assert.ok(html.includes('src="' + allocationScriptHref + '"'),
+  'Exam Control must load the versioned same-origin allocation engine');
+assert.ok(html.indexOf(allocationScriptHref) < html.lastIndexOf('<script>'),
+  'AllocationEngine must be available before the inline runDistribution orchestration');
 
 for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'ExamConfig']) {
   assert.ok(core.includes('const ' + declaration),
@@ -66,6 +74,18 @@ assert.match(reports, /pageStyle\.textContent\s*=/,
   'Print orientation and margin changes must continue to update the dynamic print stylesheet');
 assert.doesNotMatch(html, /function renderPrintArea\(/,
   'The print renderer must not be duplicated in the main HTML');
+assert.match(allocation, /const AllocationEngine = \{/,
+  'The external allocation module must retain the deterministic allocation engine');
+assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
+  'The allocation engine must retain its strategy entry point');
+assert.match(html, /function runDistribution\(/,
+  'The persistence and distribution orchestration must remain in the main app');
+assert.doesNotMatch(html, /const AllocationEngine = \{/,
+  'The AllocationEngine object must not be duplicated in the main HTML');
+assert.doesNotMatch(allocation, /function runDistribution\(/,
+  'The external allocation module must not absorb the persistence orchestration');
+assert.doesNotMatch(allocation, /\bstate(?:\.[A-Za-z_$][\w$]*){1,3}\s*(?:\+\+|--|(?:\+|-|\*|\/)\s*=|=(?!=))/,
+  'The extracted allocation engine must not write directly to shared state');
 
 const inlineStyles = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)];
 assert.equal(inlineStyles.length, 1,
@@ -87,8 +107,8 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v111['"]/,
-  'Service Worker shell cache must be versioned for the extracted stylesheet, viewer and reports release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v112['"]/,
+  'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
@@ -99,6 +119,8 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(assetsMatch[1].includes(allocationScriptHref),
+  'Service Worker must precache the exact versioned allocation script URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
