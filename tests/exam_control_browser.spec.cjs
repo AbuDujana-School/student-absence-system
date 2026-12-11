@@ -2872,3 +2872,33 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   expect(after).toEqual(before);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeEdit);
 });
+
+test("manual standby pin is honored and prevents same-day monitor allocation", async ({ page }) => {
+  const payload = {
+    ...buildDutySwapFixture(),
+    standbyManualByPeriod: {
+      "2026/12/20|1": ["duty-swap-teacher-10"]
+    }
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2 &&
+    Array.isArray(call.payload.standbyManualByPeriod?.["2026/12/20|1"])
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const firstDayAssignment = saved.assignments.find(item => item.uid === "duty-day-one_c1");
+
+  expect(saved.standbyManualByPeriod["2026/12/20|1"]).toContain("duty-swap-teacher-10");
+  expect([firstDayAssignment.inv1Id, firstDayAssignment.inv2Id]).not.toContain("duty-swap-teacher-10");
+  await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" }))
+    .toContainText("معلم تبديل 10");
+  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+});
