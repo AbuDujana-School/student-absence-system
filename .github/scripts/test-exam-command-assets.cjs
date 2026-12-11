@@ -24,7 +24,7 @@ const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
-const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-2';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -101,6 +101,15 @@ assert.ok(!html.includes('function fallbackCopy('), 'Clipboard fallback must not
 assert.ok(uiHelpers.includes('function showToast('), 'External UI helper must retain the toast renderer');
 assert.ok(uiHelpers.includes('function copyTextSafe('), 'External UI helper must retain safe clipboard copying');
 assert.ok(uiHelpers.includes('function fallbackCopy('), 'External UI helper must retain the clipboard fallback');
+for (const helper of ['populateSubjectDropdowns', 'setCommandKpiNumber']) {
+  assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'UI function must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(uiHelpers.includes('const commandKpiAnimationFrames = new WeakMap();'),
+  'KPI animation bookkeeping must stay with the stateless UI helper');
+assert.ok(html.includes('function renderTeachers(') && html.includes('function renderDashboard('),
+  'State-aware teacher/dashboard render orchestration must remain in the main application');
 for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGroupTheme']) {
   assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI helpers must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
@@ -196,7 +205,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v119['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v120['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
