@@ -1,5 +1,5 @@
 // 2026-12-12: precache the standalone Exam Control teacher-rules module for offline use.
-const CACHE_NAME = 'abudujana-app-v113';
+const CACHE_NAME = 'abudujana-app-v114';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,14 +20,15 @@ const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
-// Standalone Exam Control assets must be available offline, including teacher rules and allocation.
+// Standalone Exam Control assets must be available offline, including teacher rules, allocation and UI feedback.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-1',
   './exam-command-rules.js?v=20261212-rules-1',
   './exam-command-viewer.js?v=20261212-viewer-1',
   './exam-command-reports.js?v=20261212-reports-1',
-  './exam-command-allocation.js?v=20261212-allocation-1'
+  './exam-command-allocation.js?v=20261212-allocation-1',
+  './exam-command-ui-helpers.js?v=20261212-ui-helpers-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
