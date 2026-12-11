@@ -24,7 +24,7 @@ const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-1';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-2';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-3';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -237,6 +237,16 @@ assert.match(html, /function shareMonitorListToWhatsApp\(/,
   'Permission-gated WhatsApp sharing must remain in the main application');
 assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
+assert.match(reports, /function renderPrintGateChecklist\(/,
+  'The external report engine must retain the print-gate presentation');
+assert.match(reports, /function updatePrintCenterSummary\(/,
+  'The external report engine must retain the print-center summary presentation');
+assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
+  'Print gate presentation must not be duplicated in main HTML');
+assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
+  'Print center summary must not be duplicated in main HTML');
+assert.ok(html.includes('function getPrintGateResults(') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+  'Print gate calculation, permission check, print execution and modal opening must remain in main HTML');
 assert.match(reports, /pageStyle\.textContent\s*=/,
   'Print orientation and margin changes must continue to update the dynamic print stylesheet');
 assert.doesNotMatch(html, /function renderPrintArea\(/,
@@ -274,7 +284,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v123['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v124['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
