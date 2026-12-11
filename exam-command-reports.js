@@ -383,3 +383,19 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
 }
 
 // =========================================================================
+
+
+// Pure WhatsApp monitor-list message formatter; permission checks and sharing stay in the app.
+function buildMonitorWhatsAppMessage(dates, committees) {
+  const lines = ['*المراقبون في مدرسة أبو دجانة الأنصاري*'];
+  dates.forEach(date => {
+    const dateRows = committees.filter(committee => normalizePrintDate(committee.date) === date);
+    if (!dateRows.length) return;
+    const label = ExamConfig.EXAM_DATES_LABELS[date] || date;
+    const names = getAssignedMonitorNames(date, dateRows);
+    lines.push('', '*المراقبون ليوم ' + label + '*');
+    if (!names.length) lines.push('لا توجد أسماء مراقبين مكلفين.');
+    else names.forEach((name, index) => lines.push((index + 1) + '. ' + name));
+  });
+  return lines.join('\n');
+}
