@@ -1045,6 +1045,7 @@
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-1"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
+<script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -2227,23 +2228,9 @@
     }
 
     // =========================================================================
-    // MODULE 7: UI Helpers (Toast, Confirm, Audit, Mark Dirty)
     // =========================================================================
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-600 text-white border border-emerald-400/50',
-        error: 'bg-rose-600 text-white border border-rose-400/50',
-        warning: 'bg-amber-600 text-white border border-amber-400/50',
-        info: 'bg-slate-800 text-white border border-white/20'
-      };
-      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold backdrop-blur-md transition-opacity duration-300`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3600);
-    }
-
+    // MODULE 8: State-aware UI Actions (Confirm, Audit & Mark Dirty)
+    // =========================================================================
     function openConfirmModal(title, msg, onConfirm) {
       document.getElementById('modal-confirm-title').textContent = title;
       document.getElementById('modal-confirm-msg').textContent = msg;
@@ -2267,28 +2254,7 @@
       if (state.auditLog.length > 100) state.auditLog.pop();
     }
 
-    function copyTextSafe(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast('تم نسخ جدول المعلم للواتساب!', 'success')).catch(() => fallbackCopy(text));
-      } else {
-        fallbackCopy(text);
-      }
-    }
-
-    function fallbackCopy(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); showToast('تم نسخ جدول المعلم للواتساب!', 'success'); }
-      catch (e) { showToast('تعذر النسخ التلقائي', 'error'); }
-      document.body.removeChild(ta);
-    }
-
-    // =========================================================================
-    // MODULE 8: UI Renderer (Command Dashboard, Stages, Teachers, Results)
+    // MODULE 9: UI Renderer (Command Dashboard, Stages, Teachers, Results)
     // =========================================================================
     function renderDirtyState() {
       const banner = document.getElementById('dirty-banner');
