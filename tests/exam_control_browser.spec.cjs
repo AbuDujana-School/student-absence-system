@@ -2547,5 +2547,5 @@ test("browser payload schema version matches the exam-control Edge Function cont
   );
 
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(6);
-  expect(edgeFunction).toMatch(/value\\.schemaVersion\\s*!==\\s*6/);
+  expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
 });
