@@ -2576,7 +2576,7 @@ test("incomplete grade eleven group subjects block allocation instead of silentl
   expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
 });
 
-test("exam page uses the authenticated app session bridge when sessionStorage is blocked", async ({ page }) => {
+test("exam page honors a same-document authenticated session bridge when available", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", memoryOnly: true });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -2661,4 +2661,18 @@ test("fairness diagnostics calculate population variance for hours and days with
   expect(metrics.afternoonVariance).toBe(0.6667);
   expect(metrics.hoursPct).toEqual(expect.any(Number));
   expect(metrics.daysPct).toEqual(expect.any(Number));
+});
+
+test("session handoff is limited to the authorized same-origin popup", () => {
+  const integration = fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8");
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(integration).toMatch(/function memoryOnlySessionToken\(\)/);
+  expect(integration).toMatch(/examControlSessionHandoffWindows\.set\(child/);
+  expect(integration).toMatch(/event\.origin !== window\.location\.origin/);
+  expect(integration).toMatch(/examControlSessionHandoffWindows\.get\(event\.source\)/);
+  expect(integration).toMatch(/window\.open\('about:blank', '_blank'\)/);
+  expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
+  expect(examPage).toMatch(/event\.source !== window\.opener/);
+  expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
 });
