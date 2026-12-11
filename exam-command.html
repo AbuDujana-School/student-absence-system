@@ -5184,7 +5184,10 @@
       if (!root || !daysRoot || !axisRoot || !lanesRoot || !dateLabel) return;
 
       const rows = Array.isArray(committees) ? committees : [];
-      const dates = [...new Set(rows.map(item => commandTimelineDateKey(item.date)).filter(Boolean))].sort();
+      const today = commandTimelineTodayKey();
+      const scheduledDates = rows.map(item => commandTimelineDateKey(item.date)).filter(Boolean);
+      if (scheduledDates.length) scheduledDates.push(today);
+      const dates = [...new Set(scheduledDates)].sort();
       const summaryRange = document.getElementById('cmd-timeline-range');
       if (summaryRange) {
         summaryRange.textContent = dates.length
@@ -5204,7 +5207,6 @@
         return;
       }
 
-      const today = commandTimelineTodayKey();
       if (!activeCommandTimelineDate || !dates.includes(activeCommandTimelineDate)) {
         activeCommandTimelineDate = dates.find(date => date >= today) || dates[0];
       }
@@ -5296,7 +5298,7 @@
         return '<div class="cmd-live-lane">' +
           '<div class="cmd-live-stage-name"><span>' + SecurityUtils.escapeHtml(stage.label) + '</span>' +
           '<small>' + stageRecords.length + ' لجنة</small></div>' +
-          '<div class="cmd-live-track" style="--cmd-time-divisions:' + Math.max(1,timeTicks.length - 1) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
+          '<div class="cmd-live-track" style="--cmd-time-divisions:' + Math.max(1,Math.ceil(timelineSpan / 60)) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
           '</div>';
       }).join('');
 
