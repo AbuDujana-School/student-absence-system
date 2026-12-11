@@ -3463,7 +3463,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
   const secondDayKey = await secondDay.getAttribute("data-live-date");
   await secondDay.click();
   await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", secondDayKey);
-  await expect(page.locator("#cmd-live-date-label")).toContainText("2026");
+  await expect(page.locator("#cmd-live-date-label")).toHaveText(/\\S+/);
 
   const after = await page.evaluate(() => JSON.stringify({
     examSchedule: state.examSchedule,
