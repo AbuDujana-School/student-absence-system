@@ -1026,6 +1026,11 @@
       border-color: color-mix(in srgb, var(--stage-accent) 48%, transparent) !important;
       font-family: 'Reem Kufi', 'Tajawal', sans-serif;
     }
+    #tab-home .stage-card > div:first-child > div:first-child > span:nth-child(2) {
+      color: var(--stage-accent) !important;
+      background: color-mix(in srgb, var(--stage-accent) 12%, rgba(7,18,32,.78)) !important;
+      border-color: color-mix(in srgb, var(--stage-accent) 38%, transparent) !important;
+    }
     #tab-home .stage-card h3 { color: #f7fbff !important; }
     #tab-home .stage-card p { color: #c6d4e0 !important; line-height: 1.9; }
     #tab-home .stage-card > div:last-child { border-color: rgba(255,255,255,.12) !important; }
@@ -1893,10 +1898,10 @@
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-base sm:text-xl font-black text-white tracking-tight">EXAM COMMAND • كنترول الاختبارات النهائية</h1>
+            <h1 class="text-base sm:text-xl font-black text-white tracking-tight">غرفة عمليات الاختبارات النهائية</h1>
             <span id="hdr-demo-pill" class="hidden bg-amber-500/30 border border-amber-300/50 text-amber-100 px-2 py-0.5 rounded-full text-[10px] font-extrabold">وضع تجريبي</span>
           </div>
-          <p class="text-[11px] text-teal-200/90 font-semibold">الفصل الدراسي الأول • الدور الأول • 20 – 30 ديسمبر 2026 م</p>
+          <p id="exam-command-subtitle" class="text-[11px] text-teal-200/90 font-semibold">الفصل الدراسي الأول • الدور الأول • وفق الجدول الرسمي</p>
         </div>
       </div>
 
@@ -5233,7 +5238,7 @@
           '<span>' + dayRecords.length + ' لجنة</span></button>';
       }).join('');
 
-      dateLabel.textContent = commandTimelineDateLabel(selectedDate);
+      dateLabel.textContent = (selectedDate === today ? 'اليوم في ' : 'اختبارات يوم ') + commandTimelineDateLabel(selectedDate);
       axisRoot.innerHTML = timeTicks.map(minute =>
         '<span style="inset-inline-start:' + (((minute - timelineStart) / timelineSpan) * 100) + '%">' +
         String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0') + '</span>'
@@ -5305,6 +5310,14 @@
 
     function renderDashboard() {
       const committees = getActiveCommittees();
+      const scheduleDates = [...new Set(committees.map(item => commandTimelineDateKey(item.date)).filter(Boolean))].sort();
+      const scheduleSubtitle = document.getElementById('exam-command-subtitle');
+      if (scheduleSubtitle) {
+        scheduleSubtitle.textContent = scheduleDates.length
+          ? 'الفصل الدراسي الأول • الدور الأول • ' + commandTimelineDateLabel(scheduleDates[0]) +
+            (scheduleDates.length > 1 ? ' — ' + commandTimelineDateLabel(scheduleDates[scheduleDates.length - 1]) : '')
+          : 'الفصل الدراسي الأول • الدور الأول • لا توجد اختبارات مجدولة';
+      }
       const totalT = state.teachers.omani.length + state.teachers.expat.length;
       const { peak, peakDate } = computePeakConcurrent(committees);
       const dailyRequirement = computeDailyStaffRequirement(committees);
