@@ -2385,6 +2385,34 @@ test("standby follows the active stages in each period after grades nine and ten
   await expect(page.locator("#stage-exams-grid")).toContainText("اختبار الحادي عشر الأخير");
 });
 
+
+test("standby pins from inactive periods do not block allocation after earlier stages finish", async ({ page }) => {
+  const payload = buildStagePeriodAndEarlyFinishPayload();
+  // This pin belongs to a period with no active exam on Monday. It must not
+  // reserve these teachers or make them unavailable for the live period.
+  payload.standbyManualByPeriod = {
+    "2026/12/21|2": payload.teachers.omani.concat(payload.teachers.expat).map(teacher => teacher.id)
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
+  ).at(-1).payload;
+  expect(saved.assignments).toHaveLength(5);
+  expect(saved.assignments.some(item => item.uid === "g11-later-day_c1")).toBe(true);
+  await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
+    .toContainText("الاحتياط (1 / 1)");
+  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+});
+
 function buildG11ClassSettingsPayload() {
   const teachers = Array.from({ length: 24 }, (_, index) => ({
     id: "g11-section-teacher-" + (index + 1),
