@@ -209,3 +209,134 @@ grant execute on function public.exam_control_reset_observers(text) to service_r
 
 comment on table exam_control.control_settings is
   'Singleton freeze switch for the isolated Final Exams module; readable and writable only by the exam-control service role.';
+
+
+-- Read the singleton settings through the private public-schema RPC gateway.
+-- This avoids exposing the isolated schema through the client-facing Data API.
+create or replace function public.exam_control_get_control_settings()
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  select jsonb_build_object(
+    'is_frozen', coalesce(s.is_frozen, false),
+    'updated_by', s.updated_by,
+    'updated_at', s.updated_at
+  )
+  from exam_control.control_settings as s
+  where s.id = 1
+  limit 1;
+$$;
+
+-- Reads are serialized against a freeze transition. The page is either read
+-- while the module is active, or receives an explicit frozen response.
+create or replace function public.exam_control_fetch_state()
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_is_frozen boolean;
+  v_state jsonb;
+begin
+  select s.is_frozen into v_is_frozen
+    from exam_control.control_settings as s
+   where s.id = 1
+   for share;
+
+  if coalesce(v_is_frozen, false) then
+    return jsonb_build_object('is_frozen', true);
+  end if;
+
+  select jsonb_build_object(
+    'payload', s.payload,
+    'revision', s.revision,
+    'updated_at', s.updated_at,
+    'updated_by', s.updated_by
+  ) into v_state
+    from exam_control.state as s
+   where s.id = 1
+   limit 1;
+
+  return v_state;
+end;
+$$;
+
+-- A save that started before a freeze holds a shared settings-row lock until
+-- it commits; a freeze waits for it. A save starting after freeze is rejected.
+create or replace function public.exam_control_save_state(
+  p_expected_revision bigint,
+  p_payload jsonb,
+  p_actor text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog
+as $$
+declare
+  v_is_frozen boolean;
+  v_current_revision bigint;
+  v_next_revision bigint;
+  v_updated_at timestamptz;
+begin
+  select s.is_frozen into v_is_frozen
+    from exam_control.control_settings as s
+   where s.id = 1
+   for share;
+
+  if coalesce(v_is_frozen, false) then
+    return jsonb_build_object('ok', false, 'frozen', true);
+  end if;
+
+  select s.revision
+    into v_current_revision
+    from exam_control.state as s
+   where s.id = 1
+   for update;
+
+  if not found then
+    if p_expected_revision <> 0 then
+      return jsonb_build_object('ok', false, 'conflict', true, 'revision', 0);
+    end if;
+
+    begin
+      insert into exam_control.state (id, payload, revision, updated_by, updated_at)
+      values (1, p_payload, 1, p_actor, now())
+      returning revision, updated_at into v_next_revision, v_updated_at;
+    exception when unique_violation then
+      select s.revision into v_current_revision
+        from exam_control.state as s where s.id = 1;
+      return jsonb_build_object('ok', false, 'conflict', true, 'revision', coalesce(v_current_revision, 1));
+    end;
+  else
+    if v_current_revision <> p_expected_revision then
+      return jsonb_build_object('ok', false, 'conflict', true, 'revision', v_current_revision);
+    end if;
+
+    update exam_control.state
+       set payload = p_payload,
+           revision = v_current_revision + 1,
+           updated_by = p_actor,
+           updated_at = now()
+     where id = 1
+     returning revision, updated_at into v_next_revision, v_updated_at;
+  end if;
+
+  insert into exam_control.audit_events (event_type, actor_name, target_name, revision, details)
+  values ('state_saved', p_actor, null, v_next_revision, jsonb_build_object('schema_version', 5));
+
+  return jsonb_build_object('ok', true, 'conflict', false, 'revision', v_next_revision, 'updated_at', v_updated_at);
+end;
+$$;
+
+revoke all on function public.exam_control_get_control_settings() from public, anon, authenticated;
+revoke all on function public.exam_control_fetch_state() from public, anon, authenticated;
+revoke all on function public.exam_control_save_state(bigint, jsonb, text) from public, anon, authenticated;
+grant execute on function public.exam_control_get_control_settings() to service_role;
+grant execute on function public.exam_control_fetch_state() to service_role;
+grant execute on function public.exam_control_save_state(bigint, jsonb, text) to service_role;
