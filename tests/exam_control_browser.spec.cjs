@@ -1083,7 +1083,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(arabicIdentity.fontFamily).toContain("IBM Plex Sans Arabic");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
-  await expect(page.locator("#exam-viewer-data-note")).toBeHidden();
+  await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
   const viewerBranding = await page.evaluate(() => ({
     markBackground: getComputedStyle(document.getElementById("exam-viewer-school-mark")).backgroundImage,
     controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage
