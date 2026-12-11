@@ -3107,3 +3107,55 @@ test("failed cross-day monitor exchange restores both assignments, locks and sta
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeEdit);
 });
 
+test("failed backup import leaves the current teacher directory unchanged", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const malformedBackup = {
+    ...EMPTY_EXAM_PAYLOAD,
+    teachers: { omani: [null], expat: [] }
+  };
+  await page.locator("#input-import-json").setInputFiles({
+    name: "malformed-exam-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(malformedBackup))
+  });
+  await expect(page.locator("#toast-container")).toContainText("هيكل ملف النسخة الاحتياطية غير مكتمل");
+
+  const teachersAfterFailedImport = await page.evaluate(() => state.teachers);
+  expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
+});
+
+test("malformed nested backup collections are rejected before changing exam state", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const before = await page.evaluate(() => JSON.parse(JSON.stringify({
+    teachers: state.teachers,
+    examSchedule: state.examSchedule,
+    examStages: state.examStages,
+    g11Selection: state.g11Selection,
+    assignments: state.assignments
+  })));
+
+  for (const [name, invalidFields] of [
+    ["invalid-g11-selection.json", { g11Selection: { malformed: "not-an-array" } }],
+    ["invalid-assignments.json", { assignments: [null] }]
+  ]) {
+    await expect(page.locator("#toast-container")).not.toContainText("هيكل ملف النسخة الاحتياطية غير مكتمل");
+    await page.locator("#input-import-json").setInputFiles({
+      name,
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ ...EMPTY_EXAM_PAYLOAD, ...invalidFields }))
+    });
+    await expect(page.locator("#toast-container")).toContainText("هيكل ملف النسخة الاحتياطية غير مكتمل");
+    const after = await page.evaluate(() => JSON.parse(JSON.stringify({
+      teachers: state.teachers,
+      examSchedule: state.examSchedule,
+      examStages: state.examStages,
+      g11Selection: state.g11Selection,
+      assignments: state.assignments
+    })));
+    expect(after).toEqual(before);
+  }
+});
