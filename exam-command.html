@@ -2169,10 +2169,14 @@
             };
           });
           recomputeDerivedState();
-        } else {
+        } else if (Number(parsed.schemaVersion) >= 6) {
+          // v6 backups explicitly store null after an intentional schedule reset.
+          // Legacy v5 backups may omit assignments; preserve the live allocation.
           state.assignments = null;
         }
-        if (parsed.lastDistributedAt == null) state.lastDistributedAt = null;
+        if (Number(parsed.schemaVersion) >= 6 && parsed.lastDistributedAt == null) {
+          state.lastDistributedAt = null;
+        }
         return true;
       },
       load() {
