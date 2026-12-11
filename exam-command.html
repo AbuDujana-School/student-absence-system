@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
 
@@ -342,7 +342,6 @@
     body.theme-light #exam-viewer-root .exam-viewer-filter{background:#f1f5f9!important;color:#172033!important;border-color:#64748b!important}
     body.theme-light #exam-viewer-root .exam-viewer-filter:hover{background:#e2e8f0!important}
     body.theme-light #exam-viewer-root .exam-viewer-filter.is-active{background:linear-gradient(135deg,#0f766e,#0d9488)!important;color:#fff!important;border-color:#0f766e!important}
-    body.theme-light #exam-viewer-data-note{background:#eff6ff!important;color:#1e3a8a!important;border-color:#93c5fd!important}
     body.theme-light #exam-viewer-empty{background:#fff!important;color:#334155!important;border-color:#cbd5e1!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-group{background:linear-gradient(145deg,#f8fafc,#eef2ff)!important;border-color:#94a3b8!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-heading{border-bottom-color:#cbd5e1!important;background:linear-gradient(110deg,#d1fae5,#dbeafe,#fef3c7)!important}
@@ -1657,11 +1656,6 @@
     body.theme-light #tab-schedule .bg-white\/15 { background: rgba(23,37,54,.06) !important; border-color: rgba(23,37,54,.12) !important; }
     body.theme-light #exam-viewer-root > header { background: rgba(250,247,239,.94) !important; }
     body.theme-light #exam-viewer-root > header h1 { color: #172536 !important; }
-    body.theme-light #exam-viewer-data-note {
-      color: #075985 !important;
-      background: #eff8ff !important;
-      border-color: #93c5fd !important;
-    }
     body.theme-light #exam-viewer-root > header p { color: #536577 !important; }
     body.theme-light #exam-viewer-root .exam-viewer-day-title,
     body.theme-light #exam-viewer-root .exam-viewer-grade-title { color: #172536 !important; }
@@ -1778,13 +1772,6 @@
     #exam-viewer-root main h2,
     #exam-viewer-root .exam-viewer-grade-title,
     #exam-viewer-root .exam-viewer-card-title,
-    #exam-viewer-root #exam-viewer-data-note {
-      display: block !important;
-      visibility: visible !important;
-      opacity: 1 !important;
-      -webkit-text-fill-color: currentColor;
-      unicode-bidi: plaintext;
-    }
     #exam-viewer-root > header h1 {
       color: #f8fbff !important;
       line-height: 1.55;
@@ -1820,10 +1807,6 @@
       color: #536577 !important;
       -webkit-text-fill-color: #536577 !important;
     }
-    body.theme-light #exam-viewer-root #exam-viewer-data-note {
-      color: #075985 !important;
-      -webkit-text-fill-color: #075985 !important;
-    }
     @media (max-width: 700px) {
       #exam-viewer-root > header h1 { font-size: 19px !important; }
       #exam-viewer-root > header p {
@@ -1853,6 +1836,253 @@
     }
   </style>
 
+<style id="exam-visual-refresh">
+body,body button,body input,body select,body textarea{font-family:"IBM Plex Sans Arabic",Arial,sans-serif!important;letter-spacing:0!important}body{font-size:16px;line-height:1.72}
+body:not(.theme-light):not(.exam-committees-viewer){background:linear-gradient(145deg,#101c29,#142535 60%,#102a2b)!important;color:#eef4f8!important}
+body.theme-light:not(.exam-committees-viewer){color-scheme:light!important;background:linear-gradient(145deg,#edf3f7,#f3f7fa 55%,#e8f0f4)!important;color:#1c3042!important}
+body.theme-light:not(.exam-committees-viewer) .glass-panel{background:linear-gradient(145deg,#fff,#f5f8fb)!important;border-color:#d4e0e8!important;color:#20384b!important;box-shadow:0 12px 30px rgba(31,55,73,.08)!important}
+body.theme-light:not(.exam-committees-viewer) .glass-light{background:#fff!important;color:#1c3042!important;border-color:#d6e1e9!important}
+body.theme-light:not(.exam-committees-viewer) .glass-panel :is(h1,h2,h3,h4,strong,b){color:#1c3042!important}
+body.theme-light:not(.exam-committees-viewer) .glass-panel :is(.text-slate-200,.text-slate-300,.text-slate-400){color:#52677a!important}
+body.theme-light:not(.exam-committees-viewer) #cmd-kpi-strip>.glass-panel,body.theme-light:not(.exam-committees-viewer) #cmd-operational-metrics .glass-panel{background:linear-gradient(145deg,#fff,#f0f5f8)!important}
+body.theme-light:not(.exam-committees-viewer) #cmd-alerts-box{background:linear-gradient(145deg,#fff,#f4f8fa)!important;border-color:#d8e2e8!important}
+body.theme-light:not(.exam-committees-viewer) .cmd-live-panel,body.theme-light:not(.exam-committees-viewer) #tab-home .stage-card{background:linear-gradient(145deg,#fff,#f0f5f8)!important;border-color:#d3dfe7!important;color:#1c3042!important}
+body.theme-light:not(.exam-committees-viewer) .cmd-live-panel :is(h3,strong,span,small,p){color:#263f53}
+body.theme-light:not(.exam-committees-viewer) .cmd-live-day,body.theme-light:not(.exam-committees-viewer) .timeline-day-btn{background:#f7fafc!important;color:#294256!important;border-color:#d4e0e8!important}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row{background:#f5f8fa!important;border-color:#d6e1e9!important}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-block{background:#edf3f7!important;border-color:#cbd9e2!important}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-heading :is(strong,span){color:#243e52!important}
+body.theme-light:not(.exam-committees-viewer) #btn-theme-toggle,body.theme-light:not(.exam-committees-viewer) #btn-print-menu,body.theme-light:not(.exam-committees-viewer) #btn-exam-refresh,body.theme-light:not(.exam-committees-viewer) #btn-back-school{color:#243b4f!important;background:#fff!important;border:1px solid #cbd9e2!important}
+body:not(.theme-light):not(.exam-committees-viewer) #btn-theme-toggle,body:not(.theme-light):not(.exam-committees-viewer) #btn-print-menu,body:not(.theme-light):not(.exam-committees-viewer) #btn-exam-refresh,body:not(.theme-light):not(.exam-committees-viewer) #btn-back-school{color:#edf5f8!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.17)!important}
+.schedule-day-heading strong{display:inline-block;font-size:21px;line-height:1.4}.schedule-day-date{display:inline-block;margin-inline-start:10px;font-size:17px;font-weight:800;direction:ltr;unicode-bidi:isolate}.schedule-day-count{font-size:14px;font-weight:700;color:#cbd5e1}
+html.exam-committees-viewer body,html.exam-committees-viewer body.theme-light{color-scheme:dark!important;background:#111e2b!important;background-image:linear-gradient(145deg,#111e2b,#142635 58%,#102b2b)!important;color:#f3f7fa!important}
+html.exam-committees-viewer #exam-viewer-root>header,html.exam-committees-viewer body.theme-light #exam-viewer-root>header{background:rgba(10,27,41,.96)!important;border-color:rgba(255,255,255,.13)!important}
+html.exam-committees-viewer #exam-viewer-root>header h1{color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:clamp(25px,3vw,32px)!important;line-height:1.35!important}
+html.exam-committees-viewer #exam-viewer-root main>section:first-child{background:linear-gradient(145deg,#1e3140,#152735)!important;border-color:rgba(190,211,224,.16)!important}
+html.exam-committees-viewer #exam-viewer-root main h2{color:#f4f8fb!important;-webkit-text-fill-color:#f4f8fb!important}
+html.exam-committees-viewer .exam-viewer-filter{min-height:48px;padding:11px 18px;border-radius:14px;font-size:16px!important;font-weight:700}
+html.exam-committees-viewer #exam-viewer-search{min-height:54px;padding:12px 16px;border-radius:14px;background:#0e1b28!important;color:#f5f8fb!important;font-size:18px!important}
+html.exam-committees-viewer #exam-viewer-search-box>label{color:#edf5f8!important;font-size:17px!important}
+html.exam-committees-viewer #exam-viewer-period-controls h3{color:#fff!important;font-size:22px!important}
+html.exam-committees-viewer .exam-viewer-day-group{padding:19px;border-radius:24px;background:linear-gradient(145deg,#172a39,#142432)!important;border-color:rgba(198,216,228,.22)!important}
+html.exam-committees-viewer .exam-viewer-day-heading{margin:-19px -19px 20px;padding:20px 22px;min-height:112px;background:linear-gradient(110deg,rgba(11,91,92,.4),rgba(26,69,91,.38),rgba(24,45,59,.32))!important}
+html.exam-committees-viewer .exam-viewer-day-title{color:#fff!important;font-size:clamp(28px,3.3vw,36px)!important;line-height:1.3!important}
+html.exam-committees-viewer .exam-viewer-day-date{color:#e1edf4!important;font-size:clamp(19px,2vw,23px)!important;font-weight:700;margin-top:5px}
+html.exam-committees-viewer .exam-viewer-day-date bdi{font-size:1.08em;font-variant-numeric:tabular-nums;color:#fff!important}
+html.exam-committees-viewer .exam-viewer-day-index{min-width:88px;min-height:78px;padding:9px 14px;border-radius:17px;display:flex;flex-direction:column;color:#fff0bf!important;background:linear-gradient(145deg,#8a6929,#5c481f)!important;border:1px solid rgba(245,218,151,.48)}
+html.exam-committees-viewer .exam-viewer-day-index small{font-size:15px;font-weight:600}html.exam-committees-viewer .exam-viewer-day-index b{font-size:24px;font-weight:800}
+html.exam-committees-viewer .exam-viewer-grade-section{padding:16px;border-radius:19px;background:rgba(255,255,255,.045)!important}
+html.exam-committees-viewer .exam-viewer-grade-heading{align-items:stretch;gap:12px;margin-bottom:15px;padding:5px 5px 14px}
+html.exam-committees-viewer .exam-viewer-grade-heading-main{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+html.exam-committees-viewer .exam-viewer-grade-title{color:#fff!important;font-size:clamp(22px,2.3vw,26px)!important}
+html.exam-committees-viewer .exam-viewer-grade-count{color:#d6e2e9!important;font-size:16px!important}
+html.exam-committees-viewer .exam-viewer-card{padding:19px!important;border-radius:18px!important}
+html.exam-committees-viewer .exam-viewer-card-title{font-size:21px!important;line-height:1.5}
+html.exam-committees-viewer .exam-viewer-class-code{min-width:82px;min-height:46px;padding:7px 15px;border-radius:13px;font-family:Arial,sans-serif!important;font-size:21px!important;font-weight:800;direction:ltr!important;unicode-bidi:isolate!important;writing-mode:horizontal-tb!important;text-align:center!important}
+html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(2)>div:first-child{font-size:14px!important;color:#4b6071!important}
+html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(2)>div:last-child{font-size:19px!important;line-height:1.5;color:#142b3b!important}
+html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(3){font-size:16px!important}html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(4){font-size:14px!important;line-height:1.6}
+.exam-viewer-timer-stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:9px;width:100%}
+.exam-viewer-timer{min-width:0;padding:12px 15px;border:1px solid rgba(148,210,204,.25);border-radius:15px;background:linear-gradient(135deg,rgba(12,69,73,.62),rgba(17,46,58,.78));color:#f5fbfc}
+.exam-viewer-timer-meta,.exam-viewer-timer-main{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.exam-viewer-timer-meta{color:#c9dce5;font-size:14px;font-weight:600}.exam-viewer-timer-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exam-viewer-timer-meta b{font-family:Arial,sans-serif;font-size:15px;direction:ltr;unicode-bidi:isolate}
+.exam-viewer-timer-main{margin-top:5px}.exam-viewer-timer-main span{color:#e6f0f3;font-size:14px;font-weight:600}
+.exam-viewer-timer-main strong{font-family:Arial,sans-serif;font-size:clamp(22px,2.2vw,28px);font-weight:800;font-variant-numeric:tabular-nums;color:#8ce3c8;direction:ltr;unicode-bidi:isolate}
+.exam-viewer-timer[data-timer-state="running"]{border-color:rgba(52,211,153,.55);background:linear-gradient(135deg,rgba(5,91,64,.64),rgba(16,51,55,.82))}
+.exam-viewer-timer[data-timer-state="finished"]{border-color:rgba(231,195,107,.45);background:linear-gradient(135deg,rgba(92,70,28,.58),rgba(50,45,33,.82))}
+.exam-viewer-audio-toggle{min-height:44px;border:1px solid rgba(158,223,211,.32);border-radius:13px;padding:9px 14px;background:rgba(13,148,136,.13);color:#d8f5ed;font-size:15px;font-weight:700}
+.exam-viewer-audio-toggle.is-enabled{background:#075c50;color:#fff;border-color:#4bd2b2}
+@media(max-width:700px){html.exam-committees-viewer .exam-viewer-day-heading{padding:15px 13px;min-height:100px}html.exam-committees-viewer .exam-viewer-day-index{min-width:76px;min-height:68px;padding:7px 10px}html.exam-committees-viewer .exam-viewer-day-title{font-size:27px!important}html.exam-committees-viewer .exam-viewer-day-date{font-size:18px!important}html.exam-committees-viewer .exam-viewer-card{padding:15px!important}html.exam-committees-viewer .exam-viewer-card-title{font-size:19px!important}html.exam-committees-viewer .exam-viewer-class-code{font-size:19px!important;min-height:42px}html.exam-committees-viewer .exam-viewer-grade-section{padding:12px}.exam-viewer-timer-main strong{font-size:24px}}
+
+
+/* Comfortable, print-like type scale for operational pages. */
+body:not(.exam-committees-viewer) #tab-home .text-xs,
+body:not(.exam-committees-viewer) #tab-stage .text-xs,
+body:not(.exam-committees-viewer) #tab-results .text-xs,
+body:not(.exam-committees-viewer) #tab-teachers .text-xs,
+body:not(.exam-committees-viewer) #tab-schedule .text-xs,
+body:not(.exam-committees-viewer) #tab-security .text-xs { font-size:14px !important; line-height:1.65 !important; }
+body:not(.exam-committees-viewer) #tab-home [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[11px]"] { font-size:13px !important; line-height:1.6 !important; }
+body:not(.exam-committees-viewer) header.no-print nav .nav-tab { min-height:44px; padding:9px 13px !important; font-size:14px !important; }
+@media (max-width:700px) {
+  body:not(.exam-committees-viewer) header.no-print nav .nav-tab {
+    min-height:48px !important;
+    padding:6px 3px !important;
+    font-size:12px !important;
+    line-height:1.35 !important;
+    white-space:normal !important;
+  }
+}
+body:not(.exam-committees-viewer) #tab-home .stage-card h3 { font-size:22px !important; line-height:1.45 !important; }
+body:not(.exam-committees-viewer) #tab-home .stage-card p { font-size:14px !important; line-height:1.65 !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-stage-choice { min-height:112px; padding:18px !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-stage-choice span:first-child { font-size:21px !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-field-label { font-size:15px !important; line-height:1.6 !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row input,
+body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row select { min-height:48px; font-size:16px !important; }
+body:not(.exam-committees-viewer) #btn-print-menu,
+body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9px 14px !important; font-size:14px !important; }
+
+/* Light-theme contrast and navigation controls. */
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-white:not(button):not(button *),
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-100:not(button):not(button *) { color:#20384b !important; }
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-200,
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-300,
+body.theme-light:not(.exam-committees-viewer) .glass-panel .text-slate-400 { color:#52677a !important; }
+body.theme-light:not(.exam-committees-viewer) header.no-print nav {
+  background:#e7eef3 !important;
+  border-color:#ccd9e2 !important;
+  box-shadow:0 6px 18px rgba(31,55,73,.08) !important;
+}
+body.theme-light:not(.exam-committees-viewer) header.no-print nav .nav-tab {
+  color:#385267 !important;
+  border-color:transparent !important;
+}
+body.theme-light:not(.exam-committees-viewer) header.no-print nav .nav-tab.nav-pill-active {
+  color:#fff !important;
+  background:linear-gradient(135deg,#0f766e,#0d9488) !important;
+  box-shadow:0 3px 9px rgba(15,118,110,.18) !important;
+}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-heading {
+  background:linear-gradient(90deg,#e2edf3,#eaf3f6) !important;
+  border-radius:12px;
+  padding:12px 14px;
+}
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-heading strong { color:#17394f !important;font-size:22px !important; }
+body.theme-light:not(.exam-committees-viewer) #tab-schedule .schedule-day-date { color:#214c64 !important;font-size:20px !important; }
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-heading {
+  background:linear-gradient(90deg,rgba(13,148,136,.15),rgba(30,64,90,.18));
+  border-radius:12px;
+  padding:12px 14px;
+}
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-heading strong { font-size:22px !important;color:#f8fafc !important; }
+body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-date { color:#d7e8f1 !important;font-size:20px !important; }
+
+/* Strongest-scope viewer surface lock: legacy light-mode rules must not recolor the dark committee canvas. */
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-group,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-group {
+  background:linear-gradient(145deg,#172a39 0%,#142432 100%) !important;
+  border-color:rgba(198,216,228,.24) !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-heading,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-heading {
+  background:linear-gradient(110deg,rgba(11,91,92,.43),rgba(26,69,91,.40),rgba(24,45,59,.36)) !important;
+  border-bottom-color:rgba(255,255,255,.14) !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-title,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-title {
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date span,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date bdi {
+  color:#e5f0f6 !important;
+  -webkit-text-fill-color:#e5f0f6 !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-index {
+  background:linear-gradient(145deg,#8a6929,#5c481f) !important;
+  color:#fff0bf !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section {
+  background:rgba(255,255,255,.045) !important;
+  border-color:rgba(198,216,228,.22) !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-count {
+  color:#d6e2e9 !important;
+  -webkit-text-fill-color:#d6e2e9 !important;
+}
+
+/* Raise the smallest operational labels to a readable, print-like minimum. */
+body:not(.exam-committees-viewer) #tab-home [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[11px]"] {
+  font-size:14px !important;
+  line-height:1.55 !important;
+}
+body:not(.exam-committees-viewer) header.no-print > div:first-child button,
+body:not(.exam-committees-viewer) header.no-print > div:first-child a {
+  min-height:42px;
+  font-size:14px !important;
+  line-height:1.4 !important;
+}
+/* Keep the committee-viewer controls on the same fixed navy canvas in both themes. */
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter:not(.is-active) {
+  background:#203747 !important;
+  color:#edf5f8 !important;
+  border-color:rgba(195,216,228,.28) !important;
+  -webkit-text-fill-color:#edf5f8 !important;
+  font-size:15px !important;
+  min-height:48px !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter:hover,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter:not(.is-active):hover {
+  background:#29485a !important;
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter.is-active,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter.is-active {
+  background:linear-gradient(135deg,#0f766e,#0d9488) !important;
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+  border-color:#38b5a5 !important;
+}
+html.exam-committees-viewer body #exam-viewer-root #exam-viewer-count {
+  color:#e6f7f3 !important;
+  -webkit-text-fill-color:#e6f7f3 !important;
+  font-size:16px !important;
+}
+html.exam-committees-viewer body #exam-viewer-root header a[data-return-school] {
+  color:#d9e8ef !important;
+  -webkit-text-fill-color:#d9e8ef !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+}
+html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > label {
+  color:#eff6fa !important;
+  -webkit-text-fill-color:#eff6fa !important;
+  font-size:16px !important;
+}
+@media(max-width:700px) {
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter {
+    min-height:46px !important;
+    padding:8px 7px !important;
+    font-size:14px !important;
+    line-height:1.45 !important;
+  }
+}
+
+</style>
 </head>
 <body class="flex flex-col exam-booting">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
@@ -1877,7 +2107,7 @@
           <div id="exam-viewer-school-mark" class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
           <div>
             <h1 class="text-lg sm:text-2xl font-black text-white">الاختبارات النهائية</h1>
-            <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">مدرسة أبو دجانة الأنصاري • عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
+            
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -1891,10 +2121,9 @@
       <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-black text-white">استعراض لجان الاختبارات</h2>
-            <p class="text-xs text-slate-300 mt-1">اختر الصف وفترة الاختبار، أو اعرض جميع الأيام مرتبة حسب التاريخ والصف.</p>
+            <h2 class="text-xl sm:text-2xl font-black text-white">استعراض لجان الاختبارات</h2>
           </div>
-          <span id="exam-viewer-count" class="rounded-full px-3 py-1.5 text-xs font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span>
+          <div class="flex flex-wrap items-center gap-2"><button id="exam-viewer-audio-toggle" type="button" aria-pressed="false" class="exam-viewer-audio-toggle">♫ تفعيل التنبيه الصوتي</button><span id="exam-viewer-count" class="rounded-full px-4 py-2 text-sm font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span></div>
         </div>
         <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
           <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">جميع الصفوف</button>
@@ -1903,18 +2132,18 @@
           <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">الصف الحادي عشر</button>
         </div>
         <div id="exam-viewer-search-box" class="space-y-1.5">
-          <label for="exam-viewer-search" class="block text-xs font-extrabold text-slate-200">بحث في المادة أو اسم المراقب</label>
+          <label for="exam-viewer-search" class="block text-base font-extrabold text-slate-100">بحث في اسم المادة أو اسم المراقب</label>
           <div class="flex items-center gap-2">
             <input id="exam-viewer-search" type="search" inputmode="search" autocomplete="off"
               placeholder="اكتب اسم المادة أو المراقب..."
               class="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950/35 px-3 py-3 text-sm font-bold text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-300/20" />
             <button id="exam-viewer-search-clear" type="button" class="hidden shrink-0 rounded-xl border border-white/15 bg-white/10 px-3 py-3 text-xs font-extrabold text-slate-100 hover:bg-white/15" aria-label="مسح البحث">مسح</button>
           </div>
-          <p id="exam-viewer-search-hint" class="text-[10px] leading-5 text-slate-400">يبحث في المواد وأسماء المراقبين ضمن الصف والفترة المحددين. لا يغيّر التوزيع.</p>
+          
         </div>
         <div class="border-t border-white/10 pt-4 space-y-3">
           <div id="exam-viewer-period-controls" class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-extrabold text-white">فترة الاختبارات</h3>
+            <h3 class="text-xl font-black text-white">فترة الاختبارات</h3>
             <div id="exam-viewer-date-filters" class="flex flex-wrap gap-2">
               <button type="button" data-view-date="all" aria-pressed="true" class="exam-viewer-filter is-active">الجميع</button>
               <button type="button" data-view-date="today" aria-pressed="false" class="exam-viewer-filter">اليوم</button>
@@ -1934,8 +2163,7 @@
             <button id="exam-viewer-apply-range" type="button" class="rounded-xl px-5 py-2.5 text-xs font-extrabold text-white" style="background:#0f766e">عرض الفترة</button>
           </div>
         </div>
-        <div id="exam-viewer-data-note" class="rounded-xl border border-sky-300/20 px-3 py-2 text-xs leading-6 text-sky-100" style="background:rgba(14,165,233,.08)" aria-live="polite"></div>
-      </section>
+              </section>
 
       <section class="space-y-3">
         <div id="exam-viewer-list" class="space-y-6" aria-live="polite"></div>
@@ -2315,13 +2543,10 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-xl font-black text-white">إدارة جدول الاختبارات الرسمي</h2>
-            <p class="text-sm text-slate-300 mt-1">اختر الصف ثم راجع أيام الاختبارات وفتراتها. ينتهي جدول كل مرحلة وفق آخر يوم اختبار لها، دون إنشاء لجان في الأيام التالية.</p>
           </div>
           <span id="schedule-record-count" class="bg-teal-400/15 text-teal-200 border border-teal-300/30 rounded-full px-3 py-1 text-xs font-bold">29 اختباراً</span>
         </div>
-        <div class="mt-4 rounded-xl bg-amber-400/10 border border-amber-300/30 p-3 text-amber-100 text-xs leading-6">
-          ⚠️ تعديل مادة أو تاريخ أو وقت اختبار مرتبط بتكليفات قائمة يعلّم التوزيع بأنه يحتاج مراجعة وإعادة اعتماد. لا تُحذف تكليفات المراقبين تلقائياً، ولا يمكن حذف اختبار له تكليفات قائمة.
-        </div>
+
       </div>
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
@@ -4201,6 +4426,49 @@
       return examClassCode(committee.grade, committee.committeeNum);
     }
 
+    function examViewerDateTimeEpoch(dateValue,timeValue) {
+      const d=examViewerDateKey(dateValue).split('/'),t=String(timeValue||'').split(':');
+      if(d.length!==3||t.length!==2)return 0;
+      const h=Number(t[0]),m=Number(t[1]);
+      if(!Number.isInteger(h)||!Number.isInteger(m)||h<0||h>23||m<0||m>59)return 0;
+      const stamp=Date.parse(d[0]+'-'+d[1].padStart(2,'0')+'-'+d[2].padStart(2,'0')+'T'+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':00+04:00');
+      return Number.isFinite(stamp)?stamp:0;
+    }
+    function formatExamViewerCountdown(ms) {
+      const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor((t%3600)/60),s=t%60;
+      return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':');
+    }
+    let examViewerAudioEnabled=false,examViewerAudioContext=null,examViewerTimerLastNow=Date.now();
+    const examViewerRungSessions=new Set();
+    function playExamViewerEndTone() {
+      if(!examViewerAudioEnabled||!examViewerAudioContext)return;
+      const ctx=examViewerAudioContext,base=ctx.currentTime+.02;
+      [880,660,880].forEach(function(freq,i){
+        const osc=ctx.createOscillator(),gain=ctx.createGain(),at=base+i*.32;
+        osc.type='sine';osc.frequency.setValueAtTime(freq,at);
+        gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.18,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+.24);
+        osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.26);
+      });
+    }
+    function updateExamViewerTimers() {
+      const now=Date.now(),before=examViewerTimerLastNow,sessions=new Map();
+      getExamViewerRecords().forEach(function(r){
+        const key=[r.examId||r.uid,r.date,r.start,r.end].join('|');
+        if(!sessions.has(key))sessions.set(key,{key,end:examViewerDateTimeEpoch(r.date,r.end)});
+      });
+      sessions.forEach(function(s){
+        if(s.end&&before<s.end&&now>=s.end&&!examViewerRungSessions.has(s.key)){examViewerRungSessions.add(s.key);playExamViewerEndTone();}
+      });
+      document.querySelectorAll('#exam-viewer-list [data-countdown-timer]').forEach(function(el){
+        const start=Number(el.dataset.startAt),end=Number(el.dataset.endAt),label=el.querySelector('[data-countdown-state]'),clock=el.querySelector('[data-countdown-clock]');
+        if(!start||!end||end<=start||!label||!clock)return;
+        if(now<start){label.textContent='يبدأ الاختبار بعد';clock.textContent=formatExamViewerCountdown(start-now);el.dataset.timerState='upcoming';}
+        else if(now<end){label.textContent='الاختبار جارٍ • الوقت المتبقي';clock.textContent=formatExamViewerCountdown(end-now);el.dataset.timerState='running';}
+        else{label.textContent='انتهى وقت الاختبار';clock.textContent='00:00:00';el.dataset.timerState='finished';}
+      });
+      examViewerTimerLastNow=now;
+    }
+
     function getExamViewerRecords() {
       const assignedByUid = new Map((state.assignments || []).map(function (item) { return [item.uid, item]; }));
       return getActiveCommittees().map(function (scheduled) {
@@ -4288,7 +4556,6 @@
       const list = document.getElementById("exam-viewer-list");
       const empty = document.getElementById("exam-viewer-empty");
       const count = document.getElementById("exam-viewer-count");
-      const note = document.getElementById("exam-viewer-data-note");
       const rangePanel = document.getElementById("exam-viewer-range-panel");
       const searchInput = document.getElementById("exam-viewer-search");
       const searchClear = document.getElementById("exam-viewer-search-clear");
@@ -4312,14 +4579,6 @@
         button.setAttribute("aria-pressed", String(active));
       });
       rangePanel.classList.toggle("hidden", examViewerDateFilter !== "range");
-
-      if (state.distributionDirty) {
-        note.textContent = "تنبيه: توجد تعديلات في بيانات الاختبارات لم يُعتمد توزيع المراقبة بعدها. راجع لوحة التحكم قبل الاعتماد النهائي.";
-      } else if (!state.assignments || !state.assignments.length) {
-        note.textContent = "تُعرض مواعيد اللجان المعتمدة في جدول الاختبارات. ستظهر أسماء المراقبين هنا بعد حفظ التوزيع من لوحة التحكم.";
-      } else {
-        note.textContent = "هذه واجهة اطلاع فقط. بيانات اللجان وأسماء المراقبين تُحدّث من لوحة تحكم كنترول الاختبارات النهائية.";
-      }
 
       if (examViewerDateFilter === "range" &&
           (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo)) {
@@ -4392,23 +4651,34 @@
         }).join("");
         const cardsContent = gradeRecords.length
           ? '<div class="grid grid-cols-1 gap-3">' + cards + '</div>'
-          : '<div class="rounded-xl border border-dashed border-slate-300 bg-white/65 px-3 py-6 text-center text-xs font-bold text-slate-500">لا توجد لجان لهذا الصف في هذا اليوم</div>';
-        return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key +
-          '" data-grade-tone="' + grade.tone + '">' +
-            '<header class="exam-viewer-grade-heading">' +
-              '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' +
-                grade.title +
-              '</h4>' +
-              '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة في هذا اليوم</span>' +
-            '</header>' +
-            cardsContent +
-          '</section>';
+          : '<div class="rounded-xl border border-dashed border-slate-300 bg-white/65 px-3 py-6 text-center text-sm font-bold text-slate-500">لا توجد لجان لهذا الصف في هذا اليوم</div>';
+        const timerSessions = new Map();
+        gradeRecords.forEach(function(item) {
+          const sessionKey = [item.examId || item.uid, item.date, item.start, item.end].join('|');
+          if (!timerSessions.has(sessionKey)) timerSessions.set(sessionKey, {
+            key:sessionKey, date:item.date, start:item.start, end:item.end,
+            startAt:examViewerDateTimeEpoch(item.date,item.start), endAt:examViewerDateTimeEpoch(item.date,item.end), subjects:new Set()
+          });
+          if (item.subject) timerSessions.get(sessionKey).subjects.add(item.subject);
+        });
+        const timersMarkup = Array.from(timerSessions.values()).sort((a,b)=>(a.startAt||0)-(b.startAt||0)).map(function(session) {
+          const subjectLabel = session.subjects.size===1 ? Array.from(session.subjects)[0] : (session.subjects.size>1 ? 'اختبارات متعددة' : 'الاختبار');
+          return '<div class="exam-viewer-timer" data-countdown-timer data-countdown-key="' + SecurityUtils.escapeHtml(session.key) + '" data-start-at="' + String(session.startAt||0) + '" data-end-at="' + String(session.endAt||0) + '">' +
+            '<div class="exam-viewer-timer-meta"><span>' + SecurityUtils.escapeHtml(subjectLabel) + '</span><b>' + SecurityUtils.escapeHtml(session.start) + ' – ' + SecurityUtils.escapeHtml(session.end) + '</b></div>' +
+            '<div class="exam-viewer-timer-main"><span data-countdown-state>موعد الاختبار</span><strong data-countdown-clock>--:--:--</strong></div></div>';
+        }).join('');
+        return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key + '" data-grade-tone="' + grade.tone + '">' +
+          '<header class="exam-viewer-grade-heading"><div class="exam-viewer-grade-heading-main">' +
+            '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' + grade.title + '</h4>' +
+            '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة</span></div>' +
+            (timersMarkup ? '<div class="exam-viewer-timer-stack">' + timersMarkup + '</div>' : '') +
+          '</header>' + cardsContent + '</section>';
       }).join("");
 
         return '<section class="exam-viewer-day-group" data-view-day="' + SecurityUtils.escapeHtml(examViewerDateKey(dayGroup.date)) + '">' +
           '<header class="exam-viewer-day-heading">' +
             '<div class="exam-viewer-day-heading-main">' +
-              '<span class="exam-viewer-day-index">اليوم<br>' + examViewerDayOrdinal(dayIndex) + '</span>' +
+              '<span class="exam-viewer-day-index"><small>اليوم</small><b>' + examViewerDayOrdinal(dayIndex) + '</b></span>' +
               '<div class="min-w-0">' +
                 '<h3 class="exam-viewer-day-title">' + SecurityUtils.escapeHtml(dayGroup.day || "يوم الاختبار") + '</h3>' +
                 '<p class="exam-viewer-day-date"><span>التاريخ</span><bdi dir="ltr">' +
@@ -4494,7 +4764,17 @@
           document.getElementById("exam-viewer-modal").classList.add("hidden");
         }
       });
+      const audioToggle=document.getElementById('exam-viewer-audio-toggle');
+      audioToggle?.addEventListener('click',async function(){
+        if(examViewerAudioEnabled){examViewerAudioEnabled=false;audioToggle.setAttribute('aria-pressed','false');audioToggle.textContent='♫ تفعيل التنبيه الصوتي';audioToggle.classList.remove('is-enabled');return;}
+        const AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC){audioToggle.textContent='الصوت غير مدعوم';return;}
+        try{examViewerAudioContext=examViewerAudioContext||new AC();await examViewerAudioContext.resume();examViewerAudioEnabled=true;audioToggle.setAttribute('aria-pressed','true');audioToggle.textContent='♫ التنبيه الصوتي مفعّل';audioToggle.classList.add('is-enabled');}
+        catch(_){audioToggle.textContent='تعذر تفعيل الصوت';}
+      });
       renderExamViewer();
+      updateExamViewerTimers();
+      window.setInterval(updateExamViewerTimers,1000);
     }
 
     function computePeakConcurrent(committees) {
@@ -6214,16 +6494,13 @@
         SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
       stageList.innerHTML = fixedStages.map(stage => {
         const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
-        const lastDate = exams.length ? exams[exams.length - 1].date : '';
         const active = stage.id === scheduleManagerStageId;
         const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
-        const note = stage.id === 'grade11' ? 'تحكم مستقل في الشعب والمواد والمجموعات' : 'جميع الشعب تدخل تلقائيًا في كل اختبار';
-        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right rounded-2xl border-2 p-3 sm:p-4 transition ' +
+        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="schedule-stage-choice text-right rounded-2xl border-2 p-4 sm:p-5 transition ' +
           (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
-          '<div class="flex items-center justify-between gap-2"><span class="text-lg font-black text-white">' + title + '</span>' +
-          '<span class="rounded-xl px-3 py-1 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
-          '<div class="mt-2 text-[11px] text-slate-200">' + exams.length + ' اختبارات • ' + note + '</div>' +
-          '<div class="mt-1 text-[10px] text-slate-300">' + (lastDate ? 'آخر اختبار: ' + SecurityUtils.escapeHtml(lastDate) : 'لا توجد اختبارات') + '</div></button>';
+          '<div class="flex items-center justify-between gap-2"><span class="text-xl font-black text-white">' + title + '</span>' +
+          '<span class="rounded-xl px-3 py-1.5 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
+          '<div class="mt-3 text-base font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div></button>';
       }).join('');
 
       const title = selectedStage
@@ -6249,19 +6526,19 @@
           return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
             '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
-              '<label class="text-[11px] text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
-              '<label class="text-[11px] text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-xs">' + periodOptions + '</select></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base">' + periodOptions + '</select></label>' +
               '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
                 '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
         }).join('');
-        return '<section class="rounded-2xl border border-white/15 bg-slate-950/20 p-3 sm:p-4 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">' +
-            '<div class="font-black text-white">' + SecurityUtils.escapeHtml(day) + ' <span class="text-xs text-slate-300">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
-            '<span class="text-[10px] font-bold text-slate-300">' + dayExams.length + ' فترات اختبار مسجلة</span></div>' +
+        return '<section class="schedule-day-block rounded-2xl border border-white/15 bg-slate-950/20 p-4 sm:p-5 space-y-3">' +
+          '<div class="schedule-day-heading flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">' +
+            '<div class="font-black text-white"><strong>' + SecurityUtils.escapeHtml(day) + '</strong> <span class="schedule-day-date">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
+            '<span class="schedule-day-count">' + dayExams.length + ' فترات اختبار</span></div>' +
           examHtml + '</section>';
       }).join('');
       rows.innerHTML = dayHtml || '<p class="text-sm text-slate-300 rounded-xl border border-white/15 bg-white/5 p-4">لا توجد اختبارات لهذا الصف بعد. أضف اختبارًا لتحديد تاريخه وفترته.</p>';

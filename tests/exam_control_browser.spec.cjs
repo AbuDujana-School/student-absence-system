@@ -962,6 +962,79 @@ test("exam viewer search filters by subject and assigned monitor without changin
 });
 
 
+test("exam viewer countdown follows the official stage date and time and sounds once at the end", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-20T03:59:00.000Z") }); // 07:59 in Muscat
+  await page.addInitScript(() => {
+    window.__examAudioOscillators = 0;
+    window.AudioContext = class {
+      constructor() { this.currentTime = 0; this.destination = {}; }
+      resume() { return Promise.resolve(); }
+      createOscillator() {
+        window.__examAudioOscillators += 1;
+        return {
+          type: "sine",
+          frequency: { setValueAtTime() {} },
+          connect() {},
+          start() {},
+          stop() {}
+        };
+      }
+      createGain() {
+        return {
+          gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+          connect() {}
+        };
+      }
+    };
+  });
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 1, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [2], sortOrder: 2, tone: "grade10" },
+      { id: "grade11", label: "حادي عشر", sections: 1, committeeNumbers: [3], sortOrder: 3, tone: "grade11" }
+    ],
+    examSchedule: [{
+      id: "countdown-math-exam",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      start: "08:00",
+      end: "09:30",
+      startMin: 480,
+      endMin: 570,
+      hours: 1.5,
+      subject: "الرياضيات"
+    }],
+    assignments: []
+  };
+  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const timer = page.locator("#exam-viewer-list [data-countdown-timer]").first();
+  await expect(timer).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("يبدأ الاختبار بعد");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:01:00");
+  await page.locator("#exam-viewer-audio-toggle").click();
+  await expect(page.locator("#exam-viewer-audio-toggle")).toHaveAttribute("aria-pressed", "true");
+
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
+  await expect(timer).toHaveAttribute("data-timer-state", "running");
+  await expect(timer.locator("[data-countdown-state]")).toContainText("الاختبار جارٍ");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveText("01:30:00");
+
+  await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
+  await expect(timer).toHaveAttribute("data-timer-state", "finished");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى وقت الاختبار");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:00:00");
+  expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
+});
+
 test("exam viewer today and tomorrow filters always use Asia/Muscat dates", async ({ page }) => {
   // 21:30 UTC on Dec 19 is already 01:30 on Dec 20 in Muscat.
   await page.clock.install({ time: new Date("2026-12-19T21:30:00.000Z") });
@@ -999,32 +1072,30 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(desktopColumns).toBe(3);
   const arabicIdentity = await page.evaluate(() => {
     const title = document.querySelector("#exam-viewer-root > header h1");
-    const school = document.querySelector("#exam-viewer-root > header p");
+    const subtitle = document.querySelector("#exam-viewer-root > header p");
     const titleStyle = getComputedStyle(title);
-    const schoolStyle = getComputedStyle(school);
+    const fontStyle = getComputedStyle(document.body);
     return {
       title: title.textContent.trim(),
-      school: school.textContent.trim(),
+      subtitleCount: subtitle ? 1 : 0,
       titleVisible: titleStyle.display !== "none" && titleStyle.visibility === "visible" &&
         Number(titleStyle.opacity) > 0 && title.getBoundingClientRect().height > 0,
-      schoolVisible: schoolStyle.display !== "none" && schoolStyle.visibility === "visible" &&
-        Number(schoolStyle.opacity) > 0 && school.getBoundingClientRect().height > 0
+      fontFamily: fontStyle.fontFamily
     };
   });
-  expect(arabicIdentity.title).toContain("الاختبارات النهائية");
-  expect(arabicIdentity.school).toContain("مدرسة أبو دجانة الأنصاري");
+  expect(arabicIdentity.title).toBe("الاختبارات النهائية");
+  expect(arabicIdentity.subtitleCount).toBe(0);
   expect(arabicIdentity.titleVisible).toBe(true);
-  expect(arabicIdentity.schoolVisible).toBe(true);
+  expect(arabicIdentity.fontFamily).toContain("IBM Plex Sans Arabic");
+  await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
+  await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
+  await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
   const viewerBranding = await page.evaluate(() => ({
     markBackground: getComputedStyle(document.getElementById("exam-viewer-school-mark")).backgroundImage,
-    controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage,
-    noteColor: getComputedStyle(document.getElementById("exam-viewer-data-note")).color,
-    noteBackground: getComputedStyle(document.getElementById("exam-viewer-data-note")).backgroundColor
+    controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage
   }));
   expect(viewerBranding.markBackground).toContain("linear-gradient");
   expect(viewerBranding.controlBackground).toContain("linear-gradient");
-  expect(viewerBranding.noteColor).toBe("rgb(7, 89, 133)");
-  expect(viewerBranding.noteBackground).toBe("rgb(239, 248, 255)");
   const stageCardAccents = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => {
       const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
