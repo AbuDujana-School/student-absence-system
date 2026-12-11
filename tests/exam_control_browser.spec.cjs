@@ -851,6 +851,13 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
+  const desktopWidth = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  expect(desktopWidth.document).toBeLessThanOrEqual(desktopWidth.viewport + 1);
+  // Keep a viewport-only capture as the visual truth for sticky/full-page layouts.
+  await page.screenshot({ path: path.join(output, "viewer-desktop-viewport.png"), animations: "disabled" });
   await page.screenshot({ path: path.join(output, "viewer-desktop.png"), fullPage: true, animations: "disabled" });
 
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -868,6 +875,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(mobileLayout.gridColumns).toBe(1);
   expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
   expect(mobileLayout.filterColumns).toBe(2);
+  await page.screenshot({ path: path.join(output, "viewer-mobile-viewport.png"), animations: "disabled" });
   await page.screenshot({ path: path.join(output, "viewer-mobile.png"), fullPage: true, animations: "disabled" });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
