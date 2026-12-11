@@ -1276,17 +1276,10 @@ test("teacher directory filters and department cards remain readable in dark and
   const themeDiagnostics = await page.evaluate(() => {
     const rows = Array.from(document.querySelectorAll("#tbody-manage-teachers tr.teacher-directory-group-heading"));
     const first = rows[0];
-    let helperCallError = null;
-    try {
-      if (typeof applyTeacherDirectoryGroupTheme === "function") applyTeacherDirectoryGroupTheme(true);
-    } catch (error) {
-      helperCallError = String(error?.stack || error);
-    }
     return {
       bodyClass: document.body.className,
       rowCount: rows.length,
       helperType: typeof applyTeacherDirectoryGroupTheme,
-      helperCallError,
       inlineRowStyle: first?.getAttribute("style") || null,
       rowBackground: first ? getComputedStyle(first).backgroundColor : null,
       cellBackground: first?.querySelector("td") ? getComputedStyle(first.querySelector("td")).backgroundColor : null,
