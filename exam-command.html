@@ -1173,6 +1173,9 @@
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+    /* Keep the first and last time labels fully inside the scrollable axis. */
+    .cmd-live-time-axis span:first-child { transform: translateX(0); }
+    .cmd-live-time-axis span:last-child { transform: translateX(100%); }
     .cmd-live-lane {
       min-height: 72px;
       border-bottom: 1px solid rgba(255,255,255,.075);
