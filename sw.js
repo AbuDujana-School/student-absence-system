@@ -1,5 +1,5 @@
-// 2026-12-12: precache the standalone Exam Control teacher-rules module for offline use.
-const CACHE_NAME = 'abudujana-app-v115';
+// 2026-12-12: precache the expanded teacher directory classification rules for offline use.
+const CACHE_NAME = 'abudujana-app-v116';
 const APP_SHELL = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ const STARTUP_ASSETS = [
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-1',
-  './exam-command-rules.js?v=20261212-rules-1',
+  './exam-command-rules.js?v=20261212-rules-2',
   './exam-command-viewer.js?v=20261212-viewer-1',
   './exam-command-reports.js?v=20261212-reports-1',
   './exam-command-allocation.js?v=20261212-allocation-1',
