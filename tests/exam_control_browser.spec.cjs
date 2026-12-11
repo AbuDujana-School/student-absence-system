@@ -164,6 +164,7 @@ async function openSchoolIntegration(page, options = {}) {
   const calls = [];
   const token = "b".repeat(64);
   let isFrozen = options.frozen === true;
+  calls.setFrozen = frozen => { isFrozen = frozen === true; };
   await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
@@ -559,6 +560,21 @@ test("teacher with viewing grant sees the exam home entry but not admin controls
   await page.locator("#sec-security").evaluate(element => element.classList.remove("hidden"));
   await expect.poll(() => calls.some(call => call.action === "get_control_settings")).toBe(true);
   await expect(page.locator("#examFinalSecurityPanel")).toBeHidden();
+});
+
+test("an active school dashboard removes its exam entry after a remote freeze", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-11T09:00:00.000Z") });
+  const calls = await openSchoolIntegration(page, { role: "teacher" });
+  const entry = page.locator("#examControlDashboardCard");
+  await expect(entry).toBeVisible({ timeout: 10000 });
+
+  // Simulate the general administrator freezing the module from another session.
+  // The school dashboard remains open and focused; the periodic access-only
+  // check must remove its stale entry without requiring a reload or focus event.
+  calls.setFrozen(true);
+  await page.clock.fastForward(60000);
+  await expect(entry).toHaveCount(0, { timeout: 5000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
 });
 
 test("teacher without final-exam viewing permission does not receive the home entry", async ({ page }) => {
