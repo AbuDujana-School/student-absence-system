@@ -5415,10 +5415,10 @@
 
     function markDistributionDirty(reason) {
       if (!requireExamManageAccess()) return false;
-      if (state.assignments) {
-        state.distributionDirty = true;
-        if (reason) logAudit('تعديل بيانات', `${reason} (يحتاج إعادة توزيع)`);
-      }
+      // Keep the manager gate, but invalidate the plan after every teacher-data
+      // change, including before the first allocation exists.
+      state.distributionDirty = true;
+      if (reason) logAudit('تعديل بيانات', `${reason} (التوزيع يحتاج إعادة احتساب)`);
       StorageManager.save();
       renderDirtyState();
       renderDashboard();

@@ -3820,3 +3820,49 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v96'");
 });
+
+test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [{
+      id: "pre-allocation-nationality",
+      name: "معلم لم يوزع بعد",
+      nat: "غير محدد",
+      nationalityNeedsReview: true,
+      subject: "الرياضيات",
+      excludedDates: []
+    }],
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const nationalityButton = page.locator('#tbody-manage-teachers [data-toggle-nat="pre-allocation-nationality"]');
+  await expect(nationalityButton).toContainText("حدد الجنسية");
+  const before = await page.evaluate(() => ({
+    dirty: state.distributionDirty,
+    assignments: state.assignments,
+    auditCount: state.auditLog.length
+  }));
+  expect(before.dirty).toBe(false);
+  expect(before.assignments).toBeNull();
+
+  const savesBeforeEdit = calls.filter(call => call.action === "save_state").length;
+  await nationalityButton.click();
+
+  await expect.poll(() => page.evaluate(() => state.distributionDirty)).toBe(true);
+  const after = await page.evaluate(() => ({
+    dirty: state.distributionDirty,
+    nationality: [...state.teachers.omani, ...state.teachers.expat].find(t => t.id === "pre-allocation-nationality")?.nat,
+    nationalityNeedsReview: [...state.teachers.omani, ...state.teachers.expat].find(t => t.id === "pre-allocation-nationality")?.nationalityNeedsReview,
+    auditCount: state.auditLog.length
+  }));
+  expect(after.dirty).toBe(true);
+  expect(after.nationality).toBe("عماني");
+  expect(after.nationalityNeedsReview).toBe(false);
+  expect(after.auditCount).toBeGreaterThan(before.auditCount);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBeforeEdit);
+});
