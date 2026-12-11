@@ -22,7 +22,8 @@ const STARTUP_ASSETS = [
 ];
 // The standalone Exam Control stylesheet must be available to the offline viewer.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261212-external-styles-1'
+  './exam-command.css?v=20261212-external-styles-1',
+  './exam-command-core.js?v=20261212-core-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
