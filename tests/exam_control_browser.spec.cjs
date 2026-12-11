@@ -2682,7 +2682,8 @@ test("session handoff is limited to the authorized same-origin popup", () => {
   expect(integration).toMatch(/examControlSessionHandoffWindows\.set\(child/);
   expect(integration).toMatch(/event\.origin !== window\.location\.origin/);
   expect(integration).toMatch(/examControlSessionHandoffWindows\.get\(event\.source\)/);
-  expect(integration).toMatch(/window\.open\('about:blank', '_blank'\)/);
+  expect(integration).toMatch(/window\.open\('about:blank', popupName\)/);
+  expect(integration).toMatch(/const popupName = 'exam-control-session-'/);
   expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
   expect(examPage).toMatch(/event\.source !== window\.opener/);
   expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
