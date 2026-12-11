@@ -48,7 +48,9 @@
   }
 
   function openExamControl(mode) {
-    const path = './exam-command.html?mode=' + (mode === 'admin' ? 'admin' : 'viewer');
+    const path = mode === 'admin'
+      ? './exam-command.html?mode=admin'
+      : './exam-command.html?mode=viewer';
     const token = memoryOnlySessionToken();
     if (!token) {
       window.location.href = path;
