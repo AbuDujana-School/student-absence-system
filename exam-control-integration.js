@@ -298,6 +298,10 @@
         }
       } finally {
         permissionSyncPromise = null;
+        const currentName = document.getElementById('permTeacherName')?.textContent?.trim() || '';
+        if (modal.isConnected && !modal.classList.contains('hidden') && currentName && currentName !== name) {
+          Promise.resolve().then(syncLegacyTeacherExamPermissions);
+        }
       }
     })();
     return permissionSyncPromise;
