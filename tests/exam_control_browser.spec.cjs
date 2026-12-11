@@ -298,11 +298,6 @@ test("memory-only school session is handed off once to the exam-control window",
   expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
   expect(new URL(popup.url()).hash).toBe("");
 
-  // Multiple API calls in the child must reuse its in-memory token cache.
-  const popupAccessCalls = calls.filter(call => call.action === "get_access").length;
-  await popup.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect.poll(() => calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(popupAccessCalls);
-
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
 });
@@ -2740,6 +2735,10 @@ test("session handoff is limited to the authorized same-origin popup", () => {
   expect(integration).toMatch(/examControlSessionHandoffWindows\.get\(event\.source\)/);
   expect(integration).toMatch(/window\.open\('about:blank', popupName\)/);
   expect(integration).toMatch(/const popupName = 'exam-control-session-'/);
+  expect(integration).toMatch(/new BroadcastChannel\(channelName\)/);
+  expect(integration).toMatch(/destination\.hash = 'exam-session=' \+ handoffId/);
+  expect(examPage).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
+  expect(examPage).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
   expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
   expect(examPage).toMatch(/event\.source !== window\.opener/);
   expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
