@@ -10,3 +10,6 @@ verify_jwt = false
 
 [functions.send-teacher-lesson-notifications]
 verify_jwt = false
+
+[functions.exam-control]
+verify_jwt = false
