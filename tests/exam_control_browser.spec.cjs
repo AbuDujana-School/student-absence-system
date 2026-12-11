@@ -511,6 +511,13 @@ test("final exams home entry is separate from the Control Panel and freeze is ma
   await expect.poll(() => calls.filter(call => call.action === "set_control_frozen").length).toBe(1);
   expect(calls.find(call => call.action === "set_control_frozen").is_frozen).toBe(true);
   await expect(page.locator("#examFinalFreezeStatus")).toContainText("القسم مجمّد");
+  await expect(page.locator("#examControlDashboardCard")).toHaveCount(0);
+
+  await page.locator("#examFinalFreezeButton").click();
+  await expect.poll(() => calls.filter(call => call.action === "set_control_frozen").length).toBe(2);
+  expect(calls.filter(call => call.action === "set_control_frozen")[1].is_frozen).toBe(false);
+  await expect(page.locator("#examFinalFreezeStatus")).toContainText("القسم نشط");
+  await expect(page.locator("#examControlDashboardCard")).toBeVisible();
 });
 
 test("legacy exam-control grants populate the native teacher permission checkboxes before saving", async ({ page }) => {
