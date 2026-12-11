@@ -2664,7 +2664,12 @@ function buildIncompleteG11GroupPayload() {
 }
 
 test("cross-day monitor exchange rejects an incoming teacher excused on the destination date", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const payload = buildDutySwapFixture();
+  payload.lockedCommittees = {
+    "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+  };
+  const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
 
@@ -2677,7 +2682,6 @@ test("cross-day monitor exchange rejects an incoming teacher excused on the dest
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
   ).at(-1).payload;
-  const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
   const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
   const incomingTeacherId = second.inv1Id;
   const assignmentsBefore = saved.assignments.map(item => ({
