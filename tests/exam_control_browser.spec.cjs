@@ -849,6 +849,7 @@ test("committees home route is a read-only view for the general system administr
 
 
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
   await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
@@ -858,6 +859,16 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
+  const viewerBranding = await page.evaluate(() => ({
+    markBackground: getComputedStyle(document.getElementById("exam-viewer-school-mark")).backgroundImage,
+    controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage,
+    noteColor: getComputedStyle(document.getElementById("exam-viewer-data-note")).color,
+    noteBackground: getComputedStyle(document.getElementById("exam-viewer-data-note")).backgroundColor
+  }));
+  expect(viewerBranding.markBackground).toContain("linear-gradient");
+  expect(viewerBranding.controlBackground).toContain("linear-gradient");
+  expect(viewerBranding.noteColor).toBe("rgb(7, 89, 133)");
+  expect(viewerBranding.noteBackground).toBe("rgb(239, 248, 255)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -877,9 +888,17 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     viewportWidth: window.innerWidth,
     documentWidth: document.documentElement.scrollWidth,
     gridColumns: getComputedStyle(document.querySelector("#exam-viewer-list .exam-viewer-grade-columns")).gridTemplateColumns.split(" ").length,
-    filterColumns: getComputedStyle(document.querySelector("#exam-viewer-grade-filters")).gridTemplateColumns.split(" ").length
+    filterColumns: getComputedStyle(document.querySelector("#exam-viewer-grade-filters")).gridTemplateColumns.split(" ").length,
+    periodLayoutColumns: getComputedStyle(document.getElementById("exam-viewer-period-controls")).gridTemplateColumns.split(" ").length,
+    dateFilterColumns: getComputedStyle(document.getElementById("exam-viewer-date-filters")).gridTemplateColumns.split(" ").length,
+    dateFiltersWidth: document.getElementById("exam-viewer-date-filters").getBoundingClientRect().width,
+    periodControlsWidth: document.getElementById("exam-viewer-period-controls").getBoundingClientRect().width
   }));
   expect(mobileLayout.gridColumns).toBe(1);
+  expect(mobileLayout.periodLayoutColumns).toBe(1);
+  expect(mobileLayout.dateFilterColumns).toBe(2);
+  expect(mobileLayout.dateFiltersWidth).toBeGreaterThan(0);
+  expect(mobileLayout.periodControlsWidth).toBeGreaterThanOrEqual(mobileLayout.dateFiltersWidth);
   expect(mobileLayout.documentWidth).toBeLessThanOrEqual(mobileLayout.viewportWidth + 1);
   expect(mobileLayout.filterColumns).toBe(2);
   await page.screenshot({ path: path.join(output, "viewer-mobile-viewport.png"), animations: "disabled" });
