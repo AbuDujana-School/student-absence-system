@@ -323,8 +323,9 @@
       if (result.ok !== true) throw new Error('لم يؤكد الخادم تغيير حالة القسم.');
       showToast(nextFrozen ? 'تم تجميد قسم الاختبارات النهائية.' : 'تمت إعادة تفعيل قسم الاختبارات النهائية.', 'success');
       await refreshAdminPanels();
+      accessCache = null;
+      await refreshAccessUI();
       if (nextFrozen) {
-        accessCache = null;
         const dashboard = document.getElementById('dashboardSelectionView');
         if (dashboard && !dashboard.classList.contains('hidden')) {
           document.getElementById(HOME_CARD_ID)?.remove();
