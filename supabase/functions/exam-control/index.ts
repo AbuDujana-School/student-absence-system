@@ -151,7 +151,7 @@ function validExamPayload(value: unknown): value is Record<string, unknown> {
 }
 
 async function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
 
   let body: any;
