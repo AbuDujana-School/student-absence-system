@@ -84,6 +84,14 @@
       return;
     }
 
+    // Keep the exact child-window capability for the opener fallback too.
+    const handoffExpiresAt = Date.now() + 30000;
+    const handoffRecord = { token, expiresAt: handoffExpiresAt, cleanupTimer: null };
+    examControlSessionHandoffWindows.set(child, handoffRecord);
+    handoffRecord.cleanupTimer = setTimeout(() => {
+      examControlSessionHandoffWindows.delete(child);
+    }, 30000);
+
     if (channel) {
       let consumed = false;
       const expiresAt = Date.now() + 30000;
@@ -99,6 +107,8 @@
             !/^[a-z0-9-]{8,64}$/i.test(String(event.data?.requestId || ''))) return;
         consumed = true;
         clearTimeout(expiryTimer);
+        clearTimeout(handoffRecord.cleanupTimer);
+        examControlSessionHandoffWindows.delete(child);
         channel.postMessage({
           type: EXAM_CONTROL_SESSION_RESPONSE,
           requestId: String(event.data.requestId),
@@ -124,8 +134,6 @@
     }
 
     // Legacy fallback for browsers without BroadcastChannel support.
-    examControlSessionHandoffWindows.set(child, { token, expiresAt: Date.now() + 30000 });
-    setTimeout(() => examControlSessionHandoffWindows.delete(child), 30000);
     try {
       child.location.replace(new URL(path, window.location.href).href);
     } catch (_) {
@@ -144,6 +152,7 @@
     const handoff = examControlSessionHandoffWindows.get(event.source);
     if (!handoff) return;
     examControlSessionHandoffWindows.delete(event.source);
+    clearTimeout(handoff.cleanupTimer);
     if (handoff.expiresAt <= Date.now() || !/^[a-f0-9]{64}$/i.test(handoff.token || '')) return;
     event.source.postMessage({
       type: EXAM_CONTROL_SESSION_RESPONSE,
