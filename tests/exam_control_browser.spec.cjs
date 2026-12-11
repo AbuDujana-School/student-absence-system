@@ -848,6 +848,50 @@ test("committees home route is a read-only view for the general system administr
 });
 
 
+test("exam viewer search filters by subject and assigned monitor without changing data", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const payload = buildPrintCenterPayload();
+  const calls = await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-viewer-search")).toBeVisible();
+  const target = await page.evaluate(() => {
+    const item = getExamViewerRecords().find(record =>
+      record.subject && record.inv1 && record.inv1.name && record.inv2 && record.inv2.name
+    );
+    return item ? {
+      uid: item.uid,
+      subject: item.subject,
+      monitor: item.inv1.name
+    } : null;
+  });
+  expect(target).not.toBeNull();
+  const targetCard = page.locator('[data-view-committee="' + target.uid + '"]');
+
+  await page.locator("#exam-viewer-search").fill(target.subject);
+  await expect(targetCard).toBeVisible();
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toContainText(target.subject);
+  await expect(page.locator("#exam-viewer-search-clear")).toBeVisible();
+
+  await page.locator("#exam-viewer-search").fill(target.monitor);
+  await expect(targetCard).toBeVisible();
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list")).toContainText(target.monitor);
+
+  await page.locator("#exam-viewer-search-clear").click();
+  await expect(page.locator("#exam-viewer-search")).toHaveValue("");
+  await expect(page.locator("#exam-viewer-search-clear")).toBeHidden();
+  await expect(page.locator("#exam-viewer-list [data-view-committee]").count()).resolves.toBeGreaterThan(1);
+
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
+
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
