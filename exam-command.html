@@ -1607,6 +1607,16 @@
         line-height: 1.45 !important;
         white-space: normal;
       }
+      /* Keep validation toasts above, not on top of, the fixed phone navigation. */
+      #toast-container {
+        inset-inline: 12px !important;
+        left: 12px !important;
+        right: 12px !important;
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+        width: auto !important;
+        max-width: none !important;
+      }
+      #toast-container > div { width: 100%; max-width: 100%; }
       main.no-print { padding: 14px 12px calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
       #tab-home, #tab-stage, #tab-teachers, #tab-results, #tab-schedule { gap: 13px !important; }
       #cmd-kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
