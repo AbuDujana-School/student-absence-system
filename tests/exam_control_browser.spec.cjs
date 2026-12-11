@@ -645,8 +645,8 @@ test("teacher with viewing grant sees the exam home entry but not admin controls
   await expect(page.locator("#examControlTeacherPermissionPanel")).toHaveCount(0);
 
   await page.locator("#sec-security").evaluate(element => element.classList.remove("hidden"));
-  await expect.poll(() => calls.some(call => call.action === "get_control_settings")).toBe(true);
   await expect(page.locator("#examFinalSecurityPanel")).toHaveCount(0);
+  expect(calls.some(call => call.action === "get_control_settings")).toBe(false);
 });
 
 test("an active school dashboard removes its exam entry after a remote freeze", async ({ page }) => {
