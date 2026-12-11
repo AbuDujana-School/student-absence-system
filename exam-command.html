@@ -7002,5 +7002,24 @@
     });
     bootExamCloud();
   </script>
+  <style id="teacher-directory-group-light-theme-override">
+    /* Keep the light theme row readable even when utility styles load later. */
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading,
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading:hover {
+      background: #e2e8f0 !important;
+      background-color: #e2e8f0 !important;
+    }
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading > td {
+      background: #e2e8f0 !important;
+      color: #0f172a !important;
+    }
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading > td b {
+      color: #0f172a !important;
+    }
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading > td span,
+    html body.theme-light #tab-teachers #tbody-manage-teachers > tr.teacher-directory-group-heading > td div {
+      color: #475569 !important;
+    }
+  </style>
 </body>
 </html>
