@@ -210,6 +210,34 @@
     }
     .exam-viewer-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
     .exam-viewer-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(15,23,42,.15); }
+    #exam-viewer-search {
+      min-height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(231,195,107,.22);
+      background: rgba(3,14,25,.42);
+      color: #f8fafc;
+      outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    #exam-viewer-search:focus {
+      border-color: rgba(231,195,107,.78);
+      box-shadow: 0 0 0 3px rgba(231,195,107,.13);
+      background: rgba(3,14,25,.58);
+    }
+    #exam-viewer-search::placeholder { color: #93a7b8; }
+    body.theme-light #exam-viewer-search {
+      color: #172536 !important;
+      background: #fffdf8 !important;
+      border-color: rgba(154,106,8,.28) !important;
+    }
+    body.theme-light #exam-viewer-search::placeholder { color: #738293 !important; }
+    body.theme-light #exam-viewer-search-box > label { color: #344b5d !important; }
+    body.theme-light #exam-viewer-search-hint { color: #617283 !important; }
+    body.theme-light #exam-viewer-search-clear {
+      color: #5b4515 !important;
+      background: #f8efd8 !important;
+      border-color: #e7d3a5 !important;
+    }
     #exam-viewer-grade-filters { align-items:stretch; }
     #exam-viewer-grade-filters .exam-viewer-filter { min-width:116px; flex:1 1 auto; }
     #exam-viewer-grade-filters [data-view-grade="grade9"].is-active { background:linear-gradient(135deg,#0f766e,#14b8a6); border-color:#5eead4; }
@@ -610,6 +638,8 @@
       #exam-viewer-root main { padding:14px 12px 24px !important; }
       #exam-viewer-root .glass-panel { padding:14px !important; border-radius:21px !important; }
       #exam-viewer-grade-filters, #exam-viewer-date-filters { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px !important; }
+      #exam-viewer-search { min-height: 44px; font-size: 13px !important; }
+      #exam-viewer-search-box > div { align-items:stretch; }
       #exam-viewer-period-controls {
         display: grid !important;
         grid-template-columns: minmax(0,1fr);
@@ -1769,6 +1799,16 @@
           <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">الصف التاسع</button>
           <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">الصف العاشر</button>
           <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">الصف الحادي عشر</button>
+        </div>
+        <div id="exam-viewer-search-box" class="space-y-1.5">
+          <label for="exam-viewer-search" class="block text-xs font-extrabold text-slate-200">بحث في المادة أو اسم المراقب</label>
+          <div class="flex items-center gap-2">
+            <input id="exam-viewer-search" type="search" inputmode="search" autocomplete="off"
+              placeholder="اكتب اسم المادة أو المراقب..."
+              class="min-w-0 flex-1 rounded-xl border border-white/15 bg-slate-950/35 px-3 py-3 text-sm font-bold text-white placeholder:text-slate-400 focus:border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-300/20" />
+            <button id="exam-viewer-search-clear" type="button" class="hidden shrink-0 rounded-xl border border-white/15 bg-white/10 px-3 py-3 text-xs font-extrabold text-slate-100 hover:bg-white/15" aria-label="مسح البحث">مسح</button>
+          </div>
+          <p id="exam-viewer-search-hint" class="text-[10px] leading-5 text-slate-400">يبحث في المواد وأسماء المراقبين ضمن الصف والفترة المحددين. لا يغيّر التوزيع.</p>
         </div>
         <div class="border-t border-white/10 pt-4 space-y-3">
           <div id="exam-viewer-period-controls" class="flex flex-wrap items-center justify-between gap-2">
@@ -3913,6 +3953,7 @@
 
     let examViewerGradeFilter = "all";
     let examViewerDateFilter = "all";
+    let examViewerSearchQuery = "";
     let examViewerDateFrom = "";
     let examViewerDateTo = "";
 
@@ -3950,6 +3991,20 @@
       });
     }
 
+    function normalizeExamViewerSearchText(value) {
+      return String(value || "")
+        .normalize("NFKC")
+        .toLocaleLowerCase("ar")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[أإآٱ]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه")
+        .replace(/ؤ/g, "و")
+        .replace(/ئ/g, "ي")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
     function getExamViewerFilteredRecords() {
       let records = getExamViewerRecords();
       if (examViewerGradeFilter !== "all") {
@@ -3966,6 +4021,21 @@
         records = records.filter(function (item) {
           const key = examViewerDateKey(item.date);
           return key >= examViewerDateFrom && key <= examViewerDateTo;
+        });
+      }
+      const query = normalizeExamViewerSearchText(examViewerSearchQuery);
+      if (query) {
+        records = records.filter(function (item) {
+          const searchable = normalizeExamViewerSearchText([
+            item.subject,
+            item.inv1 && item.inv1.name,
+            item.inv2 && item.inv2.name,
+            item.committeeLabel,
+            item.classLabel,
+            item.committeeNum,
+            item.grade
+          ].filter(Boolean).join(" "));
+          return searchable.includes(query);
         });
       }
       return records.sort(function (a, b) {
@@ -3998,6 +4068,10 @@
       const count = document.getElementById("exam-viewer-count");
       const note = document.getElementById("exam-viewer-data-note");
       const rangePanel = document.getElementById("exam-viewer-range-panel");
+      const searchInput = document.getElementById("exam-viewer-search");
+      const searchClear = document.getElementById("exam-viewer-search-clear");
+      if (searchInput && searchInput.value !== examViewerSearchQuery) searchInput.value = examViewerSearchQuery;
+      if (searchClear) searchClear.classList.toggle("hidden", !examViewerSearchQuery.trim());
 
       const gradeFilters = document.getElementById("exam-viewer-grade-filters");
       gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع المراحل</button>' +
@@ -4154,6 +4228,19 @@
         if (!button) return;
         examViewerGradeFilter = button.dataset.viewGrade;
         renderExamViewer();
+      });
+
+      const searchInput = document.getElementById("exam-viewer-search");
+      const searchClear = document.getElementById("exam-viewer-search-clear");
+      searchInput.addEventListener("input", function () {
+        examViewerSearchQuery = searchInput.value;
+        renderExamViewer();
+      });
+      searchClear.addEventListener("click", function () {
+        examViewerSearchQuery = "";
+        searchInput.value = "";
+        renderExamViewer();
+        searchInput.focus();
       });
 
       document.getElementById("exam-viewer-date-filters").addEventListener("click", function (event) {
