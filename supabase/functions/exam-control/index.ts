@@ -85,11 +85,13 @@ async function readTeacherAccess(principalName: string) {
   return data || { can_view: false, can_manage: false, updated_at: null, updated_by: null };
 }
 
-function hasExamPermission(principal: Principal, key: string): boolean {
+function readExamPermission(principal: Principal, key: string): boolean | null {
   const overrides = isPlainObject(principal.permissions.additionalAdminOverrides)
     ? principal.permissions.additionalAdminOverrides
     : {};
-  return principal.permissions[key] === true || overrides[key] === true;
+  if (Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key] === true;
+  if (Object.prototype.hasOwnProperty.call(principal.permissions, key)) return principal.permissions[key] === true;
+  return null;
 }
 
 async function readExamControlSettings() {
@@ -111,8 +113,10 @@ async function getAccess(principal: Principal) {
     return { can_view: false, can_manage: false, is_general_admin: false };
   }
   const legacy = await readTeacherAccess(principal.name);
-  const canManage = hasExamPermission(principal, "examFinalControl") || legacy.can_manage === true;
-  const canView = canManage || hasExamPermission(principal, "examFinalView") || legacy.can_view === true;
+  const controlGrant = readExamPermission(principal, "examFinalControl");
+  const viewGrant = readExamPermission(principal, "examFinalView");
+  const canManage = controlGrant === null ? legacy.can_manage === true : controlGrant;
+  const canView = canManage || (viewGrant === null ? legacy.can_view === true : viewGrant);
   return {
     can_view: canView,
     can_manage: canManage,
@@ -288,10 +292,22 @@ async function handle(req: Request): Promise<Response> {
       const targetName = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
       if (!targetName || targetName.length > 200) return reply(400, { error: "اسم المعلم غير صالح." });
       const { data: teacher, error: teacherError } = await db.from("teachers")
-        .select("name,role").eq("name", targetName).maybeSingle();
+        .select("name,role,permissions").eq("name", targetName).maybeSingle();
       if (teacherError || !teacher || teacher.role !== "teacher") return reply(404, { error: "لم يتم العثور على حساب المعلم." });
       const access = await readTeacherAccess(targetName);
-      return reply(200, { principal_name: targetName, can_view: access.can_view === true, can_manage: access.can_manage === true });
+      const permissions = isPlainObject(teacher.permissions) ? teacher.permissions : {};
+      const overrides = isPlainObject(permissions.additionalAdminOverrides) ? permissions.additionalAdminOverrides : {};
+      const hasExplicitView = Object.prototype.hasOwnProperty.call(overrides, "examFinalView") ||
+        Object.prototype.hasOwnProperty.call(permissions, "examFinalView");
+      const hasExplicitControl = Object.prototype.hasOwnProperty.call(overrides, "examFinalControl") ||
+        Object.prototype.hasOwnProperty.call(permissions, "examFinalControl");
+      return reply(200, {
+        principal_name: targetName,
+        can_view: access.can_view === true,
+        can_manage: access.can_manage === true,
+        has_explicit_view: hasExplicitView,
+        has_explicit_control: hasExplicitControl,
+      });
     }
 
     if (body.action === "update_teacher_access") {
