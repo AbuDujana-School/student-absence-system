@@ -107,24 +107,29 @@ async function navigate(path) {
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-1';
+  const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
+  const precachedAllocation = await runtimeCache.match(allocationUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
+  assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+  assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
   failingPaths.add(new URL(reportsUrl).pathname);
+  failingPaths.add(new URL(allocationUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -164,6 +169,16 @@ async function navigate(path) {
   const offlineReports = await reportsResponsePromise;
   assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
   assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+
+  let allocationResponsePromise;
+  registered.fetch({
+    request: new Request(allocationUrl),
+    respondWith(promise) { allocationResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineAllocation = await allocationResponsePromise;
+  assert.equal(offlineAllocation.status, 200, 'Exam Control allocation engine must load from cache offline');
+  assert.equal(await offlineAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
 
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
