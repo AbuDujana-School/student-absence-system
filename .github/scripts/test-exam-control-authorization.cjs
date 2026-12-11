@@ -99,6 +99,8 @@ const getAccess = backend.slice(getAccessStart, getAccessEnd);
 assert.match(getAccess, /principal\.isGeneralAdmin[\s\S]*?can_view:\s*true,\s*can_manage:\s*true/);
 assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalView"\)/);
 assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalControl"\)/);
+assert.match(backend, /if \(principal\.permissions\.additionalAdmin === true\)[\s\S]*?hasOwnProperty\.call\(overrides, key\)/);
+assert.match(backend, /permissions\.additionalAdmin === true && isPlainObject\(permissions\.additionalAdminOverrides\)/);
 assert.match(getAccess, /controlGrant\s*===\s*null\s*\?\s*legacy\.can_manage\s*===\s*true\s*:\s*controlGrant/);
 assert.match(getAccess, /canView\s*=\s*canManage\s*\|\|/);
 assert.match(getAccess, /legacy\.can_view\s*===\s*true/);
