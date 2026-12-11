@@ -10,6 +10,24 @@ const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
+
+assert.match(html, /id="cmd-priority-queue"/, 'Dashboard must expose the committee priority queue');
+assert.match(html, /function renderCommandPriorityQueue\(committees\)[\s\S]*?state\.lastValidation[\s\S]*?state\.distributionDirty/, 'Priority queue must derive statuses from the canonical schedule and validation state');
+assert.match(html, /priorityRows\.slice\(0, 8\)/, 'Priority queue must remain compact and must not remove records from the canonical data');
+assert.match(html, /data-priority-open=/, 'Priority rows must route to the existing committee or stage workflow');
+assert.match(html, /renderCommandPriorityQueue\(committees\)/, 'Priority queue must refresh during the regular dashboard render');
+assert.match(html, /id="cmd-kpi-completion-bar"/, 'Completion KPI must include a live progress bar');
+assert.match(html, /setAttribute\('aria-valuenow', String\(Math\.min\(100, Math\.max\(0, pct\)\)\)\)/, 'Completion progress must expose its real percentage accessibly');
+assert.doesNotMatch(html, /21 صفاً دراسياً/, 'Dashboard must not show a hard-coded committee/class count');
+assert.match(html, /id="cmd-live-slot-modal" class="cmd-live-slot-overlay/, 'Existing timeline detail modal must keep its original ID and gain drawer styling');
+assert.match(html, /id="exam-viewer-modal" class="exam-viewer-detail-overlay/, 'Viewer detail modal must keep its original ID and gain drawer styling');
+assert.match(html, /class="cmd-live-slot-dialog glass-light/, 'Timeline detail drawer must keep the existing slot modal content');
+assert.match(html, /class="exam-viewer-detail-panel glass-light/, 'Viewer detail drawer must keep the existing committee details panel');
+assert.match(html, /@media \(max-width: 640px\)[\s\S]*?height: min\(86dvh,760px\)/, 'Committee detail panels must become bottom sheets on phones');
+assert.match(html, /@media \(max-width: 640px\)[\s\S]*?border-radius: 20px 20px 0 0 !important/, 'Mobile detail panels must have rounded top corners');
+assert.match(html, /id="cmd-live-slot-close"/, 'Existing timeline detail close action must remain available');
+assert.match(html, /id="exam-viewer-modal-close"/, 'Existing viewer detail close action must remain available');
+
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
 
 assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
