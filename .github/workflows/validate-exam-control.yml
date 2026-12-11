@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "exam-command.html"
+      - "exam-command.css"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -11,6 +12,7 @@ on:
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
+      - ".github/scripts/test-exam-command-assets.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -21,6 +23,7 @@ on:
       - "feature/exam-command-isolation-20261209"
     paths:
       - "exam-command.html"
+      - "exam-command.css"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -28,6 +31,7 @@ on:
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
+      - ".github/scripts/test-exam-command-assets.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -103,6 +107,7 @@ jobs:
           set -euo pipefail
           node --check sw.js
           node .github/scripts/test-sw-navigation.cjs
+          node .github/scripts/test-exam-command-assets.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
           node .github/scripts/test-exam-committees-view.cjs
