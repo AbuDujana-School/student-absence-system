@@ -276,6 +276,11 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect(page.locator('#tab-stage input[data-g11-check]').first()).toBeDisabled();
   await expect(page.locator('#tab-stage select[data-g11-track]:enabled')).toHaveCount(0);
 
+  // Dispatch a non-click change event directly: function-level guards must still
+  // prevent a read-only account from mutating Grade 11 selection state.
+  await page.locator('#tab-stage input[data-g11-check]').first().dispatchEvent("change");
+  await expect(page.locator("#toast-container")).toContainText("حسابك مخصص للاطلاع والطباعة فقط.");
+
   // Exercise the capture-phase guard even if another script dispatches a click
   // programmatically against a hidden control.
   await page.locator("#btn-g11-default").evaluate((element) => element.click());
@@ -2575,4 +2580,29 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
   await page.waitForTimeout(1100);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
+test("state-changing exam entry points enforce the same manage-access guard", () => {
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+
+  expect(examPage).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  for (const functionName of [
+    "markDistributionDirty",
+    "runDistribution",
+    "applyG11ScheduleField",
+    "autoAssignSingleCommittee",
+    "moveSelectedToNat",
+    "commitDutyExchange",
+    "handleDeleteAllTeachers",
+    "saveScheduleManager",
+    "addScheduleExam",
+    "updateScheduleStage",
+    "addScheduleStage",
+    "removeScheduleExam"
+  ]) {
+    const guardedEntry = new RegExp(
+      "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
+    );
+    expect(examPage, functionName + " must guard itself before changing state").toMatch(guardedEntry);
+  }
 });
