@@ -2480,6 +2480,9 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("مؤشرات التكليف");
+  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("التخصص متوافق مع اللجنة");
+  await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
   await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
