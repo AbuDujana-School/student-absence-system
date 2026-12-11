@@ -45,9 +45,9 @@ assert.doesNotMatch(
   'The fixed correction-release rule must not be disabled through a change handler'
 );
 assert.match(
-  html,
+  dashboard,
   /data-g11-track=/,
-  'Regression scope: Grade 11 subject selectors are dynamically rendered'
+  'Regression scope: Grade 11 subject selectors are dynamically rendered by the dashboard module'
 );
 assert.match(
   guard,
