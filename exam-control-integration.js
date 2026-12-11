@@ -13,6 +13,9 @@
   let accessCache = null;
   let accessPromise = null;
   let permissionLoadSequence = 0;
+  const examControlSessionHandoffWindows = new Map();
+  const EXAM_CONTROL_SESSION_REQUEST = 'abu-dujana:exam-control-session-request';
+  const EXAM_CONTROL_SESSION_RESPONSE = 'abu-dujana:exam-control-session-response';
 
   function appToken() {
     // Prefer the authenticated app's in-memory session bridge. This is essential
@@ -26,6 +29,72 @@
     try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
     catch (_) { return ''; }
   }
+
+  function memoryOnlySessionToken() {
+    let bridgedToken = '';
+    try {
+      bridgedToken = typeof window.getExamControlSessionToken === 'function'
+        ? window.getExamControlSessionToken()
+        : '';
+    } catch (_) {}
+    if (!/^[a-f0-9]{64}$/i.test(bridgedToken || '')) return '';
+
+    try {
+      const storedToken = sessionStorage.getItem('abuDujana_appSession') || '';
+      return storedToken === bridgedToken ? '' : bridgedToken;
+    } catch (_) {
+      return bridgedToken;
+    }
+  }
+
+  function openExamControl(mode) {
+    const path = './exam-command.html?mode=' + (mode === 'admin' ? 'admin' : 'viewer');
+    const token = memoryOnlySessionToken();
+    if (!token) {
+      window.location.href = path;
+      return;
+    }
+
+    // Keep the authenticated app alive only for memory-only sessions. A one-time,
+    // same-origin message transfers the token to the exact child window we opened.
+    const child = window.open('about:blank', '_blank');
+    if (!child) {
+      if (typeof window.showToast === 'function') {
+        window.showToast('المتصفح منع فتح نافذة الكنترول. اسمح بفتح نافذة لهذا الموقع ثم أعد المحاولة.', 'warning');
+      }
+      return;
+    }
+
+    examControlSessionHandoffWindows.set(child, {
+      token,
+      expiresAt: Date.now() + 30000
+    });
+    setTimeout(() => examControlSessionHandoffWindows.delete(child), 30000);
+    try {
+      child.location.replace(new URL(path, window.location.href).href);
+    } catch (_) {
+      examControlSessionHandoffWindows.delete(child);
+      try { child.close(); } catch (_) {}
+      if (typeof window.showToast === 'function') {
+        window.showToast('تعذر فتح نافذة الكنترول الآمنة. أعد المحاولة من التطبيق.', 'error');
+      }
+    }
+  }
+
+  window.addEventListener('message', event => {
+    if (event.origin !== window.location.origin ||
+        event.data?.type !== EXAM_CONTROL_SESSION_REQUEST ||
+        !event.source) return;
+    const handoff = examControlSessionHandoffWindows.get(event.source);
+    if (!handoff) return;
+    examControlSessionHandoffWindows.delete(event.source);
+    if (handoff.expiresAt <= Date.now() || !/^[a-f0-9]{64}$/i.test(handoff.token || '')) return;
+    event.source.postMessage({
+      type: EXAM_CONTROL_SESSION_RESPONSE,
+      requestId: String(event.data.requestId || ''),
+      token: handoff.token
+    }, event.origin);
+  });
 
   async function request(action, fields = {}) {
     if (IS_ISOLATED_PREVIEW) {
@@ -102,7 +171,7 @@
         <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'عرض لجان الاختبارات'}</span>
         <span class="flex h-9 w-9 items-center justify-center rounded-full" style="background:rgba(255,255,255,.18)"><i class="fa-solid fa-arrow-left"></i></span>
       </span>`;
-    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=viewer'; });
+    card.addEventListener('click', () => openExamControl('viewer'));
     return card;
   }
 
@@ -138,7 +207,7 @@
     card.id = ADMIN_CARD_ID;
     card.className = 'admin-tab menu-tab-btn flex items-center justify-center gap-2 p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-white dark:bg-slate-800 shadow-sm font-bold text-slate-700 dark:text-white hover:border-teal-400 transition-all';
     card.innerHTML = '<i class="fa-solid fa-graduation-cap text-teal-600"></i><span>كنترول الاختبارات النهائية</span><small class="block text-[10px] font-bold text-teal-700">إدارة جدول الاختبارات الرسمي</small>';
-    card.addEventListener('click', () => { window.location.href = './exam-command.html?mode=admin'; });
+    card.addEventListener('click', () => openExamControl('admin'));
     const timetable = document.getElementById('tab-timetable');
     if (timetable && timetable.parentElement === grid) timetable.insertAdjacentElement('afterend', card);
     else grid.appendChild(card);
