@@ -17,7 +17,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
@@ -105,6 +105,15 @@ assert.match(core, /function getClassLabel\(/,
 assert.match(core, /function replaceSchedule\(/,
   'Core configuration must retain canonical schedule replacement');
 assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
+for (const helper of ['normalizeTeacherDirectoryName', 'classifySchoolDepartment', 'stableSchoolTeacherId', 'getTeacherDirectoryGroups']) {
+  assert.ok(rules.includes('function ' + helper + '('), 'Teacher-rules module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Teacher directory pure helper must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(html.includes('async function readSchoolTeacherDirectory(') && html.includes('async function importSchoolTeacherDirectory('),
+  'School teacher directory read/import handlers must remain in the main application');
+assert.ok(html.includes('function getFilteredTeachersList('),
+  'State-aware teacher filtering must remain in the main application');
 assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
 assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
 assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
@@ -158,7 +167,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v115['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v116['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
