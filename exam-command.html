@@ -1078,6 +1078,17 @@
         </div>
       </section>
 
+      <section id="print-gate-checklist" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 space-y-3" aria-live="polite">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-black text-slate-900 text-sm">جاهزية الطباعة الرسمية</h3>
+            <p class="text-[10px] text-slate-600 mt-1">تظهر جميع بوابات الاعتماد السبعة وحالة كل شرط قبل الطباعة.</p>
+          </div>
+          <strong id="print-gate-progress" class="shrink-0 rounded-xl bg-slate-200 text-slate-700 px-3 py-2 text-xs font-black">0 / 7</strong>
+        </div>
+        <div id="print-gate-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </section>
+
       <section class="space-y-3">
         <h3 class="font-black text-slate-900 text-sm">الكشوف اليومية</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -6451,37 +6462,70 @@
       if (savedTheme === 'light') applyTheme('light');
     } catch (e) {}
 
-    // Preserve the original stale-distribution print guard and legacy report dispatcher.
+    function getPrintGateResults() {
+      const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+      const hasDistribution = assignments.length > 0 && !!state.teacherStats;
+      const validationOk = !!state.lastValidation && state.lastValidation.ok === true;
+      const needsReview = (state.lastValidation?.requiresReview || []).length > 0;
+      const seatsComplete = hasDistribution && assignments.every(committee =>
+        !!committee.inv1 && !!committee.inv2 && committee.inv1.id !== committee.inv2.id
+      );
+      const assignedTeacherIds = new Set(assignments.flatMap(committee =>
+        [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
+      ));
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const unassignedTeacher = roster.find(teacher => !assignedTeacherIds.has(teacher.id));
+      const standbyShortage = state.standbyPlan?.shortages?.[0] || null;
+      const standbyComplete = hasDistribution && state.standbyPlan?.ok === true &&
+        (state.standbyPlan?.shortages || []).length === 0;
+
+      return [
+        { id: 'distribution', label: 'وجود توزيع مراقبة نشط', ok: hasDistribution, detail: hasDistribution ? 'يوجد توزيع قابل للمراجعة.' : 'لم يُنشأ توزيع مراقبة بعد.', fix: 'distribution', action: 'فتح التوزيع' },
+        { id: 'freshness', label: 'حداثة نتائج التوزيع', ok: hasDistribution && !state.distributionDirty, detail: state.distributionDirty ? 'توجد تعديلات بعد آخر توزيع.' : (hasDistribution ? 'النتائج مواكبة للبيانات الحالية.' : 'يلزم إنشاء التوزيع أولاً.'), fix: 'distribution', action: 'مراجعة التوزيع' },
+        { id: 'validation', label: 'اجتياز التحقق المستقل', ok: validationOk, detail: validationOk ? 'لم يرصد المدقق المستقل تعارضات.' : 'التوزيع لم يجتز التحقق المستقل.', fix: 'results', action: 'مراجعة النتائج' },
+        { id: 'review', label: 'اعتماد بيانات التخصص والجنسية', ok: !needsReview, detail: needsReview ? 'توجد بيانات تحتاج إلى تأكيد.' : 'لا توجد بيانات معلقة للمراجعة.', fix: 'teachers', action: 'مراجعة المعلمين' },
+        { id: 'seats', label: 'اكتمال مقعدي كل لجنة', ok: seatsComplete, detail: seatsComplete ? 'كل لجنة لها مراقبان مختلفان.' : 'توجد لجنة ناقصة أو بها تكرار مراقب.', fix: 'home', action: 'مراجعة اللجان' },
+        { id: 'roster', label: 'إدراج جميع المعلمين في النصاب', ok: hasDistribution && !unassignedTeacher, detail: unassignedTeacher ? 'يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name : (hasDistribution ? 'جميع المعلمين في القائمة لديهم تكليف.' : 'لا يمكن فحص النصاب قبل التوزيع.'), fix: 'teachers', action: 'مراجعة قائمة المعلمين' },
+        { id: 'standby', label: 'اكتمال احتياط جميع الفترات', ok: standbyComplete, detail: standbyShortage ? 'نقص في ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').' : (standbyComplete ? 'احتياط كل فترة مكتمل.' : 'يلزم إكمال حساب الاحتياط بعد التوزيع.'), fix: 'results', action: 'مراجعة الاحتياط' }
+      ];
+    }
+
+    function renderPrintGateChecklist() {
+      const list = document.getElementById('print-gate-list');
+      const progress = document.getElementById('print-gate-progress');
+      if (!list || !progress) return;
+      const gates = getPrintGateResults();
+      const ready = gates.filter(gate => gate.ok).length;
+      progress.textContent = ready + ' / ' + gates.length;
+      progress.className = 'shrink-0 rounded-xl px-3 py-2 text-xs font-black ' +
+        (ready === gates.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
+      list.innerHTML = gates.map(gate => {
+        const tone = gate.ok
+          ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
+          : 'border-rose-200 bg-rose-50/80 text-rose-950';
+        const status = gate.ok ? 'مكتمل' : 'يحتاج معالجة';
+        const icon = gate.ok ? '✓' : '!';
+        const action = gate.ok ? '' :
+          '<button type="button" data-print-fix="' + gate.fix + '" class="shrink-0 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-[10px] font-extrabold hover:bg-white">' +
+          SecurityUtils.escapeHtml(gate.action) + '</button>';
+        return '<article data-print-gate="' + gate.id + '" data-ready="' + String(gate.ok) + '" class="min-w-0 rounded-xl border p-3 ' + tone + '">' +
+          '<div class="flex items-start gap-2"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ' +
+          (gate.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + ' text-xs font-black">' + icon + '</span>' +
+          '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-[11px] font-black">' +
+          SecurityUtils.escapeHtml(gate.label) + '</strong><span class="text-[9px] font-black">' + status + '</span></div>' +
+          '<p class="mt-1 text-[10px] leading-5 opacity-80">' + SecurityUtils.escapeHtml(gate.detail) + '</p></div></div>' +
+          (action ? '<div class="mt-2 flex justify-end">' + action + '</div>' : '') +
+          '</article>';
+      }).join('');
+    }
+
+    // Every report uses the same seven independent print gates.
     function checkPrintAllowed() {
-      if (!state.assignments || !state.teacherStats) {
-        showToast('لا يوجد توزيع نشط — اضغط «توزيع المراقبة» أولاً', 'warning');
-        return false;
-      }
-      if (state.distributionDirty) {
-        showToast('النتائج الحالية قديمة بعد تعديل البيانات! اضغط «إعادة التوزيع الآن» قبل الطباعة.', 'error');
-        return false;
-      }
-      if (!state.lastValidation || !state.lastValidation.ok) {
-        showToast('لا يمكن الطباعة: التوزيع لم يجتز التحقق المستقل من التعارضات.', 'error');
-        return false;
-      }
-      if ((state.lastValidation.requiresReview || []).length) {
-        showToast('لا يمكن اعتماد الطباعة قبل تأكيد جنسيات وتخصصات المعلمين المكلّفين.', 'warning');
-        return false;
-      }
-      if (state.assignments.some(c => !c.inv1 || !c.inv2)) {
-        showToast('لا يمكن الطباعة: توجد لجان لم يكتمل تعيين مراقبيها.', 'error');
-        return false;
-      }
-      const assignedTeacherIds = new Set(state.assignments.flatMap(c => [c.inv1?.id, c.inv2?.id].filter(Boolean)));
-      const unassignedTeacher = [...state.teachers.omani, ...state.teachers.expat].find(t => !assignedTeacherIds.has(t.id));
-      if (unassignedTeacher) {
-        showToast('لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة. راجع القائمة واحذف من لا يدخل في المراقبة أو أعد التوزيع.', 'error');
-        return false;
-      }
-      const standbyShortage = state.standbyPlan?.shortages?.[0];
-      if (standbyShortage) {
-        showToast('لا يمكن الطباعة: احتياط الفترة ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' غير مكتمل (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').', 'error');
+      const gates = getPrintGateResults();
+      renderPrintGateChecklist();
+      const blocked = gates.filter(gate => !gate.ok);
+      if (blocked.length) {
+        showToast('الطباعة متوقفة: ' + blocked.length + ' من بوابات الاعتماد تحتاج إلى معالجة. راجع القائمة داخل مركز الطباعة.', 'warning');
         return false;
       }
       return true;
@@ -6529,6 +6573,7 @@
     }
 
     function updatePrintCenterSummary() {
+      renderPrintGateChecklist();
       const dates = getSelectedPrintDates();
       document.querySelectorAll('[data-print-date-mode]').forEach(button => {
         const active = button.dataset.printDateMode === printDateMode;
@@ -6647,6 +6692,15 @@
     });
     document.getElementById('print-center-date-from').addEventListener('change', updatePrintCenterSummary);
     document.getElementById('print-center-date-to').addEventListener('change', updatePrintCenterSummary);
+    document.getElementById('print-gate-list').addEventListener('click', event => {
+      const button = event.target.closest('[data-print-fix]');
+      if (!button) return;
+      const target = button.dataset.printFix;
+      printCenterModal.classList.add('hidden');
+      if (target === 'teachers' || target === 'results') switchTab(target);
+      else switchTab('home');
+      if (target === 'distribution') document.getElementById('btn-run-algo')?.focus();
+    });
     printCenterModal.addEventListener('click', event => {
       const actionButton = event.target.closest('[data-print-action]');
       if (!actionButton) return;
