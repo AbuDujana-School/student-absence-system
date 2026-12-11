@@ -1671,6 +1671,8 @@ test("teacher directory filters and department cards remain readable in dark and
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator('[data-tab="teachers"]').click();
+  await expect.poll(() => page.evaluate(() => typeof renderTeacherDirectoryOverview + ':' + typeof applyTeacherDirectoryGroupTheme))
+    .toBe('function:function');
   await expect(page.locator("#teacher-group-overview > section")).toHaveCount(2);
   await expect(page.locator("#teacher-group-overview > section b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
