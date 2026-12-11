@@ -3942,6 +3942,9 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible();
   await expect(page.locator("#cmd-live-timeline")).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    [typeof renderDashboard, typeof renderStage, typeof renderCommandTimeline].join(":")
+  )).toBe("function:function:function");
 
   const dayButtons = page.locator("#cmd-live-days [data-live-date]");
   const dayCount = await dayButtons.count();
