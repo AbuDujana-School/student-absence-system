@@ -1863,7 +1863,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const dashboard = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8");
   const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
   const resultsView = fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8");
-  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation + "\\n" + resultsView;
+  const dialogViews = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8");
+  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation + "\\n" + resultsView + "\\n" + dialogViews;
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
