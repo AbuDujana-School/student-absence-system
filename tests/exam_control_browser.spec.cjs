@@ -3623,6 +3623,14 @@ test("premium command timeline reads from the canonical exam schedule without mu
   });
   expect(toastNavigationGap.gap).toBeGreaterThanOrEqual(8);
 
+  const alertContrast = await page.locator("#cmd-alerts-list > span").first().evaluate(element => ({
+    color: getComputedStyle(element).color,
+    background: getComputedStyle(element).backgroundColor,
+    border: getComputedStyle(element).borderTopColor
+  }));
+  expect(alertContrast.color).toBe("rgb(159, 18, 57)");
+  expect(alertContrast.background).toBe("rgb(255, 241, 242)");
+
   const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
     background: getComputedStyle(element).backgroundImage,
     text: getComputedStyle(element.querySelector("h3")).color,
