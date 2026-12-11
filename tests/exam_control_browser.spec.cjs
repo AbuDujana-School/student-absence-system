@@ -140,7 +140,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__sessionHandoffRequestCount = 0; window.addEventListener('message', event => { if (event.data?.type === 'abu-dujana:exam-control-session-request') window.__sessionHandoffRequestCount += 1; });</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -247,6 +247,8 @@ test("memory-only school session is handed off once to the exam-control window",
   await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   expect(calls.some(call => call.action === "get_access")).toBe(true);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
+  expect(calls.filter(call => call.action === "get_access" || call.action === "get_state")).toHaveLength(2);
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
