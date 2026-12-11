@@ -2676,3 +2676,31 @@ test("session handoff is limited to the authorized same-origin popup", () => {
   expect(examPage).toMatch(/event\.source !== window\.opener/);
   expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
 });
+
+test("exam-control manager header stays within phone, tablet and desktop viewports", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  for (const width of [360, 390, 430, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const layout = await page.evaluate(() => {
+      const toolbar = document.querySelector("header .max-w-7xl.mx-auto.px-4.py-3");
+      const controls = toolbar
+        ? [...toolbar.querySelectorAll("#btn-run-algo, #btn-print-menu, #btn-theme-toggle, #exam-cloud-status, #btn-exam-refresh, #btn-exam-download-local-recovery, #btn-back-school")]
+        : [];
+      return {
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        toolbarFound: !!toolbar,
+        controlsOutside: controls.filter(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
+        }).map(element => element.id)
+      };
+    });
+
+    expect(layout.toolbarFound, "header command toolbar must exist at " + width + "px").toBe(true);
+    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px").toBeLessThanOrEqual(width + 1);
+    expect(layout.controlsOutside, "header controls must remain inside the viewport at " + width + "px").toEqual([]);
+  }
+});
