@@ -209,6 +209,7 @@ async function openSchoolIntegration(page, options = {}) {
       const source = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
       const sessionHandoffProbe = `<script>
         window.__sessionHandoffRequestCount = 0;
+        window.__examSessionHandoffTrace = [];
         window.__sessionHandoffChannelMessages = [];
         window.__sessionHandoffChannelNames = [];
         const NativeBroadcastChannel = window.BroadcastChannel;
@@ -317,6 +318,7 @@ test("memory-only school session is handed off once to the exam-control window",
     storageReadable: (() => { try { sessionStorage.getItem("abuDujana_appSession"); return true; } catch (_) { return false; } })()
   }));
   const parentHandoffDebug = await page.evaluate(() => window.__parentHandoffMessages || []);
+  handoffDebug.sessionTrace = await popup.evaluate(() => window.__examSessionHandoffTrace || []);
   console.log("EXAM_BROADCAST_HANDOFF_DEBUG " + JSON.stringify({ handoffDebug, parentHandoffDebug }));
   await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 8000 });
   expect(calls.some(call => call.action === "get_access")).toBe(true);
