@@ -452,6 +452,10 @@
       attributes: true,
       attributeFilter: ['class']
     }));
+    window.addEventListener('focus', refreshAccessUI);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshAccessUI();
+    });
     refreshAccessUI();
   }
 
