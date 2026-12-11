@@ -1478,9 +1478,8 @@
         inset-inline: 12px !important;
         bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
         z-index: 45 !important;
-        display: grid !important;
+        display: flex !important;
         width: auto !important;
-        grid-template-columns: repeat(auto-fit,minmax(0,1fr)) !important;
         gap: 4px !important;
         padding: 6px !important;
         border: 1px solid rgba(231,195,107,.22) !important;
@@ -1492,6 +1491,7 @@
       header.no-print nav button {
         min-width: 0 !important;
         min-height: 44px !important;
+        flex: 1 1 0% !important;
         padding: 7px 3px !important;
         font-size: 10px !important;
         line-height: 1.45 !important;
