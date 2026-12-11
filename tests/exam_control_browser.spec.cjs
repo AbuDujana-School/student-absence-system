@@ -246,6 +246,13 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8")
       });
     }
+    if (relativePath === "exam-command-viewer.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-viewer.js"), "utf8")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
@@ -784,6 +791,13 @@ test("Exam Control refuses API access from preview and non-official project path
           status: 200,
           contentType: "text/css; charset=utf-8",
           body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-viewer.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-viewer.js"), "utf8")
         });
       }
       if (requestedFile !== "exam-command.html") {
