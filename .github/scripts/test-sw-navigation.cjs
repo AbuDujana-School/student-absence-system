@@ -4,7 +4,10 @@ const vm = require('node:vm');
 
 const origin = 'https://abudujana-school.github.io';
 const scope = origin + '/student-absence-system/';
-const cacheName = 'abudujana-app-v107';
+const source = fs.readFileSync('sw.js', 'utf8');
+const cacheNameMatch = source.match(/const CACHE_NAME = ['"]([^'"]+)['"]/);
+assert.ok(cacheNameMatch, 'Service Worker must declare its app-shell cache name');
+const cacheName = cacheNameMatch[1];
 const entries = new Map();
 const registered = {};
 const failingPaths = new Set();
@@ -55,7 +58,6 @@ async function mockFetch(request) {
   return new Response('network:' + url.pathname, { status: 200 });
 }
 
-const source = fs.readFileSync('sw.js', 'utf8');
 vm.runInNewContext(source, {
   self,
   caches,

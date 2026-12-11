@@ -3812,3 +3812,11 @@ test("exam command follows the operating-system theme until the user explicitly 
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("body")).toHaveClass(/theme-light/);
 });
+
+test("the exam command release invalidates the installed app shell cache", () => {
+  const serviceWorker = fs.readFileSync(path.join(REPO_ROOT, "sw.js"), "utf8");
+  expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
+  expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
+  expect(serviceWorker).toContain("'./exam-command.html'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v96'");
+});

@@ -84,7 +84,7 @@ assert.match(index, /id="perm_p_examFinalControl"/, 'The final-exam control perm
 assert.match(index, /id="examFinalFreezePanel"/, 'Freeze controls must be placed under Alerts');
 assert.match(index, /id="examFinalSecurityPanel"/, 'Independent reset controls must be placed under Security');
 assert.match(index, /exam-control-integration\.js\?v=20261211-independent-control-1/);
-assert.match(serviceWorker, /abudujana-app-v107/);
+assert.match(serviceWorker, /const CACHE_NAME = ['"]abudujana-app-v[0-9]+['"]/);
 assert.match(serviceWorker, /exam-control-integration\.js\?v=20261211-independent-control-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
