@@ -239,6 +239,13 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
       });
     }
+    if (relativePath === "exam-command-core.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
