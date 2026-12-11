@@ -1273,6 +1273,27 @@ test("teacher directory filters and department cards remain readable in dark and
   await page.locator("#btn-theme-toggle").click();
   await expect(page.locator("body")).toHaveClass(/theme-light/);
   await expect.poll(() => page.locator("#btn-exam-refresh").evaluate(element => getComputedStyle(element).color)).toBe("rgb(23, 32, 51)");
+  const themeDiagnostics = await page.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll("#tbody-manage-teachers tr.teacher-directory-group-heading"));
+    const first = rows[0];
+    let helperCallError = null;
+    try {
+      if (typeof applyTeacherDirectoryGroupTheme === "function") applyTeacherDirectoryGroupTheme(true);
+    } catch (error) {
+      helperCallError = String(error?.stack || error);
+    }
+    return {
+      bodyClass: document.body.className,
+      rowCount: rows.length,
+      helperType: typeof applyTeacherDirectoryGroupTheme,
+      helperCallError,
+      inlineRowStyle: first?.getAttribute("style") || null,
+      rowBackground: first ? getComputedStyle(first).backgroundColor : null,
+      cellBackground: first?.querySelector("td") ? getComputedStyle(first.querySelector("td")).backgroundColor : null,
+      titleColor: first?.querySelector("b") ? getComputedStyle(first.querySelector("b")).color : null
+    };
+  });
+  console.log("[teacher-directory-theme-diagnostics]", JSON.stringify(themeDiagnostics));
   const light = await page.evaluate(() => {
     const card = document.querySelector("#teacher-group-overview > section");
     const title = card?.querySelector("b");
