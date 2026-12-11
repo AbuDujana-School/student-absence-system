@@ -1770,6 +1770,69 @@
     }
 </style>
 
+
+  <style id="exam-viewer-arabic-visibility-and-grade-contrast">
+    /* Arabic viewer identity stays visible in both themes; never let broad glass rules fade it. */
+    #exam-viewer-root > header h1,
+    #exam-viewer-root > header p,
+    #exam-viewer-root main h2,
+    #exam-viewer-root .exam-viewer-grade-title,
+    #exam-viewer-root .exam-viewer-card-title,
+    #exam-viewer-root #exam-viewer-data-note {
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      -webkit-text-fill-color: currentColor;
+      unicode-bidi: plaintext;
+    }
+    #exam-viewer-root > header h1 {
+      color: #f8fbff !important;
+      line-height: 1.55;
+      overflow: visible;
+    }
+    #exam-viewer-root > header p {
+      color: #c6e6e0 !important;
+      line-height: 1.8;
+    }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code {
+      color: #075985 !important;
+      background: #e0f2fe !important;
+      border-color: #7dd3fc !important;
+    }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code {
+      color: #065f46 !important;
+      background: #d1fae5 !important;
+      border-color: #6ee7b7 !important;
+    }
+    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code {
+      color: #785713 !important;
+      background: #fef3c7 !important;
+      border-color: #fcd34d !important;
+    }
+    body.theme-light #exam-viewer-root > header h1,
+    body.theme-light #exam-viewer-root main h2,
+    body.theme-light #exam-viewer-root .exam-viewer-grade-title,
+    body.theme-light #exam-viewer-root .exam-viewer-card-title {
+      color: #172536 !important;
+      -webkit-text-fill-color: #172536 !important;
+    }
+    body.theme-light #exam-viewer-root > header p {
+      color: #536577 !important;
+      -webkit-text-fill-color: #536577 !important;
+    }
+    body.theme-light #exam-viewer-root #exam-viewer-data-note {
+      color: #075985 !important;
+      -webkit-text-fill-color: #075985 !important;
+    }
+    @media (max-width: 700px) {
+      #exam-viewer-root > header h1 { font-size: 19px !important; }
+      #exam-viewer-root > header p {
+        max-width: min(72vw, 420px);
+        overflow-wrap: anywhere;
+      }
+    }
+  </style>
+
 </head>
 <body class="flex flex-col exam-booting">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
