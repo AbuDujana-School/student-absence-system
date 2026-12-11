@@ -6524,6 +6524,11 @@
       const gates = getPrintGateResults();
       renderPrintGateChecklist();
       const blocked = gates.filter(gate => !gate.ok);
+      // Keep the stale-distribution guard explicit as a first-class print blocker.
+      if (state.distributionDirty) {
+        const freshnessGate = gates.find(gate => gate.id === 'freshness');
+        if (freshnessGate && !blocked.includes(freshnessGate)) blocked.push(freshnessGate);
+      }
       if (blocked.length) {
         showToast('الطباعة متوقفة: ' + blocked.length + ' من بوابات الاعتماد تحتاج إلى معالجة. راجع القائمة داخل مركز الطباعة.', 'warning');
         return false;
