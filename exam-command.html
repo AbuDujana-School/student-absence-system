@@ -2225,14 +2225,6 @@
       el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
     }
 
-    function traceExamSession(stage, details = {}) {
-      try {
-        if (Array.isArray(window.__examSessionHandoffTrace)) {
-          window.__examSessionHandoffTrace.push({ stage, ...details });
-        }
-      } catch (_) {}
-    }
-
     function requestExamControlSessionFromBroadcastChannel() {
       const params = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
       const handoffId = params.get('exam-session') || '';
@@ -2281,9 +2273,7 @@
         openerExists = !!window.opener;
         openerClosed = openerExists ? window.opener.closed : true;
       } catch (_) {}
-      traceExamSession('opener-check', { openerExists, openerClosed });
       if (!openerExists || openerClosed) {
-        traceExamSession('opener-unavailable');
         return Promise.resolve('');
       }
       const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
@@ -2299,12 +2289,6 @@
           resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
         };
         const receive = event => {
-          traceExamSession('message-received', {
-            originMatches: event.origin === window.location.origin,
-            sourceMatches: event.source === window.opener,
-            typeMatches: event.data?.type === 'abu-dujana:exam-control-session-response',
-            requestMatches: event.data?.requestId === requestId
-          });
           if (event.origin !== window.location.origin ||
               event.source !== window.opener ||
               event.data?.type !== 'abu-dujana:exam-control-session-response' ||
@@ -2313,7 +2297,6 @@
         };
         window.addEventListener('message', receive);
         const timeoutId = setTimeout(() => {
-          traceExamSession('opener-request-timeout');
           finish('');
         }, 1800);
         try {
@@ -2321,9 +2304,7 @@
             type: 'abu-dujana:exam-control-session-request',
             requestId
           }, window.location.origin);
-          traceExamSession('opener-request-posted');
         } catch (error) {
-          traceExamSession('opener-postmessage-error', { message: String(error?.message || error) });
           finish('');
         }
       });
@@ -2333,9 +2314,6 @@
     let examControlSessionTokenPromise = null;
 
     async function getSchoolAppSessionToken() {
-      traceExamSession('token-resolution-start', {
-        cached: /^[a-f0-9]{64}$/i.test(examControlSessionTokenCache)
-      });
       if (/^[a-f0-9]{64}$/i.test(examControlSessionTokenCache)) return examControlSessionTokenCache;
       // Share the in-flight handoff if several API calls start during boot.
       if (examControlSessionTokenPromise) return examControlSessionTokenPromise;
@@ -2347,27 +2325,20 @@
           bridgePresent = typeof window.getExamControlSessionToken === 'function';
           token = bridgePresent ? window.getExamControlSessionToken() : '';
         } catch (error) {}
-        traceExamSession('bridge-read', { bridgePresent, tokenValid: /^[a-f0-9]{64}$/i.test(token || '') });
         // Normal browsers keep the app session in sessionStorage across same-origin navigation.
         if (!/^[a-f0-9]{64}$/i.test(token || '')) {
           try {
             token = sessionStorage.getItem('abuDujana_appSession') || '';
-            traceExamSession('storage-read', { readable: true, tokenValid: /^[a-f0-9]{64}$/i.test(token || '') });
           } catch (error) {
             token = '';
-            traceExamSession('storage-read', { readable: false });
           }
         }
         // In storage-restricted browsers the school app sends the token once to its authorized child.
         if (!/^[a-f0-9]{64}$/i.test(token || '')) {
-          traceExamSession('use-broadcast-handoff');
           token = await requestExamControlSessionFromBroadcastChannel();
-          traceExamSession('broadcast-handoff-result', { tokenValid: /^[a-f0-9]{64}$/i.test(token || '') });
         }
         if (!/^[a-f0-9]{64}$/i.test(token || '')) {
-          traceExamSession('use-opener-handoff');
           token = await requestExamControlSessionFromOpener();
-          traceExamSession('opener-handoff-result', { tokenValid: /^[a-f0-9]{64}$/i.test(token || '') });
         }
         if (/^[a-f0-9]{64}$/i.test(token || '')) examControlSessionTokenCache = token;
         return token;
