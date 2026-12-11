@@ -3107,6 +3107,28 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
   body.theme-light .cmd-priority-state[data-priority-state="stale"] { color: #C2410C; }
 
 </style>
+
+<style id="exam-committee-grade-code-final-colors">
+  html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code {
+    color: #075985 !important;
+    -webkit-text-fill-color: #075985 !important;
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code {
+    color: #065f46 !important;
+    -webkit-text-fill-color: #065f46 !important;
+    background: #d1fae5 !important;
+    border-color: #6ee7b7 !important;
+  }
+  html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code {
+    color: #785713 !important;
+    -webkit-text-fill-color: #785713 !important;
+    background: #fef3c7 !important;
+    border-color: #fcd34d !important;
+  }
+</style>
+
 </head>
 <body class="flex flex-col exam-booting">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
@@ -5682,7 +5704,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           '<div class="exam-viewer-card-top">' +
             '<div class="exam-viewer-committee-heading">' +
               '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeLabel) + '</span>' +
-              '<bdi dir="ltr" class="exam-viewer-class-code">' + SecurityUtils.escapeHtml(classCode) + '</bdi>' +
+              '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
             '</div>' +
           '</div>' +
           '<div class="exam-viewer-subject-block">' +
