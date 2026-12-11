@@ -4111,7 +4111,9 @@
       const records = getExamViewerFilteredRecords();
       count.textContent = records.length + " لجنة";
       empty.classList.toggle("hidden", records.length > 0);
-      empty.textContent = "لا توجد لجان ضمن الصف والفترة المحددين.";
+      empty.textContent = examViewerSearchQuery.trim()
+        ? "لا توجد نتائج تطابق عبارة البحث ضمن الصف والفترة المحددين."
+        : "لا توجد لجان ضمن الصف والفترة المحددين.";
 
       if (!records.length) {
         list.innerHTML = "";
