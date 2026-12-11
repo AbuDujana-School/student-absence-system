@@ -3431,3 +3431,55 @@ test("malformed nested backup collections are rejected before changing exam stat
     expect(after).toEqual(before);
   }
 });
+
+
+test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#tab-home")).toBeVisible();
+  await expect(page.locator("#cmd-live-timeline")).toBeVisible();
+
+  const dayButtons = page.locator("#cmd-live-days [data-live-date]");
+  const dayCount = await dayButtons.count();
+  expect(dayCount).toBeGreaterThan(1);
+
+  const laneCount = await page.locator("#cmd-live-lanes .cmd-live-lane").count();
+  const configuredStageCount = await page.evaluate(() => state.examStages.length);
+  expect(laneCount).toBe(configuredStageCount);
+  await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
+  await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
+
+  const before = await page.evaluate(() => JSON.stringify({
+    examSchedule: state.examSchedule,
+    examStages: state.examStages,
+    assignments: state.assignments || null,
+    lockedCommittees: state.lockedCommittees || {},
+    distributionVersion: state.distributionVersion,
+    distributionDirty: state.distributionDirty
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  const secondDay = dayButtons.nth(1);
+  const secondDayKey = await secondDay.getAttribute("data-live-date");
+  await secondDay.click();
+  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", secondDayKey);
+  await expect(page.locator("#cmd-live-date-label")).toContainText("2026");
+
+  const after = await page.evaluate(() => JSON.stringify({
+    examSchedule: state.examSchedule,
+    examStages: state.examStages,
+    assignments: state.assignments || null,
+    lockedCommittees: state.lockedCommittees || {},
+    distributionVersion: state.distributionVersion,
+    distributionDirty: state.distributionDirty
+  }));
+  expect(after).toBe(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+
+  const palette = await page.evaluate(() => ({
+    gold: getComputedStyle(document.documentElement).getPropertyValue("--exam-gold").trim(),
+    emerald: getComputedStyle(document.documentElement).getPropertyValue("--exam-emerald").trim(),
+    cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
+  }));
+  expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+});
