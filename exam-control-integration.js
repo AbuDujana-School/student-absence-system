@@ -217,22 +217,23 @@
     card.type = 'button';
     card.id = id;
     card.className = 'hero-card relative overflow-hidden rounded-[2.5rem] p-8 text-right text-white shadow-2xl border cursor-pointer group flex flex-col justify-between min-h-[240px]';
-    card.style.cssText = admin
+    card.style.cssText = (admin
       ? 'background:linear-gradient(135deg,#12394b 0%,#0f766e 55%,#123d36 100%);border-color:rgba(45,212,191,.42)'
-      : 'background:linear-gradient(135deg,#0b2940 0%,#075985 52%,#0f766e 100%);border-color:rgba(125,211,252,.45)';
+      : 'background:linear-gradient(135deg,#0b2940 0%,#075985 52%,#0f766e 100%);border-color:rgba(125,211,252,.45)') +
+      ';font-family:"IBM Plex Sans Arabic",Arial,sans-serif';
     card.innerHTML = `
       <span class="absolute -left-8 -top-10 h-36 w-36 rounded-full pointer-events-none" style="background:rgba(255,255,255,.10);filter:blur(28px)"></span>
       <span class="relative z-10 flex items-start justify-between gap-3">
         <span class="flex h-16 w-16 items-center justify-center rounded-3xl border border-white/20 text-3xl shadow-inner" style="background:rgba(255,255,255,.14)"><i class="fa-solid fa-graduation-cap"></i></span>
-        <span class="rounded-xl border border-white/20 px-3 py-1.5 text-[10px] font-black" style="background:rgba(255,255,255,.10)">${admin ? 'إدارة وتحكم' : 'اختبارات نهاية الفصل'}</span>
+        <span class="rounded-xl border border-white/20 px-3 py-2 text-sm font-bold" style="background:rgba(255,255,255,.10)">${admin ? 'إدارة الكنترول' : 'الاختبارات النهائية'}</span>
       </span>
       <span class="relative z-10 mt-6 block">
         <span class="block text-3xl font-black text-white mb-2">${title}</span>
-        <span class="block text-xs font-semibold leading-6" style="color:#d9f5f3">${description}</span>
+        ${description ? '<span class="block text-base font-semibold leading-7" style="color:#e1f2f3">' + description + '</span>' : ''}
       </span>
-      <span class="relative z-10 mt-6 flex items-center justify-between border-t border-white/15 pt-4 text-xs font-extrabold" style="color:#ccfbf1">
-        <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'عرض لجان الاختبارات'}</span>
-        <span class="flex h-9 w-9 items-center justify-center rounded-full" style="background:rgba(255,255,255,.18)"><i class="fa-solid fa-arrow-left"></i></span>
+      <span class="relative z-10 mt-6 flex items-center justify-between border-t border-white/15 pt-4 text-base font-bold" style="color:#e1f5ef">
+        <span>${admin ? 'فتح لوحة إدارة الكنترول' : 'استعراض لجان الاختبارات'}</span>
+        <span class="flex h-10 w-10 items-center justify-center rounded-full" style="background:rgba(255,255,255,.18)"><i class="fa-solid fa-arrow-left"></i></span>
       </span>`;
     card.addEventListener('click', () => openExamControl('viewer'));
     return card;
@@ -250,7 +251,7 @@
     const card = createExamCard({
       id: HOME_CARD_ID,
       title: 'الاختبارات النهائية',
-      description: 'عرض لجان الاختبارات والمواد ومواعيدها وأسماء المراقبين.'
+      description: ''
     });
     const substitutionCard = document.getElementById('substitutionDashboardCard');
     if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
