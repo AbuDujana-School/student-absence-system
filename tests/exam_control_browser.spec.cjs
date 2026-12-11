@@ -435,7 +435,7 @@ test("active exam page revalidates freeze state at a bounded interval", async ({
   await openExam(page, { role: "admin" });
   const delay = await page.evaluate(() => {
     const source = [...document.scripts].map(script => script.textContent || "").join("\\n");
-    const match = source.match(/setInterval\\(\\(\\) => \\{[\\s\\S]*?\\}, (\\d+)\\);/);
+    const match = source.match(/setInterval\(\(\) => \{[\s\S]*?\}, (\d+)\);/);
     return match ? Number(match[1]) : null;
   });
   expect(delay).toBe(60000);
