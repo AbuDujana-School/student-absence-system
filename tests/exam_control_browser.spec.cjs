@@ -1203,16 +1203,25 @@ test("teacher directory filters and department cards remain readable in dark and
   const dark = await page.evaluate(() => {
     const card = document.querySelector("#teacher-group-overview > section");
     const title = card?.querySelector("b");
+    const groupHeader = document.querySelector("#tbody-manage-teachers tr.teacher-directory-group-heading");
+    const groupTitle = groupHeader?.querySelector("b");
+    const groupMeta = groupHeader?.querySelector("span");
     const filter = document.getElementById("t-filter-excuse");
     return {
       cardBackground: getComputedStyle(card).backgroundImage,
       cardText: getComputedStyle(title).color,
+      groupHeaderBackground: getComputedStyle(groupHeader).backgroundColor,
+      groupHeaderTitle: getComputedStyle(groupTitle).color,
+      groupHeaderMeta: getComputedStyle(groupMeta).color,
       filterBackground: getComputedStyle(filter).backgroundColor,
       filterText: getComputedStyle(filter).color
     };
   });
   expect(dark.cardBackground).toContain("linear-gradient");
   expect(dark.cardText).toBe("rgb(248, 250, 252)");
+  expect(dark.groupHeaderBackground).toBe("rgb(22, 78, 99)");
+  expect(dark.groupHeaderTitle).toBe("rgb(241, 245, 249)");
+  expect(dark.groupHeaderMeta).toBe("rgb(241, 245, 249)");
   expect(dark.filterBackground).toBe("rgb(255, 255, 255)");
   expect(dark.filterText).toBe("rgb(23, 59, 80)");
   await page.screenshot({ path: path.join(output, "teachers-dark.png"), fullPage: true, animations: "disabled" });
@@ -1223,10 +1232,16 @@ test("teacher directory filters and department cards remain readable in dark and
   const light = await page.evaluate(() => {
     const card = document.querySelector("#teacher-group-overview > section");
     const title = card?.querySelector("b");
+    const groupHeader = document.querySelector("#tbody-manage-teachers tr.teacher-directory-group-heading");
+    const groupTitle = groupHeader?.querySelector("b");
+    const groupMeta = groupHeader?.querySelector("span");
     const filter = document.getElementById("t-filter-excuse");
     return {
       cardBackground: getComputedStyle(card).backgroundImage,
       cardText: getComputedStyle(title).color,
+      groupHeaderBackground: getComputedStyle(groupHeader).backgroundColor,
+      groupHeaderTitle: getComputedStyle(groupTitle).color,
+      groupHeaderMeta: getComputedStyle(groupMeta).color,
       filterBackground: getComputedStyle(filter).backgroundColor,
       filterText: getComputedStyle(filter).color,
       refreshText: getComputedStyle(document.getElementById("btn-exam-refresh")).color,
@@ -1237,6 +1252,9 @@ test("teacher directory filters and department cards remain readable in dark and
   });
   expect(light.cardBackground).toContain("linear-gradient");
   expect(light.cardText).toBe("rgb(23, 32, 51)");
+  expect(light.groupHeaderBackground).toBe("rgb(226, 232, 240)");
+  expect(light.groupHeaderTitle).toBe("rgb(15, 23, 42)");
+  expect(light.groupHeaderMeta).toBe("rgb(71, 85, 105)");
   expect(light.filterBackground).toBe("rgb(255, 255, 255)");
   expect(light.filterText).toBe("rgb(23, 32, 51)");
   expect(light.refreshText).toBe("rgb(23, 32, 51)");
