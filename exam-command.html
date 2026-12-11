@@ -4968,19 +4968,16 @@
       const background = isLight ? '#e2e8f0' : '#164e63';
       const titleColor = isLight ? '#0f172a' : '#f1f5f9';
       const metaColor = isLight ? '#475569' : '#f1f5f9';
-      document.querySelectorAll('#tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading').forEach(row => {
-        row.style.setProperty('background', background, 'important');
+      // Use the table body's actual ID directly; do not depend on an ancestor
+      // selector when the teacher panel is moved or reparented by the responsive shell.
+      document.querySelectorAll('#tbody-manage-teachers tr.teacher-directory-group-heading').forEach(row => {
         row.style.setProperty('background-color', background, 'important');
-        row.querySelectorAll(':scope > td').forEach(cell => {
-          cell.style.setProperty('background', background, 'important');
+        row.querySelectorAll('td').forEach(cell => {
           cell.style.setProperty('background-color', background, 'important');
+          cell.style.setProperty('color', titleColor, 'important');
+          cell.querySelectorAll('b').forEach(node => node.style.setProperty('color', titleColor, 'important'));
+          cell.querySelectorAll('span, div.mt-1').forEach(node => node.style.setProperty('color', metaColor, 'important'));
         });
-        const title = row.querySelector(':scope > td > div > b');
-        const meta = row.querySelector(':scope > td > div > span');
-        const note = row.querySelector(':scope > td > div.mt-1');
-        title?.style.setProperty('color', titleColor, 'important');
-        meta?.style.setProperty('color', metaColor, 'important');
-        note?.style.setProperty('color', metaColor, 'important');
       });
     }
 
