@@ -1790,8 +1790,9 @@ test("teacher directory filters and department cards remain readable in dark and
 test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const rules = fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8");
+  const dashboard = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8");
   const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
-  const code = html + "\\n" + rules + "\\n" + allocation;
+  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation;
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
