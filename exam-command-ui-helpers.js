@@ -62,3 +62,60 @@ function applyTeacherDirectoryGroupTheme(isLight = document.body.classList.conta
     });
   });
 }
+
+
+// Stateless teacher dropdown and dashboard KPI presentation helpers.
+function populateSubjectDropdowns() {
+  const subjectFilter = document.getElementById('t-filter-subject');
+  const selectedSubject = subjectFilter.value || 'all';
+  subjectFilter.innerHTML = '<option value="all">كل التخصصات</option>' + ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
+  if ([...subjectFilter.options].some(option => option.value === selectedSubject)) subjectFilter.value = selectedSubject;
+  document.getElementById('t-filter-excuse').innerHTML = '<option value="all">كل أيام الاعتذار</option><option value="has">لديهم أيام اعتذار</option><option value="none">بدون أيام اعتذار</option>' + ExamConfig.EXAM_DATES_ORDER.map(date => `<option value="${SecurityUtils.escapeHtml(date)}">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date)}</option>`).join('');
+  document.getElementById('bulk-assign-subject').innerHTML = ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
+}
+
+const commandKpiAnimationFrames = new WeakMap();
+
+function setCommandKpiNumber(elementId, value, suffix = '') {
+  const element = document.getElementById(elementId);
+  const target = Number(value);
+  if (!element) return;
+  if (!Number.isFinite(target)) {
+    const previousFrame = commandKpiAnimationFrames.get(element);
+    if (previousFrame) cancelAnimationFrame(previousFrame);
+    commandKpiAnimationFrames.delete(element);
+    element.textContent = String(value);
+    return;
+  }
+  const finalText = String(Math.round(target)) + suffix;
+  const previousFrame = commandKpiAnimationFrames.get(element);
+  if (previousFrame) cancelAnimationFrame(previousFrame);
+
+  const reduceMotion = typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (element.dataset.commandKpiAnimated === 'true' || reduceMotion) {
+    commandKpiAnimationFrames.delete(element);
+    element.textContent = finalText;
+    element.dataset.commandKpiAnimated = 'true';
+    return;
+  }
+
+  element.dataset.commandKpiAnimated = 'true';
+  const startedAt = performance.now();
+  const duration = 820;
+  const tick = now => {
+    if (!element.isConnected) {
+      commandKpiAnimationFrames.delete(element);
+      return;
+    }
+    const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = String(Math.round(target * eased)) + suffix;
+    if (progress < 1) {
+      commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
+    } else {
+      commandKpiAnimationFrames.delete(element);
+    }
+  };
+  commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
+}
