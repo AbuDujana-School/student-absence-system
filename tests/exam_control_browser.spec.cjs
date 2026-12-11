@@ -498,6 +498,13 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#cmd-live-days [data-live-date]")).toHaveCount(1);
+  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute(
+    "data-live-date",
+    await page.evaluate(() => commandTimelineTodayKey())
+  );
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
+  await expect(page.locator("#cmd-live-lanes .cmd-live-lane-empty")).toHaveCount(3);
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#schedule-record-count")).toContainText("0 اختباراً");
   await page.locator("#schedule-new-exam-stage").selectOption("grade11");
