@@ -1625,6 +1625,36 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
   await expect(page.locator("#t-filter-subject option[value='المهارات الحياتية']")).toHaveCount(1);
 });
 
+ 
+test("teacher directory pure helpers normalize, classify and group without mutating app state", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const normalized = normalizeTeacherDirectoryName("  مُعَلِّم   عُلُوم  ");
+    const lab = classifySchoolDepartment("فني مختبر علوم");
+    const science = classifySchoolDepartment("معلم علوم");
+    const systems = classifySchoolDepartment("أخصائي أنظمة مدرسية");
+    const administration = classifySchoolDepartment("إدارة المدرسة");
+    const stableId = stableSchoolTeacherId("معلم اختبار ثابت");
+    const stableIdAgain = stableSchoolTeacherId("معلم اختبار ثابت");
+    const groups = getTeacherDirectoryGroups([
+      { id: "life-1", subject: "مهارات حياتية (شامل)", directoryGroup: "activities", directoryGroupLabel: "معلمو الأنشطة" },
+      { id: "math-1", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات" }
+    ]).map(group => ({ id: group.id, label: group.label, count: group.teachers.length }));
+    return { normalized, lab, science, systems, administration, stableId, stableIdAgain, groups };
+  });
+  expect(result.normalized).toBe("معلم علوم");
+  expect(result.lab.groupId).toBe("science-lab-tech");
+  expect(result.science.groupId).toBe("science");
+  expect(result.systems.groupId).toBe("school-systems");
+  expect(result.administration.excluded).toBe(true);
+  expect(result.stableId).toMatch(/^school_/);
+  expect(result.stableIdAgain).toBe(result.stableId);
+  expect(result.groups.map(group => group.id)).toEqual(["math", "activities-life-skills"]);
+  expect(result.groups[1].label).toBe("معلمو المهارات الحياتية");
+  expect(result.groups.every(group => group.count === 1)).toBe(true);
+});
+
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
