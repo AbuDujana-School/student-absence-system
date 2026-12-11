@@ -31,6 +31,10 @@ assert.match(html, /id="exam-viewer-modal-close"/, 'Existing viewer detail close
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
 
 assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
+
+assert.match(html, /exam-viewer-class-code">'\s*\+\s*SecurityUtils\.escapeHtml\(classCode\)\s*\+\s*'<\/bdi>/, 'Committee class codes must keep their grade-first code wrapped in parentheses');
+assert.match(html, /exam-committee-grade-code-final-colors[\s\S]*?color: #075985 !important[\s\S]*?color: #065f46 !important[\s\S]*?color: #785713 !important/, 'Grade 9, 10 and 11 class-code badges must retain their accessible light-theme colors');
+
 assert.match(html, /state\.lastValidation[\s\S]*?requiresReview/, 'Committee approval labels must be derived from the real validation state');
 assert.match(html, /data-approval-state=/, 'Committee cards must expose an explicit approval state');
 assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real monitoring seats');
