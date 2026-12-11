@@ -1912,6 +1912,36 @@ html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(3){font-size:16px!
 .exam-viewer-audio-toggle.is-enabled{background:#075c50;color:#fff;border-color:#4bd2b2}
 @media(max-width:700px){html.exam-committees-viewer .exam-viewer-day-heading{padding:15px 13px;min-height:100px}html.exam-committees-viewer .exam-viewer-day-index{min-width:76px;min-height:68px;padding:7px 10px}html.exam-committees-viewer .exam-viewer-day-title{font-size:27px!important}html.exam-committees-viewer .exam-viewer-day-date{font-size:18px!important}html.exam-committees-viewer .exam-viewer-card{padding:15px!important}html.exam-committees-viewer .exam-viewer-card-title{font-size:19px!important}html.exam-committees-viewer .exam-viewer-class-code{font-size:19px!important;min-height:42px}html.exam-committees-viewer .exam-viewer-grade-section{padding:12px}.exam-viewer-timer-main strong{font-size:24px}}
 @media(max-width:900px){.exam-viewer-grade-columns{grid-template-columns:1fr!important;overflow:visible!important}}
+
+/* Comfortable, print-like type scale for operational pages. */
+body:not(.exam-committees-viewer) #tab-home .text-xs,
+body:not(.exam-committees-viewer) #tab-stage .text-xs,
+body:not(.exam-committees-viewer) #tab-results .text-xs,
+body:not(.exam-committees-viewer) #tab-teachers .text-xs,
+body:not(.exam-committees-viewer) #tab-schedule .text-xs,
+body:not(.exam-committees-viewer) #tab-security .text-xs { font-size:14px !important; line-height:1.65 !important; }
+body:not(.exam-committees-viewer) #tab-home [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[11px]"] { font-size:13px !important; line-height:1.6 !important; }
+body:not(.exam-committees-viewer) header.no-print nav .nav-tab { min-height:44px; padding:9px 13px !important; font-size:14px !important; }
+body:not(.exam-committees-viewer) #tab-home .stage-card h3 { font-size:22px !important; line-height:1.45 !important; }
+body:not(.exam-committees-viewer) #tab-home .stage-card p { font-size:14px !important; line-height:1.65 !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-stage-choice { min-height:112px; padding:18px !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-stage-choice span:first-child { font-size:21px !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-field-label { font-size:15px !important; line-height:1.6 !important; }
+body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row input,
+body:not(.exam-committees-viewer) #tab-schedule .schedule-exam-row select { min-height:48px; font-size:16px !important; }
+body:not(.exam-committees-viewer) #btn-print-menu,
+body:not(.exam-committees-viewer) #btn-theme-toggle { min-height:44px; padding:9px 14px !important; font-size:14px !important; }
 </style>
 </head>
 <body class="flex flex-col exam-booting">
@@ -6335,16 +6365,13 @@ html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(3){font-size:16px!
         SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
       stageList.innerHTML = fixedStages.map(stage => {
         const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
-        const lastDate = exams.length ? exams[exams.length - 1].date : '';
         const active = stage.id === scheduleManagerStageId;
         const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
-        const note = stage.id === 'grade11' ? 'تحكم مستقل في الشعب والمواد والمجموعات' : 'جميع الشعب تدخل تلقائيًا في كل اختبار';
-        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right rounded-2xl border-2 p-3 sm:p-4 transition ' +
+        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="schedule-stage-choice text-right rounded-2xl border-2 p-4 sm:p-5 transition ' +
           (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
-          '<div class="flex items-center justify-between gap-2"><span class="text-lg font-black text-white">' + title + '</span>' +
-          '<span class="rounded-xl px-3 py-1 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
-          '<div class="mt-2 text-[11px] text-slate-200">' + exams.length + ' اختبارات • ' + note + '</div>' +
-          '<div class="mt-1 text-[10px] text-slate-300">' + (lastDate ? 'آخر اختبار: ' + SecurityUtils.escapeHtml(lastDate) : 'لا توجد اختبارات') + '</div></button>';
+          '<div class="flex items-center justify-between gap-2"><span class="text-xl font-black text-white">' + title + '</span>' +
+          '<span class="rounded-xl px-3 py-1.5 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
+          '<div class="mt-3 text-base font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div></button>';
       }).join('');
 
       const title = selectedStage
@@ -6379,10 +6406,10 @@ html.exam-committees-viewer .exam-viewer-card>div:nth-of-type(3){font-size:16px!
                 '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
         }).join('');
-        return '<section class="rounded-2xl border border-white/15 bg-slate-950/20 p-3 sm:p-4 space-y-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">' +
-            '<div class="font-black text-white">' + SecurityUtils.escapeHtml(day) + ' <span class="text-xs text-slate-300">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
-            '<span class="text-[10px] font-bold text-slate-300">' + dayExams.length + ' فترات اختبار مسجلة</span></div>' +
+        return '<section class="schedule-day-block rounded-2xl border border-white/15 bg-slate-950/20 p-4 sm:p-5 space-y-3">' +
+          '<div class="schedule-day-heading flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">' +
+            '<div class="font-black text-white"><strong>' + SecurityUtils.escapeHtml(day) + '</strong> <span class="schedule-day-date">' + SecurityUtils.escapeHtml(date) + '</span></div>' +
+            '<span class="schedule-day-count">' + dayExams.length + ' فترات اختبار</span></div>' +
           examHtml + '</section>';
       }).join('');
       rows.innerHTML = dayHtml || '<p class="text-sm text-slate-300 rounded-xl border border-white/15 bg-white/5 p-4">لا توجد اختبارات لهذا الصف بعد. أضف اختبارًا لتحديد تاريخه وفترته.</p>';
