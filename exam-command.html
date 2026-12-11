@@ -3458,8 +3458,19 @@
 
     function computeFairnessMetrics(stats, committees, validation) {
       if (!stats || stats.length === 0 || !committees || committees.length === 0) {
-        return { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 0 };
+        return {
+          hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 0,
+          hoursVariance: 0, daysVariance: 0, afternoonVariance: 0
+        };
       }
+      // Population variance measures the squared dispersion across the full retained
+      // teacher roster. It is diagnostic only in this pass; allocation scores remain unchanged.
+      const populationVariance = values => {
+        if (!values.length) return 0;
+        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+        const variance = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / values.length;
+        return Number(variance.toFixed(4));
+      };
       const gcdInteger = (a, b) => {
         let x = Math.abs(Math.round(a)), y = Math.abs(Math.round(b));
         while (y) { const remainder = x % y; x = y; y = remainder; }
@@ -3493,7 +3504,10 @@
       const afternoonPct = Math.max(0, Math.min(100, Math.round(100 - excessAfternoonSpread * 20)));
 
       const safetyPct = committees.length === 0 ? 0 : Math.max(0, Math.round(100 - (validation.violations.length / committees.length) * 100));
-      return { hoursPct, daysPct, afternoonPct, safetyPct };
+      const hoursVariance = populationVariance(hoursArr);
+      const daysVariance = populationVariance(daysArr);
+      const afternoonVariance = populationVariance(aftArr);
+      return { hoursPct, daysPct, afternoonPct, safetyPct, hoursVariance, daysVariance, afternoonVariance };
     }
 
     // =========================================================================
@@ -4798,9 +4812,11 @@
 
       const m = state.fairnessMetrics;
       document.getElementById('metric-hours-pct').textContent = `${m.hoursPct}%`;
-      document.getElementById('stat-hours-range').textContent = `${minH} - ${maxH} س (متوسط ${avgH} س)`;
+      document.getElementById('stat-hours-range').textContent =
+        `${minH} - ${maxH} س (متوسط ${avgH} س) • التباين التربيعي ${Number(m.hoursVariance || 0).toFixed(2)} ساعة²`;
       document.getElementById('metric-days-pct').textContent = `${m.daysPct}%`;
-      document.getElementById('stat-days-range').textContent = `${minD} - ${maxD} أيام (متوسط ${avgD})`;
+      document.getElementById('stat-days-range').textContent =
+        `${minD} - ${maxD} أيام (متوسط ${avgD}) • التباين التربيعي ${Number(m.daysVariance || 0).toFixed(2)} يوم²`;
       document.getElementById('metric-afternoon-pct').textContent = `${m.afternoonPct}%`;
       document.getElementById('metric-safety-pct').textContent = `${m.safetyPct}%`;
       document.getElementById('stat-safety-note').textContent = state.lastValidation.violations.length === 0 ? '✅ 0 تعارض أو مخالفة' : `⚠️ ${state.lastValidation.violations.length} مخالفة`;
