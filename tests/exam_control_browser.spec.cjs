@@ -9,7 +9,8 @@ const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-cont
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
-  schemaVersion: 6,
+  // Deliberately legacy v5 fixture: boot must migrate it to the server's v6 contract.
+  schemaVersion: 5,
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
     g11_1: { 15: "الرياضيات الأساسية" },
@@ -42,14 +43,14 @@ async function openExam(page, options = {}) {
   await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
     if (memoryOnly) {
-      Object.defineProperty(window, "getExamControlSessionToken", {
-        configurable: true,
-        value: () => sessionToken
-      });
-      Object.defineProperty(window, "sessionStorage", {
-        configurable: true,
-        get() { throw new DOMException("Storage access is blocked", "SecurityError"); }
-      });
+      window.getExamControlSessionToken = () => sessionToken;
+      const originalGetItem = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        if (this === window.sessionStorage && key === "abuDujana_appSession") {
+          throw new DOMException("Storage access is blocked", "SecurityError");
+        }
+        return originalGetItem.call(this, key);
+      };
     }
     const style = document.createElement("style");
     style.textContent = ".hidden{display:none!important}";
@@ -2546,6 +2547,10 @@ test("browser payload schema version matches the exam-control Edge Function cont
     "utf8"
   );
 
-  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(6);
+  // The browser fixture intentionally exercises legacy v5 hydration;
+  // the page serializer upgrades it before every cloud save, and the server accepts v6 only.
+  const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
+  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
   expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
 });
