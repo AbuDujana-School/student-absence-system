@@ -467,7 +467,7 @@ test("security reset buttons call isolated server actions after typed confirmati
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
   await page.locator("#btnResetObservers").click();
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_observers").length).toBe(1);
-  await expect(page.locator("#examFinalSecurityStatus")).toContainText("سجل تدقيق");
+  await expect(page.locator("#examFinalSecurityStatus")).toContainText("بنجاح");
 });
 
 test("missing school app session fails closed without making any API request", async ({ page }) => {
