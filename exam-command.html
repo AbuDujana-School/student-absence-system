@@ -1471,6 +1471,8 @@
     }
     body.theme-light #cmd-alerts-box { background: linear-gradient(135deg,#fffaf0,#f5efe1) !important; border-color: rgba(154,106,8,.23) !important; }
     body.theme-light #cmd-alerts-box h3 { color: #59400f !important; }
+    body.theme-light #cmd-operational-metrics h3 { color: #172536 !important; }
+    body.theme-light #cmd-operational-metrics p { color: #536577 !important; }
     body.theme-light #tab-home .stage-card {
       background:
         radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--stage-accent) 13%, transparent), transparent 48%),
@@ -5385,18 +5387,27 @@
       }
     }
 
+    const commandKpiAnimationFrames = new WeakMap();
+
     function setCommandKpiNumber(elementId, value, suffix = '') {
       const element = document.getElementById(elementId);
       const target = Number(value);
       if (!element) return;
       if (!Number.isFinite(target)) {
+        const previousFrame = commandKpiAnimationFrames.get(element);
+        if (previousFrame) cancelAnimationFrame(previousFrame);
+        commandKpiAnimationFrames.delete(element);
         element.textContent = String(value);
         return;
       }
       const finalText = String(Math.round(target)) + suffix;
+      const previousFrame = commandKpiAnimationFrames.get(element);
+      if (previousFrame) cancelAnimationFrame(previousFrame);
+
       const reduceMotion = typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (element.dataset.commandKpiAnimated === 'true' || reduceMotion) {
+        commandKpiAnimationFrames.delete(element);
         element.textContent = finalText;
         element.dataset.commandKpiAnimated = 'true';
         return;
@@ -5406,13 +5417,20 @@
       const startedAt = performance.now();
       const duration = 820;
       const tick = now => {
-        if (!element.isConnected) return;
+        if (!element.isConnected) {
+          commandKpiAnimationFrames.delete(element);
+          return;
+        }
         const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
         const eased = 1 - Math.pow(1 - progress, 3);
         element.textContent = String(Math.round(target * eased)) + suffix;
-        if (progress < 1) requestAnimationFrame(tick);
+        if (progress < 1) {
+          commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
+        } else {
+          commandKpiAnimationFrames.delete(element);
+        }
       };
-      requestAnimationFrame(tick);
+      commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
     }
 
     function renderDashboard() {
