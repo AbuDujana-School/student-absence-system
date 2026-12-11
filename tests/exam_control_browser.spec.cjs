@@ -3573,7 +3573,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(overlapLayout.height).toBe("104px");
 
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
-  expect(sourceMarkup).not.toMatch(/\\b(indigo|violet|purple)\\b/i);
+  expect(sourceMarkup).not.toMatch(/\b(indigo|violet|purple)\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
