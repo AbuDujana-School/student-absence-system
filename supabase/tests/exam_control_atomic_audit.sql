@@ -274,7 +274,7 @@ begin
     raise exception 'Expected one successful observer reset audit event, found %', v_count;
   end if;
 end;
-$;
+$$;
 
 reset role;
 
