@@ -36,7 +36,7 @@ test("final-exam viewing and control grants are first-class teacher permissions"
   assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
   assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
   assert.match(save, /nextPermissions\.examFinalView\s*=\s*document\.getElementById\('perm_p_examFinalView'\)\.checked\s*\|\|\s*nextPermissions\.examFinalControl/);
-  assert.match(save, /nextPermissions\.examFinalControl\s*=\s*document\.getElementById\('perm_p_examFinalControl'\)\.checked/);
+  assert.match(save, /nextPermissions\.examFinalControl\s*=\s*examControlInput\.checked/);
   assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
   assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
   assert.match(edge, /permissions\s*=\s*body\.permissions\s+as Record<string, unknown>/);
