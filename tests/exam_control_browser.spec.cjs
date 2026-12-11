@@ -3449,6 +3449,9 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
   await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
 
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
+  await expect(page.locator("#cmd-live-lanes .cmd-live-lane-empty").first()).toBeVisible();
+  await dayButtons.nth(1).click();
   const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
   await expect(firstSlotButton).toBeVisible();
   const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
