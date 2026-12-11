@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
 const core = fs.readFileSync('exam-command-core.js', 'utf8');
+const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
@@ -17,6 +18,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
+const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-1';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-2';
@@ -31,6 +33,20 @@ assert.equal((html.match(/<script[^>]+exam-command-core\.js[^>]*>/g) || []).leng
   'Exam Control must load exactly one standalone core script');
 assert.ok(html.includes('src="' + coreScriptHref + '"'),
   'Exam Control must load the versioned same-origin core script');
+assert.equal(html.split(dateUtilsScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone date/time utilities module');
+assert.ok(html.includes('src="' + dateUtilsScriptHref + '"'),
+  'Exam Control must load the versioned date/time utilities script');
+assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && html.indexOf(dateUtilsScriptHref) < html.indexOf(rulesScriptHref),
+  'Date/time utilities must load after core and before teacher rules and the main application');
+for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey']) {
+  assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
+}
+assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
+  'Date/time utilities must remain independent of application state, storage and authorization');
+assert.ok(html.includes('function renderCommandTimeline(') && html.includes('function getSelectedPrintDates('),
+  'Timeline and selected-date orchestration must remain in the main application');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
   'Core utility/config declarations must execute before the teacher-rules module');
 assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
@@ -180,12 +196,14 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v118['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v119['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
   'Service Worker must precache the exact versioned stylesheet URL');
+assert.ok(assetsMatch[1].includes(dateUtilsScriptHref),
+  'Service Worker must precache the exact versioned date/time utilities URL');
 assert.ok(assetsMatch[1].includes(coreScriptHref),
   'Service Worker must precache the exact versioned core script URL');
 assert.ok(assetsMatch[1].includes(rulesScriptHref),
