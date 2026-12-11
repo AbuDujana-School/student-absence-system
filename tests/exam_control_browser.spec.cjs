@@ -192,7 +192,9 @@ async function openSchoolIntegration(page, options = {}) {
     else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
   }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
-  await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
+  // The popup is a separate Playwright page; route at context scope so it
+  // receives this branch's HTML and mocked assets rather than live GitHub Pages.
+  await page.context().route(APP_ORIGIN + APP_BASE + "**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
     if (relativePath === "index.html") {
