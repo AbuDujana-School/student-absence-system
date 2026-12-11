@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
 const core = fs.readFileSync('exam-command-core.js', 'utf8');
+const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
 const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
@@ -14,6 +15,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
@@ -25,6 +27,14 @@ assert.equal((html.match(/<script[^>]+exam-command-core\.js[^>]*>/g) || []).leng
   'Exam Control must load exactly one standalone core script');
 assert.ok(html.includes('src="' + coreScriptHref + '"'),
   'Exam Control must load the versioned same-origin core script');
+assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
+  'Core utility/config declarations must execute before the teacher-rules module');
+assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone teacher-rules module');
+assert.ok(html.includes('src="' + rulesScriptHref + '"'),
+  'Exam Control must load the versioned same-origin teacher-rules script');
+assert.ok(html.indexOf(rulesScriptHref) < html.indexOf(viewerScriptHref),
+  'Teacher parsing and constraint rules must load before the committee viewer');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(viewerScriptHref),
   'Core utility/config declarations must execute before the read-only viewer');
 assert.equal((html.match(/<script[^>]+exam-command-viewer\.js[^>]*>/g) || []).length, 1,
@@ -57,6 +67,11 @@ for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'Exam
 assert.match(core, /function getClassLabel\(/,
   'Core configuration must retain class-label mapping');
 assert.match(core, /function replaceSchedule\(/,
+assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
+assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
+assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
+assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
+assert.doesNotMatch(html, /const ConstraintValidator = \{/, 'Constraint validation must not be duplicated in the HTML');
   'Core configuration must retain canonical schedule replacement');
 
 for (const declaration of ['function setupExamViewer(', 'function renderExamViewer(', 'function getExamViewerRecords(']) {
@@ -107,7 +122,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v112['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v113['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -115,6 +130,8 @@ assert.ok(assetsMatch[1].includes(stylesheetHref),
   'Service Worker must precache the exact versioned stylesheet URL');
 assert.ok(assetsMatch[1].includes(coreScriptHref),
   'Service Worker must precache the exact versioned core script URL');
+assert.ok(assetsMatch[1].includes(rulesScriptHref),
+  'Service Worker must precache the exact versioned teacher-rules script URL');
 assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
