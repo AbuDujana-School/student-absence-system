@@ -11,6 +11,8 @@
   let accessCache = null;
   let accessPromise = null;
   let permissionSyncPromise = null;
+  let homeAccessWasGranted = false;
+  let homeAccessNeedsRecheck = false;
   const examControlSessionHandoffWindows = new Map();
   const EXAM_CONTROL_SESSION_REQUEST = 'abu-dujana:exam-control-session-request';
   const EXAM_CONTROL_SESSION_RESPONSE = 'abu-dujana:exam-control-session-response';
@@ -426,17 +428,30 @@
   async function refreshHomeCard(installWhenAllowed = true) {
     const dashboard = document.getElementById('dashboardSelectionView');
     if (!dashboard || dashboard.classList.contains('hidden') || document.visibilityState === 'hidden') return;
-    // The periodic check is intentionally limited to an already-visible module
-    // entry. It does not poll school data or wake dashboards that lack access.
-    if (!installWhenAllowed && !document.getElementById(HOME_CARD_ID)) return;
+    // Recheck an existing grant, or a session that first loaded while the
+    // module was frozen. Ordinary users without access are not polled.
+    if (!installWhenAllowed && !document.getElementById(HOME_CARD_ID) &&
+        !homeAccessWasGranted && !homeAccessNeedsRecheck) return;
     try {
       const access = await getAccess(true);
       if (access.can_view === true) {
-        if (installWhenAllowed) installHomeCard();
+        homeAccessWasGranted = true;
+        homeAccessNeedsRecheck = false;
+        installHomeCard();
       } else {
+        homeAccessWasGranted = false;
+        homeAccessNeedsRecheck = false;
         document.getElementById(HOME_CARD_ID)?.remove();
       }
-    } catch (_) {
+    } catch (error) {
+      if (error.status === 423) {
+        // Keep only the minimal access check alive during a global freeze so
+        // an entitled tab can restore its entry after the administrator unfreezes.
+        homeAccessNeedsRecheck = true;
+      } else if (error.status === 401 || error.status === 403) {
+        homeAccessWasGranted = false;
+        homeAccessNeedsRecheck = false;
+      }
       document.getElementById(HOME_CARD_ID)?.remove();
     }
   }
