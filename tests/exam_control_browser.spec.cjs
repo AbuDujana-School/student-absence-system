@@ -924,6 +924,20 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(viewerBranding.controlBackground).toContain("linear-gradient");
   expect(viewerBranding.noteColor).toBe("rgb(7, 89, 133)");
   expect(viewerBranding.noteBackground).toBe("rgb(239, 248, 255)");
+  const stageCardAccents = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => {
+      const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
+      const pseudo = getComputedStyle(card, "::before");
+      const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
+      return [id, { stripe: pseudo.backgroundImage, badgeColor: badge.color }];
+    })
+  ));
+  expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
+  expect(stageCardAccents.grade11.stripe).toContain("rgb(168, 121, 34)");
+  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
+  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
+  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
