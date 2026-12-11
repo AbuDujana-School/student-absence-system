@@ -182,9 +182,14 @@ async function openSchoolIntegration(page, options = {}) {
     if (memoryOnly) {
       Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
     }
-    const style = document.createElement("style");
-    style.textContent = ".hidden{display:none!important}";
-    document.documentElement.appendChild(style);
+    const appendTestStyle = () => {
+      if (!document.documentElement) return;
+      const style = document.createElement("style");
+      style.textContent = ".hidden{display:none!important}";
+      document.documentElement.appendChild(style);
+    };
+    if (document.documentElement) appendTestStyle();
+    else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
   }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
   await page.route(APP_ORIGIN + APP_BASE + "**", async (route) => {
