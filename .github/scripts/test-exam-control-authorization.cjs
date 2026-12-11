@@ -35,6 +35,10 @@ const atomicAuditMigration = fs.readFileSync(
   'supabase/migrations/20261209184403_exam_control_atomic_audit.sql',
   'utf8'
 );
+const independentManagementMigration = fs.readFileSync(
+  'supabase/migrations/20261211130000_exam_control_independent_management.sql',
+  'utf8'
+);
 
 assert.match(backend, /Bearer \(\[a-f0-9\]\{64\}\)/i, 'Only a valid 64-character app session token is accepted');
 assert.match(backend, /\.from\(["']app_sessions["']\)[\s\S]*?\.eq\(["']token_hash["'],\s*tokenHash\)/, 'The app session must be verified by its stored SHA-256 token hash');
@@ -43,7 +47,7 @@ assert.match(backend, /expires_at[\s\S]*?Date\.now\(\)/, 'Expired school app ses
 const accessedTables = [...backend.matchAll(/\.from\(\s*["']([^"']+)["']\s*\)/g)].map(match => match[1]);
 assert.deepEqual(
   [...new Set(accessedTables)].sort(),
-  ['app_sessions', 'school_settings', 'teachers'],
+  ['app_sessions', 'control_settings', 'school_settings', 'teachers'],
   'Exam Control may read only app identity/settings tables outside its isolated schema'
 );
 
@@ -58,13 +62,32 @@ assert.doesNotMatch(
 );
 assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?state_saved/i);
 assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?teacher_access_updated/i);
+assert.match(backend, /body\.action === "get_control_settings"[\s\S]*?principal\.isGeneralAdmin/);
+assert.match(backend, /body\.action === "set_control_frozen"[\s\S]*?exam_control_set_frozen/);
+assert.match(backend, /body\.action === "reset_exam_schedule"[\s\S]*?exam_control_reset_schedule/);
+assert.match(backend, /body\.action === "reset_exam_observers"[\s\S]*?exam_control_reset_observers/);
+assert.match(backend, /if \(settings\.is_frozen\)[\s\S]*?reply\(423/);
+assert.match(independentManagementMigration, /alter table exam_control\.control_settings enable row level security/i);
+assert.match(independentManagementMigration, /revoke all on table exam_control\.control_settings from public, anon, authenticated/i);
+assert.match(independentManagementMigration, /grant select, insert, update on table exam_control\.control_settings to service_role/i);
+for (const rpc of ['exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
+  assert.match(independentManagementMigration, new RegExp('create or replace function public\\\\.' + rpc + '\\\\('));
+  assert.match(independentManagementMigration, new RegExp('revoke all on function public\\\\.' + rpc));
+  assert.match(independentManagementMigration, new RegExp('grant execute on function public\\\\.' + rpc + '[^;]+to service_role'));
+}
+assert.match(independentManagementMigration, /for update[\s\S]*?exam_control\.state/i);
+assert.match(independentManagementMigration, /exam_schedule_reset[\s\S]*?exam_observers_reset[\s\S]*?section_freeze_changed/i);
 
 const getAccessStart = backend.indexOf('async function getAccess(');
 const getAccessEnd = backend.indexOf('function validExamPayload(', getAccessStart);
 assert.notEqual(getAccessStart, -1);
 const getAccess = backend.slice(getAccessStart, getAccessEnd);
 assert.match(getAccess, /principal\.isGeneralAdmin[\s\S]*?can_view:\s*true,\s*can_manage:\s*true/);
-assert.match(getAccess, /can_view:\s*access\.can_view\s*===\s*true,\s*can_manage:\s*false/);
+assert.match(getAccess, /hasExamPermission\(principal,\s*"examFinalView"\)/);
+assert.match(getAccess, /hasExamPermission\(principal,\s*"examFinalControl"\)/);
+assert.match(getAccess, /canManage\s*=\s*hasExamPermission/);
+assert.match(getAccess, /canView\s*=\s*canManage\s*\|\|\s*hasExamPermission/);
+assert.match(getAccess, /legacy\.can_view\s*===\s*true/);
 assert.match(getAccess, /principal\.type\s*===\s*"teacher"\s*\|\|\s*principal\.type\s*===\s*"admin"/);
 
 const saveStart = backend.indexOf('if (body.action === "save_state")');
@@ -94,7 +117,7 @@ for (const table of ['state', 'teacher_access', 'audit_events']) {
   assert.match(storageMigration, new RegExp('grant [^;]+ on table exam_control\\.' + table + ' to service_role;', 'i'));
 }
 assert.doesNotMatch(
-  storageMigration + rpcMigration,
+  storageMigration + rpcMigration + independentManagementMigration,
   /DROP\s+TABLE|TRUNCATE\s+TABLE|DELETE\s+FROM\s+public\.(teachers|students)/i,
   'Exam Control migrations must not remove or truncate existing school records'
 );
