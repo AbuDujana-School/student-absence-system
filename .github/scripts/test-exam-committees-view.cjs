@@ -82,7 +82,11 @@ assert.match(html, /requestedAdminMode[\s\S]*?access\.can_manage !== true/, 'The
 assert.match(index, /id="perm_p_examFinalView"/, 'The normal final-exam viewing permission must be in the teachers editor');
 assert.match(index, /id="perm_p_examFinalControl"/, 'The final-exam control permission must be in the teachers editor');
 assert.match(index, /id="examFinalFreezePanel"/, 'Freeze controls must be placed under Alerts');
-assert.match(index, /id="examFinalSecurityPanel"/, 'Independent reset controls must be placed under Security');
+assert.doesNotMatch(index, /id="examFinalSecurityPanel"/, 'Exam reset controls must not remain in the school Security panel');
+assert.match(html, /id="tab-security"/, 'Independent Exam Control security tools must live in the module Security tab');
+assert.match(html, /id="btn-exam-reset-schedule"/, 'Schedule reset must be available in the isolated Exam Control module');
+assert.match(html, /id="btn-exam-reset-observers"/, 'Observer reset must be available in the isolated Exam Control module');
+assert.match(html, /examCloudAccess\?\.isGeneralAdmin === true/, 'Only the general system administrator may open module security tools');
 assert.match(index, /exam-control-integration\.js\?v=20261211-independent-control-1/);
 assert.match(serviceWorker, /const CACHE_NAME = ['"]abudujana-app-v[0-9]+['"]/);
 assert.match(serviceWorker, /exam-control-integration\.js\?v=20261211-independent-control-1/);
@@ -145,8 +149,10 @@ assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'a
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
 assert.ok(html.includes("انتقلت إدارة تصفير الاختبارات إلى قسم الأمان"), 'The legacy destructive URL must no longer execute a reset');
-assert.ok(index.includes("examControlResetAction('schedule')"), 'Schedule reset must live in the school security section');
-assert.ok(index.includes("examControlResetAction('observers')"), 'Observer reset must live in the school security section');
+assert.ok(html.includes("executeExamControlReset('schedule')") || html.includes("executeExamControlReset(kind)"), 'Schedule reset handler must live in the isolated Exam Control module');
+assert.ok(html.includes("reset_exam_schedule") && html.includes("reset_exam_observers"), 'Both isolated server reset actions must remain available in module security');
+assert.doesNotMatch(index, /examControlResetAction|reset_exam_schedule|reset_exam_observers/, 'The school app must not expose destructive Exam Control reset handlers');
+assert.doesNotMatch(integration, /resetExamControlData|examControlResetAction/, 'The school app integration must not expose destructive Exam Control reset handlers');
 assert.doesNotMatch(index, /securityAction=clearExamTeachers/, 'The old direct deletion link must be retired');
 
 
