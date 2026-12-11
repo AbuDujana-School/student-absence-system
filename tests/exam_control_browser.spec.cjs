@@ -53,9 +53,14 @@ async function openExam(page, options = {}) {
         return originalGetItem.call(this, key);
       };
     }
-    const style = document.createElement("style");
-    style.textContent = ".hidden{display:none!important}";
-    document.documentElement.appendChild(style);
+    const appendTestStyle = () => {
+      if (!document.documentElement) return;
+      const style = document.createElement("style");
+      style.textContent = ".hidden{display:none!important}";
+      document.documentElement.appendChild(style);
+    };
+    if (document.documentElement) appendTestStyle();
+    else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
   }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
   // Serve the real, committed Exam Control HTML from this checkout under the
@@ -157,6 +162,7 @@ async function openSchoolIntegration(page, options = {}) {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
     window.__examHandoffObservedMessages = [];
+    window.__examSessionHandoffTrace = [];
     window.addEventListener("message", event => {
       window.__examHandoffObservedMessages.push({
         type: event.data?.type || "",
@@ -278,7 +284,10 @@ test("memory-only school session is handed off once to the exam-control window",
     locationOrigin: location.origin,
     bootTitle: document.getElementById("exam-boot-title")?.textContent || "",
     bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
-    receivedMessages: window.__examHandoffObservedMessages || []
+    receivedMessages: window.__examHandoffObservedMessages || [],
+    sessionTrace: window.__examSessionHandoffTrace || [],
+    bridgePresent: typeof window.getExamControlSessionToken === "function",
+    storageReadable: (() => { try { sessionStorage.getItem("abuDujana_appSession"); return true; } catch (_) { return false; } })()
   }));
   const parentDebug = await page.evaluate(() => ({
     requestCount: window.__sessionHandoffRequestCount,
