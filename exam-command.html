@@ -2233,6 +2233,46 @@
       } catch (_) {}
     }
 
+    function requestExamControlSessionFromBroadcastChannel() {
+      const params = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+      const handoffId = params.get('exam-session') || '';
+      if (!/^[a-f0-9]{48}$/i.test(handoffId)) return Promise.resolve('');
+      // Remove the short-lived channel capability before any further navigation or sharing.
+      try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {}
+      if (typeof BroadcastChannel !== 'function') return Promise.resolve('');
+
+      const channelName = 'abu-dujana:exam-session:' + handoffId;
+      const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+      return new Promise(resolve => {
+        let settled = false;
+        let channel;
+        const finish = token => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeoutId);
+          try { channel?.close(); } catch (_) {}
+          resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+        };
+        try {
+          channel = new BroadcastChannel(channelName);
+          channel.onmessage = event => {
+            if (event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+                event.data?.requestId !== requestId) return;
+            finish(event.data.token);
+          };
+          const timeoutId = setTimeout(() => finish(''), 2500);
+          channel.postMessage({
+            type: 'abu-dujana:exam-control-session-request',
+            requestId
+          });
+        } catch (_) {
+          finish('');
+        }
+      });
+    }
+
     function requestExamControlSessionFromOpener() {
       let openerExists = false;
       let openerClosed = true;
@@ -2318,6 +2358,11 @@
           }
         }
         // In storage-restricted browsers the school app sends the token once to its authorized child.
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+          traceExamSession('use-broadcast-handoff');
+          token = await requestExamControlSessionFromBroadcastChannel();
+          traceExamSession('broadcast-handoff-result', { tokenValid: /^[a-f0-9]{64}$/i.test(token || '') });
+        }
         if (!/^[a-f0-9]{64}$/i.test(token || '')) {
           traceExamSession('use-opener-handoff');
           token = await requestExamControlSessionFromOpener();
