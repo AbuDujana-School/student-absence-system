@@ -73,6 +73,14 @@ assert.match(backend, /body\.action === "set_control_frozen"[\s\S]*?exam_control
 assert.match(backend, /body\.action === "reset_exam_schedule"[\s\S]*?exam_control_reset_schedule/);
 assert.match(backend, /body\.action === "reset_exam_observers"[\s\S]*?exam_control_reset_observers/);
 assert.match(backend, /if \(settings\.is_frozen\)[\s\S]*?reply\(423/);
+assert.match(backend, /has_explicit_view:\s*hasExplicitView[\s\S]*?has_explicit_control:\s*hasExplicitControl/);
+assert.match(backend, /canManageTeacherPermissions/);
+assert.ok(independentManagementMigration.includes("'g11Selection', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'g11CommitteeSubjects', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'g11ClassSettings', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'examSchedule', '[]'::jsonb"));
+assert.match(independentManagementMigration, /exam_control_fetch_state\(\)[\s\S]*?for share[\s\S]*?is_frozen/i);
+assert.match(independentManagementMigration, /exam_control_save_state\([\s\S]*?for share[\s\S]*?v_is_frozen/i);
 assert.match(independentManagementMigration, /alter table exam_control\.control_settings enable row level security/i);
 assert.match(independentManagementMigration, /revoke all on table exam_control\.control_settings from public, anon, authenticated/i);
 assert.match(independentManagementMigration, /grant select, insert, update on table exam_control\.control_settings to service_role/i);
