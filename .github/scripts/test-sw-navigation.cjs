@@ -104,12 +104,17 @@ async function navigate(path) {
   await installPromise;
 
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
+  const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
+  const precachedCore = await runtimeCache.match(coreUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
+  assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
+  assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
+  failingPaths.add(new URL(coreUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -119,6 +124,16 @@ async function navigate(path) {
   const offlineCss = await cssResponsePromise;
   assert.equal(offlineCss.status, 200, 'The extracted Exam Control stylesheet must load from cache offline');
   assert.equal(await offlineCss.text(), 'network:/student-absence-system/exam-command.css');
+
+  let coreResponsePromise;
+  registered.fetch({
+    request: new Request(coreUrl),
+    respondWith(promise) { coreResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineCore = await coreResponsePromise;
+  assert.equal(offlineCore.status, 200, 'Exam Control core utilities/config must load from cache offline');
+  assert.equal(await offlineCore.text(), 'network:/student-absence-system/exam-command-core.js');
 
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
