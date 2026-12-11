@@ -879,9 +879,15 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
 
   await page.locator('[data-view-grade="grade9"]').click();
-  await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
+  await expect(page.locator("#exam-viewer-list")).toContainText("لجنة 1");
   await expect(page.locator("#exam-viewer-list")).toContainText("(9/1)");
   await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان الصف العاشر");
+  await expect(page.locator('#exam-viewer-list [data-view-grade-section="grade9"] [data-local-committee-num="1"]').first()).toBeVisible();
+  const firstVisibleCode = await page.locator('#exam-viewer-list [data-view-grade-section="grade9"] .exam-viewer-class-code').first().evaluate(element => ({
+    text: element.textContent,
+    children: Array.from(element.children).map(child => child.textContent).join("")
+  }));
+  expect(firstVisibleCode).toEqual({ text: "(9/1)", children: "(9/1)" });
   await expect(page.locator("#exam-viewer-list [data-view-grade-section='grade9']")).toHaveCount(8);
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
@@ -1026,12 +1032,20 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await expect(timer).toHaveAttribute("data-timer-state", "running");
   await expect(timer.locator("[data-countdown-state]")).toContainText("الاختبار جارٍ");
   await expect(timer.locator("[data-countdown-clock]")).toHaveText("01:30:00");
+  await expect(timer.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "0");
+  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
+
+  await page.clock.setFixedTime(new Date("2026-12-20T04:45:00.000Z"));
+  await page.evaluate(() => updateExamViewerTimers());
+  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:45:00");
+  await expect(timer.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "50");
 
   await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى وقت الاختبار");
   await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:00:00");
+  await expect(timer.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "100");
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
 });
 
@@ -1102,22 +1116,19 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
       const pseudo = getComputedStyle(card, "::before");
       const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
       return [id, {
-        stripe: pseudo.backgroundImage,
+        stripe: pseudo.backgroundColor,
         badgeColor: badge.color,
         badgeBackground: badge.backgroundColor,
         badgeBorder: badge.borderColor
       }];
     })
   ));
-  expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
-  expect(stageCardAccents.grade11.stripe).toContain("rgb(168, 121, 34)");
-  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
-  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
-  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(224, 242, 254)");
-  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
-  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
+  expect(stageCardAccents.grade9.stripe).toBe("rgb(56, 189, 248)");
+  expect(stageCardAccents.grade10.stripe).toBe("rgb(16, 185, 129)");
+  expect(stageCardAccents.grade11.stripe).toBe("rgb(245, 158, 11)");
+  expect(stageCardAccents.grade9.badgeBackground).toBe("rgba(56, 189, 248, 0.12)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgba(16, 185, 129, 0.12)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgba(245, 158, 11, 0.14)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -1198,7 +1209,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     expect(visualState.descriptionOpacity).toBe("1");
     expect(visualState.headingDisplay).not.toBe("none");
     expect(visualState.descriptionDisplay).not.toBe("none");
-    expect(visualState.headingColor).toBe(lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)");
+    expect(visualState.headingColor).toBe(lightTheme ? "rgb(15, 23, 42)" : "rgb(248, 250, 252)");
     expect(visualState.iconWidth).toBeGreaterThanOrEqual(38);
     expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
   }
@@ -1208,6 +1219,28 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
   expect(desktopIconWidth).toBeGreaterThanOrEqual(54);
   expect(desktopStageColumns).toBe(3);
+
+  const themeContrast = await page.evaluate(() => {
+    const card = document.querySelector("#exam-viewer-list .exam-viewer-card");
+    const title = card.querySelector(".exam-viewer-card-title");
+    const night = {
+      card: getComputedStyle(card).backgroundColor,
+      title: getComputedStyle(title).color
+    };
+    document.body.classList.add("theme-light");
+    const day = {
+      card: getComputedStyle(card).backgroundColor,
+      title: getComputedStyle(title).color,
+      search: getComputedStyle(document.getElementById("exam-viewer-search")).color
+    };
+    document.body.classList.remove("theme-light");
+    return { night, day };
+  });
+  expect(themeContrast.night.card).toBe("rgba(17, 25, 40, 0.65)");
+  expect(themeContrast.night.title).toBe("rgb(248, 250, 252)");
+  expect(themeContrast.day.card).toBe("rgba(255, 255, 255, 0.8)");
+  expect(themeContrast.day.title).toBe("rgb(15, 23, 42)");
+  expect(themeContrast.day.search).toBe("rgb(15, 23, 42)");
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
