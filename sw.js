@@ -1,5 +1,5 @@
-// 2026-12-12: precache the expanded teacher rules and teacher-directory UI helpers for offline use.
-const CACHE_NAME = 'abudujana-app-v119';
+// 2026-12-12: precache the expanded teacher-directory and dashboard UI helpers for offline use.
+const CACHE_NAME = 'abudujana-app-v120';
 const APP_SHELL = [
   './',
   './index.html',
@@ -30,7 +30,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-reports.js?v=20261212-reports-2',
   './exam-command-allocation.js?v=20261212-allocation-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
-  './exam-command-ui-helpers.js?v=20261212-ui-helpers-2'
+  './exam-command-ui-helpers.js?v=20261212-ui-helpers-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
