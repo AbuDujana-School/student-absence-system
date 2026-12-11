@@ -990,6 +990,7 @@
             <div class="text-[11px] font-extrabold text-emerald-800">المراقب الأول</div>
             <div id="modal-comm-inv1-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv1-meta" class="text-[11px] text-slate-600 font-semibold"></div>
+            <div id="modal-comm-inv1-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-emerald-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
@@ -1002,6 +1003,7 @@
             <div class="text-[11px] font-extrabold text-indigo-800">المراقب الثاني</div>
             <div id="modal-comm-inv2-name" class="font-black text-slate-900 text-sm mt-0.5">—</div>
             <div id="modal-comm-inv2-meta" class="text-[11px] text-slate-600 font-semibold"></div>
+            <div id="modal-comm-inv2-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-indigo-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="2" class="bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
@@ -5621,6 +5623,41 @@
       });
     });
 
+    // Explain the final monitor assignment using facts that can be independently
+    // verified from the accepted schedule and current workload metrics.
+    // This is descriptive evidence, not a claim that one signal alone caused selection.
+    function getMonitorSelectionReason(teacher, committee) {
+      if (!teacher || !committee) return 'لا يوجد تكليف معتمد لهذا المقعد.';
+      const stats = (state.teacherStats || []).find(item => item.id === teacher.id);
+      if (!stats) return 'بيانات النصاب غير متاحة لهذا المعلم حالياً.';
+      const roster = state.teacherStats || [];
+      const average = key => roster.reduce((sum, item) => sum + (Number(key(item)) || 0), 0) / Math.max(roster.length, 1);
+      const avgHours = average(item => item.hours);
+      const avgDays = average(item => item.daysSet?.size || 0);
+      const avgAfternoon = average(item => item.afternoonCount);
+      const facts = [];
+
+      facts.push(ConstraintValidator.isSubjectConflict(stats, committee)
+        ? 'تعارض تخصص يحتاج مراجعة'
+        : 'التخصص متوافق مع اللجنة');
+      facts.push(ConstraintValidator.isExcused(stats, committee.date)
+        ? 'يوجد اعتذار في هذا اليوم'
+        : 'لا يوجد اعتذار في هذا اليوم');
+      facts.push(ConstraintValidator.isGradingReleaseDay(stats, committee.date, state.releaseMap)
+        ? 'هذا يوم تصحيح للمعلم'
+        : 'ليس يوم تصحيح للمعلم');
+
+      const otherSameDay = (stats.slots || []).some(slot =>
+        slot.uid !== committee.uid && slot.date === committee.date
+      );
+      facts.push(otherSameDay ? 'لديه تكليف آخر في اليوم نفسه' : 'لا يوجد تكليف مراقبة آخر في اليوم');
+
+      facts.push(`الساعات: ${Number(stats.hours || 0).toFixed(1)} مقابل متوسط ${avgHours.toFixed(1)}`);
+      facts.push(`أيام المراقبة: ${stats.daysSet?.size || 0} مقابل متوسط ${avgDays.toFixed(1)}`);
+      facts.push(`الفترات المتأخرة: ${Number(stats.afternoonCount || 0)} مقابل متوسط ${avgAfternoon.toFixed(1)}`);
+      return facts.join(' • ');
+    }
+
     // Committee Modal (Safe & Atomic)
     function openCommitteeModal(uid) {
       if (!state.assignments) {
@@ -5650,9 +5687,12 @@
         const tm1 = (state.teacherStats || []).find(t => t.id === c.inv1.id);
         inv1El.textContent = c.inv1.name;
         inv1Meta.textContent = `${c.inv1.subject || 'عام'}${tm1 ? ` • ${tm1.hours} س (${tm1.daysSet.size} أيام)` : ''}`;
+        const selectionReason = getMonitorSelectionReason(tm1, c);
+        document.getElementById('modal-comm-inv1-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
       } else {
         inv1El.textContent = 'لم يتم التعيين بعد';
         inv1Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        document.getElementById('modal-comm-inv1-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
       const inv2El = document.getElementById('modal-comm-inv2-name');
@@ -5661,9 +5701,12 @@
         const tm2 = (state.teacherStats || []).find(t => t.id === c.inv2.id);
         inv2El.textContent = c.inv2.name;
         inv2Meta.textContent = `${c.inv2.subject || 'عام'}${tm2 ? ` • ${tm2.hours} س (${tm2.daysSet.size} أيام)` : ''}`;
+        const selectionReason = getMonitorSelectionReason(tm2, c);
+        document.getElementById('modal-comm-inv2-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
       } else {
         inv2El.textContent = 'لم يتم التعيين بعد';
         inv2Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        document.getElementById('modal-comm-inv2-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
       document.getElementById('modal-committee').classList.remove('hidden');
