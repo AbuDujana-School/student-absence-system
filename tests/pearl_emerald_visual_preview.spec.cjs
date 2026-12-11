@@ -1072,14 +1072,15 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       db.dutyModule = {
         subjectDays: {}, graceMinutes: 5, records: [],
         periods: [
-          { start: time(now - 30), end: time(now - 2) },
-          { start: time(now - 1), end: time(now + 1) },
-          { start: time(now + 2), end: time(now + 12) },
-          { start: time(now - 40), end: time(now - 20) },
-          { start: time(now + 15), end: time(now + 25) },
-          { start: time(now + 30), end: time(now + 40) },
-          { start: time(now + 45), end: time(now + 55) },
-          { start: time(now + 60), end: time(now + 70) }
+          { start: time(now - 120), end: time(now - 90) },
+          // Keep the current lesson active while the multi-viewport layout loop runs.
+          { start: time(now - 30), end: time(now + 30) },
+          { start: time(now + 40), end: time(now + 50) },
+          { start: time(now - 180), end: time(now - 150) },
+          { start: time(now + 60), end: time(now + 70) },
+          { start: time(now + 80), end: time(now + 90) },
+          { start: time(now + 100), end: time(now + 110) },
+          { start: time(now + 120), end: time(now + 130) }
         ]
       };
       document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal")
