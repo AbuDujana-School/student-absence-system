@@ -115,6 +115,7 @@ async function navigate(path) {
   const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-1';
   const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-view-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-1';
+  const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
@@ -128,6 +129,7 @@ async function navigate(path) {
   const precachedDashboard = await runtimeCache.match(dashboardUrl);
   const precachedResultsView = await runtimeCache.match(resultsViewUrl);
   const precachedManagementView = await runtimeCache.match(managementViewUrl);
+  const precachedDialogViews = await runtimeCache.match(dialogViewsUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
@@ -140,6 +142,7 @@ async function navigate(path) {
   assert.ok(precachedDashboard, 'Exam Control dashboard renderer must be precached for offline use');
   assert.ok(precachedResultsView, 'Exam Control results renderer must be precached for offline use');
   assert.ok(precachedManagementView, 'Exam Control management view must be precached for offline use');
+  assert.ok(precachedDialogViews, 'Exam Control dialog views must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
@@ -152,6 +155,7 @@ async function navigate(path) {
   assert.equal(await precachedDashboard.text(), 'network:/student-absence-system/exam-command-dashboard.js');
   assert.equal(await precachedResultsView.text(), 'network:/student-absence-system/exam-command-results-view.js');
   assert.equal(await precachedManagementView.text(), 'network:/student-absence-system/exam-command-management-view.js');
+  assert.equal(await precachedDialogViews.text(), 'network:/student-absence-system/exam-command-dialog-views.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
@@ -165,6 +169,7 @@ async function navigate(path) {
   failingPaths.add(new URL(dashboardUrl).pathname);
   failingPaths.add(new URL(resultsViewUrl).pathname);
   failingPaths.add(new URL(managementViewUrl).pathname);
+  failingPaths.add(new URL(dialogViewsUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -284,6 +289,16 @@ async function navigate(path) {
   const offlineManagementView = await managementViewResponsePromise;
   assert.equal(offlineManagementView.status, 200, 'Exam Control management view must load from cache offline');
   assert.equal(await offlineManagementView.text(), 'network:/student-absence-system/exam-command-management-view.js');
+
+  let dialogViewsResponsePromise;
+  registered.fetch({
+    request: new Request(dialogViewsUrl),
+    respondWith(promise) { dialogViewsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDialogViews = await dialogViewsResponsePromise;
+  assert.equal(offlineDialogViews.status, 200, 'Exam Control dialog views must load from cache offline');
+  assert.equal(await offlineDialogViews.text(), 'network:/student-absence-system/exam-command-dialog-views.js');
 
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
