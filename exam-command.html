@@ -2625,10 +2625,9 @@
         }
         renderAll();
         switchTab('home');
-        if (new URLSearchParams(location.search).get('securityAction') === 'clearExamTeachers') {
-          if (examCloudAccess.canManage === true) handleDeleteAllTeachers();
-          else showToast('هذه العملية متاحة لمدير كنترول الاختبارات فقط.', 'error');
-          history.replaceState(null, '', location.pathname);
+        if (new URLSearchParams(location.search).has('securityAction')) {
+          showToast('انتقلت إدارة تصفير الاختبارات إلى قسم الأمان في تطبيق المدرسة. لم يتم تنفيذ أي حذف من هذا الرابط.', 'info');
+          history.replaceState(null, '', location.pathname + location.search.replace(/([?&])securityAction=[^&]*/g, '').replace(/[?&]$/, ''));
         }
         if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
           openScheduleManager();
@@ -2661,9 +2660,9 @@
         if (error.status === 401 || error.status === 403 || error.status === 423) {
           examCloudAccess = null;
           const message = error.status === 423
-            ? 'قسم الاختبارات النهائية مجمّد حالياً من الإدارة. لا يمكن فتحه حتى إعادة تفعيله.'
-            : 'انتهت جلسة الدخول أو لم تعد تملك صلاحية الاطلاع. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.';
-          showExamBootFailure(message, false);
+            ? 'قسم الاختبارات النهائية مجمّد حالياً من الإدارة.'
+            : 'انتهت الجلسة أو لم تعد تملك صلاحية الاطلاع على الاختبارات النهائية.';
+          showExamBootFailure(message + ' ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
         }
       }
     }
