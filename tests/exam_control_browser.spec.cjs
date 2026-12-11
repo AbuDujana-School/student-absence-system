@@ -2951,9 +2951,9 @@ test("standby selection prioritizes the highest accumulated monitoring hours amo
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
   ).at(-1).payload;
   expect(saved.assignments.map(item => item.uid).sort()).toEqual([
-    "standby-rank-day-one_c1",
-    "standby-rank-day-three_c1",
-    "standby-rank-day-two_c1"
+    "duty-day-one_c1",
+    "duty-day-three_c1",
+    "duty-day-two_c1"
   ]);
 
   // Teachers 1 and 2 each carry two prior two-hour monitor duties. They are
