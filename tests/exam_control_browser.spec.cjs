@@ -582,6 +582,24 @@ test("an active school dashboard removes its exam entry after a remote freeze", 
   expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(3);
 });
 
+test("a dashboard opened during freeze restores its permitted exam entry after unfreeze", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-11T09:00:00.000Z") });
+  const frozenResponse = page.waitForResponse(response =>
+    response.url() === API_URL && response.status() === 423
+  );
+  const calls = await openSchoolIntegration(page, { role: "teacher", frozen: true });
+  await frozenResponse;
+  const entry = page.locator("#examControlDashboardCard");
+  await expect(entry).toHaveCount(0);
+
+  // The first access check was blocked by the freeze, so the dashboard must
+  // keep only its bounded permission check until the freeze is lifted.
+  calls.setFrozen(false);
+  await page.clock.fastForward(60000);
+  await expect(entry).toBeVisible({ timeout: 5000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+});
+
 test("teacher without final-exam viewing permission does not receive the home entry", async ({ page }) => {
   await openSchoolIntegration(page, { role: "teacher", canView: false });
   await expect(page.locator("#examControlDashboardCard")).toHaveCount(0, { timeout: 10000 });
