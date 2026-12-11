@@ -105,28 +105,33 @@ async function navigate(path) {
 
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
+  const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-1';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
+  const precachedRules = await runtimeCache.match(rulesUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
+  assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
+  assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
   assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
+  failingPaths.add(new URL(rulesUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
   failingPaths.add(new URL(reportsUrl).pathname);
   failingPaths.add(new URL(allocationUrl).pathname);
@@ -149,6 +154,16 @@ async function navigate(path) {
   const offlineCore = await coreResponsePromise;
   assert.equal(offlineCore.status, 200, 'Exam Control core utilities/config must load from cache offline');
   assert.equal(await offlineCore.text(), 'network:/student-absence-system/exam-command-core.js');
+
+  let rulesResponsePromise;
+  registered.fetch({
+    request: new Request(rulesUrl),
+    respondWith(promise) { rulesResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineRules = await rulesResponsePromise;
+  assert.equal(offlineRules.status, 200, 'Exam Control teacher-rules module must load from cache offline');
+  assert.equal(await offlineRules.text(), 'network:/student-absence-system/exam-command-rules.js');
 
   let viewerResponsePromise;
   registered.fetch({
