@@ -158,6 +158,7 @@ function validExamPayload(value: unknown): value is Record<string, unknown> {
         !/^\d{4}\/\d{2}\/\d{2}$/.test(String(rawExam.date || "")) ||
         !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(rawExam.start || "")) ||
         !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(rawExam.end || "")) ||
+        typeof rawExam.startMin !== "number" || typeof rawExam.endMin !== "number" ||
         !Number.isSafeInteger(rawExam.startMin) || !Number.isSafeInteger(rawExam.endMin) ||
         rawExam.endMin <= rawExam.startMin) return false;
     const stage = stageById.get(rawExam.stageId);
@@ -261,7 +262,7 @@ async function handle(req: Request): Promise<Response> {
       const encoded = JSON.stringify(body.payload);
       if (encoded.length > 3_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
       const expectedRevision = body.expected_revision;
-      if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+      if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         return reply(400, { error: "رقم إصدار البيانات غير صالح." });
       }
 
