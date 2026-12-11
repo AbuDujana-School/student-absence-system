@@ -47,8 +47,10 @@ for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','comman
 }
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
-assert.ok(html.includes('function renderCommandTimeline(') && html.includes('function getSelectedPrintDates('),
-  'Timeline and selected-date orchestration must remain in the main application');
+assert.ok(dashboard.includes('function renderCommandTimeline('),
+  'Timeline rendering must remain in the dashboard module');
+assert.ok(html.includes('function getSelectedPrintDates(') && html.includes('function shareMonitorListToWhatsApp('),
+  'Selected-date and permission-gated sharing orchestration must remain in the main application');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
   'Core utility/config declarations must execute before the teacher-rules module');
 assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
