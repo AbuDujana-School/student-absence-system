@@ -11,6 +11,25 @@ const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
+
+assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
+assert.match(html, /state\.lastValidation[\s\S]*?requiresReview/, 'Committee approval labels must be derived from the real validation state');
+assert.match(html, /data-approval-state=/, 'Committee cards must expose an explicit approval state');
+assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real monitoring seats');
+assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
+assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
+assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
+assert.match(html, /class="exam-command-header no-print/, 'Admin header must retain its root while using the new design class');
+assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain available');
+assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
+assert.match(html, /id="btn-exam-download-local-recovery"/, 'Local recovery action must remain available');
+assert.match(html, /id="hdr-peak-concurrent"/, 'Live peak concurrent committee counter must remain available');
+assert.match(html, /font-family: 'IBM Plex Sans Arabic'/, 'New exam header and committee UI must use IBM Plex Sans Arabic');
+assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
+assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #A78BFA;/, 'Tenth-grade card accent must use the specified violet tone');
+assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
+assert.match(html, /body:not\(\.theme-light\) #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
+
 for (const grade of ['all', 'grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('data-view-grade="' + grade + '"'), 'Missing grade filter ' + grade);
 }
