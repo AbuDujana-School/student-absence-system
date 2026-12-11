@@ -2733,7 +2733,7 @@
     // Detect an administrative freeze promptly even when the exam page stays open.
     window.setInterval(() => {
       if (document.visibilityState === 'visible') revalidateExamAccess();
-    }, 10000);
+    }, 60000);
     document.getElementById('btn-exam-download-local-recovery')?.addEventListener('click', exportExamLocalRecovery);
     document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
       if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
