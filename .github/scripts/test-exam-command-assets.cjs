@@ -15,6 +15,7 @@ const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
 const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
+const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
@@ -27,6 +28,7 @@ const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -101,6 +103,21 @@ assert.equal(html.split(dashboardScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone dashboard renderer module');
 assert.ok(html.includes('src="' + dashboardScriptHref + '"'),
   'Exam Control must load the versioned dashboard renderer script');
+assert.equal(html.split(resultsViewScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone results view module');
+assert.ok(html.includes('src="' + resultsViewScriptHref + '"'),
+  'Exam Control must load the versioned results view script');
+assert.ok(html.indexOf(dashboardScriptHref) < html.indexOf(resultsViewScriptHref) && html.indexOf(resultsViewScriptHref) < html.lastIndexOf('<script>'),
+  'Results renderers must load after dashboard and before inline render orchestration');
+for (const helper of ['renderResults','renderDailySummary','renderFairnessChart','renderFilteredTables']) {
+  assert.ok(resultsView.includes('function ' + helper + '('), 'Results view must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Results renderer must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(html.includes('function renderAll(') && html.includes('function renderTeachers('),
+  'State-aware render orchestration and teacher editing must remain in the main application');
+assert.ok(!resultsView.includes('StorageManager.save(') && !resultsView.includes('function runDistribution('),
+  'Results view must not absorb persistence or allocation orchestration');
 assert.ok(html.indexOf(uiHelpersScriptHref) < html.indexOf(dashboardScriptHref) && html.indexOf(dashboardScriptHref) < html.lastIndexOf('<script>'),
   'Dashboard renderers must load after UI helpers and before inline state/event orchestration');
 for (const helper of ['renderDirtyState','renderHeaderStats','openCommandTimelineSlot','renderCommandTimeline','renderCommandPriorityQueue','renderDashboard','renderStage']) {
@@ -228,7 +245,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v121['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v122['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -248,6 +265,8 @@ assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
 assert.ok(assetsMatch[1].includes(fairnessScriptHref),
   'Service Worker must precache the exact versioned fairness metrics script URL');
+assert.ok(assetsMatch[1].includes(resultsViewScriptHref),
+  'Service Worker must precache the exact versioned results view URL');
 assert.ok(assetsMatch[1].includes(dashboardScriptHref),
   'Service Worker must precache the exact versioned dashboard renderer URL');
 assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
