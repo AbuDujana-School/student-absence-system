@@ -292,7 +292,7 @@ async function handle(req: Request): Promise<Response> {
         ? principal.permissions.additionalAdminOverrides
         : {};
       const canManageTeacherPermissions = principal.isGeneralAdmin ||
-        principal.permissions.teachers === true || permissionOverrides.teachers === true;
+        (principal.type === "admin" && (principal.permissions.teachers === true || permissionOverrides.teachers === true));
       if (!canManageTeacherPermissions) return reply(403, { error: "إدارة صلاحيات المعلمين متاحة للمخولين بذلك فقط." });
       const targetName = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
       if (!targetName || targetName.length > 200) return reply(400, { error: "اسم المعلم غير صالح." });
