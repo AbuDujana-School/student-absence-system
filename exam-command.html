@@ -4971,8 +4971,13 @@
       // Use the table body's actual ID directly; do not depend on an ancestor
       // selector when the teacher panel is moved or reparented by the responsive shell.
       document.querySelectorAll('#tbody-manage-teachers tr.teacher-directory-group-heading').forEach(row => {
+        // Set the shorthand and longhand: existing utility CSS applies a
+        // background shorthand to the row, which can otherwise retain its
+        // dark background even when individual cells have switched to light.
+        row.style.setProperty('background', background, 'important');
         row.style.setProperty('background-color', background, 'important');
         row.querySelectorAll('td').forEach(cell => {
+          cell.style.setProperty('background', background, 'important');
           cell.style.setProperty('background-color', background, 'important');
           cell.style.setProperty('color', titleColor, 'important');
           cell.querySelectorAll('b').forEach(node => node.style.setProperty('color', titleColor, 'important'));
