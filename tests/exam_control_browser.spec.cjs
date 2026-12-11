@@ -2663,6 +2663,55 @@ function buildIncompleteG11GroupPayload() {
   };
 }
 
+test("cross-day monitor exchange rejects an incoming teacher excused on the destination date", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
+  const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
+  const incomingTeacherId = second.inv1Id;
+  const assignmentsBefore = saved.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
+  }));
+  const savesBeforeExchange = calls.filter(call => call.action === "save_state").length;
+
+  // Simulate a newly recorded excuse after the original allocation but before
+  // the coordinator attempts to move the Tuesday monitor into Sunday's duty.
+  await page.evaluate((teacherId) => {
+    const teacher = state.teacherStats.find(item => item.id === teacherId);
+    if (!teacher) throw new Error("Expected incoming teacher is missing from teacherStats");
+    teacher.excludedDates = [...new Set([...(teacher.excludedDates || []), "2026/12/20"])];
+  }, incomingTeacherId);
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
+  await expect(page.locator("#modal-duty-exchange")).toBeVisible();
+
+  const blocked = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(blocked).toHaveCount(1);
+  await expect(blocked).toBeDisabled();
+  await expect(page.locator("#modal-duty-exchange-list")).toContainText("المعلم معتذر في هذا اليوم.");
+
+  const assignmentsAfter = await page.evaluate(() => state.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
+  })));
+  expect(assignmentsAfter).toEqual(assignmentsBefore);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeExchange);
+});
+
 test("incomplete grade eleven group subjects block allocation instead of silently omitting a group", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildIncompleteG11GroupPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
