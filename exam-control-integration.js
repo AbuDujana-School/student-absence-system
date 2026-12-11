@@ -422,6 +422,7 @@
   window.examControlToggleFreeze = toggleExamSectionFreeze;
   window.examControlResetAction = resetExamControlData;
   window.examControlRefreshAdminPanels = refreshAdminPanels;
+  window.examControlLoadLegacyTeacherPermissions = syncLegacyTeacherExamPermissions;
   async function refreshAccessUI() {
     const dashboard = document.getElementById('dashboardSelectionView');
     if (dashboard && !dashboard.classList.contains('hidden')) {
