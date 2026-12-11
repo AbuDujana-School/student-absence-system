@@ -10,6 +10,7 @@ on:
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
       - "exam-command-allocation.js"
+      - "exam-command-ui-helpers.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -34,6 +35,7 @@ on:
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
       - "exam-command-allocation.js"
+      - "exam-command-ui-helpers.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -69,6 +71,7 @@ jobs:
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
           node --check exam-command-allocation.js
+          node --check exam-command-ui-helpers.js
           python3 - <<'PY'
           import re
           from pathlib import Path
