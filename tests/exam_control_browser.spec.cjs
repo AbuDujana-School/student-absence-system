@@ -903,6 +903,30 @@ test("exam viewer search filters by subject and assigned monitor without changin
 });
 
 
+test("exam viewer today and tomorrow filters always use Asia/Muscat dates", async ({ page }) => {
+  // 21:30 UTC on Dec 19 is already 01:30 on Dec 20 in Muscat.
+  await page.clock.install({ time: new Date("2026-12-19T21:30:00.000Z") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload: buildPrintCenterPayload()
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await expect.poll(() => page.evaluate(() => examViewerTodayKey(0))).toBe("2026/12/20");
+  await expect.poll(() => page.evaluate(() => examViewerTodayKey(1))).toBe("2026/12/21");
+
+  await page.locator('[data-view-date="today"]').click();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list")).toContainText("20/12/2026");
+
+  await page.locator('[data-view-date="tomorrow"]').click();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
+});
+
+
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
