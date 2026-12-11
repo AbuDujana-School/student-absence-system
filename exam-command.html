@@ -2223,6 +2223,21 @@
       try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
       catch (error) { return ''; }
     }
+    
+    // Shared authorization gate for every state-changing entry point.
+    // The Edge Function remains the final authority; this also blocks local mutation
+    // through alternate event paths, keyboard dispatch, or direct function calls.
+    function requireExamManageAccess() {
+      if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+        showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
+        return false;
+      }
+      if (examCloudConflict) {
+        showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
+        return false;
+      }
+      return true;
+    }
 
     async function examControlRequest(action, extra = {}) {
       // Defense in depth: never let this document contact production from previews,
@@ -3925,6 +3940,7 @@
     };
 
     function runDistribution(silent = false) {
+      if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       const configurationIssues = getScheduleConfigurationIssues();
       if (configurationIssues.length) {
         if (!silent) showToast(configurationIssues[0], 'error');
@@ -4026,6 +4042,7 @@
     }
 
     function markDistributionDirty(reason) {
+      if (!requireExamManageAccess()) return false;
       if (state.assignments) {
         state.distributionDirty = true;
         if (reason) logAudit('تعديل بيانات', `${reason} (يحتاج إعادة توزيع)`);
@@ -5390,9 +5407,10 @@
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
       const removeExam = event.target.closest('[data-remove-exam]');
-      if (removeExam) { removeScheduleExam(removeExam.dataset.removeExam); return; }
+      if (removeExam) { if (!requireExamManageAccess()) return; removeScheduleExam(removeExam.dataset.removeExam); return; }
       const addGroup = event.target.closest('[data-g11-add-group]');
       if (addGroup) {
+        if (!requireExamManageAccess()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
         const num = Number(addGroup.dataset.classNum);
@@ -5414,6 +5432,7 @@
       }
       const removeGroup = event.target.closest('[data-g11-remove-group]');
       if (removeGroup) {
+        if (!requireExamManageAccess()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === removeGroup.dataset.examId);
         const num = Number(removeGroup.dataset.classNum);
@@ -5432,6 +5451,7 @@
       }
     });
     function applyG11ScheduleField(source, shouldRender) {
+      if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
@@ -5574,6 +5594,7 @@
 
     // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
     function autoAssignSingleCommittee(uid) {
+      if (!requireExamManageAccess()) return;
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
@@ -5645,6 +5666,7 @@
       if (state.activeCommitteeUid) autoAssignSingleCommittee(state.activeCommitteeUid);
     });
     document.getElementById('btn-comm-toggle-lock').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const uid = state.activeCommitteeUid;
       if (!uid) return;
       const c = (state.assignments || []).find(x => x.uid === uid);
@@ -5682,6 +5704,7 @@
       }
       const trackAllBtn = e.target.closest('[data-g11-track-all]');
       if (trackAllBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = trackAllBtn.dataset.g11TrackAll;
         const val = trackAllBtn.dataset.trackVal;
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
@@ -5697,6 +5720,7 @@
       }
       const allBtn = e.target.closest('[data-g11-all]');
       if (allBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = allBtn.dataset.g11All;
         state.g11Selection[exId] = ExamConfig.G11_COMMITTEES.slice();
         if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
@@ -5713,6 +5737,7 @@
       }
       const noneBtn = e.target.closest('[data-g11-none]');
       if (noneBtn) {
+        if (!requireExamManageAccess()) return;
         const exId = noneBtn.dataset.g11None;
         state.g11Selection[exId] = [];
         if (!state.g11ClassSettings[exId]) state.g11ClassSettings[exId] = {};
@@ -5725,6 +5750,7 @@
     document.getElementById('stage-exams-grid').addEventListener('change', (e) => {
       const trackSel = e.target.closest('[data-g11-track]');
       if (trackSel) {
+        if (!requireExamManageAccess()) return;
         const exId = trackSel.dataset.g11Track, num = parseInt(trackSel.dataset.clsNum, 10);
         if (!state.g11CommitteeSubjects[exId]) state.g11CommitteeSubjects[exId] = {};
         state.g11CommitteeSubjects[exId][num] = trackSel.value;
@@ -5737,6 +5763,7 @@
       }
       const cb = e.target.closest('[data-g11-check]');
       if (!cb) return;
+      if (!requireExamManageAccess()) return;
       const id = cb.dataset.g11Check, num = parseInt(cb.dataset.clsNum, 10);
       let arr = state.g11Selection[id] || [];
       if (cb.checked && !arr.includes(num)) arr.push(num);
@@ -5812,6 +5839,7 @@
     document.getElementById('btn-close-preview').addEventListener('click', () => document.getElementById('modal-import-preview').classList.add('hidden'));
     document.getElementById('btn-cancel-preview').addEventListener('click', () => document.getElementById('modal-import-preview').classList.add('hidden'));
     document.getElementById('btn-confirm-preview').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const items = state.pendingPreview || [];
       if (items.length) {
         if (state.isDemoMode) {
@@ -5854,6 +5882,7 @@
     document.getElementById('btn-unselect-all').addEventListener('click', () => { state.selectedTeacherIds.clear(); renderTeachers(); });
 
     document.getElementById('btn-apply-bulk-subject').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const subj = document.getElementById('bulk-assign-subject').value;
       [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) { const group = classifySchoolDepartment(subj); t.subject = subj; t.directoryGroup = group.groupId || 'unclassified'; t.directoryGroupLabel = group.groupLabel || 'موظفون آخرون'; t.classificationNeedsReview = group.groupId === 'unclassified'; } });
@@ -5863,6 +5892,7 @@
     });
 
     function moveSelectedToNat(targetNat) {
+      if (!requireExamManageAccess()) return;
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const all = [...state.teachers.omani, ...state.teachers.expat];
       all.forEach(t => { if (state.selectedTeacherIds.has(t.id)) { t.nat = targetNat; t.nationalityNeedsReview = false; } });
@@ -6117,6 +6147,7 @@
     }
 
     document.getElementById('modal-swap-list').addEventListener('click', (e) => {
+      if (!requireExamManageAccess()) return;
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
@@ -6238,6 +6269,7 @@
     }
 
     function commitDutyExchange(otherUid, otherRole) {
+      if (!requireExamManageAccess()) return;
       if (!state.dutyExchangeTarget) return;
       const { uid, role } = state.dutyExchangeTarget;
       const current = (state.assignments || []).find(c => c.uid === uid);
@@ -6288,6 +6320,7 @@
     document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
     document.getElementById('btn-close-duty-exchange').addEventListener('click', () => document.getElementById('modal-duty-exchange').classList.add('hidden'));
     document.getElementById('modal-duty-exchange-list').addEventListener('click', e => {
+      if (!requireExamManageAccess()) return;
       const button = e.target.closest('[data-confirm-duty-exchange]');
       if (!button || button.disabled) return;
       commitDutyExchange(button.dataset.confirmDutyExchange, Number(button.dataset.exchangeRole));
@@ -6312,6 +6345,7 @@
 
     // Protected Presets & Clear (Requires Confirm Modal)
     function handleDeleteAllTeachers() {
+      if (!requireExamManageAccess()) return;
       const total = (state.teachers.omani?.length || 0) + (state.teachers.expat?.length || 0);
       if (total === 0) {
         showToast('لا يوجد معلمون مسجلون حالياً للحذف', 'info');
@@ -6321,6 +6355,7 @@
         'حذف جميع المعلمين',
         `هل أنت متأكد من حذف جميع المعلمين (${total} معلماً) مع كافة التكليفات والأقفال وسجل التعديلات؟ لن تتمكن من التراجع إلا عبر استيراد نسخة احتياطية.`,
         () => {
+          if (!requireExamManageAccess()) return;
           state.teachers = { omani: [], expat: [] };
           state.isDemoMode = false;
           state.assignments = null;
@@ -6342,6 +6377,7 @@
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
 
     document.getElementById('btn-delete-selected-teachers').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
       const count = state.selectedTeacherIds.size;
       if (count === 0) {
         showToast('يرجى تحديد معلم واحد على الأقل أولاً', 'warning');
@@ -6351,6 +6387,7 @@
         'حذف المعلمين المحددين',
         `هل أنت متأكد من حذف ${count} معلم/معلمين من القائمة؟`,
         () => {
+          if (!requireExamManageAccess()) return;
           state.teachers.omani = state.teachers.omani.filter(t => !state.selectedTeacherIds.has(t.id));
           state.teachers.expat = state.teachers.expat.filter(t => !state.selectedTeacherIds.has(t.id));
           state.selectedTeacherIds.clear();
