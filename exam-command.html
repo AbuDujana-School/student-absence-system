@@ -2627,7 +2627,10 @@
         switchTab('home');
         if (new URLSearchParams(location.search).has('securityAction')) {
           showToast('انتقلت إدارة تصفير الاختبارات إلى قسم الأمان في تطبيق المدرسة. لم يتم تنفيذ أي حذف من هذا الرابط.', 'info');
-          history.replaceState(null, '', location.pathname + location.search.replace(/([?&])securityAction=[^&]*/g, '').replace(/[?&]$/, ''));
+          const remainingQuery = new URLSearchParams(location.search);
+          remainingQuery.delete('securityAction');
+          const remainingSearch = remainingQuery.toString();
+          history.replaceState(null, '', location.pathname + (remainingSearch ? '?' + remainingSearch : '') + location.hash);
         }
         if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
           openScheduleManager();
