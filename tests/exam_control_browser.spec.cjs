@@ -3527,3 +3527,23 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(lightSurface.background).toContain("linear-gradient");
   expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
 });
+
+
+test("exam command follows the operating-system theme until the user explicitly chooses one", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
+
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+});
