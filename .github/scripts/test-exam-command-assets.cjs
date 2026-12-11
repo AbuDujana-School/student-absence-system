@@ -16,6 +16,7 @@ const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
 const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
 const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
+const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
@@ -29,6 +30,7 @@ const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -107,6 +109,28 @@ assert.equal(html.split(resultsViewScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone results view module');
 assert.ok(html.includes('src="' + resultsViewScriptHref + '"'),
   'Exam Control must load the versioned results view script');
+assert.equal(html.split(managementViewScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone management view module');
+assert.ok(html.includes('src="' + managementViewScriptHref + '"'),
+  'Exam Control must load the versioned management view script');
+assert.ok(html.indexOf(resultsViewScriptHref) < html.indexOf(managementViewScriptHref) &&
+  html.indexOf(managementViewScriptHref) < html.lastIndexOf('<script>'),
+  'Management view renderers must load after results and before inline orchestration');
+for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager', 'renderTeachers']) {
+  assert.ok(managementView.includes('function ' + helper + '('), 'Management view must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Management renderer must not be duplicated in main HTML: ' + helper);
+}
+assert.ok(html.includes('function openScheduleManager(') &&
+  html.includes('function saveScheduleManager(') &&
+  html.includes('function getFilteredTeachersList(') &&
+  html.includes('function renderAll('),
+  'Schedule open/save, teacher filtering and renderAll orchestration must remain in the main application');
+assert.ok(!managementView.includes('function openScheduleManager(') &&
+  !managementView.includes('function saveScheduleManager(') &&
+  !managementView.includes('function runDistribution(') &&
+  !managementView.includes('StorageManager.save('),
+  'Management view must not absorb state mutation, saving or allocation orchestration');
 assert.ok(html.indexOf(dashboardScriptHref) < html.indexOf(resultsViewScriptHref) && html.indexOf(resultsViewScriptHref) < html.lastIndexOf('<script>'),
   'Results renderers must load after dashboard and before inline render orchestration');
 for (const helper of ['renderResults','renderDailySummary','renderFairnessChart','renderFilteredTables']) {
@@ -114,8 +138,8 @@ for (const helper of ['renderResults','renderDailySummary','renderFairnessChart'
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Results renderer must not be duplicated in the main HTML: ' + helper);
 }
-assert.ok(html.includes('function renderAll(') && html.includes('function renderTeachers('),
-  'State-aware render orchestration and teacher editing must remain in the main application');
+assert.ok(html.includes('function renderAll(') && managementView.includes('function renderTeachers('),
+  'Full-app orchestration must remain in HTML while teacher rendering belongs to management view');
 assert.ok(!resultsView.includes('StorageManager.save(') && !resultsView.includes('function runDistribution('),
   'Results view must not absorb persistence or allocation orchestration');
 assert.ok(html.indexOf(uiHelpersScriptHref) < html.indexOf(dashboardScriptHref) && html.indexOf(dashboardScriptHref) < html.lastIndexOf('<script>'),
@@ -129,8 +153,11 @@ assert.ok(dashboard.includes('let activeCommandTimelineDate = null;') && dashboa
   'Timeline view state must remain with its dashboard renderer');
 assert.ok(!dashboard.includes('StorageManager.save(') && !dashboard.includes('function runDistribution('),
   'Dashboard module must not absorb persistence or allocation orchestration');
-assert.ok(html.includes('function renderScheduleManager(') && html.includes('function openCommitteeModal('),
-  'Schedule and state-changing committee actions must remain in the application');
+assert.ok(managementView.includes('function renderScheduleManager(') &&
+  managementView.includes('function renderG11SectionSettingsEditor(') &&
+  html.includes('function openScheduleManager(') && html.includes('function saveScheduleManager(') &&
+  html.includes('function openCommitteeModal('),
+  'Schedule renderers must be separate while schedule mutation and committee actions remain in the application');
 assert.ok(html.indexOf(uiHelpersScriptHref) < html.lastIndexOf('<script>'),
   'UI feedback helpers must be available before inline dashboard and event initialization');
 assert.ok(!html.includes('function showToast('), 'Toast rendering must not be duplicated in the inline HTML');
@@ -146,8 +173,8 @@ for (const helper of ['populateSubjectDropdowns', 'setCommandKpiNumber']) {
 }
 assert.ok(uiHelpers.includes('const commandKpiAnimationFrames = new WeakMap();'),
   'KPI animation bookkeeping must stay with the stateless UI helper');
-assert.ok(html.includes('function renderTeachers(') && html.includes('function renderAll('),
-  'State-aware teacher and full-app render orchestration must remain in the main application');
+assert.ok(managementView.includes('function renderTeachers(') && html.includes('function renderAll('),
+  'Teacher rendering must be in management view while full-app render orchestration stays in HTML');
 assert.ok(resultsView.includes('function renderResults('),
   'Results rendering must remain in the extracted results view module');
 assert.ok(dashboard.includes('function renderDashboard('),
@@ -247,7 +274,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v122['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v123['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -269,6 +296,8 @@ assert.ok(assetsMatch[1].includes(fairnessScriptHref),
   'Service Worker must precache the exact versioned fairness metrics script URL');
 assert.ok(assetsMatch[1].includes(resultsViewScriptHref),
   'Service Worker must precache the exact versioned results view URL');
+assert.ok(assetsMatch[1].includes(managementViewScriptHref),
+  'Service Worker must precache the exact versioned management view URL');
 assert.ok(assetsMatch[1].includes(dashboardScriptHref),
   'Service Worker must precache the exact versioned dashboard renderer URL');
 assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
