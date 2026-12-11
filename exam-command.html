@@ -811,7 +811,10 @@
             <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
           </div>
         </div>
-        <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="exam-viewer-control-button" href="./exam-command.html?mode=admin" class="hidden rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-teal-200/30" style="background:linear-gradient(135deg,#0f766e,#115e59)">⚙ الكنترول</a>
+          <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+        </div>
       </div>
     </header>
 
@@ -2075,7 +2078,7 @@
             (item.inv2Id == null || typeof item.inv2Id === 'string')));
         if (!validAssignments) return false;
         if (Number(parsed.schemaVersion) >= 6) {
-          if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
+          if (!Array.isArray(parsed.examSchedule) || parsed.examSchedule.length > 1000 ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
           const stageIds = new Set();
           const committeeNumbers = new Set();
@@ -2166,7 +2169,10 @@
             };
           });
           recomputeDerivedState();
+        } else {
+          state.assignments = null;
         }
+        if (parsed.lastDistributedAt == null) state.lastDistributedAt = null;
         return true;
       },
       load() {
@@ -2518,7 +2524,11 @@
         }
         setExamCloudStatus('التحقق من الصلاحية...', 'busy');
         const access = await examControlRequest('get_access');
-        if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على كنترول الاختبارات النهائية.');
+        if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
+        const requestedAdminMode = new URLSearchParams(location.search).get('mode') === 'admin';
+        if (requestedAdminMode && access.can_manage !== true) {
+          throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
+        }
         examCloudAccess = { canManage: access.can_manage === true, principal: access.principal || null };
         const cloud = await examControlRequest('get_state');
         examCloudRevision = Number(cloud.revision) || 0;
@@ -2606,6 +2616,7 @@
         if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
         if (EXAM_COMMITTEES_VIEWER_MODE) {
           setupExamViewer();
+          document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
           document.getElementById('exam-viewer-root').style.display = 'block';
           document.body.classList.remove('exam-booting');
           document.getElementById('exam-boot-overlay')?.classList.add('hidden');
@@ -2647,9 +2658,12 @@
           location.reload();
         }
       } catch (error) {
-        if (error.status === 401 || error.status === 403) {
+        if (error.status === 401 || error.status === 403 || error.status === 423) {
           examCloudAccess = null;
-          showExamBootFailure('انتهت جلسة الدخول أو لم تعد تملك صلاحية الاطلاع. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
+          const message = error.status === 423
+            ? 'قسم الاختبارات النهائية مجمّد حالياً من الإدارة. لا يمكن فتحه حتى إعادة تفعيله.'
+            : 'انتهت جلسة الدخول أو لم تعد تملك صلاحية الاطلاع. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.';
+          showExamBootFailure(message, false);
         }
       }
     }
@@ -2714,6 +2728,10 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') revalidateExamAccess();
     });
+    // Detect an administrative freeze promptly even when the exam page stays open.
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') revalidateExamAccess();
+    }, 10000);
     document.getElementById('btn-exam-download-local-recovery')?.addEventListener('click', exportExamLocalRecovery);
     document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
       if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
