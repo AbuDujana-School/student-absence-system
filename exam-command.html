@@ -2044,6 +2044,21 @@
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
+        // Validate and stage every teacher before mutating any live state. A malformed
+        // record must not leave a partially hydrated directory or schedule behind.
+        const validTeacherRecords = [...parsed.teachers.omani, ...parsed.teachers.expat]
+          .every(teacher => teacher && typeof teacher === 'object' && !Array.isArray(teacher));
+        if (!validTeacherRecords) return false;
+        const importedTeachers = {
+          omani: parsed.teachers.omani.map(teacher => ({
+            ...teacher,
+            excludedDates: Array.isArray(teacher.excludedDates) ? teacher.excludedDates.slice() : []
+          })),
+          expat: parsed.teachers.expat.map(teacher => ({
+            ...teacher,
+            excludedDates: Array.isArray(teacher.excludedDates) ? teacher.excludedDates.slice() : []
+          }))
+        };
         if (Number(parsed.schemaVersion) >= 6) {
           if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
@@ -2088,10 +2103,7 @@
         ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(state.examSchedule);
 
-        state.teachers = parsed.teachers;
-        [...state.teachers.omani, ...state.teachers.expat].forEach(t => {
-          if (!Array.isArray(t.excludedDates)) t.excludedDates = [];
-        });
+        state.teachers = importedTeachers;
         if (parsed.g11Selection) {
           const migrated = {};
           Object.entries(parsed.g11Selection).forEach(([k, arr]) => {
