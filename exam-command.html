@@ -1654,7 +1654,24 @@
       header.no-print { display: none !important; }
       .cmd-live-panel { display: none !important; }
     }
-  </style>
+  
+    /* Final grade-card overrides: placed after inherited legacy rules to prevent color regressions. */
+    body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade9"] {
+      --stage-accent: #5cc8ff !important;
+      background: linear-gradient(145deg, #123e5a 0%, #0a2137 100%) !important;
+      border-color: rgba(92,200,255,.62) !important;
+    }
+    body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade10"] {
+      --stage-accent: #34d399 !important;
+      background: linear-gradient(145deg, #104334 0%, #08282b 100%) !important;
+      border-color: rgba(52,211,153,.62) !important;
+    }
+    body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade11"] {
+      --stage-accent: #e7c36b !important;
+      background: linear-gradient(145deg, #4b3918 0%, #241e13 100%) !important;
+      border-color: rgba(231,195,107,.68) !important;
+    }
+</style>
 
 </head>
 <body class="flex flex-col exam-booting">
