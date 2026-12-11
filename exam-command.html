@@ -5397,7 +5397,17 @@
           slot.subjects.add(String(record.subject || 'اختبار').trim());
         });
 
-        const blocks = [...slots.values()].sort((a,b) => a.startMin - b.startMin).map(slot => {
+        const orderedSlots = [...slots.values()].sort((a,b) => a.startMin - b.startMin || a.endMin - b.endMin);
+        // If sessions overlap only partially, place them on separate visual rows rather than hiding one.
+        const visualRowEnds = [];
+        const laidOutSlots = orderedSlots.map(slot => {
+          let row = visualRowEnds.findIndex(end => end <= slot.startMin);
+          if (row < 0) row = visualRowEnds.length;
+          visualRowEnds[row] = slot.endMin;
+          return { ...slot, visualRow: row };
+        });
+        const trackHeight = Math.max(54, visualRowEnds.length * 48 + 8);
+        const blocks = laidOutSlots.map(slot => {
           const rawStart = ((slot.startMin - timelineStart) / timelineSpan) * 100;
           const rawEnd = ((slot.endMin - timelineStart) / timelineSpan) * 100;
           const left = Math.max(0, Math.min(100, rawStart));
@@ -5408,8 +5418,9 @@
           const shortSubject = subjects.length > 1 ? subjects[0] + ' +' + (subjects.length - 1) : subjects[0];
           const slotId = 'slot-' + (++slotSequence);
           commandTimelineSlots.set(slotId, { stage, date: selectedDate, ...slot });
+          const top = 5 + slot.visualRow * 48;
           return '<button type="button" class="cmd-live-block" data-live-slot="' + slotId +
-            '" style="--stage-accent:' + color + ';inset-inline-start:' + left + '%;width:' + width + '%" title="' +
+            '" style="--stage-accent:' + color + ';inset-inline-start:' + left + '%;width:' + width + '%;top:' + top + 'px;bottom:auto;height:42px" title="' +
             SecurityUtils.escapeHtml(title) + '" aria-label="' + SecurityUtils.escapeHtml(title) + '">' +
             '<strong>' + SecurityUtils.escapeHtml(shortSubject) + '</strong>' +
             '<small>' + slot.committees.length + ' لجنة • ' + SecurityUtils.escapeHtml(slot.start) + '–' + SecurityUtils.escapeHtml(slot.end) + '</small>' +
@@ -5419,7 +5430,7 @@
         return '<div class="cmd-live-lane">' +
           '<div class="cmd-live-stage-name"><span>' + SecurityUtils.escapeHtml(stage.label) + '</span>' +
           '<small>' + stageRecords.length + ' لجنة</small></div>' +
-          '<div class="cmd-live-track" style="--cmd-time-divisions:' + Math.max(1,Math.ceil(timelineSpan / 60)) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
+          '<div class="cmd-live-track" style="height:' + trackHeight + 'px;--cmd-time-divisions:' + Math.max(1,Math.ceil(timelineSpan / 60)) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
           '</div>';
       }).join('');
 
