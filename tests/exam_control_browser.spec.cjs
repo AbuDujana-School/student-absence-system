@@ -447,8 +447,8 @@ test("an empty exam schedule is a valid reset state and remains editable", async
       { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
       { id: "grade11", label: "حادي عشر", sections: 7, committeeNumbers: [15,16,17,18,19,20,21] }
     ],
-    g11Selection: { g11_1: [15], g11_3: [16] },
-    g11CommitteeSubjects: EMPTY_EXAM_PAYLOAD.g11CommitteeSubjects,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
     g11ClassSettings: {},
     standbyManualByPeriod: {},
     teachers: { omani: [], expat: [] },
@@ -465,6 +465,9 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#schedule-record-count")).toContainText("0 اختباراً");
+  await page.locator("#schedule-new-exam-stage").selectOption("grade11");
+  await page.locator("#btn-schedule-add-exam").click();
+  await expect(page.locator(".schedule-exam-row")).toHaveCount(1);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
 });
 
