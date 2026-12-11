@@ -74,7 +74,7 @@ assert.match(
 
 
 const renderStageStart = html.indexOf('function renderStage(stageKey)');
-const renderStageEnd = html.indexOf('function populateSubjectDropdowns()', renderStageStart);
+const renderStageEnd = html.indexOf('function renderG11SectionSettingsEditor(exam, stage)', renderStageStart);
 assert.notEqual(renderStageStart, -1, 'Dynamic stage renderer must exist');
 assert.ok(renderStageEnd > renderStageStart, 'Dynamic stage renderer must have a bounded body');
 const renderStage = html.slice(renderStageStart, renderStageEnd);
