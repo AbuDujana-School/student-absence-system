@@ -3506,6 +3506,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
       right: rect.right,
       bottom: rect.bottom,
       viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
       documentWidth: document.documentElement.scrollWidth,
       visibleTabs: [...nav.querySelectorAll("button")].filter(button => getComputedStyle(button).display !== "none" && button.getBoundingClientRect().width > 0).length
     };
@@ -3513,7 +3514,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(mobileNav.position).toBe("fixed");
   expect(mobileNav.left).toBeGreaterThanOrEqual(0);
   expect(mobileNav.right).toBeLessThanOrEqual(mobileNav.viewportWidth);
-  expect(mobileNav.bottom).toBeLessThan(mobileNav.viewportWidth + 500);
+  expect(mobileNav.bottom).toBeLessThanOrEqual(mobileNav.viewportHeight);
   expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
   expect(mobileNav.visibleTabs).toBeGreaterThan(0);
 
