@@ -32,11 +32,11 @@ const rpcMigration = fs.readFileSync(
   'utf8'
 );
 const atomicAuditMigration = fs.readFileSync(
-  'supabase/migrations/20261209184403_exam_control_atomic_audit.sql',
+  'supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql',
   'utf8'
 );
 const independentManagementMigration = fs.readFileSync(
-  'supabase/migrations/20261211130000_exam_control_independent_management.sql',
+  'supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql',
   'utf8'
 );
 
