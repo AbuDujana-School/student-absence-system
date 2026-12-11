@@ -105,16 +105,21 @@ async function navigate(path) {
 
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
+  const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
+  const precachedViewer = await runtimeCache.match(viewerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
+  assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
+  assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
+  failingPaths.add(new URL(viewerUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -134,6 +139,16 @@ async function navigate(path) {
   const offlineCore = await coreResponsePromise;
   assert.equal(offlineCore.status, 200, 'Exam Control core utilities/config must load from cache offline');
   assert.equal(await offlineCore.text(), 'network:/student-absence-system/exam-command-core.js');
+
+  let viewerResponsePromise;
+  registered.fetch({
+    request: new Request(viewerUrl),
+    respondWith(promise) { viewerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineViewer = await viewerResponsePromise;
+  assert.equal(offlineViewer.status, 200, 'Exam Control committee viewer must load from cache offline');
+  assert.equal(await offlineViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
 
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
