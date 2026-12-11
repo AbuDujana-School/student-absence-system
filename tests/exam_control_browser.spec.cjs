@@ -3549,6 +3549,29 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(stageBackgrounds.grade9).toContain("rgb(18, 62, 90)");
   expect(stageBackgrounds.grade10).toContain("rgb(16, 67, 52)");
   expect(stageBackgrounds.grade11).toContain("rgb(75, 57, 24)");
+
+  const overlapLayout = await page.evaluate(() => {
+    const previousDate = activeCommandTimelineDate;
+    const today = commandTimelineTodayKey();
+    const sample = [
+      { date: today, stageId: "grade9", startMin: 480, endMin: 600, start: "08:00", end: "10:00", subject: "رياضيات", uid: "visual-overlap-a", committeeNum: 1, committeeLabel: "لجنة 1", grade: "تاسع", classLabel: "9/1" },
+      { date: today, stageId: "grade9", startMin: 540, endMin: 660, start: "09:00", end: "11:00", subject: "علوم", uid: "visual-overlap-b", committeeNum: 2, committeeLabel: "لجنة 2", grade: "تاسع", classLabel: "9/2" },
+      { date: today, stageId: "grade9", startMin: 600, endMin: 690, start: "10:00", end: "11:30", subject: "تاريخ", uid: "visual-overlap-c", committeeNum: 3, committeeLabel: "لجنة 3", grade: "تاسع", classLabel: "9/3" }
+    ];
+    renderCommandTimeline(sample);
+    const lane = document.querySelector("#cmd-live-lanes .cmd-live-lane");
+    const blocks = [...lane.querySelectorAll(".cmd-live-block")];
+    const top = blocks.map(block => getComputedStyle(block).top);
+    const height = getComputedStyle(lane.querySelector(".cmd-live-track")).height;
+    activeCommandTimelineDate = previousDate;
+    renderCommandTimeline(getActiveCommittees());
+    return { count: blocks.length, top, height };
+  });
+  expect(overlapLayout.count).toBe(3);
+  expect(overlapLayout.top[0]).not.toBe(overlapLayout.top[1]);
+  expect(overlapLayout.top[0]).toBe(overlapLayout.top[2]);
+  expect(overlapLayout.height).toBe("104px");
+
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(sourceMarkup).not.toMatch(/\\b(indigo|violet|purple)\\b/i);
 
