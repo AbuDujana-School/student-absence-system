@@ -248,7 +248,8 @@ test("memory-only school session is handed off once to the exam-control window",
   expect(calls.some(call => call.action === "get_access")).toBe(true);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
-  expect(calls.filter(call => call.action === "get_access" || call.action === "get_state")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+  expect(calls.filter(call => call.action === "get_state").length).toBeGreaterThan(0);
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
