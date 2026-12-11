@@ -813,7 +813,7 @@ body {
       -webkit-text-fill-color:#173b50 !important;
     }
 
-/* Externalized from inline style block 3: premium visual identity */
+/* Externalized from inline style block 3 (id: exam-command-premium-identity): premium visual identity */
 :root {
       color-scheme: dark;
       --exam-night: #071220;
@@ -1742,7 +1742,7 @@ body {
       border-color: rgba(231,195,107,.68) !important;
     }
 
-/* Externalized from inline style block 4: Arabic visibility and grade contrast */
+/* Externalized from inline style block 4 (id: exam-viewer-arabic-visibility-and-grade-contrast): Arabic visibility and grade contrast */
 /* Arabic viewer identity stays visible in both themes; never let broad glass rules fade it. */
     #exam-viewer-root > header h1,
     #exam-viewer-root > header p,
@@ -1792,7 +1792,7 @@ body {
       }
     }
 
-/* Externalized from inline style block 5: grade badge final specificity */
+/* Externalized from inline style block 5 (id: exam-viewer-grade-badge-final-specificity): grade badge final specificity */
 html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"] > div.exam-viewer-card-top > bdi.exam-viewer-class-code {
       color: #075985 !important;
       -webkit-text-fill-color: #075985 !important;
@@ -1812,7 +1812,7 @@ html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewe
       border-color: #fcd34d !important;
     }
 
-/* Externalized from inline style block 6: visual refresh */
+/* Externalized from inline style block 6 (id: exam-visual-refresh): visual refresh */
 body,body button,body input,body select,body textarea{font-family:"IBM Plex Sans Arabic",Arial,sans-serif!important;letter-spacing:0!important}body{font-size:16px;line-height:1.72}
 body:not(.theme-light):not(.exam-committees-viewer){background:linear-gradient(145deg,#101c29,#142535 60%,#102a2b)!important;color:#eef4f8!important}
 body.theme-light:not(.exam-committees-viewer){color-scheme:light!important;background:linear-gradient(145deg,#edf3f7,#f3f7fa 55%,#e8f0f4)!important;color:#1c3042!important}
@@ -3082,7 +3082,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
   body.theme-light .cmd-priority-state[data-priority-state="review"] { color: #6D28D9; }
   body.theme-light .cmd-priority-state[data-priority-state="stale"] { color: #C2410C; }
 
-/* Externalized from inline style block 7: committee grade-code final colors */
+/* Externalized from inline style block 7 (id: exam-committee-grade-code-final-colors): committee grade-code final colors */
 html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code {
     color: #075985 !important;
     -webkit-text-fill-color: #075985 !important;
