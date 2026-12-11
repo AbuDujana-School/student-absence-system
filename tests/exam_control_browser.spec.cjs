@@ -2809,3 +2809,66 @@ test("failed cloud save is retained and retried with the same revision when the 
   const localCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
   expect(localCache?.baseRevision).toBe(5);
 });
+
+
+test("failed monitor replacement restores assignments, locks and standby pins without saving a partial change", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 15000 }).toBe(true);
+
+  const savesBeforeEdit = calls.filter(call => call.action === "save_state").length;
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  await expect(page.locator("#modal-swap")).toBeVisible();
+  await expect(page.locator("#modal-swap-list [data-confirm-swap]')).toHaveCount(1);
+
+  const before = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid,
+      inv1Id: item.inv1?.id || null,
+      inv2Id: item.inv2?.id || null
+    })),
+    lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    standbyManualByPeriod: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {}))
+  }));
+
+  const hookInstalled = await page.evaluate(() => {
+    if (typeof window.recomputeDerivedState !== "function") return false;
+    const original = window.recomputeDerivedState;
+    let forceOneFailure = true;
+    window.recomputeDerivedState = function (...args) {
+      const result = original.apply(this, args);
+      if (forceOneFailure) {
+        forceOneFailure = false;
+        state.lastValidation = { ...(state.lastValidation || {}), ok: false };
+      }
+      return result;
+    };
+    return true;
+  });
+  expect(hookInstalled, "the browser fixture must be able to force a post-edit validation failure").toBe(true);
+
+  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+  await expect(page.locator("#toast-container")).toContainText("أُعيدت التكليفات كما كانت", { timeout: 10000 });
+
+  const after = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid,
+      inv1Id: item.inv1?.id || null,
+      inv2Id: item.inv2?.id || null
+    })),
+    lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    standbyManualByPeriod: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {}))
+  }));
+
+  expect(after).toEqual(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeEdit);
+});
