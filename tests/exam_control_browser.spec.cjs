@@ -148,7 +148,7 @@ const INTEGRATION_FIXTURE = [
 async function openSchoolIntegration(page, options = {}) {
   const calls = [];
   const token = "b".repeat(64);
-  await page.addInitScript(({ sessionToken, memoryOnly }) => {
+  await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
     if (memoryOnly) {
@@ -172,10 +172,17 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8")
       });
     }
+    if (relativePath === "exam-command.html") {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
-  await page.route(API_URL, async (route) => {
+  await page.context().route(API_URL, async (route) => {
     let body = {};
     try { body = route.request().postDataJSON() || {}; } catch (_) {}
     calls.push(body);
@@ -189,6 +196,22 @@ async function openSchoolIntegration(page, options = {}) {
         principal: isAdmin
           ? { type: "admin", name: "مدير النظام العام" }
           : { type: "teacher", name: "معلم تجريبي" }
+      });
+    }
+    if (body.action === "get_state") {
+      return jsonResponse(route, 200, {
+        payload: EMPTY_EXAM_PAYLOAD,
+        revision: 4,
+        updated_at: "2026-12-09T00:00:00.000Z",
+        updated_by: "fixture",
+        can_manage: isAdmin
+      });
+    }
+    if (body.action === "save_state") {
+      return jsonResponse(route, 200, {
+        ok: true,
+        revision: Number(body.expected_revision || 4) + 1,
+        updated_at: "2026-12-09T00:01:00.000Z"
       });
     }
     if (body.action === "get_teacher_access") {
@@ -213,13 +236,20 @@ async function openSchoolIntegration(page, options = {}) {
   return calls;
 }
 
-test("school integration uses the in-memory session bridge when sessionStorage is blocked", async ({ page }) => {
+test("memory-only school session is handed off once to the exam-control window", async ({ page }) => {
   const calls = await openSchoolIntegration(page, { memoryOnly: true });
 
   await expect(page.locator("#examControlDashboardCard")).toBeVisible({ timeout: 10000 });
+  const popupPromise = page.context().waitForEvent("page");
+  await page.locator("#examControlDashboardCard").click();
+  const popup = await popupPromise;
+
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.some(call => call.action === "get_access")).toBe(true);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
-  expect(calls.filter((call) => call.action === "get_access").length).toBeGreaterThan(0);
 });
 
 test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
