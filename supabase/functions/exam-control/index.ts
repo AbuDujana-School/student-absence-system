@@ -93,10 +93,7 @@ function hasExamPermission(principal: Principal, key: string): boolean {
 }
 
 async function readExamControlSettings() {
-  const { data, error } = await db.from("control_settings")
-    .select("is_frozen,updated_by,updated_at")
-    .eq("id", 1)
-    .maybeSingle();
+  const { data, error } = await db.rpc("exam_control_get_control_settings");
   if (error) throw new Error("Unable to read exam-control settings");
   return {
     is_frozen: data?.is_frozen === true,
@@ -239,6 +236,10 @@ async function handle(req: Request): Promise<Response> {
       if (!access.can_view) return reply(403, { error: "لا تملك صلاحية الاطلاع على كنترول الاختبارات النهائية." });
       const { data, error } = await db.rpc("exam_control_fetch_state");
       if (error) throw new Error("Unable to read exam-control state");
+      if (data?.is_frozen === true) return reply(423, {
+        error: "قسم الاختبارات النهائية مجمّد حالياً من الإدارة.",
+        is_frozen: true,
+      });
       return reply(200, {
         payload: data?.payload ?? null,
         revision: Number(data?.revision || 0),
@@ -266,6 +267,12 @@ async function handle(req: Request): Promise<Response> {
         p_actor: principal.name,
       });
       if (saveError) throw new Error("Unable to save exam-control state");
+      if (saved?.frozen === true) {
+        return reply(423, {
+          error: "قسم الاختبارات النهائية مجمّد. لم يتم حفظ أي تغيير.",
+          is_frozen: true,
+        });
+      }
       if (saved?.ok !== true) {
         return reply(409, {
           error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل إجراء أي تعديل.",
