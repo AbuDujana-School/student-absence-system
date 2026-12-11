@@ -610,6 +610,16 @@
       #exam-viewer-root main { padding:14px 12px 24px !important; }
       #exam-viewer-root .glass-panel { padding:14px !important; border-radius:21px !important; }
       #exam-viewer-grade-filters, #exam-viewer-date-filters { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px !important; }
+      #exam-viewer-period-controls {
+        display: grid !important;
+        grid-template-columns: minmax(0,1fr);
+        align-items: stretch;
+        justify-items: stretch;
+        gap: 9px !important;
+      }
+      #exam-viewer-period-controls > h3 { text-align: start; }
+      #exam-viewer-date-filters { width: 100%; }
+      #exam-viewer-date-filters .exam-viewer-filter { width: 100%; min-width: 0; }
       #exam-viewer-grade-filters .exam-viewer-filter, #exam-viewer-date-filters .exam-viewer-filter { min-width:0; width:100%; padding:9px 7px; font-size:11px; }
       #exam-viewer-range-panel { display:grid; grid-template-columns:1fr; }
       #exam-viewer-modal { padding:10px !important; }
@@ -1369,6 +1379,19 @@
       color: #fff5dc !important;
       font-family: 'Reem Kufi','Tajawal',sans-serif;
     }
+    #exam-viewer-school-mark {
+      background: linear-gradient(145deg, #f6dfa0, #d3a94b 72%, #a97922) !important;
+      color: #241b08 !important;
+      border: 1px solid rgba(255,240,190,.64);
+      box-shadow: 0 10px 24px rgba(231,195,107,.20), inset 0 1px 0 rgba(255,255,255,.46) !important;
+    }
+    #exam-viewer-control-button {
+      color: #241b08 !important;
+      background: linear-gradient(135deg, #f4d98e, #e7c36b 55%, #c99736) !important;
+      border-color: rgba(255,235,174,.72) !important;
+      box-shadow: 0 8px 20px -12px rgba(231,195,107,.65), inset 0 1px 0 rgba(255,255,255,.45);
+    }
+    #exam-viewer-control-button:hover { filter: brightness(1.045); transform: translateY(-1px); }
     #exam-viewer-root .exam-viewer-day-group { border-color: rgba(231,195,107,.20); }
     #exam-viewer-root .exam-viewer-day-heading {
       background: linear-gradient(110deg, rgba(231,195,107,.13), rgba(52,211,153,.10), rgba(92,200,255,.07));
@@ -1585,6 +1608,11 @@
     body.theme-light #tab-schedule .bg-white\/15 { background: rgba(23,37,54,.06) !important; border-color: rgba(23,37,54,.12) !important; }
     body.theme-light #exam-viewer-root > header { background: rgba(250,247,239,.94) !important; }
     body.theme-light #exam-viewer-root > header h1 { color: #172536 !important; }
+    body.theme-light #exam-viewer-data-note {
+      color: #075985 !important;
+      background: #eff8ff !important;
+      border-color: #93c5fd !important;
+    }
     body.theme-light #exam-viewer-root > header p { color: #536577 !important; }
     body.theme-light #exam-viewer-root .exam-viewer-day-title,
     body.theme-light #exam-viewer-root .exam-viewer-grade-title { color: #172536 !important; }
@@ -1714,7 +1742,7 @@
     <header class="sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(18px)">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
+          <div id="exam-viewer-school-mark" class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shadow-lg" style="background:linear-gradient(135deg,#0f766e,#0ea5a4)">🎓</div>
           <div>
             <h1 class="text-lg sm:text-2xl font-black text-white">الاختبارات النهائية</h1>
             <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">مدرسة أبو دجانة الأنصاري • عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
@@ -1743,7 +1771,7 @@
           <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">الصف الحادي عشر</button>
         </div>
         <div class="border-t border-white/10 pt-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="exam-viewer-period-controls" class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-extrabold text-white">فترة الاختبارات</h3>
             <div id="exam-viewer-date-filters" class="flex flex-wrap gap-2">
               <button type="button" data-view-date="all" aria-pressed="true" class="exam-viewer-filter is-active">الجميع</button>
