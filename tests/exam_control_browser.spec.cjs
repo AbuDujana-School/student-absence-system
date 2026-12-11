@@ -3503,7 +3503,16 @@ test("premium command timeline reads from the canonical exam schedule without mu
   }));
   expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
 
+  const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(visualOutput, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-light.png"), fullPage: true, animations: "disabled" });
+
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-mobile.png"), animations: "disabled" });
   const mobileNav = await page.evaluate(() => {
     const nav = document.querySelector("header.no-print nav");
     const rect = nav.getBoundingClientRect();
@@ -3525,8 +3534,6 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
   expect(mobileNav.visibleTabs).toBeGreaterThan(0);
 
-  await page.locator("#btn-theme-toggle").click();
-  await expect(page.locator("body")).toHaveClass(/theme-light/);
   const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
     background: getComputedStyle(element).backgroundImage,
     text: getComputedStyle(element.querySelector("h3")).color
