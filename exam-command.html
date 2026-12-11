@@ -2213,6 +2213,13 @@
     }
 
     function getSchoolAppSessionToken() {
+      // Prefer the authenticated app's in-memory bridge when browser storage is blocked.
+      try {
+        const bridgedToken = typeof window.getExamControlSessionToken === 'function'
+          ? window.getExamControlSessionToken()
+          : '';
+        if (/^[a-f0-9]{64}$/i.test(bridgedToken || '')) return bridgedToken;
+      } catch (error) {}
       try { return sessionStorage.getItem('abuDujana_appSession') || ''; }
       catch (error) { return ''; }
     }
