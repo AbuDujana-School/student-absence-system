@@ -17,6 +17,7 @@ const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
 const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
 const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
+const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
@@ -31,6 +32,7 @@ const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -114,8 +116,24 @@ assert.equal(html.split(managementViewScriptHref).length - 1, 1,
 assert.ok(html.includes('src="' + managementViewScriptHref + '"'),
   'Exam Control must load the versioned management view script');
 assert.ok(html.indexOf(resultsViewScriptHref) < html.indexOf(managementViewScriptHref) &&
-  html.indexOf(managementViewScriptHref) < html.lastIndexOf('<script>'),
-  'Management view renderers must load after results and before inline orchestration');
+  html.indexOf(managementViewScriptHref) < html.indexOf(dialogViewsScriptHref) &&
+  html.indexOf(dialogViewsScriptHref) < html.lastIndexOf('<script>'),
+  'Dialog view renderers must load after management views and before inline orchestration');
+assert.equal(html.split(dialogViewsScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone dialog view module');
+assert.ok(html.includes('src="' + dialogViewsScriptHref + '"'),
+  'Exam Control must load the versioned dialog view script');
+for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
+  assert.ok(dialogViews.includes('function ' + helper + '('), 'Dialog view module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Dialog renderer must not be duplicated in main HTML: ' + helper);
+}
+assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
+  html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
+  'Dialog open/commit and final eligibility checks must remain in the main application');
+assert.ok(!dialogViews.includes('StorageManager.save(') && !dialogViews.includes('function commitDutyExchange(') &&
+  !dialogViews.includes('function openSwapModal(') && !dialogViews.includes('function runDistribution('),
+  'Dialog views must not absorb persistence, authorization actions or allocation orchestration');
 for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager', 'renderTeachers']) {
   assert.ok(managementView.includes('function ' + helper + '('), 'Management view must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
@@ -284,7 +302,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v124['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v125['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -308,6 +326,8 @@ assert.ok(assetsMatch[1].includes(resultsViewScriptHref),
   'Service Worker must precache the exact versioned results view URL');
 assert.ok(assetsMatch[1].includes(managementViewScriptHref),
   'Service Worker must precache the exact versioned management view URL');
+assert.ok(assetsMatch[1].includes(dialogViewsScriptHref),
+  'Service Worker must precache the exact versioned dialog view URL');
 assert.ok(assetsMatch[1].includes(dashboardScriptHref),
   'Service Worker must precache the exact versioned dashboard renderer URL');
 assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
