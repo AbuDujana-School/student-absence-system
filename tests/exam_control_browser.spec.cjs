@@ -3540,6 +3540,15 @@ test("premium command timeline reads from the canonical exam schedule without mu
     grade10: "#34d399",
     grade11: "#e7c36b"
   });
+  const stageBackgrounds = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => [
+      id,
+      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]')).backgroundImage
+    ])
+  ));
+  expect(stageBackgrounds.grade9).toContain("rgb(18, 62, 90)");
+  expect(stageBackgrounds.grade10).toContain("rgb(16, 67, 52)");
+  expect(stageBackgrounds.grade11).toContain("rgb(75, 57, 24)");
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(sourceMarkup).not.toMatch(/\\b(indigo|violet|purple)\\b/i);
 
