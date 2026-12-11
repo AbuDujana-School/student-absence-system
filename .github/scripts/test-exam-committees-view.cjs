@@ -19,6 +19,12 @@ assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real
 assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
 assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
 assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
+
+assert.match(html, /id="exam-cloud-last-sync"/, 'Admin header must show the last successful cloud sync time');
+assert.match(html, /EXAM_CONTROL_LAST_SYNC_KEY = 'exam_control_last_cloud_sync_v1'/, 'Last cloud sync timestamp must use a separate local UI metadata key');
+assert.match(html, /function formatExamCloudLastSync\(value\)[\s\S]*?timeZone: "Asia\/Muscat"/, 'Last sync time must display in Oman local time');
+assert.match(html, /if \(tone === 'good'\) markExamCloudSyncSuccess\(\)/, 'Last sync time must update only after a successful cloud operation');
+
 assert.match(html, /class="exam-command-header no-print/, 'Admin header must retain its root while using the new design class');
 assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain available');
 assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
