@@ -288,7 +288,12 @@ async function handle(req: Request): Promise<Response> {
     }
 
     if (body.action === "get_teacher_access") {
-      if (!principal.isGeneralAdmin) return reply(403, { error: "إدارة صلاحيات الكنترول متاحة لمدير النظام فقط." });
+      const permissionOverrides = isPlainObject(principal.permissions.additionalAdminOverrides)
+        ? principal.permissions.additionalAdminOverrides
+        : {};
+      const canManageTeacherPermissions = principal.isGeneralAdmin ||
+        principal.permissions.teachers === true || permissionOverrides.teachers === true;
+      if (!canManageTeacherPermissions) return reply(403, { error: "إدارة صلاحيات المعلمين متاحة للمخولين بذلك فقط." });
       const targetName = typeof body.principal_name === "string" ? body.principal_name.trim() : "";
       if (!targetName || targetName.length > 200) return reply(400, { error: "اسم المعلم غير صالح." });
       const { data: teacher, error: teacherError } = await db.from("teachers")
