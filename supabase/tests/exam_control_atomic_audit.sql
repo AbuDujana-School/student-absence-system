@@ -46,6 +46,7 @@ declare
   v_result jsonb;
   v_count bigint;
   v_revision bigint;
+  v_state jsonb;
   v_failed boolean;
   v_can_view boolean;
 begin
