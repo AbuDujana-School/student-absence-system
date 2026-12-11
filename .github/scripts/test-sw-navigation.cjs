@@ -30,7 +30,13 @@ const caches = {
       async put(input, response) {
         entries.set(storageKey(name, input), response.clone());
       },
-      async addAll() {}
+      async addAll(inputs) {
+        for (const input of inputs) {
+          const request = input instanceof Request ? input : new Request(toUrl(input));
+          const response = await mockFetch(request);
+          entries.set(storageKey(name, request), response.clone());
+        }
+      }
     };
   },
   async match(input) {
@@ -67,8 +73,8 @@ vm.runInNewContext(source, {
   URL,
   AbortController,
   Promise,
-  setTimeout,
-  clearTimeout,
+  setTimeout: () => 0,
+  clearTimeout: () => {},
   console
 }, { filename: 'sw.js' });
 
@@ -92,6 +98,28 @@ async function navigate(path) {
 }
 
 (async () => {
+  let installPromise;
+  registered.install({ waitUntil(promise) { installPromise = promise; } });
+  assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
+  await installPromise;
+
+  const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
+  const runtimeCache = await caches.open('abudujana-static-v96');
+  const precachedCss = await runtimeCache.match(cssUrl);
+  assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
+  assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
+
+  failingPaths.add(new URL(cssUrl).pathname);
+  let cssResponsePromise;
+  registered.fetch({
+    request: new Request(cssUrl),
+    respondWith(promise) { cssResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineCss = await cssResponsePromise;
+  assert.equal(offlineCss.status, 200, 'The extracted Exam Control stylesheet must load from cache offline');
+  assert.equal(await offlineCss.text(), 'network:/student-absence-system/exam-command.css');
+
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
   const missingUrl = scope + 'offline-page.html';
