@@ -6485,7 +6485,7 @@
         { id: 'validation', label: 'اجتياز التحقق المستقل', ok: validationOk, detail: validationOk ? 'لم يرصد المدقق المستقل تعارضات.' : 'التوزيع لم يجتز التحقق المستقل.', fix: 'results', action: 'مراجعة النتائج' },
         { id: 'review', label: 'اعتماد بيانات التخصص والجنسية', ok: !needsReview, detail: needsReview ? 'توجد بيانات تحتاج إلى تأكيد.' : 'لا توجد بيانات معلقة للمراجعة.', fix: 'teachers', action: 'مراجعة المعلمين' },
         { id: 'seats', label: 'اكتمال مقعدي كل لجنة', ok: seatsComplete, detail: seatsComplete ? 'كل لجنة لها مراقبان مختلفان.' : 'توجد لجنة ناقصة أو بها تكرار مراقب.', fix: 'home', action: 'مراجعة اللجان' },
-        { id: 'roster', label: 'إدراج جميع المعلمين في النصاب', ok: hasDistribution && !unassignedTeacher, detail: unassignedTeacher ? 'يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name : (hasDistribution ? 'جميع المعلمين في القائمة لديهم تكليف.' : 'لا يمكن فحص النصاب قبل التوزيع.'), fix: 'teachers', action: 'مراجعة قائمة المعلمين' },
+        { id: 'roster', label: 'إدراج جميع المعلمين في النصاب', ok: hasDistribution && !unassignedTeacher, detail: unassignedTeacher ? 'لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name : (hasDistribution ? 'جميع المعلمين في القائمة لديهم تكليف.' : 'لا يمكن فحص النصاب قبل التوزيع.'), fix: 'teachers', action: 'مراجعة قائمة المعلمين' },
         { id: 'standby', label: 'اكتمال احتياط جميع الفترات', ok: standbyComplete, detail: standbyShortage ? 'نقص في ' + standbyShortage.label + ' يوم ' + standbyShortage.date + ' (' + standbyShortage.assigned + ' / ' + standbyShortage.required + ').' : (standbyComplete ? 'احتياط كل فترة مكتمل.' : 'يلزم إكمال حساب الاحتياط بعد التوزيع.'), fix: 'results', action: 'مراجعة الاحتياط' }
       ];
     }
