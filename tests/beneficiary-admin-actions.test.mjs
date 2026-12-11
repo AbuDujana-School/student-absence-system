@@ -28,6 +28,7 @@ test("final-exam viewing and control grants are first-class teacher permissions"
   assert.match(html, /id="perm_p_examFinalControl"/);
   assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalView', false\)/);
   assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalControl', false\)/);
+  assert.match(opener, /examControlLoadLegacyTeacherPermissions/);
   assert.match(opener, /examViewInput\.dataset\.examLegacyLoaded\s*=\s*examViewExplicit/);
   assert.match(opener, /examControlInput\.dataset\.examLegacyLoaded\s*=\s*examControlExplicit/);
   assert.match(save, /تعذر تحميل الصلاحية السابقة للكنترول/);
