@@ -86,10 +86,12 @@ async function readTeacherAccess(principalName: string) {
 }
 
 function readExamPermission(principal: Principal, key: string): boolean | null {
-  const overrides = isPlainObject(principal.permissions.additionalAdminOverrides)
-    ? principal.permissions.additionalAdminOverrides
-    : {};
-  if (Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key] === true;
+  if (principal.permissions.additionalAdmin === true) {
+    const overrides = isPlainObject(principal.permissions.additionalAdminOverrides)
+      ? principal.permissions.additionalAdminOverrides
+      : {};
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) return overrides[key] === true;
+  }
   if (Object.prototype.hasOwnProperty.call(principal.permissions, key)) return principal.permissions[key] === true;
   return null;
 }
@@ -302,10 +304,12 @@ async function handle(req: Request): Promise<Response> {
       if (teacherError || !teacher || teacher.role !== "teacher") return reply(404, { error: "لم يتم العثور على حساب المعلم." });
       const access = await readTeacherAccess(targetName);
       const permissions = isPlainObject(teacher.permissions) ? teacher.permissions : {};
-      const overrides = isPlainObject(permissions.additionalAdminOverrides) ? permissions.additionalAdminOverrides : {};
-      const hasExplicitView = Object.prototype.hasOwnProperty.call(overrides, "examFinalView") ||
+      const overrides = permissions.additionalAdmin === true && isPlainObject(permissions.additionalAdminOverrides)
+        ? permissions.additionalAdminOverrides
+        : {};
+      const hasExplicitView = (permissions.additionalAdmin === true && Object.prototype.hasOwnProperty.call(overrides, "examFinalView")) ||
         Object.prototype.hasOwnProperty.call(permissions, "examFinalView");
-      const hasExplicitControl = Object.prototype.hasOwnProperty.call(overrides, "examFinalControl") ||
+      const hasExplicitControl = (permissions.additionalAdmin === true && Object.prototype.hasOwnProperty.call(overrides, "examFinalControl")) ||
         Object.prototype.hasOwnProperty.call(permissions, "examFinalControl");
       return reply(200, {
         principal_name: targetName,
