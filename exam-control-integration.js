@@ -107,8 +107,6 @@
             !/^[a-z0-9-]{8,64}$/i.test(String(event.data?.requestId || ''))) return;
         consumed = true;
         clearTimeout(expiryTimer);
-        clearTimeout(handoffRecord.cleanupTimer);
-        examControlSessionHandoffWindows.delete(child);
         channel.postMessage({
           type: EXAM_CONTROL_SESSION_RESPONSE,
           requestId: String(event.data.requestId),
