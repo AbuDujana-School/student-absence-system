@@ -1969,6 +1969,70 @@ body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-
 }
 body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-heading strong { font-size:22px !important;color:#f8fafc !important; }
 body:not(.theme-light):not(.exam-committees-viewer) #tab-schedule .schedule-day-date { color:#d7e8f1 !important;font-size:20px !important; }
+
+/* Strongest-scope viewer surface lock: legacy light-mode rules must not recolor the dark committee canvas. */
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-group,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-group {
+  background:linear-gradient(145deg,#172a39 0%,#142432 100%) !important;
+  border-color:rgba(198,216,228,.24) !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-day-heading,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-heading {
+  background:linear-gradient(110deg,rgba(11,91,92,.43),rgba(26,69,91,.40),rgba(24,45,59,.36)) !important;
+  border-bottom-color:rgba(255,255,255,.14) !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-title,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-title {
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date span,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-date bdi {
+  color:#e5f0f6 !important;
+  -webkit-text-fill-color:#e5f0f6 !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-day-index {
+  background:linear-gradient(145deg,#8a6929,#5c481f) !important;
+  color:#fff0bf !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section {
+  background:rgba(255,255,255,.045) !important;
+  border-color:rgba(198,216,228,.22) !important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-count {
+  color:#d6e2e9 !important;
+  -webkit-text-fill-color:#d6e2e9 !important;
+}
+
+/* Raise the smallest operational labels to a readable, print-like minimum. */
+body:not(.exam-committees-viewer) #tab-home [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-home [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-stage [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-results [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-teachers [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-schedule [class*="text-[11px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[9px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[10px]"],
+body:not(.exam-committees-viewer) #tab-security [class*="text-[11px]"] {
+  font-size:14px !important;
+  line-height:1.55 !important;
+}
+body:not(.exam-committees-viewer) header.no-print > div:first-child button,
+body:not(.exam-committees-viewer) header.no-print > div:first-child a {
+  min-height:42px;
+  font-size:14px !important;
+  line-height:1.4 !important;
+}
 </style>
 </head>
 <body class="flex flex-col exam-booting">
