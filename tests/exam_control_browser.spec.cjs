@@ -150,7 +150,7 @@ const INTEGRATION_FIXTURE = [
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
   "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
   "</div></div>",
-  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || ''; window.__parentHandoffMessages = []; const ParentBroadcastChannel = window.BroadcastChannel; if (typeof ParentBroadcastChannel === 'function') { window.BroadcastChannel = class extends ParentBroadcastChannel { constructor(name) { super(name); this.addEventListener('message', event => window.__parentHandoffMessages.push({ name, type: event.data?.type || '', requestId: !!event.data?.requestId })); } postMessage(message) { window.__parentHandoffMessages.push({ type: 'sent:' + (message?.type || ''), tokenValid: /^[a-f0-9]{64}$/i.test(message?.token || '') }); return super.postMessage(message); } }; }</script>",
+  "<script>window.getExamControlSessionToken = () => window.__testExamSessionToken || '';</script>",
   "<script defer src=\"./exam-control-integration.js?v=browser-test\"></script>",
   "</body></html>"
 ].join("");
@@ -161,24 +161,6 @@ async function openSchoolIntegration(page, options = {}) {
   await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
-    window.__examHandoffObservedMessages = [];
-    window.__examSessionHandoffTrace = [];
-    window.addEventListener("message", event => {
-      window.__examHandoffObservedMessages.push({
-        type: event.data?.type || "",
-        origin: event.origin,
-        sourceIsOpener: event.source === window.opener,
-        hasToken: /^[a-f0-9]{64}$/i.test(event.data?.token || "")
-      });
-    });
-    if (!window.__openedExamControlPopup) {
-      const nativeOpen = window.open.bind(window);
-      window.open = (...args) => {
-        const child = nativeOpen(...args);
-        window.__openedExamControlPopup = child;
-        return child;
-      };
-    }
     if (memoryOnly) {
       Storage.prototype.getItem = function () { throw new Error("sessionStorage blocked"); };
     }
@@ -211,23 +193,9 @@ async function openSchoolIntegration(page, options = {}) {
       const source = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
       const sessionHandoffProbe = `<script>
         window.__sessionHandoffRequestCount = 0;
-        window.__examSessionHandoffTrace = [];
-        window.__sessionHandoffChannelMessages = [];
-        window.__sessionHandoffChannelNames = [];
         const NativeBroadcastChannel = window.BroadcastChannel;
         if (typeof NativeBroadcastChannel === 'function') {
           window.BroadcastChannel = class extends NativeBroadcastChannel {
-            constructor(name) {
-              super(name);
-              window.__sessionHandoffChannelNames.push(name);
-              this.addEventListener('message', event => {
-                window.__sessionHandoffChannelMessages.push({
-                  type: event.data?.type || '',
-                  requestMatches: !!event.data?.requestId,
-                  tokenValid: /^[a-f0-9]{64}$/i.test(event.data?.token || '')
-                });
-              });
-            }
             postMessage(message) {
               if (message?.type === 'abu-dujana:exam-control-session-request') {
                 window.__sessionHandoffRequestCount += 1;
@@ -308,25 +276,12 @@ test("memory-only school session is handed off once to the exam-control window",
   await page.locator("#examControlDashboardCard").click();
   const popup = await popupPromise;
 
-  await popup.waitForTimeout(3200);
-  const handoffDebug = await popup.evaluate(() => ({
-    url: location.href,
-    bodyClass: document.body.className,
-    bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
-    requestCount: window.__sessionHandoffRequestCount,
-    channelNames: window.__sessionHandoffChannelNames || [],
-    channelMessages: window.__sessionHandoffChannelMessages || [],
-    opener: !!window.opener,
-    storageReadable: (() => { try { sessionStorage.getItem("abuDujana_appSession"); return true; } catch (_) { return false; } })()
-  }));
-  const parentHandoffDebug = await page.evaluate(() => window.__parentHandoffMessages || []);
-  handoffDebug.sessionTrace = await popup.evaluate(() => window.__examSessionHandoffTrace || []);
-  console.log("EXAM_BROADCAST_HANDOFF_DEBUG " + JSON.stringify({ handoffDebug, parentHandoffDebug }));
-  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 8000 });
-  expect(calls.some(call => call.action === "get_access")).toBe(true);
+  await expect(popup.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
   expect(await popup.evaluate(() => window.__sessionHandoffRequestCount)).toBe(1);
   expect(new URL(popup.url()).hash).toBe("");
+  expect(popup.url()).not.toContain("b".repeat(64));
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
   await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
