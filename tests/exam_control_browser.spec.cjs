@@ -2902,3 +2902,64 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
     .toContainText("معلم تبديل 10");
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
 });
+
+function buildStandbyHighestWorkloadPayload() {
+  const payload = buildDutySwapFixture();
+  payload.examSchedule.push({
+    id: "duty-day-three",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الثلاثاء",
+    date: "2026/12/22",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اختبار ثالث",
+    subjKeys: ["اختبار ثالث"]
+  });
+  // Lock two earlier days to the same pair. They accumulate four monitoring
+  // hours each, then become eligible again on Tuesday for standby selection.
+  payload.lockedCommittees = {
+    "duty-day-one_c1": {
+      inv1Id: "duty-swap-teacher-1",
+      inv2Id: "duty-swap-teacher-2"
+    },
+    "duty-day-two_c1": {
+      inv1Id: "duty-swap-teacher-1",
+      inv2Id: "duty-swap-teacher-2"
+    }
+  };
+  return payload;
+}
+
+test("standby selection prioritizes the highest accumulated monitoring hours among eligible teachers", async ({ page }) => {
+  const payload = buildStandbyHighestWorkloadPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
+  ).at(-1).payload;
+  expect(saved.assignments.map(item => item.uid).sort()).toEqual([
+    "duty-day-one_c1",
+    "duty-day-three_c1",
+    "duty-day-two_c1"
+  ]);
+
+  // Teachers 1 and 2 each carry two prior two-hour monitor duties. They are
+  // eligible on Tuesday, while teachers 5 and 6 have no monitoring hours.
+  const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
+  await expect(tuesday).toContainText(/معلم تبديل 1|معلم تبديل 2/);
+  await expect(tuesday).not.toContainText(/معلم تبديل [5-9]|معلم تبديل 10/);
+  await expect(tuesday).toContainText("الاحتياط (1 / 1)");
+});
