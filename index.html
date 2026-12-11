@@ -13792,6 +13792,9 @@ function openPermissionsModal(idx) {
   if (!modal) throw new Error('نافذة الصلاحيات غير متاحة.');
   promoteModalToTop(modal);
   modal.classList.remove('hidden');
+  // A manager may switch teachers while the permissions modal is already open.
+  // Re-load any legacy Exam Control grant for the newly selected teacher before save.
+  window.examControlLoadLegacyTeacherPermissions?.();
 }
 function closePermissionsModal() { document.getElementById('teacherPermissionsModal').classList.add('hidden'); currentEditingTeacherIndex = null; }
 async function saveTeacherPermissions() {
