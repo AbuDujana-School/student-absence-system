@@ -11,6 +11,7 @@ const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
 const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
+const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
@@ -20,6 +21,7 @@ const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
+const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -55,6 +57,20 @@ assert.equal((html.match(/<script[^>]+exam-command-allocation\.js[^>]*>/g) || []
   'Exam Control must load exactly one standalone allocation engine');
 assert.ok(html.includes('src="' + allocationScriptHref + '"'),
   'Exam Control must load the versioned same-origin allocation engine');
+assert.equal(html.split(fairnessScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone fairness metrics module');
+assert.ok(html.includes('src="' + fairnessScriptHref + '"'),
+  'Exam Control must load the versioned fairness metrics script');
+assert.ok(html.indexOf(allocationScriptHref) < html.indexOf(fairnessScriptHref),
+  'Fairness metrics must load after the allocation module');
+assert.doesNotMatch(html, /function computeFairnessMetrics\(/,
+  'Pure fairness metrics must not be duplicated in the inline HTML');
+assert.match(fairness, /function computeFairnessMetrics\(/,
+  'Fairness module must retain the pure fairness metrics function');
+assert.ok(html.includes('state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);'),
+  'Derived-state orchestration must continue to publish computed fairness metrics');
+assert.ok(!fairness.includes('state.') && !fairness.includes('StorageManager') && !fairness.includes('requireExamManageAccess'),
+  'Pure fairness module must not read or write application state, storage or authorization');
 assert.equal(html.split(uiHelpersScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone UI feedback helper script');
 assert.ok(html.includes('src="' + uiHelpersScriptHref + '"'),
@@ -142,7 +158,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v114['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v115['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -158,6 +174,8 @@ assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
+assert.ok(assetsMatch[1].includes(fairnessScriptHref),
+  'Service Worker must precache the exact versioned fairness metrics script URL');
 assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
   'Service Worker must precache the exact versioned UI feedback helper URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
