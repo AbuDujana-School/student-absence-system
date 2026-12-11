@@ -431,6 +431,16 @@ test("view-only teacher cannot see the control icon or open the admin URL", asyn
   expect(calls.filter(call => call.action === "get_access")).toHaveLength(2);
 });
 
+test("active exam page revalidates freeze state at a bounded interval", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const delay = await page.evaluate(() => {
+    const source = [...document.scripts].map(script => script.textContent || "").join("\\n");
+    const match = source.match(/setInterval\\(\\(\\) => \\{[\\s\\S]*?\\}, (\\d+)\\);/);
+    return match ? Number(match[1]) : null;
+  });
+  expect(delay).toBe(60000);
+});
+
 test("a frozen final-exam module rejects direct links before loading exam data", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", frozen: true, url: APP_URL + "?mode=admin" });
   await expect(page.locator("#exam-boot-overlay")).toBeVisible({ timeout: 10000 });
