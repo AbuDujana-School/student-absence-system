@@ -22,7 +22,7 @@ const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
-const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-1';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -85,6 +85,13 @@ assert.ok(!html.includes('function fallbackCopy('), 'Clipboard fallback must not
 assert.ok(uiHelpers.includes('function showToast('), 'External UI helper must retain the toast renderer');
 assert.ok(uiHelpers.includes('function copyTextSafe('), 'External UI helper must retain safe clipboard copying');
 assert.ok(uiHelpers.includes('function fallbackCopy('), 'External UI helper must retain the clipboard fallback');
+for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGroupTheme']) {
+  assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI helpers must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
+}
+assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
+  'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'UI feedback helpers must remain independent of application state, storage and authorization');
 assert.ok(html.includes('function openConfirmModal(') && html.includes('function markDistributionDirty(') && html.includes('function logAudit('),
@@ -167,7 +174,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v116['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v117['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
