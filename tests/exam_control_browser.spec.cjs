@@ -107,6 +107,12 @@ async function openExam(page, options = {}) {
     }
 
     if (body.action === "save_state") {
+      if (options.saveStatus === 409) {
+        return jsonResponse(route, 409, {
+          error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+          revision: 5
+        });
+      }
       return jsonResponse(route, 200, {
         ok: true,
         revision: Number(body.expected_revision || 4) + 1,
@@ -2553,4 +2559,20 @@ test("browser payload schema version matches the exam-control Edge Function cont
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
   expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
   expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
+});
+
+test("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", saveStatus: 409 });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 10000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+
+  const localRecovery = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
+  expect(localRecovery?.payload?.schemaVersion).toBe(6);
+  expect(localRecovery?.baseRevision).toBe(4);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
 });
