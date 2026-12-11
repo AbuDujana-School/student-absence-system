@@ -3502,6 +3502,20 @@ test("premium command timeline reads from the canonical exam schedule without mu
     cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
   }));
   expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+  const stageAccents = await page.evaluate(() => Object.fromEntries(
+    ["grade9", "grade10", "grade11"].map(id => [
+      id,
+      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]'))
+        .getPropertyValue("--stage-accent").trim()
+    ])
+  ));
+  expect(stageAccents).toEqual({
+    grade9: "#5cc8ff",
+    grade10: "#34d399",
+    grade11: "#e7c36b"
+  });
+  const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  expect(sourceMarkup).not.toMatch(/\\b(indigo|violet|purple)\\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
