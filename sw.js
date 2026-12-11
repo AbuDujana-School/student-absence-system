@@ -1,5 +1,5 @@
 // 2026-12-11: refresh the installed app shell after the Exam Control command interface update.
-const CACHE_NAME = 'abudujana-app-v111';
+const CACHE_NAME = 'abudujana-app-v112';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,12 +20,13 @@ const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
-// Standalone Exam Control assets must be available to the offline viewer and print center.
+// Standalone Exam Control assets must be available offline, including the allocation engine.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-1',
   './exam-command-viewer.js?v=20261212-viewer-1',
-  './exam-command-reports.js?v=20261212-reports-1'
+  './exam-command-reports.js?v=20261212-reports-1',
+  './exam-command-allocation.js?v=20261212-allocation-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
