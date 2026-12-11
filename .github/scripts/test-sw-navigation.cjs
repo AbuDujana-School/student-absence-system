@@ -105,6 +105,7 @@ async function navigate(path) {
 
   const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-1';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-1';
+  const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-1';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-2';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-2';
@@ -114,6 +115,7 @@ async function navigate(path) {
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
+  const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
   const precachedRules = await runtimeCache.match(rulesUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
@@ -122,6 +124,7 @@ async function navigate(path) {
   const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
+  assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
   assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
@@ -130,6 +133,7 @@ async function navigate(path) {
   assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
+  assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
@@ -139,6 +143,7 @@ async function navigate(path) {
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
+  failingPaths.add(new URL(dateUtilsUrl).pathname);
   failingPaths.add(new URL(rulesUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
   failingPaths.add(new URL(reportsUrl).pathname);
@@ -164,6 +169,16 @@ async function navigate(path) {
   const offlineCore = await coreResponsePromise;
   assert.equal(offlineCore.status, 200, 'Exam Control core utilities/config must load from cache offline');
   assert.equal(await offlineCore.text(), 'network:/student-absence-system/exam-command-core.js');
+
+  let dateUtilsResponsePromise;
+  registered.fetch({
+    request: new Request(dateUtilsUrl),
+    respondWith(promise) { dateUtilsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDateUtils = await dateUtilsResponsePromise;
+  assert.equal(offlineDateUtils.status, 200, 'Exam Control date/time utilities must load from cache offline');
+  assert.equal(await offlineDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
 
   let rulesResponsePromise;
   registered.fetch({
