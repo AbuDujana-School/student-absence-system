@@ -574,7 +574,12 @@ test("an active school dashboard removes its exam entry after a remote freeze", 
   calls.setFrozen(true);
   await page.clock.fastForward(60000);
   await expect(entry).toHaveCount(0, { timeout: 5000 });
-  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(2);
+
+  // The same still-open dashboard must restore the entry after unfreeze too.
+  calls.setFrozen(false);
+  await page.clock.fastForward(60000);
+  await expect(entry).toBeVisible({ timeout: 5000 });
+  expect(calls.filter(call => call.action === "get_access").length).toBeGreaterThanOrEqual(3);
 });
 
 test("teacher without final-exam viewing permission does not receive the home entry", async ({ page }) => {
