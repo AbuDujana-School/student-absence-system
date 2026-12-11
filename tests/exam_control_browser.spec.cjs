@@ -1628,6 +1628,28 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
 });
 
  
+test("stateless UI helpers populate subject filters and animate dashboard KPI values", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    populateSubjectDropdowns();
+    setCommandKpiNumber("cmd-kpi-committees", 17);
+    const subjectFilter = document.getElementById("t-filter-subject");
+    const excuseFilter = document.getElementById("t-filter-excuse");
+    return {
+      subjectOptions: [...subjectFilter.options].map(option => option.value),
+      excuseOptions: [...excuseFilter.options].map(option => option.value),
+      kpi: document.getElementById("cmd-kpi-committees").textContent
+    };
+  });
+  expect(result.subjectOptions[0]).toBe("all");
+  expect(result.subjectOptions).toContain("الرياضيات");
+  expect(result.excuseOptions).toEqual(expect.arrayContaining(["all", "has", "none"]));
+  expect(result.kpi).toBe("17");
+});
+
+
 test("teacher directory pure helpers normalize, classify and group without mutating app state", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
