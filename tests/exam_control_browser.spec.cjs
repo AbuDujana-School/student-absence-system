@@ -3466,6 +3466,14 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await expect.poll(() => page.locator("#cmd-kpi-committees").textContent()).toBe(String(expectedCommitteeCount));
   await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
   await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
+  const axisLabelsInside = await page.locator("#cmd-live-time-axis").evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll("span")].every(label => {
+      const rect = label.getBoundingClientRect();
+      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
+    });
+  });
+  expect(axisLabelsInside).toBe(true);
 
   await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
   const firstScheduledDate = await page.evaluate(() =>
