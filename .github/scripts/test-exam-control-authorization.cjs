@@ -22,6 +22,8 @@ assert.ok(
   requestBody.indexOf('if (EXAM_CONTROL_IS_PREVIEW)') < requestBody.indexOf('throw error'),
   'The environment guard must run before the request can proceed'
 );
+const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
+assert.match(supabaseConfig, /\[functions\.exam-control\][\s\S]*?verify_jwt\s*=\s*false/, 'Exam Control must preserve its own school-app session authentication gateway');
 const backend = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const storageMigration = fs.readFileSync(
   'supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql',
@@ -32,7 +34,11 @@ const rpcMigration = fs.readFileSync(
   'utf8'
 );
 const atomicAuditMigration = fs.readFileSync(
-  'supabase/migrations/20261209184403_exam_control_atomic_audit.sql',
+  'supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql',
+  'utf8'
+);
+const independentManagementMigration = fs.readFileSync(
+  'supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql',
   'utf8'
 );
 
@@ -50,6 +56,12 @@ assert.deepEqual(
 const rpcNames = [...backend.matchAll(/\.rpc\(\s*["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(rpcNames.length > 0, 'Exam Control must use its private RPC gateway');
 assert.ok(rpcNames.every(name => name.startsWith('exam_control_')), 'Every database RPC must be scoped to Exam Control');
+for (const rpc of ['exam_control_get_control_settings', 'exam_control_fetch_state', 'exam_control_save_state', 'exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
+  assert.ok(
+    rpcNames.includes(rpc) || backend.includes('db.rpc(rpcName') && rpc.startsWith('exam_control_reset_'),
+    'Missing private Exam Control RPC call: ' + rpc
+  );
+}
 
 assert.doesNotMatch(
   backend,
@@ -58,13 +70,42 @@ assert.doesNotMatch(
 );
 assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?state_saved/i);
 assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]*?teacher_access_updated/i);
+assert.match(backend, /body\.action === "get_control_settings"[\s\S]*?principal\.isGeneralAdmin/);
+assert.match(backend, /body\.action === "set_control_frozen"[\s\S]*?exam_control_set_frozen/);
+assert.match(backend, /body\.action === "reset_exam_schedule"[\s\S]*?exam_control_reset_schedule/);
+assert.match(backend, /body\.action === "reset_exam_observers"[\s\S]*?exam_control_reset_observers/);
+assert.match(backend, /if \(settings\.is_frozen\)[\s\S]*?reply\(423/);
+assert.match(backend, /has_explicit_view:\s*hasExplicitView[\s\S]*?has_explicit_control:\s*hasExplicitControl/);
+assert.match(backend, /canManageTeacherPermissions/);
+assert.ok(independentManagementMigration.includes("'g11Selection', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'g11CommitteeSubjects', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'g11ClassSettings', '{}'::jsonb"));
+assert.ok(independentManagementMigration.includes("'examSchedule', '[]'::jsonb"));
+assert.match(independentManagementMigration, /exam_control_fetch_state\(\)[\s\S]*?for share[\s\S]*?is_frozen/i);
+assert.match(independentManagementMigration, /exam_control_save_state\([\s\S]*?for share[\s\S]*?v_is_frozen/i);
+assert.match(independentManagementMigration, /alter table exam_control\.control_settings enable row level security/i);
+assert.match(independentManagementMigration, /revoke all on table exam_control\.control_settings from public, anon, authenticated/i);
+assert.match(independentManagementMigration, /grant select, insert, update on table exam_control\.control_settings to service_role/i);
+for (const rpc of ['exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
+  assert.ok(independentManagementMigration.includes('create or replace function public.' + rpc + '('), 'Missing function ' + rpc);
+  assert.ok(independentManagementMigration.includes('revoke all on function public.' + rpc), 'Missing revoke for ' + rpc);
+  assert.ok(independentManagementMigration.includes('grant execute on function public.' + rpc), 'Missing service-role grant for ' + rpc);
+}
+assert.match(independentManagementMigration, /for update[\s\S]*?exam_control\.state/i);
+assert.match(independentManagementMigration, /exam_schedule_reset[\s\S]*?exam_observers_reset[\s\S]*?section_freeze_changed/i);
 
 const getAccessStart = backend.indexOf('async function getAccess(');
 const getAccessEnd = backend.indexOf('function validExamPayload(', getAccessStart);
 assert.notEqual(getAccessStart, -1);
 const getAccess = backend.slice(getAccessStart, getAccessEnd);
 assert.match(getAccess, /principal\.isGeneralAdmin[\s\S]*?can_view:\s*true,\s*can_manage:\s*true/);
-assert.match(getAccess, /can_view:\s*access\.can_view\s*===\s*true,\s*can_manage:\s*false/);
+assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalView"\)/);
+assert.match(getAccess, /readExamPermission\(principal,\s*"examFinalControl"\)/);
+assert.match(backend, /if \(principal\.permissions\.additionalAdmin === true\)[\s\S]*?hasOwnProperty\.call\(overrides, key\)/);
+assert.match(backend, /permissions\.additionalAdmin === true && isPlainObject\(permissions\.additionalAdminOverrides\)/);
+assert.match(getAccess, /controlGrant\s*===\s*null\s*\?\s*legacy\.can_manage\s*===\s*true\s*:\s*controlGrant/);
+assert.match(getAccess, /canView\s*=\s*canManage\s*\|\|/);
+assert.match(getAccess, /legacy\.can_view\s*===\s*true/);
 assert.match(getAccess, /principal\.type\s*===\s*"teacher"\s*\|\|\s*principal\.type\s*===\s*"admin"/);
 
 const saveStart = backend.indexOf('if (body.action === "save_state")');
@@ -76,7 +117,8 @@ assert.match(saveAction, /db\.rpc\(["']exam_control_save_state["']/);
 const getGrantStart = backend.indexOf('if (body.action === "get_teacher_access")');
 const setGrantStart = backend.indexOf('if (body.action === "update_teacher_access")', getGrantStart);
 const getGrantAction = backend.slice(getGrantStart, setGrantStart);
-assert.match(getGrantAction, /if\s*\(!principal\.isGeneralAdmin\)\s*return\s+reply\(403/);
+assert.match(getGrantAction, /canManageTeacherPermissions/);
+assert.match(getGrantAction, /principal\.isGeneralAdmin\s*\|\|/);
 assert.match(getGrantAction, /teacher\.role\s*!==\s*"teacher"/);
 
 const updateGrantEnd = backend.indexOf('return reply(400, { error: "Unknown exam-control action."', setGrantStart);
@@ -94,7 +136,7 @@ for (const table of ['state', 'teacher_access', 'audit_events']) {
   assert.match(storageMigration, new RegExp('grant [^;]+ on table exam_control\\.' + table + ' to service_role;', 'i'));
 }
 assert.doesNotMatch(
-  storageMigration + rpcMigration,
+  storageMigration + rpcMigration + independentManagementMigration,
   /DROP\s+TABLE|TRUNCATE\s+TABLE|DELETE\s+FROM\s+public\.(teachers|students)/i,
   'Exam Control migrations must not remove or truncate existing school records'
 );

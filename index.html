@@ -5129,6 +5129,18 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
       <p class="text-[11px] leading-6 font-semibold text-sky-800 dark:text-sky-200">حدد بنفسك الصلاحيات التي يحتاجها هذا المعلم. يمكنك تفعيل أو إيقاف رصد الغياب والسلوكيات من الخيارات أدناه، وتبقى المناوبة اليومية مرتبطة بيوم المناوبة المحدد للمعلم.</p>
     </div>
     <div class="rounded-2xl border-2 border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/20 p-4 shadow-sm"><label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" id="perm_p_adminRecords" class="mt-1 accent-teal-600 w-5 h-5"><span><b class="block text-sm font-black text-teal-900 dark:text-teal-200">🏛️ الاطلاع على السجلات الإدارية</b><small class="mt-1 block text-[11px] leading-5 text-teal-800 dark:text-teal-300">تمنح الدخول إلى كامل مركز السجلات الإدارية، بما فيه المؤشرات وتقارير المركز وطباعتها. لا تمنح دخول لوحة التحكم العامة أو صلاحيات الوحدات المستقلة.</small></span></label></div>
+    <section class="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/20 p-4 shadow-sm space-y-3">
+      <div class="flex items-center gap-2 text-sm font-black text-sky-950 dark:text-sky-100"><i class="fa-solid fa-graduation-cap text-sky-700"></i> صلاحيات الاختبارات النهائية</div>
+      <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-sky-200 dark:border-sky-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <input type="checkbox" id="perm_p_examFinalView" class="mt-1 w-5 h-5 accent-sky-700">
+        <span><b class="block text-xs font-black text-slate-900 dark:text-white">الاختبارات النهائية</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بدخول صفحة الاختبارات النهائية والاطلاع على اللجان والجدول والطباعة.</small></span>
+      </label>
+      <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-teal-200 dark:border-teal-800 bg-white/80 dark:bg-slate-900/60 p-3">
+        <input type="checkbox" id="perm_p_examFinalControl" class="mt-1 w-5 h-5 accent-teal-700">
+        <span><b class="block text-xs font-black text-slate-900 dark:text-white">كنترول الاختبارات النهائية</b><small class="mt-1 block text-[11px] leading-5 text-slate-600 dark:text-slate-300">السماح بدخول صفحة الاختبارات وإظهار أيقونة الكنترول وإدارة إعدادات الاختبارات.</small></span>
+      </label>
+      <p class="text-[10px] font-semibold leading-5 text-sky-800 dark:text-sky-200">صلاحية الكنترول تتضمن الاطلاع تلقائياً. لا تمنح أي صلاحية في الغياب أو السلوك أو لوحة التحكم العامة.</p>
+    </section>
      <div class="space-y-2 border-2 border-orange-300 dark:border-orange-700 bg-orange-50 dark:bg-orange-950/30 rounded-2xl p-4 shadow-sm"><label for="perm_teacher_duty_day" class="block text-sm font-black text-orange-900 dark:text-orange-200">🕒 تغيير يوم المناوبة لهذا المعلم</label><select id="perm_teacher_duty_day" class="w-full p-3 bg-white dark:bg-slate-900 border-2 border-orange-200 dark:border-orange-800 rounded-xl text-sm font-bold"><option value="">استخدم يوم مناوبة المادة/القسم</option><option value="الأحد">الأحد</option><option value="الاثنين">الاثنين</option><option value="الثلاثاء">الثلاثاء</option><option value="الأربعاء">الأربعاء</option><option value="الخميس">الخميس</option></select><p class="text-[11px] font-semibold text-orange-800 dark:text-orange-200">اختر يوماً مستقلاً لهذا المعلم. اتركه على الخيار الأول للعودة تلقائياً إلى يوم مناوبة المادة/القسم.</p></div>
     <div>
       <div class="text-xs font-black text-slate-800 dark:text-white mb-2 flex items-center gap-2"><i class="fa-solid fa-plus-circle text-blue-600"></i> صلاحيات إضافية للوحة التحكم</div>
@@ -5557,6 +5569,14 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
       </div>
 
       <div id="sec-alerts" class="hidden space-y-4">
+        <section id="examFinalFreezePanel" class="hidden rounded-3xl border border-amber-300 dark:border-amber-800 bg-gradient-to-br from-amber-50 via-white to-orange-50 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/30 p-5 sm:p-6 space-y-4 shadow-sm" dir="rtl">
+          <div class="flex items-start gap-3">
+            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-xl"><i class="fa-solid fa-snowflake"></i></span>
+            <div><h5 class="font-black text-sm text-slate-900 dark:text-white">إدارة الاختبارات النهائية — تجميد القسم</h5><p class="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">عند التجميد تختفي صفحة الاختبارات من الصفحة الرئيسية لجميع المستخدمين، بما فيهم المدير العام، ويمنع الخادم فتحها أو حفظ أي تغيير. إعادة التفعيل متاحة من هذا الموضع فقط.</p></div>
+          </div>
+          <div id="examFinalFreezeStatus" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200" role="status" aria-live="polite">جارٍ قراءة حالة القسم...</div>
+          <div class="flex justify-end"><button id="examFinalFreezeButton" type="button" onclick="examControlToggleFreeze()" class="rounded-2xl bg-rose-700 hover:bg-rose-800 px-5 py-3 text-xs font-black text-white shadow">تجميد قسم الاختبارات النهائية</button></div>
+        </section>
         <button onclick="generateSmartAlerts()" class="bg-red-700 hover:bg-red-800 text-white text-xs font-bold px-5 py-3 rounded-2xl shadow-md">فحص سجلات الطلاب</button>
         <div id="smartAlertsContainer" class="overflow-x-auto border border-slate-200 rounded-3xl bg-white dark:bg-slate-800 p-4 custom-scrollbar"><div class="text-center text-slate-400 py-6 text-xs font-bold">انقر للفحص.</div></div>
       </div>
@@ -5854,7 +5874,14 @@ html.dark #classesGrid.pe-cols-4 .pe-grade-col[data-grade="12"] .pe-class-name,h
         </div>
 
         
-<div class="rounded-3xl border border-red-300 dark:border-red-900 bg-gradient-to-br from-red-50 via-white to-rose-50 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/30 p-6 space-y-4 shadow-sm"><div class="flex items-start gap-3"><span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200 text-xl"><i class="fa-solid fa-users-slash"></i></span><div><h5 class="font-extrabold text-sm text-slate-900 dark:text-white">إدارة مراقبي الاختبارات النهائية</h5><p class="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">إجراء حذف جميع مراقبي الاختبارات موجود هنا في الأمان. يفتح كنترول الاختبارات المستقل ويطلب تأكيداً قبل حذف قائمة المراقبين وتكليفاتهم فقط؛ لا يمس بيانات المعلمين أو الطلاب أو سجلات المدرسة أو جدول الاختبارات.</p></div></div><a href="./exam-command.html?securityAction=clearExamTeachers" class="inline-flex items-center gap-2 rounded-2xl bg-red-700 hover:bg-red-800 px-5 py-3 text-xs font-black text-white shadow-md"><i class="fa-solid fa-trash-can"></i> حذف جميع مراقبي الاختبارات النهائية</a></div>
+<section id="examFinalSecurityPanel" class="hidden rounded-3xl border border-red-300 dark:border-red-900 bg-gradient-to-br from-red-50 via-white to-rose-50 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/30 p-5 sm:p-6 space-y-4 shadow-sm" dir="rtl">
+  <div class="flex items-start gap-3"><span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200 text-xl"><i class="fa-solid fa-graduation-cap"></i></span><div><h5 class="font-black text-sm text-slate-900 dark:text-white">إدارة الاختبارات النهائية</h5><p class="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">إجراءات مستقلة عن تصفير سجلات المدرسة. كل إجراء يؤثر على قاعدة بيانات كنترول الاختبارات وحدها، ويُنفذ في عملية ذرّية ويُسجل في سجل تدقيق خاص.</p></div></div>
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div class="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/20 p-4 space-y-3"><div class="font-black text-xs text-amber-950 dark:text-amber-200"><i class="fa-solid fa-calendar-xmark ml-1"></i> تصفير الامتحانات</div><p class="text-[11px] leading-6 text-amber-900 dark:text-amber-100">إفراغ جدول الامتحانات لجميع الصفوف والمعلمين، وإلغاء تكليفات اللجان والأقفال والاحتياط المرتبط بها. تبقى قائمة المراقبين وتعريفات المراحل محفوظة، وتُعاد تهيئة تفاصيل مجموعات الحادي عشر عند إضافة امتحانات جديدة.</p><button type="button" onclick="examControlResetAction('schedule')" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 px-4 py-3 text-xs font-black text-white">تصفير جدول الامتحانات لجميع الصفوف</button></div>
+    <div class="rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/20 p-4 space-y-3"><div class="font-black text-xs text-rose-950 dark:text-rose-200"><i class="fa-solid fa-users-slash ml-1"></i> تصفير المراقبين</div><p class="text-[11px] leading-6 text-rose-900 dark:text-rose-100">حذف قائمة المراقبين الخاصة بالكنترول مع تكليفاتهم وأقفالهم فقط. لا يحذف أي معلم من دليل المدرسة ولا يغير جدول الامتحانات.</p><button type="button" onclick="examControlResetAction('observers')" class="w-full rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-3 text-xs font-black text-white">تصفير جميع مراقبي الاختبارات</button></div>
+  </div>
+  <div id="examFinalSecurityStatus" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-4 py-3 text-xs font-bold text-slate-700 dark:text-slate-200" role="status" aria-live="polite">إجراءات التصفير لا تُنفذ إلا بعد التأكيد النصي.</div>
+</section>
 <div id="morningAssemblyResetCard" class="hidden rounded-3xl border border-rose-300 dark:border-rose-900 bg-gradient-to-br from-rose-50 via-white to-red-50 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/30 p-6 space-y-4 shadow-sm">
   <div class="flex items-start gap-3">
     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-xl"><i class="fa-solid fa-calendar-xmark"></i></span>
@@ -13749,11 +13776,25 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_security').checked = readEditableTeacherPermission(p, 'security', false);
   document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
+  const examPermissionOverrides = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
+  const examViewExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView')) || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
+  const examControlExplicit = (p.additionalAdmin === true && Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl')) || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
+  const examViewInput = document.getElementById('perm_p_examFinalView');
+  const examControlInput = document.getElementById('perm_p_examFinalControl');
+  examViewInput.checked = readEditableTeacherPermission(p, 'examFinalView', false) || readEditableTeacherPermission(p, 'examFinalControl', false);
+  examControlInput.checked = readEditableTeacherPermission(p, 'examFinalControl', false);
+  examViewInput.dataset.examLegacyLoaded = examViewExplicit ? 'true' : 'false';
+  examControlInput.dataset.examLegacyLoaded = examControlExplicit ? 'true' : 'false';
+  examViewInput.dataset.examNeedsLegacy = examViewExplicit ? 'false' : 'true';
+  examControlInput.dataset.examNeedsLegacy = examControlExplicit ? 'false' : 'true';
   document.getElementById('perm_teacher_duty_day').value = SCHOOL_DAYS.includes(p.dutyDay) ? p.dutyDay : '';
   const modal = document.getElementById('teacherPermissionsModal');
   if (!modal) throw new Error('نافذة الصلاحيات غير متاحة.');
   promoteModalToTop(modal);
   modal.classList.remove('hidden');
+  // A manager may switch teachers while the permissions modal is already open.
+  // Re-load any legacy Exam Control grant for the newly selected teacher before save.
+  window.examControlLoadLegacyTeacherPermissions?.();
 }
 function closePermissionsModal() { document.getElementById('teacherPermissionsModal').classList.add('hidden'); currentEditingTeacherIndex = null; }
 async function saveTeacherPermissions() {
@@ -13788,6 +13829,15 @@ async function saveTeacherPermissions() {
   nextPermissions.sync = document.getElementById('perm_p_sync').checked;
   nextPermissions.security = document.getElementById('perm_p_security').checked;
   nextPermissions.admin = document.getElementById('perm_p_admin').checked;
+  const examViewInput = document.getElementById('perm_p_examFinalView');
+  const examControlInput = document.getElementById('perm_p_examFinalControl');
+  if ((examViewInput.dataset.examNeedsLegacy === 'true' && examViewInput.dataset.examLegacyLoaded !== 'true') ||
+      (examControlInput.dataset.examNeedsLegacy === 'true' && examControlInput.dataset.examLegacyLoaded !== 'true')) {
+    showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
+    return;
+  }
+  nextPermissions.examFinalControl = examControlInput.checked;
+  nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
     const overrides = {
       ...(nextPermissions.additionalAdminOverrides && typeof nextPermissions.additionalAdminOverrides === 'object' ? nextPermissions.additionalAdminOverrides : {}),
@@ -13804,7 +13854,9 @@ async function saveTeacherPermissions() {
       security: nextPermissions.security,
       admin: nextPermissions.admin,
       adminRecords: document.getElementById('perm_p_adminRecords').checked,
-      schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive
+      schoolwideReserveArchive: nextPermissions.schoolwideReserveArchive,
+      examFinalView: nextPermissions.examFinalView,
+      examFinalControl: nextPermissions.examFinalControl
     };
     if (canManageReportPermissions()) {
       REPORT_PERMISSION_KEYS.forEach(key => { overrides[key] = nextPermissions[key] === true; });
@@ -23987,7 +24039,7 @@ html.dark #substitutionView .subx-stats-disclaimer{background:rgba(213,173,89,.0
   outline-offset:3px!important;
 }
 </style>
-<script src="./exam-control-integration.js?v=20261210-exam-committees-view-2" defer></script>
+<script src="./exam-control-integration.js?v=20261211-independent-control-1" defer></script>
 <script src="./student-detail-record.js?v=20261126-safe-multiselect-6" defer></script>
 
 

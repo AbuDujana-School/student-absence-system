@@ -287,6 +287,16 @@
     #tab-teachers #tbody-manage-teachers tr:hover{background:#ecfeff!important}
     #tab-teachers #tbody-manage-teachers input[type=text],#tab-teachers #tbody-manage-teachers select{min-height:36px;color:#172033!important;background:#fff!important;border-color:#94a3b8!important}
     #tab-teachers #tbody-manage-teachers button{font-weight:900}
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading{
+      background:#164e63!important;
+    }
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading td,
+    body:not(.theme-light) #tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading td :is(b,span,div){
+      color:#f1f5f9!important;
+    }
+    body.theme-light #tab-teachers #tbody-manage-teachers tr.teacher-directory-group-heading{
+      background:#e2e8f0!important;
+    }
     body.theme-light #tab-teachers .glass-light{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
     body.theme-light #tab-teachers #teacher-group-overview>section{background:linear-gradient(145deg,#f0fdfa,#e0f2fe 60%,#f8fafc)!important;border:1px solid #94a3b8!important;color:#172033!important;box-shadow:0 10px 24px rgba(15,23,42,.10)!important}
     body.theme-light #tab-teachers #teacher-group-overview>section :is(b,p,span){color:#172033!important}
@@ -811,7 +821,10 @@
             <p class="text-[11px] sm:text-xs font-semibold text-teal-100/90">عرض لجان الاختبارات ومواعيدها وأسماء المراقبين</p>
           </div>
         </div>
-        <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="exam-viewer-control-button" href="./exam-command.html?mode=admin" class="hidden rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-teal-200/30" style="background:linear-gradient(135deg,#0f766e,#115e59)">⚙ الكنترول</a>
+          <a href="./index.html" data-return-school class="rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20" style="background:rgba(255,255,255,.10)">↩ العودة إلى تطبيق المدرسة</a>
+        </div>
       </div>
     </header>
 
@@ -2075,7 +2088,7 @@
             (item.inv2Id == null || typeof item.inv2Id === 'string')));
         if (!validAssignments) return false;
         if (Number(parsed.schemaVersion) >= 6) {
-          if (!Array.isArray(parsed.examSchedule) || !parsed.examSchedule.length ||
+          if (!Array.isArray(parsed.examSchedule) || parsed.examSchedule.length > 1000 ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
           const stageIds = new Set();
           const committeeNumbers = new Set();
@@ -2166,6 +2179,13 @@
             };
           });
           recomputeDerivedState();
+        } else if (Number(parsed.schemaVersion) >= 6) {
+          // v6 backups explicitly store null after an intentional schedule reset.
+          // Legacy v5 backups may omit assignments; preserve the live allocation.
+          state.assignments = null;
+        }
+        if (Number(parsed.schemaVersion) >= 6 && parsed.lastDistributedAt == null) {
+          state.lastDistributedAt = null;
         }
         return true;
       },
@@ -2518,7 +2538,11 @@
         }
         setExamCloudStatus('التحقق من الصلاحية...', 'busy');
         const access = await examControlRequest('get_access');
-        if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على كنترول الاختبارات النهائية.');
+        if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
+        const requestedAdminMode = new URLSearchParams(location.search).get('mode') === 'admin';
+        if (requestedAdminMode && access.can_manage !== true) {
+          throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
+        }
         examCloudAccess = { canManage: access.can_manage === true, principal: access.principal || null };
         const cloud = await examControlRequest('get_state');
         examCloudRevision = Number(cloud.revision) || 0;
@@ -2606,6 +2630,7 @@
         if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
         if (EXAM_COMMITTEES_VIEWER_MODE) {
           setupExamViewer();
+          document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
           document.getElementById('exam-viewer-root').style.display = 'block';
           document.body.classList.remove('exam-booting');
           document.getElementById('exam-boot-overlay')?.classList.add('hidden');
@@ -2614,10 +2639,12 @@
         }
         renderAll();
         switchTab('home');
-        if (new URLSearchParams(location.search).get('securityAction') === 'clearExamTeachers') {
-          if (examCloudAccess.canManage === true) handleDeleteAllTeachers();
-          else showToast('هذه العملية متاحة لمدير كنترول الاختبارات فقط.', 'error');
-          history.replaceState(null, '', location.pathname);
+        if (new URLSearchParams(location.search).has('securityAction')) {
+          showToast('انتقلت إدارة تصفير الاختبارات إلى قسم الأمان في تطبيق المدرسة. لم يتم تنفيذ أي حذف من هذا الرابط.', 'info');
+          const remainingQuery = new URLSearchParams(location.search);
+          remainingQuery.delete('securityAction');
+          const remainingSearch = remainingQuery.toString();
+          history.replaceState(null, '', location.pathname + (remainingSearch ? '?' + remainingSearch : '') + location.hash);
         }
         if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
           openScheduleManager();
@@ -2647,9 +2674,12 @@
           location.reload();
         }
       } catch (error) {
-        if (error.status === 401 || error.status === 403) {
+        if (error.status === 401 || error.status === 403 || error.status === 423) {
           examCloudAccess = null;
-          showExamBootFailure('انتهت جلسة الدخول أو لم تعد تملك صلاحية الاطلاع. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
+          const message = error.status === 423
+            ? 'قسم الاختبارات النهائية مجمّد حالياً من الإدارة.'
+            : 'انتهت الجلسة أو لم تعد تملك صلاحية الاطلاع على الاختبارات النهائية.';
+          showExamBootFailure(message + ' ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
         }
       }
     }
@@ -2714,6 +2744,10 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') revalidateExamAccess();
     });
+    // Detect an administrative freeze promptly even when the exam page stays open.
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') revalidateExamAccess();
+    }, 60000);
     document.getElementById('btn-exam-download-local-recovery')?.addEventListener('click', exportExamLocalRecovery);
     document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
       if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
@@ -4930,7 +4964,29 @@
     async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
     function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,excuseVal=document.getElementById('t-filter-excuse')?.value||'all',searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{const excluded=Array.isArray(t.excludedDates)?t.excludedDates:[];if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;if(excuseVal==='has'&&!excluded.length)return false;if(excuseVal==='none'&&excluded.length)return false;if(excuseVal!=='all'&&excuseVal!=='has'&&excuseVal!=='none'&&!excluded.includes(excuseVal))return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
     function renderTeacherDirectoryOverview(groups){const root=document.getElementById('teacher-group-overview');if(!root)return;root.innerHTML=groups.length?groups.map(group=>{const names=group.teachers.map(t=>SecurityUtils.escapeHtml(t.name)).join('، '),days=ExamConfig.EXAM_DATES_ORDER.map(date=>{const dayNames=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return dayNames.length?`<p class="mt-1 text-[10px] text-slate-600"><b>${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}:</b> ${dayNames.join('، ')}</p>`:'';}).join('');return`<section class="rounded-2xl border border-white/15 bg-white/10 p-4 text-white shadow-lg"><div class="flex items-center justify-between gap-2"><b class="text-sm">${SecurityUtils.escapeHtml(group.label)}</b><span class="rounded-full bg-white/15 px-2 py-1 text-[10px]">${group.teachers.length} معلم</span></div><p class="mt-2 text-[10px] leading-5 text-slate-200">${names}</p><div class="mt-2 flex flex-wrap gap-1 text-[10px]"><span class="rounded-full bg-emerald-500/20 px-2 py-1">عماني ${group.teachers.filter(t=>t.nat==='عماني').length}</span><span class="rounded-full bg-amber-500/20 px-2 py-1">وافد ${group.teachers.filter(t=>t.nat==='وافد').length}</span><span class="rounded-full bg-rose-500/20 px-2 py-1">غير مؤكد ${group.teachers.filter(t=>t.nat==='غير محدد').length}</span></div>${days?`<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b>${days}</div>`:'<p class="mt-3 text-[10px] text-slate-300">لم تحدد أيام التفريغ بعد.</p>'}</section>`;}).join(''):'<div class="rounded-2xl border border-dashed border-white/20 p-4 text-center text-xs text-slate-300">استورد دليل المدرسة لعرض الأسماء حسب الأقسام.</div>';}
-    function renderTeachers(){const all=[...state.teachers.omani,...state.teachers.expat];document.getElementById('omani-badge').textContent=all.filter(t=>t.nat==='عماني').length;document.getElementById('expat-badge').textContent=all.filter(t=>t.nat==='وافد').length;document.getElementById('unknown-nat-badge').textContent=all.filter(t=>t.nat==='غير محدد').length;document.getElementById('unassigned-badge').textContent=all.filter(t=>t.classificationNeedsReview===true||!t.subject||t.subject==='غير محدد (يراقب الكل)').length;document.getElementById('selected-teachers-count').textContent=state.selectedTeacherIds.size;const statsById=Object.fromEntries((state.teacherStats||[]).map(t=>[t.id,t])),filtered=getFilteredTeachersList(),groups=getTeacherDirectoryGroups(filtered);renderTeacherDirectoryOverview(getTeacherDirectoryGroups(all));const tbody=document.getElementById('tbody-manage-teachers');if(!filtered.length){tbody.innerHTML='<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">لا يوجد معلمون مطابقون للبحث</td></tr>';}else{let rowNumber=0;tbody.innerHTML=groups.map(group=>{const dayBadges=ExamConfig.EXAM_DATES_ORDER.map(date=>{const names=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return names.length?`<span class="inline-flex rounded-full bg-teal-50 text-teal-800 px-2 py-1 text-[10px] mr-1 mb-1">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}: ${names.join('، ')}</span>`:'';}).join(''),heading=`<tr class="bg-slate-100"><td colspan="8" class="px-3 py-3 border-y border-slate-200"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-900">${SecurityUtils.escapeHtml(group.label)}</b><span class="text-[10px] font-bold text-slate-600">${group.teachers.length} معلم • ${group.teachers.filter(t=>t.nat==='عماني').length} عماني • ${group.teachers.filter(t=>t.nat==='وافد').length} وافد • ${group.teachers.filter(t=>t.nat==='غير محدد').length} غير مؤكد</span></div>${dayBadges||'<div class="mt-1 text-[10px] text-slate-500">أيام التفريغ للتصحيح: لم تحدد بعد</div>'}</td></tr>`,rows=group.teachers.map(t=>{rowNumber++;const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)'),exc=(t.excludedDates||[]).length,stats=statsById[t.id],natLabel=t.nat==='غير محدد'?'حدد الجنسية':t.nat,natStyle=t.nat==='عماني'?'bg-emerald-100 text-emerald-800':t.nat==='وافد'?'bg-amber-100 text-amber-800':'bg-rose-100 text-rose-800';return`<tr class="hover:bg-slate-50"><td class="p-2.5 text-center"><input type="checkbox" data-sel-teacher="${t.id}" ${state.selectedTeacherIds.has(t.id)?'checked':''} class="accent-teal-700 w-4 h-4 cursor-pointer" /></td><td class="p-2.5 text-center text-slate-400 font-bold">${rowNumber}</td><td class="p-2.5"><input type="text" data-row-name="${t.id}" value="${SecurityUtils.escapeHtml(t.name)}" class="w-full min-w-36 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-extrabold text-slate-800 bg-white" aria-label="تعديل الاسم" /></td><td class="p-2.5"><button data-toggle-nat="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${natStyle}">${natLabel} ⇄</button></td><td class="p-2.5"><select data-row-subj="${t.id}" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white">${ExamConfig.SUBJECT_OPTIONS.map(opt=>`<option value="${SecurityUtils.escapeHtml(opt)}" ${opt===subject?'selected':''}>${SecurityUtils.escapeHtml(opt)}</option>`).join('')}</select></td><td class="p-2.5 text-center"><button data-open-excuse="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${exc?'bg-rose-100 text-rose-800 border border-rose-300':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${exc?`تفريغ (${exc})`:'تفريغ التصحيح'}</button></td><td class="p-2.5 text-center text-xs font-bold text-teal-800">${stats?`${stats.hours} س`:'—'}</td><td class="p-2.5 text-center"><button data-del-teacher="${t.id}" class="text-rose-600 hover:text-rose-800 text-xs font-bold cursor-pointer">حذف</button></td></tr>`;}).join('');return heading+rows;}).join('');}renderHeaderStats();}
+    function applyTeacherDirectoryGroupTheme(isLight = document.body.classList.contains('theme-light')) {
+      const background = isLight ? '#e2e8f0' : '#164e63';
+      const titleColor = isLight ? '#0f172a' : '#f1f5f9';
+      const metaColor = isLight ? '#475569' : '#f1f5f9';
+      // Use the table body's actual ID directly; do not depend on an ancestor
+      // selector when the teacher panel is moved or reparented by the responsive shell.
+      document.querySelectorAll('#tbody-manage-teachers tr.teacher-directory-group-heading').forEach(row => {
+        // Set the shorthand and longhand: existing utility CSS applies a
+        // background shorthand to the row, which can otherwise retain its
+        // dark background even when individual cells have switched to light.
+        row.style.setProperty('background', background, 'important');
+        row.style.setProperty('background-color', background, 'important');
+        row.querySelectorAll('td').forEach(cell => {
+          cell.style.setProperty('background', background, 'important');
+          cell.style.setProperty('background-color', background, 'important');
+          cell.style.setProperty('color', titleColor, 'important');
+          cell.querySelectorAll('b').forEach(node => node.style.setProperty('color', titleColor, 'important'));
+          cell.querySelectorAll('span, div.mt-1').forEach(node => node.style.setProperty('color', metaColor, 'important'));
+        });
+      });
+    }
+
+    function renderTeachers(){const all=[...state.teachers.omani,...state.teachers.expat];document.getElementById('omani-badge').textContent=all.filter(t=>t.nat==='عماني').length;document.getElementById('expat-badge').textContent=all.filter(t=>t.nat==='وافد').length;document.getElementById('unknown-nat-badge').textContent=all.filter(t=>t.nat==='غير محدد').length;document.getElementById('unassigned-badge').textContent=all.filter(t=>t.classificationNeedsReview===true||!t.subject||t.subject==='غير محدد (يراقب الكل)').length;document.getElementById('selected-teachers-count').textContent=state.selectedTeacherIds.size;const statsById=Object.fromEntries((state.teacherStats||[]).map(t=>[t.id,t])),filtered=getFilteredTeachersList(),groups=getTeacherDirectoryGroups(filtered);renderTeacherDirectoryOverview(getTeacherDirectoryGroups(all));const tbody=document.getElementById('tbody-manage-teachers');if(!filtered.length){tbody.innerHTML='<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">لا يوجد معلمون مطابقون للبحث</td></tr>';}else{let rowNumber=0;tbody.innerHTML=groups.map(group=>{const dayBadges=ExamConfig.EXAM_DATES_ORDER.map(date=>{const names=group.teachers.filter(t=>(t.excludedDates||[]).includes(date)).map(t=>SecurityUtils.escapeHtml(t.name));return names.length?`<span class="inline-flex rounded-full bg-teal-50 text-teal-800 px-2 py-1 text-[10px] mr-1 mb-1">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date]||date)}: ${names.join('، ')}</span>`:'';}).join(''),heading=`<tr class="teacher-directory-group-heading bg-slate-100"><td colspan="8" class="px-3 py-3 border-y border-slate-200"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-900">${SecurityUtils.escapeHtml(group.label)}</b><span class="text-[10px] font-bold text-slate-600">${group.teachers.length} معلم • ${group.teachers.filter(t=>t.nat==='عماني').length} عماني • ${group.teachers.filter(t=>t.nat==='وافد').length} وافد • ${group.teachers.filter(t=>t.nat==='غير محدد').length} غير مؤكد</span></div>${dayBadges||'<div class="mt-1 text-[10px] text-slate-500">أيام التفريغ للتصحيح: لم تحدد بعد</div>'}</td></tr>`,rows=group.teachers.map(t=>{rowNumber++;const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)'),exc=(t.excludedDates||[]).length,stats=statsById[t.id],natLabel=t.nat==='غير محدد'?'حدد الجنسية':t.nat,natStyle=t.nat==='عماني'?'bg-emerald-100 text-emerald-800':t.nat==='وافد'?'bg-amber-100 text-amber-800':'bg-rose-100 text-rose-800';return`<tr class="hover:bg-slate-50"><td class="p-2.5 text-center"><input type="checkbox" data-sel-teacher="${t.id}" ${state.selectedTeacherIds.has(t.id)?'checked':''} class="accent-teal-700 w-4 h-4 cursor-pointer" /></td><td class="p-2.5 text-center text-slate-400 font-bold">${rowNumber}</td><td class="p-2.5"><input type="text" data-row-name="${t.id}" value="${SecurityUtils.escapeHtml(t.name)}" class="w-full min-w-36 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-extrabold text-slate-800 bg-white" aria-label="تعديل الاسم" /></td><td class="p-2.5"><button data-toggle-nat="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${natStyle}">${natLabel} ⇄</button></td><td class="p-2.5"><select data-row-subj="${t.id}" class="w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white">${ExamConfig.SUBJECT_OPTIONS.map(opt=>`<option value="${SecurityUtils.escapeHtml(opt)}" ${opt===subject?'selected':''}>${SecurityUtils.escapeHtml(opt)}</option>`).join('')}</select></td><td class="p-2.5 text-center"><button data-open-excuse="${t.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${exc?'bg-rose-100 text-rose-800 border border-rose-300':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${exc?`تفريغ (${exc})`:'تفريغ التصحيح'}</button></td><td class="p-2.5 text-center text-xs font-bold text-teal-800">${stats?`${stats.hours} س`:'—'}</td><td class="p-2.5 text-center"><button data-del-teacher="${t.id}" class="text-rose-600 hover:text-rose-800 text-xs font-bold cursor-pointer">حذف</button></td></tr>`;}).join('');return heading+rows;}).join('');}applyTeacherDirectoryGroupTheme();renderHeaderStats();}
     function renderResults() {
       if (!state.assignments || !state.teacherStats) {
         document.getElementById('results-empty').classList.remove('hidden');
@@ -6631,6 +6687,7 @@
     function applyTheme(theme) {
       const isLight = theme === 'light';
       document.body.classList.toggle('theme-light', isLight);
+      applyTeacherDirectoryGroupTheme(isLight);
       // Inline theme tokens keep the small header/import controls readable even
       // when utility-class colors are supplied by the external Tailwind CDN.
       const setThemeInline = (id, lightStyles) => {

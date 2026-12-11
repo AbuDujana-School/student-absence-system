@@ -75,11 +75,17 @@ assert.match(html, /if \(EXAM_COMMITTEES_VIEWER_MODE\)[\s\S]*?setupExamViewer\(\
 
 assert.match(integration, /title: 'الاختبارات النهائية'/, 'Home card must be a viewing entry');
 assert.match(integration, /exam-command\.html\?mode=viewer/, 'Home card must open the read-only view');
-assert.match(integration, /كنترول الاختبارات النهائية/, 'The admin card must be named for the control panel');
-assert.match(integration, /exam-command\.html\?mode=admin/, 'Admin card must open the admin route');
-assert.match(index, /exam-control-integration\.js\?v=20261210-exam-committees-view-2/);
-assert.match(serviceWorker, /abudujana-app-v106/);
-assert.match(serviceWorker, /exam-control-integration\.js\?v=20261210-exam-committees-view-2/);
+assert.doesNotMatch(integration, /function installAdminCard|title:\s*['"]كنترول الاختبارات النهائية['"]/, 'The former Control Panel shortcut must not be installed');
+assert.doesNotMatch(integration, /installTeacherPermissionPanel/, 'Exam permissions must use the main beneficiary editor');
+assert.match(html, /id="exam-viewer-control-button"[\s\S]*?exam-command\.html\?mode=admin/, 'The control icon must live inside the Final Exams page');
+assert.match(html, /requestedAdminMode[\s\S]*?access\.can_manage !== true/, 'The admin URL must require the server-side control permission');
+assert.match(index, /id="perm_p_examFinalView"/, 'The normal final-exam viewing permission must be in the teachers editor');
+assert.match(index, /id="perm_p_examFinalControl"/, 'The final-exam control permission must be in the teachers editor');
+assert.match(index, /id="examFinalFreezePanel"/, 'Freeze controls must be placed under Alerts');
+assert.match(index, /id="examFinalSecurityPanel"/, 'Independent reset controls must be placed under Security');
+assert.match(index, /exam-control-integration\.js\?v=20261211-independent-control-1/);
+assert.match(serviceWorker, /abudujana-app-v107/);
+assert.match(serviceWorker, /exam-control-integration\.js\?v=20261211-independent-control-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
 const end = html.indexOf('<!-- Modal: Generic Confirmation Guard', start);
@@ -138,8 +144,10 @@ assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old
 assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
-assert.ok(html.includes("get('securityAction') === 'clearExamTeachers'"), 'The security-only deletion route must be supported');
-assert.ok(index.includes('securityAction=clearExamTeachers'), 'Bulk deletion entry must live in the school security section');
+assert.ok(html.includes("انتقلت إدارة تصفير الاختبارات إلى قسم الأمان"), 'The legacy destructive URL must no longer execute a reset');
+assert.ok(index.includes("examControlResetAction('schedule')"), 'Schedule reset must live in the school security section');
+assert.ok(index.includes("examControlResetAction('observers')"), 'Observer reset must live in the school security section');
+assert.doesNotMatch(index, /securityAction=clearExamTeachers/, 'The old direct deletion link must be retired');
 
 
 assert.ok(html.includes('id="t-filter-subject"') && html.includes('id="t-filter-excuse"'), 'Teacher filter bar must expose subject and excuse-day filters');
@@ -148,6 +156,6 @@ assert.doesNotMatch(html, /id="btn-preset-70-70"|id="btn-reset-teachers"|makeSam
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-filter/, 'Viewer filters must have explicit high-contrast light-theme styling');
 assert.match(html, /body\.theme-light #tab-teachers #teacher-group-overview>section/, 'Teacher department cards must have explicit light-theme text and background contrast');
 assert.ok(integration.includes("querySelectorAll('[id=\"' + HOME_CARD_ID + '\"]')"), 'Home exam card installation must remove duplicate instances');
-assert.ok(integration.includes("querySelectorAll('[id=\"' + ADMIN_CARD_ID + '\"]')"), 'Admin exam card installation must remove duplicate instances');
+assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The former Control Panel shortcut must be retired from the dashboard flow');
 
 console.log('Exam committees view separation tests passed.');

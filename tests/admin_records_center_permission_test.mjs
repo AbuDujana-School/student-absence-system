@@ -630,7 +630,7 @@ test("PWA release identifier updates the worker URL and rotates only school app 
   assert.equal(appBuild, "2026-12-08-behavior-period-status-colors-1");
   const expectedWorkerBuild = appBuild?.replace(/^(\d{4})-(\d{2})-(\d{2})-/, "$1$2$3-");
   assert.equal(workerBuild, expectedWorkerBuild, "The worker URL must use the compact form of the app build identifier");
-  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v106';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'abudujana-app-v107';/);
   assert.match(serviceWorker, /const RUNTIME_CACHE = 'abudujana-static-v96';/);
   assert.ok(serviceWorker.includes("const isSchoolAppCache = key => key.startsWith('abudujana-app-') || key.startsWith('abudujana-static-');"));
 });

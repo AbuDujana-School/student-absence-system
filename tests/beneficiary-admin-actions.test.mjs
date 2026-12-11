@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../supabase/functions/student-affairs/index.ts", import.meta.url), "utf8");
+const integration = readFileSync(new URL("../exam-control-integration.js", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../supabase/migrations/20261129180000_admin_beneficiary_management.sql", import.meta.url), "utf8");
 
 function functionBody(source, marker, endMarker) {
@@ -19,6 +20,33 @@ test("teacher permission changes are committed by the authorized server before c
   assert.ok(body.indexOf("await appAuthRequest") < body.indexOf("closePermissionsModal()"));
   assert.match(body, /catch\(e\)[\s\S]*فشل حفظ الصلاحيات/);
   assert.doesNotMatch(body, /saveSystemDataToCloud\(\)/);
+});
+
+test("final-exam viewing and control grants are first-class teacher permissions", () => {
+  const opener = functionBody(html, "function openPermissionsModal(idx)", "function closePermissionsModal()");
+  const save = functionBody(html, "async function saveTeacherPermissions()", "/* ============ Custom Users ============ */");
+  assert.match(html, /id="perm_p_examFinalView"/);
+  assert.match(html, /id="perm_p_examFinalControl"/);
+  assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalView', false\)/);
+  assert.match(opener, /readEditableTeacherPermission\(p, 'examFinalControl', false\)/);
+  assert.match(opener, /p\.additionalAdmin === true && p\.additionalAdminOverrides/);
+  assert.match(opener, /p\.additionalAdmin === true && Object\.prototype\.hasOwnProperty\.call\(examPermissionOverrides, 'examFinalControl'\)/);
+  assert.match(opener, /examControlLoadLegacyTeacherPermissions/);
+  assert.match(opener, /examViewInput\.dataset\.examLegacyLoaded\s*=\s*examViewExplicit/);
+  assert.match(opener, /examControlInput\.dataset\.examLegacyLoaded\s*=\s*examControlExplicit/);
+  assert.match(save, /تعذر تحميل الصلاحية السابقة للكنترول/);
+  assert.match(save, /examViewInput\.dataset\.examNeedsLegacy/);
+  assert.match(save, /examControlInput\.dataset\.examLegacyLoaded/);
+  assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
+  assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
+  assert.match(save, /nextPermissions\.examFinalView\s*=\s*document\.getElementById\('perm_p_examFinalView'\)\.checked\s*\|\|\s*nextPermissions\.examFinalControl/);
+  assert.match(save, /nextPermissions\.examFinalControl\s*=\s*examControlInput\.checked/);
+  assert.match(save, /examFinalView:\s*nextPermissions\.examFinalView/);
+  assert.match(save, /examFinalControl:\s*nextPermissions\.examFinalControl/);
+  assert.match(opener, /window\.examControlLoadLegacyTeacherPermissions\?\.\(\)/);
+  assert.match(integration, /window\.examControlLoadLegacyTeacherPermissions\s*=\s*syncLegacyTeacherExamPermissions/);
+  assert.match(integration, /currentName !== name[\s\S]*?syncLegacyTeacherExamPermissions/);
+  assert.match(edge, /permissions\s*=\s*body\.permissions\s+as Record<string, unknown>/);
 });
 
 test("PIN rotation is not revealed or applied locally until the server confirms it", () => {

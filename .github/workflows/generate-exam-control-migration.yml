@@ -35,19 +35,21 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - name: Check out feature branch
+      - name: Check out the pull request or pushed commit
         uses: actions/checkout@v4
-        with:
-          ref: feature/exam-command-isolation-20261209
 
-      - name: Verify CLI-generated migration is present
+      - name: Verify all isolated Exam Control migrations are present
         shell: bash
         run: |
           set -euo pipefail
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
-          test -n "$migration_file"
-          test -s "$migration_file"
-          echo "Testing $migration_file"
+          for migration_file in \
+            supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql \
+            supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql \
+            supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql \
+            supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql; do
+            test -s "$migration_file"
+            echo "Testing $migration_file"
+          done
 
       - name: Install PostgreSQL client
         run: |
@@ -60,13 +62,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
           psql -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS;"
 
-      - name: Apply only the three isolated exam-control migrations
+      - name: Apply all isolated exam-control migrations
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_exam_control_atomic_audit.sql' -print -quit)"
-          psql -v ON_ERROR_STOP=1 -f "$migration_file"
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql
 
-      - name: Test atomic commit, rollback, revision conflicts, and RPC grants
+      - name: Test isolated Exam Control audit, freeze, reset and RPC grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_atomic_audit.sql

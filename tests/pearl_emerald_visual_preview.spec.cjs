@@ -557,6 +557,11 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   // Render the actual statistics loader against a read-only synthetic response.
   await page.evaluate(() => {
     if (typeof window.__subxOriginalStatsLoader !== "function") throw new Error("Original reserve statistics loader was not preserved");
+    const dateInput = document.getElementById("substitutionDate");
+    if (!dateInput) throw new Error("Reserve statistics date input is missing");
+    // The statistics screen is limited to Sunday–Thursday. Pin the fixture to
+    // a known school day so the test does not depend on the runner's weekday.
+    dateInput.value = "2026-12-10";
     window.substitutionLoadStats = window.__subxOriginalStatsLoader;
     window.subxNavigateToScreen("stats", false);
   });
@@ -573,7 +578,6 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
   await expect(page.locator("#substitutionStatsContent")).toContainText("معلم تجريبي");
   await expect(page.locator("#substitutionStatsContent .subx-fairness-panel, #substitutionStatsContent .subx-period-panel")).toHaveCount(0);
   await expect(page.locator("#substitutionStatsContent .subx-stats-kpi").nth(1)).toContainText(/10|١٠/);
-  await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-10"; });
   await page.evaluate(() => window.substitutionLoadStats());
   await expect(page.locator("#substitutionStatsContent .subx-column-chart-panel")).toHaveCount(3);
   await page.locator("#substitutionDate").evaluate(input => { input.value = "2026-12-07"; });
@@ -1068,14 +1072,15 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
       db.dutyModule = {
         subjectDays: {}, graceMinutes: 5, records: [],
         periods: [
-          { start: time(now - 30), end: time(now - 2) },
-          { start: time(now - 1), end: time(now + 1) },
-          { start: time(now + 2), end: time(now + 12) },
-          { start: time(now - 40), end: time(now - 20) },
-          { start: time(now + 15), end: time(now + 25) },
-          { start: time(now + 30), end: time(now + 40) },
-          { start: time(now + 45), end: time(now + 55) },
-          { start: time(now + 60), end: time(now + 70) }
+          { start: time(now - 120), end: time(now - 90) },
+          // Keep the current lesson active while the multi-viewport layout loop runs.
+          { start: time(now - 30), end: time(now + 30) },
+          { start: time(now + 40), end: time(now + 50) },
+          { start: time(now - 180), end: time(now - 150) },
+          { start: time(now + 60), end: time(now + 70) },
+          { start: time(now + 80), end: time(now + 90) },
+          { start: time(now + 100), end: time(now + 110) },
+          { start: time(now + 120), end: time(now + 130) }
         ]
       };
       document.querySelectorAll("#classesView,#behaviorClassesView,#attendanceView,#behaviorSessionView,#selectPeriodModal")
