@@ -1386,6 +1386,9 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
   await expect(page.locator("#policy-roster-count")).toHaveText("24");
   await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
+  await expect(page.locator("#tbody-committees details")).toHaveCount(24);
+  await expect(page.locator("#tbody-committees details").first()).toContainText("مؤشرات تكليف المراقب");
+  await expect(page.locator("#tbody-committees details p").first()).not.toBeEmpty();
 });
 
 
