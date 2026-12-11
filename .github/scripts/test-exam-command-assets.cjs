@@ -19,7 +19,9 @@ assert.equal(inlineStyles.length, 1,
   'Only the dynamic print stylesheet may remain inline');
 assert.match(inlineStyles[0][1], /id=["']print-page-style["']/,
   'The dynamic print stylesheet ID must remain available');
-assert.match(html, /getElementById\(['"]print-page-style['"]\)[\s\S]{0,160}textContent/,
+assert.match(html, /getElementById\(['"]print-page-style['"]\)/,
+  'Print orientation and margin logic must retain the dynamic print stylesheet reference');
+assert.match(html, /pageStyle\.textContent\s*=/,
   'Print orientation and margin changes must continue to update the dynamic print stylesheet');
 
 for (const selector of [
