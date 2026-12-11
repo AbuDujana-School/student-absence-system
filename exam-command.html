@@ -562,7 +562,7 @@
     body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] { background:rgba(254,243,199,.42) !important; }
     @media (max-width: 1024px) {
       .exam-viewer-grade-columns { grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }
-      #tab-home > .grid:first-child { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      #cmd-kpi-strip { grid-template-columns:repeat(3,minmax(0,1fr)); }
       header.no-print > div:first-child { align-items:flex-start; }
     }
     @media (max-width: 700px) {
@@ -583,9 +583,9 @@
       #hdr-omani-status { text-align:center; width:100%; white-space:normal; }
       main.no-print { padding:14px 12px 28px !important; }
       #tab-home, #tab-stage, #tab-teachers, #tab-results, #tab-schedule { gap:14px !important; }
-      #tab-home > .grid:first-child { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
-      #tab-home > .grid:first-child > .glass-panel { padding:12px !important; min-width:0; }
-      #tab-home > .grid:first-child > .glass-panel:last-child { grid-column:span 2; }
+      #cmd-kpi-strip { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
+      #cmd-kpi-strip > .glass-panel { padding:12px !important; min-width:0; }
+      #cmd-kpi-strip > .glass-panel:last-child { grid-column:span 2; }
       #tab-home .stage-card { min-height:190px !important; padding:16px !important; }
       #tab-home .stage-card > div:first-child > div:first-child > span:first-child {
         width:42px !important;height:42px !important;border-radius:14px !important;font-size:20px !important;
@@ -637,7 +637,7 @@
     }
     @media (max-width: 380px) {
       header.no-print > div:first-child > div:nth-child(2) { grid-template-columns:1fr 1fr; }
-      #tab-home > .grid:first-child { grid-template-columns:1fr 1fr !important; }
+      #cmd-kpi-strip { grid-template-columns:1fr 1fr !important; }
       #tab-home .stage-card { min-height:180px !important; }
       #tab-home .stage-card h3 { font-size:15px !important; }
       #exam-viewer-root .exam-viewer-day-heading { align-items:flex-start; }
@@ -947,8 +947,8 @@
       line-height: 1.5;
     }
 
-    #tab-home > .grid:first-child { gap: 12px !important; }
-    #tab-home > .grid:first-child > .glass-panel {
+    #cmd-kpi-strip { gap: 12px !important; }
+    #cmd-kpi-strip > .glass-panel {
       position: relative;
       overflow: hidden;
       min-width: 0;
@@ -956,7 +956,7 @@
       padding: clamp(14px,1.45vw,20px) !important;
       background: linear-gradient(145deg, rgba(20,45,65,.92), rgba(9,27,44,.84)) !important;
     }
-    #tab-home > .grid:first-child > .glass-panel::after {
+    #cmd-kpi-strip > .glass-panel::after {
       content: "";
       position: absolute;
       inset-inline-end: 0;
@@ -966,12 +966,12 @@
       background: var(--kpi-accent, var(--exam-gold));
       opacity: .86;
     }
-    #tab-home > .grid:first-child > .glass-panel:nth-child(1) { --kpi-accent: var(--exam-cyan); }
-    #tab-home > .grid:first-child > .glass-panel:nth-child(2) { --kpi-accent: var(--exam-emerald); }
-    #tab-home > .grid:first-child > .glass-panel:nth-child(3) { --kpi-accent: var(--exam-gold); }
-    #tab-home > .grid:first-child > .glass-panel:nth-child(4) { --kpi-accent: #9bd5f3; }
-    #tab-home > .grid:first-child > .glass-panel:nth-child(5) { --kpi-accent: var(--exam-rose); }
-    #tab-home > .grid:first-child > .glass-panel > div:nth-child(2) {
+    #cmd-kpi-strip > .glass-panel:nth-child(1) { --kpi-accent: var(--exam-cyan); }
+    #cmd-kpi-strip > .glass-panel:nth-child(2) { --kpi-accent: var(--exam-emerald); }
+    #cmd-kpi-strip > .glass-panel:nth-child(3) { --kpi-accent: var(--exam-gold); }
+    #cmd-kpi-strip > .glass-panel:nth-child(4) { --kpi-accent: #9bd5f3; }
+    #cmd-kpi-strip > .glass-panel:nth-child(5) { --kpi-accent: var(--exam-rose); }
+    #cmd-kpi-strip > .glass-panel > div:nth-child(2) {
       font-family: 'Reem Kufi', 'Tajawal', sans-serif;
       font-size: clamp(26px,2.4vw,36px) !important;
       line-height: 1.35;
@@ -1465,7 +1465,7 @@
     body.theme-light .nav-pill-active { color: #241b08 !important; }
     body.theme-light #exam-cloud-status { color: #294354 !important; background: rgba(255,255,255,.82) !important; border-color: rgba(11,111,165,.18) !important; }
     body.theme-light #hdr-omani-status { color: #075d49 !important; }
-    body.theme-light #tab-home > .grid:first-child > .glass-panel {
+    body.theme-light #cmd-kpi-strip > .glass-panel {
       background: linear-gradient(145deg, #fffdf8, #f4efe4) !important;
       border-color: rgba(23,37,54,.10) !important;
     }
@@ -1576,9 +1576,9 @@
       }
       main.no-print { padding: 14px 12px calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
       #tab-home, #tab-stage, #tab-teachers, #tab-results, #tab-schedule { gap: 13px !important; }
-      #tab-home > .grid:first-child { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
-      #tab-home > .grid:first-child > .glass-panel { min-width: 0; padding: 12px !important; }
-      #tab-home > .grid:first-child > .glass-panel:last-child { grid-column: span 2; }
+      #cmd-kpi-strip { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 8px !important; }
+      #cmd-kpi-strip > .glass-panel { min-width: 0; padding: 12px !important; }
+      #cmd-kpi-strip > .glass-panel:last-child { grid-column: span 2; }
       #tab-home .stage-card { min-height: 188px !important; padding: 15px !important; }
       #tab-home .stage-card h3 { font-size: 17px !important; line-height: 1.5; }
       #tab-home .stage-card p { font-size: 11px !important; line-height: 1.8; }
@@ -2071,35 +2071,6 @@
 
     <!-- VIEW 1: EXAM COMMAND DASHBOARD -->
     <section id="tab-home" class="tab-panel space-y-6">
-      <!-- Live Command KPI Strip -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div class="glass-panel rounded-2xl p-4">
-          <div class="text-xs text-slate-300 font-semibold">إجمالي المعلمين</div>
-          <div id="cmd-kpi-teachers" class="text-2xl font-black text-white mt-1">0</div>
-          <div id="cmd-kpi-mode" class="text-[11px] text-teal-300 font-bold mt-0.5">—</div>
-        </div>
-        <div class="glass-panel rounded-2xl p-4">
-          <div class="text-xs text-slate-300 font-semibold">اللجان المفعّلة</div>
-          <div id="cmd-kpi-committees" class="text-2xl font-black text-white mt-1">0</div>
-          <div class="text-[11px] text-slate-300 mt-0.5">21 صفاً دراسياً</div>
-        </div>
-        <div class="glass-panel rounded-2xl p-4">
-          <div class="text-xs text-slate-300 font-semibold">نسبة الاكتمال</div>
-          <div id="cmd-kpi-completion" class="text-2xl font-black text-emerald-300 mt-1">0%</div>
-          <div id="cmd-kpi-completion-sub" class="text-[11px] text-slate-300 mt-0.5">0 / 0 لجنة</div>
-        </div>
-        <div class="glass-panel rounded-2xl p-4">
-          <div class="text-xs text-slate-300 font-semibold">مؤشر العدالة العام</div>
-          <div id="cmd-kpi-fairness" class="text-2xl font-black text-amber-300 mt-1">—</div>
-          <div class="text-[11px] text-slate-300 mt-0.5">الساعات والأيام والظهيرة</div>
-        </div>
-        <div class="glass-panel rounded-2xl p-4 col-span-2 lg:col-span-1">
-          <div class="text-xs text-slate-300 font-semibold">سلامة القيود</div>
-          <div id="cmd-kpi-safety" class="text-xl font-black text-teal-300 mt-1">—</div>
-          <div id="cmd-kpi-version" class="text-[11px] text-slate-300 mt-0.5">غير معتمد بعد</div>
-        </div>
-      </div>
-
       <!-- Smart Alerts Center -->
       <div id="cmd-alerts-box" class="glass-panel rounded-2xl p-4 space-y-2 border-amber-400/30">
         <div class="flex items-center justify-between">
@@ -2144,7 +2115,45 @@
             <div id="cmd-live-lanes" aria-live="polite"></div>
           </div>
         </div>
-        <div class="cmd-live-footnote">اضغط على مسار المرحلة لفتح لجانها ومراجعة تفاصيل الاختبارات والتكليفات. الأوقات والعدادات مستمدة من الجدول واللجان الفعلية.</div>
+        <div class="cmd-live-footnote">اضغط على لوح الاختبار لعرض جميع لجانه المتزامنة والمراقبين المعيّنين. الأوقات والعدادات مستمدة من الجدول واللجان الفعلية.</div>
+      </section>
+
+      <section id="cmd-operational-metrics" class="space-y-3" aria-label="مؤشرات تشغيل الاختبارات">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 class="text-base font-black text-white">مؤشرات التشغيل والجاهزية</h3>
+            <p class="mt-1 text-xs text-slate-300">مؤشرات حية مستمدة من المعلمين واللجان والتوزيع والتحقق.</p>
+          </div>
+        </div>
+      <!-- Live Command KPI Strip -->
+      <div id="cmd-kpi-strip" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-xs text-slate-300 font-semibold">إجمالي المعلمين</div>
+          <div id="cmd-kpi-teachers" class="text-2xl font-black text-white mt-1">0</div>
+          <div id="cmd-kpi-mode" class="text-[11px] text-teal-300 font-bold mt-0.5">—</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-xs text-slate-300 font-semibold">اللجان المفعّلة</div>
+          <div id="cmd-kpi-committees" class="text-2xl font-black text-white mt-1">0</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">21 صفاً دراسياً</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-xs text-slate-300 font-semibold">نسبة الاكتمال</div>
+          <div id="cmd-kpi-completion" class="text-2xl font-black text-emerald-300 mt-1">0%</div>
+          <div id="cmd-kpi-completion-sub" class="text-[11px] text-slate-300 mt-0.5">0 / 0 لجنة</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="text-xs text-slate-300 font-semibold">مؤشر العدالة العام</div>
+          <div id="cmd-kpi-fairness" class="text-2xl font-black text-amber-300 mt-1">—</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">الساعات والأيام والظهيرة</div>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <div class="text-xs text-slate-300 font-semibold">سلامة القيود</div>
+          <div id="cmd-kpi-safety" class="text-xl font-black text-teal-300 mt-1">—</div>
+          <div id="cmd-kpi-version" class="text-[11px] text-slate-300 mt-0.5">غير معتمد بعد</div>
+        </div>
+      </div>
+
       </section>
 
       <!-- 3 Luxury Stage Cards -->
