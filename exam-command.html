@@ -5658,6 +5658,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       const classCode = examViewerClassCode(item);
       const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
       const committeeLabel = String(item.committeeLabel || ("لجنة رقم " + item.committeeNum));
+      const committeeDisplayLabel = committeeLabel.replace(/^لجنة\\s+(\\d+)/, "لجنة رقم $1");
       const validation = state.lastValidation || {};
       const violations = Array.isArray(validation.violations) ? validation.violations : [];
       const requiresReview = Array.isArray(validation.requiresReview) ? validation.requiresReview : [];
@@ -5697,13 +5698,13 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
 
       return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
         '" data-grade-tone="' + SecurityUtils.escapeHtml(gradeTone || "custom") +
-        '" aria-label="' + SecurityUtils.escapeHtml(committeeLabel + "، " + String(item.subject || "") +
+        '" aria-label="' + SecurityUtils.escapeHtml(committeeDisplayLabel + "، " + String(item.subject || "") +
           "، " + assignedCount + " من 2 مراقبين، " + approvalLabel + "، فتح التفاصيل") + '"' +
         ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
           '<span class="exam-viewer-card-accent" aria-hidden="true"></span>' +
           '<div class="exam-viewer-card-top">' +
             '<div class="exam-viewer-committee-heading">' +
-              '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeLabel) + '</span>' +
+              '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeDisplayLabel) + '</span>' +
               '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
             '</div>' +
           '</div>' +
