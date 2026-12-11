@@ -180,11 +180,6 @@
     body.exam-readonly #btn-save-excuse,
     body.exam-readonly #btn-clear-excuse,
     body.exam-readonly #btn-confirm-preview,
-    body.exam-readonly #btn-select-visible,
-    body.exam-readonly #btn-unselect-all,
-    body.exam-readonly #btn-export-json,
-    body.exam-readonly #btn-export-csv,
-    body.exam-readonly #input-import-json,
     body.exam-readonly [data-comm-pick],
     body.exam-readonly [data-swap-uid] { display:none !important; }
     body.exam-readonly #tab-stage input[type="checkbox"] { pointer-events:none !important; opacity:.45 !important; }
@@ -290,7 +285,6 @@
     @media (max-width:640px) {
       .exam-viewer-day-group { padding:11px; border-radius:21px; }
       .exam-viewer-day-heading { margin:-11px -11px 14px; padding:14px 12px; }
-      .exam-viewer-day-heading-main { gap:9px; }
       .exam-viewer-day-index { min-width:36px; height:36px; border-radius:12px; }
       .exam-viewer-grade-section { padding:10px; border-radius:18px; }
       .exam-viewer-card-title { font-size:14px; }
@@ -885,7 +879,7 @@
       -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 66%);
       mask-image: linear-gradient(180deg, #000 0%, transparent 66%);
     }
-    h1, h2, h3, .exam-display-number {
+    h1, h2, h3 {
       font-family: 'Reem Kufi', 'Tajawal', sans-serif;
       letter-spacing: 0;
     }
@@ -1777,8 +1771,7 @@
     #exam-viewer-root > header p,
     #exam-viewer-root main h2,
     #exam-viewer-root .exam-viewer-grade-title,
-    #exam-viewer-root .exam-viewer-card-title,
-    #exam-viewer-root > header h1 {
+    #exam-viewer-root .exam-viewer-card-title {
       color: #f8fbff !important;
       line-height: 1.55;
       overflow: visible;
@@ -1786,21 +1779,6 @@
     #exam-viewer-root > header p {
       color: #c6e6e0 !important;
       line-height: 1.8;
-    }
-    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code {
-      color: #075985 !important;
-      background: #e0f2fe !important;
-      border-color: #7dd3fc !important;
-    }
-    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code {
-      color: #065f46 !important;
-      background: #d1fae5 !important;
-      border-color: #6ee7b7 !important;
-    }
-    #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code {
-      color: #785713 !important;
-      background: #fef3c7 !important;
-      border-color: #fcd34d !important;
     }
     body.theme-light #exam-viewer-root > header h1,
     body.theme-light #exam-viewer-root main h2,
@@ -6164,13 +6142,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
     }
 
-    function computePeakDailyCommitteeCount(committees) {
-      const byDate = {};
-      (committees || []).forEach(c => { byDate[c.date] = (byDate[c.date] || 0) + 1; });
-      return Object.entries(byDate).reduce((best, [date, count]) =>
-        count > best.peak ? { peak: count, peakDate: date } : best,
-      { peak: 0, peakDate: '' });
-    }
 
     const ConstraintValidator = {
       getBlockedKeys(subject, directoryGroup) {
@@ -7981,55 +7952,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       row?.querySelector('[data-field="subject"]')?.focus();
     }
 
-    function updateScheduleStage(id) {
-      if (!requireExamManageAccess()) return;
-      captureScheduleEditorRows();
-      const stage = state.examStages.find(item => item.id === id);
-      if (!stage) return;
-      const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
-      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1)));
-      if (!label || state.examStages.some(item => item.id !== id && item.label === label)) {
-        showToast('اسم المرحلة مطلوب ويجب ألا يتكرر.', 'error'); return;
-      }
-      const current = stage.committeeNumbers.slice();
-      if (sections < current.length) {
-        const removed = current.slice(sections);
-        const hasAssignments = (state.assignments || []).some(item => removed.some(num => item.uid.endsWith('_c' + num)));
-        if (hasAssignments) {
-          showToast('لا يمكن تقليل عدد الفصول؛ توجد تكليفات مراقبين مرتبطة بالفصول المراد حذفها.', 'error'); return;
-        }
-      }
-      const nextNumbers = current.slice(0, sections);
-      const used = new Set(state.examStages.filter(item => item.id !== id).flatMap(item => item.committeeNumbers || []));
-      let candidate = Math.max(0, ...state.examStages.flatMap(item => item.committeeNumbers || [])) + 1;
-      while (nextNumbers.length < sections) {
-        while (used.has(candidate) || nextNumbers.includes(candidate)) candidate++;
-        nextNumbers.push(candidate++);
-      }
-      const changed = stage.label !== label || stage.sections !== sections ||
-        current.length !== nextNumbers.length || current.some((num,index) => num !== nextNumbers[index]);
-      if (!changed) { showToast('لم يطرأ تغيير على المرحلة.', 'info'); return; }
-      stage.label = label;
-      stage.sections = sections;
-      stage.committeeNumbers = nextNumbers;
-      if (id === 'grade11') {
-        state.examSchedule.filter(ex => ex.stageId === id).forEach(ex => {
-          const selected = (state.g11Selection[ex.id] || []).filter(num => nextNumbers.includes(num));
-          nextNumbers.forEach(num => { if (!current.includes(num)) selected.push(num); });
-          state.g11Selection[ex.id] = selected;
-          if (ex.trackOptions?.length) {
-            state.g11CommitteeSubjects[ex.id] = state.g11CommitteeSubjects[ex.id] || {};
-            nextNumbers.forEach(num => { if (!state.g11CommitteeSubjects[ex.id][num]) state.g11CommitteeSubjects[ex.id][num] = ex.trackOptions[0]; });
-          }
-        });
-      }
-      state.examSchedule = state.examSchedule.map(ex => ex.stageId === id ? { ...ex, grade: label } : ex);
-      ExamConfig.replaceStages(state.examStages);
-      ExamConfig.replaceSchedule(state.examSchedule);
-      renderScheduleManager();
-      renderDashboard();
-      showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
-    }
 
     function addScheduleStage() {
       if (!requireExamManageAccess()) return;
@@ -9806,37 +9728,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       copyTextSafe(lines.join('\n'));
     });
 
-    // Protected Presets & Clear (Requires Confirm Modal)
-    function handleDeleteAllTeachers() {
-      if (!requireExamManageAccess()) return;
-      const total = (state.teachers.omani?.length || 0) + (state.teachers.expat?.length || 0);
-      if (total === 0) {
-        showToast('لا يوجد معلمون مسجلون حالياً للحذف', 'info');
-        return;
-      }
-      openConfirmModal(
-        'حذف جميع المعلمين',
-        `هل أنت متأكد من حذف جميع المعلمين (${total} معلماً) مع كافة التكليفات والأقفال وسجل التعديلات؟ لن تتمكن من التراجع إلا عبر استيراد نسخة احتياطية.`,
-        () => {
-          if (!requireExamManageAccess()) return;
-          state.teachers = { omani: [], expat: [] };
-          state.isDemoMode = false;
-          state.assignments = null;
-          state.teacherStats = null;
-          state.standbyByDate = {};
-          state.lockedCommittees = {};
-          state.validationIssues = [];
-          state.lastDistributionMeta = null;
-          logAudit('حذف مراقبي الاختبارات', 'حُذفت قائمة المراقبين وتكليفاتهم فقط من كنترول الاختبارات.');
-          state.distributionDirty = false;
-          state.dirtyReason = '';
-          state.selectedTeacherIds.clear();
-          StorageManager.save();
-          renderAll();
-          showToast('تم حذف جميع المعلمين بنجاح', 'warning');
-        }
-      );
-    }
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
 
     document.getElementById('btn-delete-selected-teachers').addEventListener('click', () => {
