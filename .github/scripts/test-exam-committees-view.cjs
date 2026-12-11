@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSync('exam-command.css', 'utf8');
+const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSync('exam-command.css', 'utf8') + '\n' + fs.readFileSync('exam-command-core.js', 'utf8');
 const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
