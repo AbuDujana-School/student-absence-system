@@ -23,7 +23,7 @@ assert.ok(
   'The environment guard must run before the request can proceed'
 );
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
-assert.match(supabaseConfig, /\\[functions\\.exam-control\\][\\s\\S]*?verify_jwt\\s*=\\s*false/, 'Exam Control must preserve its own school-app session authentication gateway');
+assert.match(supabaseConfig, /\[functions\.exam-control\][\s\S]*?verify_jwt\s*=\s*false/, 'Exam Control must preserve its own school-app session authentication gateway');
 const backend = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
 const storageMigration = fs.readFileSync(
   'supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql',
