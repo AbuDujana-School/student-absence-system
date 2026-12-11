@@ -9,7 +9,7 @@ const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-cont
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
     g11_1: { 15: "الرياضيات الأساسية" },
@@ -39,12 +39,22 @@ async function openExam(page, options = {}) {
   const calls = [];
   const token = options.withToken === false ? "" : "a".repeat(64);
 
-  await page.addInitScript((sessionToken) => {
+  await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
+    if (memoryOnly) {
+      Object.defineProperty(window, "getExamControlSessionToken", {
+        configurable: true,
+        value: () => sessionToken
+      });
+      Object.defineProperty(window, "sessionStorage", {
+        configurable: true,
+        get() { throw new DOMException("Storage access is blocked", "SecurityError"); }
+      });
+    }
     const style = document.createElement("style");
     style.textContent = ".hidden{display:none!important}";
     document.documentElement.appendChild(style);
-  }, token);
+  }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
 
   // Serve the real, committed Exam Control HTML from this checkout under the
   // official hostname. This preserves the production-host guard while all API
@@ -2520,4 +2530,22 @@ test("incomplete grade eleven group subjects block allocation instead of silentl
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
   expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
+});
+
+test("exam page uses the authenticated app session bridge when sessionStorage is blocked", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", memoryOnly: true });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(calls.some(call => call.action === "get_access")).toBe(true);
+  expect(calls.some(call => call.action === "get_state")).toBe(true);
+});
+
+test("browser payload schema version matches the exam-control Edge Function contract", () => {
+  const edgeFunction = fs.readFileSync(
+    path.join(REPO_ROOT, "supabase", "functions", "exam-control", "index.ts"),
+    "utf8"
+  );
+
+  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(6);
+  expect(edgeFunction).toMatch(/value\\.schemaVersion\\s*!==\\s*6/);
 });
