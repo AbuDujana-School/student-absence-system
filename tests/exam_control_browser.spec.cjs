@@ -38,6 +38,7 @@ function jsonResponse(route, status, body) {
 
 async function openExam(page, options = {}) {
   const calls = [];
+  let saveAttempts = 0;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
   await page.addInitScript(({ sessionToken, memoryOnly }) => {
@@ -107,6 +108,10 @@ async function openExam(page, options = {}) {
     }
 
     if (body.action === "save_state") {
+      saveAttempts += 1;
+      if (options.failFirstSave && saveAttempts === 1) {
+        return route.abort("failed");
+      }
       if (options.saveStatus === 409) {
         return jsonResponse(route, 409, {
           error: "هناك نسخة سحابية أحدث من هذه النسخة.",
@@ -2706,4 +2711,27 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
     expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px").toBeLessThanOrEqual(width + 1);
     expect(layout.controlsOutside, "header controls must remain inside the viewport at " + width + "px").toEqual([]);
   }
+});
+
+test("failed cloud save is retained and retried with the same revision when the browser returns online", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", failFirstSave: true });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعذر الحفظ", { timeout: 10000 });
+
+  const firstSave = calls.find(call => call.action === "save_state");
+  expect(firstSave).toBeTruthy();
+  expect(firstSave.expected_revision).toBe(4);
+  expect(firstSave.payload.schemaVersion).toBe(6);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 10000 });
+  const saves = calls.filter(call => call.action === "save_state");
+  expect(saves).toHaveLength(2);
+  expect(saves[1].expected_revision).toBe(4);
+  expect(saves[1].payload).toEqual(firstSave.payload);
+
+  const localCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
+  expect(localCache?.baseRevision).toBe(5);
 });
