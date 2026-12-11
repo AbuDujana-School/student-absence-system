@@ -148,7 +148,7 @@ assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old
 assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
-assert.ok(html.includes("انتقلت إدارة تصفير الاختبارات إلى قسم الأمان"), 'The legacy destructive URL must no longer execute a reset');
+assert.ok(html.includes("انتقلت أدوات تصفير الاختبارات إلى تبويب أمان الكنترول"), 'The legacy destructive URL must no longer execute a reset');
 assert.ok(html.includes("executeExamControlReset('schedule')") || html.includes("executeExamControlReset(kind)"), 'Schedule reset handler must live in the isolated Exam Control module');
 assert.ok(html.includes("reset_exam_schedule") && html.includes("reset_exam_observers"), 'Both isolated server reset actions must remain available in module security');
 assert.doesNotMatch(index, /examControlResetAction|reset_exam_schedule|reset_exam_observers/, 'The school app must not expose destructive Exam Control reset handlers');
