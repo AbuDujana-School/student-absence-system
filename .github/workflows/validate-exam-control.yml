@@ -6,6 +6,7 @@ on:
       - "exam-command.html"
       - "exam-command.css"
       - "exam-command-core.js"
+      - "exam-command-viewer.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -26,6 +27,7 @@ on:
       - "exam-command.html"
       - "exam-command.css"
       - "exam-command-core.js"
+      - "exam-command-viewer.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -57,6 +59,7 @@ jobs:
           set -euo pipefail
           node --check exam-control-integration.js
           node --check exam-command-core.js
+          node --check exam-command-viewer.js
           python3 - <<'PY'
           import re
           from pathlib import Path
