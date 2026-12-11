@@ -1044,7 +1044,7 @@
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-1"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
-<script src="./exam-command-reports.js?v=20261212-reports-2"></script>
+<script src="./exam-command-reports.js?v=20261212-reports-3"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
@@ -3670,36 +3670,6 @@
       ];
     }
 
-    function renderPrintGateChecklist() {
-      const list = document.getElementById('print-gate-list');
-      const progress = document.getElementById('print-gate-progress');
-      if (!list || !progress) return;
-      const gates = getPrintGateResults();
-      const ready = gates.filter(gate => gate.ok).length;
-      progress.textContent = ready + ' / ' + gates.length;
-      progress.className = 'shrink-0 rounded-xl px-3 py-2 text-xs font-black ' +
-        (ready === gates.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
-      list.innerHTML = gates.map(gate => {
-        const tone = gate.ok
-          ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
-          : 'border-rose-200 bg-rose-50/80 text-rose-950';
-        const status = gate.ok ? 'مكتمل' : 'يحتاج معالجة';
-        const icon = gate.ok ? '✓' : '!';
-        const action = gate.ok ? '' :
-          '<button type="button" data-print-fix="' + gate.fix + '" class="shrink-0 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-[10px] font-extrabold hover:bg-white">' +
-          SecurityUtils.escapeHtml(gate.action) + '</button>';
-        return '<article data-print-gate="' + gate.id + '" data-ready="' + String(gate.ok) + '" class="min-w-0 rounded-xl border p-3 ' + tone + '">' +
-          '<div class="flex items-start gap-2"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ' +
-          (gate.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + ' text-xs font-black">' + icon + '</span>' +
-          '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-[11px] font-black">' +
-          SecurityUtils.escapeHtml(gate.label) + '</strong><span class="text-[9px] font-black">' + status + '</span></div>' +
-          '<p class="mt-1 text-[10px] leading-5 opacity-80">' + SecurityUtils.escapeHtml(gate.detail) + '</p></div></div>' +
-          (action ? '<div class="mt-2 flex justify-end">' + action + '</div>' : '') +
-          '</article>';
-      }).join('');
-    }
-
-    // Every report uses the same seven independent print gates.
     function checkPrintAllowed() {
       const gates = getPrintGateResults();
       renderPrintGateChecklist();
@@ -3742,36 +3712,6 @@
         dates.push(date.getUTCFullYear() + '/' + String(date.getUTCMonth() + 1).padStart(2, '0') + '/' + String(date.getUTCDate()).padStart(2, '0'));
       }
       return dates;
-    }
-
-    function updatePrintCenterSummary() {
-      renderPrintGateChecklist();
-      const dates = getSelectedPrintDates();
-      document.querySelectorAll('[data-print-date-mode]').forEach(button => {
-        const active = button.dataset.printDateMode === printDateMode;
-        button.setAttribute('aria-pressed', String(active));
-        button.classList.toggle('is-active', active);
-      });
-      document.getElementById('print-center-range').classList.toggle('hidden', printDateMode !== 'range');
-      const summary = document.getElementById('print-center-date-summary');
-      const count = document.getElementById('print-center-count');
-      if (!dates.length) {
-        summary.textContent = 'يرجى تحديد فترة صحيحة لا تتجاوز سنة واحدة.';
-        count.textContent = '0 لجنة • 0 مراقب';
-        return;
-      }
-      const dateLabel = date => ExamConfig.EXAM_DATES_LABELS[date] || date;
-      summary.textContent = dates.length === 1
-        ? dateLabel(dates[0])
-        : 'الفترة: ' + dateLabel(dates[0]) + ' — ' + dateLabel(dates[dates.length - 1]);
-      const dateSet = new Set(dates);
-      const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
-      const names = new Set();
-      selected.forEach(committee => {
-        if (committee.inv1?.name) names.add(committee.inv1.name);
-        if (committee.inv2?.name) names.add(committee.inv2.name);
-      });
-      count.textContent = selected.length + ' لجنة • ' + names.size + ' مراقب';
     }
 
     function openPrintCenter() {
