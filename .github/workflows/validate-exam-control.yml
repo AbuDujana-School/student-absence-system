@@ -9,6 +9,7 @@ on:
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
+      - "exam-command-management-view.js"
       - "exam-command-rules.js"
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
@@ -38,6 +39,7 @@ on:
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
+      - "exam-command-management-view.js"
       - "exam-command-rules.js"
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
@@ -78,6 +80,7 @@ jobs:
           node --check exam-command-date-utils.js
           node --check exam-command-dashboard.js
           node --check exam-command-results-view.js
+          node --check exam-command-management-view.js
           node --check exam-command-rules.js
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
