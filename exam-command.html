@@ -7961,6 +7961,56 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     }
 
 
+    function updateScheduleStage(id) {
+      if (!requireExamManageAccess()) return;
+      captureScheduleEditorRows();
+      const stage = state.examStages.find(item => item.id === id);
+      if (!stage) return;
+      const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
+      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1)));
+      if (!label || state.examStages.some(item => item.id !== id && item.label === label)) {
+        showToast('اسم المرحلة مطلوب ويجب ألا يتكرر.', 'error'); return;
+      }
+      const current = stage.committeeNumbers.slice();
+      if (sections < current.length) {
+        const removed = current.slice(sections);
+        const hasAssignments = (state.assignments || []).some(item => removed.some(num => item.uid.endsWith('_c' + num)));
+        if (hasAssignments) {
+          showToast('لا يمكن تقليل عدد الفصول؛ توجد تكليفات مراقبين مرتبطة بالفصول المراد حذفها.', 'error'); return;
+        }
+      }
+      const nextNumbers = current.slice(0, sections);
+      const used = new Set(state.examStages.filter(item => item.id !== id).flatMap(item => item.committeeNumbers || []));
+      let candidate = Math.max(0, ...state.examStages.flatMap(item => item.committeeNumbers || [])) + 1;
+      while (nextNumbers.length < sections) {
+        while (used.has(candidate) || nextNumbers.includes(candidate)) candidate++;
+        nextNumbers.push(candidate++);
+      }
+      const changed = stage.label !== label || stage.sections !== sections ||
+        current.length !== nextNumbers.length || current.some((num,index) => num !== nextNumbers[index]);
+      if (!changed) { showToast('لم يطرأ تغيير على المرحلة.', 'info'); return; }
+      stage.label = label;
+      stage.sections = sections;
+      stage.committeeNumbers = nextNumbers;
+      if (id === 'grade11') {
+        state.examSchedule.filter(ex => ex.stageId === id).forEach(ex => {
+          const selected = (state.g11Selection[ex.id] || []).filter(num => nextNumbers.includes(num));
+          nextNumbers.forEach(num => { if (!current.includes(num)) selected.push(num); });
+          state.g11Selection[ex.id] = selected;
+          if (ex.trackOptions?.length) {
+            state.g11CommitteeSubjects[ex.id] = state.g11CommitteeSubjects[ex.id] || {};
+            nextNumbers.forEach(num => { if (!state.g11CommitteeSubjects[ex.id][num]) state.g11CommitteeSubjects[ex.id][num] = ex.trackOptions[0]; });
+          }
+        });
+      }
+      state.examSchedule = state.examSchedule.map(ex => ex.stageId === id ? { ...ex, grade: label } : ex);
+      ExamConfig.replaceStages(state.examStages);
+      ExamConfig.replaceSchedule(state.examSchedule);
+      renderScheduleManager();
+      renderDashboard();
+      showToast('تم تحديث إعدادات المرحلة. اضغط «حفظ الجدول الرسمي» لاعتمادها سحابياً.', 'info');
+    }
+
     function addScheduleStage() {
       if (!requireExamManageAccess()) return;
       captureScheduleEditorRows();
