@@ -3602,10 +3602,14 @@ test("premium command timeline reads from the canonical exam schedule without mu
 
   const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
     background: getComputedStyle(element).backgroundImage,
-    text: getComputedStyle(element.querySelector("h3")).color
+    text: getComputedStyle(element.querySelector("h3")).color,
+    stage: getComputedStyle(element.querySelector(".cmd-live-stage-name span")).color,
+    stageMeta: getComputedStyle(element.querySelector(".cmd-live-stage-name small")).color
   }));
   expect(lightSurface.background).toContain("linear-gradient");
   expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
+  expect(lightSurface.stage).toBe("rgb(23, 37, 54)");
+  expect(lightSurface.stageMeta).toBe("rgb(91, 109, 125)");
 });
 
 
