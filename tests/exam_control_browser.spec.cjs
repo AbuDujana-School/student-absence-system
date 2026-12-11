@@ -94,12 +94,13 @@ async function openExam(page, options = {}) {
       if (options.accessStatus === 403) {
         return jsonResponse(route, 403, { error: "لا تملك صلاحية الاطلاع على الاختبارات النهائية." });
       }
-      const isManager = options.role !== "teacher";
+      const isGeneralAdmin = options.role !== "teacher";
+      const isManager = isGeneralAdmin || options.canManage === true;
       return jsonResponse(route, 200, {
         can_view: true,
         can_manage: isManager,
-        is_general_admin: isManager,
-        principal: isManager
+        is_general_admin: isGeneralAdmin,
+        principal: isGeneralAdmin
           ? { type: "admin", name: "مدير النظام العام" }
           : { type: "teacher", name: "معلم الاختبار التجريبي" }
       });
@@ -111,7 +112,7 @@ async function openExam(page, options = {}) {
         revision: 4,
         updated_at: "2026-12-09T00:00:00.000Z",
         updated_by: "fixture",
-        can_manage: options.role !== "teacher"
+        can_manage: options.role !== "teacher" || options.canManage === true
       });
     }
 
@@ -433,6 +434,26 @@ test("view-only teacher cannot see the control icon or open the admin URL", asyn
   await expect(page.locator("#exam-boot-message")).toContainText("لا تملك صلاحية دخول كنترول الاختبارات");
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
   expect(calls.filter(call => call.action === "get_access")).toHaveLength(2);
+});
+
+test("teacher with an explicit Exam Control grant can open manager mode without general-admin identity", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "teacher",
+    canManage: true,
+    url: APP_URL + "?mode=viewer"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-viewer-control-button")).toBeVisible();
+
+  await page.goto(APP_URL + "?mode=admin", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const managerState = await page.evaluate(() => ({
+    readOnly: document.body.classList.contains("exam-readonly"),
+    scheduleNavigationHidden: document.getElementById("nav-exam-schedule")?.classList.contains("hidden") === true
+  }));
+  expect(managerState).toEqual({ readOnly: false, scheduleNavigationHidden: false });
+  expect(calls.filter(call => call.action === "get_access")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(2);
 });
 
 test("active exam page revalidates freeze state at a bounded interval", async ({ page }) => {
