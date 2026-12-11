@@ -2033,6 +2033,55 @@ body:not(.exam-committees-viewer) header.no-print > div:first-child a {
   font-size:14px !important;
   line-height:1.4 !important;
 }
+/* Keep the committee-viewer controls on the same fixed navy canvas in both themes. */
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter:not(.is-active) {
+  background:#203747 !important;
+  color:#edf5f8 !important;
+  border-color:rgba(195,216,228,.28) !important;
+  -webkit-text-fill-color:#edf5f8 !important;
+  font-size:15px !important;
+  min-height:48px !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter:hover,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter:not(.is-active):hover {
+  background:#29485a !important;
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+}
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter.is-active,
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter.is-active {
+  background:linear-gradient(135deg,#0f766e,#0d9488) !important;
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+  border-color:#38b5a5 !important;
+}
+html.exam-committees-viewer body #exam-viewer-root #exam-viewer-count {
+  color:#e6f7f3 !important;
+  -webkit-text-fill-color:#e6f7f3 !important;
+  font-size:16px !important;
+}
+html.exam-committees-viewer body #exam-viewer-root header a[data-return-school] {
+  color:#d9e8ef !important;
+  -webkit-text-fill-color:#d9e8ef !important;
+  font-size:14px !important;
+  font-weight:700 !important;
+}
+html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > label {
+  color:#eff6fa !important;
+  -webkit-text-fill-color:#eff6fa !important;
+  font-size:16px !important;
+}
+@media(max-width:700px) {
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-filter,
+  html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-filter {
+    min-height:46px !important;
+    padding:8px 7px !important;
+    font-size:14px !important;
+    line-height:1.45 !important;
+  }
+}
+
 </style>
 </head>
 <body class="flex flex-col exam-booting">
