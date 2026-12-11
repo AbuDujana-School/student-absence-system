@@ -45,8 +45,8 @@ jobs:
           for migration_file in \
             supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql \
             supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql \
-            supabase/migrations/20261209184403_exam_control_atomic_audit.sql \
-            supabase/migrations/20261211130000_exam_control_independent_management.sql; do
+            supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql \
+            supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql; do
             test -s "$migration_file"
             echo "Testing $migration_file"
           done
@@ -67,8 +67,8 @@ jobs:
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154434_add_private_exam_control_rpc_gateway.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261209184403_exam_control_atomic_audit.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211130000_exam_control_independent_management.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211113020_20261209184403_exam_control_atomic_audit.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261211113043_20261211130000_exam_control_independent_management.sql
 
       - name: Test isolated Exam Control audit, freeze, reset and RPC grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/exam_control_atomic_audit.sql
