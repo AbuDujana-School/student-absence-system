@@ -3107,3 +3107,26 @@ test("failed cross-day monitor exchange restores both assignments, locks and sta
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeEdit);
 });
 
+test("failed backup import leaves the current teacher directory unchanged", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const malformedBackup = {
+    ...EMPTY_EXAM_PAYLOAD,
+    teachers: { omani: [null], expat: [] }
+  };
+  await page.locator("#input-import-json").setInputFiles({
+    name: "malformed-exam-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(malformedBackup))
+  });
+  await expect(page.locator("#toast-container")).toContainText("ملف النسخة غير صالح");
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#btn-export-json").click();
+  const download = await downloadPromise;
+  const exportedPath = path.join("/tmp", "exam-backup-after-failed-import.json");
+  await download.saveAs(exportedPath);
+  const exported = JSON.parse(fs.readFileSync(exportedPath, "utf8"));
+  expect(exported.teachers).toEqual({ omani: [], expat: [] });
+});
