@@ -3108,7 +3108,7 @@ test("failed cross-day monitor exchange restores both assignments, locks and sta
 });
 
 test("failed backup import leaves the current teacher directory unchanged", async ({ page }) => {
-  await openExam(page, { role: "admin" });
+  const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const malformedBackup = {
@@ -3124,4 +3124,5 @@ test("failed backup import leaves the current teacher directory unchanged", asyn
 
   const teachersAfterFailedImport = await page.evaluate(() => state.teachers);
   expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
