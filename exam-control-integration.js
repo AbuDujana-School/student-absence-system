@@ -104,7 +104,8 @@
           requestId: String(event.data.requestId),
           token
         });
-        channel.close();
+        // Allow the queued BroadcastChannel response to dispatch before closing.
+        setTimeout(() => channel.close(), 1000);
       };
       try {
         const destination = new URL(path, window.location.href);
