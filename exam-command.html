@@ -1047,7 +1047,7 @@
 <script src="./exam-command-reports.js?v=20261212-reports-2"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
-<script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-2"></script>
+<script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -2419,52 +2419,6 @@
       }
     }
 
-    const commandKpiAnimationFrames = new WeakMap();
-
-    function setCommandKpiNumber(elementId, value, suffix = '') {
-      const element = document.getElementById(elementId);
-      const target = Number(value);
-      if (!element) return;
-      if (!Number.isFinite(target)) {
-        const previousFrame = commandKpiAnimationFrames.get(element);
-        if (previousFrame) cancelAnimationFrame(previousFrame);
-        commandKpiAnimationFrames.delete(element);
-        element.textContent = String(value);
-        return;
-      }
-      const finalText = String(Math.round(target)) + suffix;
-      const previousFrame = commandKpiAnimationFrames.get(element);
-      if (previousFrame) cancelAnimationFrame(previousFrame);
-
-      const reduceMotion = typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (element.dataset.commandKpiAnimated === 'true' || reduceMotion) {
-        commandKpiAnimationFrames.delete(element);
-        element.textContent = finalText;
-        element.dataset.commandKpiAnimated = 'true';
-        return;
-      }
-
-      element.dataset.commandKpiAnimated = 'true';
-      const startedAt = performance.now();
-      const duration = 820;
-      const tick = now => {
-        if (!element.isConnected) {
-          commandKpiAnimationFrames.delete(element);
-          return;
-        }
-        const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
-        const eased = 1 - Math.pow(1 - progress, 3);
-        element.textContent = String(Math.round(target * eased)) + suffix;
-        if (progress < 1) {
-          commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
-        } else {
-          commandKpiAnimationFrames.delete(element);
-        }
-      };
-      commandKpiAnimationFrames.set(element, requestAnimationFrame(tick));
-    }
-
     function renderCommandPriorityQueue(committees) {
       const root = document.getElementById('cmd-priority-list');
       const count = document.getElementById('cmd-priority-count');
@@ -3200,15 +3154,6 @@
       markDistributionDirty('حذف اختبار من الجدول الرسمي');
       scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
-    }
-
-    function populateSubjectDropdowns() {
-      const subjectFilter = document.getElementById('t-filter-subject');
-      const selectedSubject = subjectFilter.value || 'all';
-      subjectFilter.innerHTML = '<option value="all">كل التخصصات</option>' + ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
-      if ([...subjectFilter.options].some(option => option.value === selectedSubject)) subjectFilter.value = selectedSubject;
-      document.getElementById('t-filter-excuse').innerHTML = '<option value="all">كل أيام الاعتذار</option><option value="has">لديهم أيام اعتذار</option><option value="none">بدون أيام اعتذار</option>' + ExamConfig.EXAM_DATES_ORDER.map(date => `<option value="${SecurityUtils.escapeHtml(date)}">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date)}</option>`).join('');
-      document.getElementById('bulk-assign-subject').innerHTML = ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
     }
 
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
