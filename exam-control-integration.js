@@ -96,7 +96,7 @@
       channel.onmessage = event => {
         if (consumed || expiresAt <= Date.now() ||
             event.data?.type !== EXAM_CONTROL_SESSION_REQUEST ||
-            !/^[a-f0-9-]{16,64}$/i.test(String(event.data?.requestId || ''))) return;
+            !/^[a-z0-9-]{8,64}$/i.test(String(event.data?.requestId || ''))) return;
         consumed = true;
         clearTimeout(expiryTimer);
         channel.postMessage({
