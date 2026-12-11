@@ -1,5 +1,5 @@
-// 2026-12-10: refresh the cached Exam Control print center, daily reports, and committee viewer layout.
-const CACHE_NAME = 'abudujana-app-v107';
+// 2026-12-11: refresh the installed app shell after the Exam Control command interface update.
+const CACHE_NAME = 'abudujana-app-v108';
 const APP_SHELL = [
   './',
   './index.html',
