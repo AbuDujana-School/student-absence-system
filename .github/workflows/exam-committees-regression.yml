@@ -7,6 +7,7 @@ on:
       - 'exam-command.html'
       - 'exam-command.css'
       - 'exam-command-core.js'
+      - 'exam-command-rules.js'
       - 'exam-command-viewer.js'
       - 'exam-command-reports.js'
       - 'exam-command-allocation.js'
@@ -22,6 +23,7 @@ on:
       - 'exam-command.html'
       - 'exam-command.css'
       - 'exam-command-core.js'
+      - 'exam-command-rules.js'
       - 'exam-command-viewer.js'
       - 'exam-command-reports.js'
       - 'exam-command-allocation.js'
@@ -49,6 +51,7 @@ jobs:
         run: |
           node --check exam-control-integration.js
           node --check exam-command-core.js
+          node --check exam-command-rules.js
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
           node --check exam-command-allocation.js
