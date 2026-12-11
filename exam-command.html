@@ -3794,7 +3794,7 @@
         renderAll();
         switchTab('home');
         if (new URLSearchParams(location.search).has('securityAction')) {
-          showToast('انتقلت إدارة تصفير الاختبارات إلى قسم الأمان في تطبيق المدرسة. لم يتم تنفيذ أي حذف من هذا الرابط.', 'info');
+          showToast('انتقلت أدوات تصفير الاختبارات إلى تبويب أمان الكنترول داخل صفحة الاختبارات. لم يتم تنفيذ أي تصفير من هذا الرابط القديم.', 'info');
           const remainingQuery = new URLSearchParams(location.search);
           remainingQuery.delete('securityAction');
           const remainingSearch = remainingQuery.toString();
