@@ -151,7 +151,7 @@ const INTEGRATION_FIXTURE = [
   "<button id=\"tab-timetable\" type=\"button\">الجداول</button>",
   "</div></div>",
   "<div id=\"teacherPermissionsModal\" class=\"hidden\"><div id=\"permissionsShell\">",
-  "<span id=\"permTeacherName\">معلم تجريبي</span><div class=\"flex justify-end\"></div>",
+  "<span id=\"permTeacherName\">معلم تجريبي</span><input type=\"checkbox\" id=\"perm_p_examFinalView\" data-exam-needs-legacy=\"true\" data-exam-legacy-loaded=\"false\"><input type=\"checkbox\" id=\"perm_p_examFinalControl\" data-exam-needs-legacy=\"true\" data-exam-legacy-loaded=\"false\"><div class=\"flex justify-end\"></div>",
   "</div></div>",
   "<div id=\"sec-alerts\" class=\"hidden\"><section id=\"examFinalFreezePanel\" class=\"hidden\"><span id=\"examFinalFreezeStatus\"></span><button id=\"examFinalFreezeButton\" onclick=\"examControlToggleFreeze()\"></button></section></div>",
   "<div id=\"sec-security\" class=\"hidden\"><section id=\"examFinalSecurityPanel\" class=\"hidden\"><span id=\"examFinalSecurityStatus\"></span><button id=\"btnResetSchedule\" onclick=\"examControlResetAction('schedule')\"></button><button id=\"btnResetObservers\" onclick=\"examControlResetAction('observers')\"></button></section></div>",
@@ -241,6 +241,15 @@ async function openSchoolIntegration(page, options = {}) {
         principal: isAdmin
           ? { type: "admin", name: "مدير النظام العام" }
           : { type: "teacher", name: "معلم تجريبي" }
+      });
+    }
+    if (body.action === "get_teacher_access") {
+      if (!isAdmin) return jsonResponse(route, 403, { error: "Forbidden" });
+      return jsonResponse(route, 200, {
+        can_view: options.legacyAccess?.can_view === true,
+        can_manage: options.legacyAccess?.can_manage === true,
+        has_explicit_view: false,
+        has_explicit_control: false
       });
     }
     if (body.action === "get_control_settings") {
@@ -502,6 +511,17 @@ test("final exams home entry is separate from the Control Panel and freeze is ma
   await expect.poll(() => calls.filter(call => call.action === "set_control_frozen").length).toBe(1);
   expect(calls.find(call => call.action === "set_control_frozen").is_frozen).toBe(true);
   await expect(page.locator("#examFinalFreezeStatus")).toContainText("القسم مجمّد");
+});
+
+test("legacy exam-control grants populate the native teacher permission checkboxes before saving", async ({ page }) => {
+  const calls = await openSchoolIntegration(page, {
+    role: "admin",
+    legacyAccess: { can_view: true, can_manage: false }
+  });
+  await page.locator("#teacherPermissionsModal").evaluate(element => element.classList.remove("hidden"));
+  await expect(page.locator("#perm_p_examFinalView")).toBeChecked({ timeout: 10000 });
+  await expect(page.locator("#perm_p_examFinalControl")).not.toBeChecked();
+  expect(calls.some(call => call.action === "get_teacher_access" && call.principal_name === "معلم تجريبي")).toBe(true);
 });
 
 test("teacher with viewing grant sees the exam home entry but not admin controls", async ({ page }) => {
