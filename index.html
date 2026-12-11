@@ -13776,8 +13776,17 @@ function openPermissionsModal(idx) {
   document.getElementById('perm_p_security').checked = readEditableTeacherPermission(p, 'security', false);
   document.getElementById('perm_p_admin').checked = readEditableTeacherPermission(p, 'admin', false);
   document.getElementById('perm_p_adminRecords').checked = p.additionalAdmin === true && p.additionalAdminOverrides && typeof p.additionalAdminOverrides.adminRecords === 'boolean' ? p.additionalAdminOverrides.adminRecords : p.adminRecords === true;
-  document.getElementById('perm_p_examFinalView').checked = readEditableTeacherPermission(p, 'examFinalView', false) || readEditableTeacherPermission(p, 'examFinalControl', false);
-  document.getElementById('perm_p_examFinalControl').checked = readEditableTeacherPermission(p, 'examFinalControl', false);
+  const examPermissionOverrides = p.additionalAdminOverrides && typeof p.additionalAdminOverrides === 'object' ? p.additionalAdminOverrides : {};
+  const examViewExplicit = Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalView') || Object.prototype.hasOwnProperty.call(p, 'examFinalView');
+  const examControlExplicit = Object.prototype.hasOwnProperty.call(examPermissionOverrides, 'examFinalControl') || Object.prototype.hasOwnProperty.call(p, 'examFinalControl');
+  const examViewInput = document.getElementById('perm_p_examFinalView');
+  const examControlInput = document.getElementById('perm_p_examFinalControl');
+  examViewInput.checked = readEditableTeacherPermission(p, 'examFinalView', false) || readEditableTeacherPermission(p, 'examFinalControl', false);
+  examControlInput.checked = readEditableTeacherPermission(p, 'examFinalControl', false);
+  examViewInput.dataset.examLegacyLoaded = examViewExplicit ? 'true' : 'false';
+  examControlInput.dataset.examLegacyLoaded = examControlExplicit ? 'true' : 'false';
+  examViewInput.dataset.examNeedsLegacy = examViewExplicit ? 'false' : 'true';
+  examControlInput.dataset.examNeedsLegacy = examControlExplicit ? 'false' : 'true';
   document.getElementById('perm_teacher_duty_day').value = SCHOOL_DAYS.includes(p.dutyDay) ? p.dutyDay : '';
   const modal = document.getElementById('teacherPermissionsModal');
   if (!modal) throw new Error('نافذة الصلاحيات غير متاحة.');
@@ -13817,7 +13826,14 @@ async function saveTeacherPermissions() {
   nextPermissions.sync = document.getElementById('perm_p_sync').checked;
   nextPermissions.security = document.getElementById('perm_p_security').checked;
   nextPermissions.admin = document.getElementById('perm_p_admin').checked;
-  nextPermissions.examFinalControl = document.getElementById('perm_p_examFinalControl').checked;
+  const examViewInput = document.getElementById('perm_p_examFinalView');
+  const examControlInput = document.getElementById('perm_p_examFinalControl');
+  if ((examViewInput.dataset.examNeedsLegacy === 'true' && examViewInput.dataset.examLegacyLoaded !== 'true') ||
+      (examControlInput.dataset.examNeedsLegacy === 'true' && examControlInput.dataset.examLegacyLoaded !== 'true')) {
+    showToast('تعذر تحميل الصلاحية السابقة للكنترول. لم يتم حفظ التغييرات لتجنب إلغاء وصول قائم دون قصد.', 'error');
+    return;
+  }
+  nextPermissions.examFinalControl = examControlInput.checked;
   nextPermissions.examFinalView = document.getElementById('perm_p_examFinalView').checked || nextPermissions.examFinalControl;
   if (nextPermissions.additionalAdmin === true) {
     const overrides = {
