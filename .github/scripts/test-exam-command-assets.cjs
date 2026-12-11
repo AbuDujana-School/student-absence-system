@@ -73,8 +73,8 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v109['"]/,
-  'Service Worker shell cache must be versioned for the extracted stylesheet release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v110['"]/,
+  'Service Worker shell cache must be versioned for the extracted stylesheet and viewer release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
