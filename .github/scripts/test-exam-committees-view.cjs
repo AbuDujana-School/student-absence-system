@@ -28,7 +28,7 @@ assert.match(html, /font-family: 'IBM Plex Sans Arabic'/, 'New exam header and c
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #A78BFA;/, 'Tenth-grade card accent must use the specified violet tone');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
-assert.match(html, /body:not\(\.theme-light\) #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
+assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
 
 for (const grade of ['all', 'grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('data-view-grade="' + grade + '"'), 'Missing grade filter ' + grade);
