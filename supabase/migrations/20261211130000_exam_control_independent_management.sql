@@ -235,7 +235,6 @@ $$;
 create or replace function public.exam_control_fetch_state()
 returns jsonb
 language plpgsql
-stable
 security invoker
 set search_path = pg_catalog
 as $$
