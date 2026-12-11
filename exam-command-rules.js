@@ -1,5 +1,5 @@
 // =========================================================================
-// MODULE 4: Teacher Parsing & Constraint Validator
+// MODULE 4: Teacher Parsing, Directory Rules & Constraint Validator
 // =========================================================================
 function normalizeTeacherExamSubject(value) {
   const subject = String(value || '').trim();
@@ -539,3 +539,33 @@ const ConstraintValidator = {
     return { ok: violations.length === 0, violations, warnings, requiresReview: [...new Set(requiresReview)] };
   }
 };
+
+// Pure teacher-directory normalization, department classification and grouping helpers.
+function normalizeTeacherDirectoryName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
+function classifySchoolDepartment(raw) {
+  const v = String(raw || '').trim().toLocaleLowerCase('ar');
+  if (/(^|\s)(test|تست)(\s|$)|اختبار تجريبي/.test(v) || /إدار|ادار|admin/.test(v)) return { excluded: true };
+  // Specific non-teaching job titles must be checked before broad science/specialist keywords.
+  if (/فني.*مختبر.*علوم|مختبر.*علوم.*فني/.test(v)) return { groupId: 'science-lab-tech', groupLabel: 'فنيو مختبر العلوم', subject: 'فني' };
+  if (/توجيه مهني/.test(v)) return { groupId: 'career', groupLabel: 'أخصائيو التوجيه المهني', subject: 'أخصائي' };
+  if (/أنظمة مدرسية|انظمة مدرسية/.test(v)) return { groupId: 'school-systems', groupLabel: 'أخصائيو الأنظمة المدرسية', subject: 'أخصائي' };
+  if (/أنشطة مدرسية|انشطة مدرسية/.test(v)) return { groupId: 'school-activities-specialist', groupLabel: 'أخصائيو الأنشطة المدرسية', subject: 'أخصائي' };
+  if (/مصادر التعلم/.test(v)) return { groupId: 'learning-resources', groupLabel: 'أخصائيو مصادر التعلم', subject: 'أخصائي' };
+  if (/نفسي/.test(v)) return { groupId: 'psychological', groupLabel: 'الأخصائيون النفسيون', subject: 'أخصائي' };
+  if (/فني/.test(v)) return { groupId: 'technical', groupLabel: 'الفنيون', subject: 'فني' };
+  if (/أخصائي|اخصائي|اختصاصي/.test(v)) return { groupId: 'specialists', groupLabel: 'أخصائيون آخرون', subject: 'أخصائي' };
+  if (/علوم|فيزيا|كيميا|أحياء|احياء|بيئ/.test(v)) return { groupId: 'science', groupLabel: 'معلمو قسم العلوم', subject: 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' };
+  if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
+  if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
+  if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
+  if (/تقن|حاسوب/.test(v)) return { groupId: 'activities-it', groupLabel: 'معلمو تقنية المعلومات', subject: 'تقنية المعلومات' };
+  if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
+  if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
+  if (/موسيق/.test(v)) return { groupId: 'activities-music', groupLabel: 'معلمو المهارات الموسيقية', subject: 'المهارات الموسيقية' };
+  if (/إنجليز|انجليز/.test(v)) return { groupId: 'english', groupLabel: 'معلمو اللغة الإنجليزية', subject: 'اللغة الإنجليزية' };
+  if (/عربي/.test(v)) return { groupId: 'arabic', groupLabel: 'معلمو اللغة العربية', subject: 'اللغة العربية' };
+  if (/إسلام|اسلام/.test(v)) return { groupId: 'islamic', groupLabel: 'معلمو التربية الإسلامية', subject: 'التربية الإسلامية' };
+  return { groupId: 'unclassified', groupLabel: 'موظفون يحتاجون مراجعة التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
+}
+function getTeacherDirectoryGroups(list){const groups=new Map();(list||[]).forEach(t=>{const isLifeSkills=normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية',id=isLifeSkills?'activities-life-skills':(t.directoryGroup||'general'),label=isLifeSkills?'معلمو المهارات الحياتية':(t.directoryGroupLabel||'موظفون آخرون');if(!groups.has(id))groups.set(id,{id,label,teachers:[]});groups.get(id).teachers.push(t);});const order=['english','math','arabic','islamic','science','social','activities-life-skills','activities-it','activities-sports','activities-arts','activities-music','activities','career','school-systems','school-activities-specialist','learning-resources','psychological','specialists','science-lab-tech','technical','unclassified'];return[...groups.values()].sort((x,y)=>(order.indexOf(x.id)<0?99:order.indexOf(x.id))-(order.indexOf(y.id)<0?99:order.indexOf(y.id)));}
+function stableSchoolTeacherId(name){let hash=2166136261;for(const char of normalizeTeacherDirectoryName(name)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return'school_'+(hash>>>0).toString(36);}
