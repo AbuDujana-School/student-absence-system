@@ -2257,22 +2257,32 @@
       });
     }
 
+    let examControlSessionTokenCache = '';
+    let examControlSessionTokenPromise = null;
+
     async function getSchoolAppSessionToken() {
-      // Prefer a same-document bridge when one is available.
-      try {
-        const bridgedToken = typeof window.getExamControlSessionToken === 'function'
-          ? window.getExamControlSessionToken()
-          : '';
-        if (/^[a-f0-9]{64}$/i.test(bridgedToken || '')) return bridgedToken;
-      } catch (error) {}
-      // Normal browsers keep the app session in sessionStorage across same-origin navigation.
-      try {
-        const storedToken = sessionStorage.getItem('abuDujana_appSession') || '';
-        if (/^[a-f0-9]{64}$/i.test(storedToken)) return storedToken;
-      } catch (error) {}
-      // In storage-restricted browsers the school app keeps auth in memory. The
-      // integration page transfers it once to this exact same-origin child window.
-      return await requestExamControlSessionFromOpener();
+      if (/^[a-f0-9]{64}$/i.test(examControlSessionTokenCache)) return examControlSessionTokenCache;
+      // Share the in-flight handoff if several API calls start during boot.
+      if (examControlSessionTokenPromise) return examControlSessionTokenPromise;
+      examControlSessionTokenPromise = (async () => {
+        let token = '';
+        // Prefer a same-document bridge when one is available.
+        try {
+          token = typeof window.getExamControlSessionToken === 'function'
+            ? window.getExamControlSessionToken()
+            : '';
+        } catch (error) {}
+        // Normal browsers keep the app session in sessionStorage across same-origin navigation.
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+          try { token = sessionStorage.getItem('abuDujana_appSession') || ''; }
+          catch (error) { token = ''; }
+        }
+        // In storage-restricted browsers the school app sends the token once to its authorized child.
+        if (!/^[a-f0-9]{64}$/i.test(token || '')) token = await requestExamControlSessionFromOpener();
+        if (/^[a-f0-9]{64}$/i.test(token || '')) examControlSessionTokenCache = token;
+        return token;
+      })().finally(() => { examControlSessionTokenPromise = null; });
+      return examControlSessionTokenPromise;
     }
     
     // Shared authorization gate for every state-changing entry point.
