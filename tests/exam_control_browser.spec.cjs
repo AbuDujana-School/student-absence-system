@@ -938,6 +938,24 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
   expect(desktopColumns).toBe(3);
+  const arabicIdentity = await page.evaluate(() => {
+    const title = document.querySelector("#exam-viewer-root > header h1");
+    const school = document.querySelector("#exam-viewer-root > header p");
+    const titleStyle = getComputedStyle(title);
+    const schoolStyle = getComputedStyle(school);
+    return {
+      title: title.textContent.trim(),
+      school: school.textContent.trim(),
+      titleVisible: titleStyle.display !== "none" && titleStyle.visibility === "visible" &&
+        Number(titleStyle.opacity) > 0 && title.getBoundingClientRect().height > 0,
+      schoolVisible: schoolStyle.display !== "none" && schoolStyle.visibility === "visible" &&
+        Number(schoolStyle.opacity) > 0 && school.getBoundingClientRect().height > 0
+    };
+  });
+  expect(arabicIdentity.title).toContain("الاختبارات النهائية");
+  expect(arabicIdentity.school).toContain("مدرسة أبو دجانة الأنصاري");
+  expect(arabicIdentity.titleVisible).toBe(true);
+  expect(arabicIdentity.schoolVisible).toBe(true);
   const viewerBranding = await page.evaluate(() => ({
     markBackground: getComputedStyle(document.getElementById("exam-viewer-school-mark")).backgroundImage,
     controlBackground: getComputedStyle(document.getElementById("exam-viewer-control-button")).backgroundImage,
