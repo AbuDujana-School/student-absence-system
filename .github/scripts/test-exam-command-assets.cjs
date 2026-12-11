@@ -129,8 +129,10 @@ for (const helper of ['populateSubjectDropdowns', 'setCommandKpiNumber']) {
 }
 assert.ok(uiHelpers.includes('const commandKpiAnimationFrames = new WeakMap();'),
   'KPI animation bookkeeping must stay with the stateless UI helper');
-assert.ok(html.includes('function renderTeachers(') && html.includes('function renderDashboard('),
-  'State-aware teacher/dashboard render orchestration must remain in the main application');
+assert.ok(html.includes('function renderTeachers(') && html.includes('function renderResults('),
+  'State-aware teacher/results render orchestration must remain in the main application');
+assert.ok(dashboard.includes('function renderDashboard('),
+  'Dashboard render orchestration must remain in the extracted dashboard module');
 for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGroupTheme']) {
   assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI helpers must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
