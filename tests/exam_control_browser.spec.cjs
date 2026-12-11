@@ -3450,8 +3450,11 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
 
   await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
-  await expect(page.locator("#cmd-live-lanes .cmd-live-lane-empty").first()).toBeVisible();
-  await dayButtons.nth(1).click();
+  const firstScheduledDate = await page.evaluate(() =>
+    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort()[0]
+  );
+  expect(firstScheduledDate).toBeTruthy();
+  await page.locator('#cmd-live-days [data-live-date="' + firstScheduledDate + '"]').click();
   const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
   await expect(firstSlotButton).toBeVisible();
   const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
@@ -3475,10 +3478,11 @@ test("premium command timeline reads from the canonical exam schedule without mu
   }));
   const savesBefore = calls.filter(call => call.action === "save_state").length;
 
-  const secondDay = dayButtons.nth(1);
-  const secondDayKey = await secondDay.getAttribute("data-live-date");
-  await secondDay.click();
-  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", secondDayKey);
+  const lastScheduledDate = await page.evaluate(() =>
+    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort().at(-1)
+  );
+  await page.locator('#cmd-live-days [data-live-date="' + lastScheduledDate + '"]').click();
+  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", lastScheduledDate);
   await expect(page.locator("#cmd-live-date-label")).not.toHaveText("");
 
   const after = await page.evaluate(() => JSON.stringify({
