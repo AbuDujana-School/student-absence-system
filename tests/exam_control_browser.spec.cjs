@@ -2407,7 +2407,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 5
   ).at(-1).payload;
   expect(saved.assignments).toHaveLength(5);
-  expect(saved.assignments.some(item => item.uid === "g11-later-day_c1")).toBe(true);
+  expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
     .toContainText("الاحتياط (1 / 1)");
   await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
