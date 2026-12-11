@@ -320,7 +320,10 @@ test("memory-only school session is handed off once to the exam-control window",
   expect(popup.url()).not.toContain("b".repeat(64));
 
   await page.locator("#adminModal").evaluate((element) => element.classList.remove("hidden"));
-  await expect(page.locator("#examControlAdminCard")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#examControlAdminCard")).toHaveCount(0);
+  // The manager shortcut now lives inside the Final Exams viewer, not the
+  // general school Control Panel.
+  await expect(popup.locator("#exam-viewer-control-button")).toBeVisible({ timeout: 10000 });
 });
 
 test("memory-only session falls back to the exact child window when BroadcastChannel is unavailable", async ({ page }) => {
@@ -554,8 +557,8 @@ test("teacher with viewing grant sees the exam home entry but not admin controls
   await expect(page.locator("#examControlTeacherPermissionPanel")).toHaveCount(0);
 
   await page.locator("#sec-security").evaluate(element => element.classList.remove("hidden"));
+  await expect.poll(() => calls.some(call => call.action === "get_control_settings")).toBe(true);
   await expect(page.locator("#examFinalSecurityPanel")).toBeHidden();
-  expect(calls.some(call => call.action === "get_control_settings")).toBe(true);
 });
 
 test("teacher without final-exam viewing permission does not receive the home entry", async ({ page }) => {
@@ -3247,6 +3250,60 @@ test("failed backup import leaves the current teacher directory unchanged", asyn
 
   const teachersAfterFailedImport = await page.evaluate(() => state.teachers);
   expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
+});
+
+test("legacy v5 backup import preserves current assignments and distribution timestamp", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const teacher = {
+    id: "legacy-backup-preserved-teacher",
+    name: "معلم محفوظ",
+    nat: "عماني",
+    subject: "الرياضيات",
+    excludedDates: []
+  };
+  const before = await page.evaluate((teacherRecord) => {
+    state.teachers = { omani: [teacherRecord], expat: [] };
+    const committees = getActiveCommittees();
+    state.assignments = committees.map((committee, index) => ({
+      ...committee,
+      inv1: index === 0 ? { ...teacherRecord } : null,
+      inv2: null
+    }));
+    state.lastDistributedAt = "2026-12-01T07:30:00.000Z";
+    return {
+      assignments: JSON.parse(JSON.stringify(state.assignments.map(committee => ({
+        uid: committee.uid,
+        inv1Id: committee.inv1?.id || null,
+        inv2Id: committee.inv2?.id || null
+      })))),
+      lastDistributedAt: state.lastDistributedAt
+    };
+  }, teacher);
+
+  const legacyBackup = {
+    ...EMPTY_EXAM_PAYLOAD,
+    teachers: { omani: [teacher], expat: [] },
+    assignments: null,
+    lastDistributedAt: null
+  };
+  await page.locator("#input-import-json").setInputFiles({
+    name: "legacy-v5-exam-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(legacyBackup))
+  });
+  await expect(page.locator("#toast-container")).toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!");
+
+  const after = await page.evaluate(() => ({
+    assignments: JSON.parse(JSON.stringify((state.assignments || []).map(committee => ({
+      uid: committee.uid,
+      inv1Id: committee.inv1?.id || null,
+      inv2Id: committee.inv2?.id || null
+    })))),
+    lastDistributedAt: state.lastDistributedAt
+  }));
+  expect(after).toEqual(before);
 });
 
 test("malformed nested backup collections are rejected before changing exam state", async ({ page }) => {
