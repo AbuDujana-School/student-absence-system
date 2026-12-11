@@ -1,5 +1,5 @@
 // 2026-12-11: refresh the installed app shell after the Exam Control command interface update.
-const CACHE_NAME = 'abudujana-app-v108';
+const CACHE_NAME = 'abudujana-app-v109';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,6 +19,10 @@ const APP_SHELL = [
 const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
+];
+// The standalone Exam Control stylesheet must be available to the offline viewer.
+const EXAM_CONTROL_ASSETS = [
+  './exam-command.css?v=20261212-external-styles-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
@@ -52,10 +56,17 @@ self.addEventListener('install', event => {
         const cache = await caches.open(RUNTIME_CACHE);
         await cache.addAll(STARTUP_ASSETS);
       })();
+      const examControlAssetPrecache = (async () => {
+        // CSS requests use network-first with this same runtime cache as the
+        // offline fallback, so precache the extracted stylesheet separately.
+        const cache = await caches.open(RUNTIME_CACHE);
+        await cache.addAll(EXAM_CONTROL_ASSETS);
+      })();
       await Promise.race([
         Promise.all([
           appShellPrecache.catch(error => { console.error('App shell precache failed:', error); }),
-          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); })
+          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); }),
+          examControlAssetPrecache.catch(error => { console.error('Exam Control stylesheet precache failed:', error); })
         ]),
         new Promise(resolve => setTimeout(resolve, 12000))
       ]);
