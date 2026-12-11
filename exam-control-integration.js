@@ -16,6 +16,13 @@
   const examControlSessionHandoffWindows = new Map();
   const EXAM_CONTROL_SESSION_REQUEST = 'abu-dujana:exam-control-session-request';
   const EXAM_CONTROL_SESSION_RESPONSE = 'abu-dujana:exam-control-session-response';
+  const EXAM_CONTROL_BROADCAST_PREFIX = 'abu-dujana:exam-session:';
+
+  function createSessionHandoffId() {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
 
   function appToken() {
     // Prefer the authenticated app's in-memory session bridge. This is essential
@@ -57,27 +64,66 @@
       return;
     }
 
-    // Keep the authenticated app alive only for memory-only sessions. A one-time,
-    // same-origin message transfers the token to the exact child window we opened.
-    const popupName = 'exam-control-session-' + (
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
-    );
-    // Use a unique named context rather than "_blank": some browsers implicitly
-    // apply noopener to blank-target navigations and would sever the handoff channel.
+    // A random one-time channel identifier travels in the URL fragment; the
+    // authenticated token never enters the URL, browser history or referrer.
+    // BroadcastChannel avoids browser-dependent window.opener restrictions.
+    const popupName = 'exam-control-session-' + createSessionHandoffId();
+    const handoffId = createSessionHandoffId();
+    const channelName = EXAM_CONTROL_BROADCAST_PREFIX + handoffId;
+    let channel = null;
+    try {
+      if (typeof BroadcastChannel === 'function') channel = new BroadcastChannel(channelName);
+    } catch (_) {}
+
     const child = window.open('about:blank', popupName);
     if (!child) {
+      channel?.close();
       if (typeof window.showToast === 'function') {
         window.showToast('المتصفح منع فتح نافذة الكنترول. اسمح بفتح نافذة لهذا الموقع ثم أعد المحاولة.', 'warning');
       }
       return;
     }
 
-    examControlSessionHandoffWindows.set(child, {
-      token,
-      expiresAt: Date.now() + 30000
-    });
+    if (channel) {
+      let consumed = false;
+      const expiresAt = Date.now() + 30000;
+      const expiryTimer = setTimeout(() => {
+        if (!consumed) {
+          consumed = true;
+          channel.close();
+        }
+      }, 30000);
+      channel.onmessage = event => {
+        if (consumed || expiresAt <= Date.now() ||
+            event.data?.type !== EXAM_CONTROL_SESSION_REQUEST ||
+            !/^[a-f0-9-]{16,64}$/i.test(String(event.data?.requestId || ''))) return;
+        consumed = true;
+        clearTimeout(expiryTimer);
+        channel.postMessage({
+          type: EXAM_CONTROL_SESSION_RESPONSE,
+          requestId: String(event.data.requestId),
+          token
+        });
+        channel.close();
+      };
+      try {
+        const destination = new URL(path, window.location.href);
+        destination.hash = 'exam-session=' + handoffId;
+        child.location.replace(destination.href);
+      } catch (_) {
+        clearTimeout(expiryTimer);
+        consumed = true;
+        channel.close();
+        try { child.close(); } catch (_) {}
+        if (typeof window.showToast === 'function') {
+          window.showToast('تعذر فتح نافذة الكنترول الآمنة. أعد المحاولة من التطبيق.', 'error');
+        }
+      }
+      return;
+    }
+
+    // Legacy fallback for browsers without BroadcastChannel support.
+    examControlSessionHandoffWindows.set(child, { token, expiresAt: Date.now() + 30000 });
     setTimeout(() => examControlSessionHandoffWindows.delete(child), 30000);
     try {
       child.location.replace(new URL(path, window.location.href).href);
