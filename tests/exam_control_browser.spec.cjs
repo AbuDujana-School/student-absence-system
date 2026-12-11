@@ -3545,6 +3545,9 @@ test("premium command timeline reads from the canonical exam schedule without mu
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
+  const currentDayKeyForCapture = await page.evaluate(() => commandTimelineTodayKey());
+  await page.locator('#cmd-live-days [data-live-date="' + currentDayKeyForCapture + '"]').click();
+  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(visualOutput, "command-dashboard-dark.png"), fullPage: true, animations: "disabled" });
   await page.locator("#btn-theme-toggle").click();
