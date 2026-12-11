@@ -2199,6 +2199,23 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     border-color: rgba(231,195,107,.28) !important;
     transform: translateY(-1px);
   }
+  .exam-command-header .exam-header-sync-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .exam-command-header .exam-cloud-last-sync {
+    display: block;
+    color: #94A3B8;
+    font-family: 'IBM Plex Sans Arabic', 'Tajawal', system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: start;
+    white-space: nowrap;
+  }
   .exam-command-header .exam-header-sync {
     display: inline-flex;
     flex-wrap: nowrap;
@@ -2415,6 +2432,7 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     background: #D97706 !important;
     border-color: #D97706 !important;
   }
+  body.theme-light .exam-command-header .exam-cloud-last-sync { color: #475569 !important; }
   body.theme-light .exam-command-header .exam-header-sync #exam-cloud-status {
     color: #334155 !important;
     background: #F1F5F9 !important;
@@ -3149,12 +3167,11 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
 
       <div class="flex flex-wrap items-center gap-2">
         <button id="btn-run-algo" class="bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-white font-extrabold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow-lg cursor-pointer">
-          <span>⚡</span>
           <span>توزيع المراقبة</span>
         </button>
 
         <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 cursor-pointer">
-          <span>🖨️</span><span>مركز الطباعة</span>
+<span>مركز الطباعة</span>
         </button>
 
         <button id="btn-theme-toggle" title="تبديل الوضع النهاري / الليلي" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1 cursor-pointer">
@@ -3162,11 +3179,14 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
           <span id="theme-toggle-label" class="hidden sm:inline">نهاري</span>
         </button>
         <div class="exam-header-sync" role="group" aria-label="حالة مزامنة كنترول الاختبارات">
-          <span id="exam-cloud-status" data-tone="neutral" aria-live="polite" class="bg-white/10 border border-white/15 text-slate-200 px-3 py-2 rounded-xl text-[10px] font-extrabold">جارٍ الاتصال...</span>
+          <div class="exam-header-sync-content">
+            <span id="exam-cloud-status" data-tone="neutral" aria-live="polite" class="bg-white/10 border border-white/15 text-slate-200 px-3 py-2 rounded-xl text-[10px] font-extrabold">جارٍ الاتصال...</span>
+            <small id="exam-cloud-last-sync" class="exam-cloud-last-sync" aria-live="off">لم تتم مزامنة سابقة</small>
+          </div>
           <button id="btn-exam-refresh" type="button" title="إعادة تحميل أحدث بيانات الكنترول" class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">تحديث</button>
         </div>
         <button id="btn-exam-download-local-recovery" type="button" title="تنزيل نسخة محلية لم تتم مزامنتها" class="hidden bg-amber-600 hover:bg-amber-700 text-white border border-amber-300/40 font-extrabold px-3 py-2 rounded-xl text-xs transition cursor-pointer">نسخة محلية غير متزامنة</button>
-        <button id="btn-back-school" type="button" data-return-school class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">↩ العودة إلى المدرسة</button>
+        <button id="btn-back-school" type="button" data-return-school class="bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">العودة إلى المدرسة</button>
       </div>
     </div>
 
@@ -3174,19 +3194,19 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     <div class="exam-command-navigation max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-2">
       <nav class="exam-command-tabs flex flex-nowrap gap-1.5 bg-black/25 p-1 rounded-xl border border-white/10" aria-label="أقسام كنترول الاختبارات">
         <button data-tab="home" class="nav-tab nav-pill-active px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer">
-          🏠 لوحة القيادة
+          لوحة القيادة
         </button>
         <button data-tab="teachers" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer">
-          👥 إعدادات المعلمين (<span id="nav-teacher-count">0</span>)
+          إعدادات المعلمين (<span id="nav-teacher-count">0</span>)
         </button>
         <button data-tab="results" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer">
-          📊 العدالة والأنصبة
+          العدالة والأنصبة
         </button>
         <button data-tab="schedule" id="nav-exam-schedule" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
-          🗓️ إدارة جدول الاختبارات
+          إدارة جدول الاختبارات
         </button>
         <button data-tab="security" id="nav-exam-security" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
-          🛡️ أمان الكنترول
+          أمان الكنترول
         </button>
       </nav>
 
@@ -4279,9 +4299,11 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     let examCloudSaving = false;
     let examCloudConflict = false;
     let examCloudLastError = null;
+    let examCloudLastSyncedAt = null;
     let examCloudLocalBackup = null;
     let lastExamAccessCheckAt = 0;
     const EXAM_CONTROL_LOCAL_CACHE_KEY = 'exam_control_local_cache_v1';
+    const EXAM_CONTROL_LAST_SYNC_KEY = 'exam_control_last_cloud_sync_v1';
 
     function readExamLocalCache() {
       try {
@@ -4327,9 +4349,43 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
       showToast('تم تنزيل النسخة المحلية غير المتزامنة. راجعها قبل استيرادها.', 'success');
     }
 
+    function getExamCloudLastSyncedAt() {
+      if (examCloudLastSyncedAt) return examCloudLastSyncedAt;
+      try {
+        const stored = localStorage.getItem(EXAM_CONTROL_LAST_SYNC_KEY);
+        if (stored && Number.isFinite(Date.parse(stored))) examCloudLastSyncedAt = stored;
+      } catch (error) {}
+      return examCloudLastSyncedAt;
+    }
+
+    function markExamCloudSyncSuccess() {
+      examCloudLastSyncedAt = new Date().toISOString();
+      try { localStorage.setItem(EXAM_CONTROL_LAST_SYNC_KEY, examCloudLastSyncedAt); } catch (error) {}
+    }
+
+    function formatExamCloudLastSync(value) {
+      const timestamp = Date.parse(value || "");
+      if (!Number.isFinite(timestamp)) return "لم تتم مزامنة سابقة";
+      try {
+        return "آخر مزامنة: " + new Intl.DateTimeFormat("ar-OM", {
+          timeZone: "Asia/Muscat",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit"
+        }).format(new Date(timestamp));
+      } catch (error) {
+        return "آخر مزامنة: " + new Date(timestamp).toLocaleString();
+      }
+    }
+
     function setExamCloudStatus(label, tone = 'neutral') {
       const el = document.getElementById('exam-cloud-status');
       if (!el) return;
+      if (tone === 'good') markExamCloudSyncSuccess();
+      const lastSync = document.getElementById('exam-cloud-last-sync');
+      if (lastSync) lastSync.textContent = formatExamCloudLastSync(getExamCloudLastSyncedAt());
       const styles = {
         neutral: 'background:rgba(255,255,255,.10);color:#e2e8f0;border-color:rgba(255,255,255,.15)',
         good: 'background:rgba(16,185,129,.18);color:#a7f3d0;border-color:rgba(52,211,153,.35)',
