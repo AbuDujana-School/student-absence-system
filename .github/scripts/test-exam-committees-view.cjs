@@ -282,4 +282,17 @@ assert.match(html, /function updateCommandTimelineNowMarkers\(\)[\s\S]*?timeZone
 assert.match(html, /window\.setInterval\(updateCommandTimelineNowMarkers, 30000\)/,
   'The current-time marker must keep moving without requiring a full dashboard rerender');
 
+
+/* Immediate schedule-conflict feedback must be side-effect-free and enforced again on save. */
+assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?examEmergencyFindScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?state\.examSchedule = originalSchedule/,
+  'Schedule conflict detection must evaluate a temporary copy and always restore canonical state');
+assert.match(html, /function updateScheduleConflictFeedback\(\)[\s\S]*?saveButton\.disabled = true[\s\S]*?scheduleConflict/,
+  'Immediate conflicts must disable the official schedule save action and expose a visible warning');
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('input'[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Schedule conflicts must be checked while fields are being edited');
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Schedule conflicts must be checked again after field changes are committed');
+assert.match(html, /function saveScheduleManager\(\)[\s\S]*?getScheduleEditorConflicts\(\)[\s\S]*?تعذر حفظ الجدول لوجود تعارض زمني[\s\S]*?captureScheduleEditorRows\(\)/,
+  'The official save handler must block conflicting schedules before mutating the canonical schedule');
+
 console.log('Exam committees view separation tests passed.');
