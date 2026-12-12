@@ -72,8 +72,6 @@ function renderResults() {
   if (gapHours) gapHours.textContent = (maxH - minH).toFixed(1) + ' س';
   if (gapDays) gapDays.textContent = String(maxD - minD) + ' يوم';
   if (lockedCount) lockedCount.textContent = String(Object.keys(state.lockedCommittees || {}).length);
-  const frozenCount = document.getElementById('results-frozen-count');
-  if (frozenCount) frozenCount.textContent = String((state.temporalFrozenDates || []).length);
   const assignedStats = stats.slice().sort((a,b) =>
     (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
     (b.daysSet?.size || 0) - (a.daysSet?.size || 0) ||
