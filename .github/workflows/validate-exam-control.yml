@@ -6,6 +6,7 @@ on:
       - "exam-command.html"
       - "exam-command.css"
       - "exam-command-core.js"
+      - "exam-command-cloud.js"
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
@@ -37,6 +38,7 @@ on:
       - "exam-command.html"
       - "exam-command.css"
       - "exam-command-core.js"
+      - "exam-command-cloud.js"
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
@@ -79,6 +81,7 @@ jobs:
           set -euo pipefail
           node --check exam-control-integration.js
           node --check exam-command-core.js
+          node --check exam-command-cloud.js
           node --check exam-command-date-utils.js
           node --check exam-command-dashboard.js
           node --check exam-command-results-view.js
@@ -95,6 +98,7 @@ jobs:
           from pathlib import Path
 
           html = Path("exam-command.html").read_text(encoding="utf-8")
+          cloud = Path("exam-command-cloud.js").read_text(encoding="utf-8")
           scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", html, re.I)
           inline = [body for attrs, body in scripts if not re.search(r"\bsrc\s*=", attrs, re.I) and body.strip()]
           if not inline:
@@ -102,11 +106,11 @@ jobs:
           Path("/tmp/exam-command-inline.js").write_text(inline[-1], encoding="utf-8")
           if html.count('id="exam-boot-overlay"') != 1:
               raise SystemExit("Exam boot overlay is missing or duplicated")
-          if "exam_control_local_cache_v1" not in html:
+          if "exam_control_local_cache_v1" not in cloud:
               raise SystemExit("Isolated recovery cache key is missing")
           if "exam_invigilation_v5" not in html:
               raise SystemExit("Legacy recovery key must remain available")
-          if "exam-control" not in html:
+          if "exam-control" not in html + cloud:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
           edge = Path("supabase/functions/exam-control/index.ts").read_text(encoding="utf-8")
           if 'new Response(null, { status: 204, headers: corsHeaders })' not in edge:
