@@ -103,7 +103,7 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261212-command-ui-5';
+  const cssUrl = scope + 'exam-command.css?v=20261212-command-ui-6';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-command-settings-1';
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-command-rules-1';
