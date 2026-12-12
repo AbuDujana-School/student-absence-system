@@ -19,16 +19,17 @@ const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
+const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-10';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-11';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-7';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-3';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-4';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-3';
@@ -37,6 +38,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261212-m
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -157,6 +159,29 @@ assert.equal(html.split(printGatesScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone print gate calculator');
 assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
   'Exam Control must load the versioned print gate calculator');
+assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
+  'Exam Control must load exactly one dedicated distribution manager');
+assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
+  'Exam Control must load the versioned distribution manager');
+assert.ok(html.includes('id="exam-distribution-manager"') &&
+  html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
+  html.includes('id="edm-auto-run"'),
+  'The distribution manager must expose the date summary, committee table and explicit whole-period allocation action');
+assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScriptHref) &&
+  html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
+  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
+  'The distribution manager must load after cloud persistence and before the main application orchestrator');
+assert.ok(distributionManager.includes('function renderDates(') &&
+  distributionManager.includes('function renderDetails(') &&
+  distributionManager.includes('function saveManualChange(') &&
+  distributionManager.includes('function runAutoAllocation('),
+  'The distribution manager must implement date summaries, committee details, manual updates and explicit auto-allocation');
+assert.ok(distributionManager.includes('StorageManager.save()') &&
+  distributionManager.includes('flushExamCloudSave()') &&
+  distributionManager.includes('runDistribution(true)'),
+  'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
+assert.doesNotMatch(distributionManager, /indexedDB|localStorage|examControlRequest\s*\(/,
+  'The distribution manager must not create an independent database or bypass the official cloud API');
 for (const helper of [
   'readExamLocalCache','writeExamLocalCache','canonicalExamJson','exportExamLocalRecovery',
   'getExamCloudLastSyncedAt','markExamCloudSyncSuccess','setExamCloudStatus',
@@ -379,6 +404,12 @@ assert.doesNotMatch(html, /function renderPrintArea\(/,
   'The print renderer must not be duplicated in the main HTML');
 assert.match(allocation, /const AllocationEngine = \{/,
   'The external allocation module must retain the deterministic allocation engine');
+assert.match(allocation, /manual committee lock may intentionally pin only one monitor seat/,
+  'The allocator must preserve a manually assigned monitor while leaving the other committee seat fillable');
+assert.match(allocation, /if \(pin\?\.inv1Id\) assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
+  'A partial first-monitor pin must be pre-applied without requiring a second monitor');
+assert.match(allocation, /if \(pin\?\.inv2Id\) assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
+  'A partial second-monitor pin must be pre-applied without requiring a first monitor');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
@@ -412,9 +443,11 @@ for (const selector of [
   assert.ok(css.includes(selector), 'Extracted stylesheet is missing ' + selector);
 }
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
+assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.edm-committee-table/,
+  'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v138['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v139['"],/
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -448,6 +481,8 @@ assert.ok(assetsMatch[1].includes(cloudScriptHref),
   'Service Worker must precache the exact versioned cloud/session script URL');
 assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
+assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
+  'Service Worker must precache the exact versioned distribution manager URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
