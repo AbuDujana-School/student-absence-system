@@ -22,7 +22,7 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-4';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-5';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
@@ -464,5 +464,19 @@ assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-observer-chip[\s\S]*?
   'Observer name chips must remain readable in dark mode');
 assert.match(css, /body:not\(\.theme-light\) \.exam-results-actionbar[\s\S]*?color:#e2e8f0/,
   'Fairness summary indicators must retain readable dark-mode text and surfaces');
+
+
+assert.match(allocation, /Pass 5 \(final 2-Opt-style \/ Pass 3B local refinement\)/,
+  'The final local-search pass must remain in the allocation engine after the existing fairness passes');
+assert.match(allocation, /hourDelta[\s\S]*?afternoonDelta[\s\S]*?nextDayEndSpread/,
+  'Pass 3B must score hours, afternoon load and day-span balance together');
+assert.match(allocation, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)[\s\S]*?state\.lockedCommittees\[cHigh\.uid\] \|\| isTemporallyFrozen\(cHigh\)/,
+  'Pass 3B must never exchange a manually locked or temporally frozen committee');
+assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
+  'Pass 3B must preserve the minimum standby count for every active exam period');
+assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
+  'Grade switch controls must have a readable blue treatment in dark mode');
+assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
+  'Grade 11 committee controls must retain readable violet contrast in dark mode');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
