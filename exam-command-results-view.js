@@ -74,6 +74,44 @@ function renderResults() {
   if (lockedCount) lockedCount.textContent = String(Object.keys(state.lockedCommittees || {}).length);
   const frozenCount = document.getElementById('results-frozen-count');
   if (frozenCount) frozenCount.textContent = String((state.temporalFrozenDates || []).length);
+  const assignedStats = stats.slice().sort((a,b) =>
+    (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+    (b.daysSet?.size || 0) - (a.daysSet?.size || 0) ||
+    String(a.name || '').localeCompare(String(b.name || ''), 'ar')
+  );
+  const byDays = stats.slice().sort((a,b) =>
+    (b.daysSet?.size || 0) - (a.daysSet?.size || 0) ||
+    (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+    String(a.name || '').localeCompare(String(b.name || ''), 'ar')
+  );
+  const renderTeacherExtremes = (targetId, rows, metric) => {
+    const root = document.getElementById(targetId);
+    if (!root) return;
+    root.innerHTML = rows.map((teacher, index) => {
+      const hours = Number(teacher.hours || 0).toFixed(1);
+      const days = teacher.daysSet?.size || 0;
+      const value = metric === 'hours' ? hours + ' ساعة' : days + ' أيام';
+      return '<div class="flex items-center justify-between gap-2 rounded-lg bg-white/5 px-2.5 py-2">' +
+        '<span class="min-w-0 truncate text-[11px] font-bold text-slate-100">' +
+          (index + 1) + '. ' + SecurityUtils.escapeHtml(teacher.name || 'معلم دون اسم') +
+        '</span><strong class="shrink-0 text-xs font-black text-white">' + value +
+        '<small class="mr-1 text-[9px] font-semibold text-slate-300">(' + hours + ' س • ' + days + ' يوم)</small></strong></div>';
+    }).join('') || '<p class="text-xs text-slate-400">لا توجد بيانات تكليفات.</p>';
+  };
+  renderTeacherExtremes('results-top-hours', assignedStats.slice(0,3), 'hours');
+  renderTeacherExtremes('results-bottom-hours', assignedStats.slice(-3).reverse(), 'hours');
+  renderTeacherExtremes('results-top-days', byDays.slice(0,3), 'days');
+  renderTeacherExtremes('results-bottom-days', byDays.slice(-3).reverse(), 'days');
+  const optimizationNote = document.getElementById('results-optimization-note');
+  if (optimizationNote) {
+    const diagnostic = state.lastOptimizationDiagnostics;
+    optimizationNote.textContent = diagnostic
+      ? 'مرحلة التحسين: ' + diagnostic.pass +
+        ' • التبادلات المقبولة: ' + Number(diagnostic.acceptedExchangeCount || 0) +
+        ' • آخر تبديل: ' + (diagnostic.lastAcceptedExchangeType || 'لم يحتج النظام إلى تبديل إضافي') +
+        ' • معيار القبول: ' + diagnostic.acceptanceRule
+      : 'تم تحميل تكليفات محفوظة؛ الأرقام أعلاه محسوبة من السجل الحالي. شغّل إعادة التوزيع لعرض عدد التبادلات التي قبلتها مرحلة التحسين الأخيرة.';
+  }
   const heatmapRoot = document.getElementById('results-heatmap-grid');
   if (heatmapRoot) {
     const dates = [...new Set(committees.map(item => item.date))].sort();
