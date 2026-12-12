@@ -4882,13 +4882,14 @@ test("committees viewer hosts the daily timeline, displays only scheduled dates 
   const classCode = await page.evaluate(() => {
     const record = getExamViewerRecords().find(item => examViewerGradeKey(item.grade) === "grade9");
     const card = record && document.querySelector('[data-view-committee="' + record.uid + '"] .exam-viewer-class-code');
-    if (!card) return null;
-    const grade = card.querySelector(".exam-class-grade").getBoundingClientRect();
-    const slash = card.querySelector(".exam-class-separator").getBoundingClientRect();
-    const section = card.querySelector(".exam-class-section").getBoundingClientRect();
+    const code = card && card.querySelector(".exam-class-label-ltr");
+    if (!code) return null;
+    const grade = code.querySelector(".exam-class-grade").getBoundingClientRect();
+    const slash = code.querySelector(".exam-class-separator").getBoundingClientRect();
+    const section = code.querySelector(".exam-class-section").getBoundingClientRect();
     return {
-      text: card.textContent,
-      code: card.dataset.classCode,
+      text: code.textContent,
+      code: code.dataset.classCode,
       gradeLeft: grade.left,
       slashLeft: slash.left,
       sectionLeft: section.left
