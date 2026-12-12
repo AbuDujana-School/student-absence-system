@@ -32,7 +32,7 @@ const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -177,6 +177,14 @@ assert.ok(html.includes('function openSwapModal(') && html.includes('function co
 assert.ok(!dialogViews.includes('StorageManager.save(') && !dialogViews.includes('function commitDutyExchange(') &&
   !dialogViews.includes('function openSwapModal(') && !dialogViews.includes('function runDistribution('),
   'Dialog views must not absorb persistence, authorization actions or allocation orchestration');
+assert.ok(managementView.includes('function getG11SectionSetting('),
+  'Management view must retain the read-only Grade 11 section settings projection');
+assert.ok(!html.includes('function getG11SectionSetting('),
+  'Grade 11 section view helper must not be duplicated in the main HTML');
+assert.ok(html.includes('getG11SectionSetting(state.examSchedule.find(item => item.id === id), num)'),
+  'Grade 11 state-action handler must continue to use the shared view projection');
+assert.ok(core.includes('function normalizeG11ClassSettings('),
+  'Grade 11 settings sanitizer must remain in the core hydration utilities');
 for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager', 'renderTeachers']) {
   assert.ok(managementView.includes('function ' + helper + '('), 'Management view must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
