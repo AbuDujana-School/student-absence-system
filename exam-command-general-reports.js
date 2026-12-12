@@ -115,7 +115,9 @@
         var dateObject = new Date(key.replace(/\//g, '-') + 'T12:00:00Z');
         day = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'][dateObject.getUTCDay()];
       }
-      return { key: key, label: day + ' ' + key.slice(5) };
+      var parts = key.split('/');
+      var displayDate = parts.length === 3 ? parts[2] + '/' + parts[1] : key;
+      return { key: key, label: day + ' ' + displayDate };
     });
   }
 
