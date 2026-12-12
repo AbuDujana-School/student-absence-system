@@ -3793,7 +3793,7 @@ function buildDateOnlyMovePayload() {
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
-    standbyManualByPeriod: { "2026/12/25|2": ["date-move-teacher-3"] },
+    standbyManualByPeriod: { "2026/12/25|2": ["date-move-teacher-7"] },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -3806,6 +3806,8 @@ function buildDateOnlyMovePayload() {
     lastDistributedAt: "2026-12-20T08:00:00.000Z",
     assignments: [
       { uid: "date-move-a_c1", inv1Id: "date-move-teacher-1", inv2Id: "date-move-teacher-2" },
+      { uid: "date-move-a_c2", inv1Id: "date-move-teacher-3", inv2Id: "date-move-teacher-4" },
+      { uid: "date-move-b_c1", inv1Id: "date-move-teacher-5", inv2Id: "date-move-teacher-6" },
       { uid: "date-move-b_c2", inv1Id: "date-move-teacher-1", inv2Id: "date-move-teacher-2" }
     ]
   };
@@ -3851,7 +3853,7 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
     date: "2026/12/22", subject: "العلوم", hours: 2,
     periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
   });
-  expect(after.standbyManualByPeriod["2026/12/22|2"]).toEqual(["date-move-teacher-3"]);
+  expect(after.standbyManualByPeriod["2026/12/22|2"]).toEqual(["date-move-teacher-7"]);
   expect(after.standbyManualByPeriod).not.toHaveProperty("2026/12/25|2");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
@@ -3887,7 +3889,7 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
     inv1: { id: "date-move-teacher-1" },
     inv2: { id: "date-move-teacher-2" }
   });
-  expect(movedBeyondOriginalRange.standby).toEqual(["date-move-teacher-3"]);
+  expect(movedBeyondOriginalRange.standby).toEqual(["date-move-teacher-7"]);
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   expect(movedBeyondOriginalRange.dirty).toBe(false);
@@ -4417,7 +4419,7 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
       const controls = toolbar
         ? [...toolbar.querySelectorAll("#btn-run-algo, #btn-print-menu, #btn-theme-toggle, #exam-cloud-status, #btn-exam-refresh, #btn-exam-download-local-recovery, #btn-back-school")]
         : [];
-      const overflowingElements = [...document.querySelectorAll('body *')].map(element => {
+      const overflowCandidates = [...document.querySelectorAll('html, body, body *')].map(element => {
         const rect = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         return {
@@ -4429,13 +4431,17 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
           width: Math.round(rect.width),
           scrollWidth: element.scrollWidth,
           clientWidth: element.clientWidth,
+          offsetWidth: element.offsetWidth,
+          minWidth: style.minWidth,
+          cssWidth: style.width,
           overflowX: style.overflowX,
           position: style.position,
           display: style.display
         };
-      }).filter(item => item.width > 0 && item.right > window.innerWidth + 1 &&
-        item.position !== 'fixed' && item.display !== 'none')
-        .sort((a,b) => b.right - a.right).slice(0,18);
+      }).filter(item => item.display !== 'none' &&
+        (item.right > window.innerWidth + 1 ||
+         (item.scrollWidth > window.innerWidth + 10 && item.scrollWidth > item.clientWidth + 2)))
+        .sort((a,b) => Math.max(b.right,b.scrollWidth) - Math.max(a.right,a.scrollWidth)).slice(0,24);
       return {
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
@@ -4444,7 +4450,7 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
         }).map(element => element.id),
-        overflowingElements
+        overflowCandidates
       };
     });
 
