@@ -490,7 +490,7 @@ function renderStage(stageKey) {
     grid.innerHTML = exams.map(ex => {
       const uids = comms.map(n => `${ex.id}_c${n}`);
       return `
-        <div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+        <div class="glass-light rounded-2xl p-4 flex flex-col justify-between border-t-4" data-grade-tone="${stageKey}">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2">
               <span class="text-xs font-extrabold ${badgeCls} px-2.5 py-0.5 rounded-lg">${ex.day} ${ex.date}</span>
@@ -507,7 +507,7 @@ function renderStage(stageKey) {
               const cls = examClassCode(ex.grade, n);
               const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
               const locked = state.lockedCommittees[uid];
-              return `<button data-open-committee="${uid}" class="text-xs font-bold ${pillCls} border px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1"><span>لجنة ${n}</span><span class="text-[10px] opacity-75">(${examClassCodeMarkup(ex.grade, n)})</span>${locked ? '<span>🔒</span>' : ''}${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>`;
+              return `<button data-open-committee="${uid}" data-grade-tone="${stageKey}" class="text-xs font-bold ${pillCls} border px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1"><span>لجنة ${n}</span><span class="text-[10px] opacity-75">(${examClassCodeMarkup(ex.grade, n)})</span>${locked ? '<span>🔒</span>' : ''}${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>`;
             }).join('')}
           </div>
         </div>
