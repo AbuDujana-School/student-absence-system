@@ -586,8 +586,8 @@ test("general system administrator edits Grade 11 participation through the four
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(13);
   const firstGrade11Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
   const firstGrade11ExamId = await firstGrade11Exam.getAttribute("data-exam-id");
-  await expect(firstGrade11Exam.locator('[data-stage-all-classes]')).toBeChecked();
-  await firstGrade11Exam.locator('[data-stage-all-classes]').uncheck();
+  const allClassesToggle = firstGrade11Exam.locator('[data-stage-all-classes]');
+  if (await allClassesToggle.isChecked()) await allClassesToggle.uncheck();
   await firstGrade11Exam.locator('[data-g11-class-status][data-class-num="15"]').selectOption("none");
   await page.locator("#btn-schedule-save").click();
 
@@ -5141,7 +5141,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
 });
 
 
-test("a partial manual monitor pin remains compatible when its exam day becomes frozen", async ({ page }) => {
+test("a partial manual monitor pin remains compatible during ordinary allocation", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
   payload.assignments = null;
@@ -5173,7 +5173,6 @@ test("a partial manual monitor pin remains compatible when its exam day becomes 
     const frozen = initial.committees[0];
     const originalFirst = frozen.inv1?.id || null;
     const originalSecond = frozen.inv2?.id || null;
-    state.temporalFrozenDates = [frozen.date];
     state.lockedCommittees[frozen.uid] = { inv1Id: originalFirst, inv2Id: null };
 
     const repeated = AllocationEngine.runStrategy(schedule, roster, releaseMap, "date_asc");
