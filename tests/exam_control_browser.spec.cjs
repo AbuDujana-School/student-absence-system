@@ -4038,19 +4038,17 @@ test("browser payload schema version matches the exam-control Edge Function cont
 });
 
 test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.schemaVersion = 6;
-  payload.teachers = {
-    omani: [{
-      id: "concurrent-recovery-teacher",
-      name: "معلم الاسترداد المتزامن",
-      nat: "غير محدد",
-      nationalityNeedsReview: true,
-      subject: "الرياضيات",
-      excludedDates: []
-    }],
-    expat: []
-  };
+  // Use a complete, valid v6 fixture so boot tests the in-flight save path,
+  // not the intentional incomplete-payload rejection guard.
+  const payload = buildEmergencyPreviewPayload();
+  payload.teachers.omani.push({
+    id: "concurrent-recovery-teacher",
+    name: "معلم الاسترداد المتزامن",
+    nat: "غير محدد",
+    nationalityNeedsReview: true,
+    subject: "الرياضيات",
+    excludedDates: []
+  });
   const calls = await openExam(page, { role: "admin", payload, holdFirstSave: true });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator('[data-tab="teachers"]').click();
