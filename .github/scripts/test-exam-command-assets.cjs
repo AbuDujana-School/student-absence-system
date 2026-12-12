@@ -26,7 +26,7 @@ const coreScriptHref = './exam-command-core.js?v=20261212-core-4';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-3';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -67,8 +67,12 @@ assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager')
   'Date/time utilities must remain independent of application state, storage and authorization');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
   'Timeline rendering must remain in the dashboard module');
-assert.ok(html.includes('function getSelectedPrintDates(') && html.includes('function shareMonitorListToWhatsApp('),
-  'Selected-date and permission-gated sharing orchestration must remain in the main application');
+assert.ok(reports.includes('function getSelectedPrintDates('),
+  'Report module must retain selected print-date range parsing');
+assert.ok(!html.includes('function getSelectedPrintDates('),
+  'Selected print-date parsing must not be duplicated in main HTML');
+assert.ok(html.includes('function executePrintForSelectedDates(') && html.includes('function shareMonitorListToWhatsApp('),
+  'Print execution and permission-gated WhatsApp sharing orchestration must remain in the main application');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
   'Core utility/config declarations must execute before the teacher-rules module');
 assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
