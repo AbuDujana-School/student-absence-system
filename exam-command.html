@@ -7,13 +7,10 @@
   <title>غرفة عمليات الاختبارات النهائية — مدرسة أبو دجانة الأنصاري</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-external-styles-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-visual-emergency-1" />
 
   
 
@@ -68,7 +65,13 @@
           </div>
           <div class="flex flex-wrap items-center gap-2"><button id="exam-viewer-audio-toggle" type="button" aria-pressed="false" class="exam-viewer-audio-toggle">♫ تفعيل التنبيه الصوتي</button><span id="exam-viewer-count" class="rounded-full px-4 py-2 text-sm font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span></div>
         </div>
-        <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
+        <div id="exam-viewer-summary-strip" class="exam-viewer-summary-strip" aria-label="ملخص اللجان حسب الصف">
+          <article class="exam-viewer-summary-card" data-summary-tone="all"><span>إجمالي اللجان</span><strong id="ev-sum-total">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade9"><span>الصف التاسع</span><strong id="ev-sum-g9">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade10"><span>الصف العاشر</span><strong id="ev-sum-g10">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade11"><span>الصف الحادي عشر</span><strong id="ev-sum-g11">0</strong></article>
+        </div>
+                <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
           <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">جميع الصفوف</button>
           <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">الصف التاسع</button>
           <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">الصف العاشر</button>
@@ -131,11 +134,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
             <div class="text-xs font-extrabold text-emerald-800">المراقب الأول</div>
-            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv1-meta" class="text-xs text-slate-600 mt-1"></div>
+            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv1-meta" class="text-xs text-slate-600 mt-1"></div><div id="exam-viewer-modal-inv1-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
           <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4">
             <div class="text-xs font-extrabold text-sky-800">المراقب الثاني</div>
-            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv2-meta" class="text-xs text-slate-600 mt-1"></div>
+            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv2-meta" class="text-xs text-slate-600 mt-1"></div><div id="exam-viewer-modal-inv2-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
         </div>
         <p id="exam-viewer-modal-status" class="text-xs leading-6 text-slate-600"></p>
@@ -858,6 +861,17 @@
       </div>
 
       <div id="results-content" class="hidden space-y-5">
+        <section id="results-fairness-actionbar" class="exam-results-actionbar" aria-label="مؤشر فجوة العدالة">
+          <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
+          <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
+          <div><span>اللجان المثبتة</span><strong id="results-locked-count">0</strong></div>
+          <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
+        </section>
+        <section id="results-heatmap-panel" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="الخريطة الحرارية لتوازن المعلمين">
+          <div><h3 class="font-black text-white">الخريطة الحرارية لتوازن المعلمين</h3><p class="text-xs text-slate-300">تكليفات المراقبة الفعلية حسب المعلم واليوم.</p></div>
+          <div id="results-heatmap-grid" class="exam-heatmap-scroll"></div>
+        </section>
+
         <!-- Real Computed Fairness Metrics (4 Indicators) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="glass-panel rounded-2xl p-4">
@@ -2634,6 +2648,7 @@
     document.getElementById('chk-grading-release').disabled = true;
     document.getElementById('btn-run-algo').addEventListener('click', () => runDistribution(false));
     document.getElementById('btn-run-algo-empty').addEventListener('click', () => runDistribution(false));
+    document.getElementById('btn-smart-rebalance')?.addEventListener('click', () => runDistribution(false));
 
     // Theme Toggle (Dark / Light)
     function applyTheme(theme) {
