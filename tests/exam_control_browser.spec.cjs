@@ -245,6 +245,15 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+async function runDistributionThroughManager(page) {
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
+    .toMatch(/good|bad/);
+  await page.locator("#edm-close").click();
+}
+
 
 const INTEGRATION_FIXTURE = [
   "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Exam integration fixture</title><style>.hidden{display:none!important}</style></head><body>",
@@ -2281,7 +2290,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("body")).not.toHaveClass(/theme-light/);
 
   const allocationStartedAt = Date.now();
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 203
@@ -2473,7 +2482,7 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
@@ -2562,7 +2571,7 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 12
@@ -2623,7 +2632,7 @@ test("allocation refuses an undersized roster without saving a partial or unsafe
   const calls = await openExam(page, { role: "admin", payload: buildInsufficientMonitorRosterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("لا يكفي");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -2685,7 +2694,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
@@ -2773,7 +2782,7 @@ test("valid locked committee keeps its assigned monitors through allocation and 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
@@ -2793,7 +2802,7 @@ test("invalid locked committee with a duplicate monitor is rejected without savi
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -2847,7 +2856,7 @@ test("locked committee cannot bypass subject-conflict validation", async ({ page
   const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -2916,7 +2925,7 @@ test("locked committees cannot assign the same teacher twice on one day", async 
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("أكثر من لجنة في اليوم نفسه");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -2926,7 +2935,7 @@ test("locked committee with a removed teacher is not silently reassigned", async
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -2989,7 +2998,7 @@ test("grade eleven selected tracks exclude matching teachers from all daily stan
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
@@ -3096,7 +3105,7 @@ test("every science, social-studies, mathematics, activity, and standalone life-
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 15
@@ -3148,7 +3157,7 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -3168,7 +3177,7 @@ test("locked committee cannot bypass a teacher's subject-correction release day"
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -3215,7 +3224,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -3255,7 +3264,7 @@ test("allocation is not saved when subject conflicts leave fewer than the requir
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("المطلوب 1 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -3309,7 +3318,7 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -3409,7 +3418,7 @@ test("duplicate teacher IDs cannot inflate the eligible standby count for two ac
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
@@ -3453,7 +3462,7 @@ function buildStagePeriodAndEarlyFinishPayload() {
 test("standby follows the active stages in each period after grades nine and ten finish", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildStagePeriodAndEarlyFinishPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -3515,7 +3524,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -3584,7 +3593,7 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   const payload = buildG11ClassSettingsPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -3936,7 +3945,7 @@ function buildDutySwapFixture() {
 test("monitor can be replaced by the standby teacher and the outgoing monitor becomes the reserved standby", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -3973,7 +3982,7 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
 test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -4059,7 +4068,7 @@ test("cross-day monitor exchange rejects an incoming teacher excused on the dest
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -4108,7 +4117,7 @@ test("incomplete grade eleven group subjects block allocation instead of silentl
   const calls = await openExam(page, { role: "admin", payload: buildIncompleteG11GroupPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
   expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
 });
@@ -4391,7 +4400,7 @@ test("failed cloud save is retained and retried with the same revision when the 
 test("failed monitor replacement restores assignments, locks and standby pins without saving a partial change", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -4459,7 +4468,7 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -4517,7 +4526,7 @@ test("standby selection prioritizes the highest accumulated monitoring hours amo
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 3
@@ -4544,7 +4553,7 @@ test("standby selection prioritizes the highest accumulated monitoring hours amo
 test("failed cross-day monitor exchange restores both assignments, locks and standby state without a partial save", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -5055,4 +5064,177 @@ test("teacher data edits before the first allocation mark the distribution dirty
   expect(after.auditCount).toBeGreaterThan(before.auditCount);
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBeforeEdit);
+});
+
+
+test("distribution action opens date summaries and does not allocate or write state", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
+  payload.assignments = null;
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-period-summary")).toBeVisible();
+  await expect(page.locator("#edm-date-list [data-edm-date]").first()).toBeVisible();
+
+  const stateAfterOpen = await page.evaluate(() => ({
+    assignments: state.assignments,
+    dates: [...document.querySelectorAll("#edm-date-list [data-edm-date]")].map(item => item.dataset.edmDate),
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(stateAfterOpen.assignments).toBeNull();
+  expect(stateAfterOpen.dates.length).toBeGreaterThan(1);
+  expect(stateAfterOpen.saves).toBe(savesBefore);
+
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+  await expect(page.locator("#edm-details-panel")).toBeVisible();
+  await expect(page.locator("#edm-committee-body tr").first()).toBeVisible();
+  await expect(page.locator("#edm-committee-body")).toContainText("لم يعيّن");
+  await expect(page.locator("#edm-auto-run")).toBeVisible();
+  expect(await page.locator("#edm-committee-body tr").count()).toBeGreaterThan(1);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
+});
+
+
+test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "manager-monitor-" + (index + 1),
+      name: "مراقب تجريبي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      directoryGroupLabel: "أخصائيون",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const row = page.locator("#edm-committee-body tr").first();
+  const uid = await row.getAttribute("data-edm-row");
+  const firstSelect = row.locator('select[data-edm-slot="inv1"]');
+  const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
+  expect(teacherId).toBeTruthy();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await firstSelect.selectOption(teacherId);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل");
+
+  const saved = await page.evaluate(uid => {
+    const assignment = state.assignments.find(item => item.uid === uid);
+    const lock = state.lockedCommittees[uid];
+    return {
+      firstId: assignment?.inv1?.id || null,
+      secondId: assignment?.inv2?.id || null,
+      lockedFirst: lock?.inv1Id || null,
+      lockedSecond: lock?.inv2Id || null
+    };
+  }, uid);
+  expect(saved.firstId).toBe(teacherId);
+  expect(saved.secondId).toBeNull();
+  expect(saved.lockedFirst).toBe(teacherId);
+  expect(saved.lockedSecond).toBeNull();
+
+  const secondOptions = await row.locator('select[data-edm-slot="inv2"] option').evaluateAll(options =>
+    options.map(option => option.value));
+  expect(secondOptions).not.toContain(teacherId);
+
+  const otherRow = page.locator("#edm-committee-body tr").nth(1);
+  const otherFirstOptions = await otherRow.locator('select[data-edm-slot="inv1"] option').evaluateAll(options =>
+    options.map(option => option.value));
+  expect(otherFirstOptions).not.toContain(teacherId);
+
+  // The manual pin remains fixed, but the previously vacant seat is filled by
+  // the existing fairness allocator when the administrator explicitly runs it.
+  const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-auto-run").click();
+  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"))
+    .toBe("good");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBeforeAllocation);
+  const completed = await page.evaluate(uid => {
+    const item = state.assignments.find(row => row.uid === uid);
+    const lock = state.lockedCommittees[uid];
+    return {
+      firstId: item?.inv1?.id || null,
+      secondId: item?.inv2?.id || null,
+      pinnedFirst: lock?.inv1Id || null,
+      pinnedSecond: lock?.inv2Id || null
+    };
+  }, uid);
+  expect(completed.firstId).toBe(teacherId);
+  expect(completed.secondId).toBeTruthy();
+  expect(completed.secondId).not.toBe(teacherId);
+  expect(completed.pinnedFirst).toBe(teacherId);
+  expect(completed.pinnedSecond).toBeNull();
+});
+
+
+test("a partial manual monitor pin remains compatible when its exam day becomes frozen", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "frozen-manager-monitor-" + (index + 1),
+      name: "مراقب تجريبي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const schedule = getActiveCommittees();
+    const releaseMap = ConstraintValidator.buildReleaseMap(schedule).releaseMap;
+    const initial = AllocationEngine.runStrategy(schedule, roster, releaseMap, "hours_desc");
+    if (!initial.ok) return { ok: false, error: initial.error };
+
+    state.assignments = initial.committees;
+    const frozen = initial.committees[0];
+    const originalFirst = frozen.inv1?.id || null;
+    const originalSecond = frozen.inv2?.id || null;
+    state.temporalFrozenDates = [frozen.date];
+    state.lockedCommittees[frozen.uid] = { inv1Id: originalFirst, inv2Id: null };
+
+    const repeated = AllocationEngine.runStrategy(schedule, roster, releaseMap, "date_asc");
+    const retained = repeated.ok ? repeated.committees.find(item => item.uid === frozen.uid) : null;
+    return {
+      ok: repeated.ok,
+      error: repeated.error || null,
+      originalFirst,
+      originalSecond,
+      retainedFirst: retained?.inv1?.id || null,
+      retainedSecond: retained?.inv2?.id || null
+    };
+  });
+
+  expect(result.ok, result.error || "The frozen-day allocation must remain valid").toBe(true);
+  expect(result.retainedFirst).toBe(result.originalFirst);
+  expect(result.retainedSecond).toBe(result.originalSecond);
 });
