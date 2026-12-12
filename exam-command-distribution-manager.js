@@ -142,7 +142,7 @@
       options.unshift({ ...current, __unavailable: true });
     }
     const disabled = !canManage() || saving || isExamScheduleDateTemporallyFrozen(committee.date);
-    const list = '<option value="">' + (current ? 'إلغاء التعيين' : 'اختر معلماً') + '</option>' +
+    const list = '<option value="">' + (current ? 'إلغاء التعيين' : 'لم يعيّن بعد — اختر معلماً') + '</option>' +
       options.map(item => '<option value="' + esc(item.id) + '"' +
         (item.id === current?.id ? ' selected' : '') +
         (item.__unavailable ? ' disabled' : '') + '>' +
