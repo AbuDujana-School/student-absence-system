@@ -898,7 +898,7 @@
         <section id="results-fairness-actionbar" class="exam-results-actionbar" aria-label="مؤشر فجوة العدالة">
           <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
           <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
-          <div><span>اللجان المثبتة</span><strong id="results-locked-count">0</strong></div>
+          <div><span>اللجان المثبتة يدوياً</span><strong id="results-locked-count">0</strong></div><div><span>الأيام المجمدة زمنياً</span><strong id="results-frozen-count">0</strong></div>
           <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
         </section>
         <section id="results-heatmap-panel" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="الخريطة الحرارية لتوازن المعلمين">
@@ -1543,9 +1543,24 @@
         document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
       }
     }
+    function examEmergencyHasUnsavedScheduleEdits() {
+      return [...document.querySelectorAll('.schedule-exam-row')].some(row => {
+        const current = state.examSchedule.find(exam => exam.id === row.dataset.examId);
+        if (!current) return true;
+        const value = selector => row.querySelector(selector)?.value ?? '';
+        return value('[data-field="stageId"]') !== current.stageId ||
+          value('[data-field="subject"]').trim() !== current.subject ||
+          value('[data-field="date"]').replace(/-/g, '/') !== current.date ||
+          value('[data-field="start"]') !== current.start ||
+          value('[data-field="end"]') !== current.end;
+      });
+    }
     function examEmergencyPreviewShift() {
       if (!requireExamManageAccess()) return;
-      captureScheduleEditorRows();
+      if (examEmergencyHasUnsavedScheduleEdits()) {
+        showToast('احفظ تعديلات جدول الاختبارات الحالية أولاً قبل معاينة بروتوكول الطوارئ.', 'warning');
+        return;
+      }
       const freezeThrough = examEmergencyInputDate(document.getElementById('exam-emergency-freeze-through')?.value);
       const shiftFrom = examEmergencyInputDate(document.getElementById('exam-emergency-shift-from')?.value);
       const shiftDays = Number(document.getElementById('exam-emergency-shift-days')?.value);
@@ -1590,13 +1605,19 @@
         nextFrozen.add(dateKey);
         newlyFrozen++;
       }
-      const nextSchedule = state.examSchedule.map(exam => {
-        const dateKey = examEmergencyDateKey(exam.date);
-        if (dateKey < shiftFrom || nextFrozen.has(dateKey)) return { ...exam };
-        const nextDate = examEmergencyAddDays(dateKey, shiftDays);
-        if (!nextDate || nextDate < today) throw new Error('سيؤدي التقديم إلى نقل اختبار بتاريخ ' + dateKey + ' إلى تاريخ سابق لليوم.');
-        return { ...exam, date: nextDate, day: scheduleDateDay(nextDate) };
-      });
+      let nextSchedule;
+      try {
+        nextSchedule = state.examSchedule.map(exam => {
+          const dateKey = examEmergencyDateKey(exam.date);
+          if (dateKey < shiftFrom || nextFrozen.has(dateKey)) return { ...exam };
+          const nextDate = examEmergencyAddDays(dateKey, shiftDays);
+          if (!nextDate || nextDate < today) throw new Error('سيؤدي التقديم إلى نقل اختبار بتاريخ ' + dateKey + ' إلى تاريخ سابق لليوم.');
+          return { ...exam, date: nextDate, day: scheduleDateDay(nextDate) };
+        });
+      } catch (error) {
+        showToast(error.message || 'تعذر حساب تاريخ الترحيل.', 'error');
+        return;
+      }
       const shiftedExams = nextSchedule.filter((exam, index) => exam.date !== state.examSchedule[index].date);
       if (!shiftedExams.length) {
         showToast('لا توجد اختبارات قابلة للترحيل بعد التاريخ المحدد. راجع الأيام المجمدة وتاريخ البداية.', 'warning');
