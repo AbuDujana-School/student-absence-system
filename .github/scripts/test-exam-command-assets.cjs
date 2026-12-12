@@ -79,6 +79,9 @@ assert.ok(managementView.includes('state.examStages.slice().sort') && management
   'All stages, including Grade 12, must use the same visible schedule settings editor');
 assert.ok(dashboard.includes("'grade12'") && dashboard.includes('home-badge-g12'),
   'The main dashboard must surface Grade 12 as a built-in stage, not a duplicate custom stage');
+assert.ok(css.includes('body.theme-light #tab-home button.stage-card[data-stage="grade12"] h3') &&
+  css.includes('-webkit-text-fill-color:#1D4ED8!important'),
+  'Grade 12 blue heading must override the general light-theme heading color and text fill');
 assert.ok(viewer.includes('ev-sum-g12') && viewer.includes('grade12'),
   'The committee viewer must include Grade 12 in its stage summary and filters');
 assert.ok(reports.includes("'ثاني عشر': 'الصف الثاني عشر'"),
