@@ -303,4 +303,8 @@ assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateSchedule
 assert.match(html, /shiftFrom < today/,
   'Emergency rescheduling must reject a start date in the past');
 
+
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?\[data-field="stageId"\][\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Changing an exam stage must immediately recheck committee collisions before saving');
+
 console.log('Exam committees view separation tests passed.');
