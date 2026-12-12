@@ -229,7 +229,7 @@
           unmatched.push(String(record && (record.name || record.id) || 'معلم احتياط غير معروف'));
           return;
         }
-        person.reserveDates.add(date);
+        if (!sharedWithGrade12) person.reserveDates.add(date);
         periodView.teachers.push(person);
       });
       periodView.teachers = periodView.teachers.filter(function (person, index, list) {
@@ -350,11 +350,14 @@
     var periods = model.standbyByDate[date] || [];
     if (!periods.length) return '<div class="cc-cell cc-standby-cell"><span class="sb-empty">لا يوجد احتياط مسجل</span></div>';
     var html = periods.map(function (period) {
+      if (period.sharedWithGrade12) {
+        return '<div class="sb-period"><strong>' + escapeHtml(period.label) +
+          '</strong><div class="sb-empty">احتياط فترة مشتركة؛ تُراجع في قسم الطباعة المستقل.</div></div>';
+      }
       var names = period.teachers.map(function (teacher) {
         return '<span class="sb-name">' + escapeHtml(personName(teacher)) + '</span>';
       }).join('، ');
-      var shared = period.sharedWithGrade12 ? ' <em>مشترك مع فترة الثاني عشر</em>' : '';
-      return '<div class="sb-period"><strong>' + escapeHtml(period.label) + shared + '</strong><div>' + names + '</div></div>';
+      return '<div class="sb-period"><strong>' + escapeHtml(period.label) + '</strong><div>' + names + '</div></div>';
     }).join('');
     return '<div class="cc-cell cc-standby-cell">' + html + '</div>';
   }
