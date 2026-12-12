@@ -1996,7 +1996,8 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
       startMin: 480,
       endMin: 600
     };
-    const model = window.ExamGeneralReports.buildModel(state, [...getActiveCommittees(), fakeGrade12]);
+    const generalSchedule = getActiveCommittees().filter(item => item.date !== "2026/12/30");
+    const model = window.ExamGeneralReports.buildModel(state, [...generalSchedule, fakeGrade12]);
     const reserveRows = [...model.standbyByDate.values()].flat();
     state.standbyByPeriod = originalStandby;
     return {
@@ -2004,6 +2005,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
       teacherCount: model.rosterCount,
       hasGrade12Committee: model.committees.some(item => item.stageId === "grade12"),
       hasGrade12Reserve: reserveRows.some(period => period.teachers.some(teacher => teacher.id === "print-teacher-112")),
+      hasLastDayCommittee: model.committees.some(item => item.date === "2026/12/30"),
       dates: model.days.map(day => day.label)
     };
   });
@@ -2011,6 +2013,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(scopeCheck.teacherCount).toBe(112);
   expect(scopeCheck.hasGrade12Committee).toBe(false);
   expect(scopeCheck.hasGrade12Reserve).toBe(false);
+  expect(scopeCheck.hasLastDayCommittee).toBe(false);
   expect(scopeCheck.dates).toHaveLength(9);
   expect(scopeCheck.dates[0]).toBe("الأحد 20/12");
   expect(scopeCheck.dates[8]).toBe("الأربعاء 30/12");
