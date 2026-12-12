@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const html = fs.readFileSync('exam-command.html', 'utf8');
+const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSync('exam-command-cloud.js', 'utf8');
 const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
 const start = html.indexOf('function applyExamReadOnlyMode()');
 const end = html.indexOf('// A read-only grant can browse, inspect and print', start);
