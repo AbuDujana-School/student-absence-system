@@ -55,7 +55,7 @@ assert.match(html, /function getExamViewerTodaySessions\(stageFilter = examViewe
   'Today timers must be derived from the canonical exam schedule, independently from assigned committees');
 assert.match(html, /function renderExamViewerTimerPanel\(sessions\)[\s\S]*?data-countdown-ring[\s\S]*?data-countdown-progress/,
   'The standalone today panel must render the circular gauge and horizontal progress bar');
-assert.match(html, /if \(session\.endAt && examViewerTimerLastNow < session\.endAt && now >= session\.endAt\)/,
+assert.match(html, /session\.endAt && examViewerTimerLastNow < session\.endAt && now >= session\.endAt/,
   'The end-of-exam sound must compare normalized Muscat epoch timestamps');
 assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
 assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
