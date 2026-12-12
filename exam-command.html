@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-visual-emergency-3" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-visual-emergency-4" />
 
   
 
@@ -1586,8 +1586,8 @@
       const status = document.getElementById('exam-emergency-input-status');
       const button = document.getElementById('btn-exam-emergency-preview');
       const today = commandTimelineTodayKey();
-      if (freezeInput) freezeInput.max = today.replace(/\\//g, '-');
-      if (shiftInput) shiftInput.min = today.replace(/\\//g, '-');
+      if (freezeInput) freezeInput.max = today.replace(/\//g, '-');
+      if (shiftInput) shiftInput.min = today.replace(/\//g, '-');
       const freezeThrough = examEmergencyInputDate(freezeInput?.value);
       const shiftFrom = examEmergencyInputDate(shiftInput?.value);
       const invalid = !freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom <= freezeThrough;
@@ -1651,9 +1651,18 @@
           continue;
         }
         const dayCommittees = currentCommittees.filter(item => examEmergencyDateKey(item.date) === dateKey);
+        const rosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => teacher.id));
+        const usedTeacherIds = new Set();
         const completeAssignments = dayCommittees.length > 0 && dayCommittees.every(item => {
           const saved = assignmentsByUid.get(item.uid);
-          return saved && saved.inv1?.id && saved.inv2?.id;
+          const firstId = saved?.inv1?.id;
+          const secondId = saved?.inv2?.id;
+          if (!firstId || !secondId || firstId === secondId ||
+              !rosterIds.has(firstId) || !rosterIds.has(secondId) ||
+              usedTeacherIds.has(firstId) || usedTeacherIds.has(secondId)) return false;
+          usedTeacherIds.add(firstId);
+          usedTeacherIds.add(secondId);
+          return true;
         });
         if (!completeAssignments) {
           warnings.push('لم يُجمّد يوم ' + dateKey + ' لوجود لجنة دون مراقبين محفوظين بالكامل.');
@@ -2121,9 +2130,9 @@
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
     const emergencyFreezeInput = document.getElementById('exam-emergency-freeze-through');
     const emergencyShiftInput = document.getElementById('exam-emergency-shift-from');
-    const emergencyToday = commandTimelineTodayKey().replace(/\\//g, '-');
+    const emergencyToday = commandTimelineTodayKey().replace(/\//g, '-');
     if (emergencyFreezeInput && !emergencyFreezeInput.value) emergencyFreezeInput.value = emergencyToday;
-    if (emergencyShiftInput && !emergencyShiftInput.value) emergencyShiftInput.value = examEmergencyAddDays(commandTimelineTodayKey(), 1).replace(/\\//g, '-');
+    if (emergencyShiftInput && !emergencyShiftInput.value) emergencyShiftInput.value = examEmergencyAddDays(commandTimelineTodayKey(), 1).replace(/\//g, '-');
     refreshExamEmergencyFreezeControls();
     [emergencyFreezeInput, emergencyShiftInput, document.getElementById('exam-emergency-shift-days')].forEach(control => {
       control?.addEventListener('input', examEmergencyUpdateStatus);
