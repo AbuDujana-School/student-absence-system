@@ -119,7 +119,7 @@ async function navigate(path) {
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-header-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
-  const runtimeCache = await caches.open('abudujana-static-v97');
+  const runtimeCache = await caches.open('abudujana-static-v98');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
