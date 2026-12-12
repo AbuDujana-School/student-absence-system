@@ -1445,7 +1445,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     color: getComputedStyle(element).color,
     background: getComputedStyle(element).backgroundColor
   }));
-  expect(viewerThemeToggle.label).toBe("نهاري");
+  expect(viewerThemeToggle.label).toBe("ليلي");
   expect(viewerThemeToggle.color).toBe("rgb(51, 65, 85)");
   expect(viewerThemeToggle.background).toBe("rgb(255, 255, 255)");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
