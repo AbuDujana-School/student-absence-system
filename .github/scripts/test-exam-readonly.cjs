@@ -5,7 +5,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const html = fs.readFileSync('exam-command.html', 'utf8');
+const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSync('exam-command-cloud.js', 'utf8');
+const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
 const start = html.indexOf('function applyExamReadOnlyMode()');
 const end = html.indexOf('// A read-only grant can browse, inspect and print', start);
 
@@ -44,9 +45,9 @@ assert.doesNotMatch(
   'The fixed correction-release rule must not be disabled through a change handler'
 );
 assert.match(
-  html,
+  dashboard,
   /data-g11-track=/,
-  'Regression scope: Grade 11 subject selectors are dynamically rendered'
+  'Regression scope: Grade 11 subject selectors are dynamically rendered by the dashboard module'
 );
 assert.match(
   guard,
@@ -73,11 +74,9 @@ assert.match(
 );
 
 
-const renderStageStart = html.indexOf('function renderStage(stageKey)');
-const renderStageEnd = html.indexOf('function populateSubjectDropdowns()', renderStageStart);
-assert.notEqual(renderStageStart, -1, 'Dynamic stage renderer must exist');
-assert.ok(renderStageEnd > renderStageStart, 'Dynamic stage renderer must have a bounded body');
-const renderStage = html.slice(renderStageStart, renderStageEnd);
+const renderStageStart = dashboard.indexOf('function renderStage(stageKey)');
+assert.notEqual(renderStageStart, -1, 'Dynamic stage renderer must exist in the dashboard module');
+const renderStage = dashboard.slice(renderStageStart);
 assert.match(
   renderStage,
   /renderHeaderStats\(\);[\s\S]{0,240}applyExamReadOnlyMode\(\);/,

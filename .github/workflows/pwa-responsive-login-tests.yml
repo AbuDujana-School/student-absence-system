@@ -10,6 +10,7 @@ on:
     paths:
       - "index.html"
       - "sw.js"
+      - "exam-command-cloud.js"
       - "manifest.webmanifest"
       - "tests/pwa_update_strategy_test.mjs"
       - "tests/pwa_responsive_login.spec.cjs"
@@ -23,6 +24,7 @@ on:
     paths:
       - "index.html"
       - "sw.js"
+      - "exam-command-cloud.js"
       - "manifest.webmanifest"
       - "tests/pwa_update_strategy_test.mjs"
       - "tests/pwa_responsive_login.spec.cjs"

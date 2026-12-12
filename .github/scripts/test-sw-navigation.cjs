@@ -30,7 +30,13 @@ const caches = {
       async put(input, response) {
         entries.set(storageKey(name, input), response.clone());
       },
-      async addAll() {}
+      async addAll(inputs) {
+        for (const input of inputs) {
+          const request = input instanceof Request ? input : new Request(toUrl(input));
+          const response = await mockFetch(request);
+          entries.set(storageKey(name, request), response.clone());
+        }
+      }
     };
   },
   async match(input) {
@@ -67,8 +73,8 @@ vm.runInNewContext(source, {
   URL,
   AbortController,
   Promise,
-  setTimeout,
-  clearTimeout,
+  setTimeout: () => 0,
+  clearTimeout: () => {},
   console
 }, { filename: 'sw.js' });
 
@@ -92,6 +98,238 @@ async function navigate(path) {
 }
 
 (async () => {
+  let installPromise;
+  registered.install({ waitUntil(promise) { installPromise = promise; } });
+  assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
+  await installPromise;
+
+  const cssUrl = scope + 'exam-command.css?v=20261212-external-styles-2';
+  const coreUrl = scope + 'exam-command-core.js?v=20261212-core-5';
+  const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
+  const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-3';
+  const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-1';
+  const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-4';
+  const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-1';
+  const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
+  const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
+  const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-1';
+  const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-view-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-3';
+  const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
+  const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-1';
+  const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-1';
+  const runtimeCache = await caches.open('abudujana-static-v96');
+  const precachedCss = await runtimeCache.match(cssUrl);
+  const precachedCore = await runtimeCache.match(coreUrl);
+  const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
+  const precachedRules = await runtimeCache.match(rulesUrl);
+  const precachedViewer = await runtimeCache.match(viewerUrl);
+  const precachedReports = await runtimeCache.match(reportsUrl);
+  const precachedAllocation = await runtimeCache.match(allocationUrl);
+  const precachedFairness = await runtimeCache.match(fairnessUrl);
+  const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
+  const precachedDashboard = await runtimeCache.match(dashboardUrl);
+  const precachedResultsView = await runtimeCache.match(resultsViewUrl);
+  const precachedManagementView = await runtimeCache.match(managementViewUrl);
+  const precachedDialogViews = await runtimeCache.match(dialogViewsUrl);
+  const precachedCloud = await runtimeCache.match(cloudUrl);
+  const precachedPrintGates = await runtimeCache.match(printGatesUrl);
+  assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
+  assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
+  assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
+  assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
+  assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
+  assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
+  assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
+  assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
+  assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
+  assert.ok(precachedDashboard, 'Exam Control dashboard renderer must be precached for offline use');
+  assert.ok(precachedResultsView, 'Exam Control results renderer must be precached for offline use');
+  assert.ok(precachedManagementView, 'Exam Control management view must be precached for offline use');
+  assert.ok(precachedDialogViews, 'Exam Control dialog views must be precached for offline use');
+  assert.ok(precachedCloud, 'Exam Control cloud/session module must be precached for offline use');
+  assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
+  assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
+  assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
+  assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
+  assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
+  assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
+  assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+  assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
+  assert.equal(await precachedFairness.text(), 'network:/student-absence-system/exam-command-fairness.js');
+  assert.equal(await precachedUiHelpers.text(), 'network:/student-absence-system/exam-command-ui-helpers.js');
+  assert.equal(await precachedDashboard.text(), 'network:/student-absence-system/exam-command-dashboard.js');
+  assert.equal(await precachedResultsView.text(), 'network:/student-absence-system/exam-command-results-view.js');
+  assert.equal(await precachedManagementView.text(), 'network:/student-absence-system/exam-command-management-view.js');
+  assert.equal(await precachedDialogViews.text(), 'network:/student-absence-system/exam-command-dialog-views.js');
+  assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
+  assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
+
+  failingPaths.add(new URL(cssUrl).pathname);
+  failingPaths.add(new URL(coreUrl).pathname);
+  failingPaths.add(new URL(dateUtilsUrl).pathname);
+  failingPaths.add(new URL(rulesUrl).pathname);
+  failingPaths.add(new URL(viewerUrl).pathname);
+  failingPaths.add(new URL(reportsUrl).pathname);
+  failingPaths.add(new URL(allocationUrl).pathname);
+  failingPaths.add(new URL(fairnessUrl).pathname);
+  failingPaths.add(new URL(uiHelpersUrl).pathname);
+  failingPaths.add(new URL(dashboardUrl).pathname);
+  failingPaths.add(new URL(resultsViewUrl).pathname);
+  failingPaths.add(new URL(managementViewUrl).pathname);
+  failingPaths.add(new URL(dialogViewsUrl).pathname);
+  failingPaths.add(new URL(cloudUrl).pathname);
+  failingPaths.add(new URL(printGatesUrl).pathname);
+  let cssResponsePromise;
+  registered.fetch({
+    request: new Request(cssUrl),
+    respondWith(promise) { cssResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineCss = await cssResponsePromise;
+  assert.equal(offlineCss.status, 200, 'The extracted Exam Control stylesheet must load from cache offline');
+  assert.equal(await offlineCss.text(), 'network:/student-absence-system/exam-command.css');
+
+  let coreResponsePromise;
+  registered.fetch({
+    request: new Request(coreUrl),
+    respondWith(promise) { coreResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineCore = await coreResponsePromise;
+  assert.equal(offlineCore.status, 200, 'Exam Control core utilities/config must load from cache offline');
+  assert.equal(await offlineCore.text(), 'network:/student-absence-system/exam-command-core.js');
+
+  let dateUtilsResponsePromise;
+  registered.fetch({
+    request: new Request(dateUtilsUrl),
+    respondWith(promise) { dateUtilsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDateUtils = await dateUtilsResponsePromise;
+  assert.equal(offlineDateUtils.status, 200, 'Exam Control date/time utilities must load from cache offline');
+  assert.equal(await offlineDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
+
+  let rulesResponsePromise;
+  registered.fetch({
+    request: new Request(rulesUrl),
+    respondWith(promise) { rulesResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineRules = await rulesResponsePromise;
+  assert.equal(offlineRules.status, 200, 'Exam Control teacher-rules module must load from cache offline');
+  assert.equal(await offlineRules.text(), 'network:/student-absence-system/exam-command-rules.js');
+
+  let viewerResponsePromise;
+  registered.fetch({
+    request: new Request(viewerUrl),
+    respondWith(promise) { viewerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineViewer = await viewerResponsePromise;
+  assert.equal(offlineViewer.status, 200, 'Exam Control committee viewer must load from cache offline');
+  assert.equal(await offlineViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
+
+  let reportsResponsePromise;
+  registered.fetch({
+    request: new Request(reportsUrl),
+    respondWith(promise) { reportsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineReports = await reportsResponsePromise;
+  assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
+  assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+
+  let allocationResponsePromise;
+  registered.fetch({
+    request: new Request(allocationUrl),
+    respondWith(promise) { allocationResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineAllocation = await allocationResponsePromise;
+  assert.equal(offlineAllocation.status, 200, 'Exam Control allocation engine must load from cache offline');
+  assert.equal(await offlineAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
+
+  let fairnessResponsePromise;
+  registered.fetch({
+    request: new Request(fairnessUrl),
+    respondWith(promise) { fairnessResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineFairness = await fairnessResponsePromise;
+  assert.equal(offlineFairness.status, 200, 'Exam Control fairness metrics module must load from cache offline');
+  assert.equal(await offlineFairness.text(), 'network:/student-absence-system/exam-command-fairness.js');
+
+  let uiHelpersResponsePromise;
+  registered.fetch({
+    request: new Request(uiHelpersUrl),
+    respondWith(promise) { uiHelpersResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineUiHelpers = await uiHelpersResponsePromise;
+  assert.equal(offlineUiHelpers.status, 200, 'Exam Control UI feedback helpers must load from cache offline');
+  assert.equal(await offlineUiHelpers.text(), 'network:/student-absence-system/exam-command-ui-helpers.js');
+
+  let dashboardResponsePromise;
+  registered.fetch({
+    request: new Request(dashboardUrl),
+    respondWith(promise) { dashboardResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDashboard = await dashboardResponsePromise;
+  assert.equal(offlineDashboard.status, 200, 'Exam Control dashboard renderer must load from cache offline');
+  assert.equal(await offlineDashboard.text(), 'network:/student-absence-system/exam-command-dashboard.js');
+
+  let resultsViewResponsePromise;
+  registered.fetch({
+    request: new Request(resultsViewUrl),
+    respondWith(promise) { resultsViewResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineResultsView = await resultsViewResponsePromise;
+  assert.equal(offlineResultsView.status, 200, 'Exam Control results renderer must load from cache offline');
+  assert.equal(await offlineResultsView.text(), 'network:/student-absence-system/exam-command-results-view.js');
+
+  let managementViewResponsePromise;
+  registered.fetch({
+    request: new Request(managementViewUrl),
+    respondWith(promise) { managementViewResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineManagementView = await managementViewResponsePromise;
+  assert.equal(offlineManagementView.status, 200, 'Exam Control management view must load from cache offline');
+  assert.equal(await offlineManagementView.text(), 'network:/student-absence-system/exam-command-management-view.js');
+
+  let cloudResponsePromise;
+  registered.fetch({
+    request: new Request(cloudUrl),
+    respondWith(promise) { cloudResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineCloud = await cloudResponsePromise;
+  assert.equal(offlineCloud.status, 200, 'Exam Control cloud/session module must load from cache offline');
+  assert.equal(await offlineCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
+
+  let printGatesResponsePromise;
+  registered.fetch({
+    request: new Request(printGatesUrl),
+    respondWith(promise) { printGatesResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlinePrintGates = await printGatesResponsePromise;
+  assert.equal(offlinePrintGates.status, 200, 'Exam Control print gate calculator must load from cache offline');
+  assert.equal(await offlinePrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
+
+  let dialogViewsResponsePromise;
+  registered.fetch({
+    request: new Request(dialogViewsUrl),
+    respondWith(promise) { dialogViewsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDialogViews = await dialogViewsResponsePromise;
+  assert.equal(offlineDialogViews.status, 200, 'Exam Control dialog views must load from cache offline');
+  assert.equal(await offlineDialogViews.text(), 'network:/student-absence-system/exam-command-dialog-views.js');
+
   const homeUrl = scope + 'index.html';
   const examUrl = scope + 'exam-command.html';
   const missingUrl = scope + 'offline-page.html';

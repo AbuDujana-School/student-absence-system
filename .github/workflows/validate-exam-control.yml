@@ -4,6 +4,21 @@ on:
   pull_request:
     paths:
       - "exam-command.html"
+      - "exam-command.css"
+      - "exam-command-core.js"
+      - "exam-command-cloud.js"
+      - "exam-command-print-gates.js"
+      - "exam-command-date-utils.js"
+      - "exam-command-dashboard.js"
+      - "exam-command-results-view.js"
+      - "exam-command-management-view.js"
+      - "exam-command-dialog-views.js"
+      - "exam-command-rules.js"
+      - "exam-command-viewer.js"
+      - "exam-command-reports.js"
+      - "exam-command-allocation.js"
+      - "exam-command-ui-helpers.js"
+      - "exam-command-fairness.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -11,6 +26,7 @@ on:
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
+      - ".github/scripts/test-exam-command-assets.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -21,6 +37,21 @@ on:
       - "feature/exam-command-isolation-20261209"
     paths:
       - "exam-command.html"
+      - "exam-command.css"
+      - "exam-command-core.js"
+      - "exam-command-cloud.js"
+      - "exam-command-print-gates.js"
+      - "exam-command-date-utils.js"
+      - "exam-command-dashboard.js"
+      - "exam-command-results-view.js"
+      - "exam-command-management-view.js"
+      - "exam-command-dialog-views.js"
+      - "exam-command-rules.js"
+      - "exam-command-viewer.js"
+      - "exam-command-reports.js"
+      - "exam-command-allocation.js"
+      - "exam-command-ui-helpers.js"
+      - "exam-command-fairness.js"
       - "exam-control-integration.js"
       - "index.html"
       - "sw.js"
@@ -28,6 +59,7 @@ on:
       - ".github/scripts/test-exam-readonly.cjs"
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
+      - ".github/scripts/test-exam-command-assets.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -50,11 +82,26 @@ jobs:
         run: |
           set -euo pipefail
           node --check exam-control-integration.js
+          node --check exam-command-core.js
+          node --check exam-command-cloud.js
+          node --check exam-command-print-gates.js
+          node --check exam-command-date-utils.js
+          node --check exam-command-dashboard.js
+          node --check exam-command-results-view.js
+          node --check exam-command-management-view.js
+          node --check exam-command-dialog-views.js
+          node --check exam-command-rules.js
+          node --check exam-command-viewer.js
+          node --check exam-command-reports.js
+          node --check exam-command-allocation.js
+          node --check exam-command-ui-helpers.js
+          node --check exam-command-fairness.js
           python3 - <<'PY'
           import re
           from pathlib import Path
 
           html = Path("exam-command.html").read_text(encoding="utf-8")
+          cloud = Path("exam-command-cloud.js").read_text(encoding="utf-8")
           scripts = re.findall(r"<script\b([^>]*)>([\s\S]*?)</script\s*>", html, re.I)
           inline = [body for attrs, body in scripts if not re.search(r"\bsrc\s*=", attrs, re.I) and body.strip()]
           if not inline:
@@ -62,11 +109,11 @@ jobs:
           Path("/tmp/exam-command-inline.js").write_text(inline[-1], encoding="utf-8")
           if html.count('id="exam-boot-overlay"') != 1:
               raise SystemExit("Exam boot overlay is missing or duplicated")
-          if "exam_control_local_cache_v1" not in html:
+          if "exam_control_local_cache_v1" not in cloud:
               raise SystemExit("Isolated recovery cache key is missing")
           if "exam_invigilation_v5" not in html:
               raise SystemExit("Legacy recovery key must remain available")
-          if "exam-control" not in html:
+          if "exam-control" not in html + cloud:
               raise SystemExit("Cloud exam-control endpoint integration is missing")
           edge = Path("supabase/functions/exam-control/index.ts").read_text(encoding="utf-8")
           if 'new Response(null, { status: 204, headers: corsHeaders })' not in edge:
@@ -103,6 +150,7 @@ jobs:
           set -euo pipefail
           node --check sw.js
           node .github/scripts/test-sw-navigation.cjs
+          node .github/scripts/test-exam-command-assets.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
           node .github/scripts/test-exam-committees-view.cjs

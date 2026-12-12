@@ -5,19 +5,51 @@ on:
     branches: [main]
     paths:
       - 'exam-command.html'
+      - 'exam-command.css'
+      - 'exam-command-core.js'
+      - 'exam-command-cloud.js'
+      - 'exam-command-print-gates.js'
+      - 'exam-command-date-utils.js'
+      - 'exam-command-dashboard.js'
+      - 'exam-command-results-view.js'
+      - 'exam-command-management-view.js'
+      - 'exam-command-dialog-views.js'
+      - 'exam-command-rules.js'
+      - 'exam-command-viewer.js'
+      - 'exam-command-reports.js'
+      - 'exam-command-allocation.js'
+      - 'exam-command-ui-helpers.js'
+      - 'exam-command-fairness.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
+      - '.github/scripts/test-exam-command-assets.cjs'
       - '.github/workflows/exam-committees-regression.yml'
   push:
     branches: ['feature/exam-teacher-directory-redesign']
     paths:
       - 'exam-command.html'
+      - 'exam-command.css'
+      - 'exam-command-core.js'
+      - 'exam-command-cloud.js'
+      - 'exam-command-print-gates.js'
+      - 'exam-command-date-utils.js'
+      - 'exam-command-dashboard.js'
+      - 'exam-command-results-view.js'
+      - 'exam-command-management-view.js'
+      - 'exam-command-dialog-views.js'
+      - 'exam-command-rules.js'
+      - 'exam-command-viewer.js'
+      - 'exam-command-reports.js'
+      - 'exam-command-allocation.js'
+      - 'exam-command-ui-helpers.js'
+      - 'exam-command-fairness.js'
       - 'exam-control-integration.js'
       - 'index.html'
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
+      - '.github/scripts/test-exam-command-assets.cjs'
       - '.github/workflows/exam-committees-regression.yml'
 
 permissions:
@@ -36,6 +68,20 @@ jobs:
       - name: Syntax-check JavaScript files
         run: |
           node --check exam-control-integration.js
+          node --check exam-command-core.js
+          node --check exam-command-cloud.js
+          node --check exam-command-print-gates.js
+          node --check exam-command-date-utils.js
+          node --check exam-command-dashboard.js
+          node --check exam-command-results-view.js
+          node --check exam-command-management-view.js
+          node --check exam-command-dialog-views.js
+          node --check exam-command-rules.js
+          node --check exam-command-viewer.js
+          node --check exam-command-reports.js
+          node --check exam-command-allocation.js
+          node --check exam-command-ui-helpers.js
+          node --check exam-command-fairness.js
           node --check sw.js
           node --check .github/scripts/test-exam-committees-view.cjs
       - name: Syntax-check inline JavaScript in HTML
@@ -59,5 +105,7 @@ jobs:
             console.log(file + ': ' + count + ' inline script(s) parsed');
           }
           NODE
+      - name: Run Exam Control asset-boundary tests
+        run: node .github/scripts/test-exam-command-assets.cjs
       - name: Run exam committees regression tests
         run: node .github/scripts/test-exam-committees-view.cjs

@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const html = fs.readFileSync('exam-command.html', 'utf8');
+const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSync('exam-command-cloud.js', 'utf8');
 assert.ok(
   html.includes('!/^\\/student-absence-system(?:\\/|$)/.test(location.pathname);'),
   'The exam page must enforce the official GitHub Pages project path, not only the shared hostname'

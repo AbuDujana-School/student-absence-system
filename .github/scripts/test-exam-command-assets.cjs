@@ -1,0 +1,454 @@
+#!/usr/bin/env node
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('exam-command.html', 'utf8');
+const css = fs.readFileSync('exam-command.css', 'utf8');
+const core = fs.readFileSync('exam-command-core.js', 'utf8');
+const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
+const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
+const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
+const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
+const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
+const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
+const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
+const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
+const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
+const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
+const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
+const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
+const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
+const sw = fs.readFileSync('sw.js', 'utf8');
+
+const stylesheetHref = './exam-command.css?v=20261212-external-styles-2';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-5';
+const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
+const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-3';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
+assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one external stylesheet');
+assert.ok(html.includes('href="' + stylesheetHref + '"'),
+  'Exam Control must use the versioned same-origin stylesheet URL');
+assert.equal((html.match(/<script[^>]+exam-command-core\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone core script');
+assert.ok(html.includes('src="' + coreScriptHref + '"'),
+  'Exam Control must load the versioned same-origin core script');
+assert.equal(html.split(dateUtilsScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone date/time utilities module');
+assert.ok(html.includes('src="' + dateUtilsScriptHref + '"'),
+  'Exam Control must load the versioned date/time utilities script');
+assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && html.indexOf(dateUtilsScriptHref) < html.indexOf(rulesScriptHref),
+  'Date/time utilities must load after core and before teacher rules and the main application');
+for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey', 'formatExamCloudLastSync']) {
+  assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
+}
+assert.ok(!html.includes('function formatExamCloudLastSync('),
+  'Cloud sync timestamp formatting must not be duplicated in the main HTML');
+assert.ok(cloud.includes('function getExamCloudLastSyncedAt(') && cloud.includes('function markExamCloudSyncSuccess('),
+  'Cloud sync timestamp storage read/write must remain in the standalone cloud/session module');
+assert.ok(!html.includes('function getExamCloudLastSyncedAt(') && !html.includes('function markExamCloudSyncSuccess('),
+  'Cloud sync timestamp storage functions must not be duplicated in the main HTML');
+assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
+  'Date formatting must not move cloud sync storage access into the utility module');
+assert.ok(core.includes('function getG11SubjectKeys('),
+  'Core must retain the canonical Grade 11 subject-key mapper used by committee rules');
+assert.ok(!html.includes('function getG11SubjectKeys('),
+  'The Grade 11 subject-key helper must not be duplicated in the main HTML');
+assert.ok(rules.includes('getG11SubjectKeys('),
+  'Teacher/committee rules must retain access to the canonical Grade 11 subject-key mapper');
+assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
+  'Date/time utilities must remain independent of application state, storage and authorization');
+assert.ok(dashboard.includes('function renderCommandTimeline('),
+  'Timeline rendering must remain in the dashboard module');
+assert.ok(reports.includes('function getSelectedPrintDates('),
+  'Report module must retain selected print-date range parsing');
+assert.ok(!html.includes('function getSelectedPrintDates('),
+  'Selected print-date parsing must not be duplicated in main HTML');
+assert.ok(html.includes('function executePrintForSelectedDates(') && html.includes('function shareMonitorListToWhatsApp('),
+  'Print execution and permission-gated WhatsApp sharing orchestration must remain in the main application');
+assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
+  'Core utility/config declarations must execute before the teacher-rules module');
+assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone teacher-rules module');
+assert.ok(html.includes('src="' + rulesScriptHref + '"'),
+  'Exam Control must load the versioned same-origin teacher-rules script');
+assert.ok(html.indexOf(rulesScriptHref) < html.indexOf(viewerScriptHref),
+  'Teacher parsing and constraint rules must load before the committee viewer');
+assert.ok(html.indexOf(coreScriptHref) < html.indexOf(viewerScriptHref),
+  'Core utility/config declarations must execute before the read-only viewer');
+assert.equal((html.match(/<script[^>]+exam-command-viewer\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone read-only viewer script');
+assert.ok(html.includes('src="' + viewerScriptHref + '"'),
+  'Exam Control must load the versioned same-origin read-only viewer script');
+assert.ok(html.indexOf(viewerScriptHref) < html.indexOf(reportsScriptHref),
+  'Read-only viewer must load before the print/report engine');
+assert.equal((html.match(/<script[^>]+exam-command-reports\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone print/report engine');
+assert.ok(html.includes('src="' + reportsScriptHref + '"'),
+  'Exam Control must load the versioned same-origin print/report engine');
+assert.ok(html.indexOf(reportsScriptHref) < html.indexOf(allocationScriptHref),
+  'Print/report engine must load before the allocation engine');
+assert.equal((html.match(/<script[^>]+exam-command-allocation\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one standalone allocation engine');
+assert.ok(html.includes('src="' + allocationScriptHref + '"'),
+  'Exam Control must load the versioned same-origin allocation engine');
+assert.equal(html.split(fairnessScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone fairness metrics module');
+assert.ok(html.includes('src="' + fairnessScriptHref + '"'),
+  'Exam Control must load the versioned fairness metrics script');
+assert.ok(html.indexOf(allocationScriptHref) < html.indexOf(fairnessScriptHref),
+  'Fairness metrics must load after the allocation module');
+assert.doesNotMatch(html, /function computeFairnessMetrics\(/,
+  'Pure fairness metrics must not be duplicated in the inline HTML');
+assert.match(fairness, /function computeFairnessMetrics\(/,
+  'Fairness module must retain the pure fairness metrics function');
+assert.ok(html.includes('state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);'),
+  'Derived-state orchestration must continue to publish computed fairness metrics');
+assert.ok(!fairness.includes('state.') && !fairness.includes('StorageManager') && !fairness.includes('requireExamManageAccess'),
+  'Pure fairness module must not read or write application state, storage or authorization');
+assert.equal(html.split(uiHelpersScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone UI feedback helper script');
+assert.ok(html.includes('src="' + uiHelpersScriptHref + '"'),
+  'Exam Control must load the versioned UI feedback helper script');
+assert.ok(html.indexOf(allocationScriptHref) < html.indexOf(uiHelpersScriptHref),
+  'Allocation must load before the independent UI feedback helpers');
+assert.equal(html.split(dashboardScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone dashboard renderer module');
+assert.ok(html.includes('src="' + dashboardScriptHref + '"'),
+  'Exam Control must load the versioned dashboard renderer script');
+assert.equal(html.split(resultsViewScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone results view module');
+assert.ok(html.includes('src="' + resultsViewScriptHref + '"'),
+  'Exam Control must load the versioned results view script');
+assert.equal(html.split(managementViewScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone management view module');
+assert.ok(html.includes('src="' + managementViewScriptHref + '"'),
+  'Exam Control must load the versioned management view script');
+assert.ok(html.indexOf(resultsViewScriptHref) < html.indexOf(managementViewScriptHref) &&
+  html.indexOf(managementViewScriptHref) < html.indexOf(dialogViewsScriptHref) &&
+  html.indexOf(dialogViewsScriptHref) < html.lastIndexOf('<script>'),
+  'Dialog view renderers must load after management views and before inline orchestration');
+assert.equal(html.split(dialogViewsScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone dialog view module');
+assert.ok(html.includes('src="' + dialogViewsScriptHref + '"'),
+  'Exam Control must load the versioned dialog view script');
+assert.equal(html.split(cloudScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone cloud/session module');
+assert.ok(html.includes('src="' + cloudScriptHref + '"'),
+  'Exam Control must load the versioned cloud/session module');
+assert.ok(html.indexOf(dialogViewsScriptHref) < html.indexOf(cloudScriptHref) &&
+  html.indexOf(cloudScriptHref) < html.indexOf(printGatesScriptHref) &&
+  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
+  'Print gate calculator must load after cloud/view modules and before the main application orchestrator');
+assert.equal(html.split(printGatesScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone print gate calculator');
+assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
+  'Exam Control must load the versioned print gate calculator');
+for (const helper of [
+  'readExamLocalCache','writeExamLocalCache','canonicalExamJson','exportExamLocalRecovery',
+  'getExamCloudLastSyncedAt','markExamCloudSyncSuccess','setExamCloudStatus',
+  'requestExamControlSessionFromBroadcastChannel','requestExamControlSessionFromOpener',
+  'requireExamManageAccess','examControlRequest','queueExamCloudSave','flushExamCloudSave',
+  'bootExamCloud','executeExamControlReset','revalidateExamAccess','applyExamReadOnlyMode'
+]) {
+  assert.match(cloud, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
+    'Cloud/session module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
+    'Cloud/session function must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
+  'Official-origin/API configuration must remain in the cloud module');
+assert.ok(
+  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("if (document.visibilityState === 'visible') revalidateExamAccess();") &&
+  cloud.includes("}, 60000);"),
+  'Cloud session module must revalidate exam access every 60 seconds'
+);
+assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
+  'Canonical app state and local persistence serializer must remain in the main application');
+assert.ok(html.includes('bootExamCloud();'),
+  'The main application must retain its original cloud boot call');
+assert.ok(!cloud.includes('const StorageManager =') && !cloud.includes('let state ='),
+  'Cloud/session module must not own or recreate app state or StorageManager');
+for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
+  assert.ok(dialogViews.includes('function ' + helper + '('), 'Dialog view module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Dialog renderer must not be duplicated in main HTML: ' + helper);
+}
+assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
+  html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
+  'Dialog open/commit and final eligibility checks must remain in the main application');
+assert.ok(!dialogViews.includes('StorageManager.save(') && !dialogViews.includes('function commitDutyExchange(') &&
+  !dialogViews.includes('function openSwapModal(') && !dialogViews.includes('function runDistribution('),
+  'Dialog views must not absorb persistence, authorization actions or allocation orchestration');
+assert.ok(managementView.includes('function getFilteredTeachersList('),
+  'Management view must retain read-only teacher directory filtering');
+assert.ok(!html.includes('function getFilteredTeachersList('),
+  'Teacher directory filter projection must not be duplicated in the main HTML');
+assert.ok(managementView.includes('filtered=getFilteredTeachersList()'),
+  'Teacher renderer must use the extracted filter projection');
+assert.ok(html.includes('function importSchoolTeacherDirectory('),
+  'School directory import and state mutation must remain in the main application');
+assert.ok(managementView.includes('function getG11SectionSetting('),
+  'Management view must retain the read-only Grade 11 section settings projection');
+assert.ok(!html.includes('function getG11SectionSetting('),
+  'Grade 11 section view helper must not be duplicated in the main HTML');
+assert.ok(html.includes('getG11SectionSetting(state.examSchedule.find(item => item.id === id), num)'),
+  'Grade 11 state-action handler must continue to use the shared view projection');
+assert.ok(core.includes('function normalizeG11ClassSettings('),
+  'Grade 11 settings sanitizer must remain in the core hydration utilities');
+for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager', 'renderTeachers']) {
+  assert.ok(managementView.includes('function ' + helper + '('), 'Management view must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Management renderer must not be duplicated in main HTML: ' + helper);
+}
+assert.ok(html.includes('function openScheduleManager(') &&
+  html.includes('function saveScheduleManager(') &&
+  managementView.includes('function getFilteredTeachersList(') &&
+  html.includes('function renderAll('),
+  'Schedule open/save and renderAll orchestration must remain in HTML while teacher filtering belongs to management view');
+assert.ok(!managementView.includes('function openScheduleManager(') &&
+  !managementView.includes('function saveScheduleManager(') &&
+  !managementView.includes('function runDistribution(') &&
+  !managementView.includes('StorageManager.save('),
+  'Management view must not absorb state mutation, saving or allocation orchestration');
+assert.ok(html.indexOf(dashboardScriptHref) < html.indexOf(resultsViewScriptHref) && html.indexOf(resultsViewScriptHref) < html.lastIndexOf('<script>'),
+  'Results renderers must load after dashboard and before inline render orchestration');
+for (const helper of ['renderResults','renderDailySummary','renderFairnessChart','renderFilteredTables']) {
+  assert.ok(resultsView.includes('function ' + helper + '('), 'Results view must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Results renderer must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(html.includes('function renderAll(') && managementView.includes('function renderTeachers('),
+  'Full-app orchestration must remain in HTML while teacher rendering belongs to management view');
+assert.ok(!resultsView.includes('StorageManager.save(') && !resultsView.includes('function runDistribution('),
+  'Results view must not absorb persistence or allocation orchestration');
+assert.ok(html.indexOf(uiHelpersScriptHref) < html.indexOf(dashboardScriptHref) && html.indexOf(dashboardScriptHref) < html.lastIndexOf('<script>'),
+  'Dashboard renderers must load after UI helpers and before inline state/event orchestration');
+for (const helper of ['renderDirtyState','renderHeaderStats','openCommandTimelineSlot','renderCommandTimeline','renderCommandPriorityQueue','renderDashboard','renderStage']) {
+  assert.ok(dashboard.includes('function ' + helper + '('), 'Dashboard module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Dashboard renderer must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(dashboard.includes('let activeCommandTimelineDate = null;') && dashboard.includes('let commandTimelineSlots = new Map();'),
+  'Timeline view state must remain with its dashboard renderer');
+assert.ok(!dashboard.includes('StorageManager.save(') && !dashboard.includes('function runDistribution('),
+  'Dashboard module must not absorb persistence or allocation orchestration');
+assert.ok(managementView.includes('function renderScheduleManager(') &&
+  managementView.includes('function renderG11SectionSettingsEditor(') &&
+  html.includes('function openScheduleManager(') && html.includes('function saveScheduleManager(') &&
+  html.includes('function openCommitteeModal('),
+  'Schedule renderers must be separate while schedule mutation and committee actions remain in the application');
+assert.ok(html.indexOf(uiHelpersScriptHref) < html.lastIndexOf('<script>'),
+  'UI feedback helpers must be available before inline dashboard and event initialization');
+assert.ok(!html.includes('function showToast('), 'Toast rendering must not be duplicated in the inline HTML');
+assert.ok(!html.includes('function copyTextSafe('), 'Clipboard helper must not be duplicated in the inline HTML');
+assert.ok(!html.includes('function fallbackCopy('), 'Clipboard fallback must not be duplicated in the inline HTML');
+assert.ok(uiHelpers.includes('function showToast('), 'External UI helper must retain the toast renderer');
+assert.ok(uiHelpers.includes('function copyTextSafe('), 'External UI helper must retain safe clipboard copying');
+assert.ok(uiHelpers.includes('function fallbackCopy('), 'External UI helper must retain the clipboard fallback');
+for (const helper of ['populateSubjectDropdowns', 'setCommandKpiNumber']) {
+  assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'UI function must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(uiHelpers.includes('const commandKpiAnimationFrames = new WeakMap();'),
+  'KPI animation bookkeeping must stay with the stateless UI helper');
+assert.ok(managementView.includes('function renderTeachers(') && html.includes('function renderAll('),
+  'Teacher rendering must be in management view while full-app render orchestration stays in HTML');
+assert.ok(resultsView.includes('function renderResults('),
+  'Results rendering must remain in the extracted results view module');
+assert.ok(dashboard.includes('function renderDashboard('),
+  'Dashboard render orchestration must remain in the extracted dashboard module');
+for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGroupTheme']) {
+  assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI helpers must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
+}
+assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
+  'Teacher-directory presentation helpers must remain independent from application state and authorization');
+assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
+  'UI feedback helpers must remain independent of application state, storage and authorization');
+assert.ok(html.includes('function openConfirmModal(') && html.includes('function markDistributionDirty(') && html.includes('function logAudit('),
+  'State-aware UI actions must remain in the main application script');
+assert.ok(html.indexOf(allocationScriptHref) < html.lastIndexOf('<script>'),
+  'AllocationEngine must be available before the inline runDistribution orchestration');
+
+for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'ExamConfig']) {
+  assert.ok(core.includes('const ' + declaration),
+    'External core script must retain ' + declaration);
+}
+for (const declaration of ['EXAM_COMMITTEES_VIEWER_MODE', 'SecurityUtils', 'ExamConfig']) {
+  assert.doesNotMatch(html, new RegExp('const\\s+' + declaration + '\\b'),
+    'Main HTML must not duplicate the extracted ' + declaration + ' declaration');
+}
+assert.match(core, /function getClassLabel\(/,
+  'Core configuration must retain class-label mapping');
+assert.match(core, /function replaceSchedule\(/,
+  'Core configuration must retain canonical schedule replacement');
+for (const helper of ['defaultG11Selection', 'defaultG11CommitteeSubjects', 'makeSampleTeachers', 'toTeacherAssignmentRecord', 'normalizeG11ClassSettings']) {
+  assert.match(core, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Core module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Default factory must not be duplicated in main HTML: ' + helper);
+}
+assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
+for (const helper of ['normalizeTeacherDirectoryName', 'classifySchoolDepartment', 'stableSchoolTeacherId', 'getTeacherDirectoryGroups']) {
+  assert.ok(rules.includes('function ' + helper + '('), 'Teacher-rules module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Teacher directory pure helper must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(html.includes('async function readSchoolTeacherDirectory(') && html.includes('async function importSchoolTeacherDirectory('),
+  'School teacher directory read/import handlers must remain in the main application');
+assert.ok(managementView.includes('function getFilteredTeachersList(') &&
+  !html.includes('function getFilteredTeachersList('),
+  'Teacher filtering must remain a read-only projection in the management view, not the main application');
+assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
+assert.ok(rules.includes('function getMonitorSelectionReason('), 'Teacher-rules module must retain monitor selection explanation rules');
+assert.ok(!html.includes('function getMonitorSelectionReason('), 'Monitor selection explanation must not be duplicated in the main HTML');
+const reasonStart = rules.indexOf('function getMonitorSelectionReason(');
+const reasonEnd = rules.indexOf('// Pure teacher-directory normalization', reasonStart);
+const reasonSource = rules.slice(reasonStart, reasonEnd);
+assert.ok(reasonSource.includes('teacherStats') && reasonSource.includes('releaseMap'), 'Monitor selection explanation must accept its dependencies explicitly');
+assert.ok(!reasonSource.includes('state.') && !reasonSource.includes('StorageManager'), 'Monitor selection explanation must not read global state or storage');
+assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
+assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
+assert.doesNotMatch(html, /const ConstraintValidator = \{/, 'Constraint validation must not be duplicated in the HTML');
+
+for (const declaration of ['function setupExamViewer(', 'function renderExamViewer(', 'function getExamViewerRecords(']) {
+  assert.ok(viewer.includes(declaration), 'Extracted viewer must retain ' + declaration);
+}
+assert.doesNotMatch(html, /function setupExamViewer\(/,
+  'Read-only viewer functions must not be duplicated in the main HTML');
+assert.doesNotMatch(viewer, /\bstate(?:\.[A-Za-z_$][\w$]*){1,3}\s*(?:\+\+|--|(?:\+|-|\*|\/)\s*=|=(?!=))/,
+  'The committee viewer module must remain read-only with respect to shared application state');
+assert.match(reports, /function buildOfficialHeaderHtml\(/,
+  'The external report engine must retain the official printable report header');
+assert.match(reports, /function buildMonitorWhatsAppMessage\(/,
+  'The report engine must retain the pure WhatsApp monitor-list formatter');
+assert.doesNotMatch(html, /function buildMonitorWhatsAppMessage\(/,
+  'The WhatsApp message formatter must not be duplicated in the main HTML');
+assert.match(html, /function shareMonitorListToWhatsApp\(/,
+  'Permission-gated WhatsApp sharing must remain in the main application');
+assert.match(reports, /function renderPrintArea\(/,
+  'The external report engine must retain the print renderer');
+assert.match(reports, /function renderPrintGateChecklist\(/,
+  'The external report engine must retain the print-gate presentation');
+assert.match(reports, /function updatePrintCenterSummary\(state\)/,
+  'The external report engine must receive the canonical application state for print-center updates');
+assert.match(reports, /function renderPrintGateChecklist\(state\)/,
+  'The print-gate checklist renderer must receive the canonical application state explicitly');
+assert.match(reports, /const gates = getPrintGateResults\(state\)/,
+  'The report engine must pass the supplied state to the pure print-gate calculator');
+assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
+  'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
+assert.match(html, /renderPrintGateChecklist\(state\)/,
+  'The print permission guard must pass the canonical state to the checklist renderer');
+assert.match(html, /updatePrintCenterSummary\(state\)/,
+  'Every print-center update must receive the canonical state explicitly');
+assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
+  'Print gate presentation must not be duplicated in main HTML');
+assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
+  'Print center summary must not be duplicated in main HTML');
+assert.match(printGates, /function getPrintGateResults\(state\)/,
+  'The standalone print gate module must calculate approval gates from an explicit state snapshot');
+assert.doesNotMatch(printGates, /\b(?:StorageManager|document|window|localStorage|requireExamManageAccess)\b/,
+  'The print gate calculator must not access persistence, the DOM, browser storage or authorization');
+assert.doesNotMatch(printGates, /\bstate\.[A-Za-z_$][\w$]*\s*=(?!=)/,
+  'The print gate calculator must not mutate the supplied application state');
+assert.ok(html.includes('getPrintGateResults(state)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+  'The main app must pass its current state to the extracted calculator and retain print permission/execution orchestration');
+assert.doesNotMatch(html, /function getPrintGateResults\(/,
+  'Print gate calculation must not be duplicated in the main HTML');
+assert.match(reports, /pageStyle\.textContent\s*=/,
+  'Print orientation and margin changes must continue to update the dynamic print stylesheet');
+assert.doesNotMatch(html, /function renderPrintArea\(/,
+  'The print renderer must not be duplicated in the main HTML');
+assert.match(allocation, /const AllocationEngine = \{/,
+  'The external allocation module must retain the deterministic allocation engine');
+assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
+  'The allocation engine must retain its strategy entry point');
+assert.match(html, /function runDistribution\(/,
+  'The persistence and distribution orchestration must remain in the main app');
+assert.doesNotMatch(html, /const AllocationEngine = \{/,
+  'The AllocationEngine object must not be duplicated in the main HTML');
+assert.doesNotMatch(allocation, /function runDistribution\(/,
+  'The external allocation module must not absorb the persistence orchestration');
+assert.doesNotMatch(allocation, /\bstate(?:\.[A-Za-z_$][\w$]*){1,3}\s*(?:\+\+|--|(?:\+|-|\*|\/)\s*=|=(?!=))/,
+  'The extracted allocation engine must not write directly to shared state');
+
+const inlineStyles = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)];
+assert.equal(inlineStyles.length, 1,
+  'Only the dynamic print stylesheet may remain inline');
+assert.match(inlineStyles[0][1], /id=["']print-page-style["']/,
+  'The dynamic print stylesheet ID must remain available');
+assert.match(reports, /getElementById\(['"]print-page-style['"]\)/,
+  'The external print engine must retain the dynamic print stylesheet reference');
+assert.doesNotMatch(inlineStyles[0][2], /button#btn-exam-refresh#btn-exam-refresh/,
+  'Static light-theme header contrast rules must not remain in the dynamic print stylesheet');
+assert.match(css, /body\.theme-light button#btn-exam-refresh#btn-exam-refresh[\s\S]*?button#btn-back-school#btn-back-school/,
+  'Static light-theme header contrast rules must live in the external stylesheet');
+
+for (const selector of [
+  '.exam-command-header',
+  '.exam-viewer-card[data-grade-tone="grade9"]',
+  '#allocation-policy-overview',
+  'body.theme-light #exam-viewer-root',
+  '#tab-teachers #teacher-group-overview'
+]) {
+  assert.ok(css.includes(selector), 'Extracted stylesheet is missing ' + selector);
+}
+assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
+assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
+
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v137['"]/,
+  'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
+const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
+assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
+assert.ok(assetsMatch[1].includes(stylesheetHref),
+  'Service Worker must precache the exact versioned stylesheet URL');
+assert.ok(assetsMatch[1].includes(dateUtilsScriptHref),
+  'Service Worker must precache the exact versioned date/time utilities URL');
+assert.ok(assetsMatch[1].includes(coreScriptHref),
+  'Service Worker must precache the exact versioned core script URL');
+assert.ok(assetsMatch[1].includes(rulesScriptHref),
+  'Service Worker must precache the exact versioned teacher-rules script URL');
+assert.ok(assetsMatch[1].includes(viewerScriptHref),
+  'Service Worker must precache the exact versioned viewer script URL');
+assert.ok(assetsMatch[1].includes(reportsScriptHref),
+  'Service Worker must precache the exact versioned reports script URL');
+assert.ok(assetsMatch[1].includes(allocationScriptHref),
+  'Service Worker must precache the exact versioned allocation script URL');
+assert.ok(assetsMatch[1].includes(fairnessScriptHref),
+  'Service Worker must precache the exact versioned fairness metrics script URL');
+assert.ok(assetsMatch[1].includes(resultsViewScriptHref),
+  'Service Worker must precache the exact versioned results view URL');
+assert.ok(assetsMatch[1].includes(managementViewScriptHref),
+  'Service Worker must precache the exact versioned management view URL');
+assert.ok(assetsMatch[1].includes(dialogViewsScriptHref),
+  'Service Worker must precache the exact versioned dialog view URL');
+assert.ok(assetsMatch[1].includes(dashboardScriptHref),
+  'Service Worker must precache the exact versioned dashboard renderer URL');
+assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
+  'Service Worker must precache the exact versioned UI feedback helper URL');
+assert.ok(assetsMatch[1].includes(cloudScriptHref),
+  'Service Worker must precache the exact versioned cloud/session script URL');
+assert.ok(assetsMatch[1].includes(printGatesScriptHref),
+  'Service Worker must precache the exact versioned print gate calculator URL');
+assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
+  'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
+
+console.log('Exam Control external asset and offline stylesheet tests passed.');

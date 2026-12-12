@@ -36,10 +36,90 @@ function jsonResponse(route, status, body) {
   });
 }
 
+function installExamBootDiagnostics() {
+  window.__examControlDiagnostics = { requests: [], errors: [] };
+  window.__examControlIntervalDelays = [];
+  window.addEventListener("error", event => {
+    window.__examControlDiagnostics.errors.push({
+      type: "error",
+      message: String(event.message || ""),
+      file: String(event.filename || ""),
+      line: Number(event.lineno || 0)
+    });
+  });
+  window.addEventListener("unhandledrejection", event => {
+    window.__examControlDiagnostics.errors.push({
+      type: "unhandledrejection",
+      message: String(event.reason?.stack || event.reason?.message || event.reason || "")
+    });
+  });
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const url = typeof args[0] === "string" ? args[0] : String(args[0]?.url || "");
+    let action = "";
+    try { action = JSON.parse(args[1]?.body || "{}").action || ""; } catch (_) {}
+    try {
+      const response = await nativeFetch(...args);
+      window.__examControlDiagnostics.requests.push({ url, action, status: response.status });
+      return response;
+    } catch (error) {
+      window.__examControlDiagnostics.requests.push({ url, action, error: String(error?.message || error) });
+      throw error;
+    }
+  };
+
+  const nativeSetInterval = window.setInterval.bind(window);
+  window.setInterval = (callback, delay, ...args) => {
+    window.__examControlIntervalDelays.push(Number(delay));
+    return nativeSetInterval(callback, delay, ...args);
+  };
+
+  const snapshot = () => {
+    if (!document.body?.classList.contains("exam-booting")) return;
+    const symbols = {};
+    for (const name of ["EXAM_CONTROL_IS_PREVIEW", "examCloudAccess", "examCloudRevision"]) {
+      try { symbols[name] = typeof eval(name); } catch (_) { symbols[name] = "unreadable"; }
+    }
+    console.error("__EXAM_CONTROL_BOOT_DIAGNOSTIC__" + JSON.stringify({
+      bodyClass: document.body.className,
+      bootTitle: document.getElementById("exam-boot-title")?.textContent || "",
+      bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
+      scripts: [...document.scripts].map(script => script.src ? script.src.split("/").pop() : "inline"),
+      symbols,
+      requests: window.__examControlDiagnostics.requests,
+      errors: window.__examControlDiagnostics.errors
+    }));
+  };
+  window.setTimeout(snapshot, 3500);
+  window.setTimeout(snapshot, 8000);
+}
+
+function attachExamDiagnostics(targetPage) {
+  targetPage.on("pageerror", error => {
+    console.error("[Exam Control pageerror]", error.stack || error.message);
+  });
+  targetPage.on("console", message => {
+    if (message.type() === "error" &&
+        (/__EXAM_CONTROL_BOOT_DIAGNOSTIC__|exam-command|exam-control|Supabase|ReferenceError|TypeError/i.test(message.text()))) {
+      console.error("[Exam Control console error]", message.text());
+    }
+  });
+  targetPage.on("requestfailed", request => {
+    if (/exam-command|exam-control|supabase/i.test(request.url())) {
+      console.error("[Exam Control request failed]", request.url(), request.failure()?.errorText || "");
+    }
+  });
+}
+
 async function openExam(page, options = {}) {
   const calls = [];
   let saveAttempts = 0;
   const token = options.withToken === false ? "" : "a".repeat(64);
+
+  attachExamDiagnostics(page);
+  page.context().on("page", attachExamDiagnostics);
+  await page.addInitScript(installExamBootDiagnostics);
 
   await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
@@ -173,6 +253,9 @@ async function openSchoolIntegration(page, options = {}) {
   const token = "b".repeat(64);
   let isFrozen = options.frozen === true;
   calls.setFrozen = frozen => { isFrozen = frozen === true; };
+  attachExamDiagnostics(page);
+  page.context().on("page", attachExamDiagnostics);
+  await page.context().addInitScript(installExamBootDiagnostics);
   await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
@@ -230,6 +313,111 @@ async function openSchoolIntegration(page, options = {}) {
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: source.replace("</head>", sessionHandoffProbe + "</head>")
+      });
+    }
+    if (relativePath === "exam-command.css") {
+      return route.fulfill({
+        status: 200,
+        contentType: "text/css; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-core.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-date-utils.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-date-utils.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-rules.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-fairness.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-fairness.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-ui-helpers.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-ui-helpers.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-viewer.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-viewer.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-reports.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-reports.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-allocation.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-dashboard.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-results-view.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-management-view.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-management-view.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-cloud.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-dialog-views.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8")
+      });
+    }
+    if (relativePath === "exam-command-print-gates.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8")
       });
     }
     return route.fulfill({ status: 404, body: "Not found" });
@@ -422,6 +610,45 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
+test("print gate calculation is state-driven and does not mutate the supplied snapshot", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const snapshot = {
+      assignments: [{
+        inv1: { id: "teacher-omani" },
+        inv2: { id: "teacher-expat" }
+      }],
+      teacherStats: [{ id: "teacher-omani" }, { id: "teacher-expat" }],
+      lastValidation: { ok: true, requiresReview: [] },
+      teachers: {
+        omani: [{ id: "teacher-omani", name: "معلم عماني" }],
+        expat: [{ id: "teacher-expat", name: "معلم وافد" }]
+      },
+      standbyPlan: { ok: true, shortages: [] },
+      distributionDirty: false
+    };
+    const before = JSON.stringify(snapshot);
+    const gates = getPrintGateResults(snapshot);
+    const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
+    staleSnapshot.distributionDirty = true;
+    const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
+    return {
+      ids: gates.map(gate => gate.id),
+      allReady: gates.every(gate => gate.ok),
+      unchanged: JSON.stringify(snapshot) === before,
+      staleFreshness: staleFreshness?.ok
+    };
+  });
+
+  expect(result.ids).toEqual(["distribution", "freshness", "validation", "review", "seats", "roster", "standby"]);
+  expect(result.allReady).toBe(true);
+  expect(result.unchanged).toBe(true);
+  expect(result.staleFreshness).toBe(false);
+});
+
+
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
 
@@ -465,12 +692,8 @@ test("teacher with an explicit Exam Control grant can open manager mode without 
 
 test("active exam page revalidates freeze state at a bounded interval", async ({ page }) => {
   await openExam(page, { role: "admin" });
-  const delay = await page.evaluate(() => {
-    const source = [...document.scripts].map(script => script.textContent || "").join("\\n");
-    const match = source.match(/setInterval\(\(\) => \{[\s\S]*?\}, (\d+)\);/);
-    return match ? Number(match[1]) : null;
-  });
-  expect(delay).toBe(60000);
+  const delays = await page.evaluate(() => window.__examControlIntervalDelays || []);
+  expect(delays).toContain(60000);
 });
 
 test("a frozen final-exam module rejects direct links before loading exam data", async ({ page }) => {
@@ -756,6 +979,116 @@ test("Exam Control refuses API access from preview and non-official project path
   for (const target of targets) {
     const origin = new URL(target).origin;
     await page.route(origin + "/**", async (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      const requestedFile = pathname.slice(pathname.lastIndexOf("/") + 1);
+      if (requestedFile === "exam-command-core.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command.css") {
+        return route.fulfill({
+          status: 200,
+          contentType: "text/css; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-date-utils.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-date-utils.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-rules.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-fairness.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-fairness.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-ui-helpers.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-ui-helpers.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-viewer.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-viewer.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-reports.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-reports.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-allocation.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-dashboard.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-results-view.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-management-view.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-management-view.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-cloud.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-dialog-views.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-print-gates.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8")
+        });
+      }
+      if (requestedFile !== "exam-command.html") {
+        return route.fulfill({ status: 404, body: "Not found" });
+      }
       return route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
@@ -1172,6 +1505,12 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card).toContainText("فتح وإدارة اللجان");
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
+    const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
+    const expectedHeadingColor = lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)";
+    await expect.poll(
+      () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
+      { timeout: 3000 }
+    ).toBe(expectedHeadingColor);
     const visualState = await card.evaluate((element) => {
       const heading = element.querySelector("h3");
       const description = element.querySelector("p");
@@ -1192,7 +1531,6 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
         iconHeight: iconRect.height
       };
     });
-    const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
     expect(visualState.cardOpacity).toBe("1");
     expect(visualState.headingOpacity).toBe("1");
     expect(visualState.descriptionOpacity).toBe("1");
@@ -1352,6 +1690,8 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
   await expect(page.locator("#print-area")).not.toContainText("9/1");
 
+  // The report module owns the pure WhatsApp text formatter; the page owns access checks and share action.
+  await expect.poll(() => page.evaluate(() => typeof buildMonitorWhatsAppMessage)).toBe("function");
   // WhatsApp shares the same selected day and only unique assigned monitor names.
   await page.locator("#btn-print-menu").click();
   await page.locator('[data-print-date-mode="tomorrow"]').click();
@@ -1449,6 +1789,130 @@ test("schedule manager shows only the three exam grades and saves a new exam wit
 });
 
 
+test("core default factories preserve Grade 11 setup and sample teacher records without mutating state", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const before = JSON.stringify({
+      g11Selection: state.g11Selection,
+      g11CommitteeSubjects: state.g11CommitteeSubjects,
+      teachers: state.teachers
+    });
+    const selection = defaultG11Selection();
+    const subjects = defaultG11CommitteeSubjects();
+    const subjectKeyCases = {
+      empty: getG11SubjectKeys('   '),
+      geography: getG11SubjectKeys('الجغرافيا الاقتصادية'),
+      civilization: getG11SubjectKeys('الحضارة الإسلامية'),
+      history: getG11SubjectKeys('التاريخ'),
+      lifeSkills: getG11SubjectKeys('المهارات الحياتية'),
+      unknown: getG11SubjectKeys('مادة تجريبية')
+    };
+    const sample = makeSampleTeachers(3, 2);
+    const sourceTeacher = {
+      id: "teacher-17",
+      name: "المعلم السابع عشر",
+      nat: "عماني",
+      subject: "الرياضيات",
+      nationalityNeedsReview: false,
+      classificationNeedsReview: true,
+      directoryGroup: "math",
+      directoryGroupLabel: "معلمو الرياضيات",
+      excludedDates: ["2026/12/20"],
+      internalNote: "must not be copied"
+    };
+    const assignmentRecord = toTeacherAssignmentRecord(sourceTeacher);
+    const normalizedSettings = normalizeG11ClassSettings({
+      exam_g11: {
+        "15": {
+          status: "groups",
+          subject: "s".repeat(130),
+          groups: [
+            { id: "i".repeat(90), name: "n".repeat(90), subject: "q".repeat(130), room: "r".repeat(90) },
+            null
+          ]
+        },
+        "16": { status: "single", subject: "رياضيات", groups: "not-an-array" },
+        "17": { status: "invalid", subject: "ignored" },
+        "18": null
+      },
+      malformed: "ignored"
+    });
+    const expectedSubjects = {};
+    ExamConfig.EXAMS_G11.forEach(exam => {
+      if (!exam.trackOptions || !exam.trackOptions.length) return;
+      expectedSubjects[exam.id] = {};
+      ExamConfig.G11_COMMITTEES.forEach(num => {
+        expectedSubjects[exam.id][num] = exam.trackOptions[0];
+      });
+    });
+    return {
+      selection,
+      subjectKeyCases,
+      expectedSelection: Object.fromEntries(ExamConfig.EXAMS_G11.map(exam =>
+        [exam.id, ExamConfig.G11_COMMITTEES.slice()])),
+      subjects,
+      expectedSubjects,
+      omani: sample.omani,
+      expat: sample.expat,
+      assignmentRecord,
+      sourceTeacherUnchanged: sourceTeacher.internalNote === "must not be copied" && sourceTeacher.excludedDates.length === 1,
+      normalizedSettings,
+      invalidSettings: normalizeG11ClassSettings(null),
+      arraySettings: normalizeG11ClassSettings([]),
+      unchanged: before === JSON.stringify({
+        g11Selection: state.g11Selection,
+        g11CommitteeSubjects: state.g11CommitteeSubjects,
+        teachers: state.teachers
+      })
+    };
+  });
+  expect(result.selection).toEqual(result.expectedSelection);
+  expect(result.subjects).toEqual(result.expectedSubjects);
+  expect(result.subjectKeyCases).toEqual({
+    empty: [],
+    geography: ['الجغرافيا الاقتصادية'],
+    civilization: ['الحضارة الإسلامية'],
+    history: ['التاريخ'],
+    lifeSkills: ['المهارات الحياتية'],
+    unknown: ['مادة تجريبية']
+  });
+  expect(result.omani.map(teacher => teacher.id)).toEqual(["om_1", "om_2", "om_3"]);
+  expect(result.expat.map(teacher => teacher.id)).toEqual(["ex_1", "ex_2"]);
+  expect(result.omani.map(teacher => teacher.nat)).toEqual(["عماني", "عماني", "عماني"]);
+  expect(result.expat.map(teacher => teacher.nat)).toEqual(["وافد", "وافد"]);
+  expect(result.assignmentRecord).toEqual({
+    id: "teacher-17",
+    name: "المعلم السابع عشر",
+    nat: "عماني",
+    subject: "الرياضيات",
+    nationalityNeedsReview: false,
+    classificationNeedsReview: true,
+    directoryGroup: "math",
+    directoryGroupLabel: "معلمو الرياضيات"
+  });
+  expect(result.sourceTeacherUnchanged).toBe(true);
+  expect(result.normalizedSettings).toEqual({
+    exam_g11: {
+      "15": {
+        status: "groups",
+        subject: "s".repeat(120),
+        groups: [
+          { id: "i".repeat(80), name: "n".repeat(80), subject: "q".repeat(120), room: "r".repeat(80) },
+          { id: "group-1", name: "", subject: "", room: "القاعة نفسها" }
+        ]
+      },
+      "16": { status: "single", subject: "رياضيات", groups: [] }
+    }
+  });
+  expect(result.invalidSettings).toEqual({});
+  expect(result.arraySettings).toEqual({});
+  expect(result.omani.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
+  expect(result.expat.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
+  expect(result.unchanged).toBe(true);
+});
+
+
 test("manual teacher entry assigns nationality and classifies teachers by job title", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1503,6 +1967,58 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
   await expect(page.locator("#t-filter-subject option[value='المهارات الحياتية']")).toHaveCount(1);
 });
 
+ 
+test("stateless UI helpers populate subject filters and animate dashboard KPI values", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    populateSubjectDropdowns();
+    setCommandKpiNumber("cmd-kpi-committees", 17);
+    const subjectFilter = document.getElementById("t-filter-subject");
+    const excuseFilter = document.getElementById("t-filter-excuse");
+    return {
+      subjectOptions: [...subjectFilter.options].map(option => option.value),
+      excuseOptions: [...excuseFilter.options].map(option => option.value),
+      kpi: document.getElementById("cmd-kpi-committees").textContent
+    };
+  });
+  expect(result.subjectOptions[0]).toBe("all");
+  expect(result.subjectOptions).toContain("الرياضيات");
+  expect(result.excuseOptions).toEqual(expect.arrayContaining(["all", "has", "none"]));
+  expect(result.kpi).toBe("17");
+});
+
+
+test("teacher directory pure helpers normalize, classify and group without mutating app state", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const normalized = normalizeTeacherDirectoryName("  مُعَلِّم   عُلُوم  ");
+    const lab = classifySchoolDepartment("فني مختبر علوم");
+    const science = classifySchoolDepartment("معلم علوم");
+    const systems = classifySchoolDepartment("أخصائي أنظمة مدرسية");
+    const administration = classifySchoolDepartment("إدارة المدرسة");
+    const stableId = stableSchoolTeacherId("معلم اختبار ثابت");
+    const stableIdAgain = stableSchoolTeacherId("معلم اختبار ثابت");
+    const groups = getTeacherDirectoryGroups([
+      { id: "life-1", subject: "مهارات حياتية (شامل)", directoryGroup: "activities", directoryGroupLabel: "معلمو الأنشطة" },
+      { id: "math-1", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات" }
+    ]).map(group => ({ id: group.id, label: group.label, count: group.teachers.length }));
+    return { normalized, lab, science, systems, administration, stableId, stableIdAgain, groups };
+  });
+  expect(result.normalized).toBe("معلم علوم");
+  expect(result.lab.groupId).toBe("science-lab-tech");
+  expect(result.science.groupId).toBe("science");
+  expect(result.systems.groupId).toBe("school-systems");
+  expect(result.administration.excluded).toBe(true);
+  expect(result.stableId).toMatch(/^school_/);
+  expect(result.stableIdAgain).toBe(result.stableId);
+  expect(result.groups.map(group => group.id)).toEqual(["math", "activities-life-skills"]);
+  expect(result.groups[1].label).toBe("معلمو المهارات الحياتية");
+  expect(result.groups.every(group => group.count === 1)).toBe(true);
+});
+
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
@@ -1519,6 +2035,8 @@ test("teacher directory filters and department cards remain readable in dark and
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator('[data-tab="teachers"]').click();
+  await expect.poll(() => page.evaluate(() => typeof renderTeacherDirectoryOverview + ':' + typeof applyTeacherDirectoryGroupTheme))
+    .toBe('function:function');
   await expect(page.locator("#teacher-group-overview > section")).toHaveCount(2);
   await expect(page.locator("#teacher-group-overview > section b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
@@ -1611,49 +2129,57 @@ test("teacher directory filters and department cards remain readable in dark and
 
 test("exam allocation policy keeps the full roster, spreads work, pairs nationalities, and enforces hard rules", async () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
-  expect(html).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
-  expect(html).toContain("function computePeakDailyCommitteeCount(committees)");
-  expect(html).toContain("const minimumDailyStaff = dailyRequirement.peak");
-  expect(html).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
-  expect(html).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
-  expect(html).toContain("if (totalCount < minimumDailyStaff)");
-  expect(html).toContain("statusEl.className = totalT < dailyRequirement.peak");
-  expect(html).not.toContain("totalT < peak * 2 + 3");
-  expect(html).not.toContain("state.teachers.omani.length < peak");
-  expect(html).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
-  expect(html).toContain("// Workload, rest and spreading always outrank nationality composition.");
-  expect(html).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
-  expect(html).not.toContain("const oppositeNationalityPool = nationality =>");
-  expect(html).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
-  expect(html).toContain("const targetHours = averageWorkHours * progress;");
-  expect(html).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
-  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
-  expect(html).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
-  expect(html).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
-  expect(html).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
-  expect(html).not.toContain("hasEligibleOppositeForPair");
-  expect(html).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
-  expect(html).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
-  expect(html).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
-  expect(html).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
-  expect(html).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
-  expect(html).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
-  expect(html).toContain("if (gapA !== gapB) return gapB - gapA;");
-  expect(html).toContain("t.standbyPeriods.push(group.key)");
-  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
-  expect(html).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
-  expect(html).toContain("const hasEligibleOpposite = roster.some(t =>");
-  expect(html).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
-  expect(html).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
-  expect(html).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
-  expect(html).toContain("!hasSameDay(teacherMap[teacher.id], c)");
-  expect(html).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
-  expect(html).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
-  expect(html).toContain("if (!validation.ok) return { ok: false, error:");
-  expect(html).toContain("state.lastValidation.requiresReview");
-  expect(html).toContain("String(inv.subject).includes('غير محدد')");
-  expect(html).toContain("body:not(.theme-light) #allocation-policy-overview");
-  expect(html).toContain("policy-minimum-staff");
+  const rules = fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8");
+  const dashboard = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8");
+  const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
+  const resultsView = fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8");
+  const dialogViews = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8");
+  const printGates = fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8");
+  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation + "\\n" + resultsView + "\\n" + dialogViews + "\\n" + printGates;
+  const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
+  expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
+  expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
+  expect(code).toContain("const minimumDailyStaff = dailyRequirement.peak");
+  expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
+  expect(code).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
+  expect(code).toContain("if (totalCount < minimumDailyStaff)");
+  expect(code).toContain("statusEl.className = totalT < dailyRequirement.peak");
+  expect(code).not.toContain("totalT < peak * 2 + 3");
+  expect(code).not.toContain("state.teachers.omani.length < peak");
+  expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
+  expect(code).toContain("// Workload, rest and spreading always outrank nationality composition.");
+  expect(code).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
+  expect(code).not.toContain("const oppositeNationalityPool = nationality =>");
+  expect(code).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
+  expect(code).toContain("const targetHours = averageWorkHours * progress;");
+  expect(code).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
+  expect(code).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(code).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
+  expect(code).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
+  expect(code).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
+  expect(code).not.toContain("hasEligibleOppositeForPair");
+  expect(code).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
+  expect(code).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
+  expect(code).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
+  expect(code).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
+  expect(code).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(code).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
+  expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
+  expect(code).toContain("t.standbyPeriods.push(group.key)");
+  expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
+  expect(code).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
+  expect(code).toContain("const hasEligibleOpposite = roster.some(t =>");
+  expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
+  expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
+  expect(code).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
+  expect(code).toContain("!hasSameDay(teacherMap[teacher.id], c)");
+  expect(code).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
+  expect(code).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
+  expect(code).toContain("if (!validation.ok) return { ok: false, error:");
+  expect(code).toContain("state.lastValidation.requiresReview");
+  expect(code).toContain("String(inv.subject).includes('غير محدد')");
+  expect(css).toContain("body:not(.theme-light) #allocation-policy-overview");
+  expect(code).toContain("policy-minimum-staff");
 });
 
 
@@ -3260,8 +3786,10 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
 
 test("state-changing exam entry points enforce the same manage-access guard", () => {
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
+  const source = examPage + "\n" + cloudModule;
 
-  expect(examPage).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
   for (const functionName of [
     "markDistributionDirty",
     "runDistribution",
@@ -3280,9 +3808,62 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     const guardedEntry = new RegExp(
       "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
     );
-    expect(examPage, functionName + " must guard itself before changing state").toMatch(guardedEntry);
+    expect(source, functionName + " must guard itself before changing state").toMatch(guardedEntry);
   }
 });
+
+
+test("monitor selection explanation uses explicit stats and release inputs without mutating them", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacherStats = [
+      {
+        id: "reason-teacher",
+        subject: "الرياضيات",
+        directoryGroup: "math",
+        excludedDates: [],
+        slots: [],
+        hours: 4,
+        daysSet: new Set(["2026/12/15", "2026/12/16"]),
+        afternoonCount: 1
+      },
+      {
+        id: "other-teacher",
+        subject: "اللغة العربية",
+        directoryGroup: "arabic",
+        excludedDates: [],
+        slots: [],
+        hours: 2,
+        daysSet: new Set(["2026/12/15"]),
+        afternoonCount: 0
+      }
+    ];
+    const committee = { uid: "reason-committee", date: "2026/12/20", subjKeys: ["اللغة العربية"] };
+    const releaseMap = {};
+    const before = teacherStats.map(item => ({
+      id: item.id, hours: item.hours, days: [...item.daysSet],
+      afternoonCount: item.afternoonCount, slots: item.slots.slice(),
+      excludedDates: item.excludedDates.slice()
+    }));
+    const message = getMonitorSelectionReason({ id: "reason-teacher" }, committee, teacherStats, releaseMap);
+    const after = teacherStats.map(item => ({
+      id: item.id, hours: item.hours, days: [...item.daysSet],
+      afternoonCount: item.afternoonCount, slots: item.slots.slice(),
+      excludedDates: item.excludedDates.slice()
+    }));
+    return { message, before, after };
+  });
+  expect(result.message).toContain("التخصص متوافق مع اللجنة");
+  expect(result.message).toContain("لا يوجد اعتذار في هذا اليوم");
+  expect(result.message).toContain("ليس يوم تصحيح للمعلم");
+  expect(result.message).toContain("لا يوجد تكليف مراقبة آخر في اليوم");
+  expect(result.message).toContain("الساعات: 4.0 مقابل متوسط 3.0");
+  expect(result.message).toContain("أيام المراقبة: 2 مقابل متوسط 1.5");
+  expect(result.message).toContain("الفترات المتأخرة: 1 مقابل متوسط 0.5");
+  expect(result.after).toEqual(result.before);
+});
+
 
 test("fairness diagnostics calculate population variance for hours and days without changing allocation scores", async ({ page }) => {
   await openExam(page, { role: "admin" });
@@ -3319,6 +3900,8 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
 test("session handoff is limited to the authorized same-origin popup", () => {
   const integration = fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8");
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
+  const source = examPage + "\n" + cloudModule;
 
   expect(integration).toMatch(/function memoryOnlySessionToken\(\)/);
   expect(integration).toMatch(/examControlSessionHandoffWindows\.set\(child/);
@@ -3328,11 +3911,11 @@ test("session handoff is limited to the authorized same-origin popup", () => {
   expect(integration).toMatch(/const popupName = 'exam-control-session-'/);
   expect(integration).toMatch(/new BroadcastChannel\(channelName\)/);
   expect(integration).toMatch(/destination\.hash = 'exam-session=' \+ handoffId/);
-  expect(examPage).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
-  expect(examPage).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
-  expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
-  expect(examPage).toMatch(/event\.source !== window\.opener/);
-  expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
+  expect(source).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
+  expect(source).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
+  expect(source).toMatch(/requestExamControlSessionFromOpener\(\)/);
+  expect(source).toMatch(/event\.source !== window\.opener/);
+  expect(source).toMatch(/event\.origin !== window\.location\.origin/);
 });
 
 test("exam-control manager header stays within phone, tablet and desktop viewports", async ({ page }) => {
@@ -3710,12 +4293,64 @@ test("malformed nested backup collections are rejected before changing exam stat
 });
 
 
+test("Exam Control date utilities preserve Oman-local dates and strict time parsing", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const values = await page.evaluate(() => {
+    const today = commandTimelineTodayKey();
+    const printToday = omanDateInputValue(0);
+    const printTomorrow = omanDateInputValue(1);
+    const parsedToday = new Date(printToday + "T12:00:00Z");
+    parsedToday.setUTCDate(parsedToday.getUTCDate() + 1);
+    const expectedTomorrow = parsedToday.getUTCFullYear() + "-" +
+      String(parsedToday.getUTCMonth() + 1).padStart(2, "0") + "-" +
+      String(parsedToday.getUTCDate()).padStart(2, "0");
+    return {
+      normalizedDate: commandTimelineDateKey("2026-12-09"),
+      malformedDate: commandTimelineDateKey("bad"),
+      today,
+      printToday,
+      printTomorrow,
+      expectedTomorrow,
+      dateLabel: commandTimelineDateLabel("2026/12/09"),
+      timelineMinutes: commandTimelineTimeMinutes("08:30"),
+      invalidTimelineMinutes: commandTimelineTimeMinutes("bad"),
+      scheduleDay: scheduleDateDay("2026/12/09"),
+      scheduleMinutes: scheduleTimeMinutes("08:30"),
+      invalidScheduleMinutes: scheduleTimeMinutes("8:30"),
+      inputDateKey: dateInputToKey("2026-12-09"),
+      formattedSync: formatExamCloudLastSync("2026-12-09T08:30:00.000Z"),
+      missingSync: formatExamCloudLastSync("not-a-date")
+    };
+  });
+  expect(values.normalizedDate).toBe("2026/12/09");
+  expect(values.malformedDate).toBe("");
+  expect(values.today).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+  expect(values.printToday).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(values.printTomorrow).toBe(values.expectedTomorrow);
+  expect(values.today).toBe(values.printToday.replace(/-/g, "/"));
+  expect(values.dateLabel).not.toBe("");
+  expect(values.timelineMinutes).toBe(510);
+  expect(Number.isNaN(values.invalidTimelineMinutes)).toBe(true);
+  expect(values.scheduleDay).not.toBe("");
+  expect(values.scheduleMinutes).toBe(510);
+  expect(Number.isNaN(values.invalidScheduleMinutes)).toBe(true);
+  expect(values.inputDateKey).toBe("2026/12/09");
+  expect(values.formattedSync).toContain("آخر مزامنة:");
+  expect(values.formattedSync).not.toBe("لم تتم مزامنة سابقة");
+  expect(values.missingSync).toBe("لم تتم مزامنة سابقة");
+});
+
+
 test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible();
   await expect(page.locator("#cmd-live-timeline")).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    [typeof renderDashboard, typeof renderStage, typeof renderCommandTimeline, typeof renderResults, typeof renderDailySummary, typeof renderFairnessChart, typeof renderFilteredTables].join(":")
+  )).toBe("function:function:function:function:function:function:function");
 
   const dayButtons = page.locator("#cmd-live-days [data-live-date]");
   const dayCount = await dayButtons.count();
@@ -3841,7 +4476,8 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(overlapLayout.height).toBe("104px");
 
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
-  expect(sourceMarkup).not.toMatch(/\b(indigo|violet|purple)\b/i);
+  const sourceStyles = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
+  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|violet|purple)\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });

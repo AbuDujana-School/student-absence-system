@@ -1,5 +1,5 @@
-// 2026-12-11: refresh the installed app shell after the Exam Control command interface update.
-const CACHE_NAME = 'abudujana-app-v108';
+// 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
+const CACHE_NAME = 'abudujana-app-v137';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,6 +19,24 @@ const APP_SHELL = [
 const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
+];
+// Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
+const EXAM_CONTROL_ASSETS = [
+  './exam-command.css?v=20261212-external-styles-2',
+  './exam-command-core.js?v=20261212-core-5',
+  './exam-command-date-utils.js?v=20261212-date-utils-2',
+  './exam-command-rules.js?v=20261212-rules-3',
+  './exam-command-viewer.js?v=20261212-viewer-1',
+  './exam-command-reports.js?v=20261212-reports-4',
+  './exam-command-allocation.js?v=20261212-allocation-1',
+  './exam-command-fairness.js?v=20261212-fairness-1',
+  './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
+  './exam-command-dashboard.js?v=20261212-dashboard-1',
+  './exam-command-results-view.js?v=20261212-results-view-1',
+  './exam-command-management-view.js?v=20261212-management-view-3',
+  './exam-command-dialog-views.js?v=20261212-dialog-views-1',
+  './exam-command-cloud.js?v=20261212-cloud-1',
+  './exam-command-print-gates.js?v=20261212-print-gates-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
@@ -52,10 +70,17 @@ self.addEventListener('install', event => {
         const cache = await caches.open(RUNTIME_CACHE);
         await cache.addAll(STARTUP_ASSETS);
       })();
+      const examControlAssetPrecache = (async () => {
+        // CSS requests use network-first with this same runtime cache as the
+        // offline fallback, so precache the extracted stylesheet separately.
+        const cache = await caches.open(RUNTIME_CACHE);
+        await cache.addAll(EXAM_CONTROL_ASSETS);
+      })();
       await Promise.race([
         Promise.all([
           appShellPrecache.catch(error => { console.error('App shell precache failed:', error); }),
-          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); })
+          startupAssetPrecache.catch(error => { console.error('Login artwork precache failed:', error); }),
+          examControlAssetPrecache.catch(error => { console.error('Exam Control offline asset precache failed:', error); })
         ]),
         new Promise(resolve => setTimeout(resolve, 12000))
       ]);
