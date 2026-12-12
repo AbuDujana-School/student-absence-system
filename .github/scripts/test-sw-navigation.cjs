@@ -114,7 +114,7 @@ async function navigate(path) {
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-1';
   const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-view-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
