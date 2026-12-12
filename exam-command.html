@@ -3062,24 +3062,63 @@
       applyTheme('light');
     }
 
-    function checkPrintAllowed() {
-      const gates = getPrintGateResults(state);
-      renderPrintGateChecklist(state);
-      const blocked = gates.filter(gate => !gate.ok);
-      // Keep the stale-distribution guard explicit as a first-class print blocker.
-      if (state.distributionDirty) {
-        const freshnessGate = gates.find(gate => gate.id === 'freshness');
-        if (freshnessGate && !blocked.includes(freshnessGate)) blocked.push(freshnessGate);
-      }
+    function getPrintGateContext(action = 'preview', selectedDates = null) {
+      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp'];
+      let dates = Array.isArray(selectedDates)
+        ? selectedDates.slice()
+        : (typeof selectedDates === 'string' ? [selectedDates] : null);
+      if (!dates && dateScopedActions.includes(action)) dates = getSelectedPrintDates();
+      const dateSet = Array.isArray(dates)
+        ? new Set(dates.map(normalizePrintDate)) : null;
+      const activeCommittees = getActiveCommittees();
+      const scopedCommittees = dateSet
+        ? activeCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
+        : activeCommittees;
+      const savedByUid = new Map((Array.isArray(state.assignments) ? state.assignments : [])
+        .map(item => [String(item.uid || ''), item]));
+      const scopedAssignments = scopedCommittees.map(committee => {
+        const saved = savedByUid.get(String(committee.uid));
+        return {
+          ...committee,
+          inv1: saved?.inv1 ? { ...saved.inv1 } : null,
+          inv2: saved?.inv2 ? { ...saved.inv2 } : null
+        };
+      });
+      const validation = ConstraintValidator.validateSchedule(scopedAssignments, state.releaseMap || {});
+      const standbySource = state.standbyByPeriod || state.standbyPlan?.byPeriod || {};
+      const standbyPeriods = Object.values(standbySource).filter(period =>
+        !dateSet || dateSet.has(normalizePrintDate(period.date))
+      );
+      const standbyShortages = (state.standbyPlan?.shortages || []).filter(shortage =>
+        !dateSet || dateSet.has(normalizePrintDate(shortage.date))
+      );
+      return {
+        action,
+        dates: dates || null,
+        expectedCommitteeUids: scopedCommittees.map(item => String(item.uid)),
+        assignments: scopedAssignments,
+        validation,
+        standbyPeriods,
+        standbyShortages
+      };
+    }
+
+    function checkPrintAllowed(action = 'preview', selectedDates = null) {
+      const gateContext = getPrintGateContext(action, selectedDates);
+      const gates = getPrintGateResults(state, gateContext);
+      renderPrintGateChecklist(state, gateContext);
+      const blocked = gates.filter(gate => !gate.ok && gate.blocking === true);
       if (blocked.length) {
-        showToast('الطباعة متوقفة: ' + blocked.length + ' من بوابات الاعتماد تحتاج إلى معالجة. راجع القائمة داخل مركز الطباعة.', 'warning');
+        const labels = blocked.map(gate => gate.label).join('، ');
+        showToast('الطباعة متوقفة لهذا الكشف: ' + labels + '. راجع بوابات الاعتماد.', 'warning');
         return false;
       }
       return true;
     }
 
     function executePrint(mode, dailyDate = null) {
-      if (!checkPrintAllowed()) return;
+      const gateAction = mode === 'daily' ? 'daily' : mode;
+      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
       window.print();
@@ -3092,17 +3131,17 @@
       printDateMode = 'today';
       document.getElementById('print-center-date-from').value = omanDateInputValue(0);
       document.getElementById('print-center-date-to').value = omanDateInputValue(0);
-      updatePrintCenterSummary(state);
+      updatePrintCenterSummary(state, getPrintGateContext());
       document.getElementById('modal-print-center').classList.remove('hidden');
     }
 
     function executePrintForSelectedDates(action) {
-      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد اليوم أو غداً أو فترة زمنية صحيحة.', 'warning');
         return;
       }
+      if (!checkPrintAllowed(action, dates)) return;
       const dateSet = new Set(dates);
       const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
       if (!selected.length) {
@@ -3132,12 +3171,12 @@
     }
 
     function shareMonitorListToWhatsApp() {
-      if (!checkPrintAllowed()) return;
       const dates = getSelectedPrintDates();
       if (!dates.length) {
         showToast('حدد تاريخاً أو فترة صحيحة أولاً.', 'warning');
         return;
       }
+      if (!checkPrintAllowed('whatsapp', dates)) return;
       const dateSet = new Set(dates);
       const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
       const message = buildMonitorWhatsAppMessage(dates, selected);
@@ -3160,7 +3199,7 @@
       const button = event.target.closest('[data-print-date-mode]');
       if (!button) return;
       printDateMode = button.dataset.printDateMode;
-      updatePrintCenterSummary(state);
+      updatePrintCenterSummary(state, getPrintGateContext());
     });
     document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state));
     document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state));
