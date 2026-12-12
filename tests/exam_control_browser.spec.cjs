@@ -2049,6 +2049,8 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(monitorReport.css).toContain("grid-template-columns:18px 86px repeat(9");
   expect(monitorReport.css).toContain("counter(page)");
   expect(monitorReport.css).toContain("counter(pages)");
+  expect(monitorReport.css).toContain('@bottom-left{content:"مدرسة أبو دجانة الأنصاري"');
+  expect(monitorReport.css).toContain('@bottom-right{content:"صفحة "');
   await page.emulateMedia({ media: "print" });
   const monitorPdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   const monitorPdfPages = (monitorPdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
