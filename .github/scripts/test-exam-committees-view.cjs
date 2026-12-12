@@ -333,4 +333,10 @@ assert.match(html, /acceptanceRule:/,
 assert.match(html, /results-optimization-note/,
   'The results panel must display the optimizer diagnostics to the administrator');
 
+
+assert.match(html, /empty\.classList\.toggle\("hidden", records\.length > 0 \|\| Boolean\(todayTimerMarkup\)\)/,
+  'A schedule-only today timer must not be accompanied by an empty or vacancy message');
+assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
+  'Today timers must not clutter a teacher/subject search result');
+
 console.log('Exam committees view separation tests passed.');
