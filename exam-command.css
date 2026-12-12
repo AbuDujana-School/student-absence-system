@@ -4276,3 +4276,10 @@ body.theme-light .exam-command-header #hdr-peak-concurrent {
     width:100%;
   }
 }
+
+
+/* The primary allocation action stays white-on-green in the light theme. */
+body.theme-light header.exam-command-header.no-print #btn-run-algo span {
+  color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;
+}
