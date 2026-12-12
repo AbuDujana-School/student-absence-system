@@ -451,7 +451,7 @@
       '#print-area{background:#fff!important;color:#0f172a!important;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;direction:rtl;}',
       '#print-area .gr-report-page{width:100%;box-sizing:border-box;background:#fff;color:#0f172a;padding:0;break-after:page;page-break-after:always;overflow:hidden;}',
       '#print-area .gr-report-page:last-of-type{break-after:auto;page-break-after:auto;}',
-      '#print-area .gr-report-header{display:grid;grid-template-columns:1fr 2fr 1fr;direction:ltr;align-items:center;gap:8px;border-bottom:2px solid #0f172a;padding:1mm 1mm 2mm;margin-bottom:2mm;}',
+      '#print-area .gr-report-header{display:grid;grid-template-columns:1fr 2fr 1fr;direction:ltr;align-items:center;gap:8px;border-bottom:2px solid #0f172a;padding:.5mm 1mm 1mm;margin-bottom:1mm;}',
       '#print-area .gr-school-identity,#print-area .gr-report-period{display:flex;flex-direction:column;gap:2px;font-size:8pt;font-weight:800;}',
       '#print-area .gr-school-identity{align-items:flex-start;text-align:left;}#print-area .gr-report-period{align-items:flex-end;text-align:right;}',
       '#print-area .gr-report-title{text-align:center;}#print-area .gr-report-title h1{font-size:15pt;line-height:1.2;font-weight:900;margin:0;}',
