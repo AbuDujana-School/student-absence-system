@@ -403,27 +403,38 @@ function buildMonitorWhatsAppMessage(dates, committees) {
 }
 
 // Print Center presentation only. Gate calculation, authorization and print actions remain in the main application.
-function renderPrintGateChecklist(state) {
+function renderPrintGateChecklist(state, gateContext = {}) {
   const list = document.getElementById('print-gate-list');
   const progress = document.getElementById('print-gate-progress');
   if (!list || !progress) return;
-  const gates = getPrintGateResults(state);
-  const ready = gates.filter(gate => gate.ok).length;
-  progress.textContent = ready + ' / ' + gates.length;
+  const gates = getPrintGateResults(state, gateContext);
+  const complete = gates.filter(gate => gate.ok).length;
+  const blockers = gates.filter(gate => !gate.ok && gate.blocking === true).length;
+  const warnings = gates.filter(gate => !gate.ok && gate.blocking !== true).length;
+  progress.textContent = complete + ' / ' + gates.length + ' مكتمل • ' +
+    (blockers ? blockers + ' موانع' : 'لا موانع') +
+    (warnings ? ' • ' + warnings + ' تنبيهات' : '');
   progress.className = 'shrink-0 rounded-xl px-3 py-2 text-xs font-black ' +
-    (ready === gates.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
+    (blockers === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900');
   list.innerHTML = gates.map(gate => {
+    const warningOnly = !gate.ok && gate.blocking !== true;
     const tone = gate.ok
       ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
-      : 'border-rose-200 bg-rose-50/80 text-rose-950';
-    const status = gate.ok ? 'مكتمل' : 'يحتاج معالجة';
-    const icon = gate.ok ? '✓' : '!';
-    const action = gate.ok ? '' :
-      '<button type="button" data-print-fix="' + gate.fix + '" class="shrink-0 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-[10px] font-extrabold hover:bg-white">' +
-      SecurityUtils.escapeHtml(gate.action) + '</button>';
-    return '<article data-print-gate="' + gate.id + '" data-ready="' + String(gate.ok) + '" class="min-w-0 rounded-xl border p-3 ' + tone + '">' +
+      : (warningOnly
+        ? 'border-amber-200 bg-amber-50/90 text-amber-950'
+        : 'border-rose-200 bg-rose-50/80 text-rose-950');
+    const status = gate.ok ? 'مكتمل' : (warningOnly ? 'تنبيه — لا يمنع هذا الكشف' : 'مانع لهذا الكشف');
+    const icon = gate.ok ? '✓' : (warningOnly ? '!' : '×');
+    const action = !gate.ok
+      ? '<button type="button" data-print-fix="' + gate.fix + '" class="shrink-0 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-[10px] font-extrabold hover:bg-white">' +
+        SecurityUtils.escapeHtml(gate.action) + '</button>'
+      : '';
+    return '<article data-print-gate="' + gate.id + '" data-ready="' + String(gate.ok) +
+      '" data-blocking="' + String(gate.blocking === true) +
+      '" class="min-w-0 rounded-xl border p-3 ' + tone + '">' +
       '<div class="flex items-start gap-2"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ' +
-      (gate.ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + ' text-xs font-black">' + icon + '</span>' +
+      (gate.ok ? 'bg-emerald-600 text-white' : (warningOnly ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white')) +
+      ' text-xs font-black">' + icon + '</span>' +
       '<div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-[11px] font-black">' +
       SecurityUtils.escapeHtml(gate.label) + '</strong><span class="text-[9px] font-black">' + status + '</span></div>' +
       '<p class="mt-1 text-[10px] leading-5 opacity-80">' + SecurityUtils.escapeHtml(gate.detail) + '</p></div></div>' +
@@ -434,8 +445,8 @@ function renderPrintGateChecklist(state) {
 
 // Every report uses the same seven independent print gates.
 
-function updatePrintCenterSummary(state) {
-  renderPrintGateChecklist(state);
+function updatePrintCenterSummary(state, gateContext = {}) {
+  renderPrintGateChecklist(state, gateContext);
   const dates = getSelectedPrintDates();
   document.querySelectorAll('[data-print-date-mode]').forEach(button => {
     const active = button.dataset.printDateMode === printDateMode;

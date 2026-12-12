@@ -28,7 +28,7 @@ const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-grade12-3';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-print-center-gates-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -37,7 +37,7 @@ const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-header-1';
-const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -405,29 +405,35 @@ assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
 assert.match(reports, /function renderPrintGateChecklist\(/,
   'The external report engine must retain the print-gate presentation');
-assert.match(reports, /function updatePrintCenterSummary\(state\)/,
+assert.match(reports, /function updatePrintCenterSummary\(state, gateContext = \{\}\)/,
   'The external report engine must receive the canonical application state for print-center updates');
-assert.match(reports, /function renderPrintGateChecklist\(state\)/,
+assert.match(reports, /function renderPrintGateChecklist\(state, gateContext = \{\}\)/,
   'The print-gate checklist renderer must receive the canonical application state explicitly');
-assert.match(reports, /const gates = getPrintGateResults\(state\)/,
+assert.match(reports, /const gates = getPrintGateResults\(state, gateContext\)/,
   'The report engine must pass the supplied state to the pure print-gate calculator');
 assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
   'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
-assert.match(html, /renderPrintGateChecklist\(state\)/,
+assert.match(html, /renderPrintGateChecklist\(state, gateContext\)/,
   'The print permission guard must pass the canonical state to the checklist renderer');
-assert.match(html, /updatePrintCenterSummary\(state\)/,
+assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\('preview', getSelectedPrintDates\(\)\)\)/,
   'Every print-center update must receive the canonical state explicitly');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
   'Print center summary must not be duplicated in main HTML');
-assert.match(printGates, /function getPrintGateResults\(state\)/,
+assert.match(printGates, /function getPrintGateResults\(state, context = \{\}\)/,
   'The standalone print gate module must calculate approval gates from an explicit state snapshot');
+assert.match(printGates, /id: 'roster'[\s\S]*?blocking: false/,
+  'A teacher without a monitoring assignment must remain a non-blocking fairness warning');
+assert.match(printGates, /const requiresStandby = \['daily-comprehensive', 'daily', 'general'\]/,
+  'Standby completeness must block only reports that include standby lists');
+assert.match(distributionManager, /اعتماد توزيع يدوي/,
+  'A complete manually assigned schedule must be accepted without an automatic allocation run');
 assert.doesNotMatch(printGates, /\b(?:StorageManager|document|window|localStorage|requireExamManageAccess)\b/,
   'The print gate calculator must not access persistence, the DOM, browser storage or authorization');
 assert.doesNotMatch(printGates, /\bstate\.[A-Za-z_$][\w$]*\s*=(?!=)/,
   'The print gate calculator must not mutate the supplied application state');
-assert.ok(html.includes('getPrintGateResults(state)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+assert.ok(html.includes('getPrintGateResults(state, gateContext)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
   'The main app must pass its current state to the extracted calculator and retain print permission/execution orchestration');
 assert.doesNotMatch(html, /function getPrintGateResults\(/,
   'Print gate calculation must not be duplicated in the main HTML');
@@ -486,7 +492,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v153['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v154['"]/,
   'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
