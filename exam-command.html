@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-view-refresh-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-grade12-3" />
 
   
 
@@ -67,12 +67,14 @@
           <article class="exam-viewer-summary-card" data-summary-tone="grade9"><span>الصف التاسع</span><strong id="ev-sum-g9">0</strong></article>
           <article class="exam-viewer-summary-card" data-summary-tone="grade10"><span>الصف العاشر</span><strong id="ev-sum-g10">0</strong></article>
           <article class="exam-viewer-summary-card" data-summary-tone="grade11"><span>الصف الحادي عشر</span><strong id="ev-sum-g11">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade12"><span>الصف الثاني عشر</span><strong id="ev-sum-g12">0</strong></article>
         </div>
                 <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
           <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">جميع الصفوف</button>
           <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">لجان صف التاسع</button>
           <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">لجان صف العاشر</button>
           <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">لجان صف الحادي عشر</button>
+          <button type="button" data-view-grade="grade12" aria-pressed="false" class="exam-viewer-filter">لجان صف الثاني عشر</button>
         </div>
         <div id="exam-viewer-search-box" class="space-y-1.5">
           <label for="exam-viewer-search" class="block text-base font-extrabold text-slate-100">بحث في اسم المادة أو اسم المراقب</label>
@@ -405,7 +407,7 @@
       <details class="rounded-2xl border border-slate-200 bg-slate-50 p-3">
         <summary class="cursor-pointer text-xs font-black text-slate-800">الكشوف الأخرى</summary>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-          <button data-print-mode="stages" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">📑 كشف المراحل (التاسع • العاشر • الحادي عشر)</button>
+          <button data-print-mode="stages" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">📑 كشف المراحل (التاسع • العاشر • الحادي عشر • الثاني عشر)</button>
           <button data-print-mode="general" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">📋 الكشف العام لجميع اللجان والاحتياط</button>
           <button data-print-mode="teachers" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">👨‍🏫 كشف الأنصبة والتفريغ</button>
           <button data-print-mode="doors" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">🚪 بطاقات أبواب اللجان</button>
@@ -578,7 +580,7 @@
 
       <div class="glass-panel rounded-2xl p-4 space-y-3">
         <h3 class="font-black text-white">اختر المرحلة الدراسية</h3>
-        <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+        <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
         <div class="hidden" aria-hidden="true">
           <input id="schedule-new-stage-label" maxlength="50" />
           <input id="schedule-new-stage-sections" type="number" value="5" />
@@ -669,7 +671,7 @@
       </section>
 
       <!-- 3 Luxury Stage Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group" data-stage="grade9">
           <div>
             <div class="flex items-center justify-between mb-4">
@@ -714,6 +716,20 @@
             <span class="text-lg group-hover:-translate-x-1 transition">←</span>
           </div>
         </button>
+        <button data-open-stage="grade12" data-stage="grade12" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-14 h-14 rounded-2xl bg-blue-500/25 border border-blue-300/40 flex items-center justify-center text-2xl font-black text-blue-200 shadow-inner">12</span>
+              <span id="home-badge-g12" class="bg-blue-400/20 text-blue-100 border border-blue-300/35 px-3 py-1 rounded-full text-xs font-extrabold">0 شعبة مضبوطة</span>
+            </div>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-blue-200 transition">لجان صف الثاني عشر</h3>
+            <p class="text-sm text-slate-300 leading-relaxed">يُحدد عدد الشعب والاختبارات من إعدادات الجدول الموحد، وتبقى تكليفاته وتقاريره مستقلة.</p>
+          </div>
+          <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-blue-200 font-extrabold text-sm">
+            <span>فتح وإدارة لجان الثاني عشر</span>
+            <span class="text-lg group-hover:-translate-x-1 transition">←</span>
+          </div>
+        </button>
       </div>
 
       <div id="home-custom-stage-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
@@ -745,6 +761,7 @@
           <button data-open-stage="grade9" data-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف التاسع (1–6)</button>
           <button data-open-stage="grade10" data-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف العاشر (7–14)</button>
           <button data-open-stage="grade11" data-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الحادي عشر (15–21)</button>
+          <button data-open-stage="grade12" data-stage="grade12" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الثاني عشر</button>
         </div>
       </div>
 
@@ -1162,17 +1179,17 @@
     </div>
   </section>
 
-  <script src="./exam-command-core.js?v=20261212-core-7"></script>
+  <script src="./exam-command-core.js?v=20261212-grade12-2"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-3"></script>
-<script src="./exam-command-viewer.js?v=20261212-viewer-8"></script>
-<script src="./exam-command-reports.js?v=20261212-reports-4"></script>
+<script src="./exam-command-viewer.js?v=20261212-grade12-2"></script>
+<script src="./exam-command-reports.js?v=20261212-grade12-3"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-6"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261212-dashboard-4"></script>
+<script src="./exam-command-dashboard.js?v=20261212-grade12-3"></script>
 <script src="./exam-command-results-view.js?v=20261212-results-view-3"></script>
-<script src="./exam-command-management-view.js?v=20261212-management-view-5"></script>
+<script src="./exam-command-management-view.js?v=20261212-grade12-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
 <script src="./exam-command-cloud.js?v=20261212-cloud-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261212-manager-2"></script>
@@ -1308,14 +1325,15 @@
           const validStages = parsed.examStages.every(stage => {
             if (!stage || typeof stage.id !== 'string' || !stage.id.trim() ||
                 stageIds.has(stage.id) || typeof stage.label !== 'string' || !stage.label.trim() ||
-                !Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length ||
+                !Array.isArray(stage.committeeNumbers) ||
+                (stage.id !== 'grade12' && !stage.committeeNumbers.length) ||
                 stage.committeeNumbers.length > 100) return false;
             stageIds.add(stage.id);
             for (const num of stage.committeeNumbers) {
               if (!Number.isSafeInteger(num) || num < 1 || committeeNumbers.has(num)) return false;
               committeeNumbers.add(num);
             }
-            return Number(stage.sections || stage.committeeNumbers.length) === stage.committeeNumbers.length;
+            return Number(stage.sections ?? stage.committeeNumbers.length) === stage.committeeNumbers.length;
           });
           if (!validStages) return false;
           const ids = new Set();
@@ -1340,6 +1358,12 @@
           // by migrating the exact built-in 29-record schedule without touching assignments.
           state.examSchedule = ExamConfig.getDefaultSchedule();
           state.examStages = ExamConfig.getDefaultStages();
+        }
+        // Upgrade older v6 snapshots by appending only the empty Grade 12 stage.
+        // Existing exam records, committee UIDs, teacher records and assignments remain unchanged.
+        if (!state.examStages.some(stage => stage.id === 'grade12')) {
+          const grade12Default = ExamConfig.getDefaultStages().find(stage => stage.id === 'grade12');
+          if (grade12Default) state.examStages.push({ ...grade12Default, committeeNumbers: [] });
         }
         ExamConfig.replaceStages(state.examStages);
         ExamConfig.replaceSchedule(state.examSchedule);
@@ -2130,6 +2154,10 @@
       const stageId = scheduleManagerStageId || document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
       if (!stage) return;
+      if (!Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length) {
+        showToast('حدد عدد شعب هذه المرحلة من بطاقة إعداد المرحلة أولاً، ثم أضف الاختبارات.', 'warning');
+        return;
+      }
       const used = new Set(state.examSchedule.map(ex => ex.id));
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
@@ -2156,7 +2184,9 @@
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
       const label = document.querySelector('[data-stage-label="' + id + '"]').value.trim();
-      const sections = Math.floor(Math.max(1, Math.min(100, Number(document.querySelector('[data-stage-sections="' + id + '"]').value) || 1)));
+      const requestedSections = Number(document.querySelector('[data-stage-sections="' + id + '"]').value);
+      const minimumSections = id === 'grade12' ? 0 : 1;
+      const sections = Math.floor(Math.max(minimumSections, Math.min(100, Number.isFinite(requestedSections) ? requestedSections : minimumSections)));
       if (!label || state.examStages.some(item => item.id !== id && item.label === label)) {
         showToast('اسم المرحلة مطلوب ويجب ألا يتكرر.', 'error'); return;
       }
@@ -2437,6 +2467,11 @@
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
       if (!requireExamManageAccess()) return;
+      const updateButton = event.target.closest('[data-update-stage]');
+      if (updateButton) {
+        updateScheduleStage(updateButton.dataset.updateStage);
+        return;
+      }
       const button = event.target.closest('[data-schedule-stage]');
       if (!button) return;
       captureScheduleEditorRows();

@@ -179,7 +179,7 @@ function renderCommandTimeline(committees) {
   axisRoot.dataset.timelineEnd = String(timelineEnd);
 
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
-  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED' };
+  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED', grade12: '#1D4ED8' };
   let slotSequence = 0;
   const stageRows = stages.map(stage => {
     const stageRecords = selectedRecords.filter(item =>
@@ -420,7 +420,7 @@ function renderDashboard() {
 
   // Keep stage cards driven by the same configurable stage registry.
   const stageCardContainer = document.getElementById('home-custom-stage-cards');
-  const customStages = state.examStages.filter(stage => !['grade9','grade10','grade11'].includes(stage.id));
+  const customStages = state.examStages.filter(stage => !['grade9','grade10','grade11','grade12'].includes(stage.id));
   stageCardContainer.innerHTML = customStages.map(stage => {
     const examCount = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
     return '<button type="button" data-open-custom-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right glass-panel rounded-2xl p-5 border border-sky-300/30 bg-gradient-to-br from-sky-500/15 to-teal-600/10 flex flex-col justify-between min-h-[150px] cursor-pointer group">' +
@@ -429,14 +429,14 @@ function renderDashboard() {
       '<div class="mt-3"><h3 class="font-black text-white text-lg">لجان ' + SecurityUtils.escapeHtml(stage.label) + '</h3><p class="text-xs text-slate-300 mt-1">' + examCount + ' اختبارات في الجدول الرسمي</p></div>' +
       '<div class="mt-3 pt-2 border-t border-white/10 text-xs font-bold text-sky-100">فتح وإدارة اللجان ←</div></button>';
   }).join('');
-  [['grade9','home-badge-g9'],['grade10','home-badge-g10'],['grade11','home-badge-g11']].forEach(([id,badgeId]) => {
+  [['grade9','home-badge-g9'],['grade10','home-badge-g10'],['grade11','home-badge-g11'],['grade12','home-badge-g12']].forEach(([id,badgeId]) => {
     const stage = state.examStages.find(item => item.id === id);
     const card = document.querySelector('[data-open-stage="' + id + '"]');
     if (stage && card) {
       const heading = card.querySelector('h3');
       if (heading) heading.textContent = 'لجان ' + stage.label;
       const badge = document.getElementById(badgeId);
-      if (badge) badge.textContent = stage.committeeNumbers.length + ' فصول';
+      if (badge) badge.textContent = stage.committeeNumbers.length + (id === 'grade12' ? ' شعب' : ' فصول');
     }
   });
 
@@ -621,8 +621,11 @@ function renderStage(stageKey) {
   } else {
     const stage = state.examStages.find(item => item.id === stageKey);
     if (!stage) { showToast('المرحلة المحددة غير موجودة في الجدول.', 'error'); return; }
-    titleEl.textContent = 'لجان ' + stage.label;
-    subEl.textContent = (stage.sections || stage.committeeNumbers.length) + ' فصول • اضغط على أي لجنة لإدارة مراقبيها';
+    titleEl.textContent = stage.id === 'grade12' ? 'لجان صف الثاني عشر' : ('لجان ' + stage.label);
+    const configuredSections = Array.isArray(stage.committeeNumbers)
+      ? stage.committeeNumbers.length
+      : (Number(stage.sections) || 0);
+    subEl.textContent = configuredSections + (stage.id === 'grade12' ? ' شعب' : ' فصول') + ' • اضغط على أي لجنة لإدارة مراقبيها';
     g11Bar.classList.add('hidden');
     const exams = state.examSchedule.filter(ex => ex.stageId === stage.id);
     const comms = stage.committeeNumbers || [];

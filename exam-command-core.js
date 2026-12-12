@@ -66,11 +66,18 @@ const ExamConfig = (() => {
   const G9_COMMITTEES = [1, 2, 3, 4, 5, 6];
   const G10_COMMITTEES = [7, 8, 9, 10, 11, 12, 13, 14];
   const G11_COMMITTEES = [15, 16, 17, 18, 19, 20, 21];
+  // Grade 12 shares the canonical stage registry; real sections are configured by the administrator.
+  const G12_COMMITTEES = [];
+  const EXAMS_G12 = [];
 
   function getClassLabel(grade, num) {
     if (grade === 'تاسع') return `تاسع ${num}`;
     if (grade === 'عاشر') return `عاشر ${num - 6}`;
     if (grade === 'حادي عشر') return `حادي عشر ${num - 14}`;
+    if (grade === 'ثاني عشر') {
+      const section = G12_COMMITTEES.indexOf(num);
+      return `ثاني عشر ${section >= 0 ? section + 1 : num - 21}`;
+    }
     return `صف ${num}`;
   }
 
@@ -114,9 +121,9 @@ const ExamConfig = (() => {
   ];
 
   function getDefaultSchedule() {
-    return [...EXAMS_G9, ...EXAMS_G10, ...EXAMS_G11].map(ex => ({
+    return [...EXAMS_G9, ...EXAMS_G10, ...EXAMS_G11, ...EXAMS_G12].map(ex => ({
       ...ex,
-      stageId: ex.grade === 'تاسع' ? 'grade9' : (ex.grade === 'عاشر' ? 'grade10' : 'grade11')
+      stageId: ex.grade === 'تاسع' ? 'grade9' : (ex.grade === 'عاشر' ? 'grade10' : (ex.grade === 'حادي عشر' ? 'grade11' : 'grade12'))
     }));
   }
 
@@ -124,27 +131,31 @@ const ExamConfig = (() => {
     return [
       { id: 'grade9', label: 'تاسع', sections: 6, committeeNumbers: G9_COMMITTEES.slice(), sortOrder: 9, tone: 'grade9' },
       { id: 'grade10', label: 'عاشر', sections: 8, committeeNumbers: G10_COMMITTEES.slice(), sortOrder: 10, tone: 'grade10' },
-      { id: 'grade11', label: 'حادي عشر', sections: 7, committeeNumbers: G11_COMMITTEES.slice(), sortOrder: 11, tone: 'grade11' }
+      { id: 'grade11', label: 'حادي عشر', sections: 7, committeeNumbers: G11_COMMITTEES.slice(), sortOrder: 11, tone: 'grade11' },
+      { id: 'grade12', label: 'ثاني عشر', sections: 0, committeeNumbers: G12_COMMITTEES.slice(), sortOrder: 12, tone: 'grade12' }
     ];
   }
 
   function replaceStages(stages) {
     const byId = new Map(stages.map(stage => [stage.id, stage]));
-    const g9 = byId.get('grade9'), g10 = byId.get('grade10'), g11 = byId.get('grade11');
+    const g9 = byId.get('grade9'), g10 = byId.get('grade10'), g11 = byId.get('grade11'), g12 = byId.get('grade12');
     if (g9) G9_COMMITTEES.splice(0, G9_COMMITTEES.length, ...g9.committeeNumbers);
     if (g10) G10_COMMITTEES.splice(0, G10_COMMITTEES.length, ...g10.committeeNumbers);
     if (g11) G11_COMMITTEES.splice(0, G11_COMMITTEES.length, ...g11.committeeNumbers);
+    if (g12) G12_COMMITTEES.splice(0, G12_COMMITTEES.length, ...g12.committeeNumbers);
   }
 
   function replaceSchedule(records) {
     const groups = {
       grade9: records.filter(ex => ex.stageId === 'grade9' || (!ex.stageId && ex.grade === 'تاسع')),
       grade10: records.filter(ex => ex.stageId === 'grade10' || (!ex.stageId && ex.grade === 'عاشر')),
-      grade11: records.filter(ex => ex.stageId === 'grade11' || (!ex.stageId && ex.grade === 'حادي عشر'))
+      grade11: records.filter(ex => ex.stageId === 'grade11' || (!ex.stageId && ex.grade === 'حادي عشر')),
+      grade12: records.filter(ex => ex.stageId === 'grade12' || (!ex.stageId && ex.grade === 'ثاني عشر'))
     };
     EXAMS_G9.splice(0, EXAMS_G9.length, ...groups.grade9.map(ex => ({ ...ex })));
     EXAMS_G10.splice(0, EXAMS_G10.length, ...groups.grade10.map(ex => ({ ...ex })));
     EXAMS_G11.splice(0, EXAMS_G11.length, ...groups.grade11.map(ex => ({ ...ex })));
+    EXAMS_G12.splice(0, EXAMS_G12.length, ...groups.grade12.map(ex => ({ ...ex })));
     const dates = [...new Set(records.map(ex => ex.date))].sort();
     EXAM_DATES_ORDER.splice(0, EXAM_DATES_ORDER.length, ...dates);
     Object.keys(EXAM_DATES_LABELS).forEach(key => delete EXAM_DATES_LABELS[key]);
@@ -156,8 +167,8 @@ const ExamConfig = (() => {
 
   return {
     SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS,
-    G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES,
-    EXAMS_G9, EXAMS_G10, EXAMS_G11, getClassLabel,
+    G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES, G12_COMMITTEES,
+    EXAMS_G9, EXAMS_G10, EXAMS_G11, EXAMS_G12, getClassLabel,
     getDefaultSchedule, getDefaultStages, replaceStages, replaceSchedule
   };
 })();
@@ -270,6 +281,7 @@ function examClassCode(grade, committeeNum) {
   if (stage?.id === "grade9") return "9/" + String(section);
   if (stage?.id === "grade10") return "10/" + String(section);
   if (stage?.id === "grade11") return "11/" + String(section);
+  if (stage?.id === "grade12") return "12/" + String(section);
   return String(grade) + " " + String(section > 0 ? section : committeeNum);
 }
 

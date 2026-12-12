@@ -93,6 +93,7 @@ function dailyPrintGradeLabel(grade) {
   if (grade === 'تاسع') return 'الصف التاسع';
   if (grade === 'عاشر') return 'الصف العاشر';
   if (grade === 'حادي عشر') return 'الصف الحادي عشر';
+  if (grade === 'ثاني عشر') return 'الصف الثاني عشر';
   const stage = (state.examStages || []).find(item => item.label === grade);
   const label = String(stage?.label || grade || 'غير محدد').replace(/^الصف\s*/u, '');
   return 'الصف ' + label;
@@ -239,7 +240,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
     (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.label).localeCompare(String(b.label), 'ar')
   );
   const stagePrintSections = stageDefinitions.map((stage, index) => {
-    const knownLabels = { 'تاسع': 'الصف التاسع', 'عاشر': 'الصف العاشر', 'حادي عشر': 'الصف الحادي عشر' };
+    const knownLabels = { 'تاسع': 'الصف التاسع', 'عاشر': 'الصف العاشر', 'حادي عشر': 'الصف الحادي عشر', 'ثاني عشر': 'الصف الثاني عشر' };
     return buildGradePrintSection(stage.label, knownLabels[stage.label] || ('الصف ' + stage.label), committees, index === 0);
   }).join('');
   const gradeOrder = Object.fromEntries(stageDefinitions.map((stage, index) => [stage.label, index]));
