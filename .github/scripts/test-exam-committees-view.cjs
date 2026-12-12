@@ -273,53 +273,28 @@ assert.ok(integration.includes("querySelectorAll('[id=\"' + HOME_CARD_ID + '\"]'
 assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The former Control Panel shortcut must be retired from the dashboard flow');
 
 
-/* Final-exam temporal freeze, emergency preview and live-timeline safeguards. */
-assert.match(html, /temporalFrozenDates: \[\]/,
-  'Temporal freeze dates must be stored separately from manual committee locks');
-assert.match(html, /temporalFrozenDates: Array\.isArray\(state\.temporalFrozenDates\)/,
-  'Temporal freeze metadata must be serialized within the existing Exam Control snapshot');
-assert.match(html, /const validTemporalFrozenDates = parsed\.temporalFrozenDates == null/,
-  'Older snapshots without temporal freeze metadata must remain backwards compatible');
+/* Date-only schedule transfer and live-timeline safeguards. */
 assert.match(html, /schemaVersion: 6/,
-  'Temporal freeze support must not force a schema-version migration');
-
-assert.match(html, /const frozenDates = new Set\(\(state\.temporalFrozenDates \|\| \[\]\)/,
-  'The allocator must read temporal frozen dates independently');
-assert.match(html, /const previousAssignments = new Map\(\(state\.assignments \|\| \[\]\)/,
-  'Previously completed committee assignments must seed the frozen workload');
-assert.match(html, /assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
-  'Frozen first-monitor assignments must count toward the teacher workload exactly once');
-assert.match(html, /assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
-  'Frozen second-monitor assignments must count toward the teacher workload exactly once');
+  'Removing schedule emergency controls must not force a schema-version migration');
+assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|hasFrozenScheduleEditorChanges|examEmergency/,
+  'Schedule-specific emergency previews and temporal freezes must be fully removed from the Exam Control module');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'The schedule editor must detect when only exam dates have changed');
+assert.match(html, /async function applyDateOnlyScheduleChange\(/,
+  'Date-only edits must use a dedicated transfer path without re-running the allocator');
+assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
+  'Previously assigned monitors must be carried by stable committee UID when a date moves');
+assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
+  'Manually selected standby teachers must move with their actual committee period');
+assert.match(html, /getStandbyPeriodGroups\(nextCommittees\)/,
+  'The new period group must be recalculated from the moved committee schedule');
 assert.match(html, /isMonitorSeatPinned\(cLow, lowRole\)/,
-  'Final pairwise workload refinement must preserve only the exact manually pinned monitor seat');
+  'Ordinary allocation must continue preserving the exact manually pinned monitor seat');
 assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
-  'Final pairwise workload refinement must preserve the other exact manually pinned monitor seat');
-
-const emergencyPreviewStart = html.indexOf('function examEmergencyPreviewShift()');
-const emergencyApplyStart = html.indexOf('function applyExamEmergencyShift()', emergencyPreviewStart);
-assert.ok(emergencyPreviewStart >= 0 && emergencyApplyStart > emergencyPreviewStart,
-  'Emergency preview and apply actions must remain distinct');
-const emergencyPreviewSource = html.slice(emergencyPreviewStart, emergencyApplyStart);
-assert.match(emergencyPreviewSource, /EXAM_CONTROL_IS_PREVIEW/,
-  'Emergency simulation must be explicitly marked as an isolated preview');
-assert.doesNotMatch(emergencyPreviewSource, /StorageManager\.save\s*\(|queueExamCloudSave\s*\(|writeExamLocalCache\s*\(/,
-  'The isolated preview must not write local cache or cloud data');
-assert.match(html.slice(emergencyApplyStart), /runDistribution\(true\)/,
-  'Only the explicit apply action may commit through the authorized distribution path');
-assert.match(html, /function examEmergencySourceToken\(\)[\s\S]*?g11ClassSettings: state\.g11ClassSettings[\s\S]*?manualStandby: state\.standbyManualByPeriod[\s\S]*?teachers: \[\.\.\.state\.teachers\.omani/,
-  'Emergency preview validity must include Grade 11 configuration, manual standby and teacher data');
-assert.match(html, /function requestExamEmergencyUnfreeze\(\)[\s\S]*?state\.temporalFrozenDates = \(state\.temporalFrozenDates \|\| \[\]\)\s*\.filter[\s\S]*?markDistributionDirty/,
-  'Unfreezing a day must remove only the temporal freeze and mark distribution dirty for review');
-
-assert.match(html, /function updateCommandTimelineNowMarkers\(\)[\s\S]*?timeZone:'Asia\/Muscat'/,
-  'The live timeline marker must use Muscat local time');
-assert.match(html, /window\.setInterval\(updateCommandTimelineNowMarkers, 30000\)/,
-  'The current-time marker must keep moving without requiring a full dashboard rerender');
-
+  'Ordinary allocation must continue preserving the other exact manually pinned monitor seat');
 
 /* Immediate schedule-conflict feedback must be side-effect-free and enforced again on save. */
-assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?examEmergencyFindScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?state\.examSchedule = originalSchedule/,
+assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?findScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?finally\s*\{\s*state\.examSchedule = originalSchedule/,
   'Schedule conflict detection must evaluate a temporary copy and always restore canonical state');
 assert.match(html, /function updateScheduleConflictFeedback\(\)[\s\S]*?saveButton\.disabled = true[\s\S]*?scheduleConflict/,
   'Immediate conflicts must disable the official schedule save action and expose a visible warning');
@@ -334,9 +309,9 @@ assert.match(html, /function saveScheduleManager\(\)[\s\S]*?getScheduleEditorCon
 assert.match(html, /function renderScheduleManager\(\)[\s\S]*?updateScheduleConflictFeedback\(\)/,
   'The schedule renderer must recheck conflicts after every view refresh');
 assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateScheduleConflictFeedback\(\)/,
-  'Grade 11 subject/group edits must trigger immediate conflict feedback too');
-assert.match(html, /shiftFrom < today/,
-  'Emergency rescheduling must reject a start date in the past');
+  'Grade 11 and Grade 12 subject, time and group edits must trigger immediate conflict feedback');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Normal schedule editing must identify a date-only change without the emergency rescheduling workflow');
 
 
 assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?\[data-field="stageId"\][\s\S]*?updateScheduleConflictFeedback\(\)/,

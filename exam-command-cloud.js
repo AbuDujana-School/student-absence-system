@@ -513,7 +513,9 @@ async function bootExamCloud() {
     }
     document.body.classList.remove('exam-booting');
     document.getElementById('exam-boot-overlay')?.classList.add('hidden');
-    setExamCloudStatus(examCloudAccess.canManage ? 'إدارة • مزامنة سحابية' : 'اطلاع • بيانات مباشرة', 'good');
+    setExamCloudStatus('متصل', 'good');
+    const cloudStatus = document.getElementById('exam-cloud-status');
+    if (cloudStatus) cloudStatus.title = examCloudAccess.canManage ? 'اتصال سحابي — صلاحية الإدارة' : 'اتصال سحابي — عرض مباشر';
     if (examCloudPendingPayload && examCloudAccess.canManage) flushExamCloudSave();
   } catch (error) {
     showExamBootFailure(error.message || 'تعذر التحقق من صلاحية الدخول إلى الكنترول.');

@@ -545,7 +545,7 @@ function setupExamViewer() {
   if (viewerThemeToggle) {
     const syncViewerThemeToggle = function () {
       const isLight = document.body.classList.contains("theme-light");
-      viewerThemeToggle.textContent = isLight ? "ليلي" : "نهاري";
+      viewerThemeToggle.textContent = isLight ? "🌙" : "☀️";
       viewerThemeToggle.setAttribute("aria-pressed", String(isLight));
       viewerThemeToggle.setAttribute("aria-label", isLight
         ? "التبديل إلى الوضع الليلي" : "التبديل إلى الوضع النهاري");

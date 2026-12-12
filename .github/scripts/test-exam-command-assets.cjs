@@ -23,22 +23,22 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-grade12-3';
-const coreScriptHref = './exam-command-core.js?v=20261212-grade12-2';
+const stylesheetHref = './exam-command.css?v=20261212-command-ui-6';
+const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-grade12-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-grade12-3';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-6';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-grade12-2';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-no-freeze-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-header-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -90,8 +90,17 @@ assert.ok(html.includes('data-open-stage="grade12"') && html.includes('data-view
   'Grade 12 must be reachable from the home view and committee viewer');
 assert.ok(html.includes("stage.id !== 'grade12' && !stage.committeeNumbers.length") && html.includes("id === 'grade12' ? 0 : 1"),
   'Legacy v6 hydration must preserve the existing schedule while adding an unconfigured Grade 12 stage');
-assert.ok(rules.includes('const stages = Array.isArray(state.examStages)') && rules.includes("if (stage.id !== 'grade11')"), 
-  'Grade 12 must use the canonical generic committee builder rather than a separate stage-specific directory'); 
+assert.ok(rules.includes('const stages = Array.isArray(state.examStages)') &&
+  rules.includes("if (!['grade11','grade12'].includes(stage.id))") &&
+  rules.includes('const mode = getStageScheduleMode(ex, stage)') &&
+  rules.includes('getStageClassSetting(ex, num, true)'),
+  'Grades 11 and 12 must use the same shared all/varied committee construction path');
+assert.ok(managementView.includes('data-stage-all-classes') &&
+  managementView.includes('data-g11-class-start') &&
+  managementView.includes('data-g11-class-end') &&
+  managementView.includes('data-g11-class-period') &&
+  managementView.includes("['grade11','grade12'].includes(selectedStage?.id)"),
+  'Both Grades 11 and 12 must expose shared all/varied per-class schedule settings'); 
 assert.ok(distributionManager.includes('state.examStages') && managementView.includes('state.teachers.omani') && managementView.includes('state.teachers.expat'),
   'Grade 12 must reuse the existing shared teacher directory and workload pipeline');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
@@ -428,18 +437,18 @@ assert.doesNotMatch(html, /function renderPrintArea\(/,
   'The print renderer must not be duplicated in the main HTML');
 assert.match(allocation, /const AllocationEngine = \{/,
   'The external allocation module must retain the deterministic allocation engine');
-assert.match(allocation, /manual committee lock may intentionally pin only one monitor seat/,
-  'The allocator must preserve a manually assigned monitor while leaving the other committee seat fillable');
-assert.match(allocation, /if \(pin\?\.inv1Id\) assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
-  'A partial first-monitor pin must be pre-applied without requiring a second monitor');
-assert.match(allocation, /if \(pin\?\.inv2Id\) assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
-  'A partial second-monitor pin must be pre-applied without requiring a first monitor');
-assert.match(allocation, /const pin = frozenIds \|\| manualLock/,
-  'A completed day must prefer its full frozen pair over an older partial manual pin');
-assert.match(allocation, /duplicateManualMonitor[\s\S]*?تكرار نفس المعلم/,
-  'The allocator must report the specific duplicate-monitor cause for an invalid manual lock');
-assert.match(allocation, /manualLock\.inv1Id && manualLock\.inv1Id !== frozenIds\.inv1Id/,
-  'A partial manual pin must still match its chosen seat when the date becomes frozen');
+assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
+  'Manual committee locks must remain the sole monitor-seat pinning mechanism');
+assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
+  'A manually selected first monitor must remain assigned');
+assert.match(allocation, /if \(lock\?\.inv2Id\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
+  'A manually selected second monitor must remain assigned');
+assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| !c\.inv2\)/,
+  'A partial manual lock must leave the unselected committee seat available to the allocator');
+assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
+  'The allocator must reject assigning the same teacher to both seats of one committee');
+assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
+  'Schedule-specific date freezing must not remain inside the allocation algorithm');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
@@ -477,7 +486,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v147['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v153['"]/,
   'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -517,12 +526,18 @@ assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?cac
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
 
-assert.ok(html.includes(String.raw`today.replace(/\//g, '-')`),
-  'Emergency date bounds must use a valid slash-normalizing regular expression');
-assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
-  'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
-assert.match(html, /usedTeacherIds\.has\(firstId\) \|\| usedTeacherIds\.has\(secondId\)/,
-  'A completed day must not be frozen if a monitor is assigned to more than one committee that day');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Date-only schedule edits must be detected separately from exam content or settings changes');
+assert.match(html, /async function applyDateOnlyScheduleChange\(/,
+  'A date-only schedule edit must use its dedicated no-reallocation transfer path');
+assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
+  'The date-only transfer must retain monitor assignments by stable committee UID');
+assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
+  'Date-only transfers must re-key manually assigned standby teachers using actual period groups');
+assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|examEmergency/,
+  'The schedule editor must not retain emergency date-freeze behavior');
+assert.doesNotMatch(distributionManager, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|summary\.frozen/,
+  'Manual distribution must not disable dates or committees through the removed schedule freeze system');
 assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-summary-card[\s\S]*?background:rgba\(17,25,40,\.96\)/,
   'New viewer summary cards must have an explicit high-contrast dark theme');
 assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-observer-chip[\s\S]*?background:#172235/,
@@ -539,8 +554,10 @@ assert.match(allocation, /!lowRole \|\| isMonitorSeatPinned\(cLow, lowRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the lower-workload teacher');
 assert.match(allocation, /!highRole \|\| isMonitorSeatPinned\(cHigh, highRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the higher-workload teacher');
-assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?isTemporallyFrozen\(committee\)/,
-  'A completed day must remain fully frozen while a partial manual lock protects only its selected seat');
+assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?return !!pinnedId/,
+  'Only the manually selected monitor seat must remain pinned during allocation');
+assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
+  'The allocator must not freeze any committee solely because of its exam date');
 assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
   'Pass 3B must preserve the minimum standby count for every active exam period');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
@@ -557,8 +574,8 @@ assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \
   'Pass 3B must include distinct-day fairness in its local-search objective');
 
 
-assert.ok(html.includes("shiftFrom < today"),
-  'Emergency rescheduling must reject a start date earlier than the current Muscat date');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Ordinary schedule editing must distinguish date-only changes from all other modifications');
 
 
 assert.match(resultsView, /renderTeacherExtremes\('results-top-hours'/,

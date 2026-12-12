@@ -3221,10 +3221,6 @@ tbody tr:hover{background:rgba(37,99,235,.055)}
 
 /* Keep the live clock marker aligned with every stage lane. */
 .cmd-live-track{position:relative}
-#exam-emergency-panel{scroll-margin-top:90px}
-body.theme-light #exam-emergency-panel :is(h3,p,label,span){text-shadow:none}
-body.theme-light #exam-emergency-panel p{color:#475569!important}
-body.theme-light #exam-emergency-panel #exam-emergency-frozen-status{color:#065f46!important;background:#d1fae5!important}
 body.theme-light .exam-results-actionbar{background:rgba(255,255,255,.92);color:#172033;border-color:#94a3b8}
 body.theme-light .exam-results-actionbar span{color:#475569}
 body.theme-light .exam-results-actionbar strong{color:#172033}
@@ -3256,13 +3252,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 
 /* Requested gradient command header and grade-specific stage detail identity. */
 body.theme-light header.exam-command-header.no-print{
-  background:linear-gradient(105deg,#14B8A6 0%,#2563EB 53%,#7C3AED 100%)!important;
-  border-bottom:1px solid rgba(255,255,255,.28)!important;
-  color:#fff!important;
+  background:linear-gradient(112deg,#F8FAFC 0%,#EAF6F3 58%,#EEF5FF 100%)!important;
+  border-bottom:1px solid #CBD5E1!important;
+  color:#0F2438!important;
 }
-body.theme-light header.exam-command-header.no-print :is(h1,h2,h3,p,span,label,strong,b){color:#fff}
+body.theme-light header.exam-command-header.no-print :is(h1,h2,h3,p,span,label,strong,b){
+  color:#0F2438!important;
+}
 body.theme-light header.exam-command-header.no-print button{
-  border-color:rgba(255,255,255,.38)!important;
+  border-color:#94A3B8!important;
 }
 #tab-stage [data-grade-tone="grade9"]{border-top-color:#0D9488!important}
 #tab-stage [data-grade-tone="grade10"]{border-top-color:#2563EB!important}
@@ -3614,7 +3612,7 @@ body.edm-manager-open { overflow:hidden!important; }
 #exam-distribution-manager .edm-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 #exam-distribution-manager .edm-dot-good{background:#16a34a}
 #exam-distribution-manager .edm-dot-warn{background:#d97706}
-#exam-distribution-manager .edm-dot-frozen{background:#64748b}
+
 #exam-distribution-manager .edm-standby-box{border:1px solid #dbe4ed;border-radius:16px;padding:14px;background:#f8fafc;margin-bottom:14px}
 #exam-distribution-manager .edm-standby-box h3{margin:0 0 10px;font-size:13px;font-weight:950;color:#19324c}
 #exam-distribution-manager #edm-standby-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
@@ -3953,4 +3951,335 @@ body.theme-light #tab-stage button[data-grade-tone="grade12"]{
 }
 body:not(.theme-light) #tab-stage button[data-grade-tone="grade12"]{
   background:#1E3A8A!important;border-color:#60A5FA!important;color:#DBEAFE!important;
+}
+
+
+/* Final Exam Control — compact, readable, responsive command header. */
+.exam-command-header .exam-command-header-main > div:last-child {
+  display:flex;
+  flex:1 1 680px;
+  min-width:0;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+}
+.exam-command-header .exam-header-action {
+  min-width:132px;
+  min-height:42px;
+  padding:0 14px!important;
+  white-space:nowrap;
+  line-height:1.2;
+  flex:0 0 auto;
+}
+.exam-command-header .exam-header-icon-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:42px;
+  min-width:42px;
+  height:42px;
+  min-height:42px;
+  padding:0!important;
+  border-radius:11px!important;
+  flex:0 0 42px;
+  font-size:18px!important;
+  line-height:1;
+}
+.exam-command-header .exam-header-sync {
+  min-width:0;
+  flex:0 1 auto;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:3px 4px 3px 8px;
+  border:1px solid rgba(148,163,184,.20);
+  border-radius:12px;
+  background:rgba(15,23,42,.24);
+}
+.exam-command-header .exam-header-sync-content {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+}
+.exam-command-header .exam-header-sync #exam-cloud-status {
+  min-height:28px;
+  padding:4px 9px!important;
+  white-space:nowrap;
+  font-size:12px!important;
+  font-weight:800!important;
+  border-radius:8px!important;
+}
+.exam-command-header .exam-cloud-last-sync {
+  max-width:190px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:10px!important;
+}
+.exam-command-header #btn-exam-refresh {
+  min-width:64px;
+  min-height:38px;
+  padding:0 12px!important;
+  white-space:nowrap;
+  flex:0 0 auto;
+}
+.exam-command-header #btn-exam-download-local-recovery {
+  width:38px;
+  min-width:38px;
+  height:38px;
+  min-height:38px;
+  max-width:38px;
+  padding:0!important;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:18px!important;
+  white-space:nowrap;
+}
+.exam-command-header #btn-exam-download-local-recovery.hidden {
+  display:none!important;
+}
+.exam-command-header #btn-back-school {
+  min-width:138px;
+  min-height:42px;
+  padding:0 13px!important;
+  white-space:nowrap;
+}
+.exam-command-header #btn-run-algo {
+  min-width:132px;
+  min-height:42px;
+  justify-content:center;
+  white-space:nowrap;
+}
+.exam-command-header .exam-command-tabs #nav-teacher-count {
+  display:inline-flex;
+  min-width:25px;
+  height:23px;
+  align-items:center;
+  justify-content:center;
+  margin-inline-start:5px;
+  padding:0 6px;
+  border-radius:7px;
+  color:#172033!important;
+  background:#FBBF24!important;
+  border:1px solid rgba(255,255,255,.28);
+  font-size:12px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+  line-height:1;
+  vertical-align:middle;
+}
+body.theme-light .exam-command-header .exam-header-sync {
+  background:#F1F5F9!important;
+  border-color:#CBD5E1!important;
+}
+body.theme-light .exam-command-header .exam-header-sync #exam-cloud-status {
+  color:#0F5132!important;
+  background:#DCFCE7!important;
+  border-color:#86EFAC!important;
+}
+body.theme-light .exam-command-header .exam-cloud-last-sync {
+  color:#475569!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs #nav-teacher-count {
+  color:#172033!important;
+  background:#FBBF24!important;
+  border-color:#D97706!important;
+}
+.exam-committees-viewer #exam-viewer-theme-toggle {
+  width:42px;
+  min-width:42px;
+  height:42px;
+  min-height:42px;
+  padding:0!important;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:18px!important;
+  line-height:1;
+}
+@media(max-width:1100px) {
+  .exam-command-header .exam-command-header-main {
+    align-items:flex-start!important;
+  }
+  .exam-command-header .exam-command-header-main > div:last-child {
+    flex:1 1 100%;
+    justify-content:flex-start;
+  }
+}
+@media(max-width:560px) {
+  .exam-command-header .exam-command-header-main > div:last-child {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    align-items:stretch;
+    justify-content:stretch;
+    gap:7px;
+  }
+  .exam-command-header .exam-header-sync {
+    grid-column:1 / -1;
+    justify-content:space-between;
+  }
+  .exam-command-header #btn-run-algo,
+  .exam-command-header #btn-print-menu,
+  .exam-command-header #btn-back-school {
+    min-width:0;
+    width:100%;
+    padding-inline:8px!important;
+    font-size:12px!important;
+  }
+  .exam-command-header #btn-theme-toggle,
+  .exam-command-header #btn-exam-download-local-recovery {
+    justify-self:center;
+  }
+  .exam-command-header .exam-command-tabs .nav-tab {
+    padding-inline:10px!important;
+    font-size:12px!important;
+  }
+}
+
+/* Keep the exam control's Arabic text on a modern, familiar digital system stack. */
+body,
+body button,
+body input,
+body select,
+body textarea,
+body table,
+body .exam-command-header,
+body .exam-viewer-header {
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+}
+
+
+/* Command header contrast: solid, quiet school palette in both themes. */
+header.exam-command-header {
+  background:linear-gradient(112deg,#0B192C 0%,#064E3B 58%,#123B54 100%)!important;
+  border-color:rgba(148,163,184,.28)!important;
+  box-shadow:0 10px 30px rgba(2,6,23,.28)!important;
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.exam-command-header nav {
+  border-top:1px solid rgba(226,232,240,.18);
+  background:rgba(3,15,28,.18);
+}
+.exam-command-header h1 {
+  color:#F8FAFC!important;
+  text-shadow:0 1px 1px rgba(0,0,0,.16);
+}
+.exam-command-header #exam-command-subtitle {
+  color:#D1FAE5!important;
+}
+body.theme-light header.exam-command-header {
+  background:linear-gradient(112deg,#F8FAFC 0%,#EAF6F3 58%,#EEF5FF 100%)!important;
+  border-color:#CBD5E1!important;
+  box-shadow:0 8px 24px rgba(15,23,42,.09)!important;
+}
+body.theme-light .exam-command-header nav {
+  border-top-color:#CBD5E1;
+  background:rgba(15,23,42,.025);
+}
+body.theme-light .exam-command-header h1 {
+  color:#0F2438!important;
+  text-shadow:none;
+}
+body.theme-light .exam-command-header #exam-command-subtitle {
+  color:#315B52!important;
+}
+
+
+/* Light-theme controls need their own contrast, not inherited white-on-glass text. */
+body.theme-light .exam-command-header #btn-print-menu,
+body.theme-light .exam-command-header #btn-theme-toggle,
+body.theme-light .exam-command-header #btn-exam-refresh,
+body.theme-light .exam-command-header #btn-back-school,
+body.theme-light .exam-command-header #btn-exam-download-local-recovery {
+  color:#14283D!important;
+  background:#FFFFFF!important;
+  border-color:#94A3B8!important;
+  box-shadow:0 1px 2px rgba(15,23,42,.08);
+}
+body.theme-light .exam-command-header #btn-run-algo {
+  color:#FFFFFF!important;
+  background:linear-gradient(100deg,#0F766E,#047857)!important;
+  border-color:#0F766E!important;
+}
+body.theme-light .exam-command-header #btn-exam-refresh:hover,
+body.theme-light .exam-command-header #btn-print-menu:hover,
+body.theme-light .exam-command-header #btn-back-school:hover,
+body.theme-light .exam-command-header #btn-theme-toggle:hover {
+  background:#E2E8F0!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs {
+  background:#E2E8F0!important;
+  border-color:#CBD5E1!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab {
+  color:#334155!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab:hover {
+  background:#CBD5E1!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab.nav-pill-active {
+  color:#FFFFFF!important;
+  background:#0B192C!important;
+  box-shadow:0 1px 3px rgba(15,23,42,.18);
+}
+body.theme-light .exam-command-header #hdr-omani-status {
+  color:#166534!important;
+  background:#DCFCE7!important;
+  border-color:#86EFAC!important;
+}
+body.theme-light .exam-command-header #hdr-peak-concurrent {
+  color:#14532D!important;
+}
+
+
+/* Keep the command title and action tools on separate fluid rows.
+   This prevents intrinsic button/status widths from expanding the page on desktop. */
+.exam-command-header .exam-command-header-main {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch!important;
+  gap:10px!important;
+  width:100%;
+  max-width:1440px;
+  min-width:0;
+  box-sizing:border-box;
+}
+.exam-command-header .exam-command-header-main > div:first-child,
+.exam-command-header .exam-command-header-main > div:last-child {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.exam-command-header .exam-command-header-main > div:last-child {
+  flex:none!important;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+}
+.exam-command-header .exam-command-header-main > div:last-child > * {
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+@media(max-width:560px) {
+  .exam-command-header .exam-command-header-main > div:last-child {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    width:100%;
+  }
+}
+
+
+/* The primary allocation action stays white-on-green in the light theme. */
+body.theme-light header.exam-command-header.no-print #btn-run-algo span {
+  color:#FFFFFF!important;
+  -webkit-text-fill-color:#FFFFFF!important;
 }
