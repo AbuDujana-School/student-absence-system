@@ -3680,3 +3680,198 @@ body:not(.theme-light) #exam-distribution-manager .edm-committee-table tbody tr:
 body:not(.theme-light) #exam-distribution-manager .edm-monitor-select{background:#0b192c;color:#f8fafc;border-color:#55718d}
 body:not(.theme-light) #exam-distribution-manager #edm-close{background:#1e344c;color:#f8fafc;border-color:#55718d}
 body:not(.theme-light) #exam-distribution-manager .edm-readonly-note{background:#263f58;color:#e2e8f0}
+
+
+/* 2026-12-12: committee viewer timeline placement, date states and grade-column hierarchy. */
+html.exam-committees-viewer #exam-viewer-root #exam-viewer-period-controls{
+  padding:11px 14px!important;
+  border:1px solid #F9A8D4!important;
+  border-radius:16px!important;
+  background:linear-gradient(110deg,#FCE7F3 0%,#FBCFE8 100%)!important;
+  box-shadow:0 7px 18px rgba(190,24,93,.09)!important;
+}
+html.exam-committees-viewer #exam-viewer-root #exam-viewer-period-controls h3{
+  color:#831843!important;
+  font-size:19px!important;
+  font-weight:950!important;
+}
+html.exam-committees-viewer #exam-viewer-root #exam-viewer-period-controls .exam-viewer-filter{
+  border-color:rgba(131,24,67,.18);
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-heading{
+  min-height:78px;
+  padding:10px 8px 15px;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-title{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  font-size:clamp(21px,2.15vw,25px)!important;
+  font-weight:950!important;
+  line-height:1.45;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:39px;
+  height:39px;
+  flex:0 0 39px;
+  border-radius:13px;
+  background:rgba(255,255,255,.78);
+  box-shadow:0 4px 12px rgba(15,23,42,.12),inset 0 0 0 1px rgba(255,255,255,.8);
+  font-size:23px;
+  line-height:1;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"]{
+  background:linear-gradient(150deg,#D1FAE5 0%,#F0FDF4 100%)!important;
+  border-color:#5EEAD4!important;
+  box-shadow:0 9px 22px rgba(13,148,136,.12);
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade10"]{
+  background:linear-gradient(150deg,#DBEAFE 0%,#EFF6FF 100%)!important;
+  border-color:#60A5FA!important;
+  box-shadow:0 9px 22px rgba(37,99,235,.14);
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"]{
+  background:linear-gradient(150deg,#EDE9FE 0%,#F5F3FF 100%)!important;
+  border-color:#A78BFA!important;
+  box-shadow:0 9px 22px rgba(124,58,237,.14);
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-title{
+  color:#172033!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-count{
+  color:#24364B!important;
+  font-size:14px!important;
+  font-weight:950!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"] .exam-viewer-grade-icon{
+  color:#065F46;background:#A7F3D0;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade10"] .exam-viewer-grade-icon{
+  color:#1E40AF;background:#BFDBFE;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] .exam-viewer-grade-icon{
+  color:#5B21B6;background:#DDD6FE;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"]{
+  background:linear-gradient(150deg,#123D38,#102D2B)!important;border-color:#0F766E!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade10"]{
+  background:linear-gradient(150deg,#172E54,#12253F)!important;border-color:#2563EB!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"]{
+  background:linear-gradient(150deg,#33205D,#21183D)!important;border-color:#7C3AED!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-title{
+  color:#F8FAFC!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-count{
+  color:#E2E8F0!important;font-size:14px!important;font-weight:950!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section .exam-viewer-grade-icon{
+  background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade9"] .exam-viewer-grade-icon{color:#99F6E4}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade10"] .exam-viewer-grade-icon{color:#BFDBFE}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] .exam-viewer-grade-icon{color:#DDD6FE}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"]{
+  background:linear-gradient(145deg,#DBEAFE,#F8FBFF 84%)!important;border-color:#93C5FD!important;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"]{
+  background:linear-gradient(145deg,#EDE9FE,#FBFAFF 84%)!important;border-color:#C4B5FD!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-card[data-grade-tone="grade10"]{
+  background:linear-gradient(145deg,#172E54,#14253C)!important;border-color:#2563EB!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-card[data-grade-tone="grade11"]{
+  background:linear-gradient(145deg,#30204F,#211832)!important;border-color:#7C3AED!important;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-subject{
+  font-size:20px!important;
+  font-weight:950!important;
+  line-height:1.55!important;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-observer-chip{
+  min-height:66px;
+  padding:11px 12px!important;
+  border-radius:14px!important;
+  border:1px solid #CBD5E1!important;
+  border-inline-start:3px solid var(--stage-color,#0D9488)!important;
+  background:linear-gradient(145deg,#FFFFFF,#F1F5F9)!important;
+  box-shadow:0 4px 12px rgba(15,23,42,.07);
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-observer-chip small{
+  color:#475569!important;font-size:11px!important;font-weight:900!important;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-observer-chip b{
+  color:#172033!important;font-size:13px!important;font-weight:950!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-observer-chip{
+  background:linear-gradient(145deg,#1C2B40,#152338)!important;
+  border-color:#41556D!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-observer-chip small{color:#CBD5E1!important}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-observer-chip b{color:#F8FAFC!important}
+.exam-class-label-ltr,
+#exam-viewer-root .exam-viewer-class-code,
+#exam-viewer-modal-committee bdi{
+  direction:ltr!important;
+  unicode-bidi:bidi-override!important;
+  writing-mode:horizontal-tb!important;
+  flex-direction:row!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+}
+.exam-class-grade,.exam-class-separator,.exam-class-section{
+  direction:ltr!important;
+  unicode-bidi:isolate-override!important;
+  writing-mode:horizontal-tb!important;
+  flex:0 0 auto!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-heading p{display:none!important}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day{
+  min-width:122px;
+  min-height:91px;
+  justify-content:center;
+  border-width:1px;
+  box-shadow:0 5px 14px rgba(15,23,42,.08);
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day strong{
+  font-size:23px;
+  font-weight:950;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day span{
+  font-size:11px;
+  font-weight:950;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="completed"]{
+  color:#065F46!important;background:linear-gradient(145deg,#BBF7D0,#DCFCE7)!important;border-color:#34D399!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="completed"] :is(small,strong,span){
+  color:#065F46!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="today"]{
+  color:#78350F!important;background:linear-gradient(145deg,#FDE68A,#FEF3C7)!important;border-color:#F59E0B!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="today"] :is(small,strong,span){
+  color:#78350F!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="upcoming"]{
+  color:#991B1B!important;background:linear-gradient(145deg,#FECACA,#FEE2E2)!important;border-color:#F87171!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="upcoming"] :is(small,strong,span){
+  color:#991B1B!important;
+}
+html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[aria-pressed="true"]{
+  outline:3px solid rgba(15,23,42,.2);
+  outline-offset:2px;
+  transform:translateY(-2px);
+}
+@media(max-width:700px){
+  html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-icon{width:33px;height:33px;flex-basis:33px;font-size:20px}
+  html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-title{font-size:18px!important;gap:7px}
+  html.exam-committees-viewer #exam-viewer-root .exam-viewer-subject{font-size:18px!important}
+  html.exam-committees-viewer #cmd-live-timeline .cmd-live-day{min-width:104px;min-height:82px}
+}
