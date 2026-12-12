@@ -61,22 +61,54 @@ function playExamViewerEndTone() {
   });
 }
 function updateExamViewerTimers() {
-  const now=Date.now(),before=examViewerTimerLastNow,sessions=new Map();
-  getExamViewerRecords().forEach(function(r){
-    const key=[r.examId||r.uid,r.date,r.start,r.end].join('|');
-    if(!sessions.has(key))sessions.set(key,{key,end:examViewerDateTimeEpoch(r.date,r.end)});
+  const now = Date.now();
+  const todayKey = examViewerTodayKey(0);
+  const todayRecords = getExamViewerRecords().filter(function (record) {
+    return examViewerDateKey(record.date) === todayKey;
   });
-  sessions.forEach(function(s){
-    if(s.end&&before<s.end&&now>=s.end&&!examViewerRungSessions.has(s.key)){examViewerRungSessions.add(s.key);playExamViewerEndTone();}
+  const sessions = new Map();
+  todayRecords.forEach(function (record) {
+    const key = [record.examId || record.uid, record.date, record.start, record.end].join('|');
+    if (!sessions.has(key)) {
+      sessions.set(key, {
+        key,
+        start: examViewerDateTimeEpoch(record.date, record.start),
+        end: examViewerDateTimeEpoch(record.date, record.end)
+      });
+    }
   });
-  document.querySelectorAll('#exam-viewer-list [data-countdown-timer]').forEach(function(el){
-    const start=Number(el.dataset.startAt),end=Number(el.dataset.endAt),label=el.querySelector('[data-countdown-state]'),clock=el.querySelector('[data-countdown-clock]');
-    if(!start||!end||end<=start||!label||!clock)return;
-    if(now<start){label.textContent='يبدأ الاختبار بعد';clock.textContent=formatExamViewerCountdown(start-now);el.dataset.timerState='upcoming';}
-    else if(now<end){label.textContent='الاختبار جارٍ • الوقت المتبقي';clock.textContent=formatExamViewerCountdown(end-now);el.dataset.timerState='running';}
-    else{label.textContent='انتهى وقت الاختبار';clock.textContent='00:00:00';el.dataset.timerState='finished';}
+  sessions.forEach(function (session) {
+    if (session.end && examViewerTimerLastNow < session.end && now >= session.end &&
+        !examViewerRungSessions.has(session.key)) {
+      examViewerRungSessions.add(session.key);
+      playExamViewerEndTone();
+    }
   });
-  examViewerTimerLastNow=now;
+  document.querySelectorAll('#exam-viewer-list [data-countdown-timer]').forEach(function (element) {
+    const start = Number(element.dataset.startAt);
+    const end = Number(element.dataset.endAt);
+    const label = element.querySelector('[data-countdown-state]');
+    const ring = element.querySelector('[data-countdown-ring]');
+    const progress = element.querySelector('[data-countdown-progress]');
+    if (!start || !end || end <= start || !label) return;
+    let percent = 0;
+    if (now < start) {
+      label.textContent = 'لم يبدأ بعد';
+      element.dataset.timerState = 'upcoming';
+    } else if (now < end) {
+      percent = Math.max(0, Math.min(100, ((now - start) / (end - start)) * 100));
+      label.textContent = 'الاختبار جارٍ';
+      element.dataset.timerState = 'running';
+    } else {
+      percent = 100;
+      label.textContent = 'انتهى الاختبار';
+      element.dataset.timerState = 'finished';
+    }
+    if (ring) ring.style.strokeDashoffset = String(150.8 - (150.8 * percent / 100));
+    if (progress) progress.style.width = percent + '%';
+    element.setAttribute('aria-label', label.textContent + ' • ' + Math.round(percent) + '%');
+  });
+  examViewerTimerLastNow = now;
 }
 
 function getExamViewerRecords() {
@@ -163,80 +195,35 @@ function examViewerDayOrdinal(index) {
 }
 
 function renderExamViewerCommitteeCard(item, gradeTone) {
-  const classCode = examViewerClassCode(item);
-  const assignedCount = (item.inv1 ? 1 : 0) + (item.inv2 ? 1 : 0);
-  const committeeLabel = String(item.committeeLabel || ("لجنة رقم " + item.committeeNum));
-  const committeeDisplayLabel = committeeLabel.replace(/^لجنة\s+(\d+)/, "لجنة رقم $1");
-  const validation = state.lastValidation || {};
-  const violations = Array.isArray(validation.violations) ? validation.violations : [];
-  const requiresReview = Array.isArray(validation.requiresReview) ? validation.requiresReview : [];
-  const hasCommitteeViolation = violations.some(function (message) {
-    return String(message || "").includes(committeeLabel);
-  });
-  const hasCommitteeReview = requiresReview.some(function (message) {
-    return String(message || "").includes(committeeLabel);
-  });
-  const hasGlobalValidationIssues = violations.length > 0 || requiresReview.length > 0;
-  let approvalState = "review";
-  let approvalLabel = "الاعتماد العام يحتاج مراجعة";
-  if (state.distributionDirty) {
-    approvalState = "stale";
-    approvalLabel = "التوزيع يحتاج إعادة اعتماد";
-  } else if (assignedCount < 2) {
-    approvalState = "missing";
-    approvalLabel = "مقاعد المراقبة ناقصة";
-  } else if (hasCommitteeViolation) {
-    approvalState = "blocked";
-    approvalLabel = "مخالفة تمنع الاعتماد";
-  } else if (hasCommitteeReview) {
-    approvalState = "review";
-    approvalLabel = "بيانات المراقبين تحتاج تأكيداً";
-  } else if (!hasGlobalValidationIssues && validation.ok === true) {
-    approvalState = "ready";
-    approvalLabel = "مكتملة وجاهزة";
-  }
-
-  const seatMarkup = [item.inv1, item.inv2].map(function (observer, index) {
-    const assigned = !!observer;
-    const seatName = index === 0 ? "المراقب الأول" : "المراقب الثاني";
-    return '<span class="exam-seat-dot' + (assigned ? ' is-assigned' : '') +
-      '" role="img" aria-label="' + seatName + (assigned ? ' معيّن' : ' شاغر') +
-      '" title="' + seatName + (assigned ? ' معيّن' : ' شاغر') + '"></span>';
-  }).join("");
-
+  const committeeDisplayLabel = "لجنة رقم " + String(item.committeeNum);
+  const classMarkup = examClassCodeMarkup(item.grade, item.committeeNum);
+  const subject = SecurityUtils.escapeHtml(item.subject || "المادة غير محددة");
+  const inv1 = SecurityUtils.escapeHtml(item.inv1 && item.inv1.name ? item.inv1.name : "—");
+  const inv2 = SecurityUtils.escapeHtml(item.inv2 && item.inv2.name ? item.inv2.name : "—");
+  const aria = committeeDisplayLabel + "، " + String(item.subject || "") +
+    "، المراقب الأول " + (item.inv1?.name || "غير محدد") +
+    "، المراقب الثاني " + (item.inv2?.name || "غير محدد") + "، فتح التفاصيل";
   return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
     '" data-grade-tone="' + SecurityUtils.escapeHtml(gradeTone || "custom") +
-    '" aria-label="' + SecurityUtils.escapeHtml(committeeDisplayLabel + "، " + String(item.subject || "") +
-      "، " + assignedCount + " من 2 مراقبين، " + approvalLabel + "، فتح التفاصيل") + '"' +
+    '" aria-label="' + SecurityUtils.escapeHtml(aria) + '"' +
     ' class="exam-viewer-card glass-light rounded-2xl p-4 w-full border border-white/60 shadow-sm">' +
       '<span class="exam-viewer-card-accent" aria-hidden="true"></span>' +
-      '<div class="exam-viewer-card-top">' +
-        '<div class="exam-viewer-committee-heading">' +
-          '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeDisplayLabel) + '</span>' +
-          '<bdi dir="ltr" class="exam-viewer-class-code">(' + SecurityUtils.escapeHtml(classCode) + ')</bdi>' +
-        '</div>' +
-      '</div>' +
+      '<div class="exam-viewer-card-top"><div class="exam-viewer-committee-heading">' +
+        '<span class="exam-viewer-card-title">' + SecurityUtils.escapeHtml(committeeDisplayLabel) + '</span>' +
+        '<span class="exam-viewer-class-code">' + classMarkup + '</span>' +
+      '</div></div>' +
       '<div class="exam-viewer-subject-block">' +
         '<span class="exam-viewer-field-label">مادة الاختبار</span>' +
-        '<strong class="exam-viewer-subject">' + SecurityUtils.escapeHtml(item.subject || "المادة غير محددة") + '</strong>' +
+        '<strong class="exam-viewer-subject">' + subject + '</strong>' +
         '<span class="exam-viewer-exam-time" dir="ltr">' +
           SecurityUtils.escapeHtml(item.start || "--:--") + ' – ' + SecurityUtils.escapeHtml(item.end || "--:--") +
         '</span>' +
       '</div>' +
-      '<div class="exam-viewer-seat-row">' +
-        '<div class="exam-viewer-seat-label"><span>مقاعد المراقبة</span><strong>' +
-          assignedCount + ' من 2</strong></div>' +
-        '<div class="exam-viewer-seats" role="group" aria-label="مقاعد المراقبة: ' + assignedCount + ' من 2">' +
-          seatMarkup +
-        '</div>' +
+      '<div class="exam-viewer-observer-pair" aria-label="المراقبان المعيّنان">' +
+        '<span class="exam-viewer-observer-chip"><small>المراقب الأول</small><b>' + inv1 + '</b></span>' +
+        '<span class="exam-viewer-observer-chip"><small>المراقب الثاني</small><b>' + inv2 + '</b></span>' +
       '</div>' +
-      '<div class="exam-viewer-card-footer">' +
-        '<span class="exam-viewer-approval" data-approval-state="' + approvalState + '">' +
-          '<span class="exam-viewer-approval-mark" aria-hidden="true"></span>' +
-          SecurityUtils.escapeHtml(approvalLabel) +
-        '</span>' +
-        '<span class="exam-viewer-open-details">فتح التفاصيل <span aria-hidden="true">←</span></span>' +
-      '</div>' +
+      '<div class="exam-viewer-card-footer"><span class="exam-viewer-open-details">فتح التفاصيل <span aria-hidden="true">←</span></span></div>' +
     '</button>';
 }
 
@@ -279,6 +266,18 @@ function renderExamViewer() {
 
   const records = getExamViewerFilteredRecords();
   count.textContent = records.length + " لجنة";
+  const allRecords = getExamViewerRecords();
+  const summaryCounts = {
+    total: allRecords.length,
+    grade9: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade9").length,
+    grade10: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade10").length,
+    grade11: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade11").length
+  };
+  [["ev-sum-total", summaryCounts.total], ["ev-sum-g9", summaryCounts.grade9],
+   ["ev-sum-g10", summaryCounts.grade10], ["ev-sum-g11", summaryCounts.grade11]].forEach(function (entry) {
+    const target = document.getElementById(entry[0]);
+    if (target) target.textContent = String(entry[1]);
+  });
   empty.classList.toggle("hidden", records.length > 0);
   empty.textContent = examViewerSearchQuery.trim()
     ? "لا توجد نتائج تطابق عبارة البحث ضمن الصف والفترة المحددين."
@@ -298,7 +297,8 @@ function renderExamViewer() {
 
   list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
     const gradeDefinitions = state.examStages.map(function (stage) {
-    return { grade: stage.label, key: stage.id, title: "لجان " + stage.label, tone: stage.tone || "custom" };
+    const titleByStage = { grade9: "لجان صف التاسع", grade10: "لجان صف العاشر", grade11: "لجان صف الحادي عشر" };
+      return { grade: stage.label, key: stage.id, title: titleByStage[stage.id] || ("لجان " + stage.label), tone: stage.id };
   });
   const visibleGradeDefinitions = examViewerGradeFilter === "all"
     ? gradeDefinitions
@@ -313,8 +313,12 @@ function renderExamViewer() {
     const cardsContent = gradeRecords.length
       ? '<div class="grid grid-cols-1 gap-3">' + cards + '</div>'
       : '<div class="rounded-xl border border-dashed border-slate-300 bg-white/65 px-3 py-6 text-center text-sm font-bold text-slate-500">لا توجد لجان لهذا الصف في هذا اليوم</div>';
+    const todayKey = examViewerTodayKey(0);
+    const todayGradeRecords = gradeRecords.filter(function (item) {
+      return examViewerDateKey(item.date) === todayKey;
+    });
     const timerSessions = new Map();
-    gradeRecords.forEach(function(item) {
+    todayGradeRecords.forEach(function(item) {
       const sessionKey = [item.examId || item.uid, item.date, item.start, item.end].join('|');
       if (!timerSessions.has(sessionKey)) timerSessions.set(sessionKey, {
         key:sessionKey, date:item.date, start:item.start, end:item.end,
@@ -326,7 +330,8 @@ function renderExamViewer() {
       const subjectLabel = session.subjects.size===1 ? Array.from(session.subjects)[0] : (session.subjects.size>1 ? 'اختبارات متعددة' : 'الاختبار');
       return '<div class="exam-viewer-timer" data-countdown-timer data-countdown-key="' + SecurityUtils.escapeHtml(session.key) + '" data-start-at="' + String(session.startAt||0) + '" data-end-at="' + String(session.endAt||0) + '">' +
         '<div class="exam-viewer-timer-meta"><span>' + SecurityUtils.escapeHtml(subjectLabel) + '</span><b>' + SecurityUtils.escapeHtml(session.start) + ' – ' + SecurityUtils.escapeHtml(session.end) + '</b></div>' +
-        '<div class="exam-viewer-timer-main"><span data-countdown-state>موعد الاختبار</span><strong data-countdown-clock>--:--:--</strong></div></div>';
+        '<div class="exam-viewer-timer-main"><svg class="exam-viewer-gauge" viewBox="0 0 56 56" aria-hidden="true"><circle class="exam-viewer-gauge-track" cx="28" cy="28" r="24"></circle><circle class="exam-viewer-gauge-value" cx="28" cy="28" r="24" data-countdown-ring></circle></svg><span data-countdown-state>قادم</span></div>' +
+        '<div class="exam-viewer-progress"><i data-countdown-progress></i></div></div>';
     }).join('');
     return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key + '" data-grade-tone="' + grade.tone + '">' +
       '<header class="exam-viewer-grade-heading"><div class="exam-viewer-grade-heading-main">' +
@@ -358,15 +363,19 @@ function openExamViewerCommittee(uid) {
   const item = getExamViewerRecords().find(function (record) { return record.uid === uid; });
   if (!item) return;
   const dateLabel = ExamConfig.EXAM_DATES_LABELS[item.date] || (item.day + " " + item.date);
-  document.getElementById("exam-viewer-modal-committee").innerHTML = "لجنة رقم " + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' <bdi dir="ltr">(' + SecurityUtils.escapeHtml(examViewerClassCode(item)) + ")</bdi>";
+  document.getElementById("exam-viewer-modal-committee").innerHTML = "لجنة رقم " + SecurityUtils.escapeHtml(String(item.committeeNum)) + ' ' + examClassCodeMarkup(item.grade, item.committeeNum);
   document.getElementById("exam-viewer-modal-title").textContent = "تفاصيل لجنة الاختبار";
   document.getElementById("exam-viewer-modal-subject").textContent = item.subject;
   document.getElementById("exam-viewer-modal-meta").textContent =
     dateLabel + " • " + item.start + " – " + item.end + " • المدة " + item.hours + " ساعة";
   document.getElementById("exam-viewer-modal-inv1").textContent =
-    item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد";
+    item.inv1 && item.inv1.name ? item.inv1.name : "—";
   document.getElementById("exam-viewer-modal-inv2").textContent =
-    item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد";
+    item.inv2 && item.inv2.name ? item.inv2.name : "—";
+  const modalInv1Meta = document.getElementById("exam-viewer-modal-inv1-meta");
+  const modalInv2Meta = document.getElementById("exam-viewer-modal-inv2-meta");
+  if (modalInv1Meta) modalInv1Meta.textContent = item.inv1?.subject || item.inv1?.specialty || "";
+  if (modalInv2Meta) modalInv2Meta.textContent = item.inv2?.subject || item.inv2?.specialty || "";
   document.getElementById("exam-viewer-modal-status").textContent = state.distributionDirty
     ? "التوزيع الحالي يحتاج إلى مراجعة واعتماد من لوحة التحكم."
     : "للاطلاع فقط؛ تعديل أسماء المراقبين وتوزيع اللجان متاحان من لوحة التحكم.";
