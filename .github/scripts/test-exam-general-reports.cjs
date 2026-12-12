@@ -15,6 +15,8 @@ vm.runInNewContext(source, { window: fakeWindow, document: fakeDocument, Intl, S
 
 const reports = fakeWindow.ExamGeneralReports;
 assert.ok(reports, 'The general PDF report module must expose its pure model helpers');
+assert.equal(typeof reports.exportMonitorsPdf, 'function');
+assert.equal(typeof reports.exportCommitteesPdf, 'function');
 
 const stages = [
   { id: 'grade9', label: 'تاسع', committeeNumbers: [1, 2, 3, 4, 5, 6] },
