@@ -162,6 +162,39 @@ const ExamConfig = (() => {
   };
 })();
 
+// Pure defaults and demo-data factories. These preserve the legacy global function names.
+function defaultG11Selection() {
+  const sel = {};
+  ExamConfig.EXAMS_G11.forEach(ex => { sel[ex.id] = ExamConfig.G11_COMMITTEES.slice(); });
+  return sel;
+}
+
+function defaultG11CommitteeSubjects() {
+  const map = {};
+  ExamConfig.EXAMS_G11.forEach(ex => {
+    if (ex.trackOptions && ex.trackOptions.length) {
+      map[ex.id] = {};
+      ExamConfig.G11_COMMITTEES.forEach(num => {
+        map[ex.id][num] = ex.trackOptions[0];
+      });
+    }
+  });
+  return map;
+}
+
+function makeSampleTeachers(omaniN, expatN) {
+  const sampleSubjects = ['الرياضيات', 'اللغة الإنجليزية', 'اللغة العربية', 'التربية الإسلامية', 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)', 'تقنية المعلومات', 'أخصائي', 'فني'];
+  const omani = [];
+  for (let i = 1; i <= omaniN; i++) {
+    omani.push({ id: `om_${i}`, name: `أ. معلم عماني ${i}`, nat: 'عماني', subject: sampleSubjects[i % sampleSubjects.length], excludedDates: [] });
+  }
+  const expat = [];
+  for (let i = 1; i <= expatN; i++) {
+    expat.push({ id: `ex_${i}`, name: `أ. معلم وافد ${i}`, nat: 'وافد', subject: sampleSubjects[i % 7], excludedDates: [] });
+  }
+  return { omani, expat };
+}
+
 // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
 function examClassCode(grade, committeeNum) {
   const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
