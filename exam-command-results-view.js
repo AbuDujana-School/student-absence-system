@@ -72,6 +72,8 @@ function renderResults() {
   if (gapHours) gapHours.textContent = (maxH - minH).toFixed(1) + ' س';
   if (gapDays) gapDays.textContent = String(maxD - minD) + ' يوم';
   if (lockedCount) lockedCount.textContent = String(Object.keys(state.lockedCommittees || {}).length);
+  const frozenCount = document.getElementById('results-frozen-count');
+  if (frozenCount) frozenCount.textContent = String((state.temporalFrozenDates || []).length);
   const heatmapRoot = document.getElementById('results-heatmap-grid');
   if (heatmapRoot) {
     const dates = [...new Set(committees.map(item => item.date))].sort();
