@@ -159,12 +159,15 @@
       .map(function (item) { return [String(item && item.uid || ''), item]; }));
     var allScheduled = (Array.isArray(activeCommittees) ? activeCommittees : []);
     var scoped = allScheduled.filter(function (item) {
-      return INCLUDED_STAGES.indexOf(item.stageId) !== -1 && allowedDates.has(normalizeDate(item.date));
+      var stageId = item.stageId || stageIdFromLabel(item.grade);
+      return INCLUDED_STAGES.indexOf(stageId) !== -1 && allowedDates.has(normalizeDate(item.date));
     }).map(function (item) {
       var saved = savedByUid.get(String(item.uid || ''));
+      var resolvedStageId = item.stageId || stageIdFromLabel(item.grade);
       var first = saved && saved.inv1 ? Object.assign({}, saved.inv1) : null;
       var second = saved && saved.inv2 ? Object.assign({}, saved.inv2) : null;
       return Object.assign({}, item, {
+        stageId: resolvedStageId,
         date: normalizeDate(item.date),
         inv1: first,
         inv2: second,
@@ -480,15 +483,15 @@
 
   function crossGrade12Conflicts(model) {
     var errors = [];
-    var includedByUid = new Map(model.committees.map(function (item) { return [String(item.uid), item]; }));
     var all = model.allCommittees || [];
     var savedByUid = new Map((Array.isArray(state.assignments) ? state.assignments : [])
       .map(function (item) { return [String(item && item.uid || ''), item]; }));
     var grade12 = all.filter(function (item) {
-      return item.stageId === 'grade12' && model.days.some(function (day) { return day.key === normalizeDate(item.date); });
+      return (item.stageId || stageIdFromLabel(item.grade)) === 'grade12' && model.days.some(function (day) { return day.key === normalizeDate(item.date); });
     }).map(function (item) {
       var saved = savedByUid.get(String(item.uid || ''));
       return Object.assign({}, item, {
+        stageId: item.stageId || stageIdFromLabel(item.grade),
         inv1: saved && saved.inv1 ? saved.inv1 : null,
         inv2: saved && saved.inv2 ? saved.inv2 : null
       });
