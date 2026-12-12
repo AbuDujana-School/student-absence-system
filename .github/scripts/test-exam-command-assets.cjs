@@ -26,7 +26,7 @@ const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-3';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-3';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-4';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
