@@ -1635,66 +1635,80 @@
     }
 
     async function applyDateOnlyScheduleChange(nextSchedule, baselineSchedule) {
-      const previousAssignments = Array.isArray(state.assignments) ? state.assignments : null;
+      const previousAssignments = Array.isArray(state.assignments)
+        ? state.assignments.map(item => ({ ...item })) : null;
       const previousDirty = state.distributionDirty === true;
       const previousLocks = state.lockedCommittees;
       const rosterById = new Map([...state.teachers.omani, ...state.teachers.expat].map(teacher => [teacher.id, teacher]));
+
+      // Build the old period groups from the exact pre-edit schedule, then restore
+      // the edited schedule before doing any state updates.
+      const editedSchedule = state.examSchedule;
+      state.examSchedule = baselineSchedule;
+      ExamConfig.replaceSchedule(baselineSchedule);
+      const previousCommittees = getActiveCommittees();
+      state.examSchedule = editedSchedule;
+      ExamConfig.replaceSchedule(editedSchedule);
 
       state.examSchedule = nextSchedule;
       state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
       ExamConfig.replaceStages(state.examStages);
       ExamConfig.replaceSchedule(nextSchedule);
+      const nextCommittees = getActiveCommittees();
 
-      // Committee UIDs are stable across date edits. Rebind the exact saved
-      // invigilator IDs to the new committee date; never invoke the allocator here.
+      // Committee UIDs are stable across date edits. Rebind only schedule metadata
+      // while retaining the exact monitor records and every existing assignment row.
       if (previousAssignments) {
         const savedByUid = new Map(previousAssignments.map(item => [item.uid, item]));
-        state.assignments = getActiveCommittees().map(committee => {
+        const resolveTeacher = (saved, slot) => {
+          const original = saved?.[slot] && typeof saved[slot] === 'object' ? saved[slot] : null;
+          const teacherId = original?.id || saved?.[slot + 'Id'] || null;
+          if (!teacherId) return original ? { ...original } : null;
+          const currentTeacher = rosterById.get(teacherId);
+          return currentTeacher ? { ...currentTeacher } : (original ? { ...original } : { id: teacherId });
+        };
+        state.assignments = nextCommittees.map(committee => {
           const saved = savedByUid.get(committee.uid);
-          const resolveTeacher = slot => {
-            const teacherId = saved?.[slot]?.id;
-            const teacher = teacherId ? rosterById.get(teacherId) : null;
-            return teacher ? { ...teacher } : null;
-          };
           return {
+            ...(saved || {}),
             ...committee,
-            inv1: resolveTeacher('inv1'),
-            inv2: resolveTeacher('inv2')
+            inv1: resolveTeacher(saved, 'inv1'),
+            inv2: resolveTeacher(saved, 'inv2')
           };
         });
       }
 
-      // Carry a manually selected standby set only when every exam in its
-      // original date/period moves together to one new date.
-      const periodMoves = new Map();
-      baselineSchedule.forEach(oldExam => {
-        const moved = nextSchedule.find(item => item.id === oldExam.id);
-        if (!moved || oldExam.date === moved.date) return;
-        const period = String(oldExam.periodId || ('start-' + oldExam.startMin));
-        const key = oldExam.date + '|' + period;
-        if (!periodMoves.has(key)) periodMoves.set(key, new Set());
-        periodMoves.get(key).add(moved.date);
-      });
-      Object.entries(state.standbyManualByPeriod || {}).forEach(([key, teacherIds]) => {
-        const [oldDate, ...periodParts] = key.split('|');
-        const period = periodParts.join('|');
-        const originalRows = baselineSchedule.filter(item =>
-          item.date === oldDate && String(item.periodId || ('start-' + item.startMin)) === period
-        );
-        const movedRows = originalRows.map(item => nextSchedule.find(next => next.id === item.id)).filter(Boolean);
-        const targetDates = new Set(movedRows.map(item => item.date));
-        if (originalRows.length && movedRows.length === originalRows.length &&
-            targetDates.size === 1 && !targetDates.has(oldDate)) {
-          const targetKey = [...targetDates][0] + '|' + period;
-          state.standbyManualByPeriod[targetKey] = Array.isArray(teacherIds) ? teacherIds.slice() : teacherIds;
-          delete state.standbyManualByPeriod[key];
-        }
+      // Move manually selected standby teachers with their actual period group.
+      // Only a complete old group that maps to exactly one new group is re-keyed.
+      const oldPeriodGroups = getStandbyPeriodGroups(previousCommittees);
+      const newPeriodGroups = getStandbyPeriodGroups(nextCommittees);
+      const nextGroupByCommitteeUid = new Map();
+      newPeriodGroups.forEach(group => group.committees.forEach(committee => {
+        nextGroupByCommitteeUid.set(committee.uid, group);
+      }));
+      state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}) };
+      Object.entries({ ...state.standbyManualByPeriod }).forEach(([oldKey, teacherIds]) => {
+        const oldGroup = oldPeriodGroups.find(group => group.key === oldKey);
+        if (!oldGroup || !oldGroup.committees.length) return;
+        const targetGroups = new Set(oldGroup.committees.map(committee =>
+          nextGroupByCommitteeUid.get(committee.uid)?.key || ''
+        ).filter(Boolean));
+        if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
+          !nextGroupByCommitteeUid.has(committee.uid)
+        )) return;
+        const targetKey = [...targetGroups][0];
+        if (targetKey === oldKey) return;
+        const existing = Array.isArray(state.standbyManualByPeriod[targetKey])
+          ? state.standbyManualByPeriod[targetKey] : [];
+        const moved = Array.isArray(teacherIds) ? teacherIds : [];
+        state.standbyManualByPeriod[targetKey] = [...new Set([...existing, ...moved].map(String))];
+        delete state.standbyManualByPeriod[oldKey];
       });
 
       recomputeDerivedState();
       state.distributionDirty = previousDirty;
       state.lockedCommittees = previousLocks;
-      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات المراحل دون إعادة توزيع آلي.');
+      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب والاحتياط دون إعادة توزيع آلي.');
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
         examStages: state.examStages,
