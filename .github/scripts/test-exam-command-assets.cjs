@@ -526,12 +526,18 @@ assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?cac
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
 
-assert.ok(html.includes(String.raw`today.replace(/\//g, '-')`),
-  'Emergency date bounds must use a valid slash-normalizing regular expression');
-assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
-  'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
-assert.match(html, /usedTeacherIds\.has\(firstId\) \|\| usedTeacherIds\.has\(secondId\)/,
-  'A completed day must not be frozen if a monitor is assigned to more than one committee that day');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Date-only schedule edits must be detected separately from exam content or settings changes');
+assert.match(html, /async function applyDateOnlyScheduleChange\(/,
+  'A date-only schedule edit must use its dedicated no-reallocation transfer path');
+assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
+  'The date-only transfer must retain monitor assignments by stable committee UID');
+assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
+  'Date-only transfers must re-key manually assigned standby teachers using actual period groups');
+assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|examEmergency/,
+  'The schedule editor must not retain emergency date-freeze behavior');
+assert.doesNotMatch(distributionManager, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|summary\.frozen/,
+  'Manual distribution must not disable dates or committees through the removed schedule freeze system');
 assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-summary-card[\s\S]*?background:rgba\(17,25,40,\.96\)/,
   'New viewer summary cards must have an explicit high-contrast dark theme');
 assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-observer-chip[\s\S]*?background:#172235/,
