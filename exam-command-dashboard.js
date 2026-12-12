@@ -76,7 +76,7 @@ function openCommandTimelineSlot(slot) {
   document.getElementById('cmd-live-slot-kicker').textContent = slot.stage.label + ' • ' + commandTimelineDateLabel(slot.date);
   document.getElementById('cmd-live-slot-title').textContent = [...slot.subjects].join('، ') || 'اختبار المرحلة';
   document.getElementById('cmd-live-slot-meta').textContent =
-    slot.start + ' – ' + slot.end + ' • ' + committees.length + ' لجنة • ' + slot.stage.label;
+    slot.start + ' – ' + slot.end + ' • ' + examArabicCommitteeCountLabel(committees.length) + ' • ' + slot.stage.label;
 
   list.innerHTML = committees.map(committee => {
     const assignment = assignments.get(committee.uid);
@@ -94,9 +94,8 @@ function openCommandTimelineSlot(slot) {
       ' • ' + SecurityUtils.escapeHtml(committee.classLabel || '') + '</p>' +
       '<p class="mt-2 text-xs leading-6 text-slate-700">المراقب الأول: <b>' + SecurityUtils.escapeHtml(first) +
       '</b><br>المراقب الثاني: <b>' + SecurityUtils.escapeHtml(second) + '</b></p></div>' +
-      (assignment ? '<button type="button" data-timeline-open-committee="' + SecurityUtils.escapeHtml(committee.uid) +
-        '" class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">تفاصيل اللجنة ←</button>' :
-        '<span class="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-center text-[10px] font-bold text-slate-500">بانتظار التوزيع</span>') +
+      '<button type="button" data-timeline-open-committee="' + SecurityUtils.escapeHtml(committee.uid) +
+        '" class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">تفاصيل اللجنة ←</button>' +
       '</article>';
   }).join('');
 
@@ -115,8 +114,7 @@ function renderCommandTimeline(committees) {
   const rows = Array.isArray(committees) ? committees : [];
   const today = commandTimelineTodayKey();
   const scheduledDates = rows.map(item => commandTimelineDateKey(item.date)).filter(Boolean);
-  // Keep the actual current date selectable even when the official schedule is empty.
-  scheduledDates.push(today);
+  // Only official committee dates are selectable; never invent an unscheduled weekend/current day.
   const dates = [...new Set(scheduledDates)].sort();
   const summaryRange = document.getElementById('cmd-timeline-range');
   if (summaryRange) {
@@ -163,11 +161,13 @@ function renderCommandTimeline(committees) {
     const parts = date.split('/');
     const dateObject = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12));
     const weekday = new Intl.DateTimeFormat('ar-OM', { timeZone: 'Asia/Muscat', weekday: 'short' }).format(dateObject);
-    return '<button type="button" class="cmd-live-day" data-live-date="' + date + '" aria-pressed="' +
+    const dayState = date < today ? 'completed' : (date === today ? 'today' : 'upcoming');
+    return '<button type="button" class="cmd-live-day" data-live-date="' + date +
+      '" data-exam-day-state="' + dayState + '" aria-pressed="' +
       String(date === selectedDate) + '" title="عرض اختبارات ' + SecurityUtils.escapeHtml(commandTimelineDateLabel(date)) + '">' +
       '<small>' + SecurityUtils.escapeHtml(weekday) + ' • ' + parts[1] + '/' + parts[2] + '</small>' +
       '<strong>' + SecurityUtils.escapeHtml(parts[2]) + '</strong>' +
-      '<span>' + dayRecords.length + ' لجنة</span></button>';
+      '<span>' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(dayRecords.length)) + '</span></button>';
   }).join('');
 
   dateLabel.textContent = (selectedDate === today ? 'اليوم في ' : 'اختبارات يوم ') + commandTimelineDateLabel(selectedDate);
@@ -234,13 +234,13 @@ function renderCommandTimeline(committees) {
         '" style="--stage-accent:' + color + ';inset-inline-start:' + left + '%;width:' + width + '%;top:' + top + 'px;bottom:auto;height:42px" title="' +
         SecurityUtils.escapeHtml(title) + '" aria-label="' + SecurityUtils.escapeHtml(title) + '">' +
         '<strong>' + SecurityUtils.escapeHtml(shortSubject) + '</strong>' +
-        '<small>' + slot.committees.length + ' لجنة • ' + SecurityUtils.escapeHtml(slot.start) + '–' + SecurityUtils.escapeHtml(slot.end) + '</small>' +
+        '<small>' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(slot.committees.length)) + ' • ' + SecurityUtils.escapeHtml(slot.start) + '–' + SecurityUtils.escapeHtml(slot.end) + '</small>' +
         '</button>';
     }).join('');
 
     return '<div class="cmd-live-lane">' +
       '<div class="cmd-live-stage-name"><span>' + SecurityUtils.escapeHtml(stage.label) + '</span>' +
-      '<small>' + stageRecords.length + ' لجنة</small></div>' +
+      '<small>' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(stageRecords.length)) + '</small></div>' +
       '<div class="cmd-live-track" style="height:' + trackHeight + 'px;--cmd-time-divisions:' + Math.max(1,Math.ceil(timelineSpan / 60)) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
       '</div>';
   }).join('');
@@ -459,7 +459,6 @@ function renderDashboard() {
       </button>
     `;
   }).join('');
-  renderCommandTimeline(committees);
 }
 
 function renderStage(stageKey) {
