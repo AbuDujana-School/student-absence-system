@@ -97,4 +97,14 @@ assert.doesNotMatch(committeeHtml, /علي محمد السيابي/,
 assert.doesNotMatch(monitorHtml + committeeHtml, /ثاني عشر/);
 assert.doesNotMatch(monitorHtml + committeeHtml, /<table\b/i, 'The two general reports must be CSS Grid based, not table based');
 
+const conflictState = JSON.parse(JSON.stringify(state));
+conflictState.standbyPlan.byPeriod['2026/12/20|1'].teachers = [
+  { id: 't5', name: teachers[4].name }
+];
+const conflictModel = reports.buildReportModel(conflictState, schedule, { dates, labels });
+assert.ok(reports.validateExport(conflictModel, conflictState)
+  .some(error => error.includes('مُسجل مراقباً واحتياطياً')),
+  'The PDF export must fail closed when a teacher is both monitor and standby on the same day');
+
+
 console.log('Exam general monitor/committee PDF report tests passed.');
