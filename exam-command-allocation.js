@@ -42,11 +42,17 @@ const AllocationEngine = {
         inv2Id: previous.inv2?.id || null
       } : null;
       if (isTemporallyFrozen(committee) && (!frozenIds?.inv1Id || !frozenIds?.inv2Id)) return true;
-      if (manualLock && (!manualLock.inv1Id || !manualLock.inv2Id)) return true;
+      // A manual committee lock may intentionally pin only one monitor seat.
+      // The unpinned seat remains available to the deterministic allocator.
+      if (manualLock && !manualLock.inv1Id && !manualLock.inv2Id) return true;
+      if (manualLock &&
+          ((manualLock.inv1Id && !tById[manualLock.inv1Id]) ||
+           (manualLock.inv2Id && !tById[manualLock.inv2Id]) ||
+           (manualLock.inv1Id && manualLock.inv1Id === manualLock.inv2Id))) return true;
       if (manualLock && frozenIds &&
           (manualLock.inv1Id !== frozenIds.inv1Id || manualLock.inv2Id !== frozenIds.inv2Id)) return true;
       const pin = manualLock || frozenIds;
-      return !!(pin && (!tById[pin.inv1Id] || !tById[pin.inv2Id]));
+      return !!(pin && ((pin.inv1Id && !tById[pin.inv1Id]) || (pin.inv2Id && !tById[pin.inv2Id])));
     });
     if (invalidPinnedCommittee) {
       return {
@@ -63,10 +69,8 @@ const AllocationEngine = {
         inv1Id: previous.inv1?.id || null,
         inv2Id: previous.inv2?.id || null
       } : null);
-      if (pin) {
-        assignSlot(tById[pin.inv1Id], committee, 1);
-        assignSlot(tById[pin.inv2Id], committee, 2);
-      }
+      if (pin?.inv1Id) assignSlot(tById[pin.inv1Id], committee, 1);
+      if (pin?.inv2Id) assignSlot(tById[pin.inv2Id], committee, 2);
     });
 
     const unlocked = committees.filter(c => !c.inv1 || !c.inv2);
