@@ -505,4 +505,10 @@ assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-rose-20
 assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-blue-200\{color:#1D4ED8/,
   'The blue workload heading must have readable light-theme contrast');
 
+
+assert.match(html, /function markDistributionDirty\(reason\)[\s\S]*?state\.lastOptimizationDiagnostics = null[\s\S]*?state\.distributionDirty = true/,
+  'Any teacher or schedule edit must invalidate stale Pass 3B diagnostics');
+assert.match(resultsView, /optimizationNote\.textContent = state\.distributionDirty[\s\S]*?تغيّرت بيانات التوزيع[\s\S]*?diagnostic/,
+  'The results panel must not present stale optimization details while the schedule is dirty');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
