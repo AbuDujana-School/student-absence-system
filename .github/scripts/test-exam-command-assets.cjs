@@ -11,6 +11,7 @@ const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
+const generalReports = fs.readFileSync('exam-command-general-reports.js', 'utf8');
 const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
@@ -29,6 +30,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-print-center-gates-1';
+const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -508,6 +510,12 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(html.includes('<script src="' + generalReportsScriptHref + '"></script>'),
+  'Exam Control must load the synchronized general PDF reports module');
+assert.ok(assetsMatch[1].includes(generalReportsScriptHref),
+  'Service Worker must precache the exact versioned general PDF reports script URL');
+assert.match(generalReports, /grid-template-columns/);
+assert.match(generalReports, /grade9.*grade10.*grade11/);
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
 assert.ok(assetsMatch[1].includes(fairnessScriptHref),
