@@ -271,8 +271,10 @@ assert.match(html, /assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
   'Frozen first-monitor assignments must count toward the teacher workload exactly once');
 assert.match(html, /assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
   'Frozen second-monitor assignments must count toward the teacher workload exactly once');
-assert.match(html, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)/,
-  'Final pairwise workload refinement must skip manual locks and completed frozen committees');
+assert.match(html, /isMonitorSeatPinned\(cLow, lowRole\)/,
+  'Final pairwise workload refinement must preserve only the exact manually pinned monitor seat');
+assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
+  'Final pairwise workload refinement must preserve the other exact manually pinned monitor seat');
 
 const emergencyPreviewStart = html.indexOf('function examEmergencyPreviewShift()');
 const emergencyApplyStart = html.indexOf('function applyExamEmergencyShift()', emergencyPreviewStart);
