@@ -3874,7 +3874,7 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
   await page.locator('#schedule-exam-rows [data-exam-id="date-move-b"] [data-field="date"]').fill("2026-12-31");
   await page.locator("#btn-schedule-save").click();
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 }).toBeGreaterThan(1);
-  await expect(page.locator("#schedule-save-status")).toContainText("تم نقل تاريخ الاختبار ومراقبيه معاً");
+  await expect(page.locator("#schedule-save-status")).toContainText("تم نقل الاختبار ومراقبيه معاً دون إعادة التوزيع الآلي.");
   const movedBeyondOriginalRange = await page.evaluate(() => ({
     date: state.examSchedule.find(item => item.id === "date-move-b")?.date,
     assignment: state.assignments.find(item => item.uid === "date-move-b_c2"),
@@ -4455,7 +4455,7 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
     });
 
     expect(layout.toolbarFound, "header command toolbar must exist at " + width + "px").toBe(true);
-    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px: " + JSON.stringify(layout.overflowingElements)).toBeLessThanOrEqual(width + 1);
+    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px: " + JSON.stringify(layout.overflowCandidates)).toBeLessThanOrEqual(width + 1);
     expect(layout.controlsOutside, "header controls must remain inside the viewport at " + width + "px").toEqual([]);
   }
 });
