@@ -4,7 +4,20 @@ function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
 }
 
-function basePayload() {
+type ExamPayloadFixture = {
+  schemaVersion: number;
+  examSchedule: Array<Record<string, unknown>>;
+  examStages: Array<{
+    id: string;
+    label: string;
+    sections: number;
+    committeeNumbers: number[];
+  }>;
+  teachers: { omani: unknown[]; expat: unknown[] };
+  assignments: null;
+};
+
+function basePayload(): ExamPayloadFixture {
   return {
     schemaVersion: 6,
     examSchedule: [],
