@@ -2337,12 +2337,12 @@
       updateScheduleConflictFeedback();
     });
     document.getElementById('schedule-exam-rows').addEventListener('input', event => {
-      if (event.target.closest('[data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+      if (event.target.closest('[data-field="stageId"], [data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
         updateScheduleConflictFeedback();
       }
     });
     document.getElementById('schedule-exam-rows').addEventListener('change', event => {
-      if (event.target.closest('[data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+      if (event.target.closest('[data-field="stageId"], [data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
         updateScheduleConflictFeedback();
       }
     });
