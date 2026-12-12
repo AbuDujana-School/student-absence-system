@@ -39,10 +39,6 @@ const AllocationEngine = {
       const pinnedId = role === 'inv1' ? lock.inv1Id : lock.inv2Id;
       return !!pinnedId && committee[role]?.id === pinnedId;
     };
-    const isCommitteeFullyManuallyLocked = committee => {
-      const lock = state.lockedCommittees[committee.uid];
-      return !!(lock?.inv1Id && lock?.inv2Id);
-    };
     const previousAssignments = new Map((state.assignments || []).map(item => [item.uid, item]));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const invalidPinnedCommittee = committees.find(committee => {
