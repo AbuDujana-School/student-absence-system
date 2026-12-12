@@ -402,11 +402,11 @@ function buildMonitorWhatsAppMessage(dates, committees) {
 }
 
 // Print Center presentation only. Gate calculation, authorization and print actions remain in the main application.
-function renderPrintGateChecklist() {
+function renderPrintGateChecklist(state) {
   const list = document.getElementById('print-gate-list');
   const progress = document.getElementById('print-gate-progress');
   if (!list || !progress) return;
-  const gates = getPrintGateResults();
+  const gates = getPrintGateResults(state);
   const ready = gates.filter(gate => gate.ok).length;
   progress.textContent = ready + ' / ' + gates.length;
   progress.className = 'shrink-0 rounded-xl px-3 py-2 text-xs font-black ' +
@@ -433,8 +433,8 @@ function renderPrintGateChecklist() {
 
 // Every report uses the same seven independent print gates.
 
-function updatePrintCenterSummary() {
-  renderPrintGateChecklist();
+function updatePrintCenterSummary(state) {
+  renderPrintGateChecklist(state);
   const dates = getSelectedPrintDates();
   document.querySelectorAll('[data-print-date-mode]').forEach(button => {
     const active = button.dataset.printDateMode === printDateMode;
