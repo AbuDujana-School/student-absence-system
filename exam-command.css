@@ -3380,3 +3380,8 @@ body.theme-light #results-fairness-extremes .border-amber-300\/30{border-color:#
 body.theme-light #results-fairness-extremes .border-blue-300\/30{border-color:#93C5FD!important}
 body.theme-light #results-optimization-note{background:#F1F5F9!important;border-color:#CBD5E1!important;color:#334155!important}
 body.theme-light #results-fairness-extremes :is(.text-slate-100,.text-white){color:#172033!important}
+
+
+/* Explicit light-theme contrast for the rose and blue workload ranking headings. */
+body.theme-light #results-fairness-extremes h4.text-rose-200{color:#9F1239!important}
+body.theme-light #results-fairness-extremes h4.text-blue-200{color:#1D4ED8!important}
