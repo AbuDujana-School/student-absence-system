@@ -487,4 +487,8 @@ assert.match(allocation, /nextDayCountSpread > currentDayCountSpread/,
 assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \* 0\.15/,
   'Pass 3B must include distinct-day fairness in its local-search objective');
 
+
+assert.ok(html.includes("shiftFrom < today"),
+  'Emergency rescheduling must reject a start date earlier than the current Muscat date');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
