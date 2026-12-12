@@ -1620,14 +1620,14 @@
       if (stageConfigChanged || classSettingsChanged ||
           !Array.isArray(baselineSchedule) || baselineSchedule.length !== nextSchedule.length) return false;
       const beforeById = new Map(baselineSchedule.map(item => [item.id, item]));
-      const editableKeys = ['stageId','grade','subject','start','end','periodId'];
+      const editableKeys = ['stageId','subject','start','end','periodId'];
       let dateChanged = false;
       for (const next of nextSchedule) {
         const before = beforeById.get(next.id);
         if (!before) return false;
         for (const key of editableKeys) {
-          const beforeValue = key === 'periodId' ? String(before[key] ?? '') : String(before[key] ?? '');
-          const nextValue = key === 'periodId' ? String(next[key] ?? '') : String(next[key] ?? '');
+          const beforeValue = String(before[key] ?? '');
+          const nextValue = String(next[key] ?? '');
           if (beforeValue !== nextValue) return false;
         }
         if (String(before.date || '') !== String(next.date || '')) dateChanged = true;
