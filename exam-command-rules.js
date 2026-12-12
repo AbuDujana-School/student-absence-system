@@ -176,7 +176,11 @@ function getActiveCommittees() {
         }
 
         const subject = String(setting.subject || ex.subject || '').trim();
-        const subjKeys = getG11SubjectKeys(subject, ex);
+        let subjKeys = getG11SubjectKeys(subject, ex);
+        if (stage.id === 'grade11' && !state.g11ClassSettings?.[ex.id]?.[num] &&
+            ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
+          subjKeys = ex.id === 'g11_1' ? ['الرياضيات'] : getG11SubjectKeys(subject, ex);
+        }
         list.push({ ...common, subject, subjKeys, uid: `${ex.id}_c${num}`,
           committeeLabel: `لجنة ${num} (${cls})` });
       });
