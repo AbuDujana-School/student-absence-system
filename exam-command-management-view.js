@@ -80,6 +80,7 @@ function getG11SectionSetting(exam, committeeNum) {
         const title = ({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[stage.id] || ('الصف ' + String(stage.label || '').replace('الصف ', ''));
         const sectionCount = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers.length : 0;
         const minimum = stage.id === 'grade12' ? 0 : 1;
+        const fixedStageLabel = ['grade9','grade10','grade11','grade12'].includes(stage.id) ? ' readonly aria-readonly="true"' : '';
         return '<article class="schedule-stage-choice rounded-2xl border-2 p-3 sm:p-4 transition ' +
           (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5') + '">' +
           '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="w-full text-right rounded-xl p-2 hover:bg-white/10">' +
@@ -88,7 +89,7 @@ function getG11SectionSetting(exam, committeeNum) {
             '<div class="mt-2 text-sm font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div>' +
           '</button>' +
           '<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-white/10 pt-3">' +
-            '<label class="block text-xs font-bold text-slate-200">اسم المرحلة<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2.5 py-2 text-sm font-bold" /></label>' +
+            '<label class="block text-xs font-bold text-slate-200">اسم المرحلة<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50"' + fixedStageLabel + ' class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2.5 py-2 text-sm font-bold" /></label>' +
             '<label class="block text-xs font-bold text-slate-200">عدد الشعب<input data-stage-sections="' + SecurityUtils.escapeHtml(stage.id) + '" type="number" min="' + minimum + '" max="100" value="' + sectionCount + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2.5 py-2 text-sm font-bold" /></label>' +
             '<button type="button" data-update-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="sm:col-span-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white px-3 py-2 text-xs font-black">حفظ إعداد المرحلة</button>' +
           '</div>' +
