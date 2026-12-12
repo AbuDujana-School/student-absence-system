@@ -27,66 +27,37 @@ const AllocationEngine = {
       tm.slots.push(c);
     }
 
-    // Completed exam days are frozen independently from a user's manual committee lock.
-    // Their previously assigned invigilators are pre-applied so completed workload
-    // remains part of fairness calculations exactly once during every recalculation.
-    const frozenDates = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
-    const isTemporallyFrozen = committee => frozenDates.has(String(committee.date || '').replace(/-/g, '/'));
+    // Manual committee locks are the only allocation pinning mechanism.
+    // Schedule date changes keep their stable committee IDs; they do not freeze dates.
     const isMonitorSeatPinned = (committee, role) => {
-      if (isTemporallyFrozen(committee)) return true;
       const lock = state.lockedCommittees[committee.uid];
       if (!lock) return false;
       const pinnedId = role === 'inv1' ? lock.inv1Id : lock.inv2Id;
       return !!pinnedId && committee[role]?.id === pinnedId;
     };
-    const previousAssignments = new Map((state.assignments || []).map(item => [item.uid, item]));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const invalidPinnedCommittee = committees.find(committee => {
-      const manualLock = state.lockedCommittees[committee.uid];
-      const previous = isTemporallyFrozen(committee) ? previousAssignments.get(committee.uid) : null;
-      const frozenIds = previous ? {
-        inv1Id: previous.inv1?.id || null,
-        inv2Id: previous.inv2?.id || null
-      } : null;
-      if (isTemporallyFrozen(committee) && (!frozenIds?.inv1Id || !frozenIds?.inv2Id)) return true;
-      // A manual committee lock may intentionally pin only one monitor seat.
-      // The unpinned seat remains available to the deterministic allocator.
-      if (manualLock && !manualLock.inv1Id && !manualLock.inv2Id) return true;
-      if (manualLock &&
-          ((manualLock.inv1Id && !tById[manualLock.inv1Id]) ||
-           (manualLock.inv2Id && !tById[manualLock.inv2Id]) ||
-           (manualLock.inv1Id && manualLock.inv1Id === manualLock.inv2Id))) return true;
-      if (manualLock && frozenIds &&
-          ((manualLock.inv1Id && manualLock.inv1Id !== frozenIds.inv1Id) ||
-           (manualLock.inv2Id && manualLock.inv2Id !== frozenIds.inv2Id))) return true;
-      // A completed day always reuses both frozen monitor IDs, even when the
-      // prior manual lock intentionally pinned only one seat.
-      const pin = frozenIds || manualLock;
-      return !!(pin && ((pin.inv1Id && !tById[pin.inv1Id]) || (pin.inv2Id && !tById[pin.inv2Id])));
+      const lock = state.lockedCommittees[committee.uid];
+      if (lock && !lock.inv1Id && !lock.inv2Id) return true;
+      return !!(lock && ((lock.inv1Id && !tById[lock.inv1Id]) ||
+        (lock.inv2Id && !tById[lock.inv2Id]) ||
+        (lock.inv1Id && lock.inv1Id === lock.inv2Id)));
     });
     if (invalidPinnedCommittee) {
-      const invalidLock = state.lockedCommittees[invalidPinnedCommittee.uid];
-      const duplicateManualMonitor = !!(invalidLock?.inv1Id && invalidLock.inv1Id === invalidLock.inv2Id);
+      const lock = state.lockedCommittees[invalidPinnedCommittee.uid];
+      const duplicate = !!(lock?.inv1Id && lock.inv1Id === lock.inv2Id);
       return {
         ok: false,
-        error: duplicateManualMonitor
+        error: duplicate
           ? `تكرار نفس المعلم في التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}.`
-          : isTemporallyFrozen(invalidPinnedCommittee)
-            ? `تعذر تجميد ${invalidPinnedCommittee.committeeLabel}: تكليف اليوم المنجز غير مكتمل أو أن أحد مراقبيه لم يعد موجوداً في الدليل. لن يُعاد توزيع هذا اليوم تلقائياً.`
-            : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
+          : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
       };
     }
     committees.forEach(committee => {
-      const manualLock = state.lockedCommittees[committee.uid];
-      const previous = isTemporallyFrozen(committee) ? previousAssignments.get(committee.uid) : null;
-      const pin = previous ? {
-        inv1Id: previous.inv1?.id || null,
-        inv2Id: previous.inv2?.id || null
-      } : manualLock;
-      if (pin?.inv1Id) assignSlot(tById[pin.inv1Id], committee, 1);
-      if (pin?.inv2Id) assignSlot(tById[pin.inv2Id], committee, 2);
+      const lock = state.lockedCommittees[committee.uid];
+      if (lock?.inv1Id) assignSlot(tById[lock.inv1Id], committee, 1);
+      if (lock?.inv2Id) assignSlot(tById[lock.inv2Id], committee, 2);
     });
-
     const unlocked = committees.filter(c => !c.inv1 || !c.inv2);
     if (sortMode === 'hours_desc') {
       unlocked.sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date) || a.startMin - b.startMin || a.committeeNum - b.committeeNum);
@@ -173,7 +144,7 @@ const AllocationEngine = {
         let placed = false;
         const candidateRecord = allTeachers.find(t => t.id === candidate.id);
         const orderedCommittees = committees.filter(c =>
-          !isTemporallyFrozen(c) && (!isMonitorSeatPinned(c, 'inv1') || !isMonitorSeatPinned(c, 'inv2'))
+          (!isMonitorSeatPinned(c, 'inv1') || !isMonitorSeatPinned(c, 'inv2'))
         ).slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
         const replacementOptions = [];
         for (const c of orderedCommittees) {
@@ -215,7 +186,6 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
-        if (isTemporallyFrozen(cMax)) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
@@ -235,7 +205,6 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
-          if (isTemporallyFrozen(cMin)) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
@@ -273,7 +242,6 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
-        if (isTemporallyFrozen(cLate)) continue;
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
@@ -281,7 +249,6 @@ const AllocationEngine = {
         if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
-          if (isTemporallyFrozen(cEarly)) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
@@ -379,11 +346,10 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
-            if (isTemporallyFrozen(cLow)) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
-              if (cLow.uid === cHigh.uid || isTemporallyFrozen(cHigh)) continue;
+              if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
 
