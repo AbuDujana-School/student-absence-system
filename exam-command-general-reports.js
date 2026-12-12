@@ -163,15 +163,14 @@
       return { ok: false, error: 'لا توجد لجان فعلية للصفوف التاسع إلى الحادي عشر في جدول الاختبارات.' };
     }
 
-    const scheduleDates = new Set(committees.map(item => dateKey(item.date)).filter(Boolean));
     const officialOrder = typeof ExamConfig !== 'undefined' && Array.isArray(ExamConfig.EXAM_DATES_ORDER)
       ? ExamConfig.EXAM_DATES_ORDER.map(dateKey) : [];
-    const days = officialOrder.filter(date => scheduleDates.has(date)).map(date => ({
+    const days = officialOrder.map(date => ({
       date,
       label: officialDayLabel(date)
     }));
-    if (!days.length) {
-      return { ok: false, error: 'لم يعثر التقرير على أيام اختبارات فعلية ضمن فترة الصفوف 9–11.' };
+    if (days.length !== 9) {
+      return { ok: false, error: 'تاريخ فترة الاختبارات لا يحتوي على أيام الدوام التسعة المعتمدة (20/12 إلى 30/12).' };
     }
 
     const missingTeacherReferences = [];
@@ -254,6 +253,7 @@
       id: String(teacher.id),
       fullName: fullTeacherName(teacher.name),
       name: teacherNameThree(teacher.name),
+      nameParts: teacherNameParts(teacher.name),
       byDate: assignedByTeacher.get(String(teacher.id)) || new Map(),
       standbyDates: standbyByTeacherDate.get(String(teacher.id)) || new Set()
     })).sort((a, b) => a.fullName.localeCompare(b.fullName, 'ar', { sensitivity: 'base' }));
@@ -337,7 +337,9 @@
     pageTeachers.forEach((teacher, index) => {
       body += '<div class="gr-monitor-row">' +
         '<div class="gr-cell gr-seq-cell">' + (pageStart + index) + '</div>' +
-        '<div class="gr-cell gr-teacher-cell"><span>' + escapeHtml(teacher.name) + '</span></div>';
+        '<div class="gr-cell gr-teacher-cell"><span class="gr-teacher-line">' +
+          escapeHtml(teacher.nameParts.slice(0, 2).join(' ')) + '</span><span class="gr-teacher-line">' +
+          escapeHtml(teacher.nameParts.slice(2).join(' ')) + '</span></div>';
       model.days.forEach(day => {
         const dayRecords = teacher.byDate.get(day.date) || { grade9: [], grade10: [], grade11: [] };
         body += monitorCell(dayRecords.grade9) + monitorCell(dayRecords.grade10) + monitorCell(dayRecords.grade11);
@@ -441,7 +443,7 @@
       '#print-area .gr-sh{grid-row:2;font-size:7pt;background:#f1f5f9;}',
       '#print-area .gr-sh.gr-grade9{background:#0d9488!important;color:#fff!important;}#print-area .gr-sh.gr-grade10{background:#2563eb!important;color:#fff!important;}#print-area .gr-sh.gr-grade11{background:#7c3aed!important;color:#fff!important;}#print-area .gr-sh.gr-reserve{background:#475569!important;color:#fff!important;}',
       '#print-area .gr-monitor-row{min-height:39px;}#print-area .gr-cell,#print-area .gc{box-sizing:border-box;min-width:0;min-height:39px;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;}',
-      '#print-area .gr-seq-cell{font-size:8pt;font-weight:900;}#print-area .gr-teacher-cell{padding:1px 3px;font-size:8pt;font-weight:900;line-height:1.35;overflow:hidden;}',
+      '#print-area .gr-seq-cell{font-size:8pt;font-weight:900;}#print-area .gr-teacher-cell{padding:1px 3px;font-size:8pt;font-weight:900;line-height:1.3;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;}#print-area .gr-teacher-line{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-align:center;}',
       '#print-area .gr-gc-entry{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:100%;padding:2px 0;overflow:hidden;line-height:1.08;}',
       '#print-area .gc.is-yellow{background:#fef08a!important;border:1px solid #ca8a04!important;padding:2px 0;overflow:hidden;color:#1e3a8a!important;}',
       '#print-area .gc-subj-small{display:inline-block;font-size:9pt;font-weight:800;line-height:1.1;white-space:nowrap;transform:scaleX(.60);transform-origin:center;}',
