@@ -63,30 +63,40 @@ function getG11SectionSetting(exam, committeeNum) {
       const stageList = document.getElementById('schedule-stage-list');
       const rows = document.getElementById('schedule-exam-rows');
       if (!stageList || !rows) return;
-      const fixedStages = ['grade9','grade10','grade11']
-        .map(id => state.examStages.find(stage => stage.id === id))
-        .filter(Boolean);
+      const fixedStages = state.examStages.slice().sort((a,b) =>
+        (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || String(a.label).localeCompare(String(b.label), 'ar')
+      );
       if (!fixedStages.some(stage => stage.id === scheduleManagerStageId)) scheduleManagerStageId = fixedStages[0]?.id || 'grade9';
       const selectedStage = state.examStages.find(stage => stage.id === scheduleManagerStageId);
       const selectedExams = state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId)
         .slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
-      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً في المراحل الثلاث';
+      document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً في المراحل المسجلة';
       document.getElementById('schedule-new-exam-stage').innerHTML = fixedStages.map(stage =>
         '<option value="' + SecurityUtils.escapeHtml(stage.id) + '" ' + (stage.id === scheduleManagerStageId ? 'selected' : '') + '>' +
         SecurityUtils.escapeHtml(stage.label) + '</option>').join('');
       stageList.innerHTML = fixedStages.map(stage => {
         const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
         const active = stage.id === scheduleManagerStageId;
-        const title = stage.id === 'grade9' ? 'الصف التاسع' : stage.id === 'grade10' ? 'الصف العاشر' : 'الصف الحادي عشر';
-        return '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="schedule-stage-choice text-right rounded-2xl border-2 p-4 sm:p-5 transition ' +
-          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5 hover:bg-white/10') + '">' +
-          '<div class="flex items-center justify-between gap-2"><span class="text-xl font-black text-white">' + title + '</span>' +
-          '<span class="rounded-xl px-3 py-1.5 bg-white/10 text-white font-black">' + stage.committeeNumbers.length + ' شعب</span></div>' +
-          '<div class="mt-3 text-base font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div></button>';
+        const title = ({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[stage.id] || ('الصف ' + String(stage.label || '').replace(/^الصف\\s*/u, ''));
+        const sectionCount = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers.length : 0;
+        const minimum = stage.id === 'grade12' ? 0 : 1;
+        return '<article class="schedule-stage-choice rounded-2xl border-2 p-3 sm:p-4 transition ' +
+          (active ? 'border-teal-300 bg-teal-500/20 shadow-lg' : 'border-white/15 bg-white/5') + '">' +
+          '<button type="button" data-schedule-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="w-full text-right rounded-xl p-2 hover:bg-white/10">' +
+            '<div class="flex items-center justify-between gap-2"><span class="text-lg font-black text-white">' + title + '</span>' +
+            '<span class="rounded-xl px-3 py-1.5 bg-white/10 text-white font-black">' + sectionCount + ' شعب</span></div>' +
+            '<div class="mt-2 text-sm font-bold text-slate-200">' + exams.length + ' اختبارات مسجلة</div>' +
+          '</button>' +
+          '<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-white/10 pt-3">' +
+            '<label class="block text-xs font-bold text-slate-200">اسم المرحلة<input data-stage-label="' + SecurityUtils.escapeHtml(stage.id) + '" value="' + SecurityUtils.escapeHtml(stage.label) + '" maxlength="50" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2.5 py-2 text-sm font-bold" /></label>' +
+            '<label class="block text-xs font-bold text-slate-200">عدد الشعب<input data-stage-sections="' + SecurityUtils.escapeHtml(stage.id) + '" type="number" min="' + minimum + '" max="100" value="' + sectionCount + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2.5 py-2 text-sm font-bold" /></label>' +
+            '<button type="button" data-update-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="sm:col-span-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white px-3 py-2 text-xs font-black">حفظ إعداد المرحلة</button>' +
+          '</div>' +
+        '</article>';
       }).join('');
 
       const title = selectedStage
-        ? (selectedStage.id === 'grade9' ? 'جدول الصف التاسع' : selectedStage.id === 'grade10' ? 'جدول الصف العاشر' : 'جدول الصف الحادي عشر')
+        ? 'جدول ' + (({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[selectedStage.id] || ('الصف ' + String(selectedStage.label || '').replace(/^الصف\\s*/u, '')))
         : 'جدول الاختبارات';
       document.getElementById('schedule-selected-stage-title').textContent = title;
       const byDate = new Map();
