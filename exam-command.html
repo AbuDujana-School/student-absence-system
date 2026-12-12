@@ -73,9 +73,9 @@
         </div>
                 <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
           <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">جميع الصفوف</button>
-          <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">الصف التاسع</button>
-          <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">الصف العاشر</button>
-          <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">الصف الحادي عشر</button>
+          <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">صف التاسع</button>
+          <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">صف العاشر</button>
+          <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">صف الحادي عشر</button>
         </div>
         <div id="exam-viewer-search-box" class="space-y-1.5">
           <label for="exam-viewer-search" class="block text-base font-extrabold text-slate-100">بحث في اسم المادة أو اسم المراقب</label>
@@ -662,7 +662,7 @@
 
       <!-- 3 Luxury Stage Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group" data-stage="grade11" data-stage="grade10" data-stage="grade9">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">9</span>
@@ -677,7 +677,7 @@
           </div>
         </button>
 
-        <button data-open-stage="grade10" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade10" data-stage="grade10" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">10</span>
@@ -692,7 +692,7 @@
           </div>
         </button>
 
-        <button data-open-stage="grade11" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade11" data-stage="grade11" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-teal-500/30 border border-teal-300/40 flex items-center justify-center text-2xl font-black text-teal-200 shadow-inner">11</span>
@@ -728,15 +728,15 @@
             → لوحة القيادة
           </button>
           <div>
-            <h2 id="stage-title" class="text-xl font-black text-white">لجان الصف التاسع</h2>
+            <h2 id="stage-title" class="text-xl font-black text-white">لجان صف التاسع</h2>
             <p id="stage-subtitle" class="text-xs text-slate-300"></p>
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button data-open-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف التاسع (1–6)</button>
-          <button data-open-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف العاشر (7–14)</button>
-          <button data-open-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الحادي عشر (15–21)</button>
+          <button data-open-stage="grade9" data-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف التاسع (1–6)</button>
+          <button data-open-stage="grade10" data-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف العاشر (7–14)</button>
+          <button data-open-stage="grade11" data-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الحادي عشر (15–21)</button>
         </div>
       </div>
 
@@ -1079,16 +1079,16 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
-  <script src="./exam-command-core.js?v=20261212-core-5"></script>
+  <script src="./exam-command-core.js?v=20261212-core-6"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-3"></script>
-<script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
+<script src="./exam-command-viewer.js?v=20261212-viewer-2"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-4"></script>
-<script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
+<script src="./exam-command-allocation.js?v=20261212-allocation-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261212-dashboard-1"></script>
-<script src="./exam-command-results-view.js?v=20261212-results-view-1"></script>
+<script src="./exam-command-dashboard.js?v=20261212-dashboard-2"></script>
+<script src="./exam-command-results-view.js?v=20261212-results-view-2"></script>
 <script src="./exam-command-management-view.js?v=20261212-management-view-3"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
 <script src="./exam-command-cloud.js?v=20261212-cloud-1"></script>
