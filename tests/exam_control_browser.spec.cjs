@@ -1257,6 +1257,41 @@ test("committees home route is a read-only view for the general system administr
 });
 
 
+test("committees viewer keeps scheduled committees and all grade columns visible before distribution", async ({ page }) => {
+  const payload = buildPrintCenterPayload();
+  payload.assignments = null;
+  payload.distributionDirty = false;
+  const calls = await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
+
+  const summary = await page.evaluate(() => ({
+    total: Number(document.getElementById("ev-sum-total")?.textContent || 0),
+    grade9: Number(document.getElementById("ev-sum-g9")?.textContent || 0),
+    grade10: Number(document.getElementById("ev-sum-g10")?.textContent || 0),
+    grade11: Number(document.getElementById("ev-sum-g11")?.textContent || 0)
+  }));
+  expect(summary.total).toBeGreaterThan(0);
+  expect(summary.grade9).toBeGreaterThan(0);
+  expect(summary.grade10).toBeGreaterThan(0);
+  expect(summary.grade11).toBeGreaterThan(0);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-observer-chip").first()).toContainText("لم يُعيّن بعد");
+
+  await page.locator("#exam-viewer-list [data-view-committee]").first().click();
+  await expect(page.locator("#exam-viewer-modal")).toBeVisible();
+  await expect(page.locator("#exam-viewer-modal-inv1")).toContainText("لم يُعيّن بعد");
+  await expect(page.locator("#exam-viewer-modal-inv2")).toContainText("لم يُعيّن بعد");
+
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+});
+
 test("exam viewer search filters by subject and assigned monitor without changing data", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const payload = buildPrintCenterPayload();
@@ -1362,14 +1397,15 @@ test("exam viewer countdown follows the official stage date and time and sounds 
       omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
       expat: [{ id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }]
     },
-    // No approved committee assignment: today's timer must still come from the official schedule.
+    // The committee card remains visible with vacant seats; today's timer also comes from the official schedule.
     assignments: []
   };
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const timer = page.locator("#exam-viewer-list [data-countdown-timer]").first();
   await expect(timer).toBeVisible();
-  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(0);
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-observer-chip").first()).toContainText("لم يُعيّن بعد");
   await expect(page.locator("#exam-viewer-empty")).toBeHidden();
   await expect(page.locator("#exam-viewer-list .exam-viewer-today-timers")).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));

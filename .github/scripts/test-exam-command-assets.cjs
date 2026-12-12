@@ -26,7 +26,7 @@ const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-10';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-6';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-7';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-3';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
@@ -414,7 +414,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v137['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v138['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
