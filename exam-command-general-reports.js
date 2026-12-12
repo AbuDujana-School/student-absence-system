@@ -654,6 +654,7 @@
   root.ExamGeneralReports = {
     buildReportModel: buildReportModel,
     formatTeacherName: formatTeacherName,
+    formatTeacherNameLines: formatTeacherNameLines,
     shortSubject: shortSubject,
     classCode: classCode,
     monitorPagesHtml: monitorPagesHtml,
