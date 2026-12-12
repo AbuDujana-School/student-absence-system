@@ -1368,7 +1368,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "running");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("الاختبار جارٍ");
-  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "150.8");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
   await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
 
