@@ -3815,7 +3815,6 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewe
 html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-observer-chip small{color:#CBD5E1!important}
 html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-observer-chip b{color:#F8FAFC!important}
 .exam-class-label-ltr,
-#exam-viewer-root .exam-viewer-class-code,
 #exam-viewer-modal-committee bdi{
   direction:ltr!important;
   unicode-bidi:bidi-override!important;
@@ -3823,6 +3822,13 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewe
   flex-direction:row!important;
   text-align:center!important;
   white-space:nowrap!important;
+}
+#exam-viewer-root .exam-viewer-class-code{
+  direction:ltr!important;
+  unicode-bidi:isolate!important;
+  writing-mode:horizontal-tb!important;
+  flex-direction:row!important;
+  text-align:center!important;
 }
 .exam-class-grade,.exam-class-separator,.exam-class-section{
   direction:ltr!important;
