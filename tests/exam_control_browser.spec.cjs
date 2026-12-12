@@ -2050,6 +2050,9 @@ test("teacher directory filters and department cards remain readable in dark and
   };
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // The first-use appearance is light; explicitly switch to dark for the dark contrast assertions.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await page.locator('[data-tab="teachers"]').click();
   await expect.poll(() => page.evaluate(() => typeof renderTeacherDirectoryOverview + ':' + typeof applyTeacherDirectoryGroupTheme))
     .toBe('function:function');
