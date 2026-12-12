@@ -415,6 +415,8 @@ assert.match(allocation, /if \(pin\?\.inv2Id\) assignSlot\(tById\[pin\.inv2Id\],
   'A partial second-monitor pin must be pre-applied without requiring a first monitor');
 assert.match(allocation, /const pin = frozenIds \|\| manualLock/,
   'A completed day must prefer its full frozen pair over an older partial manual pin');
+assert.match(allocation, /duplicateManualMonitor[\s\S]*?تكرار نفس المعلم/,
+  'The allocator must report the specific duplicate-monitor cause for an invalid manual lock');
 assert.match(allocation, /manualLock\.inv1Id && manualLock\.inv1Id !== frozenIds\.inv1Id/,
   'A partial manual pin must still match its chosen seat when the date becomes frozen');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
