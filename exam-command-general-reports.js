@@ -26,7 +26,7 @@
   }
 
   function officialDayLabel(date) {
-    const raw = (window.ExamConfig && ExamConfig.EXAM_DATES_LABELS && ExamConfig.EXAM_DATES_LABELS[date]) || '';
+    const raw = (typeof ExamConfig !== 'undefined' && ExamConfig.EXAM_DATES_LABELS && ExamConfig.EXAM_DATES_LABELS[date]) || '';
     const dayName = raw ? raw.split(/\s+/)[0] : '';
     const parts = date.split('/');
     return (dayName ? dayName + ' ' : '') + String(parts[2] || '').padStart(2, '0') + '/' +
@@ -120,12 +120,14 @@
 
   function getStageSlots(sourceState, period) {
     const stages = Array.isArray(sourceState.examStages) ? sourceState.examStages : [];
+    const savedSlots = Array.isArray(period.stageSlots) ? period.stageSlots : [];
+    if (savedSlots.length) {
+      const savedIds = new Set(savedSlots.map(slot => String(slot.stageId || slot.id || '')));
+      return stages.filter(stage => savedIds.has(String(stage.id)))
+        .sort((a, b) => stageOrder(sourceState, a.id) - stageOrder(sourceState, b.id));
+    }
     const labels = new Set(Array.isArray(period.stageIds) ? period.stageIds.map(String) : []);
-    const activeIds = new Set();
-    (period.committees || []).forEach(committee => {
-      if (committee && committee.stageId) activeIds.add(String(committee.stageId));
-    });
-    return stages.filter(stage => activeIds.has(String(stage.id)) || labels.has(String(stage.label)))
+    return stages.filter(stage => labels.has(String(stage.label)))
       .sort((a, b) => stageOrder(sourceState, a.id) - stageOrder(sourceState, b.id));
   }
 
@@ -154,7 +156,7 @@
     }
 
     const scheduleDates = new Set(committees.map(item => dateKey(item.date)).filter(Boolean));
-    const officialOrder = window.ExamConfig && Array.isArray(ExamConfig.EXAM_DATES_ORDER)
+    const officialOrder = typeof ExamConfig !== 'undefined' && Array.isArray(ExamConfig.EXAM_DATES_ORDER)
       ? ExamConfig.EXAM_DATES_ORDER.map(dateKey) : [];
     const days = officialOrder.filter(date => scheduleDates.has(date)).map(date => ({
       date,
