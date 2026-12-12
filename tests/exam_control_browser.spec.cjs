@@ -2281,6 +2281,14 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("#metric-safety-pct")).toHaveText("100%");
   await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8");
   await expect(page.locator("#stat-days-range")).toContainText("3 - 4");
+  await expect(page.locator("#results-top-hours > div")).toHaveCount(3);
+  await expect(page.locator("#results-bottom-hours > div")).toHaveCount(3);
+  await expect(page.locator("#results-top-days > div")).toHaveCount(3);
+  await expect(page.locator("#results-bottom-days > div")).toHaveCount(3);
+  await expect(page.locator("#results-top-hours")).toContainText("معلم توزيع");
+  await expect(page.locator("#results-bottom-hours")).toContainText("معلم توزيع");
+  await expect(page.locator("#results-optimization-note")).toContainText("Pass 5 / 2-Opt Local Search");
+  await expect(page.locator("#results-optimization-note")).toContainText("معيار القبول");
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
