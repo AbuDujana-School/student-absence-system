@@ -1,5 +1,5 @@
 // 2026-12-12: precache the latest report date-selection helper and cloud/session modules for offline use.
-const CACHE_NAME = 'abudujana-app-v134';
+const CACHE_NAME = 'abudujana-app-v135';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ const STARTUP_ASSETS = [
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
-  './exam-command-core.js?v=20261212-core-4',
+  './exam-command-core.js?v=20261212-core-5',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261212-rules-2',
   './exam-command-viewer.js?v=20261212-viewer-1',
