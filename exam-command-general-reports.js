@@ -47,28 +47,44 @@
     return teacherNameParts(value).join(' ');
   }
 
-  function shortSubject(value) {
-    const subject = String(value || '').replace(/\s+/g, ' ').trim();
+  function shortSingleSubject(value) {
+    const subject = String(value || '').replace(/\\s+/g, ' ').trim();
     const normalized = subject.replace(/[()（）]/g, ' ');
     const rules = [
-      [/اللغة\s*العربية|العربية|عربي/u, 'عربي'],
-      [/اللغة\s*الإنجليزية|اللغة\s*الانجليزية|الإنجليزية|الانجليزية|إنجليزي/u, 'إنجليزي'],
-      [/التربية\s*الإسلامية|الحضارة\s*الإسلامية|الإسلامية|الاسلامية/u, 'إسلامية'],
-      [/الدراسات\s*الاجتماعية|الدراسات/u, 'دراسات'],
+      [/اللغة\\s*العربية|العربية|عربي/u, 'عربي'],
+      [/اللغة\\s*الإنجليزية|اللغة\\s*الانجليزية|الإنجليزية|الانجليزية|إنجليزي/u, 'إنجليزي'],
+      [/التربية\\s*الإسلامية|الحضارة\\s*الإسلامية|الإسلامية|الاسلامية/u, 'إسلامية'],
+      [/الدراسات\\s*الاجتماعية|الدراسات/u, 'دراسات'],
       [/الجغرافيا/u, 'جغرافيا'],
       [/التاريخ|تاريخ/u, 'تاريخ'],
       [/الرياضيات|رياضيات/u, 'رياضيات'],
       [/الأحياء|الاحياء|أحياء/u, 'أحياء'],
       [/الكيمياء|كيمياء/u, 'كيمياء'],
       [/الفيزياء|فيزياء/u, 'فيزياء'],
-      [/تقنية\s*المعلومات|التقنية|تقنية/u, 'تقنية'],
-      [/هذا\s*وطني|وطني/u, 'وطني'],
-      [/الفنون\s*التشكيلية|الفنون|فنون/u, 'فنون'],
-      [/الرياضة\s*المدرسية|الرياضة|رياضة/u, 'رياضة'],
-      [/المهارات\s*(الحياتية|الموسيقية)|مهارات/u, 'مهارات']
+      [/تقنية\\s*المعلومات|التقنية|تقنية/u, 'تقنية'],
+      [/هذا\\s*وطني|وطني/u, 'وطني'],
+      [/الفنون\\s*التشكيلية|الفنون|فنون/u, 'فنون'],
+      [/الرياضة\\s*المدرسية|الرياضة|رياضة/u, 'رياضة'],
+      [/المهارات\\s*(الحياتية|الموسيقية)|مهارات/u, 'مهارات']
     ];
     for (const pair of rules) if (pair[0].test(normalized)) return pair[1];
     return subject || 'غير محدد';
+  }
+
+  function shortSubject(value) {
+    const subject = String(value || '').replace(/\\s+/g, ' ').trim();
+    if (!subject) return 'غير محدد';
+    // Grade 11 elective/group committees can contain multiple simultaneous
+    // subject labels. Preserve every real subject instead of picking the first.
+    const withoutParentheses = subject.replace(/[（(][^）)]*[）)]/g, ' ');
+    const parts = withoutParentheses.split(/\\s*(?:؛|\\/|\\|)\\s*/u)
+      .map(part => part.replace(/^.*?:\\s*/u, '').trim())
+      .filter(Boolean);
+    if (parts.length > 1) {
+      const labels = [...new Set(parts.map(shortSingleSubject))];
+      return labels.join(' / ');
+    }
+    return shortSingleSubject(subject);
   }
 
   function getStageMap(sourceState) {
@@ -142,6 +158,9 @@
     if (!sourceState || typeof sourceState !== 'object') {
       return { ok: false, error: 'تعذر قراءة بيانات كنترول الاختبارات الحالية.' };
     }
+    if (sourceState.isDemoMode === true) {
+      return { ok: false, error: 'وضع البيانات التجريبية نشط؛ لا يمكن إصدار تقارير رسمية منه. حمّل بيانات الكنترول الفعلية أولاً.' };
+    }
     const stages = getStageMap(sourceState);
     const missingStages = STAGE_IDS.filter(id => !stages.has(id));
     if (missingStages.length) {
@@ -165,6 +184,10 @@
 
     const officialOrder = typeof ExamConfig !== 'undefined' && Array.isArray(ExamConfig.EXAM_DATES_ORDER)
       ? ExamConfig.EXAM_DATES_ORDER.map(dateKey) : [];
+    const scheduleHasOfficialDate = committees.some(item => officialOrder.includes(dateKey(item.date)));
+    if (!scheduleHasOfficialDate) {
+      return { ok: false, error: 'لا توجد اختبارات فعلية للصفوف 9–11 ضمن فترة 20/12 إلى 30/12.' };
+    }
     const days = officialOrder.map(date => ({
       date,
       label: officialDayLabel(date)
