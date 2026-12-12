@@ -223,7 +223,7 @@
         <div>
           <div class="flex items-center gap-2 mb-1">
             <span id="modal-comm-badge" class="inline-block bg-teal-100 text-teal-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">لجنة</span>
-            <span id="modal-comm-lock-badge" class="hidden bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">🔒 مثبتة يدوياً</span>
+            <span id="modal-comm-lock-badge" class="hidden bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">🔒 مثبتة يدوياً</span>\n            <span id="modal-comm-freeze-badge" class="hidden bg-sky-100 text-sky-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">❄ يوم منجز مجمّد • قراءة فقط</span>
           </div>
           <h3 id="modal-comm-title" class="font-black text-slate-900 text-base">إدارة مراقبي اللجنة</h3>
           <p id="modal-comm-meta" class="text-xs font-bold text-slate-600 mt-0.5"></p>
@@ -662,7 +662,7 @@
 
       <!-- 3 Luxury Stage Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group" data-stage="grade11" data-stage="grade10" data-stage="grade9">
+        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group" data-stage="grade9">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">9</span>
@@ -1748,6 +1748,10 @@
 
     function saveScheduleManager() {
       if (!requireExamManageAccess()) return;
+      if (hasFrozenScheduleEditorChanges()) {
+        showToast('لا يمكن تعديل تاريخ أو مادة أو وقت اختبار في يوم منجز ومجمّد. أزل التجميد بإجراء إداري مستقل بعد مراجعة السجل.', 'error');
+        return;
+      }
       captureScheduleEditorRows();
       const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
       for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
@@ -2212,6 +2216,28 @@
     // verified from the accepted schedule and current workload metrics.
     // This is descriptive evidence, not a claim that one signal alone caused selection.
     // Committee Modal (Safe & Atomic)
+    function isExamCommitteeTemporallyFrozen(uid) {
+      const committee = (state.assignments || []).find(item => item.uid === uid) ||
+        getActiveCommittees().find(item => item.uid === uid);
+      if (!committee) return false;
+      const dateKey = String(committee.date || '').replace(/-/g, '/');
+      return (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === dateKey);
+    }
+    function hasFrozenScheduleEditorChanges() {
+      const frozen = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
+      return [...document.querySelectorAll('.schedule-exam-row')].some(row => {
+        const old = state.examSchedule.find(exam => exam.id === row.dataset.examId);
+        if (!old) return false;
+        const date = (row.querySelector('[data-field="date"]')?.value || old.date).replace(/-/g, '/');
+        const stageId = row.querySelector('[data-field="stageId"]')?.value || old.stageId;
+        const subject = row.querySelector('[data-field="subject"]')?.value ?? old.subject;
+        const start = row.querySelector('[data-field="start"]')?.value || old.start;
+        const end = row.querySelector('[data-field="end"]')?.value || old.end;
+        const changed = date !== old.date || stageId !== old.stageId ||
+          subject.trim() !== old.subject || start !== old.start || end !== old.end;
+        return changed && (frozen.has(old.date) || frozen.has(date));
+      });
+    }
     function openCommitteeModal(uid) {
       if (!state.assignments) {
         if (examCloudAccess?.canManage !== true) {
@@ -2228,6 +2254,13 @@
       }
       state.activeCommitteeUid = uid;
       const isLocked = !!state.lockedCommittees[uid];
+      const isFrozen = isExamCommitteeTemporallyFrozen(uid);
+      document.getElementById('modal-comm-freeze-badge')?.classList.toggle('hidden', !isFrozen);
+      document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
+        button.disabled = isFrozen;
+        button.setAttribute('aria-disabled', String(isFrozen));
+      });
+      document.getElementById('modal-comm-title').dataset.readOnly = String(isFrozen);
       document.getElementById('modal-comm-badge').innerHTML = `لجنة ${c.committeeNum} • ${examClassCodeMarkup(c.grade, c.committeeNum)}`;
       document.getElementById('modal-comm-lock-badge').classList.toggle('hidden', !isLocked);
       document.getElementById('btn-comm-toggle-lock').textContent = isLocked ? '🔒 إلغاء تثبيت اللجنة' : '🔓 تثبيت اللجنة عند إعادة التوزيع';
@@ -2268,6 +2301,10 @@
     // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
     function autoAssignSingleCommittee(uid) {
       if (!requireExamManageAccess()) return;
+      if (isExamCommitteeTemporallyFrozen(uid)) {
+        showToast('هذا اليوم مجمّد بعد اكتمال الاختبارات. لا يمكن تغيير مراقبي لجانه.', 'warning');
+        return;
+      }
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
