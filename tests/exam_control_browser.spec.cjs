@@ -638,44 +638,144 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
-test("print gate calculation is state-driven and does not mutate the supplied snapshot", async ({ page }) => {
+test("print gate calculation separates hard blockers from roster and report-specific standby warnings", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const result = await page.evaluate(() => {
     const snapshot = {
       assignments: [{
+        uid: "committee-a",
         inv1: { id: "teacher-omani" },
         inv2: { id: "teacher-expat" }
       }],
       teacherStats: [{ id: "teacher-omani" }, { id: "teacher-expat" }],
       lastValidation: { ok: true, requiresReview: [] },
       teachers: {
-        omani: [{ id: "teacher-omani", name: "معلم عماني" }],
+        omani: [{ id: "teacher-omani", name: "معلم عماني" }, { id: "teacher-unused", name: "معلم بلا تكليف" }],
         expat: [{ id: "teacher-expat", name: "معلم وافد" }]
       },
-      standbyPlan: { ok: true, shortages: [] },
+      standbyByPeriod: {
+        "2026/12/20|1": { date: "2026/12/20", label: "الفترة الأولى", required: 1, teachers: [] }
+      },
+      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", assigned: 0, required: 1 }] },
       distributionDirty: false
     };
     const before = JSON.stringify(snapshot);
-    const gates = getPrintGateResults(snapshot);
+    const preview = getPrintGateResults(snapshot);
+    const daily = getPrintGateResults(snapshot, { action: "daily-comprehensive" });
     const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
     staleSnapshot.distributionDirty = true;
     const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
+    const find = (gates, id) => gates.find(gate => gate.id === id);
     return {
-      ids: gates.map(gate => gate.id),
-      allReady: gates.every(gate => gate.ok),
+      ids: preview.map(gate => gate.id),
       unchanged: JSON.stringify(snapshot) === before,
+      rosterWarning: { ok: find(preview, "roster")?.ok, blocking: find(preview, "roster")?.blocking },
+      previewStandby: { ok: find(preview, "standby")?.ok, blocking: find(preview, "standby")?.blocking },
+      dailyStandby: { ok: find(daily, "standby")?.ok, blocking: find(daily, "standby")?.blocking },
+      seats: { ok: find(preview, "seats")?.ok, blocking: find(preview, "seats")?.blocking },
       staleFreshness: staleFreshness?.ok
     };
   });
 
   expect(result.ids).toEqual(["distribution", "freshness", "validation", "review", "seats", "roster", "standby"]);
-  expect(result.allReady).toBe(true);
   expect(result.unchanged).toBe(true);
+  expect(result.rosterWarning).toEqual({ ok: false, blocking: false });
+  expect(result.previewStandby).toEqual({ ok: false, blocking: false });
+  expect(result.dailyStandby).toEqual({ ok: false, blocking: true });
+  expect(result.seats).toEqual({ ok: true, blocking: true });
   expect(result.staleFreshness).toBe(false);
 });
 
+
+
+test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
+  const teachers = Array.from({ length: 5 }, (_, index) => ({
+    id: "manual-reserve-teacher-" + (index + 1),
+    name: "مراقب يدوي " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    classificationNeedsReview: false,
+    nationalityNeedsReview: false,
+    excludedDates: []
+  }));
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
+    ],
+    examSchedule: [
+      { id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"], periodId: "1" },
+      { id: "manual-reserve-g10", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"], periodId: "1" }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: { omani: teachers.filter(item => item.nat === "عماني"), expat: teachers.filter(item => item.nat === "وافد") },
+    assignments: null,
+    distributionDirty: true
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const used = new Set();
+  for (const [rowIndex, slot] of [[0, "inv1"], [0, "inv2"], [1, "inv1"], [1, "inv2"]]) {
+    const row = page.locator("#edm-committee-body tr").nth(rowIndex);
+    const select = row.locator('select[data-edm-slot="' + slot + '"]');
+    const available = await select.locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
+    const next = available.find(id => !used.has(id));
+    expect(next, "each committee seat must have a distinct teacher option").toBeTruthy();
+    const savesBefore = calls.filter(call => call.action === "save_state").length;
+    await select.selectOption(next);
+    used.add(next);
+    await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+      .toBe(savesBefore + 1);
+  }
+
+  const manualState = await page.evaluate(() => ({
+    distributionDirty: state.distributionDirty,
+    distributionVersion: state.distributionVersion,
+    lastDistributedAt: state.lastDistributedAt,
+    seatsComplete: state.assignments.length === 2 && state.assignments.every(item =>
+      !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
+    ),
+    validationOk: state.lastValidation?.ok === true,
+    standbyOk: state.standbyPlan?.ok === true,
+    standbyShortages: state.standbyPlan?.shortages || []
+  }));
+  expect(manualState.distributionDirty).toBe(false);
+  expect(manualState.distributionVersion).toBeGreaterThan(1);
+  expect(manualState.lastDistributedAt).toBeTruthy();
+  expect(manualState.seatsComplete).toBe(true);
+  expect(manualState.validationOk).toBe(true);
+  expect(manualState.standbyOk).toBe(false);
+  expect(manualState.standbyShortages.length).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    window.__examPrintCalls = 0;
+    window.print = () => { window.__examPrintCalls += 1; };
+  });
+  await page.locator("#btn-close-print-center").click().catch(() => {});
+  await page.locator("#edm-close").click();
+  await page.locator("#btn-print-menu").click();
+  await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
+  await page.locator("#print-center-date-from").fill("2026-12-20");
+  await page.locator("#print-center-date-to").fill("2026-12-20");
+
+  await page.locator("[data-print-action='daily-comprehensive']").click();
+  await expect(page.locator("#print-gate-list [data-print-gate='standby']")).toHaveAttribute("data-blocking", "true");
+  await expect(page.locator("#toast-container")).toContainText("الطباعة متوقفة لهذا الكشف");
+
+  await page.locator("[data-print-action='monitors']").click();
+  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
+  await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
+});
 
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
@@ -2343,7 +2443,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(code).toContain("const minimumDailyStaff = dailyRequirement.peak");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
-  expect(code).toContain("لا يمكن الطباعة: يوجد معلم بلا تكليف مراقبة");
+  expect(code).toContain("تنبيه عدالة: يوجد معلم بلا تكليف مراقبة");
   expect(code).toContain("if (totalCount < minimumDailyStaff)");
   expect(code).toContain("statusEl.className = totalT < dailyRequirement.peak");
   expect(code).not.toContain("totalT < peak * 2 + 3");
