@@ -1,5 +1,5 @@
 // 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
-const CACHE_NAME = 'abudujana-app-v150';
+const CACHE_NAME = 'abudujana-app-v151';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261212-command-ui-3',
+  './exam-command.css?v=20261212-command-ui-4',
   './exam-command-core.js?v=20261212-command-settings-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261212-command-rules-1',
