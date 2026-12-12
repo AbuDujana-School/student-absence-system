@@ -3927,8 +3927,15 @@ body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade12"]{
 }
 .stage-card[data-stage="grade12"] h3{color:#F8FAFC!important}
 .stage-card[data-stage="grade12"]>div:last-child{color:#DBEAFE!important}
-body.theme-light .stage-card[data-stage="grade12"] h3,
-body.theme-light .stage-card[data-stage="grade12"]>div:last-child{color:#1D4ED8!important}
+body.theme-light #tab-home button.stage-card[data-stage="grade12"] h3{
+  color:#1D4ED8!important;
+  -webkit-text-fill-color:#1D4ED8!important;
+}
+body.theme-light #tab-home button.stage-card[data-stage="grade12"]>div:last-child,
+body.theme-light #tab-home button.stage-card[data-stage="grade12"]>div:last-child span{
+  color:#1D4ED8!important;
+  -webkit-text-fill-color:#1D4ED8!important;
+}
 body.theme-light .stage-card[data-stage="grade12"]>div:first-child>div:first-child>span:first-child{
   color:#1E40AF!important;background:#DBEAFE!important;border-color:#93C5FD!important;
 }
