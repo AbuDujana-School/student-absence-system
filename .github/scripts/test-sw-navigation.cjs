@@ -112,7 +112,7 @@ async function navigate(path) {
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-2';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-  const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-2';
+  const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-3';
   const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-view-2';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-4';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
