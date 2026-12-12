@@ -5056,3 +5056,99 @@ test("teacher data edits before the first allocation mark the distribution dirty
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBeforeEdit);
 });
+
+
+test("distribution action opens date summaries and does not allocate or write state", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.assignments = null;
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-period-summary")).toBeVisible();
+  await expect(page.locator("#edm-date-list [data-edm-date]").first()).toBeVisible();
+
+  const stateAfterOpen = await page.evaluate(() => ({
+    assignments: state.assignments,
+    dates: [...document.querySelectorAll("#edm-date-list [data-edm-date]")].map(item => item.dataset.edmDate),
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(stateAfterOpen.assignments).toBeNull();
+  expect(stateAfterOpen.dates.length).toBeGreaterThan(1);
+  expect(stateAfterOpen.saves).toBe(savesBefore);
+
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+  await expect(page.locator("#edm-details-panel")).toBeVisible();
+  await expect(page.locator("#edm-committee-body tr").first()).toBeVisible();
+  await expect(page.locator("#edm-committee-body")).toContainText("لم يعيّن");
+  await expect(page.locator("#edm-auto-run")).toBeVisible();
+  expect(await page.locator("#edm-committee-body tr").count()).toBeGreaterThan(1);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
+});
+
+
+test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "manager-monitor-" + (index + 1),
+      name: "مراقب تجريبي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      directoryGroupLabel: "أخصائيون",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const row = page.locator("#edm-committee-body tr").first();
+  const uid = await row.getAttribute("data-edm-row");
+  const firstSelect = row.locator('select[data-edm-slot="inv1"]');
+  const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
+  expect(teacherId).toBeTruthy();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await firstSelect.selectOption(teacherId);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل");
+
+  const saved = await page.evaluate(uid => {
+    const assignment = state.assignments.find(item => item.uid === uid);
+    const lock = state.lockedCommittees[uid];
+    return {
+      firstId: assignment?.inv1?.id || null,
+      secondId: assignment?.inv2?.id || null,
+      lockedFirst: lock?.inv1Id || null,
+      lockedSecond: lock?.inv2Id || null
+    };
+  }, uid);
+  expect(saved.firstId).toBe(teacherId);
+  expect(saved.secondId).toBeNull();
+  expect(saved.lockedFirst).toBe(teacherId);
+  expect(saved.lockedSecond).toBeNull();
+
+  const secondOptions = await row.locator('select[data-edm-slot="inv2"] option').evaluateAll(options =>
+    options.map(option => option.value));
+  expect(secondOptions).not.toContain(teacherId);
+
+  const otherRow = page.locator("#edm-committee-body tr").nth(1);
+  const otherFirstOptions = await otherRow.locator('select[data-edm-slot="inv1"] option').evaluateAll(options =>
+    options.map(option => option.value));
+  expect(otherFirstOptions).not.toContain(teacherId);
+});
