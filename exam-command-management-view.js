@@ -77,7 +77,7 @@ function getG11SectionSetting(exam, committeeNum) {
       stageList.innerHTML = fixedStages.map(stage => {
         const exams = state.examSchedule.filter(ex => ex.stageId === stage.id).slice().sort((a,b) => a.date.localeCompare(b.date));
         const active = stage.id === scheduleManagerStageId;
-        const title = ({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[stage.id] || ('الصف ' + String(stage.label || '').replace(/^الصف\\s*/u, ''));
+        const title = ({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[stage.id] || ('الصف ' + String(stage.label || '').replace('الصف ', ''));
         const sectionCount = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers.length : 0;
         const minimum = stage.id === 'grade12' ? 0 : 1;
         return '<article class="schedule-stage-choice rounded-2xl border-2 p-3 sm:p-4 transition ' +
@@ -96,7 +96,7 @@ function getG11SectionSetting(exam, committeeNum) {
       }).join('');
 
       const title = selectedStage
-        ? 'جدول ' + (({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[selectedStage.id] || ('الصف ' + String(selectedStage.label || '').replace(/^الصف\\s*/u, '')))
+        ? 'جدول ' + (({ grade9:'الصف التاسع', grade10:'الصف العاشر', grade11:'الصف الحادي عشر', grade12:'الصف الثاني عشر' })[selectedStage.id] || ('الصف ' + String(selectedStage.label || '').replace('الصف ', '')))
         : 'جدول الاختبارات';
       document.getElementById('schedule-selected-stage-title').textContent = title;
       const byDate = new Map();
