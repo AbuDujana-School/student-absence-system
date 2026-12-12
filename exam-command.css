@@ -4186,3 +4186,50 @@ body.theme-light .exam-command-header h1 {
 body.theme-light .exam-command-header #exam-command-subtitle {
   color:#315B52!important;
 }
+
+
+/* Light-theme controls need their own contrast, not inherited white-on-glass text. */
+body.theme-light .exam-command-header #btn-print-menu,
+body.theme-light .exam-command-header #btn-theme-toggle,
+body.theme-light .exam-command-header #btn-exam-refresh,
+body.theme-light .exam-command-header #btn-back-school,
+body.theme-light .exam-command-header #btn-exam-download-local-recovery {
+  color:#14283D!important;
+  background:#FFFFFF!important;
+  border-color:#94A3B8!important;
+  box-shadow:0 1px 2px rgba(15,23,42,.08);
+}
+body.theme-light .exam-command-header #btn-run-algo {
+  color:#FFFFFF!important;
+  background:linear-gradient(100deg,#0F766E,#047857)!important;
+  border-color:#0F766E!important;
+}
+body.theme-light .exam-command-header #btn-exam-refresh:hover,
+body.theme-light .exam-command-header #btn-print-menu:hover,
+body.theme-light .exam-command-header #btn-back-school:hover,
+body.theme-light .exam-command-header #btn-theme-toggle:hover {
+  background:#E2E8F0!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs {
+  background:#E2E8F0!important;
+  border-color:#CBD5E1!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab {
+  color:#334155!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab:hover {
+  background:#CBD5E1!important;
+}
+body.theme-light .exam-command-header .exam-command-tabs .nav-tab.nav-pill-active {
+  color:#FFFFFF!important;
+  background:#0B192C!important;
+  box-shadow:0 1px 3px rgba(15,23,42,.18);
+}
+body.theme-light .exam-command-header #hdr-omani-status {
+  color:#166534!important;
+  background:#DCFCE7!important;
+  border-color:#86EFAC!important;
+}
+body.theme-light .exam-command-header #hdr-peak-concurrent {
+  color:#14532D!important;
+}
