@@ -79,15 +79,23 @@ function parseBulkLines(text, defaultNat) {
 
 function getScheduleConfigurationIssues() {
   const issues = [];
-  (state.examSchedule || []).filter(ex => ex.stageId === 'grade11').forEach(exam => {
-    const stage = (state.examStages || []).find(item => item.id === 'grade11');
-    (stage?.committeeNumbers || []).forEach(num => {
-      const setting = getG11SectionSetting(exam, num);
-      if (setting.status === 'single' && !String(setting.subject || exam.subject || '').trim()) {
-        issues.push('حدد مادة اختبار الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '.');
-      } else if (setting.status === 'groups') {
-        if (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim())) {
-          issues.push('أكمل اسم ومادة جميع مجموعات الشعبة ' + num + ' في ' + exam.day + ' ' + exam.date + '، أو غيّر حالتها إلى «لا يوجد اختبار».');
+  (state.examSchedule || []).filter(ex => ['grade11','grade12'].includes(ex.stageId)).forEach(exam => {
+    const stage = (state.examStages || []).find(item => item.id === exam.stageId);
+    if (!stage || getStageScheduleMode(exam, stage) === 'all') return;
+    (stage.committeeNumbers || []).forEach(num => {
+      const setting = getStageClassSetting(exam, num, true);
+      const className = examClassCode(exam.grade, num);
+      if (setting.status === 'single' && !String(setting.subject || '').trim()) {
+        issues.push('حدد مادة اختبار الشعبة ' + className + ' في ' + exam.day + ' ' + exam.date + '.');
+      } else if (setting.status === 'groups' &&
+          (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim() || !group.room.trim()))) {
+        issues.push('أكمل أسماء ومواد وقاعات مجموعات الشعبة ' + className + '، أو اختر «لا يوجد اختبار».');
+      }
+      if (setting.status !== 'none') {
+        const startMin = scheduleTimeMinutes(setting.start);
+        const endMin = scheduleTimeMinutes(setting.end);
+        if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+          issues.push('راجع وقت اختبار الشعبة ' + className + '؛ يجب أن تكون النهاية بعد البداية.');
         }
       }
     });
@@ -103,7 +111,7 @@ function getActiveCommittees() {
     const exams = schedule.filter(ex => ex.stageId === stage.id || (!ex.stageId && ex.grade === stage.label));
     const numbers = Array.isArray(stage.committeeNumbers) ? stage.committeeNumbers : [];
     exams.forEach(ex => {
-      if (stage.id !== 'grade11') {
+      if (!['grade11','grade12'].includes(stage.id)) {
         numbers.forEach(num => {
           const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
           list.push({ ...ex, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
@@ -113,18 +121,37 @@ function getActiveCommittees() {
         return;
       }
 
-      // A missing class-specific configuration falls back to the saved v6 checklist/track
-      // settings. Explicit "none" suppresses the committee without disturbing legacy IDs.
+      const mode = getStageScheduleMode(ex, stage);
       numbers.forEach(num => {
-        const setting = getG11SectionSetting(ex, num);
+        const setting = mode === 'all'
+          ? { status: 'single', subject: ex.subject, start: ex.start, end: ex.end, periodId: ex.periodId || '', groups: [] }
+          : getStageClassSetting(ex, num, true);
         if (setting.status === 'none') return;
         const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
+        const start = setting.start || ex.start;
+        const end = setting.end || ex.end;
+        const startMin = scheduleTimeMinutes(start);
+        const endMin = scheduleTimeMinutes(end);
+        const rawPeriod = String(setting.periodId ?? ex.periodId ?? '');
+        const common = {
+          ...ex,
+          start,
+          end,
+          startMin: Number.isFinite(startMin) ? startMin : ex.startMin,
+          endMin: Number.isFinite(endMin) ? endMin : ex.endMin,
+          hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+            ? (endMin - startMin) / 60 : ex.hours,
+          periodId: rawPeriod === 'auto' ? '' : rawPeriod,
+          committeeNum: num,
+          classLabel: cls,
+          examId: ex.id
+        };
+
         if (setting.status === 'groups') {
-          if (setting.groups.length < 2) return;
-          const validGroups = setting.groups;
-          if (validGroups.length < 2 || validGroups.some(group => !group.name.trim() || !group.subject.trim())) return;
+          if (setting.groups.length < 2 ||
+              setting.groups.some(group => !group.name.trim() || !group.subject.trim() || !group.room.trim())) return;
           const rooms = new Map();
-          validGroups.forEach(group => {
+          setting.groups.forEach(group => {
             const room = group.room.trim() || 'القاعة نفسها';
             if (!rooms.has(room)) rooms.set(room, []);
             rooms.get(room).push(group);
@@ -139,30 +166,24 @@ function getActiveCommittees() {
             const subjKeys = [...new Set(roomGroups.flatMap(group => getG11SubjectKeys(group.subject, ex)))];
             const uid = roomEntries.length === 1 || roomIndex === 0
               ? `${ex.id}_c${num}`
-              : `${ex.id}_c${num}_room_${roomIndex + 1}_${room.replace(/[^\u0600-\u06FF\w-]/g, '').slice(0,18) || roomIndex + 1}`;
+              : `${ex.id}_c${num}_room_${roomIndex + 1}_${room.replace(/[^\\u0600-\\u06FF\\w-]/g, '').slice(0,18) || roomIndex + 1}`;
             const roomLabel = roomEntries.length > 1 ? ' — ' + room : '';
-            list.push({ ...ex, subject, subjKeys, uid, examId: ex.id,
-              committeeNum: num, classLabel: cls, groupNames: roomGroups.map(group => group.name),
-              room, committeeLabel: `لجنة ${num} (${cls})${roomLabel}` });
+            list.push({ ...common, subject, subjKeys, uid,
+              groupNames: roomGroups.map(group => group.name), room,
+              committeeLabel: `لجنة ${num} (${cls})${roomLabel}` });
           });
           return;
         }
 
-        let subject = setting.subject || ex.subject;
-        let subjKeys = getG11SubjectKeys(subject, ex);
-        const hasExplicitSectionSetting = !!state.g11ClassSettings?.[ex.id]?.[num];
-        if (!hasExplicitSectionSetting && ex.trackOptions?.length && state.g11CommitteeSubjects?.[ex.id]?.[num]) {
-          subject = state.g11CommitteeSubjects[ex.id][num];
-          subjKeys = ex.id === 'g11_1' ? ['الرياضيات'] : getG11SubjectKeys(subject, ex);
-        }
-        list.push({ ...ex, subject, subjKeys, uid: `${ex.id}_c${num}`, examId: ex.id,
-          committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
+        const subject = String(setting.subject || ex.subject || '').trim();
+        const subjKeys = getG11SubjectKeys(subject, ex);
+        list.push({ ...common, subject, subjKeys, uid: `${ex.id}_c${num}`,
+          committeeLabel: `لجنة ${num} (${cls})` });
       });
     });
   });
   return list;
 }
-
 
 function computePeakConcurrent(committees) {
   const byDate = {};
