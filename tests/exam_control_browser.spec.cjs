@@ -3732,8 +3732,10 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
 
 test("state-changing exam entry points enforce the same manage-access guard", () => {
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
+  const source = examPage + "\n" + cloudModule;
 
-  expect(examPage).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
   for (const functionName of [
     "markDistributionDirty",
     "runDistribution",
@@ -3752,7 +3754,7 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     const guardedEntry = new RegExp(
       "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
     );
-    expect(examPage, functionName + " must guard itself before changing state").toMatch(guardedEntry);
+    expect(source, functionName + " must guard itself before changing state").toMatch(guardedEntry);
   }
 });
 
@@ -3791,6 +3793,8 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
 test("session handoff is limited to the authorized same-origin popup", () => {
   const integration = fs.readFileSync(path.join(REPO_ROOT, "exam-control-integration.js"), "utf8");
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
+  const source = examPage + "\n" + cloudModule;
 
   expect(integration).toMatch(/function memoryOnlySessionToken\(\)/);
   expect(integration).toMatch(/examControlSessionHandoffWindows\.set\(child/);
@@ -3800,11 +3804,11 @@ test("session handoff is limited to the authorized same-origin popup", () => {
   expect(integration).toMatch(/const popupName = 'exam-control-session-'/);
   expect(integration).toMatch(/new BroadcastChannel\(channelName\)/);
   expect(integration).toMatch(/destination\.hash = 'exam-session=' \+ handoffId/);
-  expect(examPage).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
-  expect(examPage).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
-  expect(examPage).toMatch(/requestExamControlSessionFromOpener\(\)/);
-  expect(examPage).toMatch(/event\.source !== window\.opener/);
-  expect(examPage).toMatch(/event\.origin !== window\.location\.origin/);
+  expect(source).toMatch(/requestExamControlSessionFromBroadcastChannel\(\)/);
+  expect(source).toMatch(/history\.replaceState\(history\.state, '', location\.pathname \+ location\.search\)/);
+  expect(source).toMatch(/requestExamControlSessionFromOpener\(\)/);
+  expect(source).toMatch(/event\.source !== window\.opener/);
+  expect(source).toMatch(/event\.origin !== window\.location\.origin/);
 });
 
 test("exam-control manager header stays within phone, tablet and desktop viewports", async ({ page }) => {
