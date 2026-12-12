@@ -1439,6 +1439,15 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(viewerCanvas).toContain("rgb(234, 242, 255)");
   expect(viewerCanvas).toContain("rgb(241, 238, 255)");
   expect(viewerCanvas).toContain("rgb(235, 251, 246)");
+
+  const viewerThemeToggle = await page.locator("#exam-viewer-theme-toggle").evaluate(element => ({
+    label: element.textContent.trim(),
+    color: getComputedStyle(element).color,
+    background: getComputedStyle(element).backgroundColor
+  }));
+  expect(viewerThemeToggle.label).toBe("نهاري");
+  expect(viewerThemeToggle.color).toBe("rgb(51, 65, 85)");
+  expect(viewerThemeToggle.background).toBe("rgb(255, 255, 255)");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
   await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);

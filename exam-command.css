@@ -3518,3 +3518,14 @@ body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade11"]{
   background:radial-gradient(circle at 92% 0%,rgba(139,92,246,.24),transparent 48%),linear-gradient(145deg,#4C1D95 0%,#21143B 100%)!important;
   border-color:rgba(139,92,246,.66)!important;
 }
+
+
+/* Keep the light-theme viewer mode toggle readable above the dark school header.
+   The broader header button rule intentionally uses white text for links; this
+   explicit control rule wins for the toggle's white surface. */
+body.theme-light #exam-viewer-root .exam-viewer-header button.exam-viewer-theme-toggle{
+  color:#334155!important;
+  -webkit-text-fill-color:#334155!important;
+  background:#FFFFFF!important;
+  border:1px solid rgba(15,23,42,.16)!important;
+}
