@@ -22,11 +22,11 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-6';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-7';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-4';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-5';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-3';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
