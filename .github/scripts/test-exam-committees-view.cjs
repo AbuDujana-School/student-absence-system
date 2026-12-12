@@ -294,7 +294,7 @@ assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
   'Ordinary allocation must continue preserving the other exact manually pinned monitor seat');
 
 /* Immediate schedule-conflict feedback must be side-effect-free and enforced again on save. */
-assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?examEmergencyFindScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?state\.examSchedule = originalSchedule/,
+assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?findScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?finally\s*\{\s*state\.examSchedule = originalSchedule/,
   'Schedule conflict detection must evaluate a temporary copy and always restore canonical state');
 assert.match(html, /function updateScheduleConflictFeedback\(\)[\s\S]*?saveButton\.disabled = true[\s\S]*?scheduleConflict/,
   'Immediate conflicts must disable the official schedule save action and expose a visible warning');
@@ -309,7 +309,7 @@ assert.match(html, /function saveScheduleManager\(\)[\s\S]*?getScheduleEditorCon
 assert.match(html, /function renderScheduleManager\(\)[\s\S]*?updateScheduleConflictFeedback\(\)/,
   'The schedule renderer must recheck conflicts after every view refresh');
 assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateScheduleConflictFeedback\(\)/,
-  'Grade 11 subject/group edits must trigger immediate conflict feedback too');
+  'Grade 11 and Grade 12 subject, time and group edits must trigger immediate conflict feedback');
 assert.match(html, /shiftFrom < today/,
   'Emergency rescheduling must reject a start date in the past');
 
