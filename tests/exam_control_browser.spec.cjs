@@ -115,6 +115,14 @@ function attachExamDiagnostics(targetPage) {
 async function openExam(page, options = {}) {
   const calls = [];
   let saveAttempts = 0;
+  let resolveFirstSaveConflict = null;
+  let signalFirstSaveStarted = null;
+  const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
+  calls.waitForHeldFirstSave = () => firstSaveStarted;
+  calls.resolveHeldFirstSaveAsConflict = () => {
+    if (!resolveFirstSaveConflict) throw new Error("No held first save is waiting for a conflict response.");
+    resolveFirstSaveConflict();
+  };
   const token = options.withToken === false ? "" : "a".repeat(64);
 
   attachExamDiagnostics(page);
@@ -205,6 +213,15 @@ async function openExam(page, options = {}) {
 
     if (body.action === "save_state") {
       saveAttempts += 1;
+      if (options.holdFirstSave && saveAttempts === 1) {
+        return new Promise(resolve => {
+          resolveFirstSaveConflict = () => resolve(jsonResponse(route, 409, {
+            error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+            revision: 5
+          }));
+          signalFirstSaveStarted();
+        });
+      }
       if (options.failFirstSave && saveAttempts === 1) {
         return route.abort("failed");
       }
@@ -4018,6 +4035,59 @@ test("browser payload schema version matches the exam-control Edge Function cont
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
   expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
   expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
+});
+
+test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.teachers = {
+    omani: [{
+      id: "concurrent-recovery-teacher",
+      name: "معلم الاسترداد المتزامن",
+      nat: "غير محدد",
+      nationalityNeedsReview: true,
+      subject: "الرياضيات",
+      excludedDates: []
+    }],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload, holdFirstSave: true });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const nationalityButton = page.locator('#tbody-manage-teachers [data-toggle-nat="concurrent-recovery-teacher"]');
+  await expect(nationalityButton).toContainText("حدد الجنسية");
+  await nationalityButton.click();
+  await expect.poll(() => page.evaluate(() => state.teachers.omani.some(t =>
+    t.id === "concurrent-recovery-teacher"
+  ))).toBe(true);
+
+  await calls.waitForHeldFirstSave();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+
+  await page.locator('#tbody-manage-teachers [data-toggle-nat="concurrent-recovery-teacher"]').click();
+  const latestLocal = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(latestLocal.payload.teachers.expat.some(t => t.id === "concurrent-recovery-teacher")).toBe(true);
+  expect(latestLocal.payload.teachers.omani.some(t => t.id === "concurrent-recovery-teacher")).toBe(false);
+
+  calls.resolveHeldFirstSaveAsConflict();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 10000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+
+  const recovery = await page.evaluate(() => ({
+    backup: examCloudLocalBackup?.payload,
+    pending: examCloudPendingPayload,
+    conflict: examCloudConflict
+  }));
+  expect(recovery.conflict).toBe(true);
+  expect(recovery.pending).toBeNull();
+  expect(recovery.backup.teachers.expat.some(t => t.id === "concurrent-recovery-teacher")).toBe(true);
+  expect(recovery.backup.teachers.omani.some(t => t.id === "concurrent-recovery-teacher")).toBe(false);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
 test("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
