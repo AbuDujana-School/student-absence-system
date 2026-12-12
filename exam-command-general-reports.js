@@ -242,15 +242,17 @@
         sharedWithGrade12: sharedWithGrade12,
         teachers: []
       };
-      period.teachers.forEach(function (record) {
-        var person = personFromRecord(record, byId, byName, duplicates);
-        if (!person) {
-          unmatched.push(String(record && (record.name || record.id) || 'معلم احتياط غير معروف'));
-          return;
-        }
-        if (!sharedWithGrade12) person.reserveDates.add(date);
-        periodView.teachers.push(person);
-      });
+      if (!sharedWithGrade12) {
+        period.teachers.forEach(function (record) {
+          var person = personFromRecord(record, byId, byName, duplicates);
+          if (!person) {
+            unmatched.push(String(record && (record.name || record.id) || 'معلم احتياط غير معروف'));
+            return;
+          }
+          person.reserveDates.add(date);
+          periodView.teachers.push(person);
+        });
+      }
       periodView.teachers = periodView.teachers.filter(function (person, index, list) {
         return list.findIndex(function (item) { return item.key === person.key; }) === index;
       });
