@@ -65,3 +65,20 @@ function omanDateInputValue(offsetDays = 0) {
 function dateInputToKey(value) {
   return String(value || '').slice(0, 10).replace(/-/g, '/');
 }
+
+function formatExamCloudLastSync(value) {
+  const timestamp = Date.parse(value || "");
+  if (!Number.isFinite(timestamp)) return "لم تتم مزامنة سابقة";
+  try {
+    return "آخر مزامنة: " + new Intl.DateTimeFormat("ar-OM", {
+      timeZone: "Asia/Muscat",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit"
+    }).format(new Date(timestamp));
+  } catch (error) {
+    return "آخر مزامنة: " + new Date(timestamp).toLocaleString();
+  }
+}
