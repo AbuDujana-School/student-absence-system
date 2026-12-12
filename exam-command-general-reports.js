@@ -352,7 +352,7 @@
     var html = periods.map(function (period) {
       if (period.sharedWithGrade12) {
         return '<div class="sb-period"><strong>' + escapeHtml(period.label) +
-          '</strong><div class="sb-empty">احتياط فترة مشتركة؛ تُراجع في قسم الطباعة المستقل.</div></div>';
+          '</strong><div class="sb-empty">احتياط فترة مشتركة بين مراحل متعددة؛ لا تُدرج في هذا التقرير.</div></div>';
       }
       var names = period.teachers.map(function (teacher) {
         return '<span class="sb-name">' + escapeHtml(personName(teacher)) + '</span>';
