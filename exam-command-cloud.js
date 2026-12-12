@@ -1,0 +1,677 @@
+// MODULE 3A: Isolated Cloud Storage & App-Session Gate
+// =========================================================================
+// Production exam data may only be reached from the official GitHub Pages host.
+// Local files, localhost, preview deployments, and forks fail closed.
+const EXAM_CONTROL_IS_PREVIEW = location.hostname !== "abudujana-school.github.io" || !/^\/student-absence-system(?:\/|$)/.test(location.pathname);
+const EXAM_CONTROL_API = 'https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control';
+const EXAM_CONTROL_API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
+let examCloudAccess = null;
+let examCloudRevision = 0;
+let examCloudPendingPayload = null;
+let examCloudSaveTimer = null;
+let examCloudSaving = false;
+let examCloudConflict = false;
+let examCloudLastError = null;
+let examCloudLastSyncedAt = null;
+let examCloudLocalBackup = null;
+let lastExamAccessCheckAt = 0;
+const EXAM_CONTROL_LOCAL_CACHE_KEY = 'exam_control_local_cache_v1';
+const EXAM_CONTROL_LAST_SYNC_KEY = 'exam_control_last_cloud_sync_v1';
+
+function readExamLocalCache() {
+  try {
+    const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.cacheVersion === 1 && [5, 6].includes(parsed.payload?.schemaVersion) &&
+        Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
+    // Older local recovery snapshots are preserved, but never auto-promoted.
+    if ([5, 6].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
+  } catch (error) {}
+  return null;
+}
+
+function writeExamLocalCache(payload, baseRevision = examCloudRevision) {
+  try {
+    localStorage.setItem(EXAM_CONTROL_LOCAL_CACHE_KEY, JSON.stringify({
+      cacheVersion: 1,
+      baseRevision: Number.isSafeInteger(baseRevision) && baseRevision >= 0 ? baseRevision : 0,
+      savedAt: new Date().toISOString(),
+      payload
+    }));
+  } catch (error) {}
+}
+
+function canonicalExamJson(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalExamJson).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonicalExamJson(value[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function exportExamLocalRecovery() {
+  if (!examCloudLocalBackup?.payload) return;
+  const blob = new Blob([JSON.stringify(examCloudLocalBackup.payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'exam_control_local_recovery_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('تم تنزيل النسخة المحلية غير المتزامنة. راجعها قبل استيرادها.', 'success');
+}
+
+function getExamCloudLastSyncedAt() {
+  if (examCloudLastSyncedAt) return examCloudLastSyncedAt;
+  try {
+    const stored = localStorage.getItem(EXAM_CONTROL_LAST_SYNC_KEY);
+    if (stored && Number.isFinite(Date.parse(stored))) examCloudLastSyncedAt = stored;
+  } catch (error) {}
+  return examCloudLastSyncedAt;
+}
+
+function markExamCloudSyncSuccess() {
+  examCloudLastSyncedAt = new Date().toISOString();
+  try { localStorage.setItem(EXAM_CONTROL_LAST_SYNC_KEY, examCloudLastSyncedAt); } catch (error) {}
+}
+
+function setExamCloudStatus(label, tone = 'neutral') {
+  const el = document.getElementById('exam-cloud-status');
+  if (!el) return;
+  if (tone === 'good') markExamCloudSyncSuccess();
+  const lastSync = document.getElementById('exam-cloud-last-sync');
+  if (lastSync) lastSync.textContent = formatExamCloudLastSync(getExamCloudLastSyncedAt());
+  const styles = {
+    neutral: 'background:rgba(255,255,255,.10);color:#e2e8f0;border-color:rgba(255,255,255,.15)',
+    good: 'background:rgba(16,185,129,.18);color:#a7f3d0;border-color:rgba(52,211,153,.35)',
+    busy: 'background:rgba(245,158,11,.18);color:#fde68a;border-color:rgba(251,191,36,.35)',
+    bad: 'background:rgba(244,63,94,.18);color:#fecdd3;border-color:rgba(251,113,133,.4)'
+  };
+  el.textContent = label;
+  el.dataset.tone = Object.prototype.hasOwnProperty.call(styles, tone) ? tone : 'neutral';
+  el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
+}
+
+function requestExamControlSessionFromBroadcastChannel() {
+  const params = new URLSearchParams(String(location.hash || '').replace(/^#/, ''));
+  const handoffId = params.get('exam-session') || '';
+  if (!/^[a-f0-9]{48}$/i.test(handoffId)) return Promise.resolve('');
+  // Remove the short-lived channel capability before any further navigation or sharing.
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {}
+  if (typeof BroadcastChannel !== 'function') return Promise.resolve('');
+
+  const channelName = 'abu-dujana:exam-session:' + handoffId;
+  const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  return new Promise(resolve => {
+    let settled = false;
+    let channel;
+    let timeoutId = null;
+    const finish = token => {
+      if (settled) return;
+      settled = true;
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      try { channel?.close(); } catch (_) {}
+      resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+    };
+    try {
+      channel = new BroadcastChannel(channelName);
+      channel.onmessage = event => {
+        if (event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+            event.data?.requestId !== requestId) return;
+        finish(event.data.token);
+      };
+      timeoutId = setTimeout(() => finish(''), 2500);
+      channel.postMessage({
+        type: 'abu-dujana:exam-control-session-request',
+        requestId
+      });
+    } catch (_) {
+      finish('');
+    }
+  });
+}
+
+function requestExamControlSessionFromOpener() {
+  let openerExists = false;
+  let openerClosed = true;
+  try {
+    openerExists = !!window.opener;
+    openerClosed = openerExists ? window.opener.closed : true;
+  } catch (_) {}
+  if (!openerExists || openerClosed) {
+    return Promise.resolve('');
+  }
+  const requestId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = token => {
+      if (settled) return;
+      settled = true;
+      window.removeEventListener('message', receive);
+      clearTimeout(timeoutId);
+      resolve(/^[a-f0-9]{64}$/i.test(token || '') ? token : '');
+    };
+    const receive = event => {
+      if (event.origin !== window.location.origin ||
+          event.source !== window.opener ||
+          event.data?.type !== 'abu-dujana:exam-control-session-response' ||
+          event.data?.requestId !== requestId) return;
+      finish(event.data.token);
+    };
+    window.addEventListener('message', receive);
+    const timeoutId = setTimeout(() => {
+      finish('');
+    }, 1800);
+    try {
+      window.opener.postMessage({
+        type: 'abu-dujana:exam-control-session-request',
+        requestId
+      }, window.location.origin);
+    } catch (error) {
+      finish('');
+    }
+  });
+}
+
+let examControlSessionTokenCache = '';
+let examControlSessionTokenPromise = null;
+
+async function getSchoolAppSessionToken() {
+  if (/^[a-f0-9]{64}$/i.test(examControlSessionTokenCache)) return examControlSessionTokenCache;
+  // Share the in-flight handoff if several API calls start during boot.
+  if (examControlSessionTokenPromise) return examControlSessionTokenPromise;
+  examControlSessionTokenPromise = (async () => {
+    let token = '';
+    // Prefer a same-document bridge when one is available.
+    let bridgePresent = false;
+    try {
+      bridgePresent = typeof window.getExamControlSessionToken === 'function';
+      token = bridgePresent ? window.getExamControlSessionToken() : '';
+    } catch (error) {}
+    // Normal browsers keep the app session in sessionStorage across same-origin navigation.
+    if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+      try {
+        token = sessionStorage.getItem('abuDujana_appSession') || '';
+      } catch (error) {
+        token = '';
+      }
+    }
+    // In storage-restricted browsers the school app sends the token once to its authorized child.
+    if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+      token = await requestExamControlSessionFromBroadcastChannel();
+    }
+    if (!/^[a-f0-9]{64}$/i.test(token || '')) {
+      token = await requestExamControlSessionFromOpener();
+    }
+    if (/^[a-f0-9]{64}$/i.test(token || '')) examControlSessionTokenCache = token;
+    return token;
+  })().finally(() => { examControlSessionTokenPromise = null; });
+  return examControlSessionTokenPromise;
+}
+
+// Shared authorization gate for every state-changing entry point.
+// The Edge Function remains the final authority; this also blocks local mutation
+// through alternate event paths, keyboard dispatch, or direct function calls.
+function requireExamManageAccess() {
+  if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+    showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
+    return false;
+  }
+  if (examCloudConflict) {
+    showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
+    return false;
+  }
+  return true;
+}
+
+async function examControlRequest(action, extra = {}) {
+  // Defense in depth: never let this document contact production from previews,
+  // local files, forks, or any host/path other than the official GitHub Pages app.
+  if (EXAM_CONTROL_IS_PREVIEW) {
+    const error = new Error('كنترول الاختبارات غير متاح خارج الموقع الرسمي؛ لم يتم الاتصال بالبيانات الرسمية.');
+    error.status = 503;
+    throw error;
+  }
+  const token = await getSchoolAppSessionToken();
+  if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+    const error = new Error('لم نعثر على جلسة دخول المدرسة. ارجع إلى التطبيق وسجّل الدخول أولاً.');
+    error.status = 401;
+    throw error;
+  }
+  let response;
+  try {
+    response = await fetch(EXAM_CONTROL_API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: EXAM_CONTROL_API_KEY,
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ action, ...extra }),
+      cache: 'no-store'
+    });
+  } catch (networkError) {
+    const error = new Error('تعذر الاتصال بخدمة كنترول الاختبارات. تحقق من الإنترنت؛ لم يتم اعتماد أي تغيير.');
+    error.status = 0;
+    throw error;
+  }
+  let data = {};
+  try { data = await response.json(); } catch (error) {}
+  if (!response.ok) {
+    const error = new Error(data.error || 'تعذر تنفيذ طلب كنترول الاختبارات.');
+    error.status = response.status;
+    error.revision = data.revision;
+    throw error;
+  }
+  return data;
+}
+
+function showExamBootFailure(message, allowRetry = true) {
+  const title = document.getElementById('exam-boot-title');
+  const copy = document.getElementById('exam-boot-message');
+  const actions = document.getElementById('exam-boot-actions');
+  if (title) title.textContent = 'تعذر فتح كنترول الاختبارات';
+  if (copy) copy.textContent = message;
+  if (actions) actions.classList.remove('hidden');
+  document.getElementById('exam-boot-retry')?.classList.toggle('hidden', !allowRetry);
+  document.body.classList.add('exam-booting');
+  const overlay = document.getElementById('exam-boot-overlay');
+  if (overlay) overlay.classList.remove('hidden');
+}
+
+function queueExamCloudSave(snapshot) {
+  if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return;
+  examCloudPendingPayload = snapshot;
+  examCloudLastError = null;
+  setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
+  if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
+  examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
+}
+
+async function flushExamCloudSave() {
+  if (examCloudSaving || !examCloudPendingPayload || examCloudConflict || examCloudAccess?.canManage !== true) return;
+  examCloudSaving = true;
+  let attemptedSnapshot = null;
+  if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
+  examCloudSaveTimer = null;
+  try {
+    while (examCloudPendingPayload && !examCloudConflict) {
+      const snapshot = examCloudPendingPayload;
+      examCloudPendingPayload = null;
+      attemptedSnapshot = snapshot;
+      const response = await examControlRequest('save_state', {
+        expected_revision: examCloudRevision,
+        payload: snapshot
+      });
+      examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+      // If a newer local edit arrived while this request was in flight, pair
+      // that pending snapshot with the newly acknowledged server revision.
+      writeExamLocalCache(examCloudPendingPayload || snapshot, examCloudRevision);
+      attemptedSnapshot = null;
+    }
+    if (!examCloudPendingPayload && !examCloudConflict) {
+      examCloudLastError = null;
+      setExamCloudStatus(`تم الحفظ السحابي • ${examCloudRevision}`, 'good');
+    }
+  } catch (error) {
+    examCloudLastError = error;
+    if (error.status === 409) {
+      examCloudConflict = true;
+      examCloudPendingPayload = null;
+      // Preserve the exact local snapshot that failed its optimistic revision check.
+      // It must remain downloadable; never retry it automatically over the newer cloud state.
+      const recoveryPayload = attemptedSnapshot || readExamLocalCache()?.payload || null;
+      if (recoveryPayload) {
+        examCloudLocalBackup = {
+          cacheVersion: 1,
+          baseRevision: examCloudRevision,
+          savedAt: new Date().toISOString(),
+          payload: recoveryPayload
+        };
+        document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+      }
+      attemptedSnapshot = null;
+      setExamCloudStatus('تعارض نسخة • يلزم التحديث', 'bad');
+      showToast(error.message, 'error');
+    } else {
+      examCloudLastError = error;
+      examCloudPendingPayload = examCloudPendingPayload || attemptedSnapshot;
+      setExamCloudStatus('تعذر الحفظ • أعد المحاولة', 'bad');
+      showToast(error.message || 'تعذر حفظ بيانات الكنترول سحابياً.', 'error');
+    }
+  } finally {
+    examCloudSaving = false;
+    if (examCloudPendingPayload && !examCloudConflict && !examCloudLastError && examCloudAccess?.canManage === true) {
+      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 900);
+    }
+  }
+}
+
+async function bootExamCloud() {
+  try {
+    if (EXAM_CONTROL_IS_PREVIEW) {
+      throw new Error('كنترول الاختبارات معطّل في بيئة المعاينة المعزولة؛ لا يتم توصيلها ببيانات الكنترول الرسمية.');
+    }
+    setExamCloudStatus('التحقق من الصلاحية...', 'busy');
+    const access = await examControlRequest('get_access');
+    if (access.can_view !== true) throw new Error('لا تملك صلاحية الاطلاع على الاختبارات النهائية.');
+    const requestedAdminMode = new URLSearchParams(location.search).get('mode') === 'admin';
+    if (requestedAdminMode && access.can_manage !== true) {
+      throw new Error('لا تملك صلاحية دخول كنترول الاختبارات النهائية. يمكنك الاطلاع فقط من صفحة الاختبارات.');
+    }
+    examCloudAccess = {
+      canManage: access.can_manage === true,
+      isGeneralAdmin: access.is_general_admin === true,
+      principal: access.principal || null
+    };
+    const cloud = await examControlRequest('get_state');
+    examCloudRevision = Number(cloud.revision) || 0;
+    if (cloud.payload) {
+      if (!StorageManager.hydrate(cloud.payload)) {
+        throw new Error('نسخة بيانات الكنترول الموجودة على الخادم غير مكتملة. أوقفنا التحميل منعاً لاستبدال البيانات.');
+      }
+    } else {
+      state.teachers = makeSampleTeachers(0, 0);
+      state.isDemoMode = false;
+      state.assignments = null;
+      state.teacherStats = null;
+      state.auditLog = [];
+      state.distributionDirty = false;
+      state.distributionVersion = 0;
+      state.lastDistributedAt = null;
+      recomputeDerivedState();
+    }
+
+    // Restore only an unsynced local snapshot based on the exact cloud
+    // revision currently loaded. If another device has advanced the server,
+    // retain the local backup for download instead of overwriting newer data.
+    if (examCloudAccess.canManage && !EXAM_COMMITTEES_VIEWER_MODE) {
+      const localCache = readExamLocalCache();
+      if (localCache?.payload) {
+        const sameAsCloud = !!cloud.payload &&
+          canonicalExamJson(localCache.payload) === canonicalExamJson(cloud.payload);
+        if (sameAsCloud) {
+          writeExamLocalCache(cloud.payload, examCloudRevision);
+        } else if (localCache.cacheVersion === 1 && localCache.baseRevision === examCloudRevision) {
+          if (!StorageManager.hydrate(localCache.payload)) {
+            throw new Error('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها ولم نعتمدها.');
+          }
+          examCloudPendingPayload = StorageManager.serialize();
+          writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+          showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
+        } else {
+          examCloudLocalBackup = localCache;
+          document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+          showToast('توجد نسخة محلية غير متزامنة مع إصدار أحدث على الخادم. لم نستبدل بيانات الخادم؛ نزّل النسخة المحلية وراجعها قبل استيرادها.', 'warning');
+        }
+      }
+    }
+    // One-time, explicit migration from the original standalone browser key.
+    // The old key is never deleted or overwritten; import is offered only when
+    // the isolated cloud store is empty and no newer recovery cache exists.
+    if (examCloudAccess.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE && !cloud.payload &&
+        !localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY)) {
+      try {
+        const legacyRaw = localStorage.getItem(StorageManager.KEY);
+        if (legacyRaw) {
+          const legacyPayload = JSON.parse(legacyRaw);
+          const legacyIsValid = [5, 6].includes(legacyPayload?.schemaVersion) &&
+            Array.isArray(legacyPayload?.teachers?.omani) &&
+            Array.isArray(legacyPayload?.teachers?.expat);
+          if (legacyIsValid && window.confirm(
+            'وجدنا بيانات سابقة لكنترول الاختبارات محفوظة على هذا المتصفح. هل تريد نقلها إلى قاعدة الكنترول المستقلة؟\\n\\nلن تُحذف النسخة القديمة من جهازك، ولن يتم النقل إلا بعد موافقتك. تأكد من أنك على جهاز الإدارة الصحيح.'
+          )) {
+            if (!StorageManager.hydrate(legacyPayload)) {
+              throw new Error('تعذر التحقق من بنية البيانات القديمة.');
+            }
+            examCloudPendingPayload = StorageManager.serialize();
+            writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+            showToast('تم تجهيز البيانات السابقة للمزامنة الآمنة مع كنترول الاختبارات.', 'info');
+          }
+        }
+      } catch (legacyError) {
+        console.error('Legacy exam-control migration was not applied', legacyError);
+        showToast('تعذر قراءة النسخة السابقة. بقيت كما هي دون تعديل.', 'warning');
+      }
+    }
+
+    // Upgrade a legacy cloud snapshot in place only after it has been fully
+    // hydrated and assignments have been reconstructed by their unchanged UIDs.
+    if (examCloudAccess.canManage === true && cloud.payload &&
+        Number(cloud.payload.schemaVersion) < 6 && !examCloudPendingPayload) {
+      examCloudPendingPayload = StorageManager.serialize();
+      writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+      showToast('تم تجهيز ترقية جدول الاختبارات إلى المصدر الرسمي الجديد مع الحفاظ على تكليفات اللجان.', 'info');
+    }
+
+    document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
+    applyExamReadOnlyMode();
+    const scheduleNav = document.getElementById('nav-exam-schedule');
+    if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
+    const securityNav = document.getElementById('nav-exam-security');
+    if (securityNav) securityNav.classList.toggle(
+      'hidden',
+      !(requestedAdminMode && examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE)
+    );
+    if (EXAM_COMMITTEES_VIEWER_MODE) {
+      setupExamViewer();
+      document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
+      document.getElementById('exam-viewer-root').style.display = 'block';
+      document.body.classList.remove('exam-booting');
+      document.getElementById('exam-boot-overlay')?.classList.add('hidden');
+      setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
+      return;
+    }
+    renderAll();
+    switchTab('home');
+    if (new URLSearchParams(location.search).has('securityAction')) {
+      showToast('انتقلت أدوات تصفير الاختبارات إلى تبويب أمان الكنترول داخل صفحة الاختبارات. لم يتم تنفيذ أي تصفير من هذا الرابط القديم.', 'info');
+      const remainingQuery = new URLSearchParams(location.search);
+      remainingQuery.delete('securityAction');
+      const remainingSearch = remainingQuery.toString();
+      history.replaceState(null, '', location.pathname + (remainingSearch ? '?' + remainingSearch : '') + location.hash);
+    }
+    if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
+      openScheduleManager();
+    }
+    document.body.classList.remove('exam-booting');
+    document.getElementById('exam-boot-overlay')?.classList.add('hidden');
+    setExamCloudStatus(examCloudAccess.canManage ? 'إدارة • مزامنة سحابية' : 'اطلاع • بيانات مباشرة', 'good');
+    if (examCloudPendingPayload && examCloudAccess.canManage) flushExamCloudSave();
+  } catch (error) {
+    showExamBootFailure(error.message || 'تعذر التحقق من صلاحية الدخول إلى الكنترول.');
+    setExamCloudStatus('الدخول غير متاح', 'bad');
+  }
+}
+
+async function executeExamControlReset(kind) {
+  if (!requireExamManageAccess()) return;
+  if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+    showToast('إجراءات التصفير متاحة لمدير النظام العام فقط.', 'warning');
+    return;
+  }
+  const actions = {
+    schedule: {
+      action: 'reset_exam_schedule',
+      phrase: 'تصفير جدول الاختبارات',
+      title: 'تصفير جدول الاختبارات لجميع الصفوف',
+      message: 'سيتم إفراغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. ستبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.'
+    },
+    observers: {
+      action: 'reset_exam_observers',
+      phrase: 'تصفير المراقبين',
+      title: 'تصفير قائمة مراقبي الاختبارات النهائية',
+      message: 'سيتم حذف قائمة المراقبين وتكليفاتهم وأقفالهم من كنترول الاختبارات فقط. لن يُحذف أي معلم من دليل المدرسة، ولن يتغير جدول الاختبارات.'
+    }
+  };
+  const item = actions[kind];
+  if (!item) return;
+  if (!window.confirm(item.title + '\\n\\n' + item.message + '\\n\\nهذا الإجراء لا يمكن التراجع عنه من داخل الكنترول.')) return;
+  const typed = window.prompt('للتأكيد اكتب العبارة التالية كما هي:\\n' + item.phrase);
+  if (typed !== item.phrase) {
+    showToast('لم يتم تنفيذ التصفير؛ عبارة التأكيد غير مطابقة.', 'warning');
+    return;
+  }
+
+  const status = document.getElementById('exam-command-security-status');
+  const buttons = [
+    document.getElementById('btn-exam-reset-schedule'),
+    document.getElementById('btn-exam-reset-observers')
+  ].filter(Boolean);
+  buttons.forEach(button => { button.disabled = true; });
+  if (status) status.textContent = 'جارٍ التحقق من اكتمال الحفظ ثم تنفيذ العملية الذرية...';
+  try {
+    if (examCloudSaving) throw new Error('يوجد حفظ سحابي جارٍ. انتظر اكتماله ثم أعد تنفيذ العملية.');
+    if (examCloudPendingPayload) {
+      await flushExamCloudSave();
+      if (examCloudPendingPayload || examCloudLastError || examCloudConflict) {
+        throw new Error('لم يكتمل حفظ التعديلات المعلقة. لم يُنفذ التصفير.');
+      }
+    }
+
+    const result = await examControlRequest(item.action);
+    if (result.ok !== true) throw new Error('لم يؤكد الخادم إتمام عملية التصفير.');
+    const suffix = result.changed === false
+      ? ' لم تكن هناك بيانات سابقة تحتاج إلى تصفير.'
+      : ' سُجلت العملية في سجل تدقيق الكنترول.';
+    showToast(item.title + ' بنجاح.', 'success');
+
+    // Rehydrate only from the new server revision; never keep the pre-reset state in memory.
+    const cloud = await examControlRequest('get_state');
+    if (!cloud.payload || !StorageManager.hydrate(cloud.payload)) {
+      throw new Error('تم تنفيذ التصفير، لكن تعذر تحديث العرض. أعد تحميل صفحة الكنترول للتحقق من الحالة الجديدة.');
+    }
+    examCloudRevision = Number(cloud.revision) || 0;
+    examCloudPendingPayload = null;
+    writeExamLocalCache(cloud.payload, examCloudRevision);
+    renderAll();
+    switchTab('security');
+    if (status) status.textContent = item.title + ' بنجاح.' + suffix;
+  } catch (error) {
+    if (status) status.textContent = error.message || 'تعذر تنفيذ عملية التصفير.';
+    showToast(status?.textContent || 'تعذر تنفيذ عملية التصفير.', 'error');
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+async function revalidateExamAccess() {
+  if (!examCloudAccess || document.visibilityState === 'hidden') return;
+  if (Date.now() - lastExamAccessCheckAt < 20000) return;
+  lastExamAccessCheckAt = Date.now();
+  try {
+    const latest = await examControlRequest('get_access');
+    if (latest.can_view !== true) {
+      examCloudAccess = null;
+      showExamBootFailure('تم سحب صلاحية الاطلاع على كنترول الاختبارات أو انتهت الجلسة. ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
+      return;
+    }
+    if ((latest.can_manage === true) !== (examCloudAccess.canManage === true) ||
+        (latest.is_general_admin === true) !== (examCloudAccess.isGeneralAdmin === true)) {
+      location.reload();
+    }
+  } catch (error) {
+    if (error.status === 401 || error.status === 403 || error.status === 423) {
+      examCloudAccess = null;
+      const message = error.status === 423
+        ? 'قسم الاختبارات النهائية مجمّد حالياً من الإدارة.'
+        : 'انتهت الجلسة أو لم تعد تملك صلاحية الاطلاع على الاختبارات النهائية.';
+      showExamBootFailure(message + ' ارجع إلى تطبيق المدرسة وسجّل الدخول مجدداً.', false);
+    }
+  }
+}
+
+function applyExamReadOnlyMode() {
+  const readOnly = EXAM_COMMITTEES_VIEWER_MODE || examCloudAccess?.canManage !== true;
+  document.body.classList.toggle('exam-readonly', readOnly);
+  if (readOnly) {
+    // Lock every editable control inside the stage panel, including the
+    // Grade 11 subject selectors (not only the committee checkboxes).
+    document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+    document.querySelectorAll('#tab-stage [data-g11-all],#tab-stage [data-g11-none],#tab-stage [data-g11-track-all]').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+    // The grading-release toggle sits outside the stage/teacher panels.
+    const gradingRelease = document.getElementById('chk-grading-release');
+    if (gradingRelease) {
+      gradingRelease.disabled = true;
+      gradingRelease.setAttribute('aria-disabled', 'true');
+    }
+    document.querySelectorAll('#tab-teachers input,#tab-teachers select,#tab-teachers textarea,#tab-teachers button').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+    document.querySelectorAll('#tab-schedule input,#tab-schedule select,#tab-schedule textarea,#tab-schedule button').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+  }
+}
+
+// A read-only grant can browse, inspect and print, but cannot modify local state.
+document.addEventListener('click', (event) => {
+  if (examCloudAccess?.canManage === true) return;
+  const blocked = event.target?.closest?.([
+    '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','[data-tab="teachers"]',
+    '[data-swap-uid]','[data-confirm-swap]','[data-comm-pick]',
+    '#btn-g11-default','[data-g11-all]','[data-g11-none]','[data-g11-track-all]',
+    '#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
+    '#btn-bulk-expat','#btn-bulk-smart','#btn-apply-bulk-subject','#btn-apply-bulk-omani',
+    '#btn-apply-bulk-expat','#btn-clear-teachers','#btn-delete-all-teachers',
+    '#btn-delete-selected-teachers',
+    '#btn-save-excuse','#btn-clear-excuse','#btn-confirm-preview',
+    '#btn-export-json','#btn-export-csv','#input-import-json',
+    '#btn-select-visible','#btn-unselect-all','#chk-grading-release',
+    '#nav-exam-schedule','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
+    '[data-update-stage]','[data-remove-exam]'
+  ].join(','));
+  if (blocked) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
+  }
+}, true);
+
+document.getElementById('exam-boot-retry')?.addEventListener('click', () => location.reload());
+window.addEventListener('focus', revalidateExamAccess);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') revalidateExamAccess();
+});
+// Detect an administrative freeze promptly even when the exam page stays open.
+window.setInterval(() => {
+  if (document.visibilityState === 'visible') revalidateExamAccess();
+}, 60000);
+document.getElementById('btn-exam-download-local-recovery')?.addEventListener('click', exportExamLocalRecovery);
+document.getElementById('btn-exam-refresh')?.addEventListener('click', () => {
+  if (examCloudPendingPayload && examCloudLastError && !examCloudConflict) {
+    examCloudLastError = null;
+    flushExamCloudSave();
+    return;
+  }
+  if (examCloudPendingPayload || examCloudSaving) {
+    showToast('هناك تغييرات قيد الحفظ. انتظر تأكيد الحفظ قبل التحديث.', 'warning');
+    return;
+  }
+  location.reload();
+});
+window.addEventListener('online', () => {
+  if (examCloudPendingPayload && !examCloudConflict) {
+    examCloudLastError = null;
+    flushExamCloudSave();
+  }
+});
+window.addEventListener('pagehide', () => {
+  if (examCloudPendingPayload && !examCloudConflict) flushExamCloudSave();
+});
+
+// Teacher, committee and constraint rules are loaded from exam-command-rules.js.
+// =========================================================================
