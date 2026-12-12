@@ -22,18 +22,18 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261212-visual-emergency-1',
+  './exam-command.css?v=20261212-visual-emergency-2',
   './exam-command-core.js?v=20261212-core-6',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261212-rules-3',
-  './exam-command-viewer.js?v=20261212-viewer-2',
+  './exam-command-viewer.js?v=20261212-viewer-3',
   './exam-command-reports.js?v=20261212-reports-4',
   './exam-command-allocation.js?v=20261212-allocation-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-dashboard-2',
   './exam-command-results-view.js?v=20261212-results-view-2',
-  './exam-command-management-view.js?v=20261212-management-view-3',
+  './exam-command-management-view.js?v=20261212-management-view-4',
   './exam-command-dialog-views.js?v=20261212-dialog-views-1',
   './exam-command-cloud.js?v=20261212-cloud-1',
   './exam-command-print-gates.js?v=20261212-print-gates-1'
