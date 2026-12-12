@@ -3300,3 +3300,6 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam
 html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code{
   color:#C4B5FD!important;-webkit-text-fill-color:#C4B5FD!important;background:#4C1D95!important;border-color:#8B5CF6!important;
 }
+
+/* The moving marker keeps only one visible "الآن" tag on the axis, not on every grade lane. */
+.cmd-live-now-line[aria-hidden="true"]::before{display:none}
