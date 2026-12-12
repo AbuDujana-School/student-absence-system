@@ -122,30 +122,34 @@ function getPrintGateResults(state, context = {}) {
     {
       id: 'roster',
       label: 'إدراج جميع المعلمين في النصاب',
-      ok: !unassignedTeacher,
+      ok: action === 'doors' || !unassignedTeacher,
       blocking: false,
-      detail: unassignedTeacher
-        ? 'تنبيه عدالة: يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name +
-          '. لا يمنع ذلك طباعة كشف اللجان ما دامت اللجان مكتملة واجتازت التحقق.'
-        : 'جميع المعلمين في القائمة لديهم تكليف مراقبة.',
+      detail: action === 'doors'
+        ? notRequiredDetail
+        : (unassignedTeacher
+          ? 'تنبيه عدالة: يوجد معلم بلا تكليف مراقبة: ' + unassignedTeacher.name +
+            '. لا يمنع ذلك طباعة كشف اللجان ما دامت اللجان مكتملة واجتازت التحقق.'
+          : 'جميع المعلمين في القائمة لديهم تكليف مراقبة.'),
       fix: 'teachers',
       action: 'مراجعة قائمة المعلمين'
     },
     {
       id: 'standby',
       label: 'اكتمال احتياط جميع الفترات',
-      ok: standbyComplete,
+      ok: action === 'doors' || standbyComplete,
       blocking: requiresStandby,
-      detail: requiresStandby
-        ? (standbyShortage
-          ? 'نقص في ' + (standbyShortage.label || 'فترة اختبار') + ' يوم ' +
-            (standbyShortage.date || '') + ' (' +
-            (standbyShortage.assigned ?? '?') + ' / ' +
-            (standbyShortage.required ?? '?') + ').'
-          : 'احتياط جميع الفترات المطلوبة في هذا الكشف مكتمل.')
-        : (standbyShortage
-          ? 'تنبيه احتياط: يوجد نقص، لكنه لا يمنع طباعة هذا الكشف؛ يلزم فقط للكشف الشامل الذي يتضمن أسماء الاحتياط.'
-          : 'احتياط جميع الفترات مكتمل، ولا يشترطه هذا الكشف.'),
+      detail: action === 'doors'
+        ? notRequiredDetail
+        : (requiresStandby
+          ? (standbyShortage
+            ? 'نقص في ' + (standbyShortage.label || 'فترة اختبار') + ' يوم ' +
+              (standbyShortage.date || '') + ' (' +
+              (standbyShortage.assigned ?? '?') + ' / ' +
+              (standbyShortage.required ?? '?') + ').'
+            : 'احتياط جميع الفترات المطلوبة في هذا الكشف مكتمل.')
+          : (standbyShortage
+            ? 'تنبيه احتياط: يوجد نقص، لكنه لا يمنع طباعة هذا الكشف؛ يلزم فقط للكشف الشامل الذي يتضمن أسماء الاحتياط.'
+            : 'احتياط جميع الفترات مكتمل، ولا يشترطه هذا الكشف.')),
       fix: 'results',
       action: 'مراجعة الاحتياط'
     }
