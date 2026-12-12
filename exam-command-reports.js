@@ -254,6 +254,16 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
     }
   } else if (mode === 'stages') {
     container.innerHTML = stagePrintSections;
+  } else if (mode === 'grade12') {
+    const selectedDates = typeof getSelectedPrintDates === 'function' ? getSelectedPrintDates() : [];
+    const dateSet = new Set(selectedDates.map(normalizePrintDate));
+    const rows = committees.filter(c =>
+      (c.stageId === 'grade12' || c.grade === 'ثاني عشر') &&
+      (!dateSet.size || dateSet.has(normalizePrintDate(c.date)))
+    );
+    container.innerHTML = rows.length
+      ? buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true)
+      : '<div class="p-8 text-center font-bold">لا توجد لجان للصف الثاني عشر في الفترة المحددة.</div>';
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
       a.date.localeCompare(b.date) ||
