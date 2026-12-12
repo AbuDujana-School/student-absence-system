@@ -2059,8 +2059,17 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const output = await page.evaluate(() => {
-    const firstTeacher = [...state.teachers.omani, ...state.teachers.expat][110];
-    const secondTeacher = [...state.teachers.omani, ...state.teachers.expat][111];
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const firstTeacher = roster[110];
+    const secondTeacher = roster[111];
+    state.standbyPlan.byPeriod["2026/12/20|grade12-test"] = {
+      date: "2026/12/20", label: "الفترة الثانية", stageIds: ["ثاني عشر"], required: 1, startMin: 600,
+      teachers: [{ id: roster[10].id, name: "احتياط ثاني عشر خاص" }]
+    };
+    state.standbyPlan.byPeriod["2026/12/20|shared-test"] = {
+      date: "2026/12/20", label: "الفترة الثالثة", stageIds: ["تاسع", "ثاني عشر"], required: 2, startMin: 720,
+      teachers: [{ id: roster[11].id, name: "احتياط فترة مشتركة" }]
+    };
     const grade12Row = {
       uid: "paid-grade12-print-fixture",
       stageId: "grade12",
@@ -2083,6 +2092,10 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
 
   expect(output).toContain("كشف مراقبة اختبارات الصف الثاني عشر");
   expect(output).toContain("اللغة الإنجليزية");
+  expect(output).toContain("احتياط الصف الثاني عشر حسب الفترة");
+  expect(output).toContain("احتياط ثاني عشر خاص");
+  expect(output).toContain("توجد فترة احتياط مشتركة");
+  expect(output).not.toContain("احتياط فترة مشتركة");
   expect(output).not.toContain("الصف التاسع");
   expect(output).not.toContain("الصف العاشر");
   expect(output).not.toContain("الصف الحادي عشر");
