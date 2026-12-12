@@ -761,7 +761,6 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     window.__examPrintCalls = 0;
     window.print = () => { window.__examPrintCalls += 1; };
   });
-  await page.locator("#btn-close-print-center").click().catch(() => {});
   await page.locator("#edm-close").click();
   await page.locator("#btn-print-menu").click();
   await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
