@@ -5160,6 +5160,30 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   const otherFirstOptions = await otherRow.locator('select[data-edm-slot="inv1"] option').evaluateAll(options =>
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
+
+  // The manual pin remains fixed, but the previously vacant seat is filled by
+  // the existing fairness allocator when the administrator explicitly runs it.
+  const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-auto-run").click();
+  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"))
+    .toBe("good");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBeforeAllocation);
+  const completed = await page.evaluate(uid => {
+    const item = state.assignments.find(row => row.uid === uid);
+    const lock = state.lockedCommittees[uid];
+    return {
+      firstId: item?.inv1?.id || null,
+      secondId: item?.inv2?.id || null,
+      pinnedFirst: lock?.inv1Id || null,
+      pinnedSecond: lock?.inv2Id || null
+    };
+  }, uid);
+  expect(completed.firstId).toBe(teacherId);
+  expect(completed.secondId).toBeTruthy();
+  expect(completed.secondId).not.toBe(teacherId);
+  expect(completed.pinnedFirst).toBe(teacherId);
+  expect(completed.pinnedSecond).toBeNull();
 });
 
 
