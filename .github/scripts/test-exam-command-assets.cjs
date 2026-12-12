@@ -200,9 +200,9 @@ for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager',
 }
 assert.ok(html.includes('function openScheduleManager(') &&
   html.includes('function saveScheduleManager(') &&
-  html.includes('function getFilteredTeachersList(') &&
+  managementView.includes('function getFilteredTeachersList(') &&
   html.includes('function renderAll('),
-  'Schedule open/save, teacher filtering and renderAll orchestration must remain in the main application');
+  'Schedule open/save and renderAll orchestration must remain in HTML while teacher filtering belongs to management view');
 assert.ok(!managementView.includes('function openScheduleManager(') &&
   !managementView.includes('function saveScheduleManager(') &&
   !managementView.includes('function runDistribution(') &&
@@ -296,8 +296,9 @@ for (const helper of ['normalizeTeacherDirectoryName', 'classifySchoolDepartment
 }
 assert.ok(html.includes('async function readSchoolTeacherDirectory(') && html.includes('async function importSchoolTeacherDirectory('),
   'School teacher directory read/import handlers must remain in the main application');
-assert.ok(html.includes('function getFilteredTeachersList('),
-  'State-aware teacher filtering must remain in the main application');
+assert.ok(managementView.includes('function getFilteredTeachersList(') &&
+  !html.includes('function getFilteredTeachersList('),
+  'Teacher filtering must remain a read-only projection in the management view, not the main application');
 assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
 assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
 assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
