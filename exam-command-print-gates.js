@@ -13,6 +13,7 @@ function getPrintGateResults(state, context = {}) {
     ? expectedUids.map(uid => assignmentByUid.get(uid) || { uid, inv1: null, inv2: null })
     : assignments;
   const requiresCommitteePlan = action !== 'doors';
+  const cloudSynced = context.cloudSynced !== false;
   const hasDistribution = scopedAssignments.length > 0 &&
     scopedAssignments.some(committee => !!committee.inv1 || !!committee.inv2);
   const validation = context.validation || state.lastValidation || null;
@@ -65,13 +66,15 @@ function getPrintGateResults(state, context = {}) {
     {
       id: 'freshness',
       label: 'حداثة نتائج التوزيع',
-      ok: !requiresCommitteePlan || (hasDistribution && state.distributionDirty !== true),
+      ok: !requiresCommitteePlan || (hasDistribution && state.distributionDirty !== true && cloudSynced),
       blocking: requiresCommitteePlan,
       detail: !requiresCommitteePlan
         ? notRequiredDetail
-        : (state.distributionDirty
-          ? 'توجد تعديلات لم تُعتمد بعد. أكمل اللجان يدوياً أو أعد التوزيع ثم راجع النتائج.'
-          : (hasDistribution ? 'الخطة الحالية مواكبة للتعديلات والمعتمدة.' : 'يلزم حفظ تكليفات المراقبة أولاً.')),
+        : (!cloudSynced
+          ? 'لم يصل تأكيد المزامنة السحابية لآخر تعديل؛ تحقق من الاتصال وانتظر تأكيد الحفظ قبل الطباعة.'
+          : (state.distributionDirty
+            ? 'توجد تعديلات لم تُعتمد بعد. أكمل اللجان يدوياً أو أعد التوزيع ثم راجع النتائج.'
+            : (hasDistribution ? 'الخطة الحالية مواكبة للتعديلات والمعتمدة.' : 'يلزم حفظ تكليفات المراقبة أولاً.'))),
       fix: 'distribution',
       action: 'مراجعة التوزيع'
     },
