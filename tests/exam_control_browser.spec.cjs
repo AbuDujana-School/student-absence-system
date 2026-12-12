@@ -413,6 +413,13 @@ async function openSchoolIntegration(page, options = {}) {
         body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8")
       });
     }
+    if (relativePath === "exam-command-print-gates.js") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/javascript; charset=utf-8",
+        body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8")
+      });
+    }
     return route.fulfill({ status: 404, body: "Not found" });
   });
 
@@ -602,6 +609,45 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
+
+test("print gate calculation is state-driven and does not mutate the supplied snapshot", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const snapshot = {
+      assignments: [{
+        inv1: { id: "teacher-omani" },
+        inv2: { id: "teacher-expat" }
+      }],
+      teacherStats: [{ id: "teacher-omani" }, { id: "teacher-expat" }],
+      lastValidation: { ok: true, requiresReview: [] },
+      teachers: {
+        omani: [{ id: "teacher-omani", name: "معلم عماني" }],
+        expat: [{ id: "teacher-expat", name: "معلم وافد" }]
+      },
+      standbyPlan: { ok: true, shortages: [] },
+      distributionDirty: false
+    };
+    const before = JSON.stringify(snapshot);
+    const gates = getPrintGateResults(snapshot);
+    const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
+    staleSnapshot.distributionDirty = true;
+    const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
+    return {
+      ids: gates.map(gate => gate.id),
+      allReady: gates.every(gate => gate.ok),
+      unchanged: JSON.stringify(snapshot) === before,
+      staleFreshness: staleFreshness?.ok
+    };
+  });
+
+  expect(result.ids).toEqual(["distribution", "freshness", "validation", "review", "seats", "roster", "standby"]);
+  expect(result.allReady).toBe(true);
+  expect(result.unchanged).toBe(true);
+  expect(result.staleFreshness).toBe(false);
+});
+
 
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
@@ -1031,6 +1077,13 @@ test("Exam Control refuses API access from preview and non-official project path
           status: 200,
           contentType: "application/javascript; charset=utf-8",
           body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8")
+        });
+      }
+      if (requestedFile === "exam-command-print-gates.js") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript; charset=utf-8",
+          body: fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8")
         });
       }
       if (requestedFile !== "exam-command.html") {
@@ -4530,7 +4583,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v96'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v97'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
