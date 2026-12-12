@@ -2321,7 +2321,10 @@
 
     document.getElementById('schedule-exam-rows').addEventListener('input', event => {
       const field = event.target.closest('[data-g11-class-subject], [data-g11-group-field]');
-      if (field) applyG11ScheduleField(field, false);
+      if (field) {
+        applyG11ScheduleField(field, false);
+        updateScheduleConflictFeedback();
+      }
     });
 
     document.getElementById('schedule-exam-rows').addEventListener('change', event => {
@@ -2331,6 +2334,7 @@
       if (!field.matches('[data-g11-class-status]')) {
         markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
       }
+      updateScheduleConflictFeedback();
     });
     document.getElementById('schedule-exam-rows').addEventListener('input', event => {
       if (event.target.closest('[data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
