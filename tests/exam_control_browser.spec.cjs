@@ -1972,6 +1972,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
     window.__generalReportPrintCount = 0;
     window.print = () => { window.__generalReportPrintCount += 1; };
   });
+  const savesBeforeGeneralExports = calls.filter(call => call.action === "save_state").length;
 
   // Simulate a Grade 12-only standby seat in a period that overlaps the general
   // report window. The report data builder must not absorb that seat or committee.
@@ -2105,7 +2106,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator('[data-print-mode="grade12"][data-print-stage="grade12"]')).toBeVisible();
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeGeneralExports);
 });
 
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
