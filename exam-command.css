@@ -489,7 +489,7 @@ body {
     #btn-exam-download-local-recovery { max-width:100%; white-space:normal; line-height:1.5; }
     .exam-viewer-grade-columns {
       display:grid;
-      grid-template-columns:repeat(3,minmax(0,1fr));
+      grid-template-columns:repeat(4,minmax(0,1fr));
       gap:clamp(10px,1.3vw,16px);
       align-items:stretch;
     }
