@@ -55,8 +55,10 @@ for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','comman
 }
 assert.ok(!html.includes('function formatExamCloudLastSync('),
   'Cloud sync timestamp formatting must not be duplicated in the main HTML');
-assert.ok(html.includes('function getExamCloudLastSyncedAt(') && html.includes('function markExamCloudSyncSuccess('),
-  'Cloud sync timestamp storage read/write must remain in the application state manager');
+assert.ok(cloud.includes('function getExamCloudLastSyncedAt(') && cloud.includes('function markExamCloudSyncSuccess('),
+  'Cloud sync timestamp storage read/write must remain in the standalone cloud/session module');
+assert.ok(!html.includes('function getExamCloudLastSyncedAt(') && !html.includes('function markExamCloudSyncSuccess('),
+  'Cloud sync timestamp storage functions must not be duplicated in the main HTML');
 assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
   'Date formatting must not move cloud sync storage access into the utility module');
 assert.doesNotMatch(html, /getG11SubjectKeys/,
