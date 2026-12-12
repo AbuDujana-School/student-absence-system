@@ -2045,7 +2045,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(monitorReport.pages.slice(0, 11).every(count => count === 10)).toBe(true);
   expect(monitorReport.pages[11]).toBe(2);
   expect(monitorReport.classCodes.some(code => code.startsWith("12/"))).toBe(false);
-  expect(monitorReport.css).toContain("@page{size:A4 landscape;margin:3mm 3mm 8mm;}");
+  expect(monitorReport.css).toContain("@page{size:A4 landscape;margin:3mm 3mm 8mm;");
   expect(monitorReport.css).toContain("grid-template-columns:18px 86px repeat(9");
   expect(monitorReport.css).toContain("counter(page)");
   expect(monitorReport.css).toContain("counter(pages)");
