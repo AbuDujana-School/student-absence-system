@@ -2713,7 +2713,7 @@
 
     function checkPrintAllowed() {
       const gates = getPrintGateResults(state);
-      renderPrintGateChecklist();
+      renderPrintGateChecklist(state);
       const blocked = gates.filter(gate => !gate.ok);
       // Keep the stale-distribution guard explicit as a first-class print blocker.
       if (state.distributionDirty) {
@@ -2741,7 +2741,7 @@
       printDateMode = 'today';
       document.getElementById('print-center-date-from').value = omanDateInputValue(0);
       document.getElementById('print-center-date-to').value = omanDateInputValue(0);
-      updatePrintCenterSummary();
+      updatePrintCenterSummary(state);
       document.getElementById('modal-print-center').classList.remove('hidden');
     }
 
@@ -2809,10 +2809,10 @@
       const button = event.target.closest('[data-print-date-mode]');
       if (!button) return;
       printDateMode = button.dataset.printDateMode;
-      updatePrintCenterSummary();
+      updatePrintCenterSummary(state);
     });
-    document.getElementById('print-center-date-from').addEventListener('change', updatePrintCenterSummary);
-    document.getElementById('print-center-date-to').addEventListener('change', updatePrintCenterSummary);
+    document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state));
+    document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state));
     document.getElementById('print-gate-list').addEventListener('click', event => {
       const button = event.target.closest('[data-print-fix]');
       if (!button) return;
