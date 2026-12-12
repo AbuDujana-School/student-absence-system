@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-visual-emergency-11" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-view-refresh-1" />
 
   
 
@@ -60,10 +60,7 @@
     <main class="max-w-7xl mx-auto px-4 py-5 sm:py-7 space-y-4">
       <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-xl sm:text-2xl font-black text-white">استعراض لجان الاختبارات</h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-2"><button id="exam-viewer-audio-toggle" type="button" aria-pressed="false" class="exam-viewer-audio-toggle">♫ تفعيل التنبيه الصوتي</button><span id="exam-viewer-count" class="rounded-full px-4 py-2 text-sm font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span></div>
+          <div class="flex flex-wrap items-center justify-end gap-2 w-full"><button id="exam-viewer-audio-toggle" type="button" aria-pressed="false" class="exam-viewer-audio-toggle">♫ تفعيل التنبيه الصوتي</button><span id="exam-viewer-count" class="rounded-full px-4 py-2 text-sm font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span></div>
         </div>
         <div id="exam-viewer-summary-strip" class="exam-viewer-summary-strip" aria-label="ملخص اللجان حسب الصف">
           <article class="exam-viewer-summary-card" data-summary-tone="all"><span>إجمالي اللجان</span><strong id="ev-sum-total">0</strong></article>
@@ -87,6 +84,43 @@
           </div>
           
         </div>
+<div id="cmd-live-slot-modal" class="cmd-live-slot-overlay no-print hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="cmd-live-slot-title">
+        <div class="cmd-live-slot-dialog glass-light flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
+            <div class="min-w-0">
+              <p id="cmd-live-slot-kicker" class="text-xs font-extrabold text-amber-700">تفاصيل الفترة</p>
+              <h3 id="cmd-live-slot-title" class="mt-1 text-lg font-black text-slate-900">لجان الاختبار</h3>
+              <p id="cmd-live-slot-meta" class="mt-1 text-xs font-bold leading-6 text-slate-600"></p>
+            </div>
+            <button id="cmd-live-slot-close" type="button" class="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100">إغلاق</button>
+          </div>
+          <div id="cmd-live-slot-list" class="custom-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4 sm:p-5" aria-live="polite"></div>
+          <p class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-[10px] font-semibold leading-6 text-slate-600">هذه نافذة استعراض فقط. فتح تفاصيل اللجنة لا يغير التكليف أو القفل أو بيانات التوزيع.</p>
+        </div>
+      </div>
+
+      <!-- Live exam timeline: reads only from the canonical exam schedule and active committee registry. -->
+      <section id="cmd-live-timeline" class="glass-panel cmd-live-panel space-y-3" aria-label="الخط الزمني الحي للاختبارات">
+        <div class="cmd-live-heading">
+          <div>
+            <h3>مسار الاختبارات اليومي</h3>
+            
+          </div>
+          <div id="cmd-live-date-label" class="cmd-live-date-label" aria-live="polite">جارٍ تحميل أيام الاختبارات...</div>
+        </div>
+        <div id="cmd-live-days" role="group" aria-label="اختيار يوم الاختبار"></div>
+        <div class="cmd-live-board-scroll">
+          <div class="cmd-live-board">
+            <div class="cmd-live-axis-row">
+              <div class="cmd-live-axis-caption">المرحلة الدراسية</div>
+              <div id="cmd-live-time-axis" class="cmd-live-time-axis" aria-hidden="true"></div>
+            </div>
+            <div id="cmd-live-lanes" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="cmd-live-footnote">اضغط على لوح الاختبار لعرض جميع لجانه المتزامنة والمراقبين المعيّنين. الأوقات والعدادات مستمدة من الجدول واللجان الفعلية.</div>
+      </section>
+
         <div class="border-t border-white/10 pt-4 space-y-3">
           <div id="exam-viewer-period-controls" class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-xl font-black text-white">فترة الاختبارات</h3>
@@ -580,42 +614,7 @@
       </div>
 
 
-      <div id="cmd-live-slot-modal" class="cmd-live-slot-overlay no-print hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="cmd-live-slot-title">
-        <div class="cmd-live-slot-dialog glass-light flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl">
-          <div class="flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
-            <div class="min-w-0">
-              <p id="cmd-live-slot-kicker" class="text-xs font-extrabold text-amber-700">تفاصيل الفترة</p>
-              <h3 id="cmd-live-slot-title" class="mt-1 text-lg font-black text-slate-900">لجان الاختبار</h3>
-              <p id="cmd-live-slot-meta" class="mt-1 text-xs font-bold leading-6 text-slate-600"></p>
-            </div>
-            <button id="cmd-live-slot-close" type="button" class="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100">إغلاق</button>
-          </div>
-          <div id="cmd-live-slot-list" class="custom-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4 sm:p-5" aria-live="polite"></div>
-          <p class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-[10px] font-semibold leading-6 text-slate-600">هذه نافذة استعراض فقط. فتح تفاصيل اللجنة لا يغير التكليف أو القفل أو بيانات التوزيع.</p>
-        </div>
-      </div>
-
-      <!-- Live exam timeline: reads only from the canonical exam schedule and active committee registry. -->
-      <section id="cmd-live-timeline" class="glass-panel cmd-live-panel space-y-3" aria-label="الخط الزمني الحي للاختبارات">
-        <div class="cmd-live-heading">
-          <div>
-            <h3>مسار الاختبارات اليومي</h3>
-            <p>عرض زمني للمراحل والمواد واللجان المتزامنة بحسب الجدول الرسمي المعتمد.</p>
-          </div>
-          <div id="cmd-live-date-label" class="cmd-live-date-label" aria-live="polite">جارٍ تحميل أيام الاختبارات...</div>
-        </div>
-        <div id="cmd-live-days" role="group" aria-label="اختيار يوم الاختبار"></div>
-        <div class="cmd-live-board-scroll">
-          <div class="cmd-live-board">
-            <div class="cmd-live-axis-row">
-              <div class="cmd-live-axis-caption">المرحلة الدراسية</div>
-              <div id="cmd-live-time-axis" class="cmd-live-time-axis" aria-hidden="true"></div>
-            </div>
-            <div id="cmd-live-lanes" aria-live="polite"></div>
-          </div>
-        </div>
-        <div class="cmd-live-footnote">اضغط على لوح الاختبار لعرض جميع لجانه المتزامنة والمراقبين المعيّنين. الأوقات والعدادات مستمدة من الجدول واللجان الفعلية.</div>
-      </section>
+      
 
       <section id="cmd-operational-metrics" class="space-y-3" aria-label="مؤشرات تشغيل الاختبارات">
         <div class="flex flex-wrap items-end justify-between gap-2">
@@ -1163,15 +1162,15 @@
     </div>
   </section>
 
-  <script src="./exam-command-core.js?v=20261212-core-6"></script>
+  <script src="./exam-command-core.js?v=20261212-core-7"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-3"></script>
-<script src="./exam-command-viewer.js?v=20261212-viewer-7"></script>
+<script src="./exam-command-viewer.js?v=20261212-viewer-8"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-4"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-6"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261212-dashboard-3"></script>
+<script src="./exam-command-dashboard.js?v=20261212-dashboard-4"></script>
 <script src="./exam-command-results-view.js?v=20261212-results-view-3"></script>
 <script src="./exam-command-management-view.js?v=20261212-management-view-5"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
@@ -2274,19 +2273,6 @@
     function openStage(stageKey) { renderStage(stageKey); switchTab('stage'); }
 
 
-    document.getElementById('cmd-live-days')?.addEventListener('click', event => {
-      const button = event.target.closest('[data-live-date]');
-      if (!button) return;
-      activeCommandTimelineDate = commandTimelineDateKey(button.dataset.liveDate);
-      renderCommandTimeline(getActiveCommittees());
-    });
-
-    document.getElementById('cmd-live-lanes')?.addEventListener('click', event => {
-      const button = event.target.closest('[data-live-slot]');
-      if (!button) return;
-      openCommandTimelineSlot(commandTimelineSlots.get(button.dataset.liveSlot));
-    });
-
     document.getElementById('cmd-priority-list')?.addEventListener('click', event => {
       const button = event.target.closest('[data-priority-open]');
       if (!button) return;
@@ -2299,21 +2285,6 @@
       const stageId = button.dataset.priorityStage;
       if (stageId) openStage(stageId);
       else showToast('تعذر تحديد المرحلة لهذه اللجنة. راجع جدول الاختبارات المحفوظ.', 'warning');
-    });
-
-    document.getElementById('cmd-live-slot-close')?.addEventListener('click', () => {
-      document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-    });
-    document.getElementById('cmd-live-slot-modal')?.addEventListener('click', event => {
-      if (event.target.id === 'cmd-live-slot-modal') event.currentTarget.classList.add('hidden');
-      const button = event.target.closest('[data-timeline-open-committee]');
-      if (!button) return;
-      const uid = button.dataset.timelineOpenCommittee;
-      document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-      openCommitteeModal(uid);
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
     });
 
     document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
