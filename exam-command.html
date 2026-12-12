@@ -1580,6 +1580,71 @@
       }
       return [...new Set(conflicts)];
     }
+    function getScheduleEditorConflicts() {
+      const originalSchedule = state.examSchedule;
+      const editedById = new Map();
+      document.querySelectorAll('.schedule-exam-row').forEach(row => {
+        const id = row.dataset.examId;
+        const current = originalSchedule.find(exam => exam.id === id);
+        if (!current) return;
+        const read = selector => row.querySelector(selector)?.value;
+        const stageId = read('[data-field="stageId"]') || current.stageId;
+        const stage = state.examStages.find(item => item.id === stageId);
+        const subject = String(read('[data-field="subject"]') ?? current.subject).trim();
+        const date = String(read('[data-field="date"]') || current.date).replace(/-/g, '/');
+        const start = read('[data-field="start"]') || current.start;
+        const end = read('[data-field="end"]') || current.end;
+        const startMin = scheduleTimeMinutes(start);
+        const endMin = scheduleTimeMinutes(end);
+        editedById.set(id, {
+          ...current,
+          stageId,
+          grade: stage?.label || current.grade,
+          subject,
+          date,
+          day: scheduleDateDay(date),
+          start,
+          end,
+          startMin: Number.isFinite(startMin) ? startMin : current.startMin,
+          endMin: Number.isFinite(endMin) ? endMin : current.endMin,
+          hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+            ? (endMin - startMin) / 60 : current.hours,
+          periodId: (() => {
+            const value = read('[data-field="periodId"]') || '';
+            return value === 'auto' ? '' : (value || current.periodId || '');
+          })()
+        });
+      });
+      const candidateSchedule = originalSchedule.map(exam => editedById.get(exam.id) || exam);
+      try {
+        state.examSchedule = candidateSchedule;
+        return examEmergencyFindScheduleConflicts(getActiveCommittees());
+      } finally {
+        state.examSchedule = originalSchedule;
+      }
+    }
+    function updateScheduleConflictFeedback() {
+      const status = document.getElementById('schedule-save-status');
+      const saveButton = document.getElementById('btn-schedule-save');
+      if (!status || !saveButton) return;
+      const conflicts = getScheduleEditorConflicts();
+      if (conflicts.length) {
+        status.dataset.scheduleConflict = 'true';
+        status.textContent = 'لا يمكن حفظ الجدول قبل حل التعارض: ' + conflicts.slice(0, 3).join(' • ');
+        status.className = 'text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2';
+        saveButton.disabled = true;
+        saveButton.setAttribute('aria-disabled', 'true');
+        return;
+      }
+      saveButton.disabled = false;
+      saveButton.setAttribute('aria-disabled', 'false');
+      if (status.dataset.scheduleConflict === 'true') {
+        status.textContent = 'تم حل تعارضات اللجان. راجع بقية الحقول ثم احفظ الجدول الرسمي.';
+        status.className = 'text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2';
+        delete status.dataset.scheduleConflict;
+      }
+    }
+
     function examEmergencyUpdateStatus() {
       const freezeInput = document.getElementById('exam-emergency-freeze-through');
       const shiftInput = document.getElementById('exam-emergency-shift-from');
@@ -1809,6 +1874,7 @@
       if (!requireExamManageAccess()) return;
       if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
+      updateScheduleConflictFeedback();
       switchTab('schedule');
     }
 
@@ -1816,6 +1882,12 @@
       if (!requireExamManageAccess()) return;
       if (hasFrozenScheduleEditorChanges()) {
         showToast('لا يمكن تعديل تاريخ أو مادة أو وقت اختبار في يوم منجز ومجمّد. أزل التجميد بإجراء إداري مستقل بعد مراجعة السجل.', 'error');
+        return;
+      }
+      const scheduleConflicts = getScheduleEditorConflicts();
+      if (scheduleConflicts.length) {
+        updateScheduleConflictFeedback();
+        showToast('تعذر حفظ الجدول لوجود تعارض زمني: ' + scheduleConflicts[0], 'error');
         return;
       }
       captureScheduleEditorRows();
@@ -2260,6 +2332,16 @@
         markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
       }
     });
+    document.getElementById('schedule-exam-rows').addEventListener('input', event => {
+      if (event.target.closest('[data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+        updateScheduleConflictFeedback();
+      }
+    });
+    document.getElementById('schedule-exam-rows').addEventListener('change', event => {
+      if (event.target.closest('[data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+        updateScheduleConflictFeedback();
+      }
+    });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
       if (!requireExamManageAccess()) return;
       const button = event.target.closest('[data-schedule-stage]');
@@ -2267,6 +2349,7 @@
       captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
       renderScheduleManager();
+      updateScheduleConflictFeedback();
     });
     document.querySelectorAll('[data-open-stage]').forEach(btn => btn.addEventListener('click', () => openStage(btn.dataset.openStage)));
     document.getElementById('home-custom-stage-cards').addEventListener('click', event => {
