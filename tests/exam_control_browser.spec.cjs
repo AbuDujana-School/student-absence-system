@@ -2078,6 +2078,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(committeeReport.codes).toContain("11/1");
   expect(committeeReport.codes.some(code => code.startsWith("12/"))).toBe(false);
   expect(committeeReport.grid).toBe(true);
+  await page.emulateMedia({ media: "print" });
   const committeeLayout = await page.evaluate(() => [...document.querySelectorAll("#print-area .gr-committee-page")].map((section, index) => ({
     stage: index + 1,
     height: Math.ceil(section.getBoundingClientRect().height),
@@ -2085,7 +2086,6 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
     rowHeights: [...section.querySelectorAll(".gr-committee-row")].map(row => Math.ceil(row.getBoundingClientRect().height))
   })));
   console.log("[general-committee-layout]", JSON.stringify(committeeLayout));
-  await page.emulateMedia({ media: "print" });
   const standalonePageCounts = [];
   for (let index = 0; index < 3; index++) {
     const styleHandle = await page.addStyleTag({ content:
@@ -2097,6 +2097,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
     await styleHandle.evaluate(element => element.remove());
   }
   console.log("[general-committee-standalone-pages]", JSON.stringify(standalonePageCounts));
+  expect(standalonePageCounts).toEqual([1, 1, 1]);
   const committeesPdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
   const committeePdfPages = (committeesPdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
   expect(committeePdfPages).toBe(3);
