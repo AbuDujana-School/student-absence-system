@@ -404,6 +404,33 @@
         </div>
       </section>
 
+      <section class="space-y-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-3 sm:p-4">
+        <div>
+          <h3 class="font-black text-slate-900 text-sm">التقريران العامان للمراقبة — الصفوف 9–11</h3>
+          <p class="text-[11px] text-slate-600 mt-1">ملفان مستقلان من المصدر الموحد نفسه. لا تدخل تكليفات الصف الثاني عشر أو احتياط مقاعده في نصاب هذه التقارير.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" data-print-action="general-monitors" class="print-center-card text-right rounded-2xl border border-teal-300 bg-white hover:border-teal-600 p-4 transition">
+            <span class="text-2xl">👥</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">التقرير العام للمراقبين</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">جميع المعلمين بواقع 10 أسماء في الصفحة، وتسعة أيام، وتكليفات 9 و10 و11 والاحتياط المنفصل.</span>
+          </button>
+          <button type="button" data-print-action="general-committees" class="print-center-card text-right rounded-2xl border border-blue-300 bg-white hover:border-blue-600 p-4 transition">
+            <span class="text-2xl">🗂️</span>
+            <strong class="block text-sm font-black text-slate-900 mt-2">التقرير العام للجان</strong>
+            <span class="block text-[11px] text-slate-600 mt-1">ثلاث صفحات مستقلة للتاسع والعاشر والحادي عشر، بالمواد والمراقبين والاحتياط الفعلي.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
+        <div>
+          <h3 class="font-black text-slate-900 text-sm">الصف الثاني عشر — طباعة مستقلة</h3>
+          <p class="text-[11px] text-slate-600 mt-1">يبقى في مساره الخاص، ولا يدخل في التقريرين العامين أو احتساب النصاب العادي. لا تُضاف مبالغ أو مكافآت إلا من بياناتها المالية المعتمدة.</p>
+        </div>
+        <button type="button" data-print-mode="grade12" data-print-stage="grade12" class="w-full sm:w-auto rounded-xl border border-amber-300 bg-white px-4 py-3 text-right text-xs font-extrabold text-slate-800 hover:border-amber-600">📑 طباعة لجان ومراقبي الصف الثاني عشر بشكل مستقل</button>
+      </section>
+
       <details class="rounded-2xl border border-slate-200 bg-slate-50 p-3">
         <summary class="cursor-pointer text-xs font-black text-slate-800">الكشوف الأخرى</summary>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
@@ -1139,6 +1166,7 @@
 <script src="./exam-command-rules.js?v=20261212-command-rules-1"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-theme-1"></script>
 <script src="./exam-command-reports.js?v=20261212-print-center-gates-1"></script>
+<script src="./exam-command-general-reports.js?v=20261212-general-reports-1"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-no-freeze-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
@@ -3062,15 +3090,19 @@
       applyTheme('light');
     }
 
-    function getPrintGateContext(action = 'preview', selectedDates = null) {
-      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp'];
+    function getPrintGateContext(action = 'preview', selectedDates = null, selectedStageIds = null) {
+      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp', 'general'];
       let dates = Array.isArray(selectedDates)
         ? selectedDates.slice()
         : (typeof selectedDates === 'string' ? [selectedDates] : null);
       if (!dates && dateScopedActions.includes(action)) dates = getSelectedPrintDates();
       const dateSet = Array.isArray(dates)
         ? new Set(dates.map(normalizePrintDate)) : null;
-      const activeCommittees = getActiveCommittees();
+      const stageSet = Array.isArray(selectedStageIds) && selectedStageIds.length
+        ? new Set(selectedStageIds.map(String)) : null;
+      const activeCommittees = getActiveCommittees().filter(item =>
+        !stageSet || stageSet.has(String(item.stageId))
+      );
       const scopedCommittees = dateSet
         ? activeCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
         : activeCommittees;
@@ -3085,16 +3117,37 @@
         };
       });
       const validation = ConstraintValidator.validateSchedule(scopedAssignments, state.releaseMap || {});
+      const stageRows = Array.isArray(state.examStages) ? state.examStages : [];
       const standbySource = state.standbyByPeriod || state.standbyPlan?.byPeriod || {};
       const standbyPeriods = Object.values(standbySource).filter(period =>
-        !dateSet || dateSet.has(normalizePrintDate(period.date))
-      );
-      const standbyShortages = (state.standbyPlan?.shortages || []).filter(shortage =>
-        !dateSet || dateSet.has(normalizePrintDate(shortage.date))
-      );
+        (!dateSet || dateSet.has(normalizePrintDate(period.date))) &&
+        (!stageSet || (Array.isArray(period.stageSlots) && period.stageSlots.some(slot =>
+          stageSet.has(String(slot.stageId))
+        )))
+      ).map(period => {
+        if (!stageSet) return period;
+        const slots = Array.isArray(period.stageSlots) ? period.stageSlots : [];
+        const allSlots = slots.length ? slots : (Array.isArray(period.stageIds) ? period.stageIds : [])
+          .map(label => stageRows.find(stage => String(stage.label) === String(label)))
+          .filter(Boolean).map(stage => ({ stageId: String(stage.id), label: stage.label }));
+        const selectedSlots = allSlots.filter(slot => stageSet.has(String(slot.stageId)));
+        const teachers = (period.teachers || []).filter((teacher, index) => {
+          const teacherStageId = teacher?.stageId || allSlots[index]?.stageId;
+          return stageSet.has(String(teacherStageId || ''));
+        });
+        return { ...period, stageSlots: selectedSlots, stageIds: selectedSlots.map(slot => slot.label),
+          required: selectedSlots.length, teachers };
+      }).filter(period => Number(period.required || 0) > 0);
+      const standbyShortages = (state.standbyPlan?.shortages || []).filter(shortage => {
+        if (dateSet && !dateSet.has(normalizePrintDate(shortage.date))) return false;
+        if (!stageSet) return true;
+        const affected = shortage.affectedStageIds || shortage.missingStageIds || [];
+        return !affected.length || affected.some(stageId => stageSet.has(String(stageId)));
+      });
       return {
         action,
         dates: dates || null,
+        scopeStageIds: stageSet ? Array.from(stageSet) : null,
         expectedCommitteeUids: scopedCommittees.map(item => String(item.uid)),
         assignments: scopedAssignments,
         cloudSynced: !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError,
@@ -3104,8 +3157,8 @@
       };
     }
 
-    function checkPrintAllowed(action = 'preview', selectedDates = null) {
-      const gateContext = getPrintGateContext(action, selectedDates);
+    function checkPrintAllowed(action = 'preview', selectedDates = null, selectedStageIds = null) {
+      const gateContext = getPrintGateContext(action, selectedDates, selectedStageIds);
       const gates = getPrintGateResults(state, gateContext);
       renderPrintGateChecklist(state, gateContext);
       const blocked = gates.filter(gate => !gate.ok && gate.blocking === true);
@@ -3117,11 +3170,37 @@
       return true;
     }
 
-    function executePrint(mode, dailyDate = null) {
+    function executePrint(mode, dailyDate = null, selectedStageIds = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
-      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
+      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null, selectedStageIds)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
+      window.print();
+    }
+
+    function executeGeneralExamReport(reportType) {
+      const reportEngine = window.ExamGeneralReports;
+      if (!reportEngine || typeof reportEngine.buildModel !== 'function') {
+        showToast('محرك التقارير العامة غير متاح. حدّث الصفحة ثم أعد المحاولة.', 'error');
+        return;
+      }
+      const model = reportEngine.buildModel(state, getActiveCommittees());
+      if (!model.ok) {
+        showToast(model.error || 'تعذر تجهيز بيانات التقرير الرسمي.', 'error');
+        return;
+      }
+      if (!checkPrintAllowed('general', model.days.map(day => day.date), reportEngine.stageIds)) return;
+      const html = reportType === 'monitors'
+        ? reportEngine.buildMonitorsHtml(model)
+        : reportEngine.buildCommitteesHtml(model);
+      if (!html) {
+        showToast('تعذر إنشاء التقرير؛ لم تنتج بيانات المصدر صفحة قابلة للطباعة.', 'error');
+        return;
+      }
+      document.getElementById('modal-print-center').classList.add('hidden');
+      document.getElementById('print-page-style').textContent = reportEngine.getPrintCss();
+      const container = document.getElementById('print-area');
+      container.innerHTML = html;
       window.print();
     }
 
@@ -3226,6 +3305,14 @@
       const actionButton = event.target.closest('[data-print-action]');
       if (!actionButton) return;
       const action = actionButton.dataset.printAction;
+      if (action === 'general-monitors') {
+        executeGeneralExamReport('monitors');
+        return;
+      }
+      if (action === 'general-committees') {
+        executeGeneralExamReport('committees');
+        return;
+      }
       if (action === 'whatsapp') {
         shareMonitorListToWhatsApp();
         return;
@@ -3234,10 +3321,11 @@
     });
 
     // Existing non-daily reports remain available inside the print center.
-    document.querySelectorAll('.btn-print-mode').forEach(btn => {
+    document.querySelectorAll('.btn-print-mode, [data-print-mode="grade12"]').forEach(btn => {
       btn.addEventListener('click', () => {
         printCenterModal.classList.add('hidden');
-        executePrint(btn.dataset.printMode);
+        const stageIds = btn.dataset.printStage ? [btn.dataset.printStage] : null;
+        executePrint(btn.dataset.printMode, null, stageIds);
       });
     });
 
