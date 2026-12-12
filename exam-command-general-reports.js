@@ -449,7 +449,7 @@
 
   function getPrintCss() {
     return [
-      '@page{size:A4 landscape;margin:3mm 3mm 8mm;}',
+      '@page{size:A4 landscape;margin:3mm 3mm 8mm;@bottom-left{content:"مدرسة أبو دجانة الأنصاري";direction:rtl;text-align:left;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif;font-size:7.5pt;font-weight:800;color:#334155;border-top:1px solid #94a3b8;padding-top:1mm;}@bottom-right{content:"صفحة " counter(page) " من " counter(pages);direction:rtl;text-align:right;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif;font-size:7.5pt;font-weight:800;color:#334155;border-top:1px solid #94a3b8;padding-top:1mm;}}',
       '#print-area{background:#fff!important;color:#0f172a!important;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;direction:rtl;}',
       '#print-area .gr-report-page{width:100%;box-sizing:border-box;background:#fff;color:#0f172a;padding:0 0 7mm;break-after:page;page-break-after:always;overflow:hidden;}',
       '#print-area .gr-report-page:last-of-type{break-after:auto;page-break-after:auto;}',
@@ -489,7 +489,7 @@
       '#print-area .gr-standby-cell{background:#f1f5f9!important;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;}#print-area .gr-standby-period{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:1px;break-inside:avoid;}',
       '#print-area .gr-standby-period strong{font-size:6pt;color:#475569;}#print-area .sb-name{display:inline-block;font-size:9.5pt;font-weight:700;white-space:nowrap;transform:scaleX(.74);transform-origin:right center;}',
       '#print-area .gr-standby-period em{font-size:6.5pt;color:#b91c1c;font-weight:900;}',
-      '#print-area .gr-page-footer{position:fixed;bottom:-6mm;left:0;right:0;direction:ltr;display:flex;align-items:center;justify-content:space-between;font-size:7.5pt;font-weight:800;color:#334155;border-top:1px solid #94a3b8;padding-top:1mm;background:#fff;}',
+      '#print-area .gr-page-footer{display:none!important;}',
       '#print-area .gr-page-counter:after{content:"صفحة " counter(page) " من " counter(pages);}',
       '#print-area .gr-page-footer .gr-school-footer{direction:rtl;}',
       '@media print{html,body{background:#fff!important;color:#0f172a!important;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}#print-area{display:block!important;visibility:visible!important;width:100%!important;margin:0!important;padding:0!important;}#print-area *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}#print-area .gr-report-page{overflow:visible!important;}#print-area .gr-monitor-row,#print-area .gr-committee-row,#print-area .gr-committee-exam{break-inside:avoid!important;page-break-inside:avoid!important;}#print-area .gr-report-header{break-inside:avoid!important;page-break-inside:avoid!important;}}'
