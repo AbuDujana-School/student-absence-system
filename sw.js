@@ -1,5 +1,5 @@
 // 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
-const CACHE_NAME = 'abudujana-app-v138';
+const CACHE_NAME = 'abudujana-app-v139';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,13 +22,13 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261212-visual-emergency-10',
+  './exam-command.css?v=20261212-visual-emergency-11',
   './exam-command-core.js?v=20261212-core-6',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261212-rules-3',
   './exam-command-viewer.js?v=20261212-viewer-7',
   './exam-command-reports.js?v=20261212-reports-4',
-  './exam-command-allocation.js?v=20261212-allocation-3',
+  './exam-command-allocation.js?v=20261212-allocation-4',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-dashboard-3',
@@ -36,7 +36,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-management-view.js?v=20261212-management-view-5',
   './exam-command-dialog-views.js?v=20261212-dialog-views-1',
   './exam-command-cloud.js?v=20261212-cloud-1',
-  './exam-command-print-gates.js?v=20261212-print-gates-1'
+  './exam-command-print-gates.js?v=20261212-print-gates-1',
+  './exam-command-distribution-manager.js?v=20261212-manager-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
