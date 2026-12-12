@@ -1,5 +1,5 @@
 // 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
-const CACHE_NAME = 'abudujana-app-v145';
+const CACHE_NAME = 'abudujana-app-v146';
 const APP_SHELL = [
   './',
   './index.html',
