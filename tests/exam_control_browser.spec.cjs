@@ -3758,6 +3758,59 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   }
 });
 
+
+test("monitor selection explanation uses explicit stats and release inputs without mutating them", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacherStats = [
+      {
+        id: "reason-teacher",
+        subject: "الرياضيات",
+        directoryGroup: "math",
+        excludedDates: [],
+        slots: [],
+        hours: 4,
+        daysSet: new Set(["2026/12/15", "2026/12/16"]),
+        afternoonCount: 1
+      },
+      {
+        id: "other-teacher",
+        subject: "اللغة العربية",
+        directoryGroup: "arabic",
+        excludedDates: [],
+        slots: [],
+        hours: 2,
+        daysSet: new Set(["2026/12/15"]),
+        afternoonCount: 0
+      }
+    ];
+    const committee = { uid: "reason-committee", date: "2026/12/20", subjKeys: ["اللغة العربية"] };
+    const releaseMap = {};
+    const before = teacherStats.map(item => ({
+      id: item.id, hours: item.hours, days: [...item.daysSet],
+      afternoonCount: item.afternoonCount, slots: item.slots.slice(),
+      excludedDates: item.excludedDates.slice()
+    }));
+    const message = getMonitorSelectionReason({ id: "reason-teacher" }, committee, teacherStats, releaseMap);
+    const after = teacherStats.map(item => ({
+      id: item.id, hours: item.hours, days: [...item.daysSet],
+      afternoonCount: item.afternoonCount, slots: item.slots.slice(),
+      excludedDates: item.excludedDates.slice()
+    }));
+    return { message, before, after };
+  });
+  expect(result.message).toContain("التخصص متوافق مع اللجنة");
+  expect(result.message).toContain("لا يوجد اعتذار في هذا اليوم");
+  expect(result.message).toContain("ليس يوم تصحيح للمعلم");
+  expect(result.message).toContain("لا يوجد تكليف مراقبة آخر في اليوم");
+  expect(result.message).toContain("الساعات: 4.0 مقابل متوسط 3.0");
+  expect(result.message).toContain("أيام المراقبة: 2 مقابل متوسط 1.5");
+  expect(result.message).toContain("الفترات المتأخرة: 1 مقابل متوسط 0.5");
+  expect(result.after).toEqual(result.before);
+});
+
+
 test("fairness diagnostics calculate population variance for hours and days without changing allocation scores", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
