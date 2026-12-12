@@ -357,7 +357,9 @@
     if (!result?.ok) {
       button.textContent = 'تشغيل التوزيع الآلي للفترة كاملة';
       renderManager();
-      setStatus(result?.reason || 'تعذر إكمال التوزيع. لم يُعتمد توزيع جديد.', 'bad');
+      const reason = result?.reason || 'تعذر إكمال التوزيع. لم يُعتمد توزيع جديد.';
+      setStatus(reason, 'bad');
+      showToast(reason, 'error');
       return;
     }
     saving = true;
@@ -371,6 +373,9 @@
     renderAll();
     renderManager();
     if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+      // Preserve the legacy results destination behind the open date manager.
+      switchTab('results');
+      renderManager();
       setStatus('تم حفظ التوزيع كاملاً • الإصدار #' + state.distributionVersion, 'good');
       showToast('تم توزيع المراقبة وحفظ النتيجة السحابية.', 'success');
     } else {
