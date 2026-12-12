@@ -1620,20 +1620,27 @@
       if (stageConfigChanged || classSettingsChanged ||
           !Array.isArray(baselineSchedule) || baselineSchedule.length !== nextSchedule.length) return false;
       const beforeById = new Map(baselineSchedule.map(item => [item.id, item]));
+      const editableKeys = ['stageId','grade','subject','start','end','periodId'];
       let dateChanged = false;
       for (const next of nextSchedule) {
         const before = beforeById.get(next.id);
         if (!before) return false;
-        const beforeRest = { ...before }, nextRest = { ...next };
-        delete beforeRest.date; delete beforeRest.day;
-        delete nextRest.date; delete nextRest.day;
-        if (JSON.stringify(beforeRest) !== JSON.stringify(nextRest)) return false;
-        if (before.date !== next.date) dateChanged = true;
+        for (const key of editableKeys) {
+          const beforeValue = key === 'periodId' ? String(before[key] ?? '') : String(before[key] ?? '');
+          const nextValue = key === 'periodId' ? String(next[key] ?? '') : String(next[key] ?? '');
+          if (beforeValue !== nextValue) return false;
+        }
+        if (String(before.date || '') !== String(next.date || '')) dateChanged = true;
       }
       return dateChanged;
     }
 
     async function applyDateOnlyScheduleChange(nextSchedule, baselineSchedule) {
+      const originalById = new Map(baselineSchedule.map(item => [item.id, item]));
+      const movedSchedule = nextSchedule.map(item => {
+        const original = originalById.get(item.id);
+        return original ? { ...original, date: item.date, day: item.day } : item;
+      });
       const previousAssignments = Array.isArray(state.assignments)
         ? state.assignments.map(item => ({ ...item })) : null;
       const previousDirty = state.distributionDirty === true;
@@ -1649,10 +1656,10 @@
       state.examSchedule = editedSchedule;
       ExamConfig.replaceSchedule(editedSchedule);
 
-      state.examSchedule = nextSchedule;
+      state.examSchedule = movedSchedule;
       state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
       ExamConfig.replaceStages(state.examStages);
-      ExamConfig.replaceSchedule(nextSchedule);
+      ExamConfig.replaceSchedule(movedSchedule);
       const nextCommittees = getActiveCommittees();
 
       // Committee UIDs are stable across date edits. Rebind only schedule metadata
