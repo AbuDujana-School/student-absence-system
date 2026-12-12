@@ -574,8 +574,8 @@ assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \
   'Pass 3B must include distinct-day fairness in its local-search objective');
 
 
-assert.ok(html.includes("shiftFrom < today"),
-  'Emergency rescheduling must reject a start date earlier than the current Muscat date');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Ordinary schedule editing must distinguish date-only changes from all other modifications');
 
 
 assert.match(resultsView, /renderTeacherExtremes\('results-top-hours'/,
