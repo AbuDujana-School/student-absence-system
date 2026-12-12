@@ -1040,7 +1040,7 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
-  <script src="./exam-command-core.js?v=20261212-core-3"></script>
+  <script src="./exam-command-core.js?v=20261212-core-4"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
@@ -1077,29 +1077,6 @@
       return { status: 'single', subject, groups: [] };
     }
 
-    function normalizeG11ClassSettings(value) {
-      const result = {};
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
-      Object.entries(value).slice(0,1000).forEach(([examId, classes]) => {
-        if (!classes || typeof classes !== 'object' || Array.isArray(classes)) return;
-        const cleanClasses = {};
-        Object.entries(classes).slice(0,100).forEach(([num, raw]) => {
-          if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
-          cleanClasses[num] = {
-            status: raw.status,
-            subject: String(raw.subject || '').slice(0,120),
-            groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
-              id: String(group?.id || 'group-' + index).slice(0,80),
-              name: String(group?.name || '').slice(0,80),
-              subject: String(group?.subject || '').slice(0,120),
-              room: String(group?.room || 'القاعة نفسها').slice(0,80)
-            })) : []
-          };
-        });
-        result[String(examId).slice(0,100)] = cleanClasses;
-      });
-      return result;
-    }
 
     let state = {
       examSchedule: ExamConfig.getDefaultSchedule(),
