@@ -322,18 +322,22 @@ function renderExamViewer() {
     const target = document.getElementById(entry[0]);
     if (target) target.textContent = String(entry[1]);
   });
-  empty.classList.toggle("hidden", records.length > 0);
   empty.textContent = examViewerSearchQuery.trim()
     ? "لا توجد نتائج تطابق عبارة البحث ضمن الصف والفترة المحددين."
     : "لا توجد لجان ضمن الصف والفترة المحددين.";
 
   const todayKey = examViewerTodayKey(0);
-  const showTodayTimers = examViewerDateFilter === "all" || examViewerDateFilter === "today" ||
-    (examViewerDateFilter === "range" && examViewerDateFrom && examViewerDateTo &&
-      examViewerDateKey(examViewerDateFrom) <= todayKey && examViewerDateKey(examViewerDateTo) >= todayKey);
+  const showTodayTimers = !examViewerSearchQuery.trim() &&
+    (examViewerDateFilter === "all" || examViewerDateFilter === "today" ||
+      (examViewerDateFilter === "range" && examViewerDateFrom && examViewerDateTo &&
+        examViewerDateKey(examViewerDateFrom) <= todayKey && examViewerDateKey(examViewerDateTo) >= todayKey));
   const todayTimerMarkup = showTodayTimers
     ? renderExamViewerTimerPanel(getExamViewerTodaySessions())
     : "";
+  // A schedule-only timer is useful even when no committee has a complete,
+  // approved pair of monitors. Do not pair it with a misleading empty/ vacancy
+  // message, and never surface the unstaffed committee itself.
+  empty.classList.toggle("hidden", records.length > 0 || Boolean(todayTimerMarkup));
 
   if (!records.length) {
     list.innerHTML = todayTimerMarkup;
