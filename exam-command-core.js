@@ -251,7 +251,7 @@ function normalizeG11ClassSettings(value) {
         return;
       }
       if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
-      const validTime = value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value || ''));
+      const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
       cleanClasses[num] = {
         status: raw.status,
         subject: String(raw.subject || '').slice(0,120),
