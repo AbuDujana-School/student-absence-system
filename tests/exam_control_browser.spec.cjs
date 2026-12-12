@@ -4209,13 +4209,20 @@ test("browser payload schema version matches the exam-control Edge Function cont
     path.join(REPO_ROOT, "supabase", "functions", "exam-control", "index.ts"),
     "utf8"
   );
+  const payloadValidator = fs.readFileSync(
+    path.join(REPO_ROOT, "supabase", "functions", "exam-control", "payload-validation.ts"),
+    "utf8"
+  );
 
   // The browser fixture intentionally exercises legacy v5 hydration;
   // the page serializer upgrades it before every cloud save, and the server accepts v6 only.
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
   expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
-  expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
+  expect(edgeFunction).toContain('from "./payload-validation.ts"');
+  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*6/);
+  expect(payloadValidator).toContain('rawStage.id !== "grade12"');
+  expect(payloadValidator).toContain('stage.committeeNumbers.length === 0');
 });
 
 test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
