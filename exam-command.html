@@ -3097,6 +3097,7 @@
         dates: dates || null,
         expectedCommitteeUids: scopedCommittees.map(item => String(item.uid)),
         assignments: scopedAssignments,
+        cloudSynced: !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError,
         validation,
         standbyPeriods,
         standbyShortages
@@ -3208,9 +3209,14 @@
       if (!button) return;
       const target = button.dataset.printFix;
       printCenterModal.classList.add('hidden');
-      if (target === 'teachers' || target === 'results') switchTab(target);
-      else switchTab('home');
-      if (target === 'distribution') document.getElementById('btn-run-algo')?.focus();
+      if (target === 'teachers' || target === 'results') {
+        switchTab(target);
+      } else if (target === 'distribution') {
+        switchTab('home');
+        document.getElementById('btn-run-algo')?.click();
+      } else {
+        switchTab('home');
+      }
     });
     printCenterModal.addEventListener('click', event => {
       const actionButton = event.target.closest('[data-print-action]');
