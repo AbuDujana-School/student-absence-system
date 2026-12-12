@@ -251,9 +251,19 @@
     })) : null;
   }
   function ensureAssignmentRows() {
-    if (Array.isArray(state.assignments)) return state.assignments;
-    // Materialize vacant slots only after an explicit manual change, never on page open.
-    state.assignments = getActiveCommittees().map(item => ({ ...item, inv1: null, inv2: null }));
+    // Reconcile the saved rows with the current schedule, adding empty seats for
+    // newly introduced committees while retaining every still-valid manual assignment.
+    const savedByUid = new Map((Array.isArray(state.assignments) ? state.assignments : [])
+      .map(item => [String(item.uid || ''), item]));
+    state.assignments = getActiveCommittees().map(committee => {
+      const saved = savedByUid.get(String(committee.uid));
+      return {
+        ...(saved || {}),
+        ...committee,
+        inv1: saved?.inv1 ? { ...saved.inv1 } : null,
+        inv2: saved?.inv2 ? { ...saved.inv2 } : null
+      };
+    });
     return state.assignments;
   }
 
@@ -280,15 +290,21 @@
       }
     }
 
+    ensureAssignmentRows();
+    recomputeDerivedState();
     const oldAssignments = cloneAssignments(state.assignments);
     const oldLocks = { ...(state.lockedCommittees || {}) };
     const oldAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : [];
-    const target = ensureAssignmentRows().find(item => item.uid === uid);
+    const oldDiagnostics = state.lastOptimizationDiagnostics;
+    const previousHardViolations = new Set((state.lastValidation?.violations || [])
+      .filter(message => !String(message).startsWith('نقص مراقبين في ')));
+    const target = state.assignments.find(item => item.uid === uid);
     if (!target) {
       state.assignments = oldAssignments;
       setStatus('تعذر فتح سجل اللجنة للتعديل.', 'bad');
       return;
     }
+
     target[slot] = selected ? toTeacherAssignmentRecord(selected) : null;
     const firstId = target.inv1?.id || null;
     const secondId = target.inv2?.id || null;
@@ -296,19 +312,38 @@
     else delete state.lockedCommittees[uid];
 
     recomputeDerivedState();
-    // Manual edits alter the live plan, so discard the previous auto-optimizer diagnostics.
-    state.lastOptimizationDiagnostics = null;
-    if (!state.standbyPlan?.ok) {
-      const shortage = state.standbyPlan?.shortages?.[0];
+    const introducedHardViolations = (state.lastValidation?.violations || [])
+      .filter(message => !String(message).startsWith('نقص مراقبين في ') && !previousHardViolations.has(message));
+    if (introducedHardViolations.length) {
       state.assignments = oldAssignments;
       state.lockedCommittees = oldLocks;
       state.auditLog = oldAudit;
+      state.lastOptimizationDiagnostics = oldDiagnostics;
       recomputeDerivedState();
-      setStatus(shortage
-        ? 'التعديل سيؤدي إلى نقص احتياط ' + shortage.label + ' يوم ' + dateLabel(shortage.date) + '. لم يُعتمد التغيير.'
-        : 'التعديل لا يحقق متطلبات الاحتياط. لم يُعتمد التغيير.', 'bad');
+      setStatus('رُفض التعديل لأنه يُنشئ تعارضاً: ' + introducedHardViolations[0], 'bad');
       renderManager();
       return;
+    }
+
+    const activeCommittees = getActiveCommittees();
+    const savedByUid = new Map(state.assignments.map(item => [String(item.uid), item]));
+    const allSeatsComplete = activeCommittees.length > 0 && activeCommittees.every(item => {
+      const saved = savedByUid.get(String(item.uid));
+      return !!saved?.inv1 && !!saved?.inv2 && saved.inv1.id !== saved.inv2.id;
+    });
+    const independentlyValid = state.lastValidation?.ok === true;
+
+    state.lastOptimizationDiagnostics = null;
+    if (allSeatsComplete && independentlyValid) {
+      // A complete, independently validated manual plan is a current plan in its
+      // own right; it must not be forced through the automatic allocator.
+      state.distributionDirty = false;
+      state.distributionVersion = (state.distributionVersion || 0) + 1;
+      state.lastDistributedAt = SecurityUtils.nowStamp();
+      logAudit('اعتماد توزيع يدوي',
+        'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
+    } else {
+      state.distributionDirty = true;
     }
 
     logAudit('تعديل يدوي للمراقبة', (target.committeeLabel || target.uid) + ' — ' +
@@ -325,8 +360,17 @@
       recomputeDerivedState();
       renderAll();
       renderManager();
-      setStatus('تم حفظ التعديل في النظام.', 'good');
-      showToast('تم حفظ تعديل المراقبة بنجاح.', 'success');
+      const shortage = state.standbyPlan?.shortages?.[0];
+      if (!state.distributionDirty) {
+        setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
+        showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
+      } else if (shortage) {
+        setStatus('تم حفظ التعديل يدوياً؛ بقي نقص احتياط ' + shortage.label + ' يوم ' + dateLabel(shortage.date) + '. لا يمنع ذلك استكمال مقاعد اللجان.', 'warn');
+        showToast('حُفظ تعيين المراقب. نقص الاحتياط ظاهر للمراجعة ولا يمنع استكمال اللجان.', 'warning');
+      } else {
+        setStatus('تم حفظ التعديل يدوياً. أكمل مقعدي جميع اللجان لاعتماد الخطة.', 'good');
+        showToast('تم حفظ تعديل المراقبة بنجاح.', 'success');
+      }
     } else {
       const message = examCloudConflict
         ? 'تعارضت نسخة الكنترول. احتُفظ بالنسخة المحلية للاسترداد ولم تُستبدل بيانات الخادم.'
