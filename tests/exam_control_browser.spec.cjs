@@ -1977,6 +1977,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toBeVisible();
+  await expect(page.locator('[data-print-mode="grade12"]')).toBeVisible();
   await expect(page.locator("[data-exam-general-export='monitors']")).toBeVisible();
   await expect(page.locator("[data-exam-general-export='committees']")).toBeVisible();
 
