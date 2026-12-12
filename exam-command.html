@@ -413,6 +413,14 @@
           <button data-print-mode="doors" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">🚪 بطاقات أبواب اللجان</button>
         </div>
       </details>
+
+      <section class="rounded-2xl border border-amber-300 bg-amber-50/80 p-3 space-y-2">
+        <div>
+          <h3 class="font-black text-amber-950 text-sm">قسم مستقل — الصف الثاني عشر</h3>
+          <p class="mt-1 text-[10px] font-semibold leading-5 text-amber-900">تكليفات مراقبة الصف الثاني عشر تُطبع منفصلة عن نصاب الصفوف 9–11؛ لأنها تخضع للمكافآت والمقابل المالي الخاص بها.</p>
+        </div>
+        <button data-print-mode="grade12" class="btn-print-mode w-full rounded-xl border border-amber-400 bg-white p-3 text-right text-xs font-black text-amber-950 hover:bg-amber-100">💰 طباعة لجان ومراقبي الصف الثاني عشر (مستقل)</button>
+      </section>
       <p class="text-[10px] text-slate-500 font-semibold border-t border-slate-200 pt-3">تُطبع الكشوف اليومية على مقاس A4، وتُستخرج الأسماء والتكليفات من التوزيع المعتمد دون تعديل البيانات.</p>
     </div>
   </div>
@@ -3064,7 +3072,7 @@
     }
 
     function getPrintGateContext(action = 'preview', selectedDates = null) {
-      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp'];
+      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp', 'grade12'];
       let dates = Array.isArray(selectedDates)
         ? selectedDates.slice()
         : (typeof selectedDates === 'string' ? [selectedDates] : null);
@@ -3072,9 +3080,12 @@
       const dateSet = Array.isArray(dates)
         ? new Set(dates.map(normalizePrintDate)) : null;
       const activeCommittees = getActiveCommittees();
-      const scopedCommittees = dateSet
-        ? activeCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
+      const actionCommittees = action === 'grade12'
+        ? activeCommittees.filter(item => item.stageId === 'grade12' || item.grade === 'ثاني عشر')
         : activeCommittees;
+      const scopedCommittees = dateSet
+        ? actionCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
+        : actionCommittees;
       const savedByUid = new Map((Array.isArray(state.assignments) ? state.assignments : [])
         .map(item => [String(item.uid || ''), item]));
       const scopedAssignments = scopedCommittees.map(committee => {
@@ -3120,6 +3131,10 @@
 
     function executePrint(mode, dailyDate = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
+      if (mode === 'grade12' && !getActiveCommittees().some(item => item.stageId === 'grade12' || item.grade === 'ثاني عشر')) {
+        showToast('لا توجد لجان مفعّلة للصف الثاني عشر في الجدول الحالي.', 'warning');
+        return;
+      }
       if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
