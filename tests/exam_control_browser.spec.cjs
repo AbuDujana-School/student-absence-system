@@ -2004,7 +2004,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   await expect.poll(() => page.evaluate(() => window.__generalReportPrints)).toBe(1);
   const monitorReport = await page.evaluate(() => ({
     pages: document.querySelectorAll("#print-area .gmr-page").length,
-    text: document.getElementById("print-area").innerText,
+    text: document.getElementById("print-area").textContent,
     style: document.getElementById("exam-general-pdf-style")?.textContent || "",
     title: document.title
   }));
@@ -2026,7 +2026,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   await expect.poll(() => page.evaluate(() => window.__generalReportPrints)).toBe(2);
   const committeeReport = await page.evaluate(() => ({
     pages: document.querySelectorAll("#print-area .cc-page").length,
-    text: document.getElementById("print-area").innerText,
+    text: document.getElementById("print-area").textContent,
     style: document.getElementById("exam-general-pdf-style")?.textContent || "",
     title: document.title
   }));
@@ -2078,7 +2078,7 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
       inv2: secondTeacher
     };
     renderPrintArea([grade12Row], state.teacherStats || [], 2, "grade12");
-    return document.getElementById("print-area").innerText;
+    return document.getElementById("print-area").textContent;
   });
 
   expect(output).toContain("كشف مراقبة اختبارات الصف الثاني عشر");
