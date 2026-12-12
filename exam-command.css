@@ -3911,3 +3911,39 @@ body:not(.theme-light) #tab-stage button[data-grade-tone="grade12"]{background:#
 body:not(.theme-light) #exam-viewer-root .exam-viewer-card[data-grade-tone="grade12"]{background:#172235!important;border-color:#3b82f6!important;color:#eaf2ff!important}
 body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade12"]{background:rgba(30,58,138,.22)!important;border-color:rgba(96,165,250,.45)!important}
 @media(max-width:700px){.exam-viewer-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Grade 12 stage identity — matched to the existing high-contrast home-card treatments. */
+body.theme-light #tab-home .stage-card[data-stage="grade12"],
+body.theme-light #tab-home .stage-card[data-open-stage="grade12"]{
+  --stage-accent:#60A5FA!important;--stage-color:#1D4ED8!important;
+  background:linear-gradient(145deg,#EFF6FF 0%,#FFFFFF 82%)!important;
+  border-color:rgba(59,130,246,.42)!important;
+}
+body:not(.theme-light) #tab-home .stage-card[data-stage="grade12"],
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade12"]{
+  --stage-accent:#60A5FA!important;--stage-color:#1D4ED8!important;
+  background:linear-gradient(145deg,#1E3A8A 0%,#111E36 100%)!important;
+  border-color:rgba(96,165,250,.62)!important;
+}
+.stage-card[data-stage="grade12"] h3{color:#F8FAFC!important}
+.stage-card[data-stage="grade12"]>div:last-child{color:#DBEAFE!important}
+body.theme-light .stage-card[data-stage="grade12"] h3,
+body.theme-light .stage-card[data-stage="grade12"]>div:last-child{color:#1D4ED8!important}
+body.theme-light .stage-card[data-stage="grade12"]>div:first-child>div:first-child>span:first-child{
+  color:#1E40AF!important;background:#DBEAFE!important;border-color:#93C5FD!important;
+}
+body.theme-light .stage-card[data-stage="grade12"] #home-badge-g12{
+  color:#1E40AF!important;background:#DBEAFE!important;border-color:#93C5FD!important;
+}
+body.theme-light .stage-switch-btn[data-stage="grade12"]{
+  background:#EFF6FF!important;border-color:#93C5FD!important;color:#1D4ED8!important;
+}
+body:not(.theme-light) .stage-switch-btn[data-stage="grade12"]{
+  background:#1E3A8A!important;border-color:#60A5FA!important;color:#DBEAFE!important;
+}
+body.theme-light #tab-stage button[data-grade-tone="grade12"]{
+  background:#EFF6FF!important;border-color:#93C5FD!important;color:#1E40AF!important;
+}
+body:not(.theme-light) #tab-stage button[data-grade-tone="grade12"]{
+  background:#1E3A8A!important;border-color:#60A5FA!important;color:#DBEAFE!important;
+}
