@@ -65,11 +65,15 @@ const AllocationEngine = {
       return !!(pin && ((pin.inv1Id && !tById[pin.inv1Id]) || (pin.inv2Id && !tById[pin.inv2Id])));
     });
     if (invalidPinnedCommittee) {
+      const invalidLock = state.lockedCommittees[invalidPinnedCommittee.uid];
+      const duplicateManualMonitor = !!(invalidLock?.inv1Id && invalidLock.inv1Id === invalidLock.inv2Id);
       return {
         ok: false,
-        error: isTemporallyFrozen(invalidPinnedCommittee)
-          ? `تعذر تجميد ${invalidPinnedCommittee.committeeLabel}: تكليف اليوم المنجز غير مكتمل أو أن أحد مراقبيه لم يعد موجوداً في الدليل. لن يُعاد توزيع هذا اليوم تلقائياً.`
-          : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
+        error: duplicateManualMonitor
+          ? `تكرار نفس المعلم في التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}.`
+          : isTemporallyFrozen(invalidPinnedCommittee)
+            ? `تعذر تجميد ${invalidPinnedCommittee.committeeLabel}: تكليف اليوم المنجز غير مكتمل أو أن أحد مراقبيه لم يعد موجوداً في الدليل. لن يُعاد توزيع هذا اليوم تلقائياً.`
+            : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
       };
     }
     committees.forEach(committee => {
