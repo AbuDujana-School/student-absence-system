@@ -1643,6 +1643,53 @@ test("schedule manager shows only the three exam grades and saves a new exam wit
 });
 
 
+test("core default factories preserve Grade 11 setup and sample teacher records without mutating state", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const before = JSON.stringify({
+      g11Selection: state.g11Selection,
+      g11CommitteeSubjects: state.g11CommitteeSubjects,
+      teachers: state.teachers
+    });
+    const selection = defaultG11Selection();
+    const subjects = defaultG11CommitteeSubjects();
+    const sample = makeSampleTeachers(3, 2);
+    const expectedSubjects = {};
+    ExamConfig.EXAMS_G11.forEach(exam => {
+      if (!exam.trackOptions || !exam.trackOptions.length) return;
+      expectedSubjects[exam.id] = {};
+      ExamConfig.G11_COMMITTEES.forEach(num => {
+        expectedSubjects[exam.id][num] = exam.trackOptions[0];
+      });
+    });
+    return {
+      selection,
+      expectedSelection: Object.fromEntries(ExamConfig.EXAMS_G11.map(exam =>
+        [exam.id, ExamConfig.G11_COMMITTEES.slice()])),
+      subjects,
+      expectedSubjects,
+      omani: sample.omani,
+      expat: sample.expat,
+      unchanged: before === JSON.stringify({
+        g11Selection: state.g11Selection,
+        g11CommitteeSubjects: state.g11CommitteeSubjects,
+        teachers: state.teachers
+      })
+    };
+  });
+  expect(result.selection).toEqual(result.expectedSelection);
+  expect(result.subjects).toEqual(result.expectedSubjects);
+  expect(result.omani.map(teacher => teacher.id)).toEqual(["om_1", "om_2", "om_3"]);
+  expect(result.expat.map(teacher => teacher.id)).toEqual(["ex_1", "ex_2"]);
+  expect(result.omani.map(teacher => teacher.nat)).toEqual(["عماني", "عماني", "عماني"]);
+  expect(result.expat.map(teacher => teacher.nat)).toEqual(["وافد", "وافد"]);
+  expect(result.omani.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
+  expect(result.expat.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
+  expect(result.unchanged).toBe(true);
+});
+
+
 test("manual teacher entry assigns nationality and classifies teachers by job title", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
