@@ -523,6 +523,12 @@ assert.match(generalReports, /50px repeat\(9,/,
 for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
   assert.ok(generalReports.includes(selector), 'General report print styles must include ' + selector);
 }
+assert.match(html, /data-print-mode="grade12"/,
+  'The paid Grade 12 monitoring report must remain a separate Print Center section');
+assert.match(html, /action === 'grade12'[\s\S]*?stageId === 'grade12'/,
+  'Grade 12 Print Center readiness must scope its committees independently');
+assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
+  'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.match(generalReports, /grid-template-columns/);
 assert.match(generalReports, /grade9.*grade10.*grade11/);
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
