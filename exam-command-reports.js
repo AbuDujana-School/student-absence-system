@@ -1,4 +1,5 @@
 // MODULE 9: Report Engine (4 Official A4 Print Modes + Landscape/Portrait)
+// Selected print date range reads the current Print Center controls; execution and permission gates stay in the app.
 // =========================================================================
 function buildOfficialHeaderHtml(sectionTitle, subtitle, options = {}) {
   const demoBanner = state.isDemoMode
@@ -460,4 +461,22 @@ function updatePrintCenterSummary() {
     if (committee.inv2?.name) names.add(committee.inv2.name);
   });
   count.textContent = selected.length + ' لجنة • ' + names.size + ' مراقب';
+}
+
+function getSelectedPrintDates() {
+  if (printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
+  if (printDateMode === 'tomorrow') return [dateInputToKey(omanDateInputValue(1))];
+  const from = document.getElementById('print-center-date-from').value;
+  const to = document.getElementById('print-center-date-to').value;
+  if (!from || !to || from > to) return [];
+  const start = new Date(from + 'T12:00:00Z');
+  const end = new Date(to + 'T12:00:00Z');
+  const dayCount = Math.floor((end - start) / 86400000) + 1;
+  if (!Number.isFinite(dayCount) || dayCount < 1 || dayCount > 366) return [];
+  const dates = [];
+  for (let i = 0; i < dayCount; i++) {
+    const date = new Date(start.getTime() + i * 86400000);
+    dates.push(date.getUTCFullYear() + '/' + String(date.getUTCMonth() + 1).padStart(2, '0') + '/' + String(date.getUTCDate()).padStart(2, '0'));
+  }
+  return dates;
 }
