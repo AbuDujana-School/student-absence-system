@@ -7,6 +7,7 @@ on:
       - "exam-command.css"
       - "exam-command-core.js"
       - "exam-command-cloud.js"
+      - "exam-command-print-gates.js"
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
@@ -39,6 +40,7 @@ on:
       - "exam-command.css"
       - "exam-command-core.js"
       - "exam-command-cloud.js"
+      - "exam-command-print-gates.js"
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
       - "exam-command-results-view.js"
@@ -82,6 +84,7 @@ jobs:
           node --check exam-control-integration.js
           node --check exam-command-core.js
           node --check exam-command-cloud.js
+          node --check exam-command-print-gates.js
           node --check exam-command-date-utils.js
           node --check exam-command-dashboard.js
           node --check exam-command-results-view.js
