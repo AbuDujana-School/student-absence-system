@@ -105,12 +105,14 @@ function renderResults() {
   const optimizationNote = document.getElementById('results-optimization-note');
   if (optimizationNote) {
     const diagnostic = state.lastOptimizationDiagnostics;
-    optimizationNote.textContent = diagnostic
-      ? 'مرحلة التحسين: ' + diagnostic.pass +
-        ' • التبادلات المقبولة: ' + Number(diagnostic.acceptedExchangeCount || 0) +
-        ' • آخر تبديل: ' + (diagnostic.lastAcceptedExchangeType || 'لم يحتج النظام إلى تبديل إضافي') +
-        ' • معيار القبول: ' + diagnostic.acceptanceRule
-      : 'تم تحميل تكليفات محفوظة؛ الأرقام أعلاه محسوبة من السجل الحالي. شغّل إعادة التوزيع لعرض عدد التبادلات التي قبلتها مرحلة التحسين الأخيرة.';
+    optimizationNote.textContent = state.distributionDirty
+      ? 'تغيّرت بيانات التوزيع؛ أعد تشغيل التوزيع لتحديث مقارنة الأنصبة وتفاصيل مرحلة التحسين.'
+      : diagnostic
+        ? 'مرحلة التحسين: ' + diagnostic.pass +
+          ' • التبادلات المقبولة: ' + Number(diagnostic.acceptedExchangeCount || 0) +
+          ' • آخر تبديل: ' + (diagnostic.lastAcceptedExchangeType || 'لم يحتج النظام إلى تبديل إضافي') +
+          ' • معيار القبول: ' + diagnostic.acceptanceRule
+        : 'تم تحميل تكليفات محفوظة؛ الأرقام أعلاه محسوبة من السجل الحالي. شغّل إعادة التوزيع لعرض عدد التبادلات التي قبلتها مرحلة التحسين الأخيرة.';
   }
   const heatmapRoot = document.getElementById('results-heatmap-grid');
   if (heatmapRoot) {
