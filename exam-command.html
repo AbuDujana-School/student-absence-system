@@ -1552,7 +1552,8 @@
           value('[data-field="subject"]').trim() !== current.subject ||
           value('[data-field="date"]').replace(/-/g, '/') !== current.date ||
           value('[data-field="start"]') !== current.start ||
-          value('[data-field="end"]') !== current.end;
+          value('[data-field="end"]') !== current.end ||
+          (() => { const selected = value('[data-field="periodId']'); return (selected === 'auto' ? '' : selected) !== (current.periodId || ''); })();
       });
     }
     function examEmergencyPreviewShift() {
@@ -1879,7 +1880,8 @@
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
       const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
-      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      let date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      if (isExamScheduleDateTemporallyFrozen(date)) date = examEmergencyAddDays(date, 1);
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
@@ -1892,6 +1894,10 @@
 
     function updateScheduleStage(id) {
       if (!requireExamManageAccess()) return;
+      if (state.examSchedule.some(exam => exam.stageId === id && isExamScheduleDateTemporallyFrozen(exam.date))) {
+        showToast('لا يمكن تغيير إعدادات مرحلة تضم أيام اختبارات منجزة ومجمّدة.', 'error');
+        return;
+      }
       captureScheduleEditorRows();
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
@@ -1962,6 +1968,11 @@
 
     function removeScheduleExam(id) {
       if (!requireExamManageAccess()) return;
+      const targetExam = state.examSchedule.find(exam => exam.id === id);
+      if (targetExam && isExamScheduleDateTemporallyFrozen(targetExam.date)) {
+        showToast('لا يمكن حذف اختبار ضمن يوم منجز ومجمّد.', 'error');
+        return;
+      }
       if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
       const assigned = (state.assignments || []).some(c => c.examId === id);
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
@@ -2082,6 +2093,10 @@
         const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
         const num = Number(addGroup.dataset.classNum);
         if (!exam) return;
+        if (isExamScheduleDateTemporallyFrozen(exam.date)) {
+          showToast('لا يمكن إضافة مجموعة إلى اختبار يومه منجز ومجمّد.', 'warning');
+          return;
+        }
         const setting = getG11SectionSetting(exam, num);
         const letters = ['أ','ب','ج','د','هـ','و','ز','ح','ط','ي'];
         setting.status = 'groups';
@@ -2105,6 +2120,10 @@
         const num = Number(removeGroup.dataset.classNum);
         const index = Number(removeGroup.dataset.groupIndex);
         if (!exam) return;
+        if (isExamScheduleDateTemporallyFrozen(exam.date)) {
+          showToast('لا يمكن حذف مجموعة من اختبار يومه منجز ومجمّد.', 'warning');
+          return;
+        }
         const setting = getG11SectionSetting(exam, num);
         if (setting.groups.length <= 2) {
           showToast('يجب أن تبقى مجموعتان على الأقل عند اختيار تقسيم الشعبة.', 'warning');
@@ -2119,6 +2138,12 @@
     });
     function applyG11ScheduleField(source, shouldRender) {
       if (!requireExamManageAccess()) return;
+      const currentExam = state.examSchedule.find(item => item.id === source.dataset.examId);
+      if (currentExam && isExamScheduleDateTemporallyFrozen(currentExam.date)) {
+        showToast('إعدادات شعبة هذا الاختبار مقفلة لأن يومه منجز ومجمّد.', 'warning');
+        renderScheduleManager();
+        return;
+      }
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
@@ -2216,12 +2241,14 @@
     // verified from the accepted schedule and current workload metrics.
     // This is descriptive evidence, not a claim that one signal alone caused selection.
     // Committee Modal (Safe & Atomic)
+    function isExamScheduleDateTemporallyFrozen(date) {
+      const dateKey = String(date || '').replace(/-/g, '/');
+      return (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === dateKey);
+    }
     function isExamCommitteeTemporallyFrozen(uid) {
       const committee = (state.assignments || []).find(item => item.uid === uid) ||
         getActiveCommittees().find(item => item.uid === uid);
-      if (!committee) return false;
-      const dateKey = String(committee.date || '').replace(/-/g, '/');
-      return (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === dateKey);
+      return !!committee && isExamScheduleDateTemporallyFrozen(committee.date);
     }
     function hasFrozenScheduleEditorChanges() {
       const frozen = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
@@ -2256,9 +2283,10 @@
       const isLocked = !!state.lockedCommittees[uid];
       const isFrozen = isExamCommitteeTemporallyFrozen(uid);
       document.getElementById('modal-comm-freeze-badge')?.classList.toggle('hidden', !isFrozen);
+      const modalReadOnly = isFrozen || examCloudAccess?.canManage !== true;
       document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
-        button.disabled = isFrozen;
-        button.setAttribute('aria-disabled', String(isFrozen));
+        button.disabled = modalReadOnly;
+        button.setAttribute('aria-disabled', String(modalReadOnly));
       });
       document.getElementById('modal-comm-title').dataset.readOnly = String(isFrozen);
       document.getElementById('modal-comm-badge').innerHTML = `لجنة ${c.committeeNum} • ${examClassCodeMarkup(c.grade, c.committeeNum)}`;
