@@ -338,10 +338,11 @@ function flushExamCloudSave() {
       examCloudLastError = error;
       if (error.status === 409) {
         examCloudConflict = true;
+        // A newer local edit may have arrived while this request was in flight.
+        // Preserve that newest pending payload ahead of the older attempted snapshot.
+        const recoveryPayload = examCloudPendingPayload || attemptedSnapshot || readExamLocalCache()?.payload || null;
         examCloudPendingPayload = null;
-        // Preserve the exact local snapshot that failed its optimistic revision check.
-        // It must remain downloadable; never retry it automatically over the newer cloud state.
-        const recoveryPayload = attemptedSnapshot || readExamLocalCache()?.payload || null;
+        // The recovery remains downloadable; never retry it automatically over newer cloud state.
         if (recoveryPayload) {
           examCloudLocalBackup = {
             cacheVersion: 1,
