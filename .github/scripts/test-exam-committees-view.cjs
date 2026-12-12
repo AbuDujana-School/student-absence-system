@@ -295,4 +295,12 @@ assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?upd
 assert.match(html, /function saveScheduleManager\(\)[\s\S]*?getScheduleEditorConflicts\(\)[\s\S]*?تعذر حفظ الجدول لوجود تعارض زمني[\s\S]*?captureScheduleEditorRows\(\)/,
   'The official save handler must block conflicting schedules before mutating the canonical schedule');
 
+
+assert.match(html, /function renderScheduleManager\(\)[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'The schedule renderer must recheck conflicts after every view refresh');
+assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Grade 11 subject/group edits must trigger immediate conflict feedback too');
+assert.match(html, /shiftFrom < today/,
+  'Emergency rescheduling must reject a start date in the past');
+
 console.log('Exam committees view separation tests passed.');
