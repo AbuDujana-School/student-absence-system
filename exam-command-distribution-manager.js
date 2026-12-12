@@ -305,6 +305,8 @@
     else delete state.lockedCommittees[uid];
 
     recomputeDerivedState();
+    // Manual edits alter the live plan, so discard the previous auto-optimizer diagnostics.
+    state.lastOptimizationDiagnostics = null;
     if (!state.standbyPlan?.ok) {
       const shortage = state.standbyPlan?.shortages?.[0];
       state.assignments = oldAssignments;
