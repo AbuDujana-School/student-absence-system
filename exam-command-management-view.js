@@ -66,11 +66,11 @@ function renderG11SectionSettingsEditor(exam, stage) {
   const mode = getStageScheduleMode(exam, stage);
   const gradeCode = stage.id === 'grade11' ? '11' : '12';
   const isGrade12 = stage.id === 'grade12';
+  const examId = SecurityUtils.escapeHtml(exam.id);
   const classCards = numbers.map((num,index) => {
     const setting = getStageClassSetting(exam, num, true);
     const cls = gradeCode + '/' + (index + 1);
     const status = setting.status;
-    const examId = SecurityUtils.escapeHtml(exam.id);
     const subjectInput = status === 'single'
       ? '<label class="block text-xs text-slate-600 dark:text-slate-300 mt-2">المادة / نوع الاختبار<input data-g11-class-subject data-exam-id="' + examId + '" data-class-num="' + num + '" value="' + SecurityUtils.escapeHtml(setting.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm" placeholder="مثال: الرياضيات أو الإنجليزي" /></label>'
       : '';
