@@ -1655,7 +1655,7 @@
       if (shiftInput) shiftInput.min = today.replace(/\//g, '-');
       const freezeThrough = examEmergencyInputDate(freezeInput?.value);
       const shiftFrom = examEmergencyInputDate(shiftInput?.value);
-      const invalid = !freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom <= freezeThrough;
+      const invalid = !freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom < today || shiftFrom <= freezeThrough;
       if (button) button.disabled = invalid;
       if (status && invalid) status.textContent = 'حدد تاريخ التجميد حتى اليوم أو قبله، واجعل تاريخ بداية الترحيل بعده.';
       else if (status) status.textContent = 'سيُجمّد اليوم فقط إذا انتهت جميع اختباراته وكانت تكليفات مراقبيه محفوظة بالكامل.';
@@ -1687,8 +1687,8 @@
       const shiftFrom = examEmergencyInputDate(document.getElementById('exam-emergency-shift-from')?.value);
       const shiftDays = Number(document.getElementById('exam-emergency-shift-days')?.value);
       const today = commandTimelineTodayKey();
-      if (!freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom <= freezeThrough || ![1, -1].includes(shiftDays)) {
-        showToast('راجع تاريخ التجميد وبداية الترحيل واتجاه الحركة.', 'error');
+      if (!freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom < today || shiftFrom <= freezeThrough || ![1, -1].includes(shiftDays)) {
+        showToast('اجعل تاريخ التجميد حتى اليوم أو قبله، وبداية الترحيل اليوم أو بعده وبعد تاريخ التجميد.', 'error');
         return;
       }
       if (state.distributionDirty) {
