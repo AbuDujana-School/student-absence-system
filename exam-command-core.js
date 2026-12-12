@@ -253,6 +253,15 @@ function normalizeG11ClassSettings(value) {
 }
 
 // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
+function examArabicCommitteeCountLabel(count) {
+  const total = Math.max(0, Math.floor(Number(count) || 0));
+  if (total === 0) return "لا توجد لجان";
+  if (total === 1) return "لجنة واحدة";
+  if (total === 2) return "لجنتان";
+  if (total >= 3 && total <= 10) return total + " لجان";
+  return total + " لجنة";
+}
+
 function examClassCode(grade, committeeNum) {
   const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
     ? state.examStages.find(item => item.label === grade) : null;
@@ -268,9 +277,12 @@ function examClassCodeMarkup(grade, committeeNum) {
   const value = SecurityUtils.escapeHtml(examClassCode(grade, committeeNum));
   const parts = value.split('/');
   if (parts.length !== 2) {
-    return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en">' + value + '</bdi>';
+    return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">' + value + '</bdi>';
   }
-  return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en"><span class="exam-class-grade">' +
-    parts[0] + '</span><span class="exam-class-separator">/</span><span class="exam-class-section">' +
-    parts[1] + '</span></bdi>';
+  const spoken = parts[0] + ' / ' + parts[1];
+  return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en" data-class-code="' + value +
+    '" aria-label="' + spoken + '" style="direction:ltr;unicode-bidi:bidi-override">' +
+    '<span class="exam-class-grade" dir="ltr">' + parts[0] + '</span>' +
+    '<span class="exam-class-separator" dir="ltr">/</span>' +
+    '<span class="exam-class-section" dir="ltr">' + parts[1] + '</span></bdi>';
 }

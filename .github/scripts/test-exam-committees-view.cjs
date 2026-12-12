@@ -26,6 +26,26 @@ assert.match(html, /class="exam-viewer-detail-panel glass-light/, 'Viewer detail
 assert.match(html, /@media \(max-width: 640px\)[\s\S]*?height: min\(86dvh,760px\)/, 'Committee detail panels must become bottom sheets on phones');
 assert.match(html, /@media \(max-width: 640px\)[\s\S]*?border-radius: 20px 20px 0 0 !important/, 'Mobile detail panels must have rounded top corners');
 assert.match(html, /id="cmd-live-slot-close"/, 'Existing timeline detail close action must remain available');
+assert.match(html, /id="cmd-live-timeline"[^>]*aria-label="الخط الزمني الحي للاختبارات"/,
+  'The canonical daily timeline must be present in the committees viewer');
+assert.ok(html.indexOf('id="cmd-live-timeline"') < html.indexOf('id="exam-viewer-period-controls"'),
+  'The daily timeline must appear above the exam period controls');
+assert.doesNotMatch(html, /استعراض لجان الاختبارات|عرض زمني للمراحل/,
+  'The duplicate viewer heading and the obsolete timeline description must be removed');
+assert.match(html, /function examArabicCommitteeCountLabel\(count\)[\s\S]*?total >= 3 && total <= 10[\s\S]*?return total \+ " لجنة"/,
+  'Committee totals must use correct Arabic plural forms');
+assert.doesNotMatch(html, /scheduledDates\.push\(today\)/,
+  'The timeline must never invent a day without a scheduled committee');
+assert.match(html, /data-exam-day-state=/,
+  'Each scheduled day card must expose its completed, today or upcoming state');
+assert.match(html, /function initializeExamViewerDateRange\(\)[\s\S]*?firstExamDate[\s\S]*?examViewerTodayKey/,
+  'The viewer date range must default from the first scheduled exam day to today');
+assert.match(html, /input\.showPicker\(\)/,
+  'The whole date field must open the browser date picker when clicked');
+assert.match(html, /examArabicCommitteeCountLabel\(gradeRecords\.length\)/,
+  'Grade heading counts must use Arabic plural forms');
+assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-grade-title\{[\s\S]*?font-size:24px!important/,
+  'Grade column titles must override the legacy 16px rule with a clearly readable display size');
 assert.match(html, /id="exam-viewer-modal-close"/, 'Existing viewer detail close action must remain available');
 
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');

@@ -23,16 +23,16 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-11';
-const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
+const stylesheetHref = './exam-command.css?v=20261212-view-refresh-2';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-7';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-7';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-8';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-6';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-3';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-4';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-5';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
@@ -456,7 +456,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v141['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v142['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
