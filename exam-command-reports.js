@@ -261,9 +261,45 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
       (c.stageId === 'grade12' || c.grade === 'ثاني عشر') &&
       (!dateSet.size || dateSet.has(normalizePrintDate(c.date)))
     );
-    container.innerHTML = rows.length
-      ? buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true)
-      : '<div class="p-8 text-center font-bold">لا توجد لجان للصف الثاني عشر في الفترة المحددة.</div>';
+    if (!rows.length) {
+      container.innerHTML = '<div class="p-8 text-center font-bold">لا توجد لجان للصف الثاني عشر في الفترة المحددة.</div>';
+    } else {
+      const grade12OnlyStandby = Object.values(state.standbyPlan?.byPeriod || state.standbyByPeriod || {})
+        .filter(period => {
+          const periodDate = normalizePrintDate(period.date);
+          if (!dateSet.has(periodDate)) return false;
+          const stageLabels = Array.isArray(period.stageIds) ? period.stageIds.map(String) : [];
+          return stageLabels.includes('ثاني عشر') &&
+            !stageLabels.some(label => ['تاسع', 'عاشر', 'حادي عشر'].includes(label));
+        })
+        .sort((a, b) => normalizePrintDate(a.date).localeCompare(normalizePrintDate(b.date)) ||
+          (Number(a.startMin) || 0) - (Number(b.startMin) || 0))
+        .map(period =>
+          '<tr><td class="font-bold">' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[normalizePrintDate(period.date)] || period.date) +
+          '</td><td>' + SecurityUtils.escapeHtml(period.label || 'الفترة') +
+          '</td><td class="text-center font-bold">' + (Array.isArray(period.teachers) ? period.teachers.length : 0) +
+          ' / ' + Number(period.required || 0) + '</td><td>' +
+          (Array.isArray(period.teachers) ? period.teachers : []).map(teacher =>
+            SecurityUtils.escapeHtml(teacher && teacher.name || '—')).join(' • ') + '</td></tr>'
+        ).join('');
+      const sharedStandby = Object.values(state.standbyPlan?.byPeriod || state.standbyByPeriod || {})
+        .some(period => {
+          const periodDate = normalizePrintDate(period.date);
+          const stageLabels = Array.isArray(period.stageIds) ? period.stageIds.map(String) : [];
+          return dateSet.has(periodDate) && stageLabels.includes('ثاني عشر') &&
+            stageLabels.some(label => ['تاسع', 'عاشر', 'حادي عشر'].includes(label));
+        });
+      const standbySection = grade12OnlyStandby
+        ? '<h3 class="font-black text-xs mt-4 mb-1">احتياط الصف الثاني عشر حسب الفترة</h3>' +
+          '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>العدد / المطلوب</th><th>معلمو الاحتياط</th></tr></thead><tbody>' +
+          grade12OnlyStandby + '</tbody></table>'
+        : '';
+      const sharedNote = sharedStandby
+        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة بين الصف الثاني عشر وصفوف أخرى؛ لم تُنسب أسماؤها إلى مراقبة الثاني عشر المدفوعة لعدم وجود ربط مستقل لكل صف في بيانات الفترة.</p>'
+        : '';
+      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) +
+        '<section class="mt-4">' + standbySection + sharedNote + '</section>';
+    }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
       a.date.localeCompare(b.date) ||
