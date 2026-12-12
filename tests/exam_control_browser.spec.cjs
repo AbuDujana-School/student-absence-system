@@ -1435,6 +1435,10 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(arabicIdentity.titleVisible).toBe(true);
   expect(arabicIdentity.fontFamily).toContain("system-ui");
   expect(arabicIdentity.fontFamily).toContain("Noto Sans Arabic");
+  const viewerCanvas = await page.locator("body").evaluate(element => getComputedStyle(element).backgroundImage);
+  expect(viewerCanvas).toContain("rgb(234, 242, 255)");
+  expect(viewerCanvas).toContain("rgb(241, 238, 255)");
+  expect(viewerCanvas).toContain("rgb(235, 251, 246)");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
   await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
