@@ -3338,3 +3338,30 @@ body:not(.theme-light) .exam-heatmap .is-clear{
   background:#334155!important;
   color:#cbd5e1!important;
 }
+
+
+/* High-contrast grade identities for the dark management workspace. */
+body:not(.theme-light) .stage-card[data-stage="grade9"] h3,
+body:not(.theme-light) .stage-card[data-stage="grade9"]>div:last-child{color:#5EEAD4!important}
+body:not(.theme-light) .stage-card[data-stage="grade10"] h3,
+body:not(.theme-light) .stage-card[data-stage="grade10"]>div:last-child{color:#93C5FD!important}
+body:not(.theme-light) .stage-card[data-stage="grade11"] h3,
+body:not(.theme-light) .stage-card[data-stage="grade11"]>div:last-child{color:#C4B5FD!important}
+body:not(.theme-light) .stage-switch-btn[data-stage="grade9"]{
+  background:#134E4A!important;border-color:#0D9488!important;color:#CCFBF1!important;
+}
+body:not(.theme-light) .stage-switch-btn[data-stage="grade10"]{
+  background:#1E3A8A!important;border-color:#3B82F6!important;color:#DBEAFE!important;
+}
+body:not(.theme-light) .stage-switch-btn[data-stage="grade11"]{
+  background:#4C1D95!important;border-color:#8B5CF6!important;color:#EDE9FE!important;
+}
+body:not(.theme-light) #tab-stage button[data-grade-tone="grade9"]{
+  background:#134E4A!important;border-color:#0D9488!important;color:#CCFBF1!important;
+}
+body:not(.theme-light) #tab-stage button[data-grade-tone="grade10"]{
+  background:#1E3A8A!important;border-color:#3B82F6!important;color:#DBEAFE!important;
+}
+body:not(.theme-light) #tab-stage button[data-grade-tone="grade11"]{
+  background:#4C1D95!important;border-color:#8B5CF6!important;color:#EDE9FE!important;
+}
