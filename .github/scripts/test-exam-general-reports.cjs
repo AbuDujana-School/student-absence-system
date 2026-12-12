@@ -98,6 +98,8 @@ assert.equal((committeeHtml.match(/class="cc-page"/g) || []).length, 3, 'The com
 assert.match(monitorHtml, /class-code|cls-code/);
 assert.match(committeeHtml, /فيزياء \/ تاريخ/);
 assert.match(committeeHtml, /10\/1/);
+assert.match(monitorHtml, /bdi dir="ltr"/);
+assert.match(committeeHtml, /bdi dir="ltr"/);
 assert.match(committeeHtml, /احتياط فترة مشتركة/);
 assert.doesNotMatch(committeeHtml, /علي محمد السيابي/,
   'A shared reserve name must not be presented as an ordinary Grades 9–11 reserve duty');
