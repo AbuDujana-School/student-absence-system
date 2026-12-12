@@ -706,7 +706,7 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     schemaVersion: 6,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [8], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
       { id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"], periodId: "1" },
@@ -5182,7 +5182,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v96'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v97'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
