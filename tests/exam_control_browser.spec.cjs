@@ -1359,7 +1359,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer.locator("[data-countdown-state]")).toHaveText("لم يبدأ بعد");
   await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
-  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("0%");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   await page.locator("#exam-viewer-audio-toggle").click();
   await expect(page.locator("#exam-viewer-audio-toggle")).toHaveAttribute("aria-pressed", "true");
@@ -1369,7 +1369,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await expect(timer).toHaveAttribute("data-timer-state", "running");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("الاختبار جارٍ");
   await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
-  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("0%");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
 
   await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
@@ -1377,7 +1377,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى الاختبار");
   await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("0");
-  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "100%");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("100%");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
 });
