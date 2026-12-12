@@ -1040,7 +1040,7 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
-  <script src="./exam-command-core.js?v=20261212-core-2"></script>
+  <script src="./exam-command-core.js?v=20261212-core-3"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
@@ -3176,18 +3176,7 @@
       recomputeDerivedState();
     }
 
-    function toTeacherAssignmentRecord(teacher) {
-      return {
-        id: teacher.id,
-        name: teacher.name,
-        nat: teacher.nat,
-        subject: teacher.subject,
-        nationalityNeedsReview: teacher.nationalityNeedsReview,
-        classificationNeedsReview: teacher.classificationNeedsReview,
-        directoryGroup: teacher.directoryGroup,
-        directoryGroupLabel: teacher.directoryGroupLabel
-      };
-    }
+
 
     document.getElementById('modal-swap-list').addEventListener('click', (e) => {
       if (!requireExamManageAccess()) return;
