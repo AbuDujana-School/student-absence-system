@@ -1553,7 +1553,7 @@
           value('[data-field="date"]').replace(/-/g, '/') !== current.date ||
           value('[data-field="start"]') !== current.start ||
           value('[data-field="end"]') !== current.end ||
-          (() => { const selected = value('[data-field="periodId']'); return (selected === 'auto' ? '' : selected) !== (current.periodId || ''); })();
+          (() => { const selected = value('[data-field="periodId"]'); return (selected === 'auto' ? '' : selected) !== (current.periodId || ''); })();
       });
     }
     function examEmergencyPreviewShift() {
@@ -2260,8 +2260,11 @@
         const subject = row.querySelector('[data-field="subject"]')?.value ?? old.subject;
         const start = row.querySelector('[data-field="start"]')?.value || old.start;
         const end = row.querySelector('[data-field="end"]')?.value || old.end;
+        const selectedPeriod = row.querySelector('[data-field="periodId"]')?.value || '';
+        const periodId = selectedPeriod === 'auto' ? '' : selectedPeriod;
         const changed = date !== old.date || stageId !== old.stageId ||
-          subject.trim() !== old.subject || start !== old.start || end !== old.end;
+          subject.trim() !== old.subject || start !== old.start || end !== old.end ||
+          periodId !== (old.periodId || '');
         return changed && (frozen.has(old.date) || frozen.has(date));
       });
     }
