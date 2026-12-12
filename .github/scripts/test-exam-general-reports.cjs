@@ -42,6 +42,10 @@ const state = {
       '2026/12/20|2': {
         date: '2026/12/20', label: 'الفترة الثانية', stageIds: ['ثاني عشر'],
         teachers: [{ id: 't10', name: teachers[9].name }]
+      },
+      '2026/12/20|3': {
+        date: '2026/12/20', label: 'الفترة الثالثة', stageIds: ['تاسع', 'عاشر', 'حادي عشر', 'ثاني عشر'],
+        teachers: [{ id: 't11', name: teachers[10].name }]
       }
     }
   }
@@ -73,8 +77,11 @@ const model = reports.buildReportModel(state, schedule, { dates, labels });
 assert.equal(model.committees.length, 3, 'Both general reports must exclude grade 12 committees');
 assert.ok(model.committees.every(item => item.stageId !== 'grade12'));
 assert.equal(model.teachers.length, 11, 'All directory teachers must remain in the monitors report');
-assert.equal(model.standbyByDate['2026/12/20'].length, 1, 'Grade-12-only reserve periods must not enter the general reports');
+assert.equal(model.standbyByDate['2026/12/20'].length, 2, 'Grade-12-only periods are excluded while shared periods are explicitly marked');
 assert.equal(model.standbyByDate['2026/12/20'][0].teachers[0].id, 't9');
+assert.equal(model.standbyByDate['2026/12/20'][1].sharedWithGrade12, true);
+assert.equal(model.teachers.find(item => item.id === 't11').reserveDates.has('2026/12/20'), false,
+  'A standby slot shared with paid Grade 12 monitoring must not count in the ordinary monitor roster');
 assert.equal(model.committees.find(item => item.stageId === 'grade11').inv1Person.id, 't5');
 
 const monitorHtml = reports.monitorPagesHtml(model);
@@ -84,6 +91,9 @@ assert.equal((committeeHtml.match(/class="cc-page"/g) || []).length, 3, 'The com
 assert.match(monitorHtml, /class-code|cls-code/);
 assert.match(committeeHtml, /فيزياء \/ تاريخ/);
 assert.match(committeeHtml, /10\/1/);
+assert.match(committeeHtml, /احتياط فترة مشتركة/);
+assert.doesNotMatch(committeeHtml, /علي محمد السيابي/,
+  'A shared reserve name must not be presented as an ordinary Grades 9–11 reserve duty');
 assert.doesNotMatch(monitorHtml + committeeHtml, /ثاني عشر/);
 assert.doesNotMatch(monitorHtml + committeeHtml, /<table\b/i, 'The two general reports must be CSS Grid based, not table based');
 
