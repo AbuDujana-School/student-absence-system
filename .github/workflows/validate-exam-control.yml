@@ -16,6 +16,8 @@ on:
       - "exam-command-rules.js"
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
+      - "exam-command-general-reports.js"
+      - "exam-command-general-reports.js"
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
       - "exam-command-ui-helpers.js"
@@ -96,6 +98,7 @@ jobs:
           node --check exam-command-rules.js
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
+          node --check exam-command-general-reports.js
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-ui-helpers.js
