@@ -17,7 +17,6 @@ on:
       - "exam-command-viewer.js"
       - "exam-command-reports.js"
       - "exam-command-general-reports.js"
-      - "exam-command-general-reports.js"
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
       - "exam-command-ui-helpers.js"
