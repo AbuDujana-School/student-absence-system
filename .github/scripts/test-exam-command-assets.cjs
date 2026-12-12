@@ -11,6 +11,7 @@ const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
+const generalReports = fs.readFileSync('exam-command-general-reports.js', 'utf8');
 const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
@@ -29,6 +30,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-print-center-gates-1';
+const generalReportsScriptHref = './exam-command-general-reports.js?v=20261212-general-reports-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -86,6 +88,17 @@ assert.ok(viewer.includes('ev-sum-g12') && viewer.includes('grade12'),
   'The committee viewer must include Grade 12 in its stage summary and filters');
 assert.ok(reports.includes("'ثاني عشر': 'الصف الثاني عشر'"),
   'The official print center must label Grade 12 reports correctly');
+assert.ok(generalReports.includes("const STAGE_IDS = ['grade9', 'grade10', 'grade11']") &&
+  generalReports.includes("grid-template-columns:18px 86px repeat(9") &&
+  generalReports.includes("grid-template-columns:50px repeat(9") &&
+  generalReports.includes("التقرير العام للمراقبين") &&
+  generalReports.includes("التقرير العام للجان"),
+  'The paired general reports must use the required 9–11-only data scope and fixed A4 grid layouts');
+assert.ok(generalReports.includes("stageId") && rules.includes("stageSlots: stageSlots.map") && rules.includes("missingStageIds"),
+  'Standby report data must retain an explicit stage slot so Grade 12 reserves can be excluded');
+assert.ok(html.includes('data-print-action="general-monitors"') && html.includes('data-print-action="general-committees"') &&
+  html.includes('data-print-mode="grade12"'),
+  'Print Center must offer the two general reports and a separate Grade 12 print path');
 assert.ok(html.includes('data-open-stage="grade12"') && html.includes('data-view-grade="grade12"') && html.includes('ev-sum-g12'),
   'Grade 12 must be reachable from the home view and committee viewer');
 assert.ok(html.includes("stage.id !== 'grade12' && !stage.committeeNumbers.length") && html.includes("id === 'grade12' ? 0 : 1"),
@@ -492,7 +505,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v154['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v155['"]/,
   'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -508,6 +521,10 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(html.includes('src="' + generalReportsScriptHref + '"') && html.indexOf(reportsScriptHref) < html.indexOf(generalReportsScriptHref),
+  'The paired general report renderer must load after the base report helpers');
+assert.ok(assetsMatch[1].includes(generalReportsScriptHref),
+  'Service Worker must precache the exact versioned general reports module URL');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
 assert.ok(assetsMatch[1].includes(fairnessScriptHref),
