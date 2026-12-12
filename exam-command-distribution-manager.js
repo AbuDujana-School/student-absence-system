@@ -52,12 +52,14 @@
     const shortages = (state.standbyPlan?.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
     const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
+    const dayValidation = ConstraintValidator.validateSchedule(list, state.releaseMap || {});
+    const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const frozen = (state.temporalFrozenDates || []).some(value => dayKey(value) === date);
     const dirty = state.distributionDirty === true;
-    const complete = !dirty && !missingSeats && !missingStandby && !shortages.length;
+    const complete = !dirty && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
-      requiredStandby, assignedStandby, missingStandby, shortages, frozen, dirty, complete
+      requiredStandby, assignedStandby, missingStandby, shortages, violations, frozen, dirty, complete
     };
   }
 
