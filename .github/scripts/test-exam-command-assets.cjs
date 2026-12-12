@@ -347,8 +347,18 @@ assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
 assert.match(reports, /function renderPrintGateChecklist\(/,
   'The external report engine must retain the print-gate presentation');
-assert.match(reports, /function updatePrintCenterSummary\(/,
-  'The external report engine must retain the print-center summary presentation');
+assert.match(reports, /function updatePrintCenterSummary\(state\)/,
+  'The external report engine must receive the canonical application state for print-center updates');
+assert.match(reports, /function renderPrintGateChecklist\(state\)/,
+  'The print-gate checklist renderer must receive the canonical application state explicitly');
+assert.match(reports, /const gates = getPrintGateResults\(state\)/,
+  'The report engine must pass the supplied state to the pure print-gate calculator');
+assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
+  'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
+assert.match(html, /renderPrintGateChecklist\(state\)/,
+  'The print permission guard must pass the canonical state to the checklist renderer');
+assert.match(html, /updatePrintCenterSummary\(state\)/,
+  'Every print-center update must receive the canonical state explicitly');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
