@@ -73,12 +73,14 @@ assert.doesNotMatch(html, /fonts\.googleapis\.com/,
   'Exam Control must not download the legacy Google Fonts family');
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
-assert.match(html, /data-grade-tone="grade9"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
-  'Grade 9 committee accent must use the grade theme tokens');
-assert.match(html, /data-grade-tone="grade10"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
-  'Grade 10 committee accent must use the grade theme tokens');
-assert.match(html, /data-grade-tone="grade11"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
-  'Grade 11 committee accent must use the grade theme tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade9"\][\s\S]*?--stage-color:var\(--exam-g9\);--stage-color-soft:var\(--exam-g9-soft\)/,
+  'Grade 9 committee cards must bind to the teal grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade10"\][\s\S]*?--stage-color:var\(--exam-g10\);--stage-color-soft:var\(--exam-g10-soft\)/,
+  'Grade 10 committee cards must bind to the blue grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade11"\][\s\S]*?--stage-color:var\(--exam-g11\);--stage-color-soft:var\(--exam-g11-soft\)/,
+  'Grade 11 committee cards must bind to the violet grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
+  'Committee card accent bars must follow the selected grade tokens');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
 assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
 
