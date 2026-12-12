@@ -1040,7 +1040,7 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
-  <script src="./exam-command-core.js?v=20261212-core-1"></script>
+  <script src="./exam-command-core.js?v=20261212-core-2"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
@@ -1056,25 +1056,6 @@
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
     // =========================================================================
-    function defaultG11Selection() {
-      const sel = {};
-      ExamConfig.EXAMS_G11.forEach(ex => { sel[ex.id] = ExamConfig.G11_COMMITTEES.slice(); });
-      return sel;
-    }
-
-    function defaultG11CommitteeSubjects() {
-      const map = {};
-      ExamConfig.EXAMS_G11.forEach(ex => {
-        if (ex.trackOptions && ex.trackOptions.length) {
-          map[ex.id] = {};
-          ExamConfig.G11_COMMITTEES.forEach(num => {
-            map[ex.id][num] = ex.trackOptions[0];
-          });
-        }
-      });
-      return map;
-    }
-
     function getG11SectionSetting(exam, committeeNum) {
       const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
       if (saved && ['none','single','groups'].includes(saved.status)) {
@@ -1118,19 +1099,6 @@
         result[String(examId).slice(0,100)] = cleanClasses;
       });
       return result;
-    }
-
-    function makeSampleTeachers(omaniN, expatN) {
-      const sampleSubjects = ['الرياضيات', 'اللغة الإنجليزية', 'اللغة العربية', 'التربية الإسلامية', 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)', 'تقنية المعلومات', 'أخصائي', 'فني'];
-      const omani = [];
-      for (let i = 1; i <= omaniN; i++) {
-        omani.push({ id: `om_${i}`, name: `أ. معلم عماني ${i}`, nat: 'عماني', subject: sampleSubjects[i % sampleSubjects.length], excludedDates: [] });
-      }
-      const expat = [];
-      for (let i = 1; i <= expatN; i++) {
-        expat.push({ id: `ex_${i}`, name: `أ. معلم وافد ${i}`, nat: 'وافد', subject: sampleSubjects[i % 7], excludedDates: [] });
-      }
-      return { omani, expat };
     }
 
     let state = {
