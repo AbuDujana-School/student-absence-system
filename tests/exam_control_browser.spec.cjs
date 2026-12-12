@@ -1920,6 +1920,15 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c22"]')).toContainText("ثاني عشر 1");
   await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c23"]')).toContainText("ثاني عشر 2");
 
+  const printEvidence = await page.evaluate(() => ({
+    label: dailyPrintGradeLabel("ثاني عشر"),
+    html: buildComprehensiveDailyPrintSection("2027/01/06", getActiveCommittees(), true)
+  }));
+  expect(printEvidence.label).toBe("الصف الثاني عشر");
+  expect(printEvidence.html).toContain("لجان الصف الثاني عشر");
+  expect(printEvidence.html).toContain("12/1");
+  expect(printEvidence.html).toContain("12/2");
+
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
   expect(saved.examSchedule).toHaveLength(30);
   expect(saved.examSchedule.filter(exam => exam.stageId === "grade12")).toHaveLength(1);
