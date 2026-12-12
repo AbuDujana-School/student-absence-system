@@ -3201,8 +3201,8 @@
       printDateMode = button.dataset.printDateMode;
       updatePrintCenterSummary(state, getPrintGateContext());
     });
-    document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state));
-    document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state));
+    document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext()));
+    document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext()));
     document.getElementById('print-gate-list').addEventListener('click', event => {
       const button = event.target.closest('[data-print-fix]');
       if (!button) return;
