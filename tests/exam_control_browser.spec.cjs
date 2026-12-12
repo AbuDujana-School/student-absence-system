@@ -754,13 +754,9 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#cmd-live-days [data-live-date]")).toHaveCount(1);
-  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute(
-    "data-live-date",
-    await page.evaluate(() => commandTimelineTodayKey())
-  );
-  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
-  await expect(page.locator("#cmd-live-lanes .cmd-live-lane-empty")).toHaveCount(3);
+  await expect(page.locator("#tab-home")).toBeVisible();
+  await expect(page.locator("#tab-home #cmd-live-timeline")).toHaveCount(0);
+  await expect(page.locator("#tab-home #cmd-live-days [data-live-date]")).toHaveCount(0);
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#schedule-record-count")).toContainText("0 اختباراً");
   await page.locator("#schedule-new-exam-stage").selectOption("grade11");
@@ -1510,7 +1506,9 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(viewerThemeToggle.label).toBe("ليلي");
   expect(viewerThemeToggle.color).toBe("rgb(51, 65, 85)");
   expect(viewerThemeToggle.background).toBe("rgb(255, 255, 255)");
-  await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
+  await expect(page.locator("#exam-viewer-root main h2")).toHaveCount(0);
+  await expect(page.locator("#exam-viewer-root #cmd-live-timeline")).toBeVisible();
+  await expect(page.locator("#exam-viewer-root #cmd-live-timeline")).toHaveText(/مسار الاختبارات اليومي/);
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
   await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
   const viewerBranding = await page.evaluate(() => ({
