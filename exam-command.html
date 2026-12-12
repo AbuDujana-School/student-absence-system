@@ -1044,7 +1044,7 @@
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-2"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
-<script src="./exam-command-reports.js?v=20261212-reports-3"></script>
+<script src="./exam-command-reports.js?v=20261212-reports-4"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
@@ -2818,24 +2818,6 @@
 
     // Print Center: Oman-local date selector and print actions.
     let printDateMode = 'today';
-
-    function getSelectedPrintDates() {
-      if (printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
-      if (printDateMode === 'tomorrow') return [dateInputToKey(omanDateInputValue(1))];
-      const from = document.getElementById('print-center-date-from').value;
-      const to = document.getElementById('print-center-date-to').value;
-      if (!from || !to || from > to) return [];
-      const start = new Date(from + 'T12:00:00Z');
-      const end = new Date(to + 'T12:00:00Z');
-      const dayCount = Math.floor((end - start) / 86400000) + 1;
-      if (!Number.isFinite(dayCount) || dayCount < 1 || dayCount > 366) return [];
-      const dates = [];
-      for (let i = 0; i < dayCount; i++) {
-        const date = new Date(start.getTime() + i * 86400000);
-        dates.push(date.getUTCFullYear() + '/' + String(date.getUTCMonth() + 1).padStart(2, '0') + '/' + String(date.getUTCDate()).padStart(2, '0'));
-      }
-      return dates;
-    }
 
     function openPrintCenter() {
       printDateMode = 'today';
