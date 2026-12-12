@@ -41,6 +41,16 @@
     return parts.join(' ');
   }
 
+  function formatTeacherNameLines(value) {
+    var parts = formatTeacherName(value).split(/\s+/).filter(Boolean);
+    if (parts.length <= 1) return [parts.join(' '), ''];
+    var familyLength = parts.length > 2 && parts[parts.length - 2] === 'آل' ? 2 : 1;
+    return [
+      parts.slice(0, -familyLength).join(' '),
+      parts.slice(-familyLength).join(' ')
+    ];
+  }
+
   function shortSubject(value) {
     var text = String(value || '').trim();
     var checks = [
@@ -157,6 +167,7 @@
         id: id,
         name: String(teacher.name).trim(),
         displayName: formatTeacherName(teacher.name),
+        displayLines: formatTeacherNameLines(teacher.name),
         source: teacher,
         duties: Object.create(null),
         reserveDates: new Set()
@@ -308,7 +319,7 @@
     return teacherList.map(function (teacher, localIndex) {
       var globalIndex = pageIndex * 10 + localIndex + 1;
       var html = '<div class="gmr-row"><div class="gmr-seq">' + globalIndex + '</div>' +
-        '<div class="gmr-name" title="' + escapeHtml(teacher.name) + '">' + escapeHtml(teacher.displayName) + '</div>';
+        '<div class="gmr-name" title="' + escapeHtml(teacher.name) + '"><span>' + escapeHtml(teacher.displayLines[0]) + '</span><span>' + escapeHtml(teacher.displayLines[1]) + '</span></div>';
       model.days.forEach(function (day) {
         html += monitorCellHtml(teacher, day.key, 'grade9') +
           monitorCellHtml(teacher, day.key, 'grade10') +
@@ -424,7 +435,7 @@
       '#print-area .gmr-subhead.g9{background:#ccfbf1;color:#115e59;}#print-area .gmr-subhead.g10{background:#dbeafe;color:#1e40af;}#print-area .gmr-subhead.g11{background:#ede9fe;color:#5b21b6;}#print-area .gmr-subhead.reserve{background:#cbd5e1;color:#334155;}',
       '#print-area .gmr-row{min-height:14.4mm;max-height:14.4mm;break-inside:avoid;page-break-inside:avoid;}',
       '#print-area .gmr-seq,#print-area .gmr-name{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;background:#f8fafc;min-width:0;overflow:hidden;}',
-      '#print-area .gmr-seq{font-size:9pt;font-weight:900;}#print-area .gmr-name{font-size:8.5pt;font-weight:800;line-height:1.25;text-align:center;white-space:normal;padding:1px;overflow-wrap:anywhere;}',
+      '#print-area .gmr-seq{font-size:8pt;font-weight:900;white-space:nowrap;}#print-area .gmr-name{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:8.5pt;font-weight:800;line-height:1.15;text-align:center;white-space:normal;padding:1px;overflow-wrap:anywhere;}#print-area .gmr-name span{display:block;white-space:nowrap;max-width:100%;}',
       '#print-area .gc{border:1px solid #94a3b8;min-width:0;min-height:14.4mm;max-height:14.4mm;box-sizing:border-box;padding:2px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;}',
       '#print-area .gc.is-yellow{background:#FEF08A;border-color:#CA8A04;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#print-area .gc-subj-small{display:inline-block;max-width:none;font-size:9pt;font-weight:800;line-height:1.1;white-space:nowrap;transform:scaleX(.60);transform-origin:center;}',
