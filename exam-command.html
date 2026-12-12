@@ -1788,6 +1788,10 @@
         // The correction-release rules use this index to find each subject's next exam day.
         ExamConfig.replaceSchedule(state.examSchedule);
         const simulatedCommittees = getActiveCommittees();
+        // The allocation engine reads this derived set as a hot-path guard. Keep it
+        // aligned with the temporary schedule so preview and apply enforce identical
+        // manual standby pins for any newly-created date/period.
+        refreshActiveStandbyPeriodKeys(simulatedCommittees);
         const scheduleIssues = getScheduleConfigurationIssues();
         const collisions = examEmergencyFindScheduleConflicts(simulatedCommittees);
         if (scheduleIssues.length || collisions.length) {
@@ -1812,8 +1816,9 @@
       } finally {
         state.examSchedule = previousSchedule;
         state.temporalFrozenDates = previousFrozenDates;
-        // Preview is strictly temporary: restore the shared ExamConfig date index too.
+        // Restore all derived schedule indexes after the temporary simulation.
         ExamConfig.replaceSchedule(previousSchedule);
+        refreshActiveStandbyPeriodKeys(state.assignments?.length ? state.assignments : getActiveCommittees());
       }
       const previewPanel = document.getElementById('exam-emergency-preview-result');
       const title = document.getElementById('exam-emergency-preview-title');
@@ -1878,6 +1883,7 @@
         state.examSchedule = previousSchedule;
         state.temporalFrozenDates = previousFrozen;
         ExamConfig.replaceSchedule(state.examSchedule);
+        refreshActiveStandbyPeriodKeys(state.assignments?.length ? state.assignments : getActiveCommittees());
         renderAll();
         renderScheduleManager();
         if (applyButton) applyButton.disabled = false;
