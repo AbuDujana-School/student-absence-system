@@ -195,6 +195,19 @@ function makeSampleTeachers(omaniN, expatN) {
   return { omani, expat };
 }
 
+function toTeacherAssignmentRecord(teacher) {
+  return {
+    id: teacher.id,
+    name: teacher.name,
+    nat: teacher.nat,
+    subject: teacher.subject,
+    nationalityNeedsReview: teacher.nationalityNeedsReview,
+    classificationNeedsReview: teacher.classificationNeedsReview,
+    directoryGroup: teacher.directoryGroup,
+    directoryGroupLabel: teacher.directoryGroupLabel
+  };
+}
+
 // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
 function examClassCode(grade, committeeNum) {
   const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
