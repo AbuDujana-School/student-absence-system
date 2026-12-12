@@ -21,7 +21,7 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
-const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
@@ -231,6 +231,12 @@ assert.match(core, /function getClassLabel\(/,
   'Core configuration must retain class-label mapping');
 assert.match(core, /function replaceSchedule\(/,
   'Core configuration must retain canonical schedule replacement');
+for (const helper of ['defaultG11Selection', 'defaultG11CommitteeSubjects', 'makeSampleTeachers']) {
+  assert.match(core, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Core module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
+    'Default factory must not be duplicated in main HTML: ' + helper);
+}
 assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
 for (const helper of ['normalizeTeacherDirectoryName', 'classifySchoolDepartment', 'stableSchoolTeacherId', 'getTeacherDirectoryGroups']) {
   assert.ok(rules.includes('function ' + helper + '('), 'Teacher-rules module must retain ' + helper);
@@ -310,7 +316,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v127['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v128['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
