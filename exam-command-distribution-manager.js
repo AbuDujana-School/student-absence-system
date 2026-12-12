@@ -54,12 +54,11 @@
     const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
     const dayValidation = ConstraintValidator.validateSchedule(list, state.releaseMap || {});
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
-    const frozen = (state.temporalFrozenDates || []).some(value => dayKey(value) === date);
     const dirty = state.distributionDirty === true;
     const complete = !dirty && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
-      requiredStandby, assignedStandby, missingStandby, shortages, violations, frozen, dirty, complete
+      requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, complete
     };
   }
 
@@ -124,7 +123,6 @@
   }
   function candidateError(teacher, committee, slot) {
     if (!teacher?.id) return 'اختر معلماً صالحاً.';
-    if (isExamScheduleDateTemporallyFrozen(committee.date)) return 'هذا اليوم مجمّد بعد اكتمال الاختبارات.';
     const other = slot === 'inv1' ? committee.inv2 : committee.inv1;
     if (other?.id === teacher.id) return 'لا يجوز إسناد المعلم نفسه للمقعدين في اللجنة.';
     const occupied = records().find(item => item.uid !== committee.uid && dayKey(item.date) === dayKey(committee.date) &&
@@ -143,7 +141,7 @@
     if (current && !options.some(item => item.id === current.id)) {
       options.unshift({ ...current, __unavailable: true });
     }
-    const disabled = !canManage() || saving || isExamScheduleDateTemporallyFrozen(committee.date);
+    const disabled = !canManage() || saving;
     const list = '<option value="">' + (current ? 'إلغاء التعيين' : 'لم يعيّن بعد — اختر معلماً') + '</option>' +
       options.map(item => '<option value="' + esc(item.id) + '"' +
         (item.id === current?.id ? ' selected' : '') +
@@ -156,8 +154,7 @@
   }
   function pill(committee, summary) {
     const filled = Number(!!committee.inv1) + Number(!!committee.inv2);
-    if (filled === 2) return '<span class="edm-pill edm-pill-good">' + (summary.frozen ? 'مكتملة • مجمّدة' : 'مكتملة') + '</span>';
-    if (summary.frozen) return '<span class="edm-pill edm-pill-bad">يوم مجمّد • نقص محفوظ</span>';
+    if (filled === 2) return '<span class="edm-pill edm-pill-good">مكتملة</span>';
     return '<span class="edm-pill edm-pill-warn">' + filled + '/2 مراقبين</span>';
   }
 
@@ -196,12 +193,11 @@
     body.innerHTML = list.map(item => {
       const locked = !!state.lockedCommittees?.[item.uid];
       const lockLabel = locked ? '<span class="edm-lock-label">مثبتة يدوياً</span>' : '';
-      const frozenLabel = summary.frozen ? '<span class="edm-lock-label">مجمّدة</span>' : '';
       const first = canManage() ? renderSelect(item, 'inv1') : esc(item.inv1?.name || 'لم يعيّن بعد');
       const second = canManage() ? renderSelect(item, 'inv2') : esc(item.inv2?.name || 'لم يعيّن بعد');
       return '<tr data-edm-row="' + esc(item.uid) + '">' +
         '<td><strong class="edm-class-code" dir="ltr"><bdi>' + esc(committeeCode(item)) +
-        '</bdi></strong><small>' + esc(item.committeeLabel || '') + '</small>' + lockLabel + frozenLabel + '</td>' +
+        '</bdi></strong><small>' + esc(item.committeeLabel || '') + '</small>' + lockLabel + '</td>' +
         '<td><strong>' + esc(item.subject || '') + '</strong><small>' + esc(item.start || '') + ' – ' + esc(item.end || '') + '</small></td>' +
         '<td>' + first + '</td><td class="edm-number">' + (item.inv1 ? monitorDays(item.inv1.id, stats) : '—') +
         '</td><td class="edm-number">' + (item.inv1 ? standbyDays(item.inv1.id, stats) : '—') + '</td>' +
@@ -266,11 +262,6 @@
     const committee = records().find(item => item.uid === uid);
     if (!committee) {
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
-      return;
-    }
-    if (isExamScheduleDateTemporallyFrozen(committee.date)) {
-      setStatus('اليوم مجمّد، والتعديل اليدوي غير متاح.', 'bad');
-      renderManager();
       return;
     }
     if ((committee[slot]?.id || '') === selectedId) return;
@@ -352,7 +343,7 @@
     if (!button) return;
     button.disabled = true;
     button.textContent = 'جارٍ احتساب التوزيع...';
-    setStatus('يُحتسب توزيع الفترة كاملة مع احترام التثبيت اليدوي والأيام المجمّدة...', 'busy');
+    setStatus('يُحتسب توزيع الفترة كاملة مع احترام التثبيت اليدوي...', 'busy');
     const result = runDistribution(true);
     if (!result?.ok) {
       button.textContent = 'تشغيل التوزيع الآلي للفترة كاملة';
