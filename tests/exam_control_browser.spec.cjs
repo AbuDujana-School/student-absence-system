@@ -3604,6 +3604,21 @@ function buildEmergencyPreviewPayload() {
   };
 }
 
+async function prepareEmergencyPreview(page) {
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#exam-emergency-panel")).toBeVisible();
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => examEmergencyUpdateStatus());
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.locator("#btn-exam-emergency-preview").click();
+  await expect(page.locator("#exam-emergency-preview-result")).toBeVisible();
+  await expect(page.locator("#exam-emergency-preview-title"))
+    .toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+  await expect(page.locator("#btn-exam-emergency-apply")).toBeEnabled();
+}
+
 test("emergency preview freezes a completed day, preserves a manual lock, and performs no writes", async ({ page }) => {
   // Dec 24, 2026 at 12:00 in Muscat: Dec 20 is complete; Dec 27 is still upcoming.
   await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
@@ -3686,6 +3701,64 @@ test("emergency preview freezes a completed day, preserves a manual lock, and pe
   }));
   expect(after).toEqual(before);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
+test("emergency apply waits for cloud acknowledgement and saves the shifted schedule", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, { role: "admin", payload: buildEmergencyPreviewPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await prepareEmergencyPreview(page);
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-exam-emergency-apply").click();
+
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
+  await expect(page.locator("#toast-container")).toContainText("أكد الخادم حفظ الترحيل");
+
+  const save = calls.filter(call => call.action === "save_state").at(-1);
+  expect(save.expected_revision).toBe(4);
+  expect(save.payload.examSchedule.find(item => item.id === "emergency-upcoming")?.date)
+    .toBe("2026/12/28");
+  expect(save.payload.temporalFrozenDates).toContain("2026/12/20");
+  const completed = save.payload.assignments.find(item => item.uid === "emergency-completed_c1");
+  const locked = save.payload.assignments.find(item => item.uid === "emergency-upcoming_c1");
+  expect([completed.inv1Id, completed.inv2Id]).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect([locked.inv1Id, locked.inv2Id]).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect(await page.evaluate(() => examCloudRevision)).toBe(5);
+});
+
+test("emergency apply never reports success when the cloud rejects its revision", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, {
+    role: "admin", payload: buildEmergencyPreviewPayload(), saveStatus: 409
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await prepareEmergencyPreview(page);
+
+  await page.locator("#btn-exam-emergency-apply").click();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+  await expect(page.locator("#toast-container")).toContainText("لم يُعتمد ترحيل الاختبارات سحابياً");
+  await expect(page.locator("#toast-container")).not.toContainText("أكد الخادم حفظ الترحيل");
+
+  const saves = calls.filter(call => call.action === "save_state");
+  expect(saves).toHaveLength(1);
+  expect(saves[0].expected_revision).toBe(4);
+  const recovery = await page.evaluate(() => ({
+    conflict: examCloudConflict,
+    local: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
+    revision: examCloudRevision
+  }));
+  expect(recovery.conflict).toBe(true);
+  expect(recovery.local.payload.examSchedule.find(item => item.id === "emergency-upcoming")?.date)
+    .toBe("2026/12/28");
+  expect(recovery.local.payload.temporalFrozenDates).toContain("2026/12/20");
+  expect(recovery.revision).toBe(4);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
 test("schedule manager starts with three grade cards and saves one grade without dropping the others", async ({ page }) => {
