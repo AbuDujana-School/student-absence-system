@@ -385,6 +385,8 @@
 
   function committeePageHtml(model, grade, pageIndex) {
     var stage = model.gradeDefinitions.find(function (item) { return item.id === grade.id; }) || grade;
+    var committeeRowHeight = stage.committeeNumbers.length >= 8 ? '17mm'
+      : (stage.committeeNumbers.length === 7 ? '18mm' : '20mm');
     var heading = '<header class="cc-title" style="--grade-accent:' + stage.color + '">' +
       '<div><strong>التقرير العام للجان — ' + escapeHtml(stage.label) + '</strong>' +
       '<span>مدرسة أبو دجانة الأنصاري للبنين • الفترة 20/12 – 30/12/2026</span></div>' +
@@ -405,7 +407,8 @@
       model.days.map(function (day) { return standbyCellHtml(model, day.key); }).join('') + '</div>';
     var footer = '<footer class="gmr-footer"><span>مدرسة أبو دجانة الأنصاري</span><span>صفحة ' +
       (pageIndex + 1) + ' من 3</span></footer>';
-    return '<section class="cc-page">' + heading + head + '<div class="cc-rows">' + rows +
+    return '<section class="cc-page" style="--grade-accent:' + stage.color +
+      ';--committee-row-height:' + committeeRowHeight + '">' + heading + head + '<div class="cc-rows">' + rows +
       '</div>' + standby + footer + '</section>';
   }
 
@@ -453,8 +456,8 @@
       '#print-area .cc-grid-head{height:9mm;}',
       '#print-area .cc-head-committee,#print-area .cc-day-head{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;background:#e2e8f0;font-size:8pt;font-weight:900;text-align:center;white-space:nowrap;}',
       '#print-area .cc-class-code{display:flex;align-items:center;justify-content:center;border:1px solid var(--grade-accent);background:color-mix(in srgb,var(--grade-accent) 13%,white);font-size:10pt;font-weight:900;direction:rtl;unicode-bidi:isolate;}',
-      '#print-area .cc-row-grid{min-height:18mm;max-height:18mm;break-inside:avoid;page-break-inside:avoid;}',
-      '#print-area .cc-cell{box-sizing:border-box;min-width:0;min-height:18mm;max-height:18mm;border:1px solid #94a3b8;padding:3px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:right;}',
+      '#print-area .cc-row-grid{min-height:var(--committee-row-height,17mm);max-height:var(--committee-row-height,17mm);break-inside:avoid;page-break-inside:avoid;}',
+      '#print-area .cc-cell{box-sizing:border-box;min-width:0;min-height:var(--committee-row-height,17mm);max-height:var(--committee-row-height,17mm);border:1px solid #94a3b8;padding:3px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:right;}',
       '#print-area .cc-empty{align-items:center;justify-content:center;color:#94a3b8;font-size:10pt;}',
       '#print-area .cc-exam{border-bottom:1px dotted #94a3b8;padding:0 0 1px;margin:0 0 1px;}#print-area .cc-exam:last-child{border-bottom:0;margin-bottom:0;}',
       '#print-area .subj-pill{display:inline-block;max-width:100%;border-radius:99px;background:color-mix(in srgb,var(--grade-accent) 14%,white);border:1px solid var(--grade-accent);color:#0f172a;padding:0 5px;font-size:8.5pt;font-weight:900;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:clip;}',
