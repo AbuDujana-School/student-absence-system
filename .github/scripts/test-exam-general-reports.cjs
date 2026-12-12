@@ -69,6 +69,8 @@ const labels = {
 };
 
 assert.equal(reports.formatTeacherName('محمد بن عبدالله سالم الحارثي'), 'محمد عبدالله الحارثي');
+assert.equal(reports.formatTeacherName('محمد عبد الله بن سالم الحارثي'), 'محمد عبد الله الحارثي');
+assert.equal(reports.formatTeacherName('محمد عبدالله سالم آل الحارثي'), 'محمد عبدالله آل الحارثي');
 assert.equal(reports.shortSubject('التربية الإسلامية'), 'إسلامية');
 assert.equal(reports.shortSubject('الجغرافيا الاقتصادية'), 'جغرافيا');
 assert.equal(reports.classCode('grade10', 7, stages), '10/1');
