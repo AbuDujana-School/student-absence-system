@@ -2093,7 +2093,7 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
       '#print-area .gr-committee-page:nth-of-type(' + (index + 1) + ') { display:block!important; break-after:auto!important; page-break-after:auto!important; } }'
     });
     const onePagePdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
-    standalonePageCounts.push((onePagePdf.toString("latin1").match(/\\/Type\\s*\\/Page\\b/g) || []).length);
+    standalonePageCounts.push((onePagePdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length);
     await styleHandle.evaluate(element => element.remove());
   }
   console.log("[general-committee-standalone-pages]", JSON.stringify(standalonePageCounts));
