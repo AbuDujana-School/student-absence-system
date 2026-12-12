@@ -1851,13 +1851,14 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#tab-schedule")).toBeVisible();
   await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(4);
-  const grade12Card = page.locator('#schedule-stage-list [data-schedule-stage="grade12"]');
-  await expect(grade12Card).toContainText("الصف الثاني عشر");
-  await expect(grade12Card).toContainText("0 شعب");
+  const grade12Button = page.locator('#schedule-stage-list [data-schedule-stage="grade12"]');
+  const grade12Card = grade12Button.locator("xpath=..");
+  await expect(grade12Button).toContainText("الصف الثاني عشر");
+  await expect(grade12Button).toContainText("0 شعب");
   await expect(grade12Card.locator('[data-stage-sections="grade12"]')).toHaveValue("0");
   await expect(grade12Card.locator('[data-stage-label="grade12"]')).toHaveAttribute("readonly", "");
 
-  await grade12Card.locator('[data-schedule-stage="grade12"]').click();
+  await grade12Button.click();
   await expect(page.locator("#schedule-selected-stage-title")).toContainText("الصف الثاني عشر");
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
 
@@ -1897,7 +1898,7 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
         displayCode: examClassCode(item.grade, item.committeeNum)
       })),
       teachers: state.teachers.omani.length + state.teachers.expat.length,
-      attendanceKeys: Object.keys(state).filter(key => /attendance|absence|lateness|lateNotification/i.test(key))
+      gradeIds: state.examStages.map(stage => stage.id)
     };
   });
   expect(grade12State.committees).toEqual([
@@ -1905,7 +1906,7 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
     { uid: "manual_30_c23", classLabel: "ثاني عشر 2", displayCode: "12/2" }
   ]);
   expect(grade12State.teachers).toBe(0);
-  expect(grade12State.attendanceKeys).toEqual([]);
+  expect(grade12State.gradeIds).toEqual(["grade9", "grade10", "grade11", "grade12"]);
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
 
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
