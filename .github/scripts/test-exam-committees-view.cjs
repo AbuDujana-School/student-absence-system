@@ -307,4 +307,26 @@ assert.match(html, /shiftFrom < today/,
 assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?\[data-field="stageId"\][\s\S]*?updateScheduleConflictFeedback\(\)/,
   'Changing an exam stage must immediately recheck committee collisions before saving');
 
+
+/* Teacher workload extremes and optimizer details are computed from live assignment metrics. */
+assert.match(html, /id="results-fairness-extremes"/,
+  'Results must include the factual highest/lowest workload panel');
+for (const id of ['results-top-hours','results-bottom-hours','results-top-days','results-bottom-days']) {
+  assert.ok(html.includes('id="' + id + '"'), 'Missing workload ranking container ' + id);
+}
+assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.slice\(\)\.sort/,
+  'Workload hour rankings must derive from actual teacher statistics');
+assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
+  'Workload day rankings must derive from actual teacher duty-day sets');
+assert.match(html, /state\.lastOptimizationDiagnostics = bestResult\.optimizationDiagnostics/,
+  'The successful distribution must expose the diagnostics returned by the allocation engine');
+assert.match(html, /acceptedExchangeCount/,
+  'Pass 5 must report the actual number of accepted pairwise exchanges');
+assert.match(html, /lastAcceptedExchangeType/,
+  'Pass 5 must describe the type of its last accepted swap');
+assert.match(html, /acceptanceRule:/,
+  'Pass 5 must expose its non-regression acceptance criteria');
+assert.match(html, /results-optimization-note/,
+  'The results panel must display the optimizer diagnostics to the administrator');
+
 console.log('Exam committees view separation tests passed.');
