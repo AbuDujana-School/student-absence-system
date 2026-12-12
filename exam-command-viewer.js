@@ -77,7 +77,7 @@ function getExamViewerTodaySessions(stageFilter = examViewerGradeFilter) {
       endAt: examViewerDateTimeEpoch(exam.date, exam.end),
       stageId: exam.stageId || "",
       stageTitle: stage
-        ? ({ grade9: "صف التاسع", grade10: "صف العاشر", grade11: "صف الحادي عشر" }[stage.id] || stage.label)
+        ? ({ grade9: "صف التاسع", grade10: "صف العاشر", grade11: "صف الحادي عشر", grade12: "صف الثاني عشر" }[stage.id] || stage.label)
         : (exam.grade || "الاختبار"),
       subjects: new Set()
     });
@@ -335,10 +335,12 @@ function renderExamViewer() {
     total: allRecords.length,
     grade9: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade9").length,
     grade10: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade10").length,
-    grade11: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade11").length
+    grade11: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade11").length,
+    grade12: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade12").length
   };
   [["ev-sum-total", summaryCounts.total], ["ev-sum-g9", summaryCounts.grade9],
-   ["ev-sum-g10", summaryCounts.grade10], ["ev-sum-g11", summaryCounts.grade11]].forEach(function (entry) {
+   ["ev-sum-g10", summaryCounts.grade10], ["ev-sum-g11", summaryCounts.grade11],
+   ["ev-sum-g12", summaryCounts.grade12]].forEach(function (entry) {
     const target = document.getElementById(entry[0]);
     if (target) target.textContent = String(entry[1]);
   });
@@ -373,8 +375,8 @@ function renderExamViewer() {
 
   list.innerHTML = todayTimerMarkup + Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
     const gradeDefinitions = state.examStages.map(function (stage) {
-    const titleByStage = { grade9: "لجان صف التاسع", grade10: "لجان صف العاشر", grade11: "لجان صف الحادي عشر" };
-      const iconsByStage = { grade9: "🌿", grade10: "🔷", grade11: "✦" };
+    const titleByStage = { grade9: "لجان صف التاسع", grade10: "لجان صف العاشر", grade11: "لجان صف الحادي عشر", grade12: "لجان صف الثاني عشر" };
+      const iconsByStage = { grade9: "🌿", grade10: "🔷", grade11: "✦", grade12: "◆" };
       return {
         grade: stage.label,
         key: stage.id,
