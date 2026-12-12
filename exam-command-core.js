@@ -182,6 +182,26 @@ function defaultG11CommitteeSubjects() {
   return map;
 }
 
+function getG11SubjectKeys(subject, exam) {
+  const value = String(subject || '').trim();
+  if (!value) return [];
+  if (value.includes('الجغرافيا')) return ['الجغرافيا الاقتصادية'];
+  if (value.includes('الحضارة')) return ['الحضارة الإسلامية'];
+  if (value.includes('التاريخ')) return ['التاريخ'];
+  if (value.includes('الرياضيات')) return ['الرياضيات'];
+  if (value.includes('الفيزياء')) return ['الفيزياء'];
+  if (value.includes('الكيمياء')) return ['الكيمياء'];
+  if (value.includes('الأحياء')) return ['الأحياء'];
+  if (value.includes('العلوم البيئية')) return ['العلوم البيئية'];
+  if (value.includes('تقنية المعلومات')) return ['تقنية المعلومات'];
+  if (value.includes('الرياضة المدرسية')) return ['الرياضة المدرسية'];
+  if (value.includes('الفنون التشكيلية')) return ['الفنون التشكيلية'];
+  if (value.includes('المهارات الموسيقية')) return ['المهارات الموسيقية'];
+  if (value.includes('المهارات الحياتية')) return ['المهارات الحياتية'];
+  if (value.includes('الدراسات الاجتماعية')) return ['الدراسات الاجتماعية'];
+  return [value];
+}
+
 function makeSampleTeachers(omaniN, expatN) {
   const sampleSubjects = ['الرياضيات', 'اللغة الإنجليزية', 'اللغة العربية', 'التربية الإسلامية', 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)', 'تقنية المعلومات', 'أخصائي', 'فني'];
   const omani = [];
