@@ -413,6 +413,10 @@ assert.match(allocation, /if \(pin\?\.inv1Id\) assignSlot\(tById\[pin\.inv1Id\],
   'A partial first-monitor pin must be pre-applied without requiring a second monitor');
 assert.match(allocation, /if \(pin\?\.inv2Id\) assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
   'A partial second-monitor pin must be pre-applied without requiring a first monitor');
+assert.match(allocation, /const pin = frozenIds \|\| manualLock/,
+  'A completed day must prefer its full frozen pair over an older partial manual pin');
+assert.match(allocation, /manualLock\.inv1Id && manualLock\.inv1Id !== frozenIds\.inv1Id/,
+  'A partial manual pin must still match its chosen seat when the date becomes frozen');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
