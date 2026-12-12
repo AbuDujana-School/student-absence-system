@@ -736,6 +736,11 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     used.add(next);
     await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
       .toBe(savesBefore + 1);
+    if (rowIndex === 1 && slot === "inv2") {
+      await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 });
+    } else {
+      await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
+    }
   }
 
   const manualState = await page.evaluate(() => ({
