@@ -24,7 +24,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-5';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
@@ -310,6 +310,13 @@ assert.ok(managementView.includes('function getFilteredTeachersList(') &&
   !html.includes('function getFilteredTeachersList('),
   'Teacher filtering must remain a read-only projection in the management view, not the main application');
 assert.ok(rules.includes('function getActiveCommittees('), 'Teacher-rules module must retain canonical committee generation');
+assert.ok(rules.includes('function getMonitorSelectionReason('), 'Teacher-rules module must retain monitor selection explanation rules');
+assert.ok(!html.includes('function getMonitorSelectionReason('), 'Monitor selection explanation must not be duplicated in the main HTML');
+const reasonStart = rules.indexOf('function getMonitorSelectionReason(');
+const reasonEnd = rules.indexOf('// Pure teacher-directory normalization', reasonStart);
+const reasonSource = rules.slice(reasonStart, reasonEnd);
+assert.ok(reasonSource.includes('teacherStats') && reasonSource.includes('releaseMap'), 'Monitor selection explanation must accept its dependencies explicitly');
+assert.ok(!reasonSource.includes('state.') && !reasonSource.includes('StorageManager'), 'Monitor selection explanation must not read global state or storage');
 assert.ok(rules.includes('const ConstraintValidator = {'), 'Teacher-rules module must retain the independent constraint validator');
 assert.doesNotMatch(html, /function getActiveCommittees\(/, 'Canonical committee generation must not be duplicated in the HTML');
 assert.doesNotMatch(html, /const ConstraintValidator = \{/, 'Constraint validation must not be duplicated in the HTML');
@@ -378,7 +385,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v135['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v136['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
