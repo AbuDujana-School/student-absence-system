@@ -3225,3 +3225,28 @@ body.theme-light #exam-emergency-panel #exam-emergency-frozen-status{color:#065f
 body.theme-light .exam-results-actionbar{background:rgba(255,255,255,.92);color:#172033;border-color:#94a3b8}
 body.theme-light .exam-results-actionbar span{color:#475569}
 body.theme-light .exam-results-actionbar strong{color:#172033}
+
+/* Distinct grade identities across home cards, grade controls and viewer sections. */
+.stage-card[data-stage="grade9"]{border-color:rgba(13,148,136,.48)!important}
+.stage-card[data-stage="grade10"]{border-color:rgba(37,99,235,.48)!important}
+.stage-card[data-stage="grade11"]{border-color:rgba(124,58,237,.48)!important}
+.stage-card[data-stage="grade9"]>div:first-child>div:first-child>span:first-child{background:rgba(20,184,166,.18)!important;border-color:#14B8A6!important;color:#0D9488!important}
+.stage-card[data-stage="grade10"]>div:first-child>div:first-child>span:first-child{background:rgba(59,130,246,.18)!important;border-color:#3B82F6!important;color:#1D4ED8!important}
+.stage-card[data-stage="grade11"]>div:first-child>div:first-child>span:first-child{background:rgba(139,92,246,.18)!important;border-color:#8B5CF6!important;color:#6D28D9!important}
+.stage-card[data-stage="grade9"] h3,.stage-card[data-stage="grade9"]>div:last-child{color:#0D9488!important}
+.stage-card[data-stage="grade10"] h3,.stage-card[data-stage="grade10"]>div:last-child{color:#2563EB!important}
+.stage-card[data-stage="grade11"] h3,.stage-card[data-stage="grade11"]>div:last-child{color:#7C3AED!important}
+.stage-switch-btn[data-stage="grade9"]{border-color:#14B8A6!important;color:#0D9488!important;background:rgba(20,184,166,.12)!important}
+.stage-switch-btn[data-stage="grade10"]{border-color:#3B82F6!important;color:#2563EB!important;background:rgba(59,130,246,.12)!important}
+.stage-switch-btn[data-stage="grade11"]{border-color:#8B5CF6!important;color:#7C3AED!important;background:rgba(139,92,246,.12)!important}
+body.theme-light .stage-switch-btn[data-stage]{font-weight:900}
+body.theme-light .stage-card[data-stage]{background:rgba(255,255,255,.96)!important}
+body.theme-light .glass-panel :is(p,label,small,li):not(button *):not(a *){color:#475569}
+body.theme-light #exam-viewer-root > .exam-viewer-header{
+  background:linear-gradient(110deg,#14B8A6 0%,#2563EB 54%,#7C3AED 100%)!important;
+}
+body.theme-light #exam-viewer-root .exam-viewer-header :is(h1,a,button){color:#fff!important}
+.exam-viewer-card:active,.stage-card:active,.stage-switch-btn:active{transform:scale(.99)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid #2563EB!important;outline-offset:3px!important;
+}
