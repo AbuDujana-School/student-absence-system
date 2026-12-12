@@ -565,7 +565,7 @@ test("memory-only session falls back to the exact child window when BroadcastCha
   expect(new URL(popup.url()).hash).toBe("");
 });
 
-test("general system administrator edits Grade 11 participation through the three-grade schedule manager", async ({ page }) => {
+test("general system administrator edits Grade 11 participation through the four-grade schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -581,7 +581,7 @@ test("general system administrator edits Grade 11 participation through the thre
   await expect(page.locator("#btn-g11-default")).toBeHidden();
 
   await page.locator("#nav-exam-schedule").click();
-  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(4);
   await page.locator('#schedule-stage-list [data-schedule-stage="grade11"]').click();
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(13);
   const firstGrade11Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
@@ -1231,7 +1231,7 @@ test("committees home route is a read-only view for the general system administr
   expect(classCodeStyle).toEqual({ direction: "ltr", unicodeBidi: "isolate", writingMode: "horizontal-tb" });
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("الأحد");
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first()).toContainText("20/12/2026");
-  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(4);
 
   await page.locator('[data-view-grade="grade9"]').click();
   await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
@@ -1274,18 +1274,20 @@ test("committees viewer keeps scheduled committees and all grade columns visible
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
-  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(3);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-day-group").first().locator("[data-view-grade-section]")).toHaveCount(4);
 
   const summary = await page.evaluate(() => ({
     total: Number(document.getElementById("ev-sum-total")?.textContent || 0),
     grade9: Number(document.getElementById("ev-sum-g9")?.textContent || 0),
     grade10: Number(document.getElementById("ev-sum-g10")?.textContent || 0),
-    grade11: Number(document.getElementById("ev-sum-g11")?.textContent || 0)
+    grade11: Number(document.getElementById("ev-sum-g11")?.textContent || 0),
+    grade12: Number(document.getElementById("ev-sum-g12")?.textContent || 0)
   }));
   expect(summary.total).toBeGreaterThan(0);
   expect(summary.grade9).toBeGreaterThan(0);
   expect(summary.grade10).toBeGreaterThan(0);
   expect(summary.grade11).toBeGreaterThan(0);
+  expect(summary.grade12).toBe(0);
   await expect(page.locator("#exam-viewer-list .exam-viewer-observer-chip").first()).toContainText("لم يُعيّن بعد");
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
@@ -1474,7 +1476,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   const columns = page.locator("#exam-viewer-list .exam-viewer-grade-columns").first();
   await expect(columns).toBeVisible();
   const desktopColumns = await columns.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length);
-  expect(desktopColumns).toBe(3);
+  expect(desktopColumns).toBe(4);
   const arabicIdentity = await page.evaluate(() => {
     const title = document.querySelector("#exam-viewer-root > header h1");
     const subtitle = document.querySelector("#exam-viewer-root > header p");
@@ -1579,11 +1581,11 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
 
-  // Verify the manager home has real, visible grade actions before capturing
-  // its mobile evidence; a visible panel alone can hide an unfinished render.
+  // Verify all four grade actions are rendered before capturing mobile evidence;
+  // a visible panel alone can hide an unfinished render.
   const stageCards = page.locator("#tab-home button.stage-card[data-open-stage]");
-  await expect(stageCards).toHaveCount(3);
-  for (let index = 0; index < 3; index += 1) {
+  await expect(stageCards).toHaveCount(4);
+  for (let index = 0; index < 4; index += 1) {
     const card = stageCards.nth(index);
     await expect(card).toBeVisible();
     await expect(card.locator("h3")).toBeVisible();
@@ -1594,7 +1596,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
-    const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)"];
+    const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)", "rgb(29, 78, 216)"];
     const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
       () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
@@ -1634,7 +1636,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
   const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
   expect(desktopIconWidth).toBeGreaterThanOrEqual(54);
-  expect(desktopStageColumns).toBe(3);
+  expect(desktopStageColumns).toBe(4);
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
@@ -1800,7 +1802,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   await page.locator("#print-center-date-from").fill("2026-12-20");
   await page.locator("#print-center-date-to").fill("2026-12-21");
 
-  // The comprehensive sheet groups all three grades with heavy separators and includes both dates.
+  // The comprehensive sheet keeps the scheduled grade sections distinct and includes both dates.
   // The Print Center remains open after WhatsApp sharing, so reuse the selected range.
   await page.locator('[data-print-action="daily-comprehensive"]').click();
   const comprehensiveHtml = await page.locator("#print-area").innerHTML();
@@ -1842,16 +1844,89 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
 
 
 
-test("schedule manager shows only the three exam grades and saves a new exam without dropping other grades", async ({ page }) => {
+test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#tab-schedule")).toBeVisible();
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(4);
+  const grade12Card = page.locator('#schedule-stage-list [data-schedule-stage="grade12"]');
+  await expect(grade12Card).toContainText("الصف الثاني عشر");
+  await expect(grade12Card).toContainText("0 شعب");
+  await expect(grade12Card.locator('[data-stage-sections="grade12"]')).toHaveValue("0");
+  await expect(grade12Card.locator('[data-stage-label="grade12"]')).toHaveAttribute("readonly", "");
+
+  await grade12Card.locator('[data-schedule-stage="grade12"]').click();
+  await expect(page.locator("#schedule-selected-stage-title")).toContainText("الصف الثاني عشر");
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
+
+  await page.locator('[data-stage-sections="grade12"]').fill("2");
+  await page.locator('[data-update-stage="grade12"]').click();
+  await expect(page.locator('#schedule-stage-list [data-schedule-stage="grade12"]')).toContainText("2 شعب");
+  await expect(page.locator('[data-stage-sections="grade12"]')).toHaveValue("2");
+
+  await page.locator("#btn-schedule-add-exam").click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(1);
+  const grade12Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
+  await grade12Exam.locator('[data-field="subject"]').fill("الأحياء — اختبار الصف الثاني عشر");
+  await grade12Exam.locator('[data-field="date"]').fill("2027-01-06");
+  await grade12Exam.locator('[data-field="start"]').fill("08:00");
+  await grade12Exam.locator('[data-field="end"]').fill("10:00");
+  await grade12Exam.locator('[data-field="periodId"]').selectOption("1");
+  await page.locator("#btn-schedule-save").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.examStages?.some(stage =>
+      stage.id === "grade12" && stage.sections === 2 &&
+      JSON.stringify(stage.committeeNumbers) === JSON.stringify([22, 23])
+    ) &&
+    call.payload.examSchedule?.some(exam =>
+      exam.stageId === "grade12" && exam.grade === "ثاني عشر" &&
+      exam.subject === "الأحياء — اختبار الصف الثاني عشر" && exam.date === "2027/01/06"
+    )
+  ), { timeout: 15000 }).toBe(true);
+
+  const grade12State = await page.evaluate(() => {
+    const committees = getActiveCommittees().filter(item => item.grade === "ثاني عشر");
+    return {
+      committees: committees.map(item => ({
+        uid: item.uid,
+        classLabel: item.classLabel,
+        displayCode: examClassCode(item.grade, item.committeeNum)
+      })),
+      teachers: state.teachers.omani.length + state.teachers.expat.length,
+      attendanceKeys: Object.keys(state).filter(key => /attendance|absence|lateness|lateNotification/i.test(key))
+    };
+  });
+  expect(grade12State.committees).toEqual([
+    { uid: "manual_30_c22", classLabel: "ثاني عشر 1", displayCode: "12/1" },
+    { uid: "manual_30_c23", classLabel: "ثاني عشر 2", displayCode: "12/2" }
+  ]);
+  expect(grade12State.teachers).toBe(0);
+  expect(grade12State.attendanceKeys).toEqual([]);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
+
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(saved.examSchedule).toHaveLength(30);
+  expect(saved.examSchedule.filter(exam => exam.stageId === "grade12")).toHaveLength(1);
+  expect(saved.examSchedule.filter(exam => exam.stageId === "grade9")).toHaveLength(8);
+  expect(saved.examSchedule.filter(exam => exam.stageId === "grade10")).toHaveLength(8);
+  expect(saved.examSchedule.filter(exam => exam.stageId === "grade11")).toHaveLength(13);
+});
+
+test("schedule manager shows all four exam grades and saves a new exam without dropping other grades", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#tab-schedule")).toBeVisible();
-  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(4);
   await expect(page.locator("#schedule-stage-list")).toContainText("الصف التاسع");
   await expect(page.locator("#schedule-stage-list")).toContainText("الصف العاشر");
   await expect(page.locator("#schedule-stage-list")).toContainText("الصف الحادي عشر");
+  await expect(page.locator("#schedule-stage-list")).toContainText("الصف الثاني عشر");
   await expect(page.locator("#btn-schedule-add-stage")).toBeHidden();
 
   await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
@@ -3883,13 +3958,13 @@ test("emergency apply never reports success when the cloud rejects its revision"
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
-test("schedule manager starts with three grade cards and saves one grade without dropping the others", async ({ page }) => {
+test("schedule manager starts with four grade cards and saves one grade without dropping the others", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await page.locator("#nav-exam-schedule").click();
   await expect(page.locator("#tab-schedule")).toBeVisible();
-  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(3);
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]")).toHaveCount(4);
 
   await page.locator('#schedule-stage-list [data-schedule-stage="grade9"]').click();
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(8);
