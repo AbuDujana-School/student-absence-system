@@ -1747,6 +1747,14 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
     });
     const selection = defaultG11Selection();
     const subjects = defaultG11CommitteeSubjects();
+    const subjectKeyCases = {
+      empty: getG11SubjectKeys('   '),
+      geography: getG11SubjectKeys('الجغرافيا الاقتصادية'),
+      civilization: getG11SubjectKeys('الحضارة الإسلامية'),
+      history: getG11SubjectKeys('التاريخ'),
+      lifeSkills: getG11SubjectKeys('المهارات الحياتية'),
+      unknown: getG11SubjectKeys('مادة تجريبية')
+    };
     const sample = makeSampleTeachers(3, 2);
     const sourceTeacher = {
       id: "teacher-17",
@@ -1787,6 +1795,7 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
     });
     return {
       selection,
+      subjectKeyCases,
       expectedSelection: Object.fromEntries(ExamConfig.EXAMS_G11.map(exam =>
         [exam.id, ExamConfig.G11_COMMITTEES.slice()])),
       subjects,
@@ -1807,6 +1816,14 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
   });
   expect(result.selection).toEqual(result.expectedSelection);
   expect(result.subjects).toEqual(result.expectedSubjects);
+  expect(result.subjectKeyCases).toEqual({
+    empty: [],
+    geography: ['الجغرافيا الاقتصادية'],
+    civilization: ['الحضارة الإسلامية'],
+    history: ['التاريخ'],
+    lifeSkills: ['المهارات الحياتية'],
+    unknown: ['مادة تجريبية']
+  });
   expect(result.omani.map(teacher => teacher.id)).toEqual(["om_1", "om_2", "om_3"]);
   expect(result.expat.map(teacher => teacher.id)).toEqual(["ex_1", "ex_2"]);
   expect(result.omani.map(teacher => teacher.nat)).toEqual(["عماني", "عماني", "عماني"]);
