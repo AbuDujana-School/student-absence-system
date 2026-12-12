@@ -343,4 +343,12 @@ assert.match(html, /empty\.classList\.toggle\("hidden", records\.length > 0 \|\|
 assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
   'Today timers must not clutter a teacher/subject search result');
 
+
+assert.match(css, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade9"\] h3\{color:#0D9488/,
+  'Grade 9 home-card titles must use the teal brand tone in the light theme');
+assert.match(css, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
+  'Grade 10 home-card titles must use the blue brand tone in the light theme');
+assert.match(css, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade11"\] h3\{color:#7C3AED/,
+  'Grade 11 home-card titles must use the violet brand tone in the light theme');
+
 console.log('Exam committees view separation tests passed.');
