@@ -32,12 +32,27 @@ assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exi
 
 assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
 
-assert.match(html, /exam-viewer-class-code">\('\s*\+\s*SecurityUtils\.escapeHtml\(classCode\)\s*\+\s*'\)<\/bdi>/, 'Committee class codes must keep their grade-first code wrapped in parentheses');
-assert.match(html, /exam-committee-grade-code-final-colors[\s\S]*?color: #075985 !important[\s\S]*?color: #065f46 !important[\s\S]*?color: #785713 !important/, 'Grade 9, 10 and 11 class-code badges must retain their accessible light-theme colors');
+assert.match(html, /<span class="exam-viewer-class-code">\s*'\s*\+\s*classMarkup\s*\+\s*'<\/span>/,
+  'Committee class codes must render the shared grade-first LTR markup');
+assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?exam-class-grade[\s\S]*?exam-class-separator[\s\S]*?exam-class-section/,
+  'Class code markup must isolate grade, separator and section to protect RTL ordering');
+assert.match(html, /--exam-g9:#0D9488;--exam-g9-soft:#14B8A6;/, 'Grade 9 must use the requested teal identity');
+assert.match(html, /--exam-g10:#2563EB;--exam-g10-soft:#3B82F6;/, 'Grade 10 must use the requested blue identity');
+assert.match(html, /--exam-g11:#7C3AED;--exam-g11-soft:#8B5CF6;/, 'Grade 11 must use the requested violet identity');
 
-assert.match(html, /state\.lastValidation[\s\S]*?requiresReview/, 'Committee approval labels must be derived from the real validation state');
-assert.match(html, /data-approval-state=/, 'Committee cards must expose an explicit approval state');
-assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real monitoring seats');
+const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
+const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
+const viewerCardSource = html.slice(viewerCardStart, viewerCardEnd);
+assert.match(viewerCardSource, /exam-viewer-observer-pair[\s\S]*?المراقب الأول[\s\S]*?المراقب الثاني/,
+  'Viewer committee cards must show both assigned invigilator names');
+assert.doesNotMatch(viewerCardSource, /data-approval-state|exam-seat-dot|exam-viewer-approval/,
+  'Read-only committee cards must not show approval-warning states or seat-status dots');
+assert.match(html, /data-countdown-ring[\s\S]*?data-countdown-progress/,
+  'Today exam timers must use circular SVG progress and a horizontal progress bar');
+assert.doesNotMatch(html, /data-countdown-clock/,
+  'Viewer timers must not show numeric countdown values');
+assert.match(html, /todayGradeRecords[\s\S]*?todayKey/,
+  'Circular timer indicators must be limited to today\'s exam sessions');
 assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
 assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
 assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
@@ -52,13 +67,18 @@ assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain availab
 assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
 assert.match(html, /id="btn-exam-download-local-recovery"/, 'Local recovery action must remain available');
 assert.match(html, /id="hdr-peak-concurrent"/, 'Live peak concurrent committee counter must remain available');
-assert.match(html, /font-family: 'IBM Plex Sans Arabic'/, 'New exam header and committee UI must use IBM Plex Sans Arabic');
+assert.match(html, /font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif!important/,
+  'Exam Control must use the requested Arabic system font stack without external font downloads');
+assert.doesNotMatch(html, /fonts\.googleapis\.com/,
+  'Exam Control must not download the legacy Google Fonts family');
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
-assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #34D399;/, 'Grade-ten card accent must match the emerald grade palette in dark mode');
-assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #FBBF24;/, 'Grade-eleven card accent must match the amber grade palette in dark mode');
-assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #047857;/, 'Grade-ten card accent must match the emerald grade palette in light mode');
-assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #B45309;/, 'Grade-eleven card accent must match the amber grade palette in light mode');
+assert.match(html, /data-grade-tone="grade9"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
+  'Grade 9 committee accent must use the grade theme tokens');
+assert.match(html, /data-grade-tone="grade10"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
+  'Grade 10 committee accent must use the grade theme tokens');
+assert.match(html, /data-grade-tone="grade11"\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
+  'Grade 11 committee accent must use the grade theme tokens');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
 assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
 
@@ -85,7 +105,8 @@ assert.ok(html.includes('@media (max-width: 1024px) {\n      .exam-viewer-grade-
 assert.ok(html.includes('@media (max-width: 700px) {\n      body { background-attachment:scroll; }'), 'Mobile layout must have a dedicated compact breakpoint');
 assert.ok(html.includes('width:clamp(54px,5vw,72px) !important;'), 'Desktop stage icons must scale up responsively');
 assert.ok(html.includes('width:42px !important;height:42px !important;'), 'Mobile stage icons must shrink to fit compact screens');
-assert.match(html, /font-family:'Tajawal'/, 'Exam screens must use the unified Arabic Tajawal typeface');
+assert.match(html, /linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)/,
+  'The default day theme must use the specified blue-violet-green gradient background');
 assert.match(html, /id="modal-print-center"/, 'The dedicated print center must be present');
 assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no longer be hidden in a dropdown');
 for (const mode of ['today', 'tomorrow', 'range']) {
