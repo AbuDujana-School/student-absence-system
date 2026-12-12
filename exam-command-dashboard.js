@@ -225,6 +225,17 @@ function renderCommandTimeline(committees) {
   }).join('');
 
   lanesRoot.innerHTML = stageRows || '<div class="cmd-live-lane-empty">لا توجد مراحل مهيأة.</div>';
+  const axisNowMarker = axisRoot.querySelector('.cmd-live-now-line');
+  if (axisNowMarker) {
+    const markerPosition = axisNowMarker.style.insetInlineStart;
+    lanesRoot.querySelectorAll('.cmd-live-track').forEach(track => {
+      const laneMarker = document.createElement('span');
+      laneMarker.className = 'cmd-live-now-line';
+      laneMarker.style.insetInlineStart = markerPosition;
+      laneMarker.setAttribute('aria-hidden', 'true');
+      track.appendChild(laneMarker);
+    });
+  }
   if (commandTimelineHasAnimated) {
     lanesRoot.querySelectorAll('.cmd-live-block').forEach(block => block.classList.add('cmd-live-static'));
   } else if (lanesRoot.querySelector('.cmd-live-block')) {
