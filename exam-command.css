@@ -3365,3 +3365,18 @@ body:not(.theme-light) #tab-stage button[data-grade-tone="grade10"]{
 body:not(.theme-light) #tab-stage button[data-grade-tone="grade11"]{
   background:#4C1D95!important;border-color:#8B5CF6!important;color:#EDE9FE!important;
 }
+
+/* Light theme contrast for workload extremes and optimizer diagnostics. */
+body.theme-light #results-fairness-extremes :is(.text-rose-200,.text-teal-200,.text-amber-200,.text-blue-200){
+  color:#172033!important;
+}
+body.theme-light #results-fairness-extremes .bg-rose-500\/5{background:#FFF1F2!important}
+body.theme-light #results-fairness-extremes .bg-teal-500\/5{background:#F0FDFA!important}
+body.theme-light #results-fairness-extremes .bg-amber-500\/5{background:#FFFBEB!important}
+body.theme-light #results-fairness-extremes .bg-blue-500\/5{background:#EFF6FF!important}
+body.theme-light #results-fairness-extremes .border-rose-300\/30{border-color:#FDA4AF!important}
+body.theme-light #results-fairness-extremes .border-teal-300\/30{border-color:#5EEAD4!important}
+body.theme-light #results-fairness-extremes .border-amber-300\/30{border-color:#FCD34D!important}
+body.theme-light #results-fairness-extremes .border-blue-300\/30{border-color:#93C5FD!important}
+body.theme-light #results-optimization-note{background:#F1F5F9!important;border-color:#CBD5E1!important;color:#334155!important}
+body.theme-light #results-fairness-extremes :is(.text-slate-100,.text-white){color:#172033!important}
