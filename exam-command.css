@@ -3881,3 +3881,16 @@ html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[aria-pressed="true"
   html.exam-committees-viewer #exam-viewer-root .exam-viewer-subject{font-size:18px!important}
   html.exam-committees-viewer #cmd-live-timeline .cmd-live-day{min-width:104px;min-height:82px}
 }
+
+
+/* Highest-specificity grade column headings: defeat the earlier 16px legacy rule. */
+html.exam-committees-viewer body #exam-viewer-root .exam-viewer-grade-title{
+  font-size:24px!important;
+  font-weight:950!important;
+  line-height:1.4!important;
+}
+@media(max-width:700px){
+  html.exam-committees-viewer body #exam-viewer-root .exam-viewer-grade-title{
+    font-size:22px!important;
+  }
+}
