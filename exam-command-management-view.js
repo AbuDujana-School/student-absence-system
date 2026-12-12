@@ -99,22 +99,27 @@ function getG11SectionSetting(exam, committeeNum) {
         const day = dayExams[0]?.day || scheduleDateDay(date);
         const examHtml = dayExams.map(ex => {
           const assigned = (state.assignments || []).some(c => c.examId === ex.id);
+          const frozen = (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === String(ex.date || '').replace(/-/g, '/'));
+          const readOnlyAttr = frozen ? ' disabled aria-disabled="true"' : '';
           const period = getExamPeriodLabel(ex);
           const periodOptions = ['auto','1','2','3'].map(value =>
             '<option value="' + value + '" ' + ((String(ex.periodId || 'auto') === value) ? 'selected' : '') + '>' +
               (value === 'auto' ? 'تلقائي حسب الوقت' : value === '1' ? 'الفترة الأولى' : value === '2' ? 'الفترة الثانية' : 'الفترة الثالثة') +
             '</option>').join('');
-          const groupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
-          return '<div class="schedule-exam-row rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
+          const rawGroupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
+          const groupEditor = frozen && rawGroupEditor
+            ? '<fieldset disabled class="w-full opacity-60" aria-label="إعدادات شعبة مجمدة">' + rawGroupEditor + '</fieldset>'
+            : rawGroupEditor;
+          return '<div class="schedule-exam-row rounded-xl ' + (frozen ? 'bg-sky-950/20 border-sky-300/40' : 'bg-white/10 border-white/15') + ' border p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '"' + (frozen ? ' data-temporally-frozen="true"' : '') + '>' +
             '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
-              '<label class="schedule-field-label text-sm text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
-              '<label class="schedule-field-label text-sm text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
-              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
-              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base" /></label>' +
-              '<label class="schedule-field-label text-sm text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base">' + periodOptions + '</select></label>' +
-              '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (assigned ? 'text-amber-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع') + '</span>' +
-                '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2">حذف الاختبار</button></div>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">التاريخ<input data-field="date" type="date" value="' + String(ex.date).replace(/\//g,'-') + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
+              '<label class="schedule-field-label text-sm text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + '>' + periodOptions + '</select></label>' +
+              '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (frozen ? 'text-sky-100' : assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (frozen ? '❄ يوم منجز مجمد • قراءة فقط' : period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع')) + '</span>' +
+                '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2"' + readOnlyAttr + '>حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
         }).join('');
         return '<section class="schedule-day-block rounded-2xl border border-white/15 bg-slate-950/20 p-4 sm:p-5 space-y-3">' +
