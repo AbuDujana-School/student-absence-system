@@ -1086,6 +1086,7 @@
       releaseMap: {},
       gradingReleaseSchedule: [],
       lockedCommittees: {},
+      temporalFrozenDates: [],
       auditLog: [],
       distributionDirty: false,
       distributionVersion: 1,
@@ -1120,6 +1121,7 @@
           distributionVersion: state.distributionVersion,
           lastDistributedAt: state.lastDistributedAt,
           lockedCommittees: state.lockedCommittees,
+          temporalFrozenDates: Array.isArray(state.temporalFrozenDates) ? state.temporalFrozenDates.slice() : [],
           auditLog: state.auditLog.slice(0, 100),
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
@@ -1168,6 +1170,17 @@
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
             (item.inv2Id == null || typeof item.inv2Id === 'string')));
         if (!validAssignments) return false;
+        const validTemporalFrozenDates = parsed.temporalFrozenDates == null ||
+          (Array.isArray(parsed.temporalFrozenDates) && parsed.temporalFrozenDates.length <= 100 &&
+            parsed.temporalFrozenDates.every(value => {
+              const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(String(value || ''));
+              if (!match) return false;
+              const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+              const date = new Date(Date.UTC(year, month - 1, day, 12));
+              return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 &&
+                date.getUTCDate() === day;
+            }));
+        if (!validTemporalFrozenDates) return false;
         if (Number(parsed.schemaVersion) >= 6) {
           if (!Array.isArray(parsed.examSchedule) || parsed.examSchedule.length > 1000 ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
@@ -1244,6 +1257,9 @@
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
         if (parsed.lastDistributedAt) state.lastDistributedAt = parsed.lastDistributedAt;
         if (parsed.lockedCommittees && typeof parsed.lockedCommittees === 'object') state.lockedCommittees = parsed.lockedCommittees;
+        state.temporalFrozenDates = Array.isArray(parsed.temporalFrozenDates)
+          ? [...new Set(parsed.temporalFrozenDates.map(value => String(value).replace(/-/g, '/')))]
+          : [];
         if (Array.isArray(parsed.auditLog)) state.auditLog = parsed.auditLog;
 
         if (Array.isArray(parsed.assignments)) {
