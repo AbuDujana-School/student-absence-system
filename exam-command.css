@@ -3448,3 +3448,24 @@ body.theme-light #tab-stage button[data-grade-tone="grade11"]{background:#F5F3FF
 body:not(.theme-light) #tab-stage button[data-grade-tone="grade9"]{background:#134E4A!important;border-color:#14B8A6!important;color:#99F6E4!important}
 body:not(.theme-light) #tab-stage button[data-grade-tone="grade10"]{background:#1E3A8A!important;border-color:#3B82F6!important;color:#BFDBFE!important}
 body:not(.theme-light) #tab-stage button[data-grade-tone="grade11"]{background:#4C1D95!important;border-color:#8B5CF6!important;color:#DDD6FE!important}
+
+
+/* Home cards use data-open-stage as their canonical action key; bind heading and duty totals to it. */
+body.theme-light #tab-home .stage-card[data-open-stage="grade9"] h3{color:#0D9488!important}
+body.theme-light #tab-home .stage-card[data-open-stage="grade10"] h3{color:#2563EB!important}
+body.theme-light #tab-home .stage-card[data-open-stage="grade11"] h3{color:#7C3AED!important}
+body.theme-light #tab-home .stage-card[data-open-stage="grade9"]>div:last-child,
+body.theme-light #tab-home .stage-card[data-open-stage="grade9"]>div:last-child span{color:#0D9488!important}
+body.theme-light #tab-home .stage-card[data-open-stage="grade10"]>div:last-child,
+body.theme-light #tab-home .stage-card[data-open-stage="grade10"]>div:last-child span{color:#2563EB!important}
+body.theme-light #tab-home .stage-card[data-open-stage="grade11"]>div:last-child,
+body.theme-light #tab-home .stage-card[data-open-stage="grade11"]>div:last-child span{color:#7C3AED!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade9"] h3{color:#F8FAFC!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"] h3{color:#F8FAFC!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"] h3{color:#F8FAFC!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade9"]>div:last-child,
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade9"]>div:last-child span{color:#5EEAD4!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"]>div:last-child,
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"]>div:last-child span{color:#93C5FD!important}
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"]>div:last-child,
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"]>div:last-child span{color:#C4B5FD!important}
