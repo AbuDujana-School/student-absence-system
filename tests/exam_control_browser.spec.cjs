@@ -1668,6 +1668,22 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
       internalNote: "must not be copied"
     };
     const assignmentRecord = toTeacherAssignmentRecord(sourceTeacher);
+    const normalizedSettings = normalizeG11ClassSettings({
+      exam_g11: {
+        "15": {
+          status: "groups",
+          subject: "s".repeat(130),
+          groups: [
+            { id: "i".repeat(90), name: "n".repeat(90), subject: "q".repeat(130), room: "r".repeat(90) },
+            null
+          ]
+        },
+        "16": { status: "single", subject: "رياضيات", groups: "not-an-array" },
+        "17": { status: "invalid", subject: "ignored" },
+        "18": null
+      },
+      malformed: "ignored"
+    });
     const expectedSubjects = {};
     ExamConfig.EXAMS_G11.forEach(exam => {
       if (!exam.trackOptions || !exam.trackOptions.length) return;
@@ -1686,6 +1702,9 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
       expat: sample.expat,
       assignmentRecord,
       sourceTeacherUnchanged: sourceTeacher.internalNote === "must not be copied" && sourceTeacher.excludedDates.length === 1,
+      normalizedSettings,
+      invalidSettings: normalizeG11ClassSettings(null),
+      arraySettings: normalizeG11ClassSettings([]),
       unchanged: before === JSON.stringify({
         g11Selection: state.g11Selection,
         g11CommitteeSubjects: state.g11CommitteeSubjects,
@@ -1710,6 +1729,21 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
     directoryGroupLabel: "معلمو الرياضيات"
   });
   expect(result.sourceTeacherUnchanged).toBe(true);
+  expect(result.normalizedSettings).toEqual({
+    exam_g11: {
+      "15": {
+        status: "groups",
+        subject: "s".repeat(120),
+        groups: [
+          { id: "i".repeat(80), name: "n".repeat(80), subject: "q".repeat(120), room: "r".repeat(80) },
+          { id: "group-1", name: "", subject: "", room: "القاعة نفسها" }
+        ]
+      },
+      "16": { status: "single", subject: "رياضيات", groups: [] }
+    }
+  });
+  expect(result.invalidSettings).toEqual({});
+  expect(result.arraySettings).toEqual({});
   expect(result.omani.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
   expect(result.expat.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
   expect(result.unchanged).toBe(true);
