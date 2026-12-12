@@ -4923,12 +4923,16 @@ test("committees viewer hosts the daily timeline, displays only scheduled dates 
   fs.mkdirSync(visualOutput, { recursive: true });
   await page.locator("#exam-viewer-modal").evaluate(element => element.classList.add("hidden"));
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-light.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#exam-viewer-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  await expect(page.locator("#exam-viewer-theme-toggle")).toHaveText("نهاري");
   await page.screenshot({ path: path.join(visualOutput, "committees-viewer-dark.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-mobile-dark.png"), fullPage: true, animations: "disabled" });
   await page.locator("#exam-viewer-theme-toggle").click();
   await expect(page.locator("body")).toHaveClass(/theme-light/);
-  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-light.png"), fullPage: true, animations: "disabled" });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-mobile-light.png"), fullPage: true, animations: "disabled" });
   const widths = await page.evaluate(() => ({
     document: document.documentElement.scrollWidth,
     viewport: window.innerWidth
