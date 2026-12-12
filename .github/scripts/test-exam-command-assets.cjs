@@ -452,7 +452,7 @@ assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?cac
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
 
-assert.ok(html.includes(String.raw`today.replace(/\/g, '-')`),
+assert.ok(html.includes(String.raw`today.replace(/\//g, '-')`),
   'Emergency date bounds must use a valid slash-normalizing regular expression');
 assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
   'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
