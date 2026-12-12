@@ -3720,6 +3720,68 @@ test("emergency preview freezes a completed day, preserves a manual lock, and pe
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
+test("emergency preview uses shifted standby-period pins and restores the original period index", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const payload = buildEmergencyPreviewPayload();
+  payload.standbyManualByPeriod = {
+    "2026/12/28|1": ["emergency-teacher-3"]
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => {
+    examEmergencyUpdateStatus();
+    window.__emergencyStandbyOriginalRunStrategy = AllocationEngine.runStrategy;
+    window.__emergencyStandbyCapture = [];
+    AllocationEngine.runStrategy = function (committees, teachers, releaseMap, mode) {
+      if (committees.some(item => item.date === "2026/12/28")) {
+        window.__emergencyStandbyCapture.push(
+          isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28")
+        );
+      }
+      return window.__emergencyStandbyOriginalRunStrategy.call(this, committees, teachers, releaseMap, mode);
+    };
+  });
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.locator("#btn-exam-emergency-preview").click();
+  await expect(page.locator("#exam-emergency-preview-title"))
+    .toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+
+  const previewPins = await page.evaluate(() => {
+    const during = window.__emergencyStandbyCapture.slice();
+    const after = isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28");
+    AllocationEngine.runStrategy = window.__emergencyStandbyOriginalRunStrategy;
+    delete window.__emergencyStandbyOriginalRunStrategy;
+    delete window.__emergencyStandbyCapture;
+    return { during, after };
+  });
+  expect(previewPins.during.length).toBeGreaterThan(0);
+  expect(previewPins.during.every(Boolean)).toBe(true);
+  expect(previewPins.after).toBe(false);
+
+  // Force a deterministic allocation failure during apply to exercise rollback.
+  await page.evaluate(() => {
+    AllocationEngine.runStrategy = () => ({ ok: false, error: "فشل اختباري مقصود" });
+  });
+  await page.locator("#btn-exam-emergency-apply").click();
+  await expect(page.locator("#toast-container")).toContainText("أُلغيت عملية الترحيل");
+
+  const rollback = await page.evaluate(() => ({
+    dates: state.examSchedule.map(item => item.date),
+    frozen: state.temporalFrozenDates.slice(),
+    pinOnShiftedDate: isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28")
+  }));
+  expect(rollback.dates).toContain("2026/12/27");
+  expect(rollback.dates).not.toContain("2026/12/28");
+  expect(rollback.frozen).toEqual([]);
+  expect(rollback.pinOnShiftedDate).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("emergency apply waits for cloud acknowledgement and saves the shifted schedule", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
   const calls = await openExam(page, { role: "admin", payload: buildEmergencyPreviewPayload() });
