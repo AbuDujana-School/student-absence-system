@@ -1106,12 +1106,69 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
+  <!-- Exam distribution calendar and committee-level manager -->
+  <section id="exam-distribution-manager" class="hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="edm-main-title">
+    <div class="edm-shell">
+      <header class="edm-header">
+        <div>
+          <p class="edm-eyebrow">كنترول الاختبارات النهائية</p>
+          <h1 id="edm-main-title">إدارة توزيع المراقبة</h1>
+          <p>متابعة اكتمال كل يوم، وإدارة مراقبي اللجان والاحتياط.</p>
+        </div>
+        <div class="edm-header-actions">
+          <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
+          <button id="edm-auto-run" type="button">تشغيل التوزيع الآلي للفترة كاملة</button>
+          <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
+        </div>
+      </header>
+      <div id="edm-dates-panel">
+        <section class="edm-intro">
+          <div><h2>ملخص أيام الاختبارات</h2><p>اختر التاريخ لعرض جميع لجانه ومراقبيها بالتفصيل.</p></div>
+          <span class="edm-readonly-note">تعرض الأيام حسب جدول الاختبارات المعتمد</span>
+        </section>
+        <div id="edm-period-summary" class="edm-kpi-grid" aria-label="إجمالي حالة توزيع المراقبة"></div>
+        <div id="edm-date-list" class="edm-date-grid"></div>
+      </div>
+      <div id="edm-details-panel" class="hidden">
+        <div class="edm-detail-heading">
+          <div>
+            <button id="edm-back-dates" type="button">← العودة إلى التواريخ</button>
+            <h2 id="edm-selected-date-title">لجان اليوم</h2>
+            <p id="edm-selected-date-subtitle"></p>
+          </div>
+          <div class="edm-detail-key">
+            <span><i class="edm-dot edm-dot-good"></i> مكتملة</span>
+            <span><i class="edm-dot edm-dot-warn"></i> مقعد شاغر</span>
+            <span><i class="edm-dot edm-dot-frozen"></i> يوم مجمّد</span>
+          </div>
+        </div>
+        <section class="edm-standby-box">
+          <h3>ملخص الاحتياط حسب الفترة والمرحلة</h3>
+          <div id="edm-standby-summary"></div>
+        </section>
+        <div class="edm-table-scroll">
+          <table class="edm-committee-table">
+            <thead>
+              <tr>
+                <th>اللجنة</th><th>المادة / وقت الاختبار</th>
+                <th>المراقب الأول</th><th>أيام مراقبته</th><th>أيام احتياطه</th>
+                <th>المراقب الثاني</th><th>أيام مراقبته</th><th>أيام احتياطه</th><th>حالة اللجنة</th>
+              </tr>
+            </thead>
+            <tbody id="edm-committee-body"></tbody>
+          </table>
+        </div>
+        <p class="edm-footnote">أعداد أيام المراقبة والاحتياط محسوبة على كامل فترة الاختبارات، وليست على اليوم المحدد فقط. التعديلات اليدوية تحفظ تلقائياً بعد التحقق من القيود.</p>
+      </div>
+    </div>
+  </section>
+
   <script src="./exam-command-core.js?v=20261212-core-6"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-3"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-7"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-4"></script>
-<script src="./exam-command-allocation.js?v=20261212-allocation-3"></script>
+<script src="./exam-command-allocation.js?v=20261212-allocation-4"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script src="./exam-command-dashboard.js?v=20261212-dashboard-3"></script>
@@ -1119,6 +1176,7 @@
 <script src="./exam-command-management-view.js?v=20261212-management-view-5"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
 <script src="./exam-command-cloud.js?v=20261212-cloud-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261212-manager-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-1"></script>
 <script>
     // =========================================================================
