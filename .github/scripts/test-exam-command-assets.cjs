@@ -423,11 +423,17 @@ assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
   'Print center summary must not be duplicated in main HTML');
 assert.match(printGates, /function getPrintGateResults\(state, context = \{\}\)/,
   'The standalone print gate module must calculate approval gates from an explicit state snapshot');
+assert.match(printGates, /id: 'roster'[\\s\\S]*?blocking: false/,
+  'A teacher without a monitoring assignment must remain a non-blocking fairness warning');
+assert.match(printGates, /const requiresStandby = \\['daily-comprehensive', 'daily', 'general'\\]/,
+  'Standby completeness must block only reports that include standby lists');
+assert.match(distributionManager, /اعتماد توزيع يدوي/,
+  'A complete manually assigned schedule must be accepted without an automatic allocation run');
 assert.doesNotMatch(printGates, /\b(?:StorageManager|document|window|localStorage|requireExamManageAccess)\b/,
   'The print gate calculator must not access persistence, the DOM, browser storage or authorization');
 assert.doesNotMatch(printGates, /\bstate\.[A-Za-z_$][\w$]*\s*=(?!=)/,
   'The print gate calculator must not mutate the supplied application state');
-assert.ok(html.includes('getPrintGateResults(state)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+assert.ok(html.includes('getPrintGateResults(state, gateContext)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
   'The main app must pass its current state to the extracted calculator and retain print permission/execution orchestration');
 assert.doesNotMatch(html, /function getPrintGateResults\(/,
   'Print gate calculation must not be duplicated in the main HTML');
