@@ -415,7 +415,7 @@ assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
   'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
 assert.match(html, /renderPrintGateChecklist\(state, gateContext\)/,
   'The print permission guard must pass the canonical state to the checklist renderer');
-assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\(\)\)/,
+assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\('preview', getSelectedPrintDates\(\)\)\)/,
   'Every print-center update must receive the canonical state explicitly');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
