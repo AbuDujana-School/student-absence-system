@@ -520,6 +520,8 @@ assert.match(generalReports, /18px 86px repeat\(9,/,
   'The monitors report must retain its 38-column grid');
 assert.match(generalReports, /50px repeat\(9,/,
   'The committee report must retain its 10-column grid');
+assert.match(generalReports, /--committee-row-height/,
+  'Committee rows must adapt to the configured grade count and avoid clipping the eight-committee grade page');
 for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
   assert.ok(generalReports.includes(selector), 'General report print styles must include ' + selector);
 }
