@@ -3303,3 +3303,38 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam
 
 /* The moving marker keeps only one visible "الآن" tag on the axis, not on every grade lane. */
 .cmd-live-now-line[aria-hidden="true"]::before{display:none}
+
+
+/* Dark-theme counterparts for the new summary, observer, timer and fairness surfaces. */
+body:not(.theme-light) .exam-viewer-summary-card,
+body:not(.theme-light) .exam-results-actionbar{
+  background:rgba(17,25,40,.96)!important;
+  border-color:#334155!important;
+  color:#e2e8f0!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.18);
+}
+body:not(.theme-light) .exam-viewer-summary-card strong,
+body:not(.theme-light) .exam-results-actionbar strong{color:#f8fafc!important}
+body:not(.theme-light) .exam-viewer-summary-card span,
+body:not(.theme-light) .exam-results-actionbar span{color:#cbd5e1!important}
+body:not(.theme-light) .exam-viewer-observer-chip{
+  background:#172235!important;
+  border-color:#475569!important;
+}
+body:not(.theme-light) .exam-viewer-observer-chip small{color:#cbd5e1!important}
+body:not(.theme-light) .exam-viewer-observer-chip b{color:#f8fafc!important}
+body:not(.theme-light) .exam-viewer-timer{
+  background:#172235!important;
+  border-color:#475569!important;
+}
+body:not(.theme-light) .exam-viewer-timer-main [data-countdown-state]{color:#f1f5f9!important}
+body:not(.theme-light) .exam-viewer-progress{background:#334155!important}
+body:not(.theme-light) .exam-heatmap th{color:#e2e8f0!important}
+body:not(.theme-light) .exam-heatmap td:first-child{
+  background:#1e293b!important;
+  color:#f1f5f9!important;
+}
+body:not(.theme-light) .exam-heatmap .is-clear{
+  background:#334155!important;
+  color:#cbd5e1!important;
+}
