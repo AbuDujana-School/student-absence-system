@@ -50,8 +50,11 @@ const AllocationEngine = {
            (manualLock.inv2Id && !tById[manualLock.inv2Id]) ||
            (manualLock.inv1Id && manualLock.inv1Id === manualLock.inv2Id))) return true;
       if (manualLock && frozenIds &&
-          (manualLock.inv1Id !== frozenIds.inv1Id || manualLock.inv2Id !== frozenIds.inv2Id)) return true;
-      const pin = manualLock || frozenIds;
+          ((manualLock.inv1Id && manualLock.inv1Id !== frozenIds.inv1Id) ||
+           (manualLock.inv2Id && manualLock.inv2Id !== frozenIds.inv2Id))) return true;
+      // A completed day always reuses both frozen monitor IDs, even when the
+      // prior manual lock intentionally pinned only one seat.
+      const pin = frozenIds || manualLock;
       return !!(pin && ((pin.inv1Id && !tById[pin.inv1Id]) || (pin.inv2Id && !tById[pin.inv2Id])));
     });
     if (invalidPinnedCommittee) {
@@ -65,10 +68,10 @@ const AllocationEngine = {
     committees.forEach(committee => {
       const manualLock = state.lockedCommittees[committee.uid];
       const previous = isTemporallyFrozen(committee) ? previousAssignments.get(committee.uid) : null;
-      const pin = manualLock || (previous ? {
+      const pin = previous ? {
         inv1Id: previous.inv1?.id || null,
         inv2Id: previous.inv2?.id || null
-      } : null);
+      } : manualLock;
       if (pin?.inv1Id) assignSlot(tById[pin.inv1Id], committee, 1);
       if (pin?.inv2Id) assignSlot(tById[pin.inv2Id], committee, 2);
     });
