@@ -1444,10 +1444,10 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   const stageCardAccents = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => {
       const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
-      const pseudo = getComputedStyle(card, "::before");
+      const stripe = getComputedStyle(card.querySelector(".exam-viewer-card-accent"));
       const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
       return [id, {
-        stripe: pseudo.backgroundImage,
+        stripe: stripe.backgroundImage,
         badgeColor: badge.color,
         badgeBackground: badge.backgroundColor,
         badgeBorder: badge.borderColor
