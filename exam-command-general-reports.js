@@ -577,7 +577,7 @@
     var pageStyle = document.getElementById('print-page-style');
     if (!container || !pageStyle) {
       notify('تعذر تجهيز مساحة الطباعة في غرفة العمليات.', 'error');
-      return;
+      return false;
     }
     var model;
     try {
@@ -587,18 +587,18 @@
       });
     } catch (error) {
       notify('تعذر قراءة بيانات التقرير: ' + error.message, 'error');
-      return;
+      return false;
     }
     var errors = validateExport(model, state).concat(crossGrade12Conflicts(model));
     if (errors.length) {
       notify('أوقفنا إصدار التقرير حتى تُعالج البيانات التالية: ' + errors.slice(0, 3).join('؛ '), 'warning');
-      return;
+      return false;
     }
 
     var html = kind === 'committees' ? committeeReportHtml(model) : monitorPagesHtml(model);
     if (!html) {
       notify('لا توجد بيانات فعلية كافية لإنشاء هذا التقرير.', 'warning');
-      return;
+      return false;
     }
     var oldTitle = document.title;
     var oldPageStyle = pageStyle.textContent;
@@ -627,10 +627,17 @@
       root.removeEventListener('afterprint', cleanup);
     };
     root.addEventListener('afterprint', cleanup);
-    root.print();
+    try {
+      root.print();
+    } catch (error) {
+      cleanup();
+      notify('تعذر فتح نافذة حفظ التقرير PDF: ' + error.message, 'error');
+      return false;
+    }
     root.setTimeout(function () {
       if (document.visibilityState === 'visible') cleanup();
     }, 60000);
+    return true;
   }
 
   root.ExamGeneralReports = {
@@ -641,6 +648,8 @@
     monitorPagesHtml: monitorPagesHtml,
     committeeReportHtml: committeeReportHtml,
     validateExport: validateExport,
+    exportMonitorsPdf: function () { return createPdf('monitors'); },
+    exportCommitteesPdf: function () { return createPdf('committees'); },
     includedStages: INCLUDED_STAGES.slice()
   };
 
