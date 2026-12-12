@@ -93,6 +93,7 @@ function dailyPrintGradeLabel(grade) {
   if (grade === 'تاسع') return 'الصف التاسع';
   if (grade === 'عاشر') return 'الصف العاشر';
   if (grade === 'حادي عشر') return 'الصف الحادي عشر';
+  if (grade === 'ثاني عشر') return 'الصف الثاني عشر';
   const stage = (state.examStages || []).find(item => item.label === grade);
   const label = String(stage?.label || grade || 'غير محدد').replace(/^الصف\s*/u, '');
   return 'الصف ' + label;
