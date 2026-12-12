@@ -472,20 +472,21 @@ function renderStage(stageKey) {
     const is9 = stageKey === 'grade9';
     const stageConfig = state.examStages.find(item => item.id === stageKey);
     const comms = (stageConfig?.committeeNumbers || (is9 ? ExamConfig.G9_COMMITTEES : ExamConfig.G10_COMMITTEES)).slice();
-    titleEl.textContent = 'لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر'));
+    const stageTitles = { grade9: 'لجان صف التاسع', grade10: 'لجان صف العاشر', grade11: 'لجان صف الحادي عشر' };
+    titleEl.textContent = stageTitles[stageKey] || ('لجان ' + (stageConfig?.label || (is9 ? 'الصف التاسع' : 'الصف العاشر')));
     subEl.textContent = comms.length + ' شعبة • الاختبارات المعروضة من الجدول الرسمي المحفوظ فقط';
     g11Bar.classList.add('hidden');
     const exams = (state.examSchedule || []).filter(ex =>
       ex.stageId === stageKey || (!ex.stageId && ex.grade === stageConfig?.label)
     ).slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
     const badgeCls = stageKey === 'grade9'
-      ? 'text-sky-800 bg-sky-100'
-      : stageKey === 'grade10' ? 'text-emerald-800 bg-emerald-100' : 'text-amber-800 bg-amber-100';
+      ? 'text-teal-800 bg-teal-100'
+      : stageKey === 'grade10' ? 'text-blue-800 bg-blue-100' : 'text-violet-800 bg-violet-100';
     const pillCls = stageKey === 'grade9'
-      ? 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900'
+      ? 'bg-teal-50 hover:bg-teal-100 border-teal-300 text-teal-900'
       : stageKey === 'grade10'
-        ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-900'
-        : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900';
+        ? 'bg-blue-50 hover:bg-blue-100 border-blue-300 text-blue-900'
+        : 'bg-violet-50 hover:bg-violet-100 border-violet-300 text-violet-900';
     grid.innerHTML = exams.map(ex => {
       const uids = comms.map(n => `${ex.id}_c${n}`);
       return `
@@ -514,7 +515,7 @@ function renderStage(stageKey) {
     }).join('');
   } else if (stageKey === 'grade11') {
     const stageConfig = state.examStages.find(item => item.id === stageKey);
-    titleEl.textContent = 'لجان ' + (stageConfig?.label || 'الصف الحادي عشر');
+    titleEl.textContent = 'لجان صف الحادي عشر';
     const g11Numbers = (stageConfig?.committeeNumbers || ExamConfig.G11_COMMITTEES).slice();
     subEl.textContent = g11Numbers.length + ' شعبة • المواد والمجموعات والفترات من الجدول الرسمي المحفوظ';
     g11Bar.classList.add('hidden');
@@ -547,10 +548,10 @@ function renderStage(stageKey) {
                   ${buildExamStatusBadge(uids)}
                 </div>
               </div>
-              <button data-toggle-checklist="${ex.id}" class="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 cursor-pointer">${isOpen ? 'إغلاق ▲' : (ex.trackOptions ? 'تحديد التخصصات واللجان ▼' : 'تحديد اللجان ▼')}</button>
+              <button data-toggle-checklist="${ex.id}" class="bg-violet-700 hover:bg-violet-800 text-white px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 cursor-pointer">${isOpen ? 'إغلاق ▲' : (ex.trackOptions ? 'تحديد التخصصات واللجان ▼' : 'تحديد اللجان ▼')}</button>
             </div>
             ${isOpen ? `
-              <div class="bg-slate-50 border border-teal-300 rounded-xl p-2.5 mb-3">
+              <div class="bg-slate-50 border border-violet-300 rounded-xl p-2.5 mb-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 pb-1.5 border-b border-slate-200">
                   <span class="text-xs font-bold text-slate-700">${ex.trackOptions ? 'اختر اللجان وتخصص كل صف:' : 'اختر اللجان المشاركة:'}</span>
                   <div class="flex flex-wrap gap-1">
@@ -564,14 +565,14 @@ function renderStage(stageKey) {
                     const cls = ExamConfig.getClassLabel('حادي عشر', num);
                     const isChecked = selected.includes(num);
                     if (!ex.trackOptions) {
-                      return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num)})</span></label>`;
+                      return `<label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer p-1 rounded hover:bg-white"><input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-violet-700 w-3.5 h-3.5" /><span>لجنة ${num} (${examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num)})</span></label>`;
                     }
                     const currentTrack = (state.g11CommitteeSubjects[ex.id] && state.g11CommitteeSubjects[ex.id][num]) || ex.trackOptions[0];
                     return `
                       <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-2 py-1">
                         <label class="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
                           <input type="checkbox" data-g11-check="${ex.id}" data-cls-num="${num}" ${isChecked ? 'checked' : ''} class="accent-teal-700 w-3.5 h-3.5" />
-                          <span>لجنة ${num} (${examClassCodeMarkup('حادي عشر', num)})</span>
+                          <span>لجنة ${num} (${examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num)})</span>
                         </label>
                         <select data-g11-track="${ex.id}" data-cls-num="${num}" ${isChecked ? '' : 'disabled'} class="text-[11px] font-bold border border-teal-300 rounded-md px-2 py-0.5 bg-teal-50 text-teal-900 focus:outline-none disabled:opacity-40">
                           ${ex.trackOptions.map(opt => `<option value="${SecurityUtils.escapeHtml(opt)}" ${currentTrack === opt ? 'selected' : ''}>${SecurityUtils.escapeHtml(opt)}</option>`).join('')}
@@ -584,21 +585,21 @@ function renderStage(stageKey) {
             ` : ''}
           </div>
           <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200">
-            \${activeExamCommittees.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : activeExamCommittees.map(committee => {
+            ${activeExamCommittees.length === 0 ? '<span class="text-xs text-rose-600 font-bold">لا توجد لجان مفعلة</span>' : activeExamCommittees.map(committee => {
               const num = committee.committeeNum;
               const uid = committee.uid;
               const hasInv = assignedMap[uid] && assignedMap[uid].inv1 && assignedMap[uid].inv2;
               const locked = state.lockedCommittees[uid];
               let detailBadge = '';
               if (committee.groupNames?.length) {
-                detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-100 text-amber-800">\${SecurityUtils.escapeHtml(committee.groupNames.join(' / '))}: \${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
+                detailBadge = '<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-violet-100 text-violet-800">' + SecurityUtils.escapeHtml(committee.groupNames.join(' / ')) + ': ' + SecurityUtils.escapeHtml(committee.subject) + '</span>';
                 if (committee.room && committee.room !== 'القاعة نفسها') {
-                  detailBadge += \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-amber-100 text-amber-800">\${SecurityUtils.escapeHtml(committee.room)}</span>\`;
+                  detailBadge += '<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-violet-100 text-violet-800">' + SecurityUtils.escapeHtml(committee.room) + '</span>';
                 }
               } else if (committee.subject && committee.subject !== ex.subject) {
-                detailBadge = \`<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-emerald-100 text-emerald-800">\${SecurityUtils.escapeHtml(committee.subject)}</span>\`;
+                detailBadge = '<span class="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-blue-100 text-blue-800">' + SecurityUtils.escapeHtml(committee.subject) + '</span>';
               }
-              return \`<button data-open-committee="\${uid}" class="text-xs font-bold bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1 flex-wrap"><span>لجنة \${num}</span><span class="text-[10px] opacity-75">(\${examClassCodeMarkup('حادي عشر', num)})</span>\${detailBadge}\${locked ? '<span>🔒</span>' : ''}\${hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : ''}</button>\`;
+              return '<button data-open-committee="' + SecurityUtils.escapeHtml(uid) + '" data-grade-tone="grade11" class="text-xs font-bold bg-violet-50 hover:bg-violet-100 border border-violet-300 text-violet-900 px-2.5 py-1 rounded-lg cursor-pointer transition flex items-center gap-1 flex-wrap"><span>لجنة ' + SecurityUtils.escapeHtml(String(num)) + '</span><span class="text-[10px] opacity-75">(' + examClassCodeMarkup(stageConfig?.label || 'حادي عشر', num) + ')</span>' + detailBadge + (locked ? '<span>🔒</span>' : '') + (hasInv ? '<span class="text-emerald-600 font-black">✓</span>' : '') + '</button>';
             }).join('')}
           </div>
         </div>
