@@ -22,18 +22,18 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-external-styles-2';
-const coreScriptHref = './exam-command-core.js?v=20261212-core-5';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-10';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-6';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-3';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-3';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-3';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-5';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
@@ -450,5 +450,65 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
+
+
+assert.ok(html.includes(String.raw`today.replace(/\//g, '-')`),
+  'Emergency date bounds must use a valid slash-normalizing regular expression');
+assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
+  'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
+assert.match(html, /usedTeacherIds\.has\(firstId\) \|\| usedTeacherIds\.has\(secondId\)/,
+  'A completed day must not be frozen if a monitor is assigned to more than one committee that day');
+assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-summary-card[\s\S]*?background:rgba\(17,25,40,\.96\)/,
+  'New viewer summary cards must have an explicit high-contrast dark theme');
+assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-observer-chip[\s\S]*?background:#172235/,
+  'Observer name chips must remain readable in dark mode');
+assert.match(css, /body:not\(\.theme-light\) \.exam-results-actionbar[\s\S]*?color:#e2e8f0/,
+  'Fairness summary indicators must retain readable dark-mode text and surfaces');
+
+
+assert.match(allocation, /Pass 5 \(final 2-Opt-style \/ Pass 3B local refinement\)/,
+  'The final local-search pass must remain in the allocation engine after the existing fairness passes');
+assert.match(allocation, /hourDelta[\s\S]*?afternoonDelta[\s\S]*?nextDayEndSpread/,
+  'Pass 3B must score hours, afternoon load and day-span balance together');
+assert.match(allocation, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)[\s\S]*?state\.lockedCommittees\[cHigh\.uid\] \|\| isTemporallyFrozen\(cHigh\)/,
+  'Pass 3B must never exchange a manually locked or temporally frozen committee');
+assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
+  'Pass 3B must preserve the minimum standby count for every active exam period');
+assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
+  'Grade switch controls must have a readable blue treatment in dark mode');
+assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
+  'Grade 11 committee controls must retain readable violet contrast in dark mode');
+
+
+assert.match(allocation, /const dayCountCounts = countValues\(list\.map\(t => t\.daysSet\.size\)\)/,
+  'Pass 3B must measure each teacher\'s number of distinct duty days');
+assert.match(allocation, /nextDayCountSpread > currentDayCountSpread/,
+  'Pass 3B must never worsen the spread of distinct duty days');
+assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \* 0\.15/,
+  'Pass 3B must include distinct-day fairness in its local-search objective');
+
+
+assert.ok(html.includes("shiftFrom < today"),
+  'Emergency rescheduling must reject a start date earlier than the current Muscat date');
+
+
+assert.match(resultsView, /renderTeacherExtremes\('results-top-hours'/,
+  'The results view must show the actual three highest teacher workloads by hours');
+assert.match(resultsView, /renderTeacherExtremes\('results-bottom-hours'/,
+  'The results view must show the actual three lowest teacher workloads by hours, including zero-duty teachers');
+assert.match(resultsView, /renderTeacherExtremes\('results-top-days'/,
+  'The results view must show the actual three highest teacher workloads by duty days');
+assert.match(resultsView, /renderTeacherExtremes\('results-bottom-days'/,
+  'The results view must show the actual three lowest teacher workloads by duty days');
+assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-rose-200\{color:#9F1239/,
+  'The rose workload heading must have readable light-theme contrast');
+assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-blue-200\{color:#1D4ED8/,
+  'The blue workload heading must have readable light-theme contrast');
+
+
+assert.match(html, /function markDistributionDirty\(reason\)[\s\S]*?state\.lastOptimizationDiagnostics = null[\s\S]*?state\.distributionDirty = true/,
+  'Any teacher or schedule edit must invalidate stale Pass 3B diagnostics');
+assert.match(resultsView, /optimizationNote\.textContent = state\.distributionDirty[\s\S]*?تغيّرت بيانات التوزيع[\s\S]*?diagnostic/,
+  'The results panel must not present stale optimization details while the schedule is dirty');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');

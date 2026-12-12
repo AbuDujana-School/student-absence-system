@@ -32,12 +32,31 @@ assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exi
 
 assert.match(html, /function renderExamViewerCommitteeCard\(item, gradeTone\)/, 'Committee cards must use a single state-driven renderer');
 
-assert.match(html, /exam-viewer-class-code">\('\s*\+\s*SecurityUtils\.escapeHtml\(classCode\)\s*\+\s*'\)<\/bdi>/, 'Committee class codes must keep their grade-first code wrapped in parentheses');
-assert.match(html, /exam-committee-grade-code-final-colors[\s\S]*?color: #075985 !important[\s\S]*?color: #065f46 !important[\s\S]*?color: #785713 !important/, 'Grade 9, 10 and 11 class-code badges must retain their accessible light-theme colors');
+assert.match(html, /<span class="exam-viewer-class-code">\s*'\s*\+\s*classMarkup\s*\+\s*'<\/span>/,
+  'Committee class codes must render the shared grade-first LTR markup');
+assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?exam-class-grade[\s\S]*?exam-class-separator[\s\S]*?exam-class-section/,
+  'Class code markup must isolate grade, separator and section to protect RTL ordering');
+assert.match(html, /--exam-g9:#0D9488;--exam-g9-soft:#14B8A6;/, 'Grade 9 must use the requested teal identity');
+assert.match(html, /--exam-g10:#2563EB;--exam-g10-soft:#3B82F6;/, 'Grade 10 must use the requested blue identity');
+assert.match(html, /--exam-g11:#7C3AED;--exam-g11-soft:#8B5CF6;/, 'Grade 11 must use the requested violet identity');
 
-assert.match(html, /state\.lastValidation[\s\S]*?requiresReview/, 'Committee approval labels must be derived from the real validation state');
-assert.match(html, /data-approval-state=/, 'Committee cards must expose an explicit approval state');
-assert.match(html, /exam-seat-dot/, 'Committee cards must visualize the two real monitoring seats');
+const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
+const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
+const viewerCardSource = html.slice(viewerCardStart, viewerCardEnd);
+assert.match(viewerCardSource, /exam-viewer-observer-pair[\s\S]*?المراقب الأول[\s\S]*?المراقب الثاني/,
+  'Viewer committee cards must show both assigned invigilator names');
+assert.doesNotMatch(viewerCardSource, /data-approval-state|exam-seat-dot|exam-viewer-approval/,
+  'Read-only committee cards must not show approval-warning states or seat-status dots');
+assert.match(html, /data-countdown-ring[\s\S]*?data-countdown-progress/,
+  'Today exam timers must use circular SVG progress and a horizontal progress bar');
+assert.doesNotMatch(html, /data-countdown-clock/,
+  'Viewer timers must not show numeric countdown values');
+assert.match(html, /function getExamViewerTodaySessions\(stageFilter = examViewerGradeFilter\)[\s\S]*?state\.examSchedule[\s\S]*?examViewerTodayKey/,
+  'Today timers must be derived from the canonical exam schedule, independently from assigned committees');
+assert.match(html, /function renderExamViewerTimerPanel\(sessions\)[\s\S]*?data-countdown-ring[\s\S]*?data-countdown-progress/,
+  'The standalone today panel must render the circular gauge and horizontal progress bar');
+assert.match(html, /session\.endAt && examViewerTimerLastNow < session\.endAt && now >= session\.endAt/,
+  'The end-of-exam sound must compare normalized Muscat epoch timestamps');
 assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
 assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
 assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
@@ -52,13 +71,24 @@ assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain availab
 assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
 assert.match(html, /id="btn-exam-download-local-recovery"/, 'Local recovery action must remain available');
 assert.match(html, /id="hdr-peak-concurrent"/, 'Live peak concurrent committee counter must remain available');
-assert.match(html, /font-family: 'IBM Plex Sans Arabic'/, 'New exam header and committee UI must use IBM Plex Sans Arabic');
+assert.ok(html.includes("body,body button,body input,body select,body textarea{font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif !important;"),
+  'The document root, controls and Arabic text must all use the exact requested system font stack');
+assert.doesNotMatch(html, /IBM Plex Sans Arabic|Tajawal|Cairo|Reem Kufi/,
+  'Legacy Arabic font families must be removed from the Exam Control UI');
+assert.doesNotMatch(html, /IBM Plex Sans Arabic|Tajawal|Cairo|Reem Kufi/,
+  'Legacy Arabic font families must be removed from the Exam Control UI');
+assert.doesNotMatch(html, /fonts\.googleapis\.com/,
+  'Exam Control must not download the legacy Google Fonts family');
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
-assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #34D399;/, 'Grade-ten card accent must match the emerald grade palette in dark mode');
-assert.match(html, /#exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #FBBF24;/, 'Grade-eleven card accent must match the amber grade palette in dark mode');
-assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade10"\] \.exam-viewer-card-accent \{ background: #047857;/, 'Grade-ten card accent must match the emerald grade palette in light mode');
-assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\] \.exam-viewer-card-accent \{ background: #B45309;/, 'Grade-eleven card accent must match the amber grade palette in light mode');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade9"\][\s\S]*?--stage-color:var\(--exam-g9\);--stage-color-soft:var\(--exam-g9-soft\)/,
+  'Grade 9 committee cards must bind to the teal grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade10"\][\s\S]*?--stage-color:var\(--exam-g10\);--stage-color-soft:var\(--exam-g10-soft\)/,
+  'Grade 10 committee cards must bind to the blue grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade11"\][\s\S]*?--stage-color:var\(--exam-g11\);--stage-color-soft:var\(--exam-g11-soft\)/,
+  'Grade 11 committee cards must bind to the violet grade tokens');
+assert.match(html, /\.exam-viewer-card\[data-grade-tone\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
+  'Committee card accent bars must follow the selected grade tokens');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
 assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
 
@@ -72,7 +102,7 @@ assert.match(html, /id="exam-viewer-date-from" type="date"/);
 assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
-assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render stage columns');
+assert.match(html, /list\.innerHTML = todayTimerMarkup \+ Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Today timers must render independently before the day-group committee columns');
 assert.match(html, /const gradeDefinitions = state\.examStages\.map\(function \(stage\)/, 'Viewer stage groups must be driven by the canonical stage registry');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
@@ -85,7 +115,8 @@ assert.ok(html.includes('@media (max-width: 1024px) {\n      .exam-viewer-grade-
 assert.ok(html.includes('@media (max-width: 700px) {\n      body { background-attachment:scroll; }'), 'Mobile layout must have a dedicated compact breakpoint');
 assert.ok(html.includes('width:clamp(54px,5vw,72px) !important;'), 'Desktop stage icons must scale up responsively');
 assert.ok(html.includes('width:42px !important;height:42px !important;'), 'Mobile stage icons must shrink to fit compact screens');
-assert.match(html, /font-family:'Tajawal'/, 'Exam screens must use the unified Arabic Tajawal typeface');
+assert.match(html, /linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)/,
+  'The default day theme must use the specified blue-violet-green gradient background');
 assert.match(html, /id="modal-print-center"/, 'The dedicated print center must be present');
 assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no longer be hidden in a dropdown');
 for (const mode of ['today', 'tomorrow', 'range']) {
@@ -117,7 +148,8 @@ assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?replace\(\/\^�
 assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
 assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
 assert.ok(html.includes('data-view-grade="all"'), 'Viewer must retain an all-stages filter');
-assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?state\.assignments[\s\S]*?getActiveCommittees\(\)/, 'Viewer must combine the existing schedule and saved assignments');
+assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?getActiveCommittees\(\)\.reduce[\s\S]*?if \(!inv1\?\.id \|\| !inv2\?\.id \|\| inv1\.id === inv2\.id\) return records/,
+  'Read-only summary must hide committees without two distinct assigned monitors while preserving the management schedule');
 assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
 assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');
 assert.match(html, /examCloudAccess\.canManage && !EXAM_COMMITTEES_VIEWER_MODE/, 'Viewer must skip local recovery');
@@ -214,5 +246,121 @@ assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-filter/, '
 assert.match(html, /body\.theme-light #tab-teachers #teacher-group-overview>section/, 'Teacher department cards must have explicit light-theme text and background contrast');
 assert.ok(integration.includes("querySelectorAll('[id=\"' + HOME_CARD_ID + '\"]')"), 'Home exam card installation must remove duplicate instances');
 assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The former Control Panel shortcut must be retired from the dashboard flow');
+
+
+/* Final-exam temporal freeze, emergency preview and live-timeline safeguards. */
+assert.match(html, /temporalFrozenDates: \[\]/,
+  'Temporal freeze dates must be stored separately from manual committee locks');
+assert.match(html, /temporalFrozenDates: Array\.isArray\(state\.temporalFrozenDates\)/,
+  'Temporal freeze metadata must be serialized within the existing Exam Control snapshot');
+assert.match(html, /const validTemporalFrozenDates = parsed\.temporalFrozenDates == null/,
+  'Older snapshots without temporal freeze metadata must remain backwards compatible');
+assert.match(html, /schemaVersion: 6/,
+  'Temporal freeze support must not force a schema-version migration');
+
+assert.match(html, /const frozenDates = new Set\(\(state\.temporalFrozenDates \|\| \[\]\)/,
+  'The allocator must read temporal frozen dates independently');
+assert.match(html, /const previousAssignments = new Map\(\(state\.assignments \|\| \[\]\)/,
+  'Previously completed committee assignments must seed the frozen workload');
+assert.match(html, /assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
+  'Frozen first-monitor assignments must count toward the teacher workload exactly once');
+assert.match(html, /assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
+  'Frozen second-monitor assignments must count toward the teacher workload exactly once');
+assert.match(html, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)/,
+  'Final pairwise workload refinement must skip manual locks and completed frozen committees');
+
+const emergencyPreviewStart = html.indexOf('function examEmergencyPreviewShift()');
+const emergencyApplyStart = html.indexOf('function applyExamEmergencyShift()', emergencyPreviewStart);
+assert.ok(emergencyPreviewStart >= 0 && emergencyApplyStart > emergencyPreviewStart,
+  'Emergency preview and apply actions must remain distinct');
+const emergencyPreviewSource = html.slice(emergencyPreviewStart, emergencyApplyStart);
+assert.match(emergencyPreviewSource, /EXAM_CONTROL_IS_PREVIEW/,
+  'Emergency simulation must be explicitly marked as an isolated preview');
+assert.doesNotMatch(emergencyPreviewSource, /StorageManager\.save\s*\(|queueExamCloudSave\s*\(|writeExamLocalCache\s*\(/,
+  'The isolated preview must not write local cache or cloud data');
+assert.match(html.slice(emergencyApplyStart), /runDistribution\(true\)/,
+  'Only the explicit apply action may commit through the authorized distribution path');
+assert.match(html, /function examEmergencySourceToken\(\)[\s\S]*?g11ClassSettings: state\.g11ClassSettings[\s\S]*?manualStandby: state\.standbyManualByPeriod[\s\S]*?teachers: \[\.\.\.state\.teachers\.omani/,
+  'Emergency preview validity must include Grade 11 configuration, manual standby and teacher data');
+assert.match(html, /function requestExamEmergencyUnfreeze\(\)[\s\S]*?state\.temporalFrozenDates = \(state\.temporalFrozenDates \|\| \[\]\)\s*\.filter[\s\S]*?markDistributionDirty/,
+  'Unfreezing a day must remove only the temporal freeze and mark distribution dirty for review');
+
+assert.match(html, /function updateCommandTimelineNowMarkers\(\)[\s\S]*?timeZone:'Asia\/Muscat'/,
+  'The live timeline marker must use Muscat local time');
+assert.match(html, /window\.setInterval\(updateCommandTimelineNowMarkers, 30000\)/,
+  'The current-time marker must keep moving without requiring a full dashboard rerender');
+
+
+/* Immediate schedule-conflict feedback must be side-effect-free and enforced again on save. */
+assert.match(html, /function getScheduleEditorConflicts\(\)[\s\S]*?state\.examSchedule = candidateSchedule[\s\S]*?examEmergencyFindScheduleConflicts\(getActiveCommittees\(\)\)[\s\S]*?state\.examSchedule = originalSchedule/,
+  'Schedule conflict detection must evaluate a temporary copy and always restore canonical state');
+assert.match(html, /function updateScheduleConflictFeedback\(\)[\s\S]*?saveButton\.disabled = true[\s\S]*?scheduleConflict/,
+  'Immediate conflicts must disable the official schedule save action and expose a visible warning');
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('input'[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Schedule conflicts must be checked while fields are being edited');
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Schedule conflicts must be checked again after field changes are committed');
+assert.match(html, /function saveScheduleManager\(\)[\s\S]*?getScheduleEditorConflicts\(\)[\s\S]*?تعذر حفظ الجدول لوجود تعارض زمني[\s\S]*?captureScheduleEditorRows\(\)/,
+  'The official save handler must block conflicting schedules before mutating the canonical schedule');
+
+
+assert.match(html, /function renderScheduleManager\(\)[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'The schedule renderer must recheck conflicts after every view refresh');
+assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Grade 11 subject/group edits must trigger immediate conflict feedback too');
+assert.match(html, /shiftFrom < today/,
+  'Emergency rescheduling must reject a start date in the past');
+
+
+assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?\[data-field="stageId"\][\s\S]*?updateScheduleConflictFeedback\(\)/,
+  'Changing an exam stage must immediately recheck committee collisions before saving');
+
+
+/* Teacher workload extremes and optimizer details are computed from live assignment metrics. */
+assert.match(html, /id="results-fairness-extremes"/,
+  'Results must include the factual highest/lowest workload panel');
+for (const id of ['results-top-hours','results-bottom-hours','results-top-days','results-bottom-days']) {
+  assert.ok(html.includes('id="' + id + '"'), 'Missing workload ranking container ' + id);
+}
+assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.slice\(\)\.sort/,
+  'Workload hour rankings must derive from actual teacher statistics');
+assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
+  'Workload day rankings must derive from actual teacher duty-day sets');
+assert.match(html, /state\.lastOptimizationDiagnostics = bestResult\.optimizationDiagnostics/,
+  'The successful distribution must expose the diagnostics returned by the allocation engine');
+assert.match(html, /acceptedExchangeCount/,
+  'Pass 5 must report the actual number of accepted pairwise exchanges');
+assert.match(html, /lastAcceptedExchangeType/,
+  'Pass 5 must describe the type of its last accepted swap');
+assert.match(html, /acceptanceRule:/,
+  'Pass 5 must expose its non-regression acceptance criteria');
+assert.match(html, /results-optimization-note/,
+  'The results panel must display the optimizer diagnostics to the administrator');
+
+
+assert.match(html, /empty\.classList\.toggle\("hidden", records\.length > 0 \|\| Boolean\(todayTimerMarkup\)\)/,
+  'A schedule-only today timer must not be accompanied by an empty or vacancy message');
+assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
+  'Today timers must not clutter a teacher/subject search result');
+
+
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade9"\] h3\{color:#0D9488/,
+  'Grade 9 home-card titles must use the teal brand tone in the light theme');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
+  'Grade 10 home-card titles must use the blue brand tone in the light theme');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade11"\] h3\{color:#7C3AED/,
+  'Grade 11 home-card titles must use the violet brand tone in the light theme');
+
+
+assert.match(html, /body\.theme-light:not\(\.exam-committees-viewer\)\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
+  'The actual light-mode app canvas must use the requested three-color gradient after all legacy overrides');
+assert.match(html, /html\.exam-committees-viewer body\.theme-light\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
+  'The committee viewer light theme must use the same requested canvas gradient');
+assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade9"\][\s\S]*?linear-gradient\(145deg,#134E4A/,
+  'Grade 9 dark home card must use teal rather than the legacy blue palette');
+assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade10"\][\s\S]*?linear-gradient\(145deg,#1E3A8A/,
+  'Grade 10 dark home card must use the blue brand palette');
+assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\][\s\S]*?linear-gradient\(145deg,#4C1D95/,
+  'Grade 11 dark home card must use the violet brand palette');
 
 console.log('Exam committees view separation tests passed.');

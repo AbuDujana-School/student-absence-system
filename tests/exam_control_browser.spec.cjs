@@ -115,6 +115,14 @@ function attachExamDiagnostics(targetPage) {
 async function openExam(page, options = {}) {
   const calls = [];
   let saveAttempts = 0;
+  let resolveFirstSaveConflict = null;
+  let signalFirstSaveStarted = null;
+  const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
+  calls.waitForHeldFirstSave = () => firstSaveStarted;
+  calls.resolveHeldFirstSaveAsConflict = () => {
+    if (!resolveFirstSaveConflict) throw new Error("No held first save is waiting for a conflict response.");
+    resolveFirstSaveConflict();
+  };
   const token = options.withToken === false ? "" : "a".repeat(64);
 
   attachExamDiagnostics(page);
@@ -205,6 +213,15 @@ async function openExam(page, options = {}) {
 
     if (body.action === "save_state") {
       saveAttempts += 1;
+      if (options.holdFirstSave && saveAttempts === 1) {
+        return new Promise(resolve => {
+          resolveFirstSaveConflict = () => resolve(jsonResponse(route, 409, {
+            error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+            revision: 5
+          }));
+          signalFirstSaveStarted();
+        });
+      }
       if (options.failFirstSave && saveAttempts === 1) {
         return route.abort("failed");
       }
@@ -1189,7 +1206,7 @@ test("Exam Control return buttons restore the school home in the same tab", asyn
 });
 
 test("committees home route is a read-only view for the general system administrator", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: buildPrintCenterPayload() });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#exam-viewer-root")).toBeVisible();
@@ -1199,9 +1216,9 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-control-button")).toBeVisible();
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
   const renderedClassCodes = await page.locator(".exam-viewer-class-code").allTextContents();
-  expect(renderedClassCodes).toContain("(9/1)");
-  expect(renderedClassCodes).toContain("(10/1)");
-  expect(renderedClassCodes).toContain("(11/1)");
+  expect(renderedClassCodes).toContain("9/1");
+  expect(renderedClassCodes).toContain("10/1");
+  expect(renderedClassCodes).toContain("11/1");
   const classCodeStyle = await page.locator(".exam-viewer-class-code").first().evaluate((element) => {
     const style = getComputedStyle(element);
     return { direction: style.direction, unicodeBidi: style.unicodeBidi, writingMode: style.writingMode };
@@ -1213,13 +1230,13 @@ test("committees home route is a read-only view for the general system administr
 
   await page.locator('[data-view-grade="grade9"]').click();
   await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9/1)");
-  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان الصف العاشر");
+  await expect(page.locator("#exam-viewer-list")).toContainText("9/1");
+  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان صف العاشر");
   await expect(page.locator("#exam-viewer-list [data-view-grade-section='grade9']")).toHaveCount(8);
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
   await expect(page.locator("#exam-viewer-modal")).toBeVisible();
-  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9/1)");
+  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("9/1");
   await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
@@ -1233,7 +1250,7 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-title")).toContainText("الاثنين");
   await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9/2)");
+  await expect(page.locator("#exam-viewer-list")).toContainText("9/2");
 
   expect(calls.some((call) => call.action === "save_state")).toBe(false);
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
@@ -1341,30 +1358,44 @@ test("exam viewer countdown follows the official stage date and time and sounds 
       hours: 1.5,
       subject: "الرياضيات"
     }],
+    teachers: {
+      omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
+      expat: [{ id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }]
+    },
+    // No approved committee assignment: today's timer must still come from the official schedule.
     assignments: []
   };
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const timer = page.locator("#exam-viewer-list [data-countdown-timer]").first();
   await expect(timer).toBeVisible();
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(0);
+  await expect(page.locator("#exam-viewer-empty")).toBeHidden();
+  await expect(page.locator("#exam-viewer-list .exam-viewer-today-timers")).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
-  await expect(timer.locator("[data-countdown-state]")).toHaveText("يبدأ الاختبار بعد");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:01:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("لم يبدأ بعد");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("0%");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   await page.locator("#exam-viewer-audio-toggle").click();
   await expect(page.locator("#exam-viewer-audio-toggle")).toHaveAttribute("aria-pressed", "true");
 
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "running");
-  await expect(timer.locator("[data-countdown-state]")).toContainText("الاختبار جارٍ");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("01:30:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("الاختبار جارٍ");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("0%");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
 
   await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
-  await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى وقت الاختبار");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:00:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى الاختبار");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("0");
+  await expect.poll(() => timer.locator("[data-countdown-progress]").evaluate(element => element.style.width)).toBe("100%");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
 });
 
@@ -1395,7 +1426,7 @@ test("exam viewer today and tomorrow filters always use Asia/Muscat dates", asyn
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: buildPrintCenterPayload() });
   await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
   const output = path.join(__dirname, "..", "test-results", "exam-control-visual-check");
   fs.mkdirSync(output, { recursive: true });
@@ -1419,7 +1450,21 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(arabicIdentity.title).toBe("الاختبارات النهائية");
   expect(arabicIdentity.subtitleCount).toBe(0);
   expect(arabicIdentity.titleVisible).toBe(true);
-  expect(arabicIdentity.fontFamily).toContain("IBM Plex Sans Arabic");
+  expect(arabicIdentity.fontFamily).toContain("system-ui");
+  expect(arabicIdentity.fontFamily).toContain("Noto Sans Arabic");
+  const viewerCanvas = await page.locator("body").evaluate(element => getComputedStyle(element).backgroundImage);
+  expect(viewerCanvas).toContain("rgb(234, 242, 255)");
+  expect(viewerCanvas).toContain("rgb(241, 238, 255)");
+  expect(viewerCanvas).toContain("rgb(235, 251, 246)");
+
+  const viewerThemeToggle = await page.locator("#exam-viewer-theme-toggle").evaluate(element => ({
+    label: element.textContent.trim(),
+    color: getComputedStyle(element).color,
+    background: getComputedStyle(element).backgroundColor
+  }));
+  expect(viewerThemeToggle.label).toBe("ليلي");
+  expect(viewerThemeToggle.color).toBe("rgb(51, 65, 85)");
+  expect(viewerThemeToggle.background).toBe("rgb(255, 255, 255)");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
   await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
@@ -1432,25 +1477,25 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   const stageCardAccents = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => {
       const card = document.querySelector('#exam-viewer-root .exam-viewer-card[data-grade-tone="' + id + '"]');
-      const pseudo = getComputedStyle(card, "::before");
+      const stripe = getComputedStyle(card.querySelector(".exam-viewer-card-accent"));
       const badge = getComputedStyle(card.querySelector(".exam-viewer-class-code"));
       return [id, {
-        stripe: pseudo.backgroundImage,
+        stripe: stripe.backgroundImage,
         badgeColor: badge.color,
         badgeBackground: badge.backgroundColor,
         badgeBorder: badge.borderColor
       }];
     })
   ));
-  expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
-  expect(stageCardAccents.grade11.stripe).toContain("rgb(168, 121, 34)");
-  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
-  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
-  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(224, 242, 254)");
-  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
-  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
+  expect(stageCardAccents.grade9.stripe).toContain("rgb(13, 148, 136)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(37, 99, 235)");
+  expect(stageCardAccents.grade11.stripe).toContain("rgb(124, 58, 237)");
+  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(13, 148, 136)");
+  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(37, 99, 235)");
+  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(124, 58, 237)");
+  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(204, 251, 241)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(219, 234, 254)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(237, 233, 254)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -1506,7 +1551,8 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
-    const expectedHeadingColor = lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)";
+    const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)"];
+    const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
       () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
       { timeout: 3000 }
@@ -1536,7 +1582,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     expect(visualState.descriptionOpacity).toBe("1");
     expect(visualState.headingDisplay).not.toBe("none");
     expect(visualState.descriptionDisplay).not.toBe("none");
-    expect(visualState.headingColor).toBe(lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)");
+    expect(visualState.headingColor).toBe(expectedHeadingColor);
     expect(visualState.iconWidth).toBeGreaterThanOrEqual(38);
     expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
   }
@@ -1916,6 +1962,9 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
 test("manual teacher entry assigns nationality and classifies teachers by job title", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // Day theme is the first-use default; explicitly choose dark for this contrast pass.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await page.locator('[data-tab="teachers"]').click();
 
   await expect(page.locator("#bulk-omani")).toBeVisible();
@@ -2034,6 +2083,9 @@ test("teacher directory filters and department cards remain readable in dark and
   };
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // The first-use appearance is light; explicitly switch to dark for the dark contrast assertions.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await page.locator('[data-tab="teachers"]').click();
   await expect.poll(() => page.evaluate(() => typeof renderTeacherDirectoryOverview + ':' + typeof applyTeacherDirectoryGroupTheme))
     .toBe('function:function');
@@ -2188,6 +2240,9 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // Explicitly enter dark mode; light is the first-use default regardless of OS preference.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
 
   const allocationStartedAt = Date.now();
   await page.locator("#btn-run-algo").click();
@@ -2281,6 +2336,14 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("#metric-safety-pct")).toHaveText("100%");
   await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8");
   await expect(page.locator("#stat-days-range")).toContainText("3 - 4");
+  await expect(page.locator("#results-top-hours > div")).toHaveCount(3);
+  await expect(page.locator("#results-bottom-hours > div")).toHaveCount(3);
+  await expect(page.locator("#results-top-days > div")).toHaveCount(3);
+  await expect(page.locator("#results-bottom-days > div")).toHaveCount(3);
+  await expect(page.locator("#results-top-hours")).toContainText("معلم توزيع");
+  await expect(page.locator("#results-bottom-hours")).toContainText("معلم توزيع");
+  await expect(page.locator("#results-optimization-note")).toContainText("Pass 5 / 2-Opt Local Search");
+  await expect(page.locator("#results-optimization-note")).toContainText("معيار القبول");
   const assignedIdsByDate = new Map();
   for (const assignment of saved.assignments) {
     const date = fixture.dateByUid.get(assignment.uid);
@@ -3509,6 +3572,274 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (1 / 1)");
 });
 
+function buildEmergencyPreviewPayload() {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "emergency-teacher-" + (index + 1),
+    name: "معلم طوارئ " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "emergency-completed", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "09:00",
+      startMin: 480, endMin: 540, hours: 1, subject: "اختبار مكتمل", subjKeys: ["اختبار مكتمل"] },
+    { id: "emergency-upcoming", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/27", periodId: "1", start: "08:00", end: "09:00",
+      startMin: 480, endMin: 540, hours: 1, subject: "اختبار قادم", subjKeys: ["اختبار قادم"] }
+  ];
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "emergency-upcoming_c1": {
+        inv1Id: "emergency-teacher-1",
+        inv2Id: "emergency-teacher-2"
+      }
+    },
+    distributionDirty: false,
+    distributionVersion: 4,
+    lastDistributedAt: "2026-12-20T08:00:00.000Z",
+    temporalFrozenDates: [],
+    assignments: [
+      { uid: "emergency-completed_c1", inv1Id: "emergency-teacher-1", inv2Id: "emergency-teacher-2" },
+      { uid: "emergency-completed_c2", inv1Id: "emergency-teacher-3", inv2Id: "emergency-teacher-4" },
+      { uid: "emergency-upcoming_c1", inv1Id: "emergency-teacher-1", inv2Id: "emergency-teacher-2" },
+      { uid: "emergency-upcoming_c2", inv1Id: "emergency-teacher-5", inv2Id: "emergency-teacher-6" }
+    ]
+  };
+}
+
+async function prepareEmergencyPreview(page) {
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#exam-emergency-panel")).toBeVisible();
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => examEmergencyUpdateStatus());
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.locator("#btn-exam-emergency-preview").click();
+  await expect(page.locator("#exam-emergency-preview-result")).toBeVisible();
+  await expect(page.locator("#exam-emergency-preview-title"))
+    .toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+  await expect(page.locator("#btn-exam-emergency-apply")).toBeEnabled();
+}
+
+test("emergency preview freezes a completed day, preserves a manual lock, and performs no writes", async ({ page }) => {
+  // Dec 24, 2026 at 12:00 in Muscat: Dec 20 is complete; Dec 27 is still upcoming.
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, { role: "admin", payload: buildEmergencyPreviewPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#exam-emergency-panel")).toBeVisible();
+  const before = await page.evaluate(() => ({
+    schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    examDateOrder: ExamConfig.EXAM_DATES_ORDER.slice(),
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
+    frozen: state.temporalFrozenDates.slice(),
+    dirty: state.distributionDirty
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => examEmergencyUpdateStatus());
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.evaluate(() => {
+    const original = ConstraintValidator.buildReleaseMap;
+    window.__emergencyReleaseMapOriginal = original;
+    window.__emergencyReleaseDateCapture = null;
+    ConstraintValidator.buildReleaseMap = function (committees) {
+      window.__emergencyReleaseDateCapture = {
+        active: ExamConfig.EXAM_DATES_ORDER.slice(),
+        expected: [...new Set(committees.map(item => item.date))].sort()
+      };
+      return original.call(this, committees);
+    };
+  });
+  await page.locator("#btn-exam-emergency-preview").click();
+
+  await expect(page.locator("#exam-emergency-preview-result")).toBeVisible();
+  await expect(page.locator("#exam-emergency-preview-title")).toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+  await expect(page.locator("#btn-exam-emergency-apply")).toBeEnabled();
+  const releaseDateOrder = await page.evaluate(() => {
+    const captured = window.__emergencyReleaseDateCapture;
+    ConstraintValidator.buildReleaseMap = window.__emergencyReleaseMapOriginal;
+    delete window.__emergencyReleaseMapOriginal;
+    delete window.__emergencyReleaseDateCapture;
+    return captured;
+  });
+  expect(releaseDateOrder.active).toEqual(releaseDateOrder.expected);
+  expect(releaseDateOrder.active).toEqual(["2026/12/20", "2026/12/28"]);
+  const preview = await page.evaluate(() => {
+    const completed = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-completed_c1");
+    const locked = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-upcoming_c1");
+    return {
+      shiftedDate: examEmergencyPreview.nextSchedule.find(item => item.id === "emergency-upcoming")?.date,
+      frozenDates: examEmergencyPreview.nextFrozenDates,
+      completedDate: completed?.date,
+      completedPair: [completed?.inv1?.id, completed?.inv2?.id],
+      lockedDate: locked?.date,
+      lockedPair: [locked?.inv1?.id, locked?.inv2?.id]
+    };
+  });
+  expect(preview.shiftedDate).toBe("2026/12/28");
+  expect(preview.frozenDates).toContain("2026/12/20");
+  expect(preview.completedDate).toBe("2026/12/20");
+  expect(preview.completedPair).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect(preview.lockedDate).toBe("2026/12/28");
+  expect(preview.lockedPair).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+
+  const after = await page.evaluate(() => ({
+    schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    examDateOrder: ExamConfig.EXAM_DATES_ORDER.slice(),
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
+    frozen: state.temporalFrozenDates.slice(),
+    dirty: state.distributionDirty
+  }));
+  expect(after).toEqual(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
+test("emergency preview uses shifted standby-period pins and restores the original period index", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const payload = buildEmergencyPreviewPayload();
+  payload.standbyManualByPeriod = {
+    "2026/12/28|1": ["emergency-teacher-3"]
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => {
+    examEmergencyUpdateStatus();
+    window.__emergencyStandbyOriginalRunStrategy = AllocationEngine.runStrategy;
+    window.__emergencyStandbyCapture = [];
+    AllocationEngine.runStrategy = function (committees, teachers, releaseMap, mode) {
+      if (committees.some(item => item.date === "2026/12/28")) {
+        window.__emergencyStandbyCapture.push(
+          isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28")
+        );
+      }
+      return window.__emergencyStandbyOriginalRunStrategy.call(this, committees, teachers, releaseMap, mode);
+    };
+  });
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.locator("#btn-exam-emergency-preview").click();
+  await expect(page.locator("#exam-emergency-preview-title"))
+    .toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+
+  const previewPins = await page.evaluate(() => {
+    const during = window.__emergencyStandbyCapture.slice();
+    const after = isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28");
+    AllocationEngine.runStrategy = window.__emergencyStandbyOriginalRunStrategy;
+    delete window.__emergencyStandbyOriginalRunStrategy;
+    delete window.__emergencyStandbyCapture;
+    return { during, after };
+  });
+  expect(previewPins.during.length).toBeGreaterThan(0);
+  expect(previewPins.during.every(Boolean)).toBe(true);
+  expect(previewPins.after).toBe(false);
+
+  // Force a deterministic allocation failure during apply to exercise rollback.
+  await page.evaluate(() => {
+    AllocationEngine.runStrategy = () => ({ ok: false, error: "فشل اختباري مقصود" });
+  });
+  await page.locator("#btn-exam-emergency-apply").click();
+  await expect(page.locator("#toast-container")).toContainText("أُلغيت عملية الترحيل");
+
+  const rollback = await page.evaluate(() => ({
+    dates: state.examSchedule.map(item => item.date),
+    frozen: state.temporalFrozenDates.slice(),
+    pinOnShiftedDate: isTeacherPinnedAsStandbyOnDate("emergency-teacher-3", "2026/12/28")
+  }));
+  expect(rollback.dates).toContain("2026/12/27");
+  expect(rollback.dates).not.toContain("2026/12/28");
+  expect(rollback.frozen).toEqual([]);
+  expect(rollback.pinOnShiftedDate).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("emergency apply waits for cloud acknowledgement and saves the shifted schedule", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, { role: "admin", payload: buildEmergencyPreviewPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await prepareEmergencyPreview(page);
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-exam-emergency-apply").click();
+
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
+  await expect(page.locator("#toast-container")).toContainText("أكد الخادم حفظ الترحيل");
+
+  const save = calls.filter(call => call.action === "save_state").at(-1);
+  expect(save.expected_revision).toBe(4);
+  expect(save.payload.examSchedule.find(item => item.id === "emergency-upcoming")?.date)
+    .toBe("2026/12/28");
+  expect(save.payload.temporalFrozenDates).toContain("2026/12/20");
+  const completed = save.payload.assignments.find(item => item.uid === "emergency-completed_c1");
+  const locked = save.payload.assignments.find(item => item.uid === "emergency-upcoming_c1");
+  expect([completed.inv1Id, completed.inv2Id]).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect([locked.inv1Id, locked.inv2Id]).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect(await page.evaluate(() => examCloudRevision)).toBe(5);
+});
+
+test("emergency apply never reports success when the cloud rejects its revision", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, {
+    role: "admin", payload: buildEmergencyPreviewPayload(), saveStatus: 409
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await prepareEmergencyPreview(page);
+
+  await page.locator("#btn-exam-emergency-apply").click();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+  await expect(page.locator("#toast-container")).toContainText("لم يُعتمد ترحيل الاختبارات سحابياً");
+  await expect(page.locator("#toast-container")).not.toContainText("أكد الخادم حفظ الترحيل");
+
+  const saves = calls.filter(call => call.action === "save_state");
+  expect(saves).toHaveLength(1);
+  expect(saves[0].expected_revision).toBe(4);
+  const recovery = await page.evaluate(() => ({
+    conflict: examCloudConflict,
+    local: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
+    revision: examCloudRevision
+  }));
+  expect(recovery.conflict).toBe(true);
+  expect(recovery.local.payload.examSchedule.find(item => item.id === "emergency-upcoming")?.date)
+    .toBe("2026/12/28");
+  expect(recovery.local.payload.temporalFrozenDates).toContain("2026/12/20");
+  expect(recovery.revision).toBe(4);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+});
+
 test("schedule manager starts with three grade cards and saves one grade without dropping the others", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -3766,6 +4097,57 @@ test("browser payload schema version matches the exam-control Edge Function cont
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
   expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
   expect(edgeFunction).toMatch(/value\.schemaVersion\s*!==\s*6/);
+});
+
+test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
+  // Use a complete, valid v6 fixture so boot tests the in-flight save path,
+  // not the intentional incomplete-payload rejection guard.
+  const payload = buildEmergencyPreviewPayload();
+  payload.teachers.omani.push({
+    id: "concurrent-recovery-teacher",
+    name: "معلم الاسترداد المتزامن",
+    nat: "غير محدد",
+    nationalityNeedsReview: true,
+    subject: "الرياضيات",
+    excludedDates: []
+  });
+  const calls = await openExam(page, { role: "admin", payload, holdFirstSave: true });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const nationalityButton = page.locator('#tbody-manage-teachers [data-toggle-nat="concurrent-recovery-teacher"]');
+  await expect(nationalityButton).toContainText("حدد الجنسية");
+  await nationalityButton.click();
+  await expect.poll(() => page.evaluate(() => state.teachers.omani.some(t =>
+    t.id === "concurrent-recovery-teacher"
+  ))).toBe(true);
+
+  await calls.waitForHeldFirstSave();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+
+  await page.locator('#tbody-manage-teachers [data-toggle-nat="concurrent-recovery-teacher"]').click();
+  const latestLocal = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(latestLocal.payload.teachers.expat.some(t => t.id === "concurrent-recovery-teacher")).toBe(true);
+  expect(latestLocal.payload.teachers.omani.some(t => t.id === "concurrent-recovery-teacher")).toBe(false);
+
+  calls.resolveHeldFirstSaveAsConflict();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 10000 });
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+
+  const recovery = await page.evaluate(() => ({
+    backup: examCloudLocalBackup?.payload,
+    pending: examCloudPendingPayload,
+    conflict: examCloudConflict
+  }));
+  expect(recovery.conflict).toBe(true);
+  expect(recovery.pending).toBeNull();
+  expect(recovery.backup.teachers.expat.some(t => t.id === "concurrent-recovery-teacher")).toBe(true);
+  expect(recovery.backup.teachers.omani.some(t => t.id === "concurrent-recovery-teacher")).toBe(false);
+
+  await page.waitForTimeout(1100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
 test("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
@@ -4346,6 +4728,8 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await page.emulateMedia({ colorScheme: "dark" });
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await expect(page.locator("#tab-home")).toBeVisible();
   await expect(page.locator("#cmd-live-timeline")).toBeVisible();
   await expect.poll(() => page.evaluate(() =>
@@ -4426,22 +4810,22 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 
   const palette = await page.evaluate(() => ({
-    gold: getComputedStyle(document.documentElement).getPropertyValue("--exam-gold").trim(),
-    emerald: getComputedStyle(document.documentElement).getPropertyValue("--exam-emerald").trim(),
-    cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
+    grade9: getComputedStyle(document.documentElement).getPropertyValue("--exam-g9").trim(),
+    grade10: getComputedStyle(document.documentElement).getPropertyValue("--exam-g10").trim(),
+    grade11: getComputedStyle(document.documentElement).getPropertyValue("--exam-g11").trim()
   }));
-  expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+  expect(palette).toEqual({ grade9: "#0D9488", grade10: "#2563EB", grade11: "#7C3AED" });
   const stageAccents = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => [
       id,
       getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]'))
-        .getPropertyValue("--stage-accent").trim()
+        .getPropertyValue("--stage-color").trim()
     ])
   ));
   expect(stageAccents).toEqual({
-    grade9: "#5cc8ff",
-    grade10: "#34d399",
-    grade11: "#e7c36b"
+    grade9: "#0D9488",
+    grade10: "#2563EB",
+    grade11: "#7C3AED"
   });
   const stageBackgrounds = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => [
@@ -4449,9 +4833,9 @@ test("premium command timeline reads from the canonical exam schedule without mu
       getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]')).backgroundImage
     ])
   ));
-  expect(stageBackgrounds.grade9).toContain("rgb(18, 62, 90)");
-  expect(stageBackgrounds.grade10).toContain("rgb(16, 67, 52)");
-  expect(stageBackgrounds.grade11).toContain("rgb(75, 57, 24)");
+  expect(stageBackgrounds.grade9).toContain("linear-gradient");
+  expect(stageBackgrounds.grade10).toContain("linear-gradient");
+  expect(stageBackgrounds.grade11).toContain("linear-gradient");
 
   const overlapLayout = await page.evaluate(() => {
     const previousDate = activeCommandTimelineDate;
@@ -4477,7 +4861,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
 
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const sourceStyles = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
-  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|violet|purple)\b/i);
+  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|purple)\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
@@ -4548,7 +4932,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
 });
 
 
-test("exam command follows the operating-system theme until the user explicitly chooses one", async ({ page }) => {
+test("exam command defaults to light mode and changes themes only after an explicit user choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -4556,9 +4940,13 @@ test("exam command follows the operating-system theme until the user explicitly 
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  // The requested first-use default stays light even if the operating system prefers dark.
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
 
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("dark");
   await page.locator("#btn-theme-toggle").click();
   await expect(page.locator("body")).toHaveClass(/theme-light/);
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");

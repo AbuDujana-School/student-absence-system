@@ -266,5 +266,11 @@ function examClassCode(grade, committeeNum) {
 
 function examClassCodeMarkup(grade, committeeNum) {
   const value = SecurityUtils.escapeHtml(examClassCode(grade, committeeNum));
-  return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en">' + value + '</bdi>';
+  const parts = value.split('/');
+  if (parts.length !== 2) {
+    return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en">' + value + '</bdi>';
+  }
+  return '<bdi class="exam-class-label-ltr" dir="ltr" lang="en"><span class="exam-class-grade">' +
+    parts[0] + '</span><span class="exam-class-separator">/</span><span class="exam-class-section">' +
+    parts[1] + '</span></bdi>';
 }

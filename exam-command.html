@@ -7,13 +7,10 @@
   <title>غرفة عمليات الاختبارات النهائية — مدرسة أبو دجانة الأنصاري</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-external-styles-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261212-visual-emergency-10" />
 
   
 
@@ -26,7 +23,7 @@
 
 
 </head>
-<body class="flex flex-col exam-booting">
+<body class="flex flex-col exam-booting theme-light">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
     <div class="glass-panel rounded-3xl p-7 max-w-md w-full text-center space-y-4" style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px)">
       <div class="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center text-3xl" style="background:linear-gradient(135deg,#14b8a6,#047857)">🎓</div>
@@ -68,11 +65,17 @@
           </div>
           <div class="flex flex-wrap items-center gap-2"><button id="exam-viewer-audio-toggle" type="button" aria-pressed="false" class="exam-viewer-audio-toggle">♫ تفعيل التنبيه الصوتي</button><span id="exam-viewer-count" class="rounded-full px-4 py-2 text-sm font-black text-teal-100 border border-teal-300/30" style="background:rgba(13,148,136,.18)">0 لجنة</span></div>
         </div>
-        <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
+        <div id="exam-viewer-summary-strip" class="exam-viewer-summary-strip" aria-label="ملخص اللجان حسب الصف">
+          <article class="exam-viewer-summary-card" data-summary-tone="all"><span>إجمالي اللجان</span><strong id="ev-sum-total">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade9"><span>الصف التاسع</span><strong id="ev-sum-g9">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade10"><span>الصف العاشر</span><strong id="ev-sum-g10">0</strong></article>
+          <article class="exam-viewer-summary-card" data-summary-tone="grade11"><span>الصف الحادي عشر</span><strong id="ev-sum-g11">0</strong></article>
+        </div>
+                <div id="exam-viewer-grade-filters" class="flex flex-wrap gap-2" aria-label="تصفية الصفوف">
           <button type="button" data-view-grade="all" aria-pressed="true" class="exam-viewer-filter is-active">جميع الصفوف</button>
-          <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">الصف التاسع</button>
-          <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">الصف العاشر</button>
-          <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">الصف الحادي عشر</button>
+          <button type="button" data-view-grade="grade9" aria-pressed="false" class="exam-viewer-filter">لجان صف التاسع</button>
+          <button type="button" data-view-grade="grade10" aria-pressed="false" class="exam-viewer-filter">لجان صف العاشر</button>
+          <button type="button" data-view-grade="grade11" aria-pressed="false" class="exam-viewer-filter">لجان صف الحادي عشر</button>
         </div>
         <div id="exam-viewer-search-box" class="space-y-1.5">
           <label for="exam-viewer-search" class="block text-base font-extrabold text-slate-100">بحث في اسم المادة أو اسم المراقب</label>
@@ -131,11 +134,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
             <div class="text-xs font-extrabold text-emerald-800">المراقب الأول</div>
-            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div>
+            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv1-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
           <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4">
             <div class="text-xs font-extrabold text-sky-800">المراقب الثاني</div>
-            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div>
+            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv2-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
         </div>
         <p id="exam-viewer-modal-status" class="text-xs leading-6 text-slate-600"></p>
@@ -220,7 +223,7 @@
         <div>
           <div class="flex items-center gap-2 mb-1">
             <span id="modal-comm-badge" class="inline-block bg-teal-100 text-teal-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">لجنة</span>
-            <span id="modal-comm-lock-badge" class="hidden bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">🔒 مثبتة يدوياً</span>
+            <span id="modal-comm-lock-badge" class="hidden bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">🔒 مثبتة يدوياً</span>\n            <span id="modal-comm-freeze-badge" class="hidden bg-sky-100 text-sky-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">❄ يوم منجز مجمّد • قراءة فقط</span>
           </div>
           <h3 id="modal-comm-title" class="font-black text-slate-900 text-base">إدارة مراقبي اللجنة</h3>
           <p id="modal-comm-meta" class="text-xs font-bold text-slate-600 mt-0.5"></p>
@@ -496,6 +499,49 @@
 
       </div>
 
+      <section id="exam-emergency-panel" class="glass-panel rounded-2xl p-4 sm:p-5 space-y-4 border border-amber-300/30" aria-label="بروتوكول طوارئ الاختبارات">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 class="text-lg font-black text-white">بروتوكول طوارئ الاختبارات وإعادة الموازنة</h3>
+            <p class="mt-1 text-xs leading-6 text-slate-300">تجميد الأيام المنجزة بصورة مستقلة عن التثبيت اليدوي، ثم ترحيل الاختبارات القادمة ومعاينة التوزيع قبل اعتماده.</p></div>
+          <span id="exam-emergency-frozen-status" class="rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-3 py-2 text-xs font-extrabold text-emerald-100">الأيام المجمدة: 0</span>
+        </div>
+        <div class="flex flex-wrap items-end gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+          <label class="min-w-[220px] flex-1 space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">إلغاء تجميد يوم سابق</span>
+            <select id="exam-emergency-unfreeze-date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900">
+              <option value="">لا توجد أيام مجمدة</option>
+            </select>
+          </label>
+          <button id="btn-exam-emergency-unfreeze" type="button" disabled class="rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-3 text-xs font-extrabold text-amber-100 disabled:opacity-40">إلغاء التجميد الزمني</button>
+          <p class="basis-full text-[11px] leading-6 text-slate-300">إلغاء التجميد لا يلغي تثبيت أي لجنة يدوياً؛ وتبقى التغييرات بانتظار إعادة التوزيع والاعتماد.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label class="space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">تجميد الأيام المكتملة حتى</span>
+            <input id="exam-emergency-freeze-through" type="date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900" />
+          </label>
+          <label class="space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">ترحيل الاختبارات ابتداءً من</span>
+            <input id="exam-emergency-shift-from" type="date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900" />
+          </label>
+          <label class="space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">اتجاه الترحيل</span>
+            <select id="exam-emergency-shift-days" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900">
+              <option value="1">تأجيل يوم واحد (+1)</option><option value="-1">تقديم يوم واحد (−1)</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p id="exam-emergency-input-status" class="text-xs leading-6 text-slate-300" role="status" aria-live="polite">سيتم احتساب اليوم مكتملاً فقط بعد انتهاء جميع اختباراته ووجود مراقبين محفوظين لكل لجانه.</p>
+          <button id="btn-exam-emergency-preview" type="button" class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3 text-xs font-black text-slate-950 shadow-lg">معاينة الترحيل والتوزيع</button>
+        </div>
+        <div id="exam-emergency-preview-result" class="hidden rounded-2xl border border-sky-300/30 bg-sky-500/10 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2"><strong id="exam-emergency-preview-title" class="text-sm font-black text-white">نتيجة المعاينة</strong><span id="exam-emergency-preview-badge" class="text-xs font-extrabold text-sky-100"></span></div>
+          <p id="exam-emergency-preview-details" class="text-xs leading-7 text-slate-100"></p>
+          <ul id="exam-emergency-preview-warnings" class="text-xs leading-6 text-amber-100 list-disc pr-5"></ul>
+          <div class="flex flex-wrap gap-2 justify-end">
+            <button id="btn-exam-emergency-cancel" type="button" class="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white">إلغاء المعاينة</button>
+            <button id="btn-exam-emergency-apply" type="button" disabled class="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white disabled:opacity-40">اعتماد الترحيل وإعادة الموازنة</button>
+          </div>
+        </div>
+      </section>
+
       <div class="glass-panel rounded-2xl p-4 space-y-3">
         <h3 class="font-black text-white">اختر المرحلة الدراسية</h3>
         <div id="schedule-stage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
@@ -625,13 +671,13 @@
 
       <!-- 3 Luxury Stage Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade9" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group" data-stage="grade9">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">9</span>
               <span id="home-badge-g9" class="bg-sky-400/20 text-sky-200 border border-sky-300/30 px-3 py-1 rounded-full text-xs font-extrabold">6 لجان ثابتة</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان الصف التاسع</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان صف التاسع</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 1 (تاسع 1)</strong> إلى <strong>لجنة 6 (تاسع 6)</strong> • المواد والمواعيد وفق الجدول الرسمي.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-sky-200 font-extrabold text-sm">
@@ -640,13 +686,13 @@
           </div>
         </button>
 
-        <button data-open-stage="grade10" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade10" data-stage="grade10" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">10</span>
               <span id="home-badge-g10" class="bg-sky-400/20 text-sky-200 border border-sky-300/30 px-3 py-1 rounded-full text-xs font-extrabold">8 لجان ثابتة</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان الصف العاشر</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان صف العاشر</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 7 (عاشر 1)</strong> إلى <strong>لجنة 14 (عاشر 8)</strong> • المواد والمواعيد وفق الجدول الرسمي.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-sky-200 font-extrabold text-sm">
@@ -655,13 +701,13 @@
           </div>
         </button>
 
-        <button data-open-stage="grade11" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
+        <button data-open-stage="grade11" data-stage="grade11" class="stage-card text-right glass-panel rounded-3xl p-6 flex flex-col justify-between min-h-[230px] cursor-pointer group">
           <div>
             <div class="flex items-center justify-between mb-4">
               <span class="w-14 h-14 rounded-2xl bg-teal-500/30 border border-teal-300/40 flex items-center justify-center text-2xl font-black text-teal-200 shadow-inner">11</span>
               <span id="home-badge-g11" class="bg-amber-400/20 text-amber-200 border border-amber-300/40 px-3 py-1 rounded-full text-xs font-extrabold">7 لجان • اختياري</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-teal-200 transition">لجان الصف الحادي عشر</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-teal-200 transition">لجان صف الحادي عشر</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 15 (حادي عشر 1)</strong> إلى <strong>لجنة 21 (حادي عشر 7)</strong> • المواد والفترات وفق الجدول الرسمي، مع ضبط الاختياري.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-teal-200 font-extrabold text-sm">
@@ -691,15 +737,15 @@
             → لوحة القيادة
           </button>
           <div>
-            <h2 id="stage-title" class="text-xl font-black text-white">لجان الصف التاسع</h2>
+            <h2 id="stage-title" class="text-xl font-black text-white">لجان صف التاسع</h2>
             <p id="stage-subtitle" class="text-xs text-slate-300"></p>
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button data-open-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">التاسع (1–6)</button>
-          <button data-open-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">العاشر (7–14)</button>
-          <button data-open-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">الحادي عشر (15–21)</button>
+          <button data-open-stage="grade9" data-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف التاسع (1–6)</button>
+          <button data-open-stage="grade10" data-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف العاشر (7–14)</button>
+          <button data-open-stage="grade11" data-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الحادي عشر (15–21)</button>
         </div>
       </div>
 
@@ -858,6 +904,35 @@
       </div>
 
       <div id="results-content" class="hidden space-y-5">
+        <section id="results-fairness-actionbar" class="exam-results-actionbar" aria-label="مؤشر فجوة العدالة">
+          <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
+          <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
+          <div><span>اللجان المثبتة يدوياً</span><strong id="results-locked-count">0</strong></div><div><span>الأيام المجمدة زمنياً</span><strong id="results-frozen-count">0</strong></div>
+          <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
+        </section>
+        <section id="results-fairness-extremes" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="أعلى وأقل نصاب للمعلمين">
+          <div><h3 class="font-black text-white">مقارنة أعلى وأقل أنصبة المراقبة</h3><p class="text-xs text-slate-300">الأسماء والأرقام محسوبة من التكليفات الفعلية، مع فصل الساعات عن أيام المراقبة.</p></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <article class="rounded-xl border border-rose-300/30 bg-rose-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-rose-200">أعلى 3 معلمين في الساعات</h4><div id="results-top-hours" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-teal-300/30 bg-teal-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-teal-200">أقل 3 معلمين في الساعات</h4><div id="results-bottom-hours" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-amber-300/30 bg-amber-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-amber-200">أعلى 3 معلمين في أيام المراقبة</h4><div id="results-top-days" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-blue-300/30 bg-blue-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-blue-200">أقل 3 معلمين في أيام المراقبة</h4><div id="results-bottom-days" class="space-y-1.5"></div>
+            </article>
+          </div>
+          <p id="results-optimization-note" class="rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-6 text-slate-200" role="status" aria-live="polite">يتم تحديث تفاصيل التحسين بعد تشغيل محرك التوزيع.</p>
+        </section>
+        <section id="results-heatmap-panel" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="الخريطة الحرارية لتوازن المعلمين">
+          <div><h3 class="font-black text-white">الخريطة الحرارية لتوازن المعلمين</h3><p class="text-xs text-slate-300">تكليفات المراقبة الفعلية حسب المعلم واليوم.</p></div>
+          <div id="results-heatmap-grid" class="exam-heatmap-scroll"></div>
+        </section>
+
         <!-- Real Computed Fairness Metrics (4 Indicators) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="glass-panel rounded-2xl p-4">
@@ -1031,17 +1106,17 @@
   <!-- Official A4 Print Area -->
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
-  <script src="./exam-command-core.js?v=20261212-core-5"></script>
+  <script src="./exam-command-core.js?v=20261212-core-6"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-rules-3"></script>
-<script src="./exam-command-viewer.js?v=20261212-viewer-1"></script>
+<script src="./exam-command-viewer.js?v=20261212-viewer-6"></script>
 <script src="./exam-command-reports.js?v=20261212-reports-4"></script>
-<script src="./exam-command-allocation.js?v=20261212-allocation-1"></script>
+<script src="./exam-command-allocation.js?v=20261212-allocation-3"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261212-dashboard-1"></script>
-<script src="./exam-command-results-view.js?v=20261212-results-view-1"></script>
-<script src="./exam-command-management-view.js?v=20261212-management-view-3"></script>
+<script src="./exam-command-dashboard.js?v=20261212-dashboard-3"></script>
+<script src="./exam-command-results-view.js?v=20261212-results-view-3"></script>
+<script src="./exam-command-management-view.js?v=20261212-management-view-5"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
 <script src="./exam-command-cloud.js?v=20261212-cloud-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-1"></script>
@@ -1072,12 +1147,14 @@
       releaseMap: {},
       gradingReleaseSchedule: [],
       lockedCommittees: {},
+      temporalFrozenDates: [],
       auditLog: [],
       distributionDirty: false,
       distributionVersion: 1,
       lastDistributedAt: null,
       lastValidation: { ok: true, violations: [], warnings: [] },
       fairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100 },
+      lastOptimizationDiagnostics: null,
       enableGradingRelease: true,
       editingExcuseTeacherId: null,
       swapTarget: null,
@@ -1106,6 +1183,7 @@
           distributionVersion: state.distributionVersion,
           lastDistributedAt: state.lastDistributedAt,
           lockedCommittees: state.lockedCommittees,
+          temporalFrozenDates: Array.isArray(state.temporalFrozenDates) ? state.temporalFrozenDates.slice() : [],
           auditLog: state.auditLog.slice(0, 100),
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
@@ -1154,6 +1232,17 @@
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
             (item.inv2Id == null || typeof item.inv2Id === 'string')));
         if (!validAssignments) return false;
+        const validTemporalFrozenDates = parsed.temporalFrozenDates == null ||
+          (Array.isArray(parsed.temporalFrozenDates) && parsed.temporalFrozenDates.length <= 100 &&
+            parsed.temporalFrozenDates.every(value => {
+              const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || ''));
+              if (!match) return false;
+              const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+              const date = new Date(Date.UTC(year, month - 1, day, 12));
+              return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 &&
+                date.getUTCDate() === day;
+            }));
+        if (!validTemporalFrozenDates) return false;
         if (Number(parsed.schemaVersion) >= 6) {
           if (!Array.isArray(parsed.examSchedule) || parsed.examSchedule.length > 1000 ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
@@ -1230,6 +1319,9 @@
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
         if (parsed.lastDistributedAt) state.lastDistributedAt = parsed.lastDistributedAt;
         if (parsed.lockedCommittees && typeof parsed.lockedCommittees === 'object') state.lockedCommittees = parsed.lockedCommittees;
+        state.temporalFrozenDates = Array.isArray(parsed.temporalFrozenDates)
+          ? [...new Set(parsed.temporalFrozenDates.map(value => String(value).replace(/-/g, '/')))]
+          : [];
         if (Array.isArray(parsed.auditLog)) state.auditLog = parsed.auditLog;
 
         if (Array.isArray(parsed.assignments)) {
@@ -1366,6 +1458,7 @@
       );
 
       state.assignments = bestResult.committees;
+      state.lastOptimizationDiagnostics = bestResult.optimizationDiagnostics || null;
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
@@ -1396,6 +1489,7 @@
       if (!requireExamManageAccess()) return false;
       // Keep the manager gate, but invalidate the plan after every teacher-data
       // change, including before the first allocation exists.
+      state.lastOptimizationDiagnostics = null;
       state.distributionDirty = true;
       if (reason) logAudit('تعديل بيانات', `${reason} (التوزيع يحتاج إعادة احتساب)`);
       StorageManager.save();
@@ -1413,16 +1507,449 @@
     // =========================================================================
     let scheduleEditorBaseline = null;
     let scheduleManagerStageId = 'grade9';
+    let examEmergencyPreview = null;
+
+    function refreshExamEmergencyFreezeControls() {
+      const select = document.getElementById('exam-emergency-unfreeze-date');
+      const button = document.getElementById('btn-exam-emergency-unfreeze');
+      const status = document.getElementById('exam-emergency-frozen-status');
+      if (!select || !button || !status) return;
+      const current = select.value;
+      const dates = [...new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')))].sort();
+      select.innerHTML = '<option value="">اختر يوماً مجمداً...</option>' + dates.map(date =>
+        '<option value="' + SecurityUtils.escapeHtml(date) + '">' + SecurityUtils.escapeHtml(date) + '</option>'
+      ).join('');
+      if (dates.includes(current)) select.value = current;
+      button.disabled = !select.value || !dates.includes(select.value);
+      status.textContent = 'الأيام المجمدة: ' + dates.length;
+    }
+    function requestExamEmergencyUnfreeze() {
+      if (!requireExamManageAccess()) return;
+      const selected = examEmergencyDateKey(document.getElementById('exam-emergency-unfreeze-date')?.value);
+      if (!selected || !(state.temporalFrozenDates || []).some(value => examEmergencyDateKey(value) === selected)) {
+        showToast('اختر يوماً مجمداً صالحاً أولاً.', 'warning');
+        return;
+      }
+      openConfirmModal(
+        'تأكيد إلغاء التجميد الزمني',
+        'سيصبح يوم ' + selected + ' قابلاً لإعادة التوزيع عند تشغيل المحرك. لن يتم إلغاء أو تغيير أي تثبيت يدوي للجان. سيصبح التوزيع الحالي بحاجة إلى إعادة اعتماد. هل تريد المتابعة؟',
+        () => {
+          state.temporalFrozenDates = (state.temporalFrozenDates || [])
+            .filter(value => examEmergencyDateKey(value) !== selected);
+          markDistributionDirty('إلغاء التجميد الزمني ليوم ' + selected);
+          examEmergencyPreview = null;
+          document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+          refreshExamEmergencyFreezeControls();
+          renderScheduleManager();
+          if (state.assignments) renderResults();
+          showToast('أُلغي التجميد الزمني لليوم المحدد. بقيت التثبيتات اليدوية كما هي، وأصبح اليوم بانتظار إعادة التوزيع.', 'success');
+        }
+      );
+    }
+    function examEmergencyDateKey(value) {
+      return String(value || '').slice(0, 10).replace(/-/g, '/');
+    }
+    function examEmergencyInputDate(value) {
+      return String(value || '').slice(0, 10).replace(/-/g, '/');
+    }
+    function examEmergencyAddDays(dateKey, amount) {
+      const parts = examEmergencyDateKey(dateKey).split('/');
+      if (parts.length !== 3) return '';
+      const date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + Number(amount), 12));
+      return date.getUTCFullYear() + '/' + String(date.getUTCMonth() + 1).padStart(2, '0') + '/' + String(date.getUTCDate()).padStart(2, '0');
+    }
+    function examEmergencyEndEpoch(dateKey, time) {
+      const date = examEmergencyDateKey(dateKey);
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time || ''));
+      if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !match) return 0;
+      const stamp = Date.parse(date.replace(/\//g, '-') + 'T' + match[0] + ':00+04:00');
+      return Number.isFinite(stamp) ? stamp : 0;
+    }
+    function examEmergencySourceToken() {
+      return JSON.stringify({
+        version: state.distributionVersion,
+        dirty: state.distributionDirty,
+        schedule: state.examSchedule,
+        stages: state.examStages,
+        g11Selection: state.g11Selection,
+        g11CommitteeSubjects: state.g11CommitteeSubjects,
+        g11ClassSettings: state.g11ClassSettings,
+        frozen: state.temporalFrozenDates || [],
+        locks: state.lockedCommittees || {},
+        manualStandby: state.standbyManualByPeriod || {},
+        teachers: [...state.teachers.omani, ...state.teachers.expat],
+        assignments: (state.assignments || []).map(item => ({
+          uid: item.uid,
+          inv1: item.inv1?.id || null,
+          inv2: item.inv2?.id || null
+        }))
+      });
+    }
+    function examEmergencyFindScheduleConflicts(committees) {
+      const conflicts = [];
+      for (let i = 0; i < committees.length; i++) {
+        const a = committees[i];
+        for (let j = i + 1; j < committees.length; j++) {
+          const b = committees[j];
+          if (a.date !== b.date || a.stageId !== b.stageId || Number(a.committeeNum) !== Number(b.committeeNum) || a.examId === b.examId) continue;
+          if (Math.max(Number(a.startMin) || 0, Number(b.startMin) || 0) <
+              Math.min(Number(a.endMin) || 0, Number(b.endMin) || 0)) {
+            conflicts.push('تعارض زمني للشعبة ' + examClassCode(a.grade, a.committeeNum) +
+              ' يوم ' + a.date + ' بين ' + a.subject + ' و' + b.subject);
+          }
+        }
+      }
+      return [...new Set(conflicts)];
+    }
+    function getScheduleEditorConflicts() {
+      const originalSchedule = state.examSchedule;
+      const editedById = new Map();
+      document.querySelectorAll('.schedule-exam-row').forEach(row => {
+        const id = row.dataset.examId;
+        const current = originalSchedule.find(exam => exam.id === id);
+        if (!current) return;
+        const read = selector => row.querySelector(selector)?.value;
+        const stageId = read('[data-field="stageId"]') || current.stageId;
+        const stage = state.examStages.find(item => item.id === stageId);
+        const subject = String(read('[data-field="subject"]') ?? current.subject).trim();
+        const date = String(read('[data-field="date"]') || current.date).replace(/-/g, '/');
+        const start = read('[data-field="start"]') || current.start;
+        const end = read('[data-field="end"]') || current.end;
+        const startMin = scheduleTimeMinutes(start);
+        const endMin = scheduleTimeMinutes(end);
+        editedById.set(id, {
+          ...current,
+          stageId,
+          grade: stage?.label || current.grade,
+          subject,
+          date,
+          day: scheduleDateDay(date),
+          start,
+          end,
+          startMin: Number.isFinite(startMin) ? startMin : current.startMin,
+          endMin: Number.isFinite(endMin) ? endMin : current.endMin,
+          hours: Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+            ? (endMin - startMin) / 60 : current.hours,
+          periodId: (() => {
+            const value = read('[data-field="periodId"]') || '';
+            return value === 'auto' ? '' : (value || current.periodId || '');
+          })()
+        });
+      });
+      const candidateSchedule = originalSchedule.map(exam => editedById.get(exam.id) || exam);
+      try {
+        state.examSchedule = candidateSchedule;
+        return examEmergencyFindScheduleConflicts(getActiveCommittees());
+      } finally {
+        state.examSchedule = originalSchedule;
+      }
+    }
+    function updateScheduleConflictFeedback() {
+      const status = document.getElementById('schedule-save-status');
+      const saveButton = document.getElementById('btn-schedule-save');
+      if (!status || !saveButton) return;
+      const conflicts = getScheduleEditorConflicts();
+      if (conflicts.length) {
+        status.dataset.scheduleConflict = 'true';
+        status.textContent = 'لا يمكن حفظ الجدول قبل حل التعارض: ' + conflicts.slice(0, 3).join(' • ');
+        status.className = 'text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2';
+        saveButton.disabled = true;
+        saveButton.setAttribute('aria-disabled', 'true');
+        return;
+      }
+      saveButton.disabled = false;
+      saveButton.setAttribute('aria-disabled', 'false');
+      if (status.dataset.scheduleConflict === 'true') {
+        status.textContent = 'تم حل تعارضات اللجان. راجع بقية الحقول ثم احفظ الجدول الرسمي.';
+        status.className = 'text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2';
+        delete status.dataset.scheduleConflict;
+      }
+    }
+
+    function examEmergencyUpdateStatus() {
+      const freezeInput = document.getElementById('exam-emergency-freeze-through');
+      const shiftInput = document.getElementById('exam-emergency-shift-from');
+      const status = document.getElementById('exam-emergency-input-status');
+      const button = document.getElementById('btn-exam-emergency-preview');
+      const today = commandTimelineTodayKey();
+      if (freezeInput) freezeInput.max = today.replace(/\//g, '-');
+      if (shiftInput) shiftInput.min = today.replace(/\//g, '-');
+      const freezeThrough = examEmergencyInputDate(freezeInput?.value);
+      const shiftFrom = examEmergencyInputDate(shiftInput?.value);
+      const invalid = !freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom < today || shiftFrom <= freezeThrough;
+      if (button) button.disabled = invalid;
+      if (status && invalid) status.textContent = 'حدد تاريخ التجميد حتى اليوم أو قبله، واجعل تاريخ بداية الترحيل بعده.';
+      else if (status) status.textContent = 'سيُجمّد اليوم فقط إذا انتهت جميع اختباراته وكانت تكليفات مراقبيه محفوظة بالكامل.';
+      if (examEmergencyPreview) {
+        examEmergencyPreview = null;
+        document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+      }
+    }
+    function examEmergencyHasUnsavedScheduleEdits() {
+      return [...document.querySelectorAll('.schedule-exam-row')].some(row => {
+        const current = state.examSchedule.find(exam => exam.id === row.dataset.examId);
+        if (!current) return true;
+        const value = selector => row.querySelector(selector)?.value ?? '';
+        return value('[data-field="stageId"]') !== current.stageId ||
+          value('[data-field="subject"]').trim() !== current.subject ||
+          value('[data-field="date"]').replace(/-/g, '/') !== current.date ||
+          value('[data-field="start"]') !== current.start ||
+          value('[data-field="end"]') !== current.end ||
+          (() => { const selected = value('[data-field="periodId"]'); return (selected === 'auto' ? '' : selected) !== (current.periodId || ''); })();
+      });
+    }
+    function examEmergencyPreviewShift() {
+      if (!requireExamManageAccess()) return;
+      if (examEmergencyHasUnsavedScheduleEdits()) {
+        showToast('احفظ تعديلات جدول الاختبارات الحالية أولاً قبل معاينة بروتوكول الطوارئ.', 'warning');
+        return;
+      }
+      const freezeThrough = examEmergencyInputDate(document.getElementById('exam-emergency-freeze-through')?.value);
+      const shiftFrom = examEmergencyInputDate(document.getElementById('exam-emergency-shift-from')?.value);
+      const shiftDays = Number(document.getElementById('exam-emergency-shift-days')?.value);
+      const today = commandTimelineTodayKey();
+      if (!freezeThrough || !shiftFrom || freezeThrough > today || shiftFrom < today || shiftFrom <= freezeThrough || ![1, -1].includes(shiftDays)) {
+        showToast('اجعل تاريخ التجميد حتى اليوم أو قبله، وبداية الترحيل اليوم أو بعده وبعد تاريخ التجميد.', 'error');
+        return;
+      }
+      if (state.distributionDirty) {
+        showToast('التوزيع الحالي غير معتمد بعد التعديلات. اعتمد التوزيع الحالي أولاً حتى لا نجمّد تكليفات قديمة.', 'warning');
+        return;
+      }
+      const previousFrozen = new Set((state.temporalFrozenDates || []).map(examEmergencyDateKey));
+      const currentCommittees = getActiveCommittees();
+      const assignmentsByUid = new Map((state.assignments || []).map(item => [item.uid, item]));
+      const groupedExams = new Map();
+      state.examSchedule.forEach(exam => {
+        const key = examEmergencyDateKey(exam.date);
+        if (!groupedExams.has(key)) groupedExams.set(key, []);
+        groupedExams.get(key).push(exam);
+      });
+      const warnings = [];
+      const nextFrozen = new Set(previousFrozen);
+      let newlyFrozen = 0;
+      for (const [dateKey, exams] of groupedExams) {
+        if (dateKey > freezeThrough || dateKey > today || previousFrozen.has(dateKey)) continue;
+        const allEnded = exams.every(exam => examEmergencyEndEpoch(dateKey, exam.end) > 0 &&
+          examEmergencyEndEpoch(dateKey, exam.end) <= Date.now());
+        if (!allEnded) {
+          warnings.push('لم يُجمّد يوم ' + dateKey + ' لأن بعض اختباراته لم ينتهِ بعد.');
+          continue;
+        }
+        const dayCommittees = currentCommittees.filter(item => examEmergencyDateKey(item.date) === dateKey);
+        const rosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => teacher.id));
+        const usedTeacherIds = new Set();
+        const completeAssignments = dayCommittees.length > 0 && dayCommittees.every(item => {
+          const saved = assignmentsByUid.get(item.uid);
+          const firstId = saved?.inv1?.id;
+          const secondId = saved?.inv2?.id;
+          if (!firstId || !secondId || firstId === secondId ||
+              !rosterIds.has(firstId) || !rosterIds.has(secondId) ||
+              usedTeacherIds.has(firstId) || usedTeacherIds.has(secondId)) return false;
+          usedTeacherIds.add(firstId);
+          usedTeacherIds.add(secondId);
+          return true;
+        });
+        if (!completeAssignments) {
+          warnings.push('لم يُجمّد يوم ' + dateKey + ' لوجود لجنة دون مراقبين محفوظين بالكامل.');
+          continue;
+        }
+        nextFrozen.add(dateKey);
+        newlyFrozen++;
+      }
+      let nextSchedule;
+      try {
+        nextSchedule = state.examSchedule.map(exam => {
+          const dateKey = examEmergencyDateKey(exam.date);
+          if (dateKey < shiftFrom || nextFrozen.has(dateKey)) return { ...exam };
+          const nextDate = examEmergencyAddDays(dateKey, shiftDays);
+          if (!nextDate || nextDate < today) throw new Error('سيؤدي التقديم إلى نقل اختبار بتاريخ ' + dateKey + ' إلى تاريخ سابق لليوم.');
+          return { ...exam, date: nextDate, day: scheduleDateDay(nextDate) };
+        });
+      } catch (error) {
+        showToast(error.message || 'تعذر حساب تاريخ الترحيل.', 'error');
+        return;
+      }
+      const shiftedExams = nextSchedule.filter((exam, index) => exam.date !== state.examSchedule[index].date);
+      if (!shiftedExams.length) {
+        showToast('لا توجد اختبارات قابلة للترحيل بعد التاريخ المحدد. راجع الأيام المجمدة وتاريخ البداية.', 'warning');
+        return;
+      }
+      const previousSchedule = state.examSchedule;
+      const previousFrozenDates = state.temporalFrozenDates;
+      let simulation;
+      try {
+        // EXAM_CONTROL_IS_PREVIEW: isolated in-memory simulation only; no StorageManager,
+        // cloud request, local cache write, or live assignment mutation is performed here.
+        const EXAM_CONTROL_IS_PREVIEW = true;
+        state.examSchedule = nextSchedule;
+        state.temporalFrozenDates = [...nextFrozen];
+        // Keep ExamConfig's derived date index aligned with the temporary schedule.
+        // The correction-release rules use this index to find each subject's next exam day.
+        ExamConfig.replaceSchedule(state.examSchedule);
+        const simulatedCommittees = getActiveCommittees();
+        // The allocation engine reads this derived set as a hot-path guard. Keep it
+        // aligned with the temporary schedule so preview and apply enforce identical
+        // manual standby pins for any newly-created date/period.
+        refreshActiveStandbyPeriodKeys(simulatedCommittees);
+        const scheduleIssues = getScheduleConfigurationIssues();
+        const collisions = examEmergencyFindScheduleConflicts(simulatedCommittees);
+        if (scheduleIssues.length || collisions.length) {
+          simulation = { ok: false, error: [...scheduleIssues, ...collisions].slice(0, 5).join(' • ') };
+        } else {
+          const teachers = [...state.teachers.omani, ...state.teachers.expat];
+          const requirement = computeDailyStaffRequirement(simulatedCommittees);
+          if (teachers.length < requirement.peak) {
+            simulation = { ok: false, error: 'عدد المعلمين (' + teachers.length + ') لا يكفي لتغطية أعلى احتياج بعد الترحيل (' + requirement.peak + ').' };
+          } else {
+            const { releaseMap } = ConstraintValidator.buildReleaseMap(simulatedCommittees);
+            let best = null, lastError = 'تعذر إيجاد توزيع يحقق جميع القيود.';
+            for (const mode of ['hours_desc', 'date_asc', 'afternoon_first']) {
+              const result = AllocationEngine.runStrategy(simulatedCommittees, teachers, releaseMap, mode);
+              if (result.ok) {
+                if (!best || result.compositeScore > best.compositeScore) best = result;
+              } else lastError = result.error || lastError;
+            }
+            simulation = best ? { ok: true, result: best } : { ok: false, error: lastError };
+          }
+        }
+      } finally {
+        state.examSchedule = previousSchedule;
+        state.temporalFrozenDates = previousFrozenDates;
+        // Restore all derived schedule indexes after the temporary simulation.
+        ExamConfig.replaceSchedule(previousSchedule);
+        refreshActiveStandbyPeriodKeys(state.assignments?.length ? state.assignments : getActiveCommittees());
+      }
+      const previewPanel = document.getElementById('exam-emergency-preview-result');
+      const title = document.getElementById('exam-emergency-preview-title');
+      const badge = document.getElementById('exam-emergency-preview-badge');
+      const details = document.getElementById('exam-emergency-preview-details');
+      const warningList = document.getElementById('exam-emergency-preview-warnings');
+      const applyButton = document.getElementById('btn-exam-emergency-apply');
+      warningList.innerHTML = warnings.map(item => '<li>' + SecurityUtils.escapeHtml(item) + '</li>').join('');
+      warningList.classList.toggle('hidden', !warnings.length);
+      previewPanel.classList.remove('hidden');
+      if (!simulation?.ok) {
+        examEmergencyPreview = null;
+        title.textContent = 'لم تجتز المعاينة التحقق';
+        badge.textContent = 'غير صالح للاعتماد';
+        badge.className = 'text-xs font-extrabold text-rose-200';
+        details.textContent = simulation?.error || 'تعذر التحقق من الترحيل.';
+        applyButton.disabled = true;
+        return;
+      }
+      const movedDates = [...new Set(shiftedExams.map(exam => examEmergencyDateKey(exam.date)))].length;
+      const frozenCommitteeCount = currentCommittees.filter(item => nextFrozen.has(examEmergencyDateKey(item.date))).length;
+      details.textContent = 'الاختبارات المنقولة: ' + shiftedExams.length +
+        ' • الأيام الجديدة: ' + movedDates +
+        ' • الأيام المجمدة حديثاً: ' + newlyFrozen +
+        ' • اللجان المحفوظة بالتجميد: ' + frozenCommitteeCount +
+        ' • فجوة ساعات التوزيع الجديد: ' +
+        (Math.max(...simulation.result.committees.map(item => Number(item.hours) || 0)) -
+          Math.min(...simulation.result.committees.map(item => Number(item.hours) || 0))).toFixed(1) + ' ساعة.' +
+        ' لم تُكتب أي تغييرات إلى قاعدة البيانات أثناء هذه المعاينة.';
+      title.textContent = 'المعاينة اجتازت فحص الجدول وقيود التوزيع';
+      badge.textContent = shiftDays > 0 ? 'ترحيل +1 يوم' : 'تقديم −1 يوم';
+      badge.className = 'text-xs font-extrabold text-emerald-200';
+      examEmergencyPreview = {
+        nextSchedule,
+        nextFrozenDates: [...nextFrozen].sort(),
+        sourceToken: examEmergencySourceToken(),
+        shiftedExamCount: shiftedExams.length,
+        newlyFrozen,
+        shiftDays,
+        result: simulation.result
+      };
+      applyButton.disabled = false;
+    }
+    async function applyExamEmergencyShift() {
+      if (!requireExamManageAccess()) return;
+      const preview = examEmergencyPreview;
+      const applyButton = document.getElementById('btn-exam-emergency-apply');
+      if (!preview || preview.sourceToken !== examEmergencySourceToken()) {
+        examEmergencyPreview = null;
+        if (applyButton) applyButton.disabled = true;
+        showToast('تغيرت بيانات التوزيع بعد المعاينة. أعد المعاينة قبل الاعتماد.', 'warning');
+        return;
+      }
+      if (applyButton) applyButton.disabled = true;
+      const previousSchedule = state.examSchedule;
+      const previousFrozen = state.temporalFrozenDates || [];
+      state.examSchedule = preview.nextSchedule.map(item => ({ ...item }));
+      state.temporalFrozenDates = preview.nextFrozenDates.slice();
+      ExamConfig.replaceSchedule(state.examSchedule);
+      const result = runDistribution(true);
+      if (!result?.ok) {
+        state.examSchedule = previousSchedule;
+        state.temporalFrozenDates = previousFrozen;
+        ExamConfig.replaceSchedule(state.examSchedule);
+        refreshActiveStandbyPeriodKeys(state.assignments?.length ? state.assignments : getActiveCommittees());
+        renderAll();
+        renderScheduleManager();
+        if (applyButton) applyButton.disabled = false;
+        showToast('أُلغيت عملية الترحيل وأُعيد الجدول السابق كما كان: ' + (result?.reason || 'تعذر اعتماد التوزيع.'), 'error');
+        return;
+      }
+
+      // Do not report emergency rescheduling as completed until the server has
+      // acknowledged the exact snapshot generated by runDistribution().
+      const cloudSave = await flushExamCloudSave();
+      if (!cloudSave?.ok || examCloudPendingPayload || examCloudLastError || examCloudConflict) {
+        examEmergencyPreview = null;
+        document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+        const status = document.getElementById('exam-emergency-input-status');
+        if (status) {
+          status.textContent = examCloudConflict
+            ? 'لم يعتمد الخادم الترحيل بسبب تعارض نسخة. احتُفظ بالنسخة المحلية للاسترداد ولم تُستبدل النسخة السحابية.'
+            : 'لم يؤكد الخادم حفظ الترحيل بعد. بقيت النسخة المحلية محفوظة ويمكن إعادة المزامنة بعد استقرار الاتصال.';
+        }
+        renderScheduleManager();
+        renderDashboard();
+        showToast(
+          examCloudConflict
+            ? 'لم يُعتمد ترحيل الاختبارات سحابياً بسبب تعارض نسخة. نزّل نسخة الاسترداد وراجعها قبل المتابعة.'
+            : 'لم يؤكد الخادم حفظ الترحيل. بقيت التغييرات محلياً بانتظار إعادة المزامنة؛ لا تعتبر العملية معتمدة بعد.',
+          'warning'
+        );
+        return;
+      }
+
+      scheduleEditorBaseline = JSON.stringify({
+        examSchedule: state.examSchedule,
+        examStages: state.examStages,
+        g11ClassSettings: state.g11ClassSettings
+      });
+      examEmergencyPreview = null;
+      document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+      document.getElementById('exam-emergency-frozen-status').textContent =
+        'الأيام المجمدة: ' + state.temporalFrozenDates.length;
+      renderScheduleManager();
+      renderDashboard();
+      showToast('أكد الخادم حفظ الترحيل وإعادة التوزيع السحابي بنجاح؛ تم ترحيل ' +
+        preview.shiftedExamCount + ' اختباراً مع الحفاظ على الأيام المنجزة والتثبيت اليدوي.', 'success');
+    }
+
 
     function openScheduleManager() {
       if (!requireExamManageAccess()) return;
       if (scheduleEditorBaseline === null) scheduleEditorBaseline = JSON.stringify({ examSchedule: state.examSchedule, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       renderScheduleManager();
+      updateScheduleConflictFeedback();
       switchTab('schedule');
     }
 
     function saveScheduleManager() {
       if (!requireExamManageAccess()) return;
+      if (hasFrozenScheduleEditorChanges()) {
+        showToast('لا يمكن تعديل تاريخ أو مادة أو وقت اختبار في يوم منجز ومجمّد. أزل التجميد بإجراء إداري مستقل بعد مراجعة السجل.', 'error');
+        return;
+      }
+      const scheduleConflicts = getScheduleEditorConflicts();
+      if (scheduleConflicts.length) {
+        updateScheduleConflictFeedback();
+        showToast('تعذر حفظ الجدول لوجود تعارض زمني: ' + scheduleConflicts[0], 'error');
+        return;
+      }
       captureScheduleEditorRows();
       const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
       for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
@@ -1550,7 +2077,8 @@
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
       const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
-      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      let date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      if (isExamScheduleDateTemporallyFrozen(date)) date = examEmergencyAddDays(date, 1);
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
@@ -1563,6 +2091,10 @@
 
     function updateScheduleStage(id) {
       if (!requireExamManageAccess()) return;
+      if (state.examSchedule.some(exam => exam.stageId === id && isExamScheduleDateTemporallyFrozen(exam.date))) {
+        showToast('لا يمكن تغيير إعدادات مرحلة تضم أيام اختبارات منجزة ومجمّدة.', 'error');
+        return;
+      }
       captureScheduleEditorRows();
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
@@ -1633,6 +2165,11 @@
 
     function removeScheduleExam(id) {
       if (!requireExamManageAccess()) return;
+      const targetExam = state.examSchedule.find(exam => exam.id === id);
+      if (targetExam && isExamScheduleDateTemporallyFrozen(targetExam.date)) {
+        showToast('لا يمكن حذف اختبار ضمن يوم منجز ومجمّد.', 'error');
+        return;
+      }
       if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
       const assigned = (state.assignments || []).some(c => c.examId === id);
       if (assigned) { showToast('لا يمكن حذف اختبار له تكليفات مراقبين. ألغِ تكليفاته بموافقة مستقلة أولاً.', 'error'); return; }
@@ -1723,6 +2260,25 @@
 
     document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
+    const emergencyFreezeInput = document.getElementById('exam-emergency-freeze-through');
+    const emergencyShiftInput = document.getElementById('exam-emergency-shift-from');
+    const emergencyToday = commandTimelineTodayKey().replace(/\//g, '-');
+    if (emergencyFreezeInput && !emergencyFreezeInput.value) emergencyFreezeInput.value = emergencyToday;
+    if (emergencyShiftInput && !emergencyShiftInput.value) emergencyShiftInput.value = examEmergencyAddDays(commandTimelineTodayKey(), 1).replace(/\//g, '-');
+    refreshExamEmergencyFreezeControls();
+    [emergencyFreezeInput, emergencyShiftInput, document.getElementById('exam-emergency-shift-days')].forEach(control => {
+      control?.addEventListener('input', examEmergencyUpdateStatus);
+      control?.addEventListener('change', examEmergencyUpdateStatus);
+    });
+    document.getElementById('btn-exam-emergency-preview')?.addEventListener('click', examEmergencyPreviewShift);
+    document.getElementById('exam-emergency-unfreeze-date')?.addEventListener('change', refreshExamEmergencyFreezeControls);
+    document.getElementById('btn-exam-emergency-unfreeze')?.addEventListener('click', requestExamEmergencyUnfreeze);
+    document.getElementById('btn-exam-emergency-apply')?.addEventListener('click', applyExamEmergencyShift);
+    document.getElementById('btn-exam-emergency-cancel')?.addEventListener('click', () => {
+      examEmergencyPreview = null;
+      document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+    });
+    examEmergencyUpdateStatus();
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
@@ -1735,6 +2291,10 @@
         const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
         const num = Number(addGroup.dataset.classNum);
         if (!exam) return;
+        if (isExamScheduleDateTemporallyFrozen(exam.date)) {
+          showToast('لا يمكن إضافة مجموعة إلى اختبار يومه منجز ومجمّد.', 'warning');
+          return;
+        }
         const setting = getG11SectionSetting(exam, num);
         const letters = ['أ','ب','ج','د','هـ','و','ز','ح','ط','ي'];
         setting.status = 'groups';
@@ -1758,6 +2318,10 @@
         const num = Number(removeGroup.dataset.classNum);
         const index = Number(removeGroup.dataset.groupIndex);
         if (!exam) return;
+        if (isExamScheduleDateTemporallyFrozen(exam.date)) {
+          showToast('لا يمكن حذف مجموعة من اختبار يومه منجز ومجمّد.', 'warning');
+          return;
+        }
         const setting = getG11SectionSetting(exam, num);
         if (setting.groups.length <= 2) {
           showToast('يجب أن تبقى مجموعتان على الأقل عند اختيار تقسيم الشعبة.', 'warning');
@@ -1772,6 +2336,12 @@
     });
     function applyG11ScheduleField(source, shouldRender) {
       if (!requireExamManageAccess()) return;
+      const currentExam = state.examSchedule.find(item => item.id === source.dataset.examId);
+      if (currentExam && isExamScheduleDateTemporallyFrozen(currentExam.date)) {
+        showToast('إعدادات شعبة هذا الاختبار مقفلة لأن يومه منجز ومجمّد.', 'warning');
+        renderScheduleManager();
+        return;
+      }
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
@@ -1811,7 +2381,10 @@
 
     document.getElementById('schedule-exam-rows').addEventListener('input', event => {
       const field = event.target.closest('[data-g11-class-subject], [data-g11-group-field]');
-      if (field) applyG11ScheduleField(field, false);
+      if (field) {
+        applyG11ScheduleField(field, false);
+        updateScheduleConflictFeedback();
+      }
     });
 
     document.getElementById('schedule-exam-rows').addEventListener('change', event => {
@@ -1821,6 +2394,17 @@
       if (!field.matches('[data-g11-class-status]')) {
         markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
       }
+      updateScheduleConflictFeedback();
+    });
+    document.getElementById('schedule-exam-rows').addEventListener('input', event => {
+      if (event.target.closest('[data-field="stageId"], [data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+        updateScheduleConflictFeedback();
+      }
+    });
+    document.getElementById('schedule-exam-rows').addEventListener('change', event => {
+      if (event.target.closest('[data-field="stageId"], [data-field="subject"], [data-field="date"], [data-field="start"], [data-field="end"], [data-field="periodId"]')) {
+        updateScheduleConflictFeedback();
+      }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
       if (!requireExamManageAccess()) return;
@@ -1829,6 +2413,7 @@
       captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
       renderScheduleManager();
+      updateScheduleConflictFeedback();
     });
     document.querySelectorAll('[data-open-stage]').forEach(btn => btn.addEventListener('click', () => openStage(btn.dataset.openStage)));
     document.getElementById('home-custom-stage-cards').addEventListener('click', event => {
@@ -1869,6 +2454,33 @@
     // verified from the accepted schedule and current workload metrics.
     // This is descriptive evidence, not a claim that one signal alone caused selection.
     // Committee Modal (Safe & Atomic)
+    function isExamScheduleDateTemporallyFrozen(date) {
+      const dateKey = String(date || '').replace(/-/g, '/');
+      return (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === dateKey);
+    }
+    function isExamCommitteeTemporallyFrozen(uid) {
+      const committee = (state.assignments || []).find(item => item.uid === uid) ||
+        getActiveCommittees().find(item => item.uid === uid);
+      return !!committee && isExamScheduleDateTemporallyFrozen(committee.date);
+    }
+    function hasFrozenScheduleEditorChanges() {
+      const frozen = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
+      return [...document.querySelectorAll('.schedule-exam-row')].some(row => {
+        const old = state.examSchedule.find(exam => exam.id === row.dataset.examId);
+        if (!old) return false;
+        const date = (row.querySelector('[data-field="date"]')?.value || old.date).replace(/-/g, '/');
+        const stageId = row.querySelector('[data-field="stageId"]')?.value || old.stageId;
+        const subject = row.querySelector('[data-field="subject"]')?.value ?? old.subject;
+        const start = row.querySelector('[data-field="start"]')?.value || old.start;
+        const end = row.querySelector('[data-field="end"]')?.value || old.end;
+        const selectedPeriod = row.querySelector('[data-field="periodId"]')?.value || '';
+        const periodId = selectedPeriod === 'auto' ? '' : selectedPeriod;
+        const changed = date !== old.date || stageId !== old.stageId ||
+          subject.trim() !== old.subject || start !== old.start || end !== old.end ||
+          periodId !== (old.periodId || '');
+        return changed && (frozen.has(old.date) || frozen.has(date));
+      });
+    }
     function openCommitteeModal(uid) {
       if (!state.assignments) {
         if (examCloudAccess?.canManage !== true) {
@@ -1885,6 +2497,14 @@
       }
       state.activeCommitteeUid = uid;
       const isLocked = !!state.lockedCommittees[uid];
+      const isFrozen = isExamCommitteeTemporallyFrozen(uid);
+      document.getElementById('modal-comm-freeze-badge')?.classList.toggle('hidden', !isFrozen);
+      const modalReadOnly = isFrozen || examCloudAccess?.canManage !== true;
+      document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
+        button.disabled = modalReadOnly;
+        button.setAttribute('aria-disabled', String(modalReadOnly));
+      });
+      document.getElementById('modal-comm-title').dataset.readOnly = String(isFrozen);
       document.getElementById('modal-comm-badge').innerHTML = `لجنة ${c.committeeNum} • ${examClassCodeMarkup(c.grade, c.committeeNum)}`;
       document.getElementById('modal-comm-lock-badge').classList.toggle('hidden', !isLocked);
       document.getElementById('btn-comm-toggle-lock').textContent = isLocked ? '🔒 إلغاء تثبيت اللجنة' : '🔓 تثبيت اللجنة عند إعادة التوزيع';
@@ -1925,6 +2545,10 @@
     // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
     function autoAssignSingleCommittee(uid) {
       if (!requireExamManageAccess()) return;
+      if (isExamCommitteeTemporallyFrozen(uid)) {
+        showToast('هذا اليوم مجمّد بعد اكتمال الاختبارات. لا يمكن تغيير مراقبي لجانه.', 'warning');
+        return;
+      }
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
@@ -2634,6 +3258,7 @@
     document.getElementById('chk-grading-release').disabled = true;
     document.getElementById('btn-run-algo').addEventListener('click', () => runDistribution(false));
     document.getElementById('btn-run-algo-empty').addEventListener('click', () => runDistribution(false));
+    document.getElementById('btn-smart-rebalance')?.addEventListener('click', () => runDistribution(false));
 
     // Theme Toggle (Dark / Light)
     function applyTheme(theme) {
@@ -2668,38 +3293,18 @@
     document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       applyTheme(document.body.classList.contains('theme-light') ? 'dark' : 'light');
     });
-    const systemThemePreference = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-color-scheme: light)')
-      : null;
-    const applySystemTheme = (matchesLight) => {
-      applyTheme(matchesLight ? 'light' : 'dark');
-      // System-derived startup appearance is not stored as a user override.
-      try { localStorage.removeItem('exam_invigilation_theme'); } catch (e) {}
-    };
     try {
       const savedTheme = localStorage.getItem('exam_invigilation_theme');
       if (savedTheme === 'light' || savedTheme === 'dark') {
         applyTheme(savedTheme);
       } else {
-        applySystemTheme(!!systemThemePreference?.matches);
-        if (systemThemePreference) {
-          const followSystemTheme = event => {
-            let hasUserChoice = false;
-            try {
-              const current = localStorage.getItem('exam_invigilation_theme');
-              hasUserChoice = current === 'light' || current === 'dark';
-            } catch (e) {}
-            if (!hasUserChoice) applySystemTheme(!!event.matches);
-          };
-          if (typeof systemThemePreference.addEventListener === 'function') {
-            systemThemePreference.addEventListener('change', followSystemTheme);
-          } else if (typeof systemThemePreference.addListener === 'function') {
-            systemThemePreference.addListener(followSystemTheme);
-          }
-        }
+        // First use always starts in the requested light theme. OS color-scheme
+        // changes do not override the user's chosen in-app appearance.
+        applyTheme('light');
+        try { localStorage.removeItem('exam_invigilation_theme'); } catch (_) {}
       }
     } catch (e) {
-      applyTheme('dark');
+      applyTheme('light');
     }
 
     function checkPrintAllowed() {

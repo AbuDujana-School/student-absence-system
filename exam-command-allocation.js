@@ -27,27 +27,45 @@ const AllocationEngine = {
       tm.slots.push(c);
     }
 
-    // Pre-apply locked committees first. Never silently discard a lock when
-    // one of its pinned teachers has been removed or is no longer available.
+    // Completed exam days are frozen independently from a user's manual committee lock.
+    // Their previously assigned invigilators are pre-applied so completed workload
+    // remains part of fairness calculations exactly once during every recalculation.
+    const frozenDates = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
+    const isTemporallyFrozen = committee => frozenDates.has(String(committee.date || '').replace(/-/g, '/'));
+    const previousAssignments = new Map((state.assignments || []).map(item => [item.uid, item]));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
-    const invalidLock = committees.find(c => {
-      const lock = state.lockedCommittees[c.uid];
-      return lock && (
-        !lock.inv1Id || !lock.inv2Id ||
-        !tById[lock.inv1Id] || !tById[lock.inv2Id]
-      );
+    const invalidPinnedCommittee = committees.find(committee => {
+      const manualLock = state.lockedCommittees[committee.uid];
+      const previous = isTemporallyFrozen(committee) ? previousAssignments.get(committee.uid) : null;
+      const frozenIds = previous ? {
+        inv1Id: previous.inv1?.id || null,
+        inv2Id: previous.inv2?.id || null
+      } : null;
+      if (isTemporallyFrozen(committee) && (!frozenIds?.inv1Id || !frozenIds?.inv2Id)) return true;
+      if (manualLock && (!manualLock.inv1Id || !manualLock.inv2Id)) return true;
+      if (manualLock && frozenIds &&
+          (manualLock.inv1Id !== frozenIds.inv1Id || manualLock.inv2Id !== frozenIds.inv2Id)) return true;
+      const pin = manualLock || frozenIds;
+      return !!(pin && (!tById[pin.inv1Id] || !tById[pin.inv2Id]));
     });
-    if (invalidLock) {
+    if (invalidPinnedCommittee) {
       return {
         ok: false,
-        error: `تعذر احترام تثبيت ${invalidLock.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين. ألغِ التثبيت أو أعد المعلم للقائمة ثم أعد التوزيع.`
+        error: isTemporallyFrozen(invalidPinnedCommittee)
+          ? `تعذر تجميد ${invalidPinnedCommittee.committeeLabel}: تكليف اليوم المنجز غير مكتمل أو أن أحد مراقبيه لم يعد موجوداً في الدليل. لن يُعاد توزيع هذا اليوم تلقائياً.`
+          : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
       };
     }
-    committees.forEach(c => {
-      const lock = state.lockedCommittees[c.uid];
-      if (lock) {
-        assignSlot(tById[lock.inv1Id], c, 1);
-        assignSlot(tById[lock.inv2Id], c, 2);
+    committees.forEach(committee => {
+      const manualLock = state.lockedCommittees[committee.uid];
+      const previous = isTemporallyFrozen(committee) ? previousAssignments.get(committee.uid) : null;
+      const pin = manualLock || (previous ? {
+        inv1Id: previous.inv1?.id || null,
+        inv2Id: previous.inv2?.id || null
+      } : null);
+      if (pin) {
+        assignSlot(tById[pin.inv1Id], committee, 1);
+        assignSlot(tById[pin.inv2Id], committee, 2);
       }
     });
 
@@ -136,7 +154,7 @@ const AllocationEngine = {
       for (const candidate of unassigned) {
         let placed = false;
         const candidateRecord = allTeachers.find(t => t.id === candidate.id);
-        const orderedCommittees = committees.filter(c => !state.lockedCommittees[c.uid])
+        const orderedCommittees = committees.filter(c => !state.lockedCommittees[c.uid] && !isTemporallyFrozen(c))
           .slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
         const replacementOptions = [];
         for (const c of orderedCommittees) {
@@ -176,7 +194,7 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
-        if (state.lockedCommittees[cMax.uid]) continue;
+        if (state.lockedCommittees[cMax.uid] || isTemporallyFrozen(cMax)) continue;
         if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
@@ -194,7 +212,7 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
-          if (state.lockedCommittees[cMin.uid]) continue;
+          if (state.lockedCommittees[cMin.uid] || isTemporallyFrozen(cMin)) continue;
           if (cMax.hours <= cMin.hours) continue;
           if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
@@ -230,12 +248,12 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
-        if (state.lockedCommittees[cLate.uid]) continue;
+        if (state.lockedCommittees[cLate.uid] || isTemporallyFrozen(cLate)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
         if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
-          if (state.lockedCommittees[cEarly.uid]) continue;
+          if (state.lockedCommittees[cEarly.uid] || isTemporallyFrozen(cEarly)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
           if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
@@ -259,11 +277,11 @@ const AllocationEngine = {
       if (!swapped) break;
     }
 
-    // Pass 5: all-pairs workload exchange refinement.
-    // Unlike the earlier max/min-only pass, this can unlock balanced exchanges between
-    // teachers who are not currently the global extremes. Every exchange preserves
-    // each teacher's number of duty days and is checked against locks, subject rules,
-    // excuses, correction releases, day-span fairness, and per-period standby eligibility.
+    // Pass 5 (final 2-Opt-style / Pass 3B local refinement): all-pairs workload exchange.
+    // This searches balanced pairwise assignment exchanges beyond the current max/min
+    // teacher extremes. Candidate moves must not worsen hour, afternoon, unique-day,
+    // or day-span spread, and are checked against manual locks, temporal freezes,
+    // subject rules, excuses, correction releases, and per-period standby eligibility.
     const exchangeStats = Object.values(teacherMap);
     const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const standbyEligibleByPeriod = new Map();
@@ -300,11 +318,14 @@ const AllocationEngine = {
       return max - min;
     };
 
+    let acceptedExchangeCount = 0;
+    let lastAcceptedExchangeType = null;
     for (let iter = 0; iter < 120; iter++) {
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
+      const dayCountCounts = countValues(list.map(t => t.daysSet.size));
       const dayEndCounts = countValues(list.map(t => t.maxDayIdx));
       const currentHourSpread = spreadAfterExchange(hourCounts,
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()),
@@ -312,6 +333,9 @@ const AllocationEngine = {
       const currentAfternoonSpread = spreadAfterExchange(afternoonCounts,
         Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()),
         Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()));
+      const currentDayCountSpread = spreadAfterExchange(dayCountCounts,
+        Math.min(...dayCountCounts.keys()), Math.min(...dayCountCounts.keys()),
+        Math.min(...dayCountCounts.keys()), Math.min(...dayCountCounts.keys()));
       const currentDayEndSpread = spreadAfterExchange(dayEndCounts,
         Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()),
         Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()));
@@ -324,11 +348,11 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
-            if (state.lockedCommittees[cLow.uid]) continue;
+            if (state.lockedCommittees[cLow.uid] || isTemporallyFrozen(cLow)) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole) continue;
             for (const cHigh of highT.slots) {
-              if (cLow.uid === cHigh.uid || state.lockedCommittees[cHigh.uid]) continue;
+              if (cLow.uid === cHigh.uid || state.lockedCommittees[cHigh.uid] || isTemporallyFrozen(cHigh)) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole) continue;
 
@@ -353,7 +377,15 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const combinedDelta = hourDelta + afternoonDelta * 0.1;
+              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
+              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
+              nextLowDates.add(cHigh.date);
+              nextHighDates.add(cLow.date);
+              const nextLowDayCount = nextLowDates.size;
+              const nextHighDayCount = nextHighDates.size;
+              const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
+                lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
+              const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
               if (combinedDelta >= bestDelta) continue;
 
               const nextLowMaxDay = Math.max(
@@ -369,10 +401,13 @@ const AllocationEngine = {
                 Math.round(nextLowHours * 100), Math.round(nextHighHours * 100));
               const nextAfternoonSpread = spreadAfterExchange(afternoonCounts,
                 lowT.afternoonCount, highT.afternoonCount, nextLowAfternoon, nextHighAfternoon);
+              const nextDayCountSpread = spreadAfterExchange(dayCountCounts,
+                lowT.daysSet.size, highT.daysSet.size, nextLowDayCount, nextHighDayCount);
               const nextDayEndSpread = spreadAfterExchange(dayEndCounts,
                 lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
               if (nextHourSpread > currentHourSpread ||
                   nextAfternoonSpread > currentAfternoonSpread ||
+                  nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
               const nextStandbyCounts = [];
@@ -402,6 +437,10 @@ const AllocationEngine = {
       }
 
       if (!bestExchange) break;
+      acceptedExchangeCount++;
+      lastAcceptedExchangeType = bestExchange.cLow.date === bestExchange.cHigh.date
+        ? 'تبادل تكليفين بين لجنتين في اليوم نفسه'
+        : 'تبادل تكليفين بين يومين مختلفين';
       const { lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts } = bestExchange;
       const lowRecord = exchangeTeacherRecords[lowT.id];
       const highRecord = exchangeTeacherRecords[highT.id];
@@ -448,6 +487,12 @@ const AllocationEngine = {
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
     const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
     const compositeScore = metrics.safetyPct * 10 + metrics.hoursPct * 3 + metrics.daysPct * 2 + metrics.afternoonPct;
-    return { ok: true, committees, validation, metrics, compositeScore };
+    const optimizationDiagnostics = {
+      pass: 'Pass 5 / 2-Opt Local Search',
+      acceptedExchangeCount,
+      lastAcceptedExchangeType,
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على جميع قيود الصلاحية والاحتياط والتثبيت والتجميد.'
+    };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics };
   }
 };
