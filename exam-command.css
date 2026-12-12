@@ -4233,3 +4233,44 @@ body.theme-light .exam-command-header #hdr-omani-status {
 body.theme-light .exam-command-header #hdr-peak-concurrent {
   color:#14532D!important;
 }
+
+
+/* Keep the command title and action tools on separate fluid rows.
+   This prevents intrinsic button/status widths from expanding the page on desktop. */
+.exam-command-header .exam-command-header-main {
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr);
+  align-items:stretch!important;
+  gap:10px!important;
+  width:100%;
+  max-width:1440px;
+  min-width:0;
+  box-sizing:border-box;
+}
+.exam-command-header .exam-command-header-main > div:first-child,
+.exam-command-header .exam-command-header-main > div:last-child {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+.exam-command-header .exam-command-header-main > div:last-child {
+  flex:none!important;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-start;
+  gap:8px;
+}
+.exam-command-header .exam-command-header-main > div:last-child > * {
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+@media(max-width:560px) {
+  .exam-command-header .exam-command-header-main > div:last-child {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    width:100%;
+  }
+}
