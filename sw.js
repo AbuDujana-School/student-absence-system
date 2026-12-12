@@ -1,5 +1,5 @@
 // 2026-12-12: precache the latest date/time and cloud-sync display utilities with UI renderers for offline use.
-const CACHE_NAME = 'abudujana-app-v126';
+const CACHE_NAME = 'abudujana-app-v127';
 const APP_SHELL = [
   './',
   './index.html',
