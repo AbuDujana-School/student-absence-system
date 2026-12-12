@@ -3469,3 +3469,52 @@ body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"]>div:last
 body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"]>div:last-child span{color:#93C5FD!important}
 body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"]>div:last-child,
 body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"]>div:last-child span{color:#C4B5FD!important}
+
+
+/* Final visual contract: the light-first canvas and three grade identities override legacy theme rules. */
+body.theme-light:not(.exam-committees-viewer){
+  color-scheme:light!important;
+  background:linear-gradient(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%)!important;
+  background-attachment:fixed!important;
+}
+html.exam-committees-viewer body.theme-light{
+  color-scheme:light!important;
+  background:linear-gradient(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%)!important;
+  background-attachment:fixed!important;
+  color:#172033!important;
+}
+html.exam-committees-viewer body:not(.theme-light){
+  color-scheme:dark!important;
+  background:linear-gradient(145deg,#0B192C 0%,#10283B 58%,#102D2C 100%)!important;
+  color:#F3F7FA!important;
+}
+body.theme-light #tab-home button.stage-card[data-open-stage="grade9"]{
+  --stage-accent:#14B8A6!important;--stage-color:#0D9488!important;
+  background:radial-gradient(circle at 92% 0%,rgba(20,184,166,.16),transparent 48%),linear-gradient(145deg,#FFFFFF 0%,#F0FDFA 100%)!important;
+  border-color:rgba(13,148,136,.42)!important;
+}
+body.theme-light #tab-home button.stage-card[data-open-stage="grade10"]{
+  --stage-accent:#3B82F6!important;--stage-color:#2563EB!important;
+  background:radial-gradient(circle at 92% 0%,rgba(59,130,246,.16),transparent 48%),linear-gradient(145deg,#FFFFFF 0%,#EFF6FF 100%)!important;
+  border-color:rgba(37,99,235,.42)!important;
+}
+body.theme-light #tab-home button.stage-card[data-open-stage="grade11"]{
+  --stage-accent:#8B5CF6!important;--stage-color:#7C3AED!important;
+  background:radial-gradient(circle at 92% 0%,rgba(139,92,246,.16),transparent 48%),linear-gradient(145deg,#FFFFFF 0%,#F5F3FF 100%)!important;
+  border-color:rgba(124,58,237,.42)!important;
+}
+body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade9"]{
+  --stage-accent:#14B8A6!important;--stage-color:#0D9488!important;
+  background:radial-gradient(circle at 92% 0%,rgba(20,184,166,.23),transparent 48%),linear-gradient(145deg,#134E4A 0%,#082F35 100%)!important;
+  border-color:rgba(20,184,166,.62)!important;
+}
+body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade10"]{
+  --stage-accent:#3B82F6!important;--stage-color:#2563EB!important;
+  background:radial-gradient(circle at 92% 0%,rgba(59,130,246,.24),transparent 48%),linear-gradient(145deg,#1E3A8A 0%,#0A2540 100%)!important;
+  border-color:rgba(59,130,246,.62)!important;
+}
+body:not(.theme-light) #tab-home button.stage-card[data-open-stage="grade11"]{
+  --stage-accent:#8B5CF6!important;--stage-color:#7C3AED!important;
+  background:radial-gradient(circle at 92% 0%,rgba(139,92,246,.24),transparent 48%),linear-gradient(145deg,#4C1D95 0%,#21143B 100%)!important;
+  border-color:rgba(139,92,246,.66)!important;
+}
