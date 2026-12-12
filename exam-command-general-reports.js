@@ -573,9 +573,18 @@
     }
     var oldTitle = document.title;
     var oldPageStyle = pageStyle.textContent;
+    var reportStyle = document.getElementById('exam-general-pdf-style');
+    var createdReportStyle = !reportStyle;
+    if (!reportStyle) {
+      reportStyle = document.createElement('style');
+      reportStyle.id = 'exam-general-pdf-style';
+      document.head.appendChild(reportStyle);
+    }
+    var oldReportStyle = reportStyle.textContent;
     var reportTitle = kind === 'committees' ? 'التقرير العام للجان' : 'التقرير العام للمراقبين';
     document.title = reportTitle + ' - مدرسة أبو دجانة الأنصاري';
     pageStyle.textContent = '@media print{@page{size:A4 landscape;margin:3mm 3mm 8mm;}}';
+    reportStyle.textContent = reportStyles();
     container.innerHTML = '<div class="exam-general-pdf-root">' + html + '</div>';
     var restored = false;
     var cleanup = function () {
@@ -583,6 +592,8 @@
       restored = true;
       document.title = oldTitle;
       pageStyle.textContent = oldPageStyle;
+      if (createdReportStyle) reportStyle.remove();
+      else reportStyle.textContent = oldReportStyle;
       container.innerHTML = '';
       root.removeEventListener('afterprint', cleanup);
     };
