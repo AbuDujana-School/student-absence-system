@@ -323,6 +323,7 @@ const AllocationEngine = {
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
+      const dayCountCounts = countValues(list.map(t => t.daysSet.size));
       const dayEndCounts = countValues(list.map(t => t.maxDayIdx));
       const currentHourSpread = spreadAfterExchange(hourCounts,
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()),
@@ -330,6 +331,9 @@ const AllocationEngine = {
       const currentAfternoonSpread = spreadAfterExchange(afternoonCounts,
         Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()),
         Math.min(...afternoonCounts.keys()), Math.min(...afternoonCounts.keys()));
+      const currentDayCountSpread = spreadAfterExchange(dayCountCounts,
+        Math.min(...dayCountCounts.keys()), Math.min(...dayCountCounts.keys()),
+        Math.min(...dayCountCounts.keys()), Math.min(...dayCountCounts.keys()));
       const currentDayEndSpread = spreadAfterExchange(dayEndCounts,
         Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()),
         Math.min(...dayEndCounts.keys()), Math.min(...dayEndCounts.keys()));
@@ -371,7 +375,15 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const combinedDelta = hourDelta + afternoonDelta * 0.1;
+              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
+              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
+              nextLowDates.add(cHigh.date);
+              nextHighDates.add(cLow.date);
+              const nextLowDayCount = nextLowDates.size;
+              const nextHighDayCount = nextHighDates.size;
+              const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
+                lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
+              const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
               if (combinedDelta >= bestDelta) continue;
 
               const nextLowMaxDay = Math.max(
@@ -387,10 +399,13 @@ const AllocationEngine = {
                 Math.round(nextLowHours * 100), Math.round(nextHighHours * 100));
               const nextAfternoonSpread = spreadAfterExchange(afternoonCounts,
                 lowT.afternoonCount, highT.afternoonCount, nextLowAfternoon, nextHighAfternoon);
+              const nextDayCountSpread = spreadAfterExchange(dayCountCounts,
+                lowT.daysSet.size, highT.daysSet.size, nextLowDayCount, nextHighDayCount);
               const nextDayEndSpread = spreadAfterExchange(dayEndCounts,
                 lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
               if (nextHourSpread > currentHourSpread ||
                   nextAfternoonSpread > currentAfternoonSpread ||
+                  nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
               const nextStandbyCounts = [];
