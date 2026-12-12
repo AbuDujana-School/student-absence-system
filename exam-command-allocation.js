@@ -32,6 +32,17 @@ const AllocationEngine = {
     // remains part of fairness calculations exactly once during every recalculation.
     const frozenDates = new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')));
     const isTemporallyFrozen = committee => frozenDates.has(String(committee.date || '').replace(/-/g, '/'));
+    const isMonitorSeatPinned = (committee, role) => {
+      if (isTemporallyFrozen(committee)) return true;
+      const lock = state.lockedCommittees[committee.uid];
+      if (!lock) return false;
+      const pinnedId = role === 'inv1' ? lock.inv1Id : lock.inv2Id;
+      return !!pinnedId && committee[role]?.id === pinnedId;
+    };
+    const isCommitteeFullyManuallyLocked = committee => {
+      const lock = state.lockedCommittees[committee.uid];
+      return !!(lock?.inv1Id && lock?.inv2Id);
+    };
     const previousAssignments = new Map((state.assignments || []).map(item => [item.uid, item]));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const invalidPinnedCommittee = committees.find(committee => {
@@ -161,13 +172,16 @@ const AllocationEngine = {
       for (const candidate of unassigned) {
         let placed = false;
         const candidateRecord = allTeachers.find(t => t.id === candidate.id);
-        const orderedCommittees = committees.filter(c => !state.lockedCommittees[c.uid] && !isTemporallyFrozen(c))
-          .slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
+        const orderedCommittees = committees.filter(c =>
+          !isTemporallyFrozen(c) && (!isMonitorSeatPinned(c, 'inv1') || !isMonitorSeatPinned(c, 'inv2'))
+        ).slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
         const replacementOptions = [];
         for (const c of orderedCommittees) {
           if (!isEligibleForCommittee(candidateRecord, c)) continue;
           for (const role of [1, 2]) {
             const slotKey = role === 1 ? 'inv1' : 'inv2';
+            const roleName = slotKey;
+            if (isMonitorSeatPinned(c, roleName)) continue;
             const current = c[slotKey];
             const other = c[role === 1 ? 'inv2' : 'inv1'];
             if (!current || !teacherMap[current.id] || teacherMap[current.id].slots.length <= 1) continue;
@@ -201,9 +215,11 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
-        if (state.lockedCommittees[cMax.uid] || isTemporallyFrozen(cMax)) continue;
-        if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
+        if (isTemporallyFrozen(cMax)) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
+        const maxRole = isInv1Max ? 'inv1' : 'inv2';
+        if (isMonitorSeatPinned(cMax, maxRole)) continue;
+        if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -219,10 +235,12 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
-          if (state.lockedCommittees[cMin.uid] || isTemporallyFrozen(cMin)) continue;
+          if (isTemporallyFrozen(cMin)) continue;
+          const isInv1Min = cMin.inv1.id === minT.id;
+          const minRole = isInv1Min ? 'inv1' : 'inv2';
+          if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
           if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
-          const isInv1Min = cMin.inv1.id === minT.id;
           if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -255,17 +273,23 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
-        if (state.lockedCommittees[cLate.uid] || isTemporallyFrozen(cLate)) continue;
+        if (isTemporallyFrozen(cLate)) continue;
+        const lateIsInv1 = cLate.inv1.id === lateT.id;
+        const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
+        if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
         if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
-          if (state.lockedCommittees[cEarly.uid] || isTemporallyFrozen(cEarly)) continue;
+          if (isTemporallyFrozen(cEarly)) continue;
+          const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
+          const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
+          if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
           if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
-          const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = cEarly.inv1.id === earlyT.id;
+          const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
@@ -355,13 +379,13 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
-            if (state.lockedCommittees[cLow.uid] || isTemporallyFrozen(cLow)) continue;
+            if (isTemporallyFrozen(cLow)) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
-            if (!lowRole) continue;
+            if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
-              if (cLow.uid === cHigh.uid || state.lockedCommittees[cHigh.uid] || isTemporallyFrozen(cHigh)) continue;
+              if (cLow.uid === cHigh.uid || isTemporallyFrozen(cHigh)) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
-              if (!highRole) continue;
+              if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
 
               if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
