@@ -193,10 +193,11 @@ function getExamViewerFilteredRecords() {
     const key = examViewerTodayKey(1);
     records = records.filter(function (item) { return examViewerDateKey(item.date) === key; });
   } else if (examViewerDateFilter === "range") {
-    if (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo) return [];
+    if (!examViewerDateFrom || !examViewerDateTo) return [];
+    const rangeBounds = [examViewerDateFrom, examViewerDateTo].sort();
     records = records.filter(function (item) {
       const key = examViewerDateKey(item.date);
-      return key >= examViewerDateFrom && key <= examViewerDateTo;
+      return key >= rangeBounds[0] && key <= rangeBounds[1];
     });
   }
   const query = normalizeExamViewerSearchText(examViewerSearchQuery);
@@ -271,7 +272,25 @@ function renderExamViewerCommitteeCard(item, gradeTone) {
     '</button>';
 }
 
+function initializeExamViewerDateRange() {
+  const scheduledDates = getExamViewerRecords()
+    .map(function (item) { return examViewerDateKey(item.date); })
+    .filter(Boolean)
+    .sort();
+  const firstExamDate = scheduledDates[0] || examViewerTodayKey(0);
+  const today = examViewerTodayKey(0);
+  if (!examViewerDateFrom) examViewerDateFrom = firstExamDate;
+  if (!examViewerDateTo) examViewerDateTo = today;
+  const fromInput = document.getElementById("exam-viewer-date-from");
+  const toInput = document.getElementById("exam-viewer-date-to");
+  if (fromInput && !fromInput.value) fromInput.value = examViewerDateFrom.replace(/\//g, "-");
+  if (toInput && !toInput.value) toInput.value = examViewerDateTo.replace(/\//g, "-");
+}
+
 function renderExamViewer() {
+  if (typeof renderCommandTimeline === "function") {
+    renderCommandTimeline(getActiveCommittees());
+  }
   const list = document.getElementById("exam-viewer-list");
   const empty = document.getElementById("exam-viewer-empty");
   const count = document.getElementById("exam-viewer-count");
@@ -301,16 +320,16 @@ function renderExamViewer() {
   rangePanel.classList.toggle("hidden", examViewerDateFilter !== "range");
 
   if (examViewerDateFilter === "range" &&
-      (!examViewerDateFrom || !examViewerDateTo || examViewerDateFrom > examViewerDateTo)) {
+      (!examViewerDateFrom || !examViewerDateTo)) {
     list.innerHTML = "";
-    count.textContent = "0 لجنة";
+    count.textContent = examArabicCommitteeCountLabel(0);
     empty.textContent = "حدد تاريخ البداية والنهاية بشكل صحيح لعرض اللجان.";
     empty.classList.remove("hidden");
     return;
   }
 
   const records = getExamViewerFilteredRecords();
-  count.textContent = records.length + " لجنة";
+  count.textContent = examArabicCommitteeCountLabel(records.length);
   const allRecords = getExamViewerRecords();
   const summaryCounts = {
     total: allRecords.length,
@@ -355,7 +374,14 @@ function renderExamViewer() {
   list.innerHTML = todayTimerMarkup + Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
     const gradeDefinitions = state.examStages.map(function (stage) {
     const titleByStage = { grade9: "لجان صف التاسع", grade10: "لجان صف العاشر", grade11: "لجان صف الحادي عشر" };
-      return { grade: stage.label, key: stage.id, title: titleByStage[stage.id] || ("لجان " + stage.label), tone: stage.id };
+      const iconsByStage = { grade9: "🌿", grade10: "🔷", grade11: "✦" };
+      return {
+        grade: stage.label,
+        key: stage.id,
+        title: titleByStage[stage.id] || ("لجان " + stage.label),
+        tone: stage.id,
+        icon: iconsByStage[stage.id] || "◆"
+      };
   });
   const visibleGradeDefinitions = examViewerGradeFilter === "all"
     ? gradeDefinitions
@@ -373,8 +399,8 @@ function renderExamViewer() {
 
     return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key + '" data-grade-tone="' + grade.tone + '">' +
       '<header class="exam-viewer-grade-heading"><div class="exam-viewer-grade-heading-main">' +
-        '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' + grade.title + '</h4>' +
-        '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة</span></div>' +
+        '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-icon" aria-hidden="true">' + grade.icon + '</span>' + grade.title + '</h4>' +
+        '<span class="exam-viewer-grade-count">' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(gradeRecords.length)) + '</span></div>' +
       '</header>' + cardsContent + '</section>';
   }).join("");
 
@@ -389,7 +415,7 @@ function renderExamViewer() {
             '</bdi></p>' +
           '</div>' +
         '</div>' +
-        '<span class="exam-viewer-day-count">' + dayGroup.records.length + ' لجنة في هذا اليوم</span>' +
+        '<span class="exam-viewer-day-count">' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(dayGroup.records.length)) + ' في هذا اليوم</span>' +
       '</header>' +
       '<div class="exam-viewer-grade-columns">' + gradeSections + '</div>' +
     '</section>';
@@ -444,9 +470,23 @@ function setupExamViewer() {
     searchInput.focus();
   });
 
+  initializeExamViewerDateRange();
+  const rangeInputs = [
+    document.getElementById("exam-viewer-date-from"),
+    document.getElementById("exam-viewer-date-to")
+  ].filter(Boolean);
+  rangeInputs.forEach(function (input) {
+    input.addEventListener("click", function () {
+      if (typeof input.showPicker === "function") {
+        try { input.showPicker(); } catch (_) {}
+      }
+    });
+  });
+
   document.getElementById("exam-viewer-date-filters").addEventListener("click", function (event) {
     const button = event.target.closest("[data-view-date]");
     if (!button) return;
+    if (button.dataset.viewDate === "range") initializeExamViewerDateRange();
     examViewerDateFilter = button.dataset.viewDate;
     renderExamViewer();
   });
@@ -470,6 +510,34 @@ function setupExamViewer() {
     if (event.target.id === "exam-viewer-modal") {
       document.getElementById("exam-viewer-modal").classList.add("hidden");
     }
+  });
+
+  document.getElementById("cmd-live-days")?.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-live-date]");
+    if (!button) return;
+    activeCommandTimelineDate = commandTimelineDateKey(button.dataset.liveDate);
+    renderCommandTimeline(getActiveCommittees());
+  });
+  document.getElementById("cmd-live-lanes")?.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-live-slot]");
+    if (!button) return;
+    openCommandTimelineSlot(commandTimelineSlots.get(button.dataset.liveSlot));
+  });
+  document.getElementById("cmd-live-slot-close")?.addEventListener("click", function () {
+    document.getElementById("cmd-live-slot-modal")?.classList.add("hidden");
+  });
+  document.getElementById("cmd-live-slot-modal")?.addEventListener("click", function (event) {
+    if (event.target.id === "cmd-live-slot-modal") {
+      event.currentTarget.classList.add("hidden");
+      return;
+    }
+    const button = event.target.closest("[data-timeline-open-committee]");
+    if (!button) return;
+    document.getElementById("cmd-live-slot-modal")?.classList.add("hidden");
+    openExamViewerCommittee(button.dataset.timelineOpenCommittee);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") document.getElementById("cmd-live-slot-modal")?.classList.add("hidden");
   });
   const viewerThemeToggle = document.getElementById("exam-viewer-theme-toggle");
   if (viewerThemeToggle) {
