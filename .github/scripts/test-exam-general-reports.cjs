@@ -22,10 +22,8 @@ const stages = [
   { id: 'grade11', label: 'حادي عشر', committeeNumbers: [15, 16, 17, 18, 19, 20, 21] },
   { id: 'grade12', label: 'ثاني عشر', committeeNumbers: [22] }
 ];
-const teachers = Array.from({ length: 11 }, (_, index) => ({
-  id: 't' + (index + 1),
-  name: ['محمد بن عبدالله سالم الحارثي', 'أحمد سعيد الهنائي', 'خالد علي العامري'][index % 3] + ' ' + (index + 1)
-}));
+const names = ['محمد عبدالله الحارثي', 'أحمد سعيد الهنائي', 'خالد علي العامري', 'سالم حمد البلوشي', 'ناصر علي السالمي', 'حمد خميس الرواحي', 'مازن سعيد الشحي', 'راشد عبدالله الكندي', 'بدر سالم المعمري', 'وليد ناصر الحبسي', 'علي محمد السيابي'];
+const teachers = names.map((name, index) => ({ id: 't' + (index + 1), name }));
 const state = {
   examStages: stages,
   teachers: { omani: teachers, expat: [] },
