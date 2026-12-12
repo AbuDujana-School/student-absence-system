@@ -23,18 +23,18 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-grade12-1';
-const coreScriptHref = './exam-command-core.js?v=20261212-grade12-1';
+const stylesheetHref = './exam-command.css?v=20261212-grade12-2';
+const coreScriptHref = './exam-command-core.js?v=20261212-grade12-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-grade12-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-grade12-1';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-grade12-2';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-grade12-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-6';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-2';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-grade12-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-grade12-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
@@ -472,7 +472,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v143['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v144['"]/,
   'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
