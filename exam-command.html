@@ -1617,29 +1617,138 @@
       switchTab('schedule');
     }
 
+    function isOnlyScheduleDateChanged(baselineSchedule, nextSchedule, stageConfigChanged, classSettingsChanged) {
+      if (stageConfigChanged || classSettingsChanged ||
+          !Array.isArray(baselineSchedule) || baselineSchedule.length !== nextSchedule.length) return false;
+      const beforeById = new Map(baselineSchedule.map(item => [item.id, item]));
+      let dateChanged = false;
+      for (const next of nextSchedule) {
+        const before = beforeById.get(next.id);
+        if (!before) return false;
+        const beforeRest = { ...before }, nextRest = { ...next };
+        delete beforeRest.date; delete beforeRest.day;
+        delete nextRest.date; delete nextRest.day;
+        if (JSON.stringify(beforeRest) !== JSON.stringify(nextRest)) return false;
+        if (before.date !== next.date) dateChanged = true;
+      }
+      return dateChanged;
+    }
+
+    async function applyDateOnlyScheduleChange(nextSchedule, baselineSchedule) {
+      const previousAssignments = Array.isArray(state.assignments) ? state.assignments : null;
+      const previousDirty = state.distributionDirty === true;
+      const previousLocks = state.lockedCommittees;
+      const rosterById = new Map([...state.teachers.omani, ...state.teachers.expat].map(teacher => [teacher.id, teacher]));
+
+      state.examSchedule = nextSchedule;
+      state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
+      ExamConfig.replaceStages(state.examStages);
+      ExamConfig.replaceSchedule(nextSchedule);
+
+      // Committee UIDs are stable across date edits. Rebind the exact saved
+      // invigilator IDs to the new committee date; never invoke the allocator here.
+      if (previousAssignments) {
+        const savedByUid = new Map(previousAssignments.map(item => [item.uid, item]));
+        state.assignments = getActiveCommittees().map(committee => {
+          const saved = savedByUid.get(committee.uid);
+          const resolveTeacher = slot => {
+            const teacherId = saved?.[slot]?.id;
+            const teacher = teacherId ? rosterById.get(teacherId) : null;
+            return teacher ? { ...teacher } : null;
+          };
+          return {
+            ...committee,
+            inv1: resolveTeacher('inv1'),
+            inv2: resolveTeacher('inv2')
+          };
+        });
+      }
+
+      // Carry a manually selected standby set only when every exam in its
+      // original date/period moves together to one new date.
+      const periodMoves = new Map();
+      baselineSchedule.forEach(oldExam => {
+        const moved = nextSchedule.find(item => item.id === oldExam.id);
+        if (!moved || oldExam.date === moved.date) return;
+        const period = String(oldExam.periodId || ('start-' + oldExam.startMin));
+        const key = oldExam.date + '|' + period;
+        if (!periodMoves.has(key)) periodMoves.set(key, new Set());
+        periodMoves.get(key).add(moved.date);
+      });
+      Object.entries(state.standbyManualByPeriod || {}).forEach(([key, teacherIds]) => {
+        const [oldDate, ...periodParts] = key.split('|');
+        const period = periodParts.join('|');
+        const originalRows = baselineSchedule.filter(item =>
+          item.date === oldDate && String(item.periodId || ('start-' + item.startMin)) === period
+        );
+        const movedRows = originalRows.map(item => nextSchedule.find(next => next.id === item.id)).filter(Boolean);
+        const targetDates = new Set(movedRows.map(item => item.date));
+        if (originalRows.length && movedRows.length === originalRows.length &&
+            targetDates.size === 1 && !targetDates.has(oldDate)) {
+          const targetKey = [...targetDates][0] + '|' + period;
+          state.standbyManualByPeriod[targetKey] = Array.isArray(teacherIds) ? teacherIds.slice() : teacherIds;
+          delete state.standbyManualByPeriod[key];
+        }
+      });
+
+      recomputeDerivedState();
+      state.distributionDirty = previousDirty;
+      state.lockedCommittees = previousLocks;
+      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات المراحل دون إعادة توزيع آلي.');
+      scheduleEditorBaseline = JSON.stringify({
+        examSchedule: state.examSchedule,
+        examStages: state.examStages,
+        g11ClassSettings: state.g11ClassSettings
+      });
+      StorageManager.save();
+      renderAll();
+      renderScheduleManager();
+      renderDashboard();
+
+      const violations = Array.isArray(state.lastValidation?.violations) ? state.lastValidation.violations : [];
+      const shortages = Array.isArray(state.standbyPlan?.shortages) ? state.standbyPlan.shortages : [];
+      const describe = issue => typeof issue === 'string' ? issue :
+        (issue?.message || issue?.reason || issue?.label || JSON.stringify(issue));
+      const conflictMessages = [
+        ...violations.map(describe),
+        ...shortages.map(item => 'نقص احتياط ' + (item.label || '') + ' يوم ' + (item.date || ''))
+      ].filter(Boolean);
+      const status = document.getElementById('schedule-save-status');
+      if (conflictMessages.length && status) {
+        status.textContent = 'نُقل التاريخ والمراقبون كما هم. يلزم حل التعارض يدوياً: ' + conflictMessages.slice(0, 3).join(' • ');
+        status.className = 'text-xs font-extrabold text-amber-800 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2';
+        status.dataset.assignmentConflict = 'true';
+      } else if (status) {
+        status.textContent = 'تم نقل الاختبار ومراقبيه معاً دون إعادة التوزيع الآلي.';
+        status.className = 'text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2';
+        delete status.dataset.assignmentConflict;
+      }
+
+      const cloudSave = await flushExamCloudSave();
+      if (cloudSave?.ok === true && !examCloudPendingPayload && !examCloudConflict && !examCloudLastError) {
+        showToast(conflictMessages.length
+          ? 'تم حفظ التاريخ الجديد مع إبقاء المراقبين. راجع تعارضات المراقبة يدوياً في إدارة التوزيع.'
+          : 'تم نقل تاريخ الاختبار ومراقبيه وإعداداته وحفظ التعديل سحابياً.', conflictMessages.length ? 'warning' : 'success');
+      } else {
+        showToast(examCloudConflict
+          ? 'احتُفظ بالتغيير محلياً لكن لم يُعتمد سحابياً بسبب تعارض نسخة. نزّل نسخة الاسترداد قبل المتابعة.'
+          : 'احتُفظ بالتغيير محلياً، لكن لم يصل تأكيد الحفظ السحابي بعد.', 'warning');
+      }
+    }
+
     function saveScheduleManager() {
       if (!requireExamManageAccess()) return;
       const scheduleConflicts = getScheduleEditorConflicts();
       if (scheduleConflicts.length) {
         updateScheduleConflictFeedback();
-        showToast('تعذر حفظ الجدول لوجود تعارض زمني: ' + scheduleConflicts[0], 'error');
+        showToast('تعذر حفظ الجدول لوجود تعارض زمني للشعبة: ' + scheduleConflicts[0], 'error');
         return;
       }
       captureScheduleEditorRows();
-      const g11Stage = state.examStages.find(stage => stage.id === 'grade11');
-      for (const exam of state.examSchedule.filter(item => item.stageId === 'grade11')) {
-        for (const num of (g11Stage?.committeeNumbers || [])) {
-          const setting = getG11SectionSetting(exam, num);
-          if (setting.status === 'single' && !setting.subject.trim()) {
-            showToast('حدد مادة الشعبة ' + examClassCode(exam.grade, num) + ' أو اختر «لا يوجد اختبار».', 'error');
-            return;
-          }
-          if (setting.status === 'groups' &&
-              (setting.groups.length < 2 || setting.groups.some(group => !group.name.trim() || !group.subject.trim() || !group.room.trim()))) {
-            showToast('أكمل اسم ومادة وقاعة مجموعتين على الأقل للشعبة ' + examClassCode(exam.grade, num) + '، أو اختر مادة واحدة.', 'error');
-            return;
-          }
-        }
+      const configurationIssues = getScheduleConfigurationIssues();
+      if (configurationIssues.length) {
+        showToast(configurationIssues[0], 'error');
+        return;
       }
       const nextStageRecords = [];
       for (const row of document.querySelectorAll('.schedule-exam-row')) {
@@ -1657,7 +1766,7 @@
         const end = row.querySelector('[data-field="end"]').value;
         const periodId = row.querySelector('[data-field="periodId"]')?.value || '';
         const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
-        if (!stage || !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+        if (!stage || !subject || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
@@ -1673,6 +1782,7 @@
       ].sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
       const nextSnapshot = JSON.stringify({ examSchedule: next, examStages: state.examStages, g11ClassSettings: state.g11ClassSettings });
       if (scheduleEditorBaseline === nextSnapshot) { showToast('لا توجد تغييرات جديدة لحفظها.', 'info'); return; }
+
       let baselineSchedule = state.examSchedule;
       let baselineStages = state.examStages;
       let baselineG11Settings = state.g11ClassSettings;
@@ -1682,13 +1792,19 @@
         if (baseline && Array.isArray(baseline.examStages)) baselineStages = baseline.examStages;
         if (baseline && baseline.g11ClassSettings) baselineG11Settings = baseline.g11ClassSettings;
       } catch (_) {}
+
+      const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
+      const classSettingsChanged = JSON.stringify(baselineG11Settings) !== JSON.stringify(state.g11ClassSettings);
+      if (isOnlyScheduleDateChanged(baselineSchedule, next, stageConfigChanged, classSettingsChanged)) {
+        applyDateOnlyScheduleChange(next, baselineSchedule);
+        return;
+      }
+
       const assignedChanges = next.filter(item => {
         const old = baselineSchedule.find(ex => ex.id === item.id);
         return old && (state.assignments || []).some(c => c.examId === item.id) &&
           ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
       });
-      const stageConfigChanged = JSON.stringify(baselineStages) !== JSON.stringify(state.examStages);
-      const g11SettingsChanged = JSON.stringify(baselineG11Settings) !== JSON.stringify(state.g11ClassSettings);
       const apply = () => {
         state.examSchedule = next;
         state.examStages = state.examStages.map(stage => ({ ...stage, committeeNumbers: stage.committeeNumbers.slice() }));
@@ -1703,10 +1819,10 @@
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
       };
-      if (assignedChanges.length || ((stageConfigChanged || g11SettingsChanged) && (state.assignments || []).length)) {
+      if (assignedChanges.length || ((stageConfigChanged || classSettingsChanged) && (state.assignments || []).length)) {
         const affectedLabel = assignedChanges.length
           ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات'
-          : (g11SettingsChanged ? 'إعدادات شعب الحادي عشر المرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات');
+          : (classSettingsChanged ? 'إعدادات الشعب المرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات');
         openConfirmModal('تأكيد تعديل جدول مرتبط بتكليفات', 'سيؤثر التعديل على ' + affectedLabel + '. ستبقى التكليفات محفوظة، وسيُعلّم التوزيع للمراجعة ولن يُعتمد للطباعة حتى إعادة التوزيع. هل تريد المتابعة؟', apply);
       } else apply();
     }
@@ -1903,12 +2019,34 @@
     });
 
     document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
+    document.getElementById('btn-back-school')?.addEventListener('click', () => window.location.assign('./exam-command.html?mode=viewer'));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
       const removeExam = event.target.closest('[data-remove-exam]');
       if (removeExam) { if (!requireExamManageAccess()) return; removeScheduleExam(removeExam.dataset.removeExam); return; }
+      const modeToggle = event.target.closest('[data-stage-all-classes]');
+      if (modeToggle) {
+        if (!requireExamManageAccess()) return;
+        captureScheduleEditorRows();
+        const exam = state.examSchedule.find(item => item.id === modeToggle.dataset.examId);
+        const stage = state.examStages.find(item => item.id === exam?.stageId);
+        if (!exam || !stage) return;
+        const settings = state.g11ClassSettings[exam.id] || {};
+        if (modeToggle.checked) {
+          settings._mode = 'all';
+        } else {
+          (stage.committeeNumbers || []).forEach(num => {
+            if (!settings[num]) settings[num] = getStageClassSetting(exam, num, true);
+          });
+          settings._mode = 'varied';
+        }
+        state.g11ClassSettings[exam.id] = settings;
+        markDistributionDirty('تغيير طريقة توزيع اختبار ' + stage.label);
+        renderScheduleManager();
+        return;
+      }
       const addGroup = event.target.closest('[data-g11-add-group]');
       if (addGroup) {
         if (!requireExamManageAccess()) return;
@@ -1953,12 +2091,11 @@
     });
     function applyG11ScheduleField(source, shouldRender) {
       if (!requireExamManageAccess()) return;
-      const currentExam = state.examSchedule.find(item => item.id === source.dataset.examId);
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
       if (!exam) return;
-      const setting = getG11SectionSetting(exam, num);
+      const setting = getStageClassSetting(exam, num, true);
       if (source.matches('[data-g11-class-status]')) {
         setting.status = source.value;
         if (setting.status === 'none') setting.groups = [];
@@ -1973,6 +2110,12 @@
       } else if (source.matches('[data-g11-class-subject]')) {
         setting.status = 'single';
         setting.subject = source.value.trim();
+      } else if (source.matches('[data-g11-class-start]')) {
+        setting.start = source.value;
+      } else if (source.matches('[data-g11-class-end]')) {
+        setting.end = source.value;
+      } else if (source.matches('[data-g11-class-period]')) {
+        setting.periodId = source.value === 'auto' ? '' : source.value;
       } else {
         const index = Number(source.dataset.groupIndex);
         const field = source.dataset.g11GroupField;
@@ -1981,18 +2124,21 @@
         setting.groups[index][field] = source.value.trim();
       }
       state.g11ClassSettings[exam.id] = state.g11ClassSettings[exam.id] || {};
+      state.g11ClassSettings[exam.id]._mode = 'varied';
       state.g11ClassSettings[exam.id][num] = setting;
-      const selected = new Set((state.g11Selection[exam.id] || []).map(Number));
-      if (setting.status === 'none') selected.delete(num); else selected.add(num);
-      state.g11Selection[exam.id] = [...selected].sort((a,b) => a-b);
+      if (exam.stageId === 'grade11') {
+        const selected = new Set((state.g11Selection[exam.id] || []).map(Number));
+        if (setting.status === 'none') selected.delete(num); else selected.add(num);
+        state.g11Selection[exam.id] = [...selected].sort((a,b) => a-b);
+      }
       if (shouldRender) {
-        markDistributionDirty('تعديل اختيار اختبار أو مادة لشعبة الحادي عشر');
+        markDistributionDirty('تعديل إعداد اختبار الشعبة');
         renderScheduleManager();
       }
     }
 
     document.getElementById('schedule-exam-rows').addEventListener('input', event => {
-      const field = event.target.closest('[data-g11-class-subject], [data-g11-group-field]');
+      const field = event.target.closest('[data-g11-class-subject], [data-g11-class-start], [data-g11-class-end], [data-g11-class-period], [data-g11-group-field]');
       if (field) {
         applyG11ScheduleField(field, false);
         updateScheduleConflictFeedback();
@@ -2000,11 +2146,11 @@
     });
 
     document.getElementById('schedule-exam-rows').addEventListener('change', event => {
-      const field = event.target.closest('[data-g11-class-status], [data-g11-class-subject], [data-g11-group-field]');
+      const field = event.target.closest('[data-g11-class-status], [data-g11-class-subject], [data-g11-class-start], [data-g11-class-end], [data-g11-class-period], [data-g11-group-field]');
       if (!field) return;
       applyG11ScheduleField(field, field.matches('[data-g11-class-status]'));
       if (!field.matches('[data-g11-class-status]')) {
-        markDistributionDirty('تعديل مادة أو مجموعة لشعبة الحادي عشر');
+        markDistributionDirty('تعديل مادة أو وقت أو فترة اختبار الشعبة');
       }
       updateScheduleConflictFeedback();
     });
