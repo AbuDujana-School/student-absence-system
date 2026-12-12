@@ -540,6 +540,38 @@ const ConstraintValidator = {
   }
 };
 
+function getMonitorSelectionReason(teacher, committee, teacherStats, releaseMap) {
+  if (!teacher || !committee) return 'لا يوجد تكليف معتمد لهذا المقعد.';
+  const stats = (teacherStats || []).find(item => item.id === teacher.id);
+  if (!stats) return 'بيانات النصاب غير متاحة لهذا المعلم حالياً.';
+  const roster = teacherStats || [];
+  const average = key => roster.reduce((sum, item) => sum + (Number(key(item)) || 0), 0) / Math.max(roster.length, 1);
+  const avgHours = average(item => item.hours);
+  const avgDays = average(item => item.daysSet?.size || 0);
+  const avgAfternoon = average(item => item.afternoonCount);
+  const facts = [];
+
+  facts.push(ConstraintValidator.isSubjectConflict(stats, committee)
+    ? 'تعارض تخصص يحتاج مراجعة'
+    : 'التخصص متوافق مع اللجنة');
+  facts.push(ConstraintValidator.isExcused(stats, committee.date)
+    ? 'يوجد اعتذار في هذا اليوم'
+    : 'لا يوجد اعتذار في هذا اليوم');
+  facts.push(ConstraintValidator.isGradingReleaseDay(stats, committee.date, releaseMap)
+    ? 'هذا يوم تصحيح للمعلم'
+    : 'ليس يوم تصحيح للمعلم');
+
+  const otherSameDay = (stats.slots || []).some(slot =>
+    slot.uid !== committee.uid && slot.date === committee.date
+  );
+  facts.push(otherSameDay ? 'لديه تكليف آخر في اليوم نفسه' : 'لا يوجد تكليف مراقبة آخر في اليوم');
+
+  facts.push(`الساعات: ${Number(stats.hours || 0).toFixed(1)} مقابل متوسط ${avgHours.toFixed(1)}`);
+  facts.push(`أيام المراقبة: ${stats.daysSet?.size || 0} مقابل متوسط ${avgDays.toFixed(1)}`);
+  facts.push(`الفترات المتأخرة: ${Number(stats.afternoonCount || 0)} مقابل متوسط ${avgAfternoon.toFixed(1)}`);
+  return facts.join(' • ');
+}
+
 // Pure teacher-directory normalization, department classification and grouping helpers.
 function normalizeTeacherDirectoryName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
 function classifySchoolDepartment(raw) {
