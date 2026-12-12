@@ -279,9 +279,9 @@ const AllocationEngine = {
 
     // Pass 5 (final 2-Opt-style / Pass 3B local refinement): all-pairs workload exchange.
     // This searches balanced pairwise assignment exchanges beyond the current max/min
-    // teacher extremes. Every move preserves duty-day representation and is checked
-    // against manual locks, temporal freezes, subject rules, excuses, correction releases,
-    // day-span fairness, and per-period standby eligibility.
+    // teacher extremes. Candidate moves must not worsen hour, afternoon, unique-day,
+    // or day-span spread, and are checked against manual locks, temporal freezes,
+    // subject rules, excuses, correction releases, and per-period standby eligibility.
     const exchangeStats = Object.values(teacherMap);
     const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const standbyEligibleByPeriod = new Map();
