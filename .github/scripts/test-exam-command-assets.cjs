@@ -61,11 +61,11 @@ assert.ok(!html.includes('function getExamCloudLastSyncedAt(') && !html.includes
   'Cloud sync timestamp storage functions must not be duplicated in the main HTML');
 assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
   'Date formatting must not move cloud sync storage access into the utility module');
-assert.match(core, /function getG11SubjectKeys\\(/,
+assert.ok(core.includes('function getG11SubjectKeys('),
   'Core must retain the canonical Grade 11 subject-key mapper used by committee rules');
-assert.doesNotMatch(html, /function getG11SubjectKeys\\(/,
+assert.ok(!html.includes('function getG11SubjectKeys('),
   'The Grade 11 subject-key helper must not be duplicated in the main HTML');
-assert.match(rules, /getG11SubjectKeys\\(/,
+assert.ok(rules.includes('getG11SubjectKeys('),
   'Teacher/committee rules must retain access to the canonical Grade 11 subject-key mapper');
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
