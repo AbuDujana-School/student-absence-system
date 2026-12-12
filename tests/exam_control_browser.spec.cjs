@@ -2053,6 +2053,41 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
+test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const output = await page.evaluate(() => {
+    const firstTeacher = [...state.teachers.omani, ...state.teachers.expat][110];
+    const secondTeacher = [...state.teachers.omani, ...state.teachers.expat][111];
+    const grade12Row = {
+      uid: "paid-grade12-print-fixture",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      committeeNum: 22,
+      date: "2026/12/20",
+      day: "الأحد",
+      subject: "اللغة الإنجليزية",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1: firstTeacher,
+      inv2: secondTeacher
+    };
+    renderPrintArea([grade12Row], state.teacherStats || [], 2, "grade12");
+    return document.getElementById("print-area").innerText;
+  });
+
+  expect(output).toContain("كشف مراقبة اختبارات الصف الثاني عشر");
+  expect(output).toContain("اللغة الإنجليزية");
+  expect(output).not.toContain("الصف التاسع");
+  expect(output).not.toContain("الصف العاشر");
+  expect(output).not.toContain("الصف الحادي عشر");
+});
+
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
