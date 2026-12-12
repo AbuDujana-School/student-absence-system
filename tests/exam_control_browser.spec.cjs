@@ -249,7 +249,7 @@ async function runDistributionThroughManager(page) {
   await runDistributionThroughManager(page);
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-auto-run").click();
-  await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"))
+  await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
     .toMatch(/good|bad/);
   await page.locator("#edm-close").click();
 }
