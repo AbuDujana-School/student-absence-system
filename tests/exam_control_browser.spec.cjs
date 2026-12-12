@@ -1958,6 +1958,100 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
 
 
 
+test("general synchronized PDF reports export all teachers and only grades 9–11 from one fresh snapshot", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const before = await page.evaluate(() => JSON.stringify({
+    schedule: state.examSchedule,
+    stages: state.examStages,
+    assignments: state.assignments,
+    teachers: state.teachers
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.evaluate(() => {
+    window.__generalReportPrints = 0;
+    window.print = () => { window.__generalReportPrints += 1; };
+  });
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#exam-general-reports-export")).toBeVisible();
+  await expect(page.locator("[data-exam-general-export='monitors']")).toBeVisible();
+  await expect(page.locator("[data-exam-general-export='committees']")).toBeVisible();
+
+  const model = await page.evaluate(() => {
+    const snapshot = ExamGeneralReports.buildReportModel(state, getActiveCommittees(), {
+      dates: ExamConfig.EXAM_DATES_ORDER,
+      labels: ExamConfig.EXAM_DATES_LABELS
+    });
+    return {
+      teacherCount: snapshot.teachers.length,
+      committeeCount: snapshot.committees.length,
+      grades: [...new Set(snapshot.committees.map(item => item.stageId))].sort(),
+      dateCount: snapshot.days.length,
+      grade12ScheduleCount: snapshot.allCommittees.filter(item => item.stageId === "grade12").length
+    };
+  });
+  expect(model.teacherCount).toBe(112);
+  expect(model.committeeCount).toBeGreaterThan(0);
+  expect(model.grades).toEqual(["grade10", "grade11", "grade9"]);
+  expect(model.dateCount).toBe(9);
+
+  // Report 1: 112 real directory entries, ten per page, no Grade 12 workload.
+  await page.locator("[data-exam-general-export='monitors']").click();
+  await expect.poll(() => page.evaluate(() => window.__generalReportPrints)).toBe(1);
+  const monitorReport = await page.evaluate(() => ({
+    pages: document.querySelectorAll("#print-area .gmr-page").length,
+    text: document.getElementById("print-area").innerText,
+    style: document.getElementById("exam-general-pdf-style")?.textContent || "",
+    title: document.title
+  }));
+  expect(monitorReport.pages).toBe(12);
+  expect(monitorReport.title).toContain("التقرير العام للمراقبين");
+  expect(monitorReport.text).toContain("مدرسة أبو دجانة الأنصاري");
+  expect(monitorReport.text).toContain("الأحد 20/12");
+  expect(monitorReport.text).toContain("الأربعاء 30/12");
+  expect(monitorReport.text).not.toContain("ثاني عشر");
+  expect(monitorReport.style).toContain("@page{size:A4 landscape;margin:3mm 3mm 8mm;");
+  expect(monitorReport.style).toContain("18px 86px repeat(9");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("#exam-general-pdf-style")).toHaveCount(0);
+  await expect(page.locator("#print-area .gmr-page")).toHaveCount(0);
+
+  // Report 2: exactly one matrix page for each requested stage, built from the same assignments.
+  await page.locator("[data-exam-general-export='committees']").click();
+  await expect.poll(() => page.evaluate(() => window.__generalReportPrints)).toBe(2);
+  const committeeReport = await page.evaluate(() => ({
+    pages: document.querySelectorAll("#print-area .cc-page").length,
+    text: document.getElementById("print-area").innerText,
+    style: document.getElementById("exam-general-pdf-style")?.textContent || "",
+    title: document.title
+  }));
+  expect(committeeReport.pages).toBe(3);
+  expect(committeeReport.title).toContain("التقرير العام للجان");
+  expect(committeeReport.text).toContain("الصف التاسع");
+  expect(committeeReport.text).toContain("الصف العاشر");
+  expect(committeeReport.text).toContain("الصف الحادي عشر");
+  expect(committeeReport.text).toContain("9/1");
+  expect(committeeReport.text).toContain("10/1");
+  expect(committeeReport.text).toContain("11/1");
+  expect(committeeReport.text).not.toContain("ثاني عشر");
+  expect(committeeReport.style).toContain("50px repeat(9");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator("#exam-general-pdf-style")).toHaveCount(0);
+  const after = await page.evaluate(() => JSON.stringify({
+    schedule: state.examSchedule,
+    stages: state.examStages,
+    assignments: state.assignments,
+    teachers: state.teachers
+  }));
+  expect(after).toBe(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -5182,7 +5276,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v97'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v98'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
