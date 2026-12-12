@@ -1592,7 +1592,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("h3")).not.toBeEmpty();
     await expect(card.locator("p")).toBeVisible();
     await expect(card.locator("p")).not.toBeEmpty();
-    await expect(card).toContainText("فتح وإدارة اللجان");
+    await expect(card).toContainText(index === 3 ? "فتح وإدارة لجان الثاني عشر" : "فتح وإدارة اللجان");
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
