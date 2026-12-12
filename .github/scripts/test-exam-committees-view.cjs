@@ -239,4 +239,47 @@ assert.match(html, /body\.theme-light #tab-teachers #teacher-group-overview>sect
 assert.ok(integration.includes("querySelectorAll('[id=\"' + HOME_CARD_ID + '\"]')"), 'Home exam card installation must remove duplicate instances');
 assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The former Control Panel shortcut must be retired from the dashboard flow');
 
+
+/* Final-exam temporal freeze, emergency preview and live-timeline safeguards. */
+assert.match(html, /temporalFrozenDates: \[\]/,
+  'Temporal freeze dates must be stored separately from manual committee locks');
+assert.match(html, /temporalFrozenDates: Array\.isArray\(state\.temporalFrozenDates\)/,
+  'Temporal freeze metadata must be serialized within the existing Exam Control snapshot');
+assert.match(html, /const validTemporalFrozenDates = parsed\.temporalFrozenDates == null/,
+  'Older snapshots without temporal freeze metadata must remain backwards compatible');
+assert.match(html, /schemaVersion: 6/,
+  'Temporal freeze support must not force a schema-version migration');
+
+assert.match(html, /const frozenDates = new Set\(\(state\.temporalFrozenDates \|\| \[\]\)/,
+  'The allocator must read temporal frozen dates independently');
+assert.match(html, /const previousAssignments = new Map\(\(state\.assignments \|\| \[\]\)/,
+  'Previously completed committee assignments must seed the frozen workload');
+assert.match(html, /assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
+  'Frozen first-monitor assignments must count toward the teacher workload exactly once');
+assert.match(html, /assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
+  'Frozen second-monitor assignments must count toward the teacher workload exactly once');
+assert.match(html, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)/,
+  'Final pairwise workload refinement must skip manual locks and completed frozen committees');
+
+const emergencyPreviewStart = html.indexOf('function examEmergencyPreviewShift()');
+const emergencyApplyStart = html.indexOf('function applyExamEmergencyShift()', emergencyPreviewStart);
+assert.ok(emergencyPreviewStart >= 0 && emergencyApplyStart > emergencyPreviewStart,
+  'Emergency preview and apply actions must remain distinct');
+const emergencyPreviewSource = html.slice(emergencyPreviewStart, emergencyApplyStart);
+assert.match(emergencyPreviewSource, /EXAM_CONTROL_IS_PREVIEW/,
+  'Emergency simulation must be explicitly marked as an isolated preview');
+assert.doesNotMatch(emergencyPreviewSource, /StorageManager\.save\s*\(|queueExamCloudSave\s*\(|writeExamLocalCache\s*\(/,
+  'The isolated preview must not write local cache or cloud data');
+assert.match(html.slice(emergencyApplyStart), /runDistribution\(true\)/,
+  'Only the explicit apply action may commit through the authorized distribution path');
+assert.match(html, /function examEmergencySourceToken\(\)[\s\S]*?g11ClassSettings: state\.g11ClassSettings[\s\S]*?manualStandby: state\.standbyManualByPeriod[\s\S]*?teachers: \[\.\.\.state\.teachers\.omani/,
+  'Emergency preview validity must include Grade 11 configuration, manual standby and teacher data');
+assert.match(html, /function requestExamEmergencyUnfreeze\(\)[\s\S]*?state\.temporalFrozenDates = \(state\.temporalFrozenDates \|\| \[\]\)\s*\.filter[\s\S]*?markDistributionDirty/,
+  'Unfreezing a day must remove only the temporal freeze and mark distribution dirty for review');
+
+assert.match(html, /function updateCommandTimelineNowMarkers\(\)[\s\S]*?timeZone:'Asia\/Muscat'/,
+  'The live timeline marker must use Muscat local time');
+assert.match(html, /window\.setInterval\(updateCommandTimelineNowMarkers, 30000\)/,
+  'The current-time marker must keep moving without requiring a full dashboard rerender');
+
 console.log('Exam committees view separation tests passed.');
