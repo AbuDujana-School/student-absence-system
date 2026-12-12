@@ -71,8 +71,10 @@ assert.match(html, /id="btn-run-algo"/, 'Distribution action must remain availab
 assert.match(html, /id="btn-exam-refresh"/, 'Cloud refresh action must remain available');
 assert.match(html, /id="btn-exam-download-local-recovery"/, 'Local recovery action must remain available');
 assert.match(html, /id="hdr-peak-concurrent"/, 'Live peak concurrent committee counter must remain available');
-assert.match(html, /body,body button,body input,body select,body textarea\\{font-family:\\s*system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif \\!important/,
+assert.ok(html.includes("body,body button,body input,body select,body textarea{font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif !important;"),
   'The document root, controls and Arabic text must all use the exact requested system font stack');
+assert.doesNotMatch(html, /IBM Plex Sans Arabic|Tajawal|Cairo|Reem Kufi/,
+  'Legacy Arabic font families must be removed from the Exam Control UI');
 assert.doesNotMatch(html, /IBM Plex Sans Arabic|Tajawal|Cairo|Reem Kufi/,
   'Legacy Arabic font families must be removed from the Exam Control UI');
 assert.doesNotMatch(html, /fonts\.googleapis\.com/,
