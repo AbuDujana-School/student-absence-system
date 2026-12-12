@@ -208,6 +208,30 @@ function toTeacherAssignmentRecord(teacher) {
   };
 }
 
+function normalizeG11ClassSettings(value) {
+  const result = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+  Object.entries(value).slice(0,1000).forEach(([examId, classes]) => {
+    if (!classes || typeof classes !== 'object' || Array.isArray(classes)) return;
+    const cleanClasses = {};
+    Object.entries(classes).slice(0,100).forEach(([num, raw]) => {
+      if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
+      cleanClasses[num] = {
+        status: raw.status,
+        subject: String(raw.subject || '').slice(0,120),
+        groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
+          id: String(group?.id || 'group-' + index).slice(0,80),
+          name: String(group?.name || '').slice(0,80),
+          subject: String(group?.subject || '').slice(0,120),
+          room: String(group?.room || 'القاعة نفسها').slice(0,80)
+        })) : []
+      };
+    });
+    result[String(examId).slice(0,100)] = cleanClasses;
+  });
+  return result;
+}
+
 // Canonical grade/section label. It changes display only; committee IDs and source data stay untouched.
 function examClassCode(grade, committeeNum) {
   const stage = typeof state !== "undefined" && Array.isArray(state.examStages)
