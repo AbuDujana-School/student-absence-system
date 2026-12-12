@@ -392,9 +392,7 @@
       const inv1 = record.inv1Teacher ? teacherNameThree(record.inv1Teacher.name) : 'غير مكتمل';
       const inv2 = record.inv2Teacher ? teacherNameThree(record.inv2Teacher.name) : 'غير مكتمل';
       return '<div class="gr-committee-exam">' +
-        '<div class="gr-committee-exam-meta"><span class="subj-pill">' + escapeHtml(record.subjectShort) + '</span>' +
-        (record.start || record.end ? '<small class="gr-committee-time">' + escapeHtml(record.start || '') + '–' + escapeHtml(record.end || '') + '</small>' : '') +
-        '</div>' +
+        '<div class="gr-committee-exam-meta"><span class="subj-pill">' + escapeHtml(record.subjectShort) + '</span></div>' +
         '<div class="gr-inv-row"><b>1</b><span class="inv-name">' + escapeHtml(inv1) + '</span></div>' +
         '<div class="gr-inv-row"><b>2</b><span class="inv-name">' + escapeHtml(inv2) + '</span></div>' +
         '</div>';
