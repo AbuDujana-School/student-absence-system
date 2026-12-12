@@ -103,13 +103,13 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261212-visual-emergency-10';
+  const cssUrl = scope + 'exam-command.css?v=20261212-visual-emergency-11';
   const coreUrl = scope + 'exam-command-core.js?v=20261212-core-6';
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-3';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-7';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-4';
-  const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-3';
+  const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-4';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-3';
@@ -118,6 +118,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-1';
+  const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-1';
   const runtimeCache = await caches.open('abudujana-static-v96');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
@@ -134,6 +135,7 @@ async function navigate(path) {
   const precachedDialogViews = await runtimeCache.match(dialogViewsUrl);
   const precachedCloud = await runtimeCache.match(cloudUrl);
   const precachedPrintGates = await runtimeCache.match(printGatesUrl);
+  const precachedDistributionManager = await runtimeCache.match(distributionManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
@@ -149,6 +151,7 @@ async function navigate(path) {
   assert.ok(precachedDialogViews, 'Exam Control dialog views must be precached for offline use');
   assert.ok(precachedCloud, 'Exam Control cloud/session module must be precached for offline use');
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
+  assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
@@ -164,6 +167,7 @@ async function navigate(path) {
   assert.equal(await precachedDialogViews.text(), 'network:/student-absence-system/exam-command-dialog-views.js');
   assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
+  assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
@@ -180,6 +184,7 @@ async function navigate(path) {
   failingPaths.add(new URL(dialogViewsUrl).pathname);
   failingPaths.add(new URL(cloudUrl).pathname);
   failingPaths.add(new URL(printGatesUrl).pathname);
+  failingPaths.add(new URL(distributionManagerUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -319,6 +324,16 @@ async function navigate(path) {
   const offlinePrintGates = await printGatesResponsePromise;
   assert.equal(offlinePrintGates.status, 200, 'Exam Control print gate calculator must load from cache offline');
   assert.equal(await offlinePrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
+
+  let distributionManagerResponsePromise;
+  registered.fetch({
+    request: new Request(distributionManagerUrl),
+    respondWith(promise) { distributionManagerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDistributionManager = await distributionManagerResponsePromise;
+  assert.equal(offlineDistributionManager.status, 200, 'Exam Control distribution manager must load from cache offline');
+  assert.equal(await offlineDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
 
   let dialogViewsResponsePromise;
   registered.fetch({
