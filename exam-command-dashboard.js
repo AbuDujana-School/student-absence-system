@@ -621,8 +621,11 @@ function renderStage(stageKey) {
   } else {
     const stage = state.examStages.find(item => item.id === stageKey);
     if (!stage) { showToast('المرحلة المحددة غير موجودة في الجدول.', 'error'); return; }
-    titleEl.textContent = 'لجان ' + stage.label;
-    subEl.textContent = (stage.sections || stage.committeeNumbers.length) + ' فصول • اضغط على أي لجنة لإدارة مراقبيها';
+    titleEl.textContent = stage.id === 'grade12' ? 'لجان صف الثاني عشر' : ('لجان ' + stage.label);
+    const configuredSections = Array.isArray(stage.committeeNumbers)
+      ? stage.committeeNumbers.length
+      : (Number(stage.sections) || 0);
+    subEl.textContent = configuredSections + (stage.id === 'grade12' ? ' شعب' : ' فصول') + ' • اضغط على أي لجنة لإدارة مراقبيها';
     g11Bar.classList.add('hidden');
     const exams = state.examSchedule.filter(ex => ex.stageId === stage.id);
     const comms = stage.committeeNumbers || [];
