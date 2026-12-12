@@ -19,6 +19,7 @@ const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
+const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
@@ -35,6 +36,7 @@ const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-3';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -148,8 +150,13 @@ assert.equal(html.split(cloudScriptHref).length - 1, 1,
 assert.ok(html.includes('src="' + cloudScriptHref + '"'),
   'Exam Control must load the versioned cloud/session module');
 assert.ok(html.indexOf(dialogViewsScriptHref) < html.indexOf(cloudScriptHref) &&
-  html.indexOf(cloudScriptHref) < html.lastIndexOf('<script>'),
-  'Cloud/session module must load after view helpers and before the main application orchestrator');
+  html.indexOf(cloudScriptHref) < html.indexOf(printGatesScriptHref) &&
+  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
+  'Print gate calculator must load after cloud/view modules and before the main application orchestrator');
+assert.equal(html.split(printGatesScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone print gate calculator');
+assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
+  'Exam Control must load the versioned print gate calculator');
 for (const helper of [
   'readExamLocalCache','writeExamLocalCache','canonicalExamJson','exportExamLocalRecovery',
   'getExamCloudLastSyncedAt','markExamCloudSyncSuccess','setExamCloudStatus',
@@ -346,8 +353,16 @@ assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
   'Print center summary must not be duplicated in main HTML');
-assert.ok(html.includes('function getPrintGateResults(') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
-  'Print gate calculation, permission check, print execution and modal opening must remain in main HTML');
+assert.match(printGates, /function getPrintGateResults\(state\)/,
+  'The standalone print gate module must calculate approval gates from an explicit state snapshot');
+assert.doesNotMatch(printGates, /\b(?:StorageManager|document|window|localStorage|requireExamManageAccess)\b/,
+  'The print gate calculator must not access persistence, the DOM, browser storage or authorization');
+assert.doesNotMatch(printGates, /\bstate\.[A-Za-z_$][\w$]*\s*=(?!=)/,
+  'The print gate calculator must not mutate the supplied application state');
+assert.ok(html.includes('getPrintGateResults(state)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+  'The main app must pass its current state to the extracted calculator and retain print permission/execution orchestration');
+assert.doesNotMatch(html, /function getPrintGateResults\(/,
+  'Print gate calculation must not be duplicated in the main HTML');
 assert.match(reports, /pageStyle\.textContent\s*=/,
   'Print orientation and margin changes must continue to update the dynamic print stylesheet');
 assert.doesNotMatch(html, /function renderPrintArea\(/,
@@ -385,7 +400,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v136['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v137['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -417,6 +432,8 @@ assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
   'Service Worker must precache the exact versioned UI feedback helper URL');
 assert.ok(assetsMatch[1].includes(cloudScriptHref),
   'Service Worker must precache the exact versioned cloud/session script URL');
+assert.ok(assetsMatch[1].includes(printGatesScriptHref),
+  'Service Worker must precache the exact versioned print gate calculator URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
