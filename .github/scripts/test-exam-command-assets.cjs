@@ -90,8 +90,17 @@ assert.ok(html.includes('data-open-stage="grade12"') && html.includes('data-view
   'Grade 12 must be reachable from the home view and committee viewer');
 assert.ok(html.includes("stage.id !== 'grade12' && !stage.committeeNumbers.length") && html.includes("id === 'grade12' ? 0 : 1"),
   'Legacy v6 hydration must preserve the existing schedule while adding an unconfigured Grade 12 stage');
-assert.ok(rules.includes('const stages = Array.isArray(state.examStages)') && rules.includes("if (stage.id !== 'grade11')"), 
-  'Grade 12 must use the canonical generic committee builder rather than a separate stage-specific directory'); 
+assert.ok(rules.includes('const stages = Array.isArray(state.examStages)') &&
+  rules.includes("if (!['grade11','grade12'].includes(stage.id))") &&
+  rules.includes('const mode = getStageScheduleMode(ex, stage)') &&
+  rules.includes('getStageClassSetting(ex, num, true)'),
+  'Grades 11 and 12 must use the same shared all/varied committee construction path');
+assert.ok(managementView.includes('data-stage-all-classes') &&
+  managementView.includes('data-g11-class-start') &&
+  managementView.includes('data-g11-class-end') &&
+  managementView.includes('data-g11-class-period') &&
+  managementView.includes("['grade11','grade12'].includes(selectedStage?.id)"),
+  'Both Grades 11 and 12 must expose shared all/varied per-class schedule settings'); 
 assert.ok(distributionManager.includes('state.examStages') && managementView.includes('state.teachers.omani') && managementView.includes('state.teachers.expat'),
   'Grade 12 must reuse the existing shared teacher directory and workload pipeline');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
