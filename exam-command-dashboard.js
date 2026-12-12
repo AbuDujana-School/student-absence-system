@@ -436,7 +436,7 @@ function renderDashboard() {
       const heading = card.querySelector('h3');
       if (heading) heading.textContent = 'لجان ' + stage.label;
       const badge = document.getElementById(badgeId);
-      if (badge) badge.textContent = stage.committeeNumbers.length + ' فصول';
+      if (badge) badge.textContent = stage.committeeNumbers.length + (id === 'grade12' ? ' شعب' : ' فصول');
     }
   });
 
