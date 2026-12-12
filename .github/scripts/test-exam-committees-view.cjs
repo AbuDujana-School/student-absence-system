@@ -112,7 +112,7 @@ assert.match(html, /\.exam-viewer-card\[data-grade-tone\] \.exam-viewer-card-acc
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
 assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #111928 !important/, 'Dark-mode committee cards must avoid white or pastel surfaces');
 
-for (const grade of ['all', 'grade9', 'grade10', 'grade11']) {
+for (const grade of ['all', 'grade9', 'grade10', 'grade11', 'grade12']) {
   assert.ok(html.includes('data-view-grade="' + grade + '"'), 'Missing grade filter ' + grade);
 }
 for (const period of ['all', 'today', 'tomorrow', 'range']) {
@@ -124,13 +124,13 @@ assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
 assert.match(html, /list\.innerHTML = todayTimerMarkup \+ Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Today timers must render independently before the day-group committee columns');
 assert.match(html, /const gradeDefinitions = state\.examStages\.map\(function \(stage\)/, 'Viewer stage groups must be driven by the canonical stage registry');
-for (const grade of ['grade9', 'grade10', 'grade11']) {
+for (const grade of ['grade9', 'grade10', 'grade11', 'grade12']) {
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
   assert.ok(html.includes('.exam-viewer-card[data-grade-tone="' + grade + '"]'), 'Missing distinct committee card colors for ' + grade);
 }
 assert.match(html, /data-view-grade-section="' \+ grade\.key \+[\s\S]{0,100}data-grade-tone="' \+ grade\.tone/, 'Grade headings must render as separate sections');
 assert.match(html, /exam-viewer-day-group \+ \.exam-viewer-day-group/, 'Separate exam days with a visible divider');
-assert.match(html, /exam-viewer-grade-columns \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, 'Desktop viewer must show three grade columns');
+assert.match(html, /exam-viewer-grade-columns \{ display:grid; grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/, 'Desktop viewer must show four grade columns');
 assert.ok(html.includes('@media (max-width: 1024px) {\n      .exam-viewer-grade-columns { grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }'), 'Tablet viewer must adapt to two grade columns');
 assert.ok(html.includes('@media (max-width: 700px) {\n      body { background-attachment:scroll; }'), 'Mobile layout must have a dedicated compact breakpoint');
 assert.ok(html.includes('width:clamp(54px,5vw,72px) !important;'), 'Desktop stage icons must scale up responsively');
@@ -377,6 +377,8 @@ assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="g
   'Grade 10 home-card titles must use the blue brand tone in the light theme');
 assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade11"\] h3\{color:#7C3AED/,
   'Grade 11 home-card titles must use the violet brand tone in the light theme');
+assert.match(html, /#tab-home \.stage-card\[data-stage="grade12"\]/,
+  'Grade 12 must have a dedicated visual tone on the home card');
 
 
 assert.match(html, /body\.theme-light:not\(\.exam-committees-viewer\)\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
