@@ -22,7 +22,7 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
-const coreScriptHref = './exam-command-core.js?v=20261212-core-4';
+const coreScriptHref = './exam-command-core.js?v=20261212-core-5';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
@@ -61,8 +61,12 @@ assert.ok(!html.includes('function getExamCloudLastSyncedAt(') && !html.includes
   'Cloud sync timestamp storage functions must not be duplicated in the main HTML');
 assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
   'Date formatting must not move cloud sync storage access into the utility module');
-assert.doesNotMatch(html, /getG11SubjectKeys/,
-  'The orphaned, unused G11 subject-key helper must not remain in the main HTML');
+assert.match(core, /function getG11SubjectKeys\\(/,
+  'Core must retain the canonical Grade 11 subject-key mapper used by committee rules');
+assert.doesNotMatch(html, /function getG11SubjectKeys\\(/,
+  'The Grade 11 subject-key helper must not be duplicated in the main HTML');
+assert.match(rules, /getG11SubjectKeys\\(/,
+  'Teacher/committee rules must retain access to the canonical Grade 11 subject-key mapper');
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
@@ -374,7 +378,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v134['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v135['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
