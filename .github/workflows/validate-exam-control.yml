@@ -76,8 +76,10 @@ jobs:
       - name: Checkout isolated feature branch
         uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
-      - name: Type-check the Exam Control Edge Function
-        run: deno check supabase/functions/exam-control/index.ts
+      - name: Type-check the Exam Control Edge Function and payload validator
+        run: deno check supabase/functions/exam-control/index.ts supabase/functions/exam-control/payload-validation.ts
+      - name: Test isolated exam payload validation
+        run: deno test supabase/functions/exam-control/payload-validation_test.ts
       - name: Validate JavaScript syntax
         shell: bash
         run: |
