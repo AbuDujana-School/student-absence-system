@@ -3267,22 +3267,9 @@
       if (savedTheme === 'light' || savedTheme === 'dark') {
         applyTheme(savedTheme);
       } else {
+        // First use always starts in the requested light theme. OS color-scheme
+        // changes do not override the user's chosen in-app appearance.
         applySystemTheme(true);
-        if (systemThemePreference) {
-          const followSystemTheme = event => {
-            let hasUserChoice = false;
-            try {
-              const current = localStorage.getItem('exam_invigilation_theme');
-              hasUserChoice = current === 'light' || current === 'dark';
-            } catch (e) {}
-            if (!hasUserChoice) applySystemTheme(!!event.matches);
-          };
-          if (typeof systemThemePreference.addEventListener === 'function') {
-            systemThemePreference.addEventListener('change', followSystemTheme);
-          } else if (typeof systemThemePreference.addListener === 'function') {
-            systemThemePreference.addListener(followSystemTheme);
-          }
-        }
       }
     } catch (e) {
       applyTheme('light');
