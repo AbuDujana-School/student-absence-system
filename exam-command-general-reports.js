@@ -308,10 +308,9 @@
       { code: '11', className: 'grade11' },
       { code: 'ح', className: 'reserve' }
     ];
-    return '<div class="gr-monitor-header-row">' +
+    return '<div class="gr-monitor-headers">' +
       '<div class="gr-mh gr-seq-head">#</div><div class="gr-mh gr-name-head">اسم المعلم</div>' +
       days.map(day => '<div class="gr-day-head">' + escapeHtml(day.label) + '</div>').join('') +
-      '</div><div class="gr-monitor-subhead-row"><div class="gr-sh blank"></div><div class="gr-sh blank"></div>' +
       days.map(() => labels.map(label => '<div class="gr-sh gr-' + label.className + '">' + label.code + '</div>').join('')).join('') +
       '</div>';
   }
@@ -435,11 +434,11 @@
       '#print-area .gr-report-title{text-align:center;}#print-area .gr-report-title h1{font-size:15pt;line-height:1.2;font-weight:900;margin:0;}',
       '#print-area .gr-report-title p{font-size:8pt;font-weight:800;color:#475569;margin:1mm 0 0;}',
       '#print-area .gr-monitor-grid{display:grid;width:100%;grid-template-columns:18px 86px repeat(9,minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.38fr));border-top:1px solid #64748b;border-right:1px solid #64748b;direction:rtl;}',
-      '#print-area .gr-monitor-header-row,#print-area .gr-monitor-subhead-row,#print-area .gr-monitor-row{display:grid;grid-column:1/-1;grid-template-columns:inherit;break-inside:avoid;page-break-inside:avoid;}',
-      '#print-area .gr-monitor-header-row{min-height:22px;}#print-area .gr-day-head{grid-column:span 4;text-align:center;background:#e2e8f0;border-left:1px solid #64748b;border-bottom:1px solid #64748b;font-size:7.5pt;font-weight:900;padding:2px 0;white-space:nowrap;}',
+      '#print-area .gr-monitor-headers,#print-area .gr-monitor-row{display:grid;grid-column:1/-1;grid-template-columns:inherit;break-inside:avoid;page-break-inside:avoid;}',
+      '#print-area .gr-monitor-headers{grid-template-rows:22px 17px;}#print-area .gr-day-head{grid-column:span 4;grid-row:1;text-align:center;background:#e2e8f0;border-left:1px solid #64748b;border-bottom:1px solid #64748b;font-size:7.5pt;font-weight:900;padding:2px 0;white-space:nowrap;}',
       '#print-area .gr-mh,#print-area .gr-sh{display:flex;align-items:center;justify-content:center;border-left:1px solid #64748b;border-bottom:1px solid #64748b;font-weight:900;min-width:0;}',
-      '#print-area .gr-seq-head,#print-area .gr-name-head{background:#1e293b;color:#fff;font-size:8pt;}',
-      '#print-area .gr-monitor-subhead-row{min-height:17px;}#print-area .gr-sh{font-size:7pt;background:#f1f5f9;}',
+      '#print-area .gr-seq-head,#print-area .gr-name-head{grid-row:1/3;background:#1e293b;color:#fff;font-size:8pt;}',
+      '#print-area .gr-sh{grid-row:2;font-size:7pt;background:#f1f5f9;}',
       '#print-area .gr-sh.gr-grade9{background:#0d9488!important;color:#fff!important;}#print-area .gr-sh.gr-grade10{background:#2563eb!important;color:#fff!important;}#print-area .gr-sh.gr-grade11{background:#7c3aed!important;color:#fff!important;}#print-area .gr-sh.gr-reserve{background:#475569!important;color:#fff!important;}',
       '#print-area .gr-monitor-row{min-height:39px;}#print-area .gr-cell,#print-area .gc{box-sizing:border-box;min-width:0;min-height:39px;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;}',
       '#print-area .gr-seq-cell{font-size:8pt;font-weight:900;}#print-area .gr-teacher-cell{padding:1px 3px;font-size:8pt;font-weight:900;line-height:1.35;overflow:hidden;}',
