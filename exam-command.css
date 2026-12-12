@@ -3971,6 +3971,9 @@ body:not(.theme-light) #tab-stage button[data-grade-tone="grade12"]{
   flex:0 0 auto;
 }
 .exam-command-header .exam-header-icon-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
   width:42px;
   min-width:42px;
   height:42px;
