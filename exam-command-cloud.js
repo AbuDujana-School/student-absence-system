@@ -10,6 +10,7 @@ let examCloudRevision = 0;
 let examCloudPendingPayload = null;
 let examCloudSaveTimer = null;
 let examCloudSaving = false;
+let examCloudFlushPromise = null;
 let examCloudConflict = false;
 let examCloudLastError = null;
 let examCloudLastSyncedAt = null;
@@ -293,63 +294,93 @@ function queueExamCloudSave(snapshot) {
   examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
 }
 
-async function flushExamCloudSave() {
-  if (examCloudSaving || !examCloudPendingPayload || examCloudConflict || examCloudAccess?.canManage !== true) return;
+function flushExamCloudSave() {
+  if (examCloudSaving) {
+    return examCloudFlushPromise || Promise.resolve({
+      ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
+    });
+  }
+  if (!examCloudPendingPayload || examCloudConflict || examCloudAccess?.canManage !== true) {
+    return Promise.resolve({
+      ok: !examCloudConflict && !examCloudLastError && !examCloudPendingPayload,
+      conflict: examCloudConflict,
+      error: examCloudLastError?.message || null,
+      revision: examCloudRevision
+    });
+  }
+
   examCloudSaving = true;
   let attemptedSnapshot = null;
   if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
   examCloudSaveTimer = null;
-  try {
-    while (examCloudPendingPayload && !examCloudConflict) {
-      const snapshot = examCloudPendingPayload;
-      examCloudPendingPayload = null;
-      attemptedSnapshot = snapshot;
-      const response = await examControlRequest('save_state', {
-        expected_revision: examCloudRevision,
-        payload: snapshot
-      });
-      examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
-      // If a newer local edit arrived while this request was in flight, pair
-      // that pending snapshot with the newly acknowledged server revision.
-      writeExamLocalCache(examCloudPendingPayload || snapshot, examCloudRevision);
-      attemptedSnapshot = null;
-    }
-    if (!examCloudPendingPayload && !examCloudConflict) {
-      examCloudLastError = null;
-      setExamCloudStatus(`تم الحفظ السحابي • ${examCloudRevision}`, 'good');
-    }
-  } catch (error) {
-    examCloudLastError = error;
-    if (error.status === 409) {
-      examCloudConflict = true;
-      examCloudPendingPayload = null;
-      // Preserve the exact local snapshot that failed its optimistic revision check.
-      // It must remain downloadable; never retry it automatically over the newer cloud state.
-      const recoveryPayload = attemptedSnapshot || readExamLocalCache()?.payload || null;
-      if (recoveryPayload) {
-        examCloudLocalBackup = {
-          cacheVersion: 1,
-          baseRevision: examCloudRevision,
-          savedAt: new Date().toISOString(),
-          payload: recoveryPayload
-        };
-        document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+
+  const operation = (async () => {
+    try {
+      while (examCloudPendingPayload && !examCloudConflict) {
+        const snapshot = examCloudPendingPayload;
+        examCloudPendingPayload = null;
+        attemptedSnapshot = snapshot;
+        const response = await examControlRequest('save_state', {
+          expected_revision: examCloudRevision,
+          payload: snapshot
+        });
+        examCloudRevision = Number(response.revision) || (examCloudRevision + 1);
+        // If a newer local edit arrived while this request was in flight, pair
+        // that pending snapshot with the newly acknowledged server revision.
+        writeExamLocalCache(examCloudPendingPayload || snapshot, examCloudRevision);
+        attemptedSnapshot = null;
       }
-      attemptedSnapshot = null;
-      setExamCloudStatus('تعارض نسخة • يلزم التحديث', 'bad');
-      showToast(error.message, 'error');
-    } else {
+      if (!examCloudPendingPayload && !examCloudConflict) {
+        examCloudLastError = null;
+        setExamCloudStatus(`تم الحفظ السحابي • ${examCloudRevision}`, 'good');
+      }
+    } catch (error) {
       examCloudLastError = error;
-      examCloudPendingPayload = examCloudPendingPayload || attemptedSnapshot;
-      setExamCloudStatus('تعذر الحفظ • أعد المحاولة', 'bad');
-      showToast(error.message || 'تعذر حفظ بيانات الكنترول سحابياً.', 'error');
+      if (error.status === 409) {
+        examCloudConflict = true;
+        examCloudPendingPayload = null;
+        // Preserve the exact local snapshot that failed its optimistic revision check.
+        // It must remain downloadable; never retry it automatically over the newer cloud state.
+        const recoveryPayload = attemptedSnapshot || readExamLocalCache()?.payload || null;
+        if (recoveryPayload) {
+          examCloudLocalBackup = {
+            cacheVersion: 1,
+            baseRevision: examCloudRevision,
+            savedAt: new Date().toISOString(),
+            payload: recoveryPayload
+          };
+          document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+        }
+        attemptedSnapshot = null;
+        setExamCloudStatus('تعارض نسخة • يلزم التحديث', 'bad');
+        showToast(error.message, 'error');
+      } else {
+        examCloudLastError = error;
+        examCloudPendingPayload = examCloudPendingPayload || attemptedSnapshot;
+        setExamCloudStatus('تعذر الحفظ • أعد المحاولة', 'bad');
+        showToast(error.message || 'تعذر حفظ بيانات الكنترول سحابياً.', 'error');
+      }
+    } finally {
+      examCloudSaving = false;
+      if (examCloudPendingPayload && !examCloudConflict && !examCloudLastError && examCloudAccess?.canManage === true) {
+        examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 900);
+      }
     }
-  } finally {
-    examCloudSaving = false;
-    if (examCloudPendingPayload && !examCloudConflict && !examCloudLastError && examCloudAccess?.canManage === true) {
-      examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 900);
-    }
-  }
+
+    return {
+      ok: !examCloudConflict && !examCloudLastError && !examCloudPendingPayload,
+      conflict: examCloudConflict,
+      error: examCloudLastError?.message || null,
+      revision: examCloudRevision
+    };
+  })();
+
+  let trackedPromise;
+  trackedPromise = operation.finally(() => {
+    if (examCloudFlushPromise === trackedPromise) examCloudFlushPromise = null;
+  });
+  examCloudFlushPromise = trackedPromise;
+  return trackedPromise;
 }
 
 async function bootExamCloud() {
