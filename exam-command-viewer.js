@@ -406,9 +406,9 @@ function openExamViewerCommittee(uid) {
   document.getElementById("exam-viewer-modal-meta").textContent =
     dateLabel + " • " + item.start + " – " + item.end + " • المدة " + item.hours + " ساعة";
   document.getElementById("exam-viewer-modal-inv1").textContent =
-    item.inv1 && item.inv1.name ? item.inv1.name : "—";
+    item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد";
   document.getElementById("exam-viewer-modal-inv2").textContent =
-    item.inv2 && item.inv2.name ? item.inv2.name : "—";
+    item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد";
   const modalInv1Meta = document.getElementById("exam-viewer-modal-inv1-meta");
   const modalInv2Meta = document.getElementById("exam-viewer-modal-inv2-meta");
   if (modalInv1Meta) modalInv1Meta.textContent = item.inv1?.subject || item.inv1?.specialty || "";
