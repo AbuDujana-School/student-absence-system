@@ -514,6 +514,15 @@ assert.ok(html.includes('<script src="' + generalReportsScriptHref + '"></script
   'Exam Control must load the synchronized general PDF reports module');
 assert.ok(assetsMatch[1].includes(generalReportsScriptHref),
   'Service Worker must precache the exact versioned general PDF reports script URL');
+assert.match(generalReports, /@page\{size:A4 landscape;margin:3mm 3mm 8mm;/,
+  'General reports must use landscape A4 with the requested print margins');
+assert.match(generalReports, /18px 86px repeat\(9,/,
+  'The monitors report must retain its 38-column grid');
+assert.match(generalReports, /50px repeat\(9,/,
+  'The committee report must retain its 10-column grid');
+for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
+  assert.ok(generalReports.includes(selector), 'General report print styles must include ' + selector);
+}
 assert.match(generalReports, /grid-template-columns/);
 assert.match(generalReports, /grade9.*grade10.*grade11/);
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
