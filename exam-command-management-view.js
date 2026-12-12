@@ -1,7 +1,28 @@
 // =========================================================================
 // MODULE 9C: Schedule & Teacher Management View Renderers
 // =========================================================================
-// Rendering only. State, filters, event handlers, saving, editing and allocation stay in the main application.
+// Rendering and read-only projections only. State mutations, filters, event handlers, saving, editing and allocation stay in the main application.
+
+function getG11SectionSetting(exam, committeeNum) {
+  const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
+  if (saved && ['none','single','groups'].includes(saved.status)) {
+    return {
+      status: saved.status,
+      subject: String(saved.subject || ''),
+      groups: Array.isArray(saved.groups) ? saved.groups.map((group,index) => ({
+        id: String(group.id || 'group-' + index),
+        name: String(group.name || ''),
+        subject: String(group.subject || ''),
+        room: String(group.room || 'القاعة نفسها')
+      })) : []
+    };
+  }
+  const selected = (state.g11Selection?.[exam.id] || []).map(Number).includes(Number(committeeNum));
+  if (!selected) return { status: 'none', subject: '', groups: [] };
+  const selectedTrack = state.g11CommitteeSubjects?.[exam.id]?.[committeeNum];
+  const subject = String(selectedTrack || (exam.trackOptions?.[0]) || exam.subject || '');
+  return { status: 'single', subject, groups: [] };
+}
 
     function renderG11SectionSettingsEditor(exam, stage) {
       const numbers = stage.committeeNumbers || [];
