@@ -74,7 +74,10 @@ const ExamConfig = (() => {
     if (grade === 'تاسع') return `تاسع ${num}`;
     if (grade === 'عاشر') return `عاشر ${num - 6}`;
     if (grade === 'حادي عشر') return `حادي عشر ${num - 14}`;
-    if (grade === 'ثاني عشر') return `ثاني عشر ${num - 21}`;
+    if (grade === 'ثاني عشر') {
+      const section = G12_COMMITTEES.indexOf(num);
+      return `ثاني عشر ${section >= 0 ? section + 1 : num - 21}`;
+    }
     return `صف ${num}`;
   }
 
