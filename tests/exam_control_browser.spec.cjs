@@ -1397,14 +1397,15 @@ test("exam viewer countdown follows the official stage date and time and sounds 
       omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
       expat: [{ id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }]
     },
-    // No approved committee assignment: today's timer must still come from the official schedule.
+    // The committee card remains visible with vacant seats; today's timer also comes from the official schedule.
     assignments: []
   };
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const timer = page.locator("#exam-viewer-list [data-countdown-timer]").first();
   await expect(timer).toBeVisible();
-  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(0);
+  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(1);
+  await expect(page.locator("#exam-viewer-list .exam-viewer-observer-chip").first()).toContainText("لم يُعيّن بعد");
   await expect(page.locator("#exam-viewer-empty")).toBeHidden();
   await expect(page.locator("#exam-viewer-list .exam-viewer-today-timers")).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
