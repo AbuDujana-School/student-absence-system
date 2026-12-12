@@ -436,8 +436,7 @@
     body += '<div class="gr-committee-row gr-standby-row">' +
       '<div class="gr-standby-label">الاحتياط اليومي</div>';
     dates.forEach(day => body += standbyCell(model.standbyByDate.get(day.date) || []));
-    body += '</div></div>' +
-      '<div class="gr-page-note">هذا التقرير مخصص للصفوف 9–11 فقط. تكليفات ومكافآت مراقبة الصف الثاني عشر تُعالج في قسمها المستقل.</div></section>';
+    body += '</div></div></section>';
     return body;
   }
 
@@ -450,7 +449,7 @@
     return [
       '@page{size:A4 landscape;margin:3mm 3mm 8mm;@bottom-left{content:"مدرسة أبو دجانة الأنصاري";direction:rtl;text-align:left;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif;font-size:7.5pt;font-weight:800;color:#334155;border-top:1px solid #94a3b8;padding-top:1mm;}@bottom-right{content:"صفحة " counter(page) " من " counter(pages);direction:rtl;text-align:right;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif;font-size:7.5pt;font-weight:800;color:#334155;border-top:1px solid #94a3b8;padding-top:1mm;}}',
       '#print-area{background:#fff!important;color:#0f172a!important;font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;direction:rtl;}',
-      '#print-area .gr-report-page{width:100%;box-sizing:border-box;background:#fff;color:#0f172a;padding:0 0 7mm;break-after:page;page-break-after:always;overflow:hidden;}',
+      '#print-area .gr-report-page{width:100%;box-sizing:border-box;background:#fff;color:#0f172a;padding:0;break-after:page;page-break-after:always;overflow:hidden;}',
       '#print-area .gr-report-page:last-of-type{break-after:auto;page-break-after:auto;}',
       '#print-area .gr-report-header{display:grid;grid-template-columns:1fr 2fr 1fr;direction:ltr;align-items:center;gap:8px;border-bottom:2px solid #0f172a;padding:1mm 1mm 2mm;margin-bottom:2mm;}',
       '#print-area .gr-school-identity,#print-area .gr-report-period{display:flex;flex-direction:column;gap:2px;font-size:8pt;font-weight:800;}',
@@ -486,9 +485,9 @@
       '#print-area .inv-name{display:inline-block;min-width:0;max-width:100%;font-size:9.5pt;font-weight:700;line-height:1;white-space:nowrap;transform:scaleX(.66);transform-origin:right center;}',
       '#print-area .gr-committee-time{font-size:6.5pt;line-height:1;font-weight:700;text-align:center;color:#475569;direction:ltr;unicode-bidi:isolate;white-space:nowrap;}',
       '#print-area .gr-standby-row .gr-standby-label{display:flex;align-items:center;justify-content:center;background:#475569;color:#fff;font-size:8pt;font-weight:900;text-align:center;padding:2px;border-left:1px solid #64748b;border-bottom:1px solid #64748b;}',
-      '#print-area .gr-standby-cell{background:#f1f5f9!important;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;}#print-area .gr-standby-period{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:1px;break-inside:avoid;}',
-      '#print-area .gr-standby-period strong{font-size:6pt;color:#475569;}#print-area .sb-name{display:inline-block;font-size:9.5pt;font-weight:700;white-space:nowrap;transform:scaleX(.74);transform-origin:right center;}',
-      '#print-area .gr-standby-period em{font-size:6.5pt;color:#b91c1c;font-weight:900;}',
+      '#print-area .gr-standby-cell{background:#f1f5f9!important;border-left:1px solid #94a3b8;border-bottom:1px solid #94a3b8;}#print-area .gr-standby-period{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:.9;break-inside:avoid;}',
+      '#print-area .gr-standby-period strong{font-size:6pt;line-height:.8;color:#475569;}#print-area .sb-name{display:inline-block;font-size:9.5pt;font-weight:700;line-height:.85;white-space:nowrap;transform:scaleX(.74);transform-origin:right center;}',
+      '#print-area .gr-standby-period em{font-size:6.5pt;line-height:.85;color:#b91c1c;font-weight:900;}',
       '#print-area .gr-page-footer{display:none!important;}',
       '#print-area .gr-page-counter:after{content:"صفحة " counter(page) " من " counter(pages);}',
       '#print-area .gr-page-footer .gr-school-footer{direction:rtl;}',
