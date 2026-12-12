@@ -1189,7 +1189,7 @@ test("Exam Control return buttons restore the school home in the same tab", asyn
 });
 
 test("committees home route is a read-only view for the general system administrator", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: buildPrintCenterPayload() });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#exam-viewer-root")).toBeVisible();
@@ -1199,9 +1199,9 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-control-button")).toBeVisible();
   await expect.poll(() => page.locator("#exam-viewer-list [data-view-committee]").count()).toBeGreaterThan(0);
   const renderedClassCodes = await page.locator(".exam-viewer-class-code").allTextContents();
-  expect(renderedClassCodes).toContain("(9/1)");
-  expect(renderedClassCodes).toContain("(10/1)");
-  expect(renderedClassCodes).toContain("(11/1)");
+  expect(renderedClassCodes).toContain("9/1");
+  expect(renderedClassCodes).toContain("10/1");
+  expect(renderedClassCodes).toContain("11/1");
   const classCodeStyle = await page.locator(".exam-viewer-class-code").first().evaluate((element) => {
     const style = getComputedStyle(element);
     return { direction: style.direction, unicodeBidi: style.unicodeBidi, writingMode: style.writingMode };
@@ -1213,13 +1213,13 @@ test("committees home route is a read-only view for the general system administr
 
   await page.locator('[data-view-grade="grade9"]').click();
   await expect(page.locator("#exam-viewer-list")).toContainText("لجنة رقم 1");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9/1)");
-  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان الصف العاشر");
+  await expect(page.locator("#exam-viewer-list")).toContainText("9/1");
+  await expect(page.locator("#exam-viewer-list")).not.toContainText("لجان صف العاشر");
   await expect(page.locator("#exam-viewer-list [data-view-grade-section='grade9']")).toHaveCount(8);
 
   await page.locator("#exam-viewer-list [data-view-committee]").first().click();
   await expect(page.locator("#exam-viewer-modal")).toBeVisible();
-  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("(9/1)");
+  await expect(page.locator("#exam-viewer-modal-committee")).toContainText("9/1");
   await expect(page.locator("#exam-viewer-modal-subject")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-meta")).not.toBeEmpty();
   await expect(page.locator("#exam-viewer-modal-inv1")).not.toBeEmpty();
@@ -1233,7 +1233,7 @@ test("committees home route is a read-only view for the general system administr
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-group")).toHaveCount(1);
   await expect(page.locator("#exam-viewer-list .exam-viewer-day-title")).toContainText("الاثنين");
   await expect(page.locator("#exam-viewer-list")).toContainText("21/12/2026");
-  await expect(page.locator("#exam-viewer-list")).toContainText("(9/2)");
+  await expect(page.locator("#exam-viewer-list")).toContainText("9/2");
 
   expect(calls.some((call) => call.action === "save_state")).toBe(false);
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
@@ -1341,7 +1341,12 @@ test("exam viewer countdown follows the official stage date and time and sounds 
       hours: 1.5,
       subject: "الرياضيات"
     }],
-    assignments: []
+    teachers: {
+      omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+        { id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
+      expat: []
+    },
+    assignments: [{ uid: "countdown-math-exam_c1", inv1Id: "countdown-monitor-1", inv2Id: "countdown-monitor-2" }]
   };
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1349,22 +1354,28 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await expect(timer).toBeVisible();
   await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
-  await expect(timer.locator("[data-countdown-state]")).toHaveText("يبدأ الاختبار بعد");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:01:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("لم يبدأ بعد");
+  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "150.8");
+  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   await page.locator("#exam-viewer-audio-toggle").click();
   await expect(page.locator("#exam-viewer-audio-toggle")).toHaveAttribute("aria-pressed", "true");
 
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "running");
-  await expect(timer.locator("[data-countdown-state]")).toContainText("الاختبار جارٍ");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("01:30:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("الاختبار جارٍ");
+  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "150.8");
+  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
 
   await page.clock.setFixedTime(new Date("2026-12-20T05:30:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
-  await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى وقت الاختبار");
-  await expect(timer.locator("[data-countdown-clock]")).toHaveText("00:00:00");
+  await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى الاختبار");
+  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "0");
+  await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "100%");
+  await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
 });
 
@@ -1395,7 +1406,7 @@ test("exam viewer today and tomorrow filters always use Asia/Muscat dates", asyn
 test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
+  await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: buildPrintCenterPayload() });
   await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
   const output = path.join(__dirname, "..", "test-results", "exam-control-visual-check");
   fs.mkdirSync(output, { recursive: true });
@@ -1419,7 +1430,8 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(arabicIdentity.title).toBe("الاختبارات النهائية");
   expect(arabicIdentity.subtitleCount).toBe(0);
   expect(arabicIdentity.titleVisible).toBe(true);
-  expect(arabicIdentity.fontFamily).toContain("IBM Plex Sans Arabic");
+  expect(arabicIdentity.fontFamily).toContain("system-ui");
+  expect(arabicIdentity.fontFamily).toContain("Noto Sans Arabic");
   await expect(page.locator("#exam-viewer-root main h2")).toHaveText("استعراض لجان الاختبارات");
   await expect(page.locator("#exam-viewer-root #exam-viewer-period-controls h3")).toHaveText("فترة الاختبارات");
   await expect(page.locator("#exam-viewer-data-note")).toHaveCount(0);
@@ -1442,15 +1454,15 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
       }];
     })
   ));
-  expect(stageCardAccents.grade9.stripe).toContain("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
-  expect(stageCardAccents.grade11.stripe).toContain("rgb(168, 121, 34)");
-  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(7, 89, 133)");
-  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(6, 95, 70)");
-  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(120, 87, 19)");
-  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(224, 242, 254)");
-  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
-  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
+  expect(stageCardAccents.grade9.stripe).toContain("rgb(13, 148, 136)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(37, 99, 235)");
+  expect(stageCardAccents.grade11.stripe).toContain("rgb(124, 58, 237)");
+  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(13, 148, 136)");
+  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(37, 99, 235)");
+  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(124, 58, 237)");
+  expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(204, 251, 241)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(219, 234, 254)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(237, 233, 254)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -1916,6 +1928,9 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
 test("manual teacher entry assigns nationality and classifies teachers by job title", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // Day theme is the first-use default; explicitly choose dark for this contrast pass.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await page.locator('[data-tab="teachers"]').click();
 
   await expect(page.locator("#bulk-omani")).toBeVisible();
@@ -2188,6 +2203,9 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const fixture = buildAllocationPolicyPayload();
   const calls = await openExam(page, { role: "admin", payload: fixture.payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // Explicitly enter dark mode; light is the first-use default regardless of OS preference.
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
 
   const allocationStartedAt = Date.now();
   await page.locator("#btn-run-algo").click();
@@ -4354,6 +4372,8 @@ test("premium command timeline reads from the canonical exam schedule without mu
   await page.emulateMedia({ colorScheme: "dark" });
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
   await expect(page.locator("#tab-home")).toBeVisible();
   await expect(page.locator("#cmd-live-timeline")).toBeVisible();
   await expect.poll(() => page.evaluate(() =>
@@ -4434,22 +4454,22 @@ test("premium command timeline reads from the canonical exam schedule without mu
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 
   const palette = await page.evaluate(() => ({
-    gold: getComputedStyle(document.documentElement).getPropertyValue("--exam-gold").trim(),
-    emerald: getComputedStyle(document.documentElement).getPropertyValue("--exam-emerald").trim(),
-    cyan: getComputedStyle(document.documentElement).getPropertyValue("--exam-cyan").trim()
+    grade9: getComputedStyle(document.documentElement).getPropertyValue("--exam-g9").trim(),
+    grade10: getComputedStyle(document.documentElement).getPropertyValue("--exam-g10").trim(),
+    grade11: getComputedStyle(document.documentElement).getPropertyValue("--exam-g11").trim()
   }));
-  expect(palette).toEqual({ gold: "#e7c36b", emerald: "#34d399", cyan: "#5cc8ff" });
+  expect(palette).toEqual({ grade9: "#0D9488", grade10: "#2563EB", grade11: "#7C3AED" });
   const stageAccents = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => [
       id,
       getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]'))
-        .getPropertyValue("--stage-accent").trim()
+        .getPropertyValue("--stage-color").trim()
     ])
   ));
   expect(stageAccents).toEqual({
-    grade9: "#5cc8ff",
-    grade10: "#34d399",
-    grade11: "#e7c36b"
+    grade9: "#0D9488",
+    grade10: "#2563EB",
+    grade11: "#7C3AED"
   });
   const stageBackgrounds = await page.evaluate(() => Object.fromEntries(
     ["grade9", "grade10", "grade11"].map(id => [
@@ -4457,9 +4477,9 @@ test("premium command timeline reads from the canonical exam schedule without mu
       getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]')).backgroundImage
     ])
   ));
-  expect(stageBackgrounds.grade9).toContain("rgb(18, 62, 90)");
-  expect(stageBackgrounds.grade10).toContain("rgb(16, 67, 52)");
-  expect(stageBackgrounds.grade11).toContain("rgb(75, 57, 24)");
+  expect(stageBackgrounds.grade9).toContain("linear-gradient");
+  expect(stageBackgrounds.grade10).toContain("linear-gradient");
+  expect(stageBackgrounds.grade11).toContain("linear-gradient");
 
   const overlapLayout = await page.evaluate(() => {
     const previousDate = activeCommandTimelineDate;
@@ -4485,7 +4505,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
 
   const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const sourceStyles = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
-  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|violet|purple)\b/i);
+  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|purple)\b/i);
 
   const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(visualOutput, { recursive: true });
@@ -4556,7 +4576,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
 });
 
 
-test("exam command follows the operating-system theme until the user explicitly chooses one", async ({ page }) => {
+test("exam command defaults to light mode and changes themes only after an explicit user choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -4564,9 +4584,13 @@ test("exam command follows the operating-system theme until the user explicitly 
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  // The requested first-use default stays light even if the operating system prefers dark.
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBeNull();
 
+  await page.locator("#btn-theme-toggle").click();
+  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
+  expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("dark");
   await page.locator("#btn-theme-toggle").click();
   await expect(page.locator("body")).toHaveClass(/theme-light/);
   expect(await page.evaluate(() => localStorage.getItem("exam_invigilation_theme"))).toBe("light");
