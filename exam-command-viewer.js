@@ -153,17 +153,18 @@ function updateExamViewerTimers() {
 
 function getExamViewerRecords() {
   const assignedByUid = new Map((state.assignments || []).map(function (item) { return [item.uid, item]; }));
-  // The public/read-only summary includes only fully staffed committees.
-  // Unfilled or duplicate-monitor committees remain visible to managers in
-  // the Control Panel, but are deliberately omitted from the viewer.
-  return getActiveCommittees().reduce(function (records, scheduled) {
+  // The viewer is schedule-first, not allocation-first: every active committee
+  // must remain visible before distribution and while seats are vacant. This
+  // preserves the three grade columns and lets managers/teachers see the actual
+  // scheduled subjects and times without pretending that monitors are assigned.
+  return getActiveCommittees().map(function (scheduled) {
     const assignment = assignedByUid.get(scheduled.uid);
-    const inv1 = assignment && assignment.inv1 ? assignment.inv1 : null;
-    const inv2 = assignment && assignment.inv2 ? assignment.inv2 : null;
-    if (!inv1?.id || !inv2?.id || inv1.id === inv2.id) return records;
-    records.push({ ...scheduled, inv1, inv2 });
-    return records;
-  }, []);
+    return {
+      ...scheduled,
+      inv1: assignment && assignment.inv1 ? assignment.inv1 : null,
+      inv2: assignment && assignment.inv2 ? assignment.inv2 : null
+    };
+  });
 }
 
 function normalizeExamViewerSearchText(value) {
@@ -241,8 +242,8 @@ function renderExamViewerCommitteeCard(item, gradeTone) {
   const committeeDisplayLabel = "لجنة رقم " + String(item.committeeNum);
   const classMarkup = examClassCodeMarkup(item.grade, item.committeeNum);
   const subject = SecurityUtils.escapeHtml(item.subject || "المادة غير محددة");
-  const inv1 = SecurityUtils.escapeHtml(item.inv1 && item.inv1.name ? item.inv1.name : "—");
-  const inv2 = SecurityUtils.escapeHtml(item.inv2 && item.inv2.name ? item.inv2.name : "—");
+  const inv1 = SecurityUtils.escapeHtml(item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد");
+  const inv2 = SecurityUtils.escapeHtml(item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد");
   const aria = committeeDisplayLabel + "، " + String(item.subject || "") +
     "، المراقب الأول " + (item.inv1?.name || "غير محدد") +
     "، المراقب الثاني " + (item.inv2?.name || "غير محدد") + "، فتح التفاصيل";
