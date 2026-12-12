@@ -1784,6 +1784,9 @@
         const EXAM_CONTROL_IS_PREVIEW = true;
         state.examSchedule = nextSchedule;
         state.temporalFrozenDates = [...nextFrozen];
+        // Keep ExamConfig's derived date index aligned with the temporary schedule.
+        // The correction-release rules use this index to find each subject's next exam day.
+        ExamConfig.replaceSchedule(state.examSchedule);
         const simulatedCommittees = getActiveCommittees();
         const scheduleIssues = getScheduleConfigurationIssues();
         const collisions = examEmergencyFindScheduleConflicts(simulatedCommittees);
@@ -1809,6 +1812,8 @@
       } finally {
         state.examSchedule = previousSchedule;
         state.temporalFrozenDates = previousFrozenDates;
+        // Preview is strictly temporary: restore the shared ExamConfig date index too.
+        ExamConfig.replaceSchedule(previousSchedule);
       }
       const previewPanel = document.getElementById('exam-emergency-preview-result');
       const title = document.getElementById('exam-emergency-preview-title');
