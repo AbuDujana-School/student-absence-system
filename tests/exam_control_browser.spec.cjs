@@ -41,6 +41,26 @@ async function openExam(page, options = {}) {
   let saveAttempts = 0;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
+  // Keep diagnostics for both the main page and any authorized popup used by
+  // the session-handoff tests. Filter to Exam Control assets and API traffic.
+  const attachExamDiagnostics = targetPage => {
+    targetPage.on("pageerror", error => {
+      console.error("[Exam Control pageerror]", error.stack || error.message);
+    });
+    targetPage.on("console", message => {
+      if (message.type() === "error" && /exam-command|exam-control|Supabase|ReferenceError|TypeError/i.test(message.text())) {
+        console.error("[Exam Control console error]", message.text());
+      }
+    });
+    targetPage.on("requestfailed", request => {
+      if (/exam-command|exam-control|supabase/i.test(request.url())) {
+        console.error("[Exam Control request failed]", request.url(), request.failure()?.errorText || "");
+      }
+    });
+  };
+  attachExamDiagnostics(page);
+  page.context().on("page", attachExamDiagnostics);
+
   await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
     if (memoryOnly) {
