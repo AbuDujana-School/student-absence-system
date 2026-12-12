@@ -22,7 +22,7 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-5';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-6';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
@@ -490,5 +490,19 @@ assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \
 
 assert.ok(html.includes("shiftFrom < today"),
   'Emergency rescheduling must reject a start date earlier than the current Muscat date');
+
+
+assert.match(resultsView, /renderTeacherExtremes\('results-top-hours'/,
+  'The results view must show the actual three highest teacher workloads by hours');
+assert.match(resultsView, /renderTeacherExtremes\('results-bottom-hours'/,
+  'The results view must show the actual three lowest teacher workloads by hours, including zero-duty teachers');
+assert.match(resultsView, /renderTeacherExtremes\('results-top-days'/,
+  'The results view must show the actual three highest teacher workloads by duty days');
+assert.match(resultsView, /renderTeacherExtremes\('results-bottom-days'/,
+  'The results view must show the actual three lowest teacher workloads by duty days');
+assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-rose-200\{color:#9F1239/,
+  'The rose workload heading must have readable light-theme contrast');
+assert.match(css, /body\.theme-light #results-fairness-extremes h4\.text-blue-200\{color:#1D4ED8/,
+  'The blue workload heading must have readable light-theme contrast');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
