@@ -505,6 +505,15 @@
             <p class="mt-1 text-xs leading-6 text-slate-300">تجميد الأيام المنجزة بصورة مستقلة عن التثبيت اليدوي، ثم ترحيل الاختبارات القادمة ومعاينة التوزيع قبل اعتماده.</p></div>
           <span id="exam-emergency-frozen-status" class="rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-3 py-2 text-xs font-extrabold text-emerald-100">الأيام المجمدة: 0</span>
         </div>
+        <div class="flex flex-wrap items-end gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+          <label class="min-w-[220px] flex-1 space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">إلغاء تجميد يوم سابق</span>
+            <select id="exam-emergency-unfreeze-date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900">
+              <option value="">لا توجد أيام مجمدة</option>
+            </select>
+          </label>
+          <button id="btn-exam-emergency-unfreeze" type="button" disabled class="rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-3 text-xs font-extrabold text-amber-100 disabled:opacity-40">إلغاء التجميد الزمني</button>
+          <p class="basis-full text-[11px] leading-6 text-slate-300">إلغاء التجميد لا يلغي تثبيت أي لجنة يدوياً؛ وتبقى التغييرات بانتظار إعادة التوزيع والاعتماد.</p>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <label class="space-y-1.5"><span class="block text-xs font-extrabold text-slate-200">تجميد الأيام المكتملة حتى</span>
             <input id="exam-emergency-freeze-through" type="date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-bold text-slate-900" />
@@ -1479,6 +1488,43 @@
     let scheduleManagerStageId = 'grade9';
     let examEmergencyPreview = null;
 
+    function refreshExamEmergencyFreezeControls() {
+      const select = document.getElementById('exam-emergency-unfreeze-date');
+      const button = document.getElementById('btn-exam-emergency-unfreeze');
+      const status = document.getElementById('exam-emergency-frozen-status');
+      if (!select || !button || !status) return;
+      const current = select.value;
+      const dates = [...new Set((state.temporalFrozenDates || []).map(value => String(value || '').replace(/-/g, '/')))].sort();
+      select.innerHTML = '<option value="">اختر يوماً مجمداً...</option>' + dates.map(date =>
+        '<option value="' + SecurityUtils.escapeHtml(date) + '">' + SecurityUtils.escapeHtml(date) + '</option>'
+      ).join('');
+      if (dates.includes(current)) select.value = current;
+      button.disabled = !select.value || !dates.includes(select.value);
+      status.textContent = 'الأيام المجمدة: ' + dates.length;
+    }
+    function requestExamEmergencyUnfreeze() {
+      if (!requireExamManageAccess()) return;
+      const selected = examEmergencyDateKey(document.getElementById('exam-emergency-unfreeze-date')?.value);
+      if (!selected || !(state.temporalFrozenDates || []).some(value => examEmergencyDateKey(value) === selected)) {
+        showToast('اختر يوماً مجمداً صالحاً أولاً.', 'warning');
+        return;
+      }
+      openConfirmModal(
+        'تأكيد إلغاء التجميد الزمني',
+        'سيصبح يوم ' + selected + ' قابلاً لإعادة التوزيع عند تشغيل المحرك. لن يتم إلغاء أو تغيير أي تثبيت يدوي للجان. سيصبح التوزيع الحالي بحاجة إلى إعادة اعتماد. هل تريد المتابعة؟',
+        () => {
+          state.temporalFrozenDates = (state.temporalFrozenDates || [])
+            .filter(value => examEmergencyDateKey(value) !== selected);
+          markDistributionDirty('إلغاء التجميد الزمني ليوم ' + selected);
+          examEmergencyPreview = null;
+          document.getElementById('exam-emergency-preview-result')?.classList.add('hidden');
+          refreshExamEmergencyFreezeControls();
+          renderScheduleManager();
+          if (state.assignments) renderResults();
+          showToast('أُلغي التجميد الزمني لليوم المحدد. بقيت التثبيتات اليدوية كما هي، وأصبح اليوم بانتظار إعادة التوزيع.', 'success');
+        }
+      );
+    }
     function examEmergencyDateKey(value) {
       return String(value || '').slice(0, 10).replace(/-/g, '/');
     }
@@ -2068,13 +2114,14 @@
     const emergencyToday = commandTimelineTodayKey().replace(/\\//g, '-');
     if (emergencyFreezeInput && !emergencyFreezeInput.value) emergencyFreezeInput.value = emergencyToday;
     if (emergencyShiftInput && !emergencyShiftInput.value) emergencyShiftInput.value = examEmergencyAddDays(commandTimelineTodayKey(), 1).replace(/\\//g, '-');
-    document.getElementById('exam-emergency-frozen-status').textContent =
-      'الأيام المجمدة: ' + (state.temporalFrozenDates || []).length;
+    refreshExamEmergencyFreezeControls();
     [emergencyFreezeInput, emergencyShiftInput, document.getElementById('exam-emergency-shift-days')].forEach(control => {
       control?.addEventListener('input', examEmergencyUpdateStatus);
       control?.addEventListener('change', examEmergencyUpdateStatus);
     });
     document.getElementById('btn-exam-emergency-preview')?.addEventListener('click', examEmergencyPreviewShift);
+    document.getElementById('exam-emergency-unfreeze-date')?.addEventListener('change', refreshExamEmergencyFreezeControls);
+    document.getElementById('btn-exam-emergency-unfreeze')?.addEventListener('click', requestExamEmergencyUnfreeze);
     document.getElementById('btn-exam-emergency-apply')?.addEventListener('click', applyExamEmergencyShift);
     document.getElementById('btn-exam-emergency-cancel')?.addEventListener('click', () => {
       examEmergencyPreview = null;
