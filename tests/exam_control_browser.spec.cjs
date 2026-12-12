@@ -2038,6 +2038,11 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(monitorReport.css).toContain("grid-template-columns:18px 86px repeat(9");
   expect(monitorReport.css).toContain("counter(page)");
   expect(monitorReport.css).toContain("counter(pages)");
+  await page.emulateMedia({ media: "print" });
+  const monitorPdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+  const monitorPdfPages = (monitorPdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
+  expect(monitorPdfPages).toBe(12);
+  await page.emulateMedia({ media: "screen" });
 
   await page.locator("#btn-print-menu").click();
   await page.locator('[data-print-action="general-committees"]').click();
@@ -2060,6 +2065,11 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(committeeReport.codes).toContain("11/1");
   expect(committeeReport.codes.some(code => code.startsWith("12/"))).toBe(false);
   expect(committeeReport.grid).toBe(true);
+  await page.emulateMedia({ media: "print" });
+  const committeesPdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+  const committeePdfPages = (committeesPdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
+  expect(committeePdfPages).toBe(3);
+  await page.emulateMedia({ media: "screen" });
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator('[data-print-mode="grade12"][data-print-stage="grade12"]')).toBeVisible();
