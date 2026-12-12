@@ -118,7 +118,7 @@ function updateExamViewerTimers() {
   const now = Date.now();
   const sessions = new Map(getExamViewerTodaySessions("all").map(session => [session.key, session]));
   sessions.forEach(function (session) {
-    if (session.end && examViewerTimerLastNow < session.end && now >= session.end &&
+    if (session.endAt && examViewerTimerLastNow < session.endAt && now >= session.endAt &&
         !examViewerRungSessions.has(session.key)) {
       examViewerRungSessions.add(session.key);
       playExamViewerEndTone();
