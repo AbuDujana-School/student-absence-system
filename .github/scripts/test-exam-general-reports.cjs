@@ -47,7 +47,7 @@ const state = {
       },
       '2026/12/20|3': {
         date: '2026/12/20', label: 'الفترة الثالثة', stageIds: ['تاسع', 'عاشر', 'حادي عشر', 'ثاني عشر'],
-        teachers: [{ id: 't11', name: teachers[10].name }]
+        teachers: [{ id: 'shared-grade12-reserve-not-in-general-roster', name: 'احتياط مشترك غير منسوب لمرحلة بعينها' }]
       }
     }
   }
@@ -85,6 +85,8 @@ assert.equal(model.teachers.length, 11, 'All directory teachers must remain in t
 assert.equal(model.standbyByDate['2026/12/20'].length, 2, 'Grade-12-only periods are excluded while shared periods are explicitly marked');
 assert.equal(model.standbyByDate['2026/12/20'][0].teachers[0].id, 't9');
 assert.equal(model.standbyByDate['2026/12/20'][1].sharedWithGrade12, true);
+assert.ok(!model.unmatched.includes('احتياط مشترك غير منسوب لمرحلة بعينها'),
+  'A withheld shared standby pool must not block the general reports on identity data irrelevant to those reports');
 assert.equal(model.teachers.find(item => item.id === 't11').reserveDates.has('2026/12/20'), false,
   'A standby slot shared with paid Grade 12 monitoring must not count in the ordinary monitor roster');
 assert.equal(model.committees.find(item => item.stageId === 'grade11').inv1Person.id, 't5');
