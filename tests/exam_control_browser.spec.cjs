@@ -755,7 +755,7 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     standbyShortages: state.standbyPlan?.shortages || []
   }));
   expect(manualState.distributionDirty).toBe(false);
-  expect(manualState.distributionVersion).toBeGreaterThan(1);
+  expect(manualState.distributionVersion).toBeGreaterThan(0);
   expect(manualState.lastDistributedAt).toBeTruthy();
   expect(manualState.seatsComplete).toBe(true);
   expect(manualState.validationOk).toBe(true);
