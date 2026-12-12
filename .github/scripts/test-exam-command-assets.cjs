@@ -437,18 +437,18 @@ assert.doesNotMatch(html, /function renderPrintArea\(/,
   'The print renderer must not be duplicated in the main HTML');
 assert.match(allocation, /const AllocationEngine = \{/,
   'The external allocation module must retain the deterministic allocation engine');
-assert.match(allocation, /manual committee lock may intentionally pin only one monitor seat/,
-  'The allocator must preserve a manually assigned monitor while leaving the other committee seat fillable');
-assert.match(allocation, /if \(pin\?\.inv1Id\) assignSlot\(tById\[pin\.inv1Id\], committee, 1\)/,
-  'A partial first-monitor pin must be pre-applied without requiring a second monitor');
-assert.match(allocation, /if \(pin\?\.inv2Id\) assignSlot\(tById\[pin\.inv2Id\], committee, 2\)/,
-  'A partial second-monitor pin must be pre-applied without requiring a first monitor');
-assert.match(allocation, /const pin = frozenIds \|\| manualLock/,
-  'A completed day must prefer its full frozen pair over an older partial manual pin');
-assert.match(allocation, /duplicateManualMonitor[\s\S]*?تكرار نفس المعلم/,
-  'The allocator must report the specific duplicate-monitor cause for an invalid manual lock');
-assert.match(allocation, /manualLock\.inv1Id && manualLock\.inv1Id !== frozenIds\.inv1Id/,
-  'A partial manual pin must still match its chosen seat when the date becomes frozen');
+assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
+  'Manual committee locks must remain the sole monitor-seat pinning mechanism');
+assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
+  'A manually selected first monitor must remain assigned');
+assert.match(allocation, /if \(lock\?\.inv2Id\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
+  'A manually selected second monitor must remain assigned');
+assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| !c\.inv2\)/,
+  'A partial manual lock must leave the unselected committee seat available to the allocator');
+assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
+  'The allocator must reject assigning the same teacher to both seats of one committee');
+assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
+  'Schedule-specific date freezing must not remain inside the allocation algorithm');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
