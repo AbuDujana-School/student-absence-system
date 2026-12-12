@@ -109,6 +109,7 @@ async function navigate(path) {
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-command-rules-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261212-print-center-gates-1';
+  const generalReportsUrl = scope + 'exam-command-general-reports.js?v=20261212-general-reports-1';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -119,13 +120,14 @@ async function navigate(path) {
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-header-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
-  const runtimeCache = await caches.open('abudujana-static-v97');
+  const runtimeCache = await caches.open('abudujana-static-v98');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
   const precachedRules = await runtimeCache.match(rulesUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
+  const precachedGeneralReports = await runtimeCache.match(generalReportsUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
   const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
@@ -142,6 +144,7 @@ async function navigate(path) {
   assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
+  assert.ok(precachedGeneralReports, 'The paired general invigilation report engine must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
   assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
