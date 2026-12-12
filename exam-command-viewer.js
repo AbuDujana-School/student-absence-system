@@ -238,10 +238,11 @@ function renderExamViewer() {
   if (searchClear) searchClear.classList.toggle("hidden", !examViewerSearchQuery.trim());
 
   const gradeFilters = document.getElementById("exam-viewer-grade-filters");
-  gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع المراحل</button>' +
+  gradeFilters.innerHTML = '<button type="button" data-view-grade="all" aria-pressed="false" class="exam-viewer-filter">جميع الصفوف</button>' +
     state.examStages.map(function (stage) {
+      const stageTitle = { grade9: "صف التاسع", grade10: "صف العاشر", grade11: "صف الحادي عشر" }[stage.id] || stage.label;
       return '<button type="button" data-view-grade="' + SecurityUtils.escapeHtml(stage.id) + '" aria-pressed="false" class="exam-viewer-filter">' +
-        SecurityUtils.escapeHtml(stage.label) + '</button>';
+        SecurityUtils.escapeHtml(stageTitle) + '</button>';
     }).join("");
   document.querySelectorAll("[data-view-grade]").forEach(function (button) {
     const active = button.dataset.viewGrade === examViewerGradeFilter;
