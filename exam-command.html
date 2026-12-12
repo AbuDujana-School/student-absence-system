@@ -1547,11 +1547,21 @@
     function examEmergencySourceToken() {
       return JSON.stringify({
         version: state.distributionVersion,
+        dirty: state.distributionDirty,
         schedule: state.examSchedule,
+        stages: state.examStages,
+        g11Selection: state.g11Selection,
+        g11CommitteeSubjects: state.g11CommitteeSubjects,
+        g11ClassSettings: state.g11ClassSettings,
         frozen: state.temporalFrozenDates || [],
         locks: state.lockedCommittees || {},
-        teachers: [...state.teachers.omani, ...state.teachers.expat].map(item => [item.id, item.name, item.subject, item.nat]),
-        assignments: (state.assignments || []).map(item => [item.uid, item.inv1?.id || null, item.inv2?.id || null])
+        manualStandby: state.standbyManualByPeriod || {},
+        teachers: [...state.teachers.omani, ...state.teachers.expat],
+        assignments: (state.assignments || []).map(item => ({
+          uid: item.uid,
+          inv1: item.inv1?.id || null,
+          inv2: item.inv2?.id || null
+        }))
       });
     }
     function examEmergencyFindScheduleConflicts(committees) {
