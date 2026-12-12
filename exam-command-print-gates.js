@@ -24,7 +24,10 @@ function getPrintGateResults(state, context = {}) {
   );
 
   const allAssignments = Array.isArray(state.assignments) ? state.assignments : [];
-  const assignedTeacherIds = new Set(allAssignments.flatMap(committee =>
+  // When a report explicitly scopes its stages, compute its fairness warning
+  // from those stages only. Grade 12 must not count as an ordinary Grade 9–11 duty.
+  const rosterAssignments = Array.isArray(context.scopeStageIds) ? scopedAssignments : allAssignments;
+  const assignedTeacherIds = new Set(rosterAssignments.flatMap(committee =>
     [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
   ));
   const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
