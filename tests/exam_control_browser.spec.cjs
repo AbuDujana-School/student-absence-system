@@ -1958,6 +1958,111 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
 
 
 
+test("paired general invigilation reports share live Grade 9–11 data and keep Grade 12 separate", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    window.__generalReportPrintCount = 0;
+    window.print = () => { window.__generalReportPrintCount += 1; };
+  });
+
+  // Simulate a Grade 12-only standby seat in a period that overlaps the general
+  // report window. The report data builder must not absorb that seat or committee.
+  const scopeCheck = await page.evaluate(() => {
+    const originalStandby = state.standbyByPeriod;
+    const date = "2026/12/20";
+    state.standbyByPeriod = {
+      ...(originalStandby || {}),
+      "__grade12-only-report-fixture": {
+        key: "__grade12-only-report-fixture",
+        date,
+        periodId: "grade12-only",
+        label: "احتياط الصف الثاني عشر — اختبار مستقل",
+        required: 1,
+        stageIds: ["ثاني عشر"],
+        stageSlots: [{ stageId: "grade12", label: "ثاني عشر" }],
+        teachers: [{ id: "print-teacher-112", stageId: "grade12", name: "احتياط تجريبي للثاني عشر" }]
+      }
+    };
+    const fakeGrade12 = {
+      uid: "__grade12-only-committee-fixture",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      committeeNum: 22,
+      date,
+      subject: "اختبار الصف الثاني عشر",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600
+    };
+    const model = window.ExamGeneralReports.buildModel(state, [...getActiveCommittees(), fakeGrade12]);
+    const reserveRows = [...model.standbyByDate.values()].flat();
+    state.standbyByPeriod = originalStandby;
+    return {
+      ok: model.ok,
+      teacherCount: model.rosterCount,
+      hasGrade12Committee: model.committees.some(item => item.stageId === "grade12"),
+      hasGrade12Reserve: reserveRows.some(period => period.teachers.some(teacher => teacher.id === "print-teacher-112")),
+      dates: model.days.map(day => day.label)
+    };
+  });
+  expect(scopeCheck.ok).toBe(true);
+  expect(scopeCheck.teacherCount).toBe(112);
+  expect(scopeCheck.hasGrade12Committee).toBe(false);
+  expect(scopeCheck.hasGrade12Reserve).toBe(false);
+  expect(scopeCheck.dates).toHaveLength(9);
+  expect(scopeCheck.dates[0]).toBe("الأحد 20/12");
+  expect(scopeCheck.dates[8]).toBe("الأربعاء 30/12");
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator('[data-print-action="general-monitors"]')).toBeVisible();
+  await page.locator('[data-print-action="general-monitors"]').click();
+  await expect.poll(() => page.evaluate(() => window.__generalReportPrintCount)).toBe(1);
+  await expect(page.locator("#print-area .gr-monitor-page")).toHaveCount(12);
+  const monitorReport = await page.evaluate(() => ({
+    pages: [...document.querySelectorAll("#print-area .gr-monitor-page")].map(page =>
+      page.querySelectorAll(".gr-monitor-row").length
+    ),
+    subjects: [...document.querySelectorAll("#print-area .gc-subj-small")].map(node => node.textContent.trim()),
+    classCodes: [...document.querySelectorAll("#print-area .cls-code")].map(node => node.textContent.trim()),
+    css: document.getElementById("print-page-style").textContent
+  }));
+  expect(monitorReport.pages.slice(0, 11).every(count => count === 10)).toBe(true);
+  expect(monitorReport.pages[11]).toBe(2);
+  expect(monitorReport.classCodes.some(code => code.startsWith("12/"))).toBe(false);
+  expect(monitorReport.css).toContain("@page{size:A4 landscape;margin:3mm 3mm 8mm;}");
+  expect(monitorReport.css).toContain("grid-template-columns:18px 86px repeat(9");
+  expect(monitorReport.css).toContain("counter(page)");
+  expect(monitorReport.css).toContain("counter(pages)");
+
+  await page.locator("#btn-print-menu").click();
+  await page.locator('[data-print-action="general-committees"]').click();
+  await expect.poll(() => page.evaluate(() => window.__generalReportPrintCount)).toBe(2);
+  await expect(page.locator("#print-area .gr-committee-page")).toHaveCount(3);
+  const committeeReport = await page.evaluate(() => ({
+    pages: [...document.querySelectorAll("#print-area .gr-committee-page")].map(page =>
+      page.querySelector(".gr-report-title h1")?.textContent || ""
+    ),
+    codes: [...document.querySelectorAll("#print-area .gr-committee-code")].map(node => node.textContent.trim()),
+    grid: document.getElementById("print-page-style").textContent.includes("grid-template-columns:50px repeat(9")
+  }));
+  expect(committeeReport.pages).toEqual([
+    "التقرير العام للجان",
+    "التقرير العام للجان",
+    "التقرير العام للجان"
+  ]);
+  expect(committeeReport.codes).toContain("9/1");
+  expect(committeeReport.codes).toContain("10/1");
+  expect(committeeReport.codes).toContain("11/1");
+  expect(committeeReport.codes.some(code => code.startsWith("12/"))).toBe(false);
+  expect(committeeReport.grid).toBe(true);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator('[data-print-mode="grade12"][data-print-stage="grade12"]')).toBeVisible();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
