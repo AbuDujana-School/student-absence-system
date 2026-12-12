@@ -3124,7 +3124,7 @@ body.theme-light button#btn-back-school#btn-back-school {
   --exam-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif;
 }
 html,body,button,input,select,textarea,.font-sans,h1,h2,h3,h4,.exam-viewer-card-title{
-  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif!important;
+  font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif!important;
 }
 body{
   background:linear-gradient(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%) fixed!important;
@@ -3195,7 +3195,7 @@ body.theme-light #exam-viewer-root .exam-viewer-day-date{color:#475569!important
 .exam-class-grade,.exam-class-section,.exam-class-separator{display:inline-block;direction:ltr!important;unicode-bidi:isolate!important}
 .exam-class-separator{padding:0 .08em}
 #exam-viewer-root .exam-viewer-class-code{display:inline-flex;align-items:center;justify-content:center;direction:ltr!important;unicode-bidi:isolate!important}
-.exam-results-actionbar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:center;padding:14px;border-radius:18px;background:rgba(255,255,255,.88);border:1px solid rgba(71,85,105,.17);color:#172033}
+.exam-results-actionbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:center;padding:14px;border-radius:18px;background:rgba(255,255,255,.88);border:1px solid rgba(71,85,105,.17);color:#172033}
 .exam-results-actionbar>div{display:flex;flex-direction:column;gap:3px}.exam-results-actionbar span{font-size:11px;color:#64748b;font-weight:800}.exam-results-actionbar strong{font-size:21px;font-weight:950;font-variant-numeric:tabular-nums}
 .exam-heatmap-scroll{overflow-x:auto;max-width:100%}
 .exam-heatmap{width:100%;min-width:540px;border-collapse:separate;border-spacing:4px}
@@ -3215,3 +3215,13 @@ tbody tr:hover{background:rgba(37,99,235,.055)}
 @media(prefers-reduced-motion:reduce){.exam-viewer-gauge-value,.exam-viewer-progress i,.dx-ripple{transition:none!important;animation:none!important}}
 @media(max-width:700px){.exam-viewer-summary-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-results-actionbar{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-results-actionbar button{grid-column:span 2}.exam-viewer-observer-pair{grid-template-columns:1fr}}
 @media print{body{background:#fff!important}}
+
+/* Keep the live clock marker aligned with every stage lane. */
+.cmd-live-track{position:relative}
+#exam-emergency-panel{scroll-margin-top:90px}
+body.theme-light #exam-emergency-panel :is(h3,p,label,span){text-shadow:none}
+body.theme-light #exam-emergency-panel p{color:#475569!important}
+body.theme-light #exam-emergency-panel #exam-emergency-frozen-status{color:#065f46!important;background:#d1fae5!important}
+body.theme-light .exam-results-actionbar{background:rgba(255,255,255,.92);color:#172033;border-color:#94a3b8}
+body.theme-light .exam-results-actionbar span{color:#475569}
+body.theme-light .exam-results-actionbar strong{color:#172033}
