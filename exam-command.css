@@ -3267,3 +3267,36 @@ body.theme-light header.exam-command-header.no-print button{
 #tab-stage button[data-grade-tone="grade9"]{background:#F0FDFA!important;border-color:#14B8A6!important;color:#115E59!important}
 #tab-stage button[data-grade-tone="grade10"]{background:#EFF6FF!important;border-color:#3B82F6!important;color:#1E40AF!important}
 #tab-stage button[data-grade-tone="grade11"]{background:#F5F3FF!important;border-color:#8B5CF6!important;color:#5B21B6!important}
+
+
+/* Final high-specificity grade colors for the standalone committees viewer. */
+html.exam-committees-viewer body #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"]{
+  background:linear-gradient(145deg,#E6FFFB 0%,#FFFFFF 78%)!important;
+  border-color:#5EEAD4!important;
+}
+html.exam-committees-viewer body #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade10"]{
+  background:linear-gradient(145deg,#EFF6FF 0%,#FFFFFF 78%)!important;
+  border-color:#93C5FD!important;
+}
+html.exam-committees-viewer body #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade11"]{
+  background:linear-gradient(145deg,#F5F3FF 0%,#FFFFFF 78%)!important;
+  border-color:#C4B5FD!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code{
+  color:#0D9488!important;-webkit-text-fill-color:#0D9488!important;background:#CCFBF1!important;border-color:#5EEAD4!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code{
+  color:#2563EB!important;-webkit-text-fill-color:#2563EB!important;background:#DBEAFE!important;border-color:#93C5FD!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code{
+  color:#7C3AED!important;-webkit-text-fill-color:#7C3AED!important;background:#EDE9FE!important;border-color:#C4B5FD!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade9"] .exam-viewer-class-code{
+  color:#5EEAD4!important;-webkit-text-fill-color:#5EEAD4!important;background:#134E4A!important;border-color:#0D9488!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade10"] .exam-viewer-class-code{
+  color:#93C5FD!important;-webkit-text-fill-color:#93C5FD!important;background:#1E3A8A!important;border-color:#3B82F6!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root button.exam-viewer-card[data-grade-tone="grade11"] .exam-viewer-class-code{
+  color:#C4B5FD!important;-webkit-text-fill-color:#C4B5FD!important;background:#4C1D95!important;border-color:#8B5CF6!important;
+}
