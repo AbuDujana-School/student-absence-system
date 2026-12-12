@@ -26,7 +26,7 @@
 
 
 </head>
-<body class="flex flex-col exam-booting">
+<body class="flex flex-col exam-booting theme-light">
   <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
     <div class="glass-panel rounded-3xl p-7 max-w-md w-full text-center space-y-4" style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px)">
       <div class="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center text-3xl" style="background:linear-gradient(135deg,#14b8a6,#047857)">🎓</div>
@@ -131,11 +131,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
             <div class="text-xs font-extrabold text-emerald-800">المراقب الأول</div>
-            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div>
+            <div id="exam-viewer-modal-inv1" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv1-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
           <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4">
             <div class="text-xs font-extrabold text-sky-800">المراقب الثاني</div>
-            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div>
+            <div id="exam-viewer-modal-inv2" class="text-sm font-black text-slate-900 mt-2">—</div><div id="exam-viewer-modal-inv2-meta" class="text-xs text-slate-600 mt-1"></div>
           </div>
         </div>
         <p id="exam-viewer-modal-status" class="text-xs leading-6 text-slate-600"></p>
@@ -631,7 +631,7 @@
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">9</span>
               <span id="home-badge-g9" class="bg-sky-400/20 text-sky-200 border border-sky-300/30 px-3 py-1 rounded-full text-xs font-extrabold">6 لجان ثابتة</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان الصف التاسع</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان صف التاسع</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 1 (تاسع 1)</strong> إلى <strong>لجنة 6 (تاسع 6)</strong> • المواد والمواعيد وفق الجدول الرسمي.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-sky-200 font-extrabold text-sm">
@@ -646,7 +646,7 @@
               <span class="w-14 h-14 rounded-2xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-2xl font-black text-sky-200 shadow-inner">10</span>
               <span id="home-badge-g10" class="bg-sky-400/20 text-sky-200 border border-sky-300/30 px-3 py-1 rounded-full text-xs font-extrabold">8 لجان ثابتة</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان الصف العاشر</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-sky-200 transition">لجان صف العاشر</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 7 (عاشر 1)</strong> إلى <strong>لجنة 14 (عاشر 8)</strong> • المواد والمواعيد وفق الجدول الرسمي.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-sky-200 font-extrabold text-sm">
@@ -661,7 +661,7 @@
               <span class="w-14 h-14 rounded-2xl bg-teal-500/30 border border-teal-300/40 flex items-center justify-center text-2xl font-black text-teal-200 shadow-inner">11</span>
               <span id="home-badge-g11" class="bg-amber-400/20 text-amber-200 border border-amber-300/40 px-3 py-1 rounded-full text-xs font-extrabold">7 لجان • اختياري</span>
             </div>
-            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-teal-200 transition">لجان الصف الحادي عشر</h3>
+            <h3 class="text-2xl font-black text-white mb-1 group-hover:text-teal-200 transition">لجان صف الحادي عشر</h3>
             <p class="text-sm text-slate-300 leading-relaxed">من <strong>لجنة 15 (حادي عشر 1)</strong> إلى <strong>لجنة 21 (حادي عشر 7)</strong> • المواد والفترات وفق الجدول الرسمي، مع ضبط الاختياري.</p>
           </div>
           <div class="mt-5 pt-3 border-t border-white/15 flex items-center justify-between text-teal-200 font-extrabold text-sm">
@@ -697,9 +697,9 @@
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button data-open-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">التاسع (1–6)</button>
-          <button data-open-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">العاشر (7–14)</button>
-          <button data-open-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">الحادي عشر (15–21)</button>
+          <button data-open-stage="grade9" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف التاسع (1–6)</button>
+          <button data-open-stage="grade10" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف العاشر (7–14)</button>
+          <button data-open-stage="grade11" class="stage-switch-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-white/20 cursor-pointer">صف الحادي عشر (15–21)</button>
         </div>
       </div>
 
@@ -2681,7 +2681,7 @@
       if (savedTheme === 'light' || savedTheme === 'dark') {
         applyTheme(savedTheme);
       } else {
-        applySystemTheme(!!systemThemePreference?.matches);
+        applySystemTheme(true);
         if (systemThemePreference) {
           const followSystemTheme = event => {
             let hasUserChoice = false;
@@ -2699,7 +2699,7 @@
         }
       }
     } catch (e) {
-      applyTheme('dark');
+      applyTheme('light');
     }
 
     function checkPrintAllowed() {
