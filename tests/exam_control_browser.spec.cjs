@@ -2028,7 +2028,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
     pages: document.querySelectorAll("#print-area .cc-page").length,
     text: document.getElementById("print-area").textContent,
     style: document.getElementById("exam-general-pdf-style")?.textContent || "",
-    pageStyle: document.querySelector("#print-area .cc-page")?.getAttribute("style") || "",
+    pageStyles: [...document.querySelectorAll("#print-area .cc-page")].map(page => page.getAttribute("style") || ""),
     title: document.title
   }));
   expect(committeeReport.pages).toBe(3);
@@ -2041,7 +2041,10 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   expect(committeeReport.text).toContain("11/1");
   expect(committeeReport.text).not.toContain("ثاني عشر");
   expect(committeeReport.style).toContain("50px repeat(9");
-  expect(committeeReport.pageStyle).toContain("--committee-row-height:17mm");
+  expect(committeeReport.pageStyles).toHaveLength(3);
+  expect(committeeReport.pageStyles[0]).toContain("--committee-row-height:20mm");
+  expect(committeeReport.pageStyles[1]).toContain("--committee-row-height:17mm");
+  expect(committeeReport.pageStyles[2]).toContain("--committee-row-height:18mm");
 
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(page.locator("#exam-general-pdf-style")).toHaveCount(0);
