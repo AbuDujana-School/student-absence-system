@@ -51,7 +51,7 @@ for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','comman
   assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
 }
-assert.doesNotMatch(html, /function formatExamCloudLastSync\\(/,
+assert.ok(!html.includes('function formatExamCloudLastSync('),
   'Cloud sync timestamp formatting must not be duplicated in the main HTML');
 assert.ok(html.includes('function getExamCloudLastSyncedAt(') && html.includes('function markExamCloudSyncSuccess('),
   'Cloud sync timestamp storage read/write must remain in the application state manager');
