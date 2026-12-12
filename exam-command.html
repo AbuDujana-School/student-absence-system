@@ -910,6 +910,24 @@
           <div><span>اللجان المثبتة يدوياً</span><strong id="results-locked-count">0</strong></div><div><span>الأيام المجمدة زمنياً</span><strong id="results-frozen-count">0</strong></div>
           <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
         </section>
+        <section id="results-fairness-extremes" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="أعلى وأقل نصاب للمعلمين">
+          <div><h3 class="font-black text-white">مقارنة أعلى وأقل أنصبة المراقبة</h3><p class="text-xs text-slate-300">الأسماء والأرقام محسوبة من التكليفات الفعلية، مع فصل الساعات عن أيام المراقبة.</p></div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <article class="rounded-xl border border-rose-300/30 bg-rose-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-rose-200">أعلى 3 معلمين في الساعات</h4><div id="results-top-hours" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-teal-300/30 bg-teal-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-teal-200">أقل 3 معلمين في الساعات</h4><div id="results-bottom-hours" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-amber-300/30 bg-amber-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-amber-200">أعلى 3 معلمين في أيام المراقبة</h4><div id="results-top-days" class="space-y-1.5"></div>
+            </article>
+            <article class="rounded-xl border border-blue-300/30 bg-blue-500/5 p-3 space-y-2">
+              <h4 class="text-xs font-black text-blue-200">أقل 3 معلمين في أيام المراقبة</h4><div id="results-bottom-days" class="space-y-1.5"></div>
+            </article>
+          </div>
+          <p id="results-optimization-note" class="rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-6 text-slate-200" role="status" aria-live="polite">يتم تحديث تفاصيل التحسين بعد تشغيل محرك التوزيع.</p>
+        </section>
         <section id="results-heatmap-panel" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="الخريطة الحرارية لتوازن المعلمين">
           <div><h3 class="font-black text-white">الخريطة الحرارية لتوازن المعلمين</h3><p class="text-xs text-slate-300">تكليفات المراقبة الفعلية حسب المعلم واليوم.</p></div>
           <div id="results-heatmap-grid" class="exam-heatmap-scroll"></div>
@@ -1136,6 +1154,7 @@
       lastDistributedAt: null,
       lastValidation: { ok: true, violations: [], warnings: [] },
       fairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100 },
+      lastOptimizationDiagnostics: null,
       enableGradingRelease: true,
       editingExcuseTeacherId: null,
       swapTarget: null,
@@ -1439,6 +1458,7 @@
       );
 
       state.assignments = bestResult.committees;
+      state.lastOptimizationDiagnostics = bestResult.optimizationDiagnostics || null;
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
