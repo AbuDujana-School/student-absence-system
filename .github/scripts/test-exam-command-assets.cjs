@@ -22,7 +22,7 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-3';
+const stylesheetHref = './exam-command.css?v=20261212-visual-emergency-4';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-6';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
@@ -450,5 +450,19 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
+
+
+assert.ok(html.includes("today.replace(/\\\\//g, '-')"),
+  'Emergency date bounds must use a valid slash-normalizing regular expression');
+assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
+  'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
+assert.match(html, /usedTeacherIds\.has\(firstId\) \|\| usedTeacherIds\.has\(secondId\)/,
+  'A completed day must not be frozen if a monitor is assigned to more than one committee that day');
+assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-summary-card[\s\S]*?background:rgba\(17,25,40,\.96\)/,
+  'New viewer summary cards must have an explicit high-contrast dark theme');
+assert.match(css, /body:not\(\.theme-light\) \.exam-viewer-observer-chip[\s\S]*?background:#172235/,
+  'Observer name chips must remain readable in dark mode');
+assert.match(css, /body:not\(\.theme-light\) \.exam-results-actionbar[\s\S]*?color:#e2e8f0/,
+  'Fairness summary indicators must retain readable dark-mode text and surfaces');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
