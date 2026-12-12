@@ -3866,6 +3866,77 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
   expect(saved.examSchedule.find(item => item.id === "date-move-b").date).toBe("2026/12/22");
   const savedAssignment = saved.assignments.find(item => item.uid === "date-move-b_c2");
   expect([savedAssignment.inv1Id, savedAssignment.inv2Id]).toEqual(["date-move-teacher-1", "date-move-teacher-2"]);
+
+  // The schedule may move beyond its original published date range; the same
+  // committee and monitors must follow it without changing the allocation version.
+  await page.locator('#schedule-exam-rows [data-exam-id="date-move-b"] [data-field="date"]').fill("2026-12-31");
+  await page.locator("#btn-schedule-save").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 }).toBeGreaterThan(1);
+  await expect(page.locator("#schedule-save-status")).toContainText("تم نقل تاريخ الاختبار ومراقبيه معاً");
+  const movedBeyondOriginalRange = await page.evaluate(() => ({
+    date: state.examSchedule.find(item => item.id === "date-move-b")?.date,
+    assignment: state.assignments.find(item => item.uid === "date-move-b_c2"),
+    standby: state.standbyManualByPeriod["2026/12/31|2"],
+    dateOrderIncludesNewDate: ExamConfig.EXAM_DATES_ORDER.includes("2026/12/31"),
+    distributionVersion: state.distributionVersion,
+    dirty: state.distributionDirty
+  }));
+  expect(movedBeyondOriginalRange.date).toBe("2026/12/31");
+  expect(movedBeyondOriginalRange.assignment).toMatchObject({
+    date: "2026/12/31",
+    inv1: { id: "date-move-teacher-1" },
+    inv2: { id: "date-move-teacher-2" }
+  });
+  expect(movedBeyondOriginalRange.standby).toEqual(["date-move-teacher-3"]);
+  expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
+  expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
+  expect(movedBeyondOriginalRange.dirty).toBe(false);
+});
+
+test("Grade 12 varied schedule accepts class-specific subjects without a shared header subject", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-schedule").click();
+  await page.locator('#schedule-stage-list [data-schedule-stage="grade12"]').click();
+  await page.locator('[data-stage-sections="grade12"]').fill("2");
+  await page.locator('[data-update-stage="grade12"]').click();
+  await page.locator("#btn-schedule-add-exam").click();
+
+  const exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
+  await exam.locator('[data-field="date"]').fill("2027-01-07");
+  await expect(exam.locator('[data-stage-all-classes]')).toBeChecked();
+  await exam.locator('[data-stage-all-classes]').uncheck();
+  await expect(page.locator('[data-g11-class-status][data-class-num="22"]')).toHaveValue("single");
+  await expect(page.locator('[data-g11-class-status][data-class-num="23"]')).toHaveValue("single");
+
+  await page.locator('[data-g11-class-subject][data-class-num="22"]').fill("الرياضيات المتقدمة");
+  await page.locator('[data-g11-class-start][data-class-num="22"]').fill("08:30");
+  await page.locator('[data-g11-class-end][data-class-num="22"]').fill("10:30");
+  await page.locator('[data-g11-class-period][data-class-num="22"]').selectOption("2");
+  await page.locator('[data-g11-class-status][data-class-num="23"]').selectOption("none");
+
+  await page.locator("#btn-schedule-save").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.g11ClassSettings?.manual_30?._mode === "varied" &&
+    call.payload?.g11ClassSettings?.manual_30?.[22]?.subject === "الرياضيات المتقدمة" &&
+    call.payload?.g11ClassSettings?.manual_30?.[23]?.status === "none"
+  ), { timeout: 15000 }).toBe(true);
+
+  const varied = await page.evaluate(() => ({
+    scheduleSubject: state.examSchedule.find(item => item.stageId === "grade12")?.subject,
+    settings: state.g11ClassSettings.manual_30,
+    committees: getActiveCommittees().filter(item => item.stageId === "grade12").map(item => ({
+      uid: item.uid, subject: item.subject, start: item.start, end: item.end,
+      periodId: item.periodId, hours: item.hours
+    }))
+  }));
+  expect(varied.scheduleSubject).toBe("");
+  expect(varied.settings._mode).toBe("varied");
+  expect(varied.committees).toEqual([{
+    uid: "manual_30_c22", subject: "الرياضيات المتقدمة",
+    start: "08:30", end: "10:30", periodId: "2", hours: 2
+  }]);
 });
 
 test("schedule manager starts with four grade cards and saves one grade without dropping the others", async ({ page }) => {
