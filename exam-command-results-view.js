@@ -66,6 +66,25 @@ function renderResults() {
   dateSelect.innerHTML = '<option value="all">جميع الأيام</option>' + uniqueDates.map(d => `<option value="${d}">${d}</option>`).join('');
   if (uniqueDates.includes(currentDate)) dateSelect.value = currentDate;
 
+  const gapHours = document.getElementById('results-gap-hours');
+  const gapDays = document.getElementById('results-gap-days');
+  const lockedCount = document.getElementById('results-locked-count');
+  if (gapHours) gapHours.textContent = (maxH - minH).toFixed(1) + ' س';
+  if (gapDays) gapDays.textContent = String(maxD - minD) + ' يوم';
+  if (lockedCount) lockedCount.textContent = String(Object.keys(state.lockedCommittees || {}).length);
+  const heatmapRoot = document.getElementById('results-heatmap-grid');
+  if (heatmapRoot) {
+    const dates = [...new Set(committees.map(item => item.date))].sort();
+    const head = '<thead><tr><th>المعلم</th>' + dates.map(date => '<th dir="ltr">' + SecurityUtils.escapeHtml(date.slice(5)) + '</th>').join('') + '</tr></thead>';
+    const body = stats.map(teacher => {
+      const dutyDates = new Set((teacher.slots || []).map(slot => slot.date));
+      return '<tr><td>' + SecurityUtils.escapeHtml(teacher.name || teacher.fullName || '') + '</td>' +
+        dates.map(date => dutyDates.has(date)
+          ? '<td class="is-duty" title="تكليف مراقبة">●</td>'
+          : '<td class="is-clear" title="لا يوجد تكليف">—</td>').join('') + '</tr>';
+    }).join('');
+    heatmapRoot.innerHTML = '<table class="exam-heatmap">' + head + '<tbody>' + body + '</tbody></table>';
+  }
   renderDailySummary(committees);
   renderFairnessChart(stats);
   renderFilteredTables();
