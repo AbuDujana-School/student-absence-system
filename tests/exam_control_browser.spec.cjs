@@ -5152,3 +5152,56 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
 });
+
+
+test("a partial manual monitor pin remains compatible when its exam day becomes frozen", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "frozen-manager-monitor-" + (index + 1),
+      name: "مراقب تجريبي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const schedule = getActiveCommittees();
+    const releaseMap = ConstraintValidator.buildReleaseMap(schedule).releaseMap;
+    const initial = AllocationEngine.runStrategy(schedule, roster, releaseMap, "hours_desc");
+    if (!initial.ok) return { ok: false, error: initial.error };
+
+    state.assignments = initial.committees;
+    const frozen = initial.committees[0];
+    const originalFirst = frozen.inv1?.id || null;
+    const originalSecond = frozen.inv2?.id || null;
+    state.temporalFrozenDates = [frozen.date];
+    state.lockedCommittees[frozen.uid] = { inv1Id: originalFirst, inv2Id: null };
+
+    const repeated = AllocationEngine.runStrategy(schedule, roster, releaseMap, "date_asc");
+    const retained = repeated.ok ? repeated.committees.find(item => item.uid === frozen.uid) : null;
+    return {
+      ok: repeated.ok,
+      error: repeated.error || null,
+      originalFirst,
+      originalSecond,
+      retainedFirst: retained?.inv1?.id || null,
+      retainedSecond: retained?.inv2?.id || null
+    };
+  });
+
+  expect(result.ok, result.error || "The frozen-day allocation must remain valid").toBe(true);
+  expect(result.retainedFirst).toBe(result.originalFirst);
+  expect(result.retainedSecond).toBe(result.originalSecond);
+});
