@@ -277,11 +277,11 @@ const AllocationEngine = {
       if (!swapped) break;
     }
 
-    // Pass 5: all-pairs workload exchange refinement.
-    // Unlike the earlier max/min-only pass, this can unlock balanced exchanges between
-    // teachers who are not currently the global extremes. Every exchange preserves
-    // each teacher's number of duty days and is checked against locks, subject rules,
-    // excuses, correction releases, day-span fairness, and per-period standby eligibility.
+    // Pass 5 (final 2-Opt-style / Pass 3B local refinement): all-pairs workload exchange.
+    // This searches balanced pairwise assignment exchanges beyond the current max/min
+    // teacher extremes. Every move preserves duty-day representation and is checked
+    // against manual locks, temporal freezes, subject rules, excuses, correction releases,
+    // day-span fairness, and per-period standby eligibility.
     const exchangeStats = Object.values(teacherMap);
     const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const standbyEligibleByPeriod = new Map();
