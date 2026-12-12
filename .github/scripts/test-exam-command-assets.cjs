@@ -22,7 +22,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-1';
-const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-1';
+const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-3';
@@ -47,10 +47,16 @@ assert.ok(html.includes('src="' + dateUtilsScriptHref + '"'),
   'Exam Control must load the versioned date/time utilities script');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && html.indexOf(dateUtilsScriptHref) < html.indexOf(rulesScriptHref),
   'Date/time utilities must load after core and before teacher rules and the main application');
-for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey']) {
+for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey', 'formatExamCloudLastSync']) {
   assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
 }
+assert.doesNotMatch(html, /function formatExamCloudLastSync\\(/,
+  'Cloud sync timestamp formatting must not be duplicated in the main HTML');
+assert.ok(html.includes('function getExamCloudLastSyncedAt(') && html.includes('function markExamCloudSyncSuccess('),
+  'Cloud sync timestamp storage read/write must remain in the application state manager');
+assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
+  'Date formatting must not move cloud sync storage access into the utility module');
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
@@ -302,7 +308,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v125['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v126['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
