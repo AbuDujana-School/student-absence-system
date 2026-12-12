@@ -51,8 +51,12 @@ assert.match(html, /data-countdown-ring[\s\S]*?data-countdown-progress/,
   'Today exam timers must use circular SVG progress and a horizontal progress bar');
 assert.doesNotMatch(html, /data-countdown-clock/,
   'Viewer timers must not show numeric countdown values');
-assert.match(html, /todayGradeRecords[\s\S]*?todayKey/,
-  'Circular timer indicators must be limited to today\'s exam sessions');
+assert.match(html, /function getExamViewerTodaySessions\(stageFilter = examViewerGradeFilter\)[\s\S]*?state\.examSchedule[\s\S]*?examViewerTodayKey/,
+  'Today timers must be derived from the canonical exam schedule, independently from assigned committees');
+assert.match(html, /function renderExamViewerTimerPanel\(sessions\)[\s\S]*?data-countdown-ring[\s\S]*?data-countdown-progress/,
+  'The standalone today panel must render the circular gauge and horizontal progress bar');
+assert.match(html, /if \(session\.endAt && examViewerTimerLastNow < session\.endAt && now >= session\.endAt\)/,
+  'The end-of-exam sound must compare normalized Muscat epoch timestamps');
 assert.match(html, /id="exam-viewer-theme-toggle"/, 'Read-only viewer must allow switching between day and night themes');
 assert.match(html, /applyTheme\(document\.body\.classList\.contains\("theme-light"\) \? "dark" : "light"\)/, 'Viewer theme toggle must reuse the existing theme persistence');
 assert.match(html, /el\.dataset\.tone = Object\.prototype\.hasOwnProperty\.call\(styles, tone\)/, 'Sync status dot must follow the actual sync tone');
@@ -94,7 +98,7 @@ assert.match(html, /id="exam-viewer-date-from" type="date"/);
 assert.match(html, /id="exam-viewer-date-to" type="date"/);
 assert.match(html, /function examViewerDisplayDate\(value\)/, 'Day headings must show a readable date');
 assert.match(html, /function renderExamViewer\(\)[\s\S]*?const byDate = new Map\(\)/, 'Viewer records must be grouped by exam date');
-assert.match(html, /list\.innerHTML = Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Each exam day must render stage columns');
+assert.match(html, /list\.innerHTML = todayTimerMarkup \+ Array\.from\(byDate\.values\(\)\)\.map\(function \(dayGroup, dayIndex\)/, 'Today timers must render independently before the day-group committee columns');
 assert.match(html, /const gradeDefinitions = state\.examStages\.map\(function \(stage\)/, 'Viewer stage groups must be driven by the canonical stage registry');
 for (const grade of ['grade9', 'grade10', 'grade11']) {
   assert.ok(html.includes('.exam-viewer-grade-section[data-grade-tone="' + grade + '"]'), 'Missing a distinct section theme for ' + grade);
