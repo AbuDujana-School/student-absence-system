@@ -148,8 +148,13 @@ assert.match(html, /function dailyPrintGradeLabel\(grade\)[\s\S]*?replace\(\/\^�
 assert.ok(html.includes('function getActiveCommittees()'), 'Committee generation must read the canonical schedule');
 assert.ok(html.includes('state.examSchedule.filter(ex => ex.stageId === stage.id)'), 'Custom stages must be consumed by committee generation');
 assert.ok(html.includes('data-view-grade="all"'), 'Viewer must retain an all-stages filter');
-assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?getActiveCommittees\(\)\.reduce[\s\S]*?if \(!inv1\?\.id \|\| !inv2\?\.id \|\| inv1\.id === inv2\.id\) return records/,
-  'Read-only summary must hide committees without two distinct assigned monitors while preserving the management schedule');
+assert.match(html, /function getExamViewerRecords\(\)[\s\S]*?getActiveCommittees\(\)\.map[\s\S]*?inv1: assignment && assignment\.inv1 \? assignment\.inv1 : null[\s\S]*?inv2: assignment && assignment\.inv2 \? assignment\.inv2 : null/,
+  'Read-only viewer must render the complete scheduled committee list and attach monitor names only when assigned');
+assert.doesNotMatch(html, /if \(!inv1\?\.id \|\| !inv2\?\.id \|\| inv1\.id === inv2\.id\) return records/,
+  'Vacant or duplicate monitor seats must never hide a scheduled committee from the viewer');
+assert.ok(html.includes('item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد"') &&
+  html.includes('item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد"'),
+  'The redesigned viewer must clearly label vacant monitor seats');
 assert.match(html, /function openExamViewerCommittee\(uid\)[\s\S]*?exam-viewer-modal-inv1[\s\S]*?exam-viewer-modal-inv2/, 'Committee details must show both invigilators');
 assert.match(html, /const readOnly = EXAM_COMMITTEES_VIEWER_MODE \|\| examCloudAccess\?\.canManage !== true/, 'Viewer must remain read-only for administrators too');
 assert.match(html, /examCloudAccess\.canManage && !EXAM_COMMITTEES_VIEWER_MODE/, 'Viewer must skip local recovery');
