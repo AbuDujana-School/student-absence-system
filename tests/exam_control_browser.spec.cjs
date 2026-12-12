@@ -3788,7 +3788,7 @@ function buildDateOnlyMovePayload() {
         date: "2026/12/22", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
         hours: 2, periodId: "1", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "date-move-b", stageId: "grade9", grade: "تاسع", day: "الجمعة",
-        date: "2026/12/25", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        date: "2026/12/25", start: "10:30", end: "12:30", startMin: 630, endMin: 750,
         hours: 2, periodId: "2", subject: "العلوم", subjKeys: ["العلوم", "علوم بيئية"] }
     ],
     g11Selection: {},
@@ -4417,6 +4417,25 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
       const controls = toolbar
         ? [...toolbar.querySelectorAll("#btn-run-algo, #btn-print-menu, #btn-theme-toggle, #exam-cloud-status, #btn-exam-refresh, #btn-exam-download-local-recovery, #btn-back-school")]
         : [];
+      const overflowingElements = [...document.querySelectorAll('body *')].map(element => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          tag: element.tagName,
+          id: element.id || '',
+          className: typeof element.className === 'string' ? element.className.slice(0,100) : '',
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          width: Math.round(rect.width),
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          overflowX: style.overflowX,
+          position: style.position,
+          display: style.display
+        };
+      }).filter(item => item.width > 0 && item.right > window.innerWidth + 1 &&
+        item.position !== 'fixed' && item.display !== 'none')
+        .sort((a,b) => b.right - a.right).slice(0,18);
       return {
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
@@ -4424,12 +4443,13 @@ test("exam-control manager header stays within phone, tablet and desktop viewpor
         controlsOutside: controls.filter(element => {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1);
-        }).map(element => element.id)
+        }).map(element => element.id),
+        overflowingElements
       };
     });
 
     expect(layout.toolbarFound, "header command toolbar must exist at " + width + "px").toBe(true);
-    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px").toBeLessThanOrEqual(width + 1);
+    expect(layout.documentWidth, "page must not overflow horizontally at " + width + "px: " + JSON.stringify(layout.overflowingElements)).toBeLessThanOrEqual(width + 1);
     expect(layout.controlsOutside, "header controls must remain inside the viewport at " + width + "px").toEqual([]);
   }
 });
