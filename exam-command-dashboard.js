@@ -33,6 +33,37 @@ function renderHeaderStats() {
 let activeCommandTimelineDate = null;
 let commandTimelineSlots = new Map();
 let commandTimelineHasAnimated = false;
+let commandTimelineClockInterval = null;
+
+function updateCommandTimelineNowMarkers() {
+  const axisRoot = document.getElementById('cmd-live-time-axis');
+  const lanesRoot = document.getElementById('cmd-live-lanes');
+  if (!axisRoot || !lanesRoot) return;
+  axisRoot.querySelectorAll('.cmd-live-now-line').forEach(marker => marker.remove());
+  lanesRoot.querySelectorAll('.cmd-live-now-line').forEach(marker => marker.remove());
+  const today = commandTimelineTodayKey();
+  if (activeCommandTimelineDate !== today) return;
+  const timelineStart = Number(axisRoot.dataset.timelineStart);
+  const timelineEnd = Number(axisRoot.dataset.timelineEnd);
+  if (!Number.isFinite(timelineStart) || !Number.isFinite(timelineEnd) || timelineEnd <= timelineStart) return;
+  const clockParts = new Intl.DateTimeFormat('en', {
+    timeZone:'Asia/Muscat', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  }).formatToParts(new Date());
+  const clock = Object.fromEntries(clockParts.map(part => [part.type, part.value]));
+  const nowMinute = Number(clock.hour) * 60 + Number(clock.minute);
+  if (nowMinute < timelineStart || nowMinute > timelineEnd) return;
+  const position = (((nowMinute - timelineStart) / (timelineEnd - timelineStart)) * 100) + '%';
+  const createMarker = accessible => {
+    const marker = document.createElement('span');
+    marker.className = 'cmd-live-now-line';
+    marker.style.insetInlineStart = position;
+    marker.setAttribute('aria-label', accessible ? 'الوقت الحالي بتوقيت مسقط' : 'aria-hidden');
+    if (!accessible) marker.setAttribute('aria-hidden', 'true');
+    return marker;
+  };
+  axisRoot.appendChild(createMarker(true));
+  lanesRoot.querySelectorAll('.cmd-live-track').forEach(track => track.appendChild(createMarker(false)));
+}
 
 function openCommandTimelineSlot(slot) {
   if (!slot) return;
@@ -144,18 +175,8 @@ function renderCommandTimeline(committees) {
     '<span style="inset-inline-start:' + (((minute - timelineStart) / timelineSpan) * 100) + '%">' +
     String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0') + '</span>'
   ).join('');
-  if (selectedDate === today) {
-    const clockParts = new Intl.DateTimeFormat('en', { timeZone:'Asia/Muscat', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date());
-    const clock = Object.fromEntries(clockParts.map(part => [part.type, part.value]));
-    const nowMinute = Number(clock.hour) * 60 + Number(clock.minute);
-    if (nowMinute >= timelineStart && nowMinute <= timelineEnd) {
-      const nowLine = document.createElement('span');
-      nowLine.className = 'cmd-live-now-line';
-      nowLine.style.insetInlineStart = (((nowMinute - timelineStart) / timelineSpan) * 100) + '%';
-      nowLine.setAttribute('aria-label', 'الوقت الحالي بتوقيت مسقط');
-      axisRoot.appendChild(nowLine);
-    }
-  }
+  axisRoot.dataset.timelineStart = String(timelineStart);
+  axisRoot.dataset.timelineEnd = String(timelineEnd);
 
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
   const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED' };
@@ -225,16 +246,9 @@ function renderCommandTimeline(committees) {
   }).join('');
 
   lanesRoot.innerHTML = stageRows || '<div class="cmd-live-lane-empty">لا توجد مراحل مهيأة.</div>';
-  const axisNowMarker = axisRoot.querySelector('.cmd-live-now-line');
-  if (axisNowMarker) {
-    const markerPosition = axisNowMarker.style.insetInlineStart;
-    lanesRoot.querySelectorAll('.cmd-live-track').forEach(track => {
-      const laneMarker = document.createElement('span');
-      laneMarker.className = 'cmd-live-now-line';
-      laneMarker.style.insetInlineStart = markerPosition;
-      laneMarker.setAttribute('aria-hidden', 'true');
-      track.appendChild(laneMarker);
-    });
+  updateCommandTimelineNowMarkers();
+  if (!commandTimelineClockInterval) {
+    commandTimelineClockInterval = window.setInterval(updateCommandTimelineNowMarkers, 30000);
   }
   if (commandTimelineHasAnimated) {
     lanesRoot.querySelectorAll('.cmd-live-block').forEach(block => block.classList.add('cmd-live-static'));
