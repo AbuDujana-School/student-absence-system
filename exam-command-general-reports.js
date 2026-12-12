@@ -48,37 +48,37 @@
   }
 
   function shortSingleSubject(value) {
-    const subject = String(value || '').replace(/\\s+/g, ' ').trim();
+    const subject = String(value || '').replace(/\s+/g, ' ').trim();
     const normalized = subject.replace(/[()（）]/g, ' ');
     const rules = [
-      [/اللغة\\s*العربية|العربية|عربي/u, 'عربي'],
-      [/اللغة\\s*الإنجليزية|اللغة\\s*الانجليزية|الإنجليزية|الانجليزية|إنجليزي/u, 'إنجليزي'],
-      [/التربية\\s*الإسلامية|الحضارة\\s*الإسلامية|الإسلامية|الاسلامية/u, 'إسلامية'],
-      [/الدراسات\\s*الاجتماعية|الدراسات/u, 'دراسات'],
+      [/اللغة\s*العربية|العربية|عربي/u, 'عربي'],
+      [/اللغة\s*الإنجليزية|اللغة\s*الانجليزية|الإنجليزية|الانجليزية|إنجليزي/u, 'إنجليزي'],
+      [/التربية\s*الإسلامية|الحضارة\s*الإسلامية|الإسلامية|الاسلامية/u, 'إسلامية'],
+      [/الدراسات\s*الاجتماعية|الدراسات/u, 'دراسات'],
       [/الجغرافيا/u, 'جغرافيا'],
       [/التاريخ|تاريخ/u, 'تاريخ'],
       [/الرياضيات|رياضيات/u, 'رياضيات'],
       [/الأحياء|الاحياء|أحياء/u, 'أحياء'],
       [/الكيمياء|كيمياء/u, 'كيمياء'],
       [/الفيزياء|فيزياء/u, 'فيزياء'],
-      [/تقنية\\s*المعلومات|التقنية|تقنية/u, 'تقنية'],
-      [/هذا\\s*وطني|وطني/u, 'وطني'],
-      [/الفنون\\s*التشكيلية|الفنون|فنون/u, 'فنون'],
-      [/الرياضة\\s*المدرسية|الرياضة|رياضة/u, 'رياضة'],
-      [/المهارات\\s*(الحياتية|الموسيقية)|مهارات/u, 'مهارات']
+      [/تقنية\s*المعلومات|التقنية|تقنية/u, 'تقنية'],
+      [/هذا\s*وطني|وطني/u, 'وطني'],
+      [/الفنون\s*التشكيلية|الفنون|فنون/u, 'فنون'],
+      [/الرياضة\s*المدرسية|الرياضة|رياضة/u, 'رياضة'],
+      [/المهارات\s*(الحياتية|الموسيقية)|مهارات/u, 'مهارات']
     ];
     for (const pair of rules) if (pair[0].test(normalized)) return pair[1];
     return subject || 'غير محدد';
   }
 
   function shortSubject(value) {
-    const subject = String(value || '').replace(/\\s+/g, ' ').trim();
+    const subject = String(value || '').replace(/\s+/g, ' ').trim();
     if (!subject) return 'غير محدد';
     // Grade 11 elective/group committees can contain multiple simultaneous
     // subject labels. Preserve every real subject instead of picking the first.
     const withoutParentheses = subject.replace(/[（(][^）)]*[）)]/g, ' ');
-    const parts = withoutParentheses.split(/\\s*(?:؛|\\/|\\|)\\s*/u)
-      .map(part => part.replace(/^.*?:\\s*/u, '').trim())
+    const parts = withoutParentheses.split(/\s*(?:؛|\/|\|)\s*/u)
+      .map(part => part.replace(/^.*?:\s*/u, '').trim())
       .filter(Boolean);
     if (parts.length > 1) {
       const labels = [...new Set(parts.map(shortSingleSubject))];
