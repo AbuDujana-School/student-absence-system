@@ -318,6 +318,8 @@ const AllocationEngine = {
       return max - min;
     };
 
+    let acceptedExchangeCount = 0;
+    let lastAcceptedExchangeType = null;
     for (let iter = 0; iter < 120; iter++) {
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
@@ -435,6 +437,10 @@ const AllocationEngine = {
       }
 
       if (!bestExchange) break;
+      acceptedExchangeCount++;
+      lastAcceptedExchangeType = bestExchange.cLow.date === bestExchange.cHigh.date
+        ? 'تبادل تكليفين بين لجنتين في اليوم نفسه'
+        : 'تبادل تكليفين بين يومين مختلفين';
       const { lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts } = bestExchange;
       const lowRecord = exchangeTeacherRecords[lowT.id];
       const highRecord = exchangeTeacherRecords[highT.id];
@@ -481,6 +487,12 @@ const AllocationEngine = {
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
     const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
     const compositeScore = metrics.safetyPct * 10 + metrics.hoursPct * 3 + metrics.daysPct * 2 + metrics.afternoonPct;
-    return { ok: true, committees, validation, metrics, compositeScore };
+    const optimizationDiagnostics = {
+      pass: 'Pass 5 / 2-Opt Local Search',
+      acceptedExchangeCount,
+      lastAcceptedExchangeType,
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على جميع قيود الصلاحية والاحتياط والتثبيت والتجميد.'
+    };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics };
   }
 };
