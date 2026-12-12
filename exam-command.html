@@ -1766,7 +1766,7 @@
         const end = row.querySelector('[data-field="end"]').value;
         const periodId = row.querySelector('[data-field="periodId"]')?.value || '';
         const startMin = scheduleTimeMinutes(start), endMin = scheduleTimeMinutes(end);
-        if (!stage || !subject || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+        if (!stage || !subject || !(/^\d{4}\/\d{2}\/\d{2}$/).test(date) || !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
           showToast('راجع بيانات الاختبارات: المرحلة والمادة والتاريخ والأوقات مطلوبة، والنهاية بعد البداية.', 'error');
           return;
         }
