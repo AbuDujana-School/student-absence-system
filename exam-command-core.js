@@ -246,10 +246,18 @@ function normalizeG11ClassSettings(value) {
     if (!classes || typeof classes !== 'object' || Array.isArray(classes)) return;
     const cleanClasses = {};
     Object.entries(classes).slice(0,100).forEach(([num, raw]) => {
+      if (num === '_mode') {
+        if (raw === 'all' || raw === 'varied') cleanClasses._mode = raw;
+        return;
+      }
       if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
+      const validTime = value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value || ''));
       cleanClasses[num] = {
         status: raw.status,
         subject: String(raw.subject || '').slice(0,120),
+        start: validTime(raw.start) ? String(raw.start) : '',
+        end: validTime(raw.end) ? String(raw.end) : '',
+        periodId: ['','auto','1','2','3'].includes(String(raw.periodId ?? '')) ? String(raw.periodId ?? '') : '',
         groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
           id: String(group?.id || 'group-' + index).slice(0,80),
           name: String(group?.name || '').slice(0,80),
