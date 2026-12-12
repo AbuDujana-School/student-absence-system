@@ -1518,7 +1518,8 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
-    const expectedHeadingColor = lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)";
+    const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)"];
+    const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
       () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
       { timeout: 3000 }
@@ -1548,7 +1549,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     expect(visualState.descriptionOpacity).toBe("1");
     expect(visualState.headingDisplay).not.toBe("none");
     expect(visualState.descriptionDisplay).not.toBe("none");
-    expect(visualState.headingColor).toBe(lightTheme ? "rgb(23, 59, 80)" : "rgb(248, 250, 252)");
+    expect(visualState.headingColor).toBe(expectedHeadingColor);
     expect(visualState.iconWidth).toBeGreaterThanOrEqual(38);
     expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
   }
