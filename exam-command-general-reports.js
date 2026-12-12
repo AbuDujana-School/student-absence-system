@@ -473,14 +473,16 @@
       }
     });
     if (model.unmatched.length) errors.push('توجد أسماء تكليف أو احتياط غير مطابقة لدليل المعلمين: ' + model.unmatched.slice(0, 3).join('، '));
-    model.teachers.forEach(function (teacher) {
-      teacher.reserveDates.forEach(function (date) {
-        var hasMonitorDuty = Object.keys(teacher.duties).some(function (key) {
-          return key.indexOf(date + '|') === 0;
+    Object.keys(model.standbyByDate).forEach(function (date) {
+      (model.standbyByDate[date] || []).forEach(function (period) {
+        (period.teachers || []).forEach(function (teacher) {
+          var hasMonitorDuty = Object.keys(teacher.duties).some(function (key) {
+            return key.indexOf(date + '|') === 0;
+          });
+          if (hasMonitorDuty) {
+            errors.push('المعلم ' + teacher.displayName + ' مُسجل مراقباً واحتياطياً في اليوم نفسه ' + date + '.');
+          }
         });
-        if (hasMonitorDuty) {
-          errors.push('المعلم ' + teacher.displayName + ' مُسجل مراقباً واحتياطياً في اليوم نفسه ' + date + '.');
-        }
       });
     });
     try {
