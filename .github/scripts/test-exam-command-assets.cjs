@@ -32,7 +32,7 @@ const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-2';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-5';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
