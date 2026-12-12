@@ -252,12 +252,9 @@ function normalizeG11ClassSettings(value) {
       }
       if (!raw || typeof raw !== 'object' || !['none','single','groups'].includes(raw.status)) return;
       const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
-      cleanClasses[num] = {
+      const normalizedClass = {
         status: raw.status,
         subject: String(raw.subject || '').slice(0,120),
-        start: validTime(raw.start) ? String(raw.start) : '',
-        end: validTime(raw.end) ? String(raw.end) : '',
-        periodId: ['','auto','1','2','3'].includes(String(raw.periodId ?? '')) ? String(raw.periodId ?? '') : '',
         groups: Array.isArray(raw.groups) ? raw.groups.slice(0,20).map((group,index) => ({
           id: String(group?.id || 'group-' + index).slice(0,80),
           name: String(group?.name || '').slice(0,80),
@@ -265,6 +262,12 @@ function normalizeG11ClassSettings(value) {
           room: String(group?.room || 'القاعة نفسها').slice(0,80)
         })) : []
       };
+      if (validTime(raw.start)) normalizedClass.start = String(raw.start);
+      if (validTime(raw.end)) normalizedClass.end = String(raw.end);
+      if (['','auto','1','2','3'].includes(String(raw.periodId ?? '')) && raw.periodId != null) {
+        normalizedClass.periodId = String(raw.periodId);
+      }
+      cleanClasses[num] = normalizedClass;
     });
     result[String(examId).slice(0,100)] = cleanClasses;
   });
