@@ -254,6 +254,12 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
     }
   } else if (mode === 'stages') {
     container.innerHTML = stagePrintSections;
+  } else if (mode === 'grade12') {
+    const grade12Stage = stageDefinitions.find(stage => String(stage.id) === 'grade12');
+    const grade12Rows = committees.filter(committee => String(committee.stageId) === 'grade12');
+    container.innerHTML = grade12Stage
+      ? buildGradePrintSection(grade12Stage.label, 'تقرير لجان ومراقبي الصف الثاني عشر — مستقل', grade12Rows, true)
+      : '';
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
       a.date.localeCompare(b.date) ||
