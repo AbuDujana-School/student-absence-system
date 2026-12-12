@@ -1,5 +1,5 @@
 // 2026-12-12: precache the latest date/time and cloud-sync display utilities with UI renderers for offline use.
-const CACHE_NAME = 'abudujana-app-v130';
+const CACHE_NAME = 'abudujana-app-v131';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,7 +20,7 @@ const STARTUP_ASSETS = [
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
-// Standalone Exam Control assets must be available offline, including date, rules, management, results and dialog views.
+// Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-4',
@@ -34,7 +34,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dashboard.js?v=20261212-dashboard-1',
   './exam-command-results-view.js?v=20261212-results-view-1',
   './exam-command-management-view.js?v=20261212-management-view-1',
-  './exam-command-dialog-views.js?v=20261212-dialog-views-1'
+  './exam-command-dialog-views.js?v=20261212-dialog-views-1',
+  './exam-command-cloud.js?v=20261212-cloud-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
