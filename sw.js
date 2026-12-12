@@ -1,5 +1,5 @@
-// 2026-12-12: precache the monitor-selection explanation rules with the current offline module set.
-const CACHE_NAME = 'abudujana-app-v136';
+// 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
+const CACHE_NAME = 'abudujana-app-v137';
 const APP_SHELL = [
   './',
   './index.html',
@@ -35,9 +35,10 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261212-results-view-1',
   './exam-command-management-view.js?v=20261212-management-view-3',
   './exam-command-dialog-views.js?v=20261212-dialog-views-1',
-  './exam-command-cloud.js?v=20261212-cloud-1'
+  './exam-command-cloud.js?v=20261212-cloud-1',
+  './exam-command-print-gates.js?v=20261212-print-gates-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v96';
+const RUNTIME_CACHE = 'abudujana-static-v97';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
