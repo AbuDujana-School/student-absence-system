@@ -5,12 +5,40 @@
 
 function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,excuseVal=document.getElementById('t-filter-excuse')?.value||'all',searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{const excluded=Array.isArray(t.excludedDates)?t.excludedDates:[];if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;if(excuseVal==='has'&&!excluded.length)return false;if(excuseVal==='none'&&excluded.length)return false;if(excuseVal!=='all'&&excuseVal!=='has'&&excuseVal!=='none'&&!excluded.includes(excuseVal))return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
 
-function getG11SectionSetting(exam, committeeNum) {
+function getStageScheduleMode(exam, stage) {
+  const stored = state.g11ClassSettings?.[exam.id]?._mode;
+  if (stored === 'all' || stored === 'varied') return stored;
+  if (stage?.id === 'grade12') return 'all';
+  const numbers = Array.isArray(stage?.committeeNumbers) ? stage.committeeNumbers : [];
+  if (!numbers.length) return 'varied';
+  const settings = numbers.map(num => getStageClassSetting(exam, num, true));
+  const first = settings[0];
+  return settings.every(item => item.status === 'single' &&
+    item.subject === first.subject &&
+    (item.start || exam.start) === (first.start || exam.start) &&
+    (item.end || exam.end) === (first.end || exam.end) &&
+    String(item.periodId ?? exam.periodId ?? '') === String(first.periodId ?? exam.periodId ?? ''))
+    ? 'all' : 'varied';
+}
+
+function getStageClassSetting(exam, committeeNum, ignoreMode = false) {
+  const stage = (state.examStages || []).find(item => item.id === exam?.stageId);
+  const common = {
+    start: String(exam?.start || '08:00'),
+    end: String(exam?.end || '09:00'),
+    periodId: String(exam?.periodId || '')
+  };
+  if (!ignoreMode && getStageScheduleMode(exam, stage) === 'all') {
+    return { status: 'single', subject: String(exam?.subject || ''), ...common, groups: [] };
+  }
   const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
   if (saved && ['none','single','groups'].includes(saved.status)) {
     return {
       status: saved.status,
       subject: String(saved.subject || ''),
+      start: String(saved.start || common.start),
+      end: String(saved.end || common.end),
+      periodId: String(saved.periodId ?? common.periodId),
       groups: Array.isArray(saved.groups) ? saved.groups.map((group,index) => ({
         id: String(group.id || 'group-' + index),
         name: String(group.name || ''),
@@ -19,46 +47,66 @@ function getG11SectionSetting(exam, committeeNum) {
       })) : []
     };
   }
+  if (stage?.id === 'grade12') {
+    return { status: 'single', subject: String(exam?.subject || ''), ...common, groups: [] };
+  }
   const selected = (state.g11Selection?.[exam.id] || []).map(Number).includes(Number(committeeNum));
-  if (!selected) return { status: 'none', subject: '', groups: [] };
+  if (!selected) return { status: 'none', subject: '', ...common, groups: [] };
   const selectedTrack = state.g11CommitteeSubjects?.[exam.id]?.[committeeNum];
   const subject = String(selectedTrack || (exam.trackOptions?.[0]) || exam.subject || '');
-  return { status: 'single', subject, groups: [] };
+  return { status: 'single', subject, ...common, groups: [] };
 }
 
-    function renderG11SectionSettingsEditor(exam, stage) {
-      const numbers = stage.committeeNumbers || [];
-      return '<div class="mt-3 rounded-xl border border-teal-200/30 bg-slate-950/20 p-3">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2"><b class="text-xs text-teal-100">تحديد الاختبارات لكل شعبة في هذا اليوم والفترة</b><span class="text-[10px] text-slate-300">اختر: لا يوجد اختبار / مادة واحدة / مجموعات</span></div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">' +
-        numbers.map((num,index) => {
-          const setting = getG11SectionSetting(exam, num);
-          const cls = '11/' + (index + 1);
-          const status = setting.status;
-          const subjectInput = status === 'single'
-            ? '<label class="block text-[10px] text-slate-300 mt-2">المادة<input data-g11-class-subject data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" value="' + SecurityUtils.escapeHtml(setting.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs" placeholder="اسم المادة" /></label>'
-            : '';
-          const groupRows = status === 'groups' ? '<div class="space-y-2 mt-2">' + setting.groups.map((group,groupIndex) =>
-            '<div class="rounded-lg border border-white/15 bg-white/5 p-2 space-y-1.5">' +
-              '<div class="flex items-center justify-between gap-2"><b class="text-[10px] text-teal-100">' + SecurityUtils.escapeHtml(group.name || ('مجموعة ' + (groupIndex + 1))) + '</b>' +
-                (setting.groups.length > 2 ? '<button type="button" data-g11-remove-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" class="text-[10px] text-rose-200">حذف المجموعة</button>' : '') +
-              '</div>' +
-              '<input data-g11-group-field="name" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.name) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="اسم المجموعة: أ / ب" />' +
-              '<input data-g11-group-field="subject" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.subject) + '" maxlength="120" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="مادة هذه المجموعة" />' +
-              '<input data-g11-group-field="room" data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.room) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-[11px]" placeholder="القاعة نفسها أو اسم القاعة" />' +
-            '</div>'
-          ).join('') + '<button type="button" data-g11-add-group data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="w-full rounded-lg border border-teal-200/40 text-teal-100 py-1.5 text-[10px] font-bold">＋ إضافة مجموعة أخرى</button></div>' : '';
-          return '<section class="rounded-xl bg-white/10 border border-white/15 p-2.5">' +
-            '<div class="flex items-center justify-between gap-2"><b class="text-sm font-black text-white" dir="ltr">' + cls + '</b>' +
-            '<span class="text-[9px] font-bold text-slate-300">' + (status === 'none' ? 'مستبعدة من هذه الفترة' : status === 'groups' ? setting.groups.length + ' مجموعات' : 'اختبار واحد') + '</span></div>' +
-            '<select data-g11-class-status data-exam-id="' + SecurityUtils.escapeHtml(exam.id) + '" data-class-num="' + num + '" class="mt-2 w-full rounded-lg bg-white text-slate-900 px-2 py-1.5 text-xs font-bold">' +
-              '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>لا يوجد اختبار</option>' +
-              '<option value="single" ' + (status === 'single' ? 'selected' : '') + '>مادة واحدة</option>' +
-              '<option value="groups" ' + (status === 'groups' ? 'selected' : '') + '>تقسيم إلى مجموعات</option>' +
-            '</select>' + subjectInput + groupRows + '</section>';
-        }).join('') + '</div></div>';
-    }
+function getG11SectionSetting(exam, committeeNum) {
+  return getStageClassSetting(exam, committeeNum);
+}
 
+function renderG11SectionSettingsEditor(exam, stage) {
+  const numbers = stage.committeeNumbers || [];
+  const mode = getStageScheduleMode(exam, stage);
+  const gradeCode = stage.id === 'grade11' ? '11' : '12';
+  const isGrade12 = stage.id === 'grade12';
+  const classCards = numbers.map((num,index) => {
+    const setting = getStageClassSetting(exam, num, true);
+    const cls = gradeCode + '/' + (index + 1);
+    const status = setting.status;
+    const examId = SecurityUtils.escapeHtml(exam.id);
+    const subjectInput = status === 'single'
+      ? '<label class="block text-xs text-slate-600 dark:text-slate-300 mt-2">المادة / نوع الاختبار<input data-g11-class-subject data-exam-id="' + examId + '" data-class-num="' + num + '" value="' + SecurityUtils.escapeHtml(setting.subject) + '" maxlength="120" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm" placeholder="مثال: الرياضيات أو الإنجليزي" /></label>'
+      : '';
+    const timeFields = status === 'none' ? '' :
+      '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">' +
+        '<label class="block text-xs text-slate-600 dark:text-slate-300">بداية الاختبار<input data-g11-class-start data-exam-id="' + examId + '" data-class-num="' + num + '" type="time" value="' + SecurityUtils.escapeHtml(setting.start) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+        '<label class="block text-xs text-slate-600 dark:text-slate-300">نهاية الاختبار<input data-g11-class-end data-exam-id="' + examId + '" data-class-num="' + num + '" type="time" value="' + SecurityUtils.escapeHtml(setting.end) + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm" /></label>' +
+        '<label class="block text-xs text-slate-600 dark:text-slate-300">الفترة<select data-g11-class-period data-exam-id="' + examId + '" data-class-num="' + num + '" class="mt-1 w-full rounded-lg bg-white text-slate-900 px-2 py-2 text-sm"><option value="auto" ' + (!setting.periodId ? 'selected' : '') + '>تلقائي</option><option value="1" ' + (setting.periodId === '1' ? 'selected' : '') + '>الأولى</option><option value="2" ' + (setting.periodId === '2' ? 'selected' : '') + '>الثانية</option><option value="3" ' + (setting.periodId === '3' ? 'selected' : '') + '>الثالثة</option></select></label>' +
+      '</div>';
+    const groupRows = status === 'groups' ? '<div class="space-y-2 mt-2">' + setting.groups.map((group,groupIndex) =>
+      '<div class="rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 p-2 space-y-1.5">' +
+        '<div class="flex items-center justify-between gap-2"><b class="text-xs font-bold text-teal-800 dark:text-teal-100">' + SecurityUtils.escapeHtml(group.name || ('مجموعة ' + (groupIndex + 1))) + '</b>' +
+          (setting.groups.length > 2 ? '<button type="button" data-g11-remove-group data-exam-id="' + examId + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" class="text-xs text-rose-600 dark:text-rose-200">حذف المجموعة</button>' : '') +
+        '</div>' +
+        '<input data-g11-group-field="name" data-exam-id="' + examId + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.name) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm" placeholder="اسم المجموعة" />' +
+        '<input data-g11-group-field="subject" data-exam-id="' + examId + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.subject) + '" maxlength="120" class="w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm" placeholder="مادة هذه المجموعة" />' +
+        '<input data-g11-group-field="room" data-exam-id="' + examId + '" data-class-num="' + num + '" data-group-index="' + groupIndex + '" value="' + SecurityUtils.escapeHtml(group.room) + '" maxlength="80" class="w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm" placeholder="القاعة" />' +
+      '</div>'
+    ).join('') + '<button type="button" data-g11-add-group data-exam-id="' + examId + '" data-class-num="' + num + '" class="w-full rounded-lg border border-teal-300 text-teal-700 dark:text-teal-100 py-2 text-xs font-bold">＋ إضافة مجموعة</button></div>' : '';
+    return '<section class="rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900/60 p-3">' +
+      '<div class="flex items-center justify-between gap-2"><b class="text-sm font-black text-slate-900 dark:text-white" dir="ltr">' + SecurityUtils.escapeHtml(cls) + '</b>' +
+      '<span class="text-xs font-bold text-slate-600 dark:text-slate-300">' + (status === 'none' ? 'لا يوجد اختبار' : status === 'groups' ? setting.groups.length + ' مجموعات' : 'اختبار محدد') + '</span></div>' +
+      '<select data-g11-class-status data-exam-id="' + examId + '" data-class-num="' + num + '" class="mt-2 w-full rounded-lg bg-white text-slate-900 px-3 py-2 text-sm font-bold">' +
+        '<option value="none" ' + (status === 'none' ? 'selected' : '') + '>لا يوجد اختبار</option>' +
+        '<option value="single" ' + (status === 'single' ? 'selected' : '') + '>اختبار واحد</option>' +
+        '<option value="groups" ' + (status === 'groups' ? 'selected' : '') + '>متعدد المجموعات</option>' +
+      '</select>' + subjectInput + timeFields + groupRows + '</section>';
+  }).join('');
+  return '<div class="mt-3 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-slate-950/30 p-3 space-y-3">' +
+    '<div class="flex flex-wrap items-center justify-between gap-3"><b class="text-sm font-black text-slate-900 dark:text-white">طريقة تطبيق الاختبار على ' + (isGrade12 ? 'شعب الثاني عشر' : 'شعب الحادي عشر') + '</b>' +
+      '<label class="inline-flex items-center gap-2 rounded-lg border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 px-3 py-2 text-xs font-bold text-teal-900 dark:text-teal-100"><input type="checkbox" data-stage-all-classes data-exam-id="' + examId + '" ' + (mode === 'all' ? 'checked' : '') + ' class="h-4 w-4 accent-teal-700" /> الاختبار نفسه لجميع الشعب</label></div>' +
+    (mode === 'all'
+      ? '<p class="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 px-3 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">سيُطبّق الاختبار والمادة والوقت والفترة المحددة أعلاه على جميع الشعب في هذه المرحلة.</p>'
+      : '<p class="text-xs font-semibold text-slate-600 dark:text-slate-300">حدد لكل شعبة نوع الاختبار أو «لا يوجد اختبار»، مع وقت البداية والنهاية والفترة.</p><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">' + classCards + '</div>') +
+    '</div>';
+}
     function renderScheduleManager() {
       const stageList = document.getElementById('schedule-stage-list');
       const rows = document.getElementById('schedule-exam-rows');
@@ -110,18 +158,14 @@ function getG11SectionSetting(exam, committeeNum) {
         const day = dayExams[0]?.day || scheduleDateDay(date);
         const examHtml = dayExams.map(ex => {
           const assigned = (state.assignments || []).some(c => c.examId === ex.id);
-          const frozen = (state.temporalFrozenDates || []).some(value => String(value || '').replace(/-/g, '/') === String(ex.date || '').replace(/-/g, '/'));
-          const readOnlyAttr = frozen ? ' disabled aria-disabled="true"' : '';
+          const readOnlyAttr = '';
           const period = getExamPeriodLabel(ex);
           const periodOptions = ['auto','1','2','3'].map(value =>
             '<option value="' + value + '" ' + ((String(ex.periodId || 'auto') === value) ? 'selected' : '') + '>' +
               (value === 'auto' ? 'تلقائي حسب الوقت' : value === '1' ? 'الفترة الأولى' : value === '2' ? 'الفترة الثانية' : 'الفترة الثالثة') +
             '</option>').join('');
-          const rawGroupEditor = selectedStage?.id === 'grade11' ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
-          const groupEditor = frozen && rawGroupEditor
-            ? '<fieldset disabled class="w-full opacity-60" aria-label="إعدادات شعبة مجمدة">' + rawGroupEditor + '</fieldset>'
-            : rawGroupEditor;
-          return '<div class="schedule-exam-row rounded-xl ' + (frozen ? 'bg-sky-950/20 border-sky-300/40' : 'bg-white/10 border-white/15') + ' border p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '"' + (frozen ? ' data-temporally-frozen="true"' : '') + '>' +
+          const groupEditor = ['grade11','grade12'].includes(selectedStage?.id) ? renderG11SectionSettingsEditor(ex, selectedStage) : '';
+          return '<div class="schedule-exam-row rounded-xl bg-white/10 border-white/15 border p-3 sm:p-4 space-y-3" data-exam-id="' + SecurityUtils.escapeHtml(ex.id) + '">' +
             '<input type="hidden" data-field="stageId" value="' + SecurityUtils.escapeHtml(ex.stageId) + '" />' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">' +
               '<label class="schedule-field-label text-sm text-slate-200 font-bold sm:col-span-2">المادة<input data-field="subject" value="' + SecurityUtils.escapeHtml(ex.subject) + '" maxlength="120" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
@@ -129,7 +173,7 @@ function getG11SectionSetting(exam, committeeNum) {
               '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت البداية<input data-field="start" type="time" value="' + SecurityUtils.escapeHtml(ex.start) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
               '<label class="schedule-field-label text-sm text-slate-200 font-bold">وقت النهاية<input data-field="end" type="time" value="' + SecurityUtils.escapeHtml(ex.end) + '" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + ' /></label>' +
               '<label class="schedule-field-label text-sm text-slate-200 font-bold">الفترة<select data-field="periodId" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-base"' + readOnlyAttr + '>' + periodOptions + '</select></label>' +
-              '<div class="flex items-center justify-between gap-2"><span class="text-[10px] ' + (frozen ? 'text-sky-100' : assigned ? 'text-amber-200' : 'text-slate-300') + '">' + (frozen ? '❄ يوم منجز مجمد • قراءة فقط' : period + ' • ' + (assigned ? 'مرتبط بتكليفات' : 'غير موزع')) + '</span>' +
+              '<div class="flex items-center justify-between gap-2"><span class="text-xs ' + (assigned ? 'text-emerald-200' : 'text-slate-300') + '">' + period + ' • ' + (assigned ? 'مراقبون محفوظون' : 'غير موزع') + '</span>' +
                 '<button type="button" data-remove-exam="' + SecurityUtils.escapeHtml(ex.id) + '" class="text-xs font-bold text-rose-200 border border-rose-300/30 rounded-lg px-2 py-2"' + readOnlyAttr + '>حذف الاختبار</button></div>' +
             '</div>' + groupEditor + '</div>';
         }).join('');
