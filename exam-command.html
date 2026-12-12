@@ -3142,13 +3142,13 @@
         showToast('حدد اليوم أو غداً أو فترة زمنية صحيحة.', 'warning');
         return;
       }
-      if (!checkPrintAllowed(action, dates)) return;
       const dateSet = new Set(dates);
       const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
       if (!selected.length) {
         showToast('لا توجد لجان أو تكليفات في التاريخ المحدد.', 'warning');
         return;
       }
+      if (!checkPrintAllowed(action, dates)) return;
       const availableDates = dates.filter(date => selected.some(committee => normalizePrintDate(committee.date) === date));
       const container = document.getElementById('print-area');
       const isFirst = index => index === 0;
@@ -3177,11 +3177,15 @@
         showToast('حدد تاريخاً أو فترة صحيحة أولاً.', 'warning');
         return;
       }
-      if (!checkPrintAllowed('whatsapp', dates)) return;
       const dateSet = new Set(dates);
       const selected = (state.assignments || []).filter(committee => dateSet.has(normalizePrintDate(committee.date)));
+      if (!selected.length) {
+        showToast('لا توجد أسماء مراقبين مكلفين في الفترة المحددة للمشاركة.', 'warning');
+        return;
+      }
+      if (!checkPrintAllowed('whatsapp', dates)) return;
       const message = buildMonitorWhatsAppMessage(dates, selected);
-      if (!selected.length || !message.includes('\n1. ')) {
+      if (!message.includes('\n1. ')) {
         showToast('لا توجد أسماء مراقبين مكلفين في الفترة المحددة للمشاركة.', 'warning');
         return;
       }
