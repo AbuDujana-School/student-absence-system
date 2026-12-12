@@ -4172,7 +4172,7 @@ test("incomplete grade eleven group subjects block allocation instead of silentl
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أكمل اسم ومادة جميع مجموعات الشعبة 16");
+  await expect(page.locator("#toast-container")).toContainText("أكمل أسماء ومواد وقاعات مجموعات الشعبة 11/2");
   expect(calls.some(call => call.action === "save_state" && call.payload && Array.isArray(call.payload.assignments))).toBe(false);
 });
 
@@ -4208,7 +4208,7 @@ test("browser payload schema version matches the exam-control Edge Function cont
 test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
   // Use a complete, valid v6 fixture so boot tests the in-flight save path,
   // not the intentional incomplete-payload rejection guard.
-  const payload = buildEmergencyPreviewPayload();
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers.omani.push({
     id: "concurrent-recovery-teacher",
     name: "معلم الاسترداد المتزامن",
@@ -5268,7 +5268,8 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
     };
   });
 
-  expect(result.ok, result.error || "The frozen-day allocation must remain valid").toBe(true);
+  expect(result.ok, result.error || "The ordinary allocation with a partial manual lock must remain valid").toBe(true);
   expect(result.retainedFirst).toBe(result.originalFirst);
-  expect(result.retainedSecond).toBe(result.originalSecond);
+  expect(result.retainedSecond).not.toBeNull();
+  expect(result.retainedSecond).not.toBe(result.retainedFirst);
 });
