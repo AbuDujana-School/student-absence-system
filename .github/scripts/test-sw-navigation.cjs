@@ -103,18 +103,18 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261212-view-refresh-2';
-  const coreUrl = scope + 'exam-command-core.js?v=20261212-core-7';
+  const cssUrl = scope + 'exam-command.css?v=20261212-grade12-1';
+  const coreUrl = scope + 'exam-command-core.js?v=20261212-grade12-1';
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-rules-3';
-  const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-8';
-  const reportsUrl = scope + 'exam-command-reports.js?v=20261212-reports-4';
+  const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-grade12-1';
+  const reportsUrl = scope + 'exam-command-reports.js?v=20261212-grade12-1';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-6';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-  const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-dashboard-4';
+  const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-grade12-1';
   const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-view-3';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-management-view-5';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-grade12-1';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261212-dialog-views-1';
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-1';
