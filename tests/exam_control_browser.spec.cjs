@@ -4769,62 +4769,145 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
 });
 
 
-test("premium command timeline reads from the canonical exam schedule without mutating assignments", async ({ page }) => {
+test("committees viewer hosts the daily timeline, displays only scheduled dates and preserves all exam data", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-12T06:00:00.000Z") }); // 10:00 in Muscat
+  await page.addInitScript(() => {
+    HTMLInputElement.prototype.showPicker = function () {
+      this.dataset.showPickerCalled = "true";
+    };
+  });
   await page.emulateMedia({ colorScheme: "dark" });
-  const calls = await openExam(page, { role: "admin" });
+  const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-theme-toggle").click();
-  await expect(page.locator("body")).not.toHaveClass(/theme-light/);
-  await expect(page.locator("#tab-home")).toBeVisible();
+  await expect(page.locator("#exam-viewer-root")).toBeVisible();
   await expect(page.locator("#cmd-live-timeline")).toBeVisible();
-  await expect.poll(() => page.evaluate(() =>
-    [typeof renderDashboard, typeof renderStage, typeof renderCommandTimeline, typeof renderResults, typeof renderDailySummary, typeof renderFairnessChart, typeof renderFilteredTables].join(":")
-  )).toBe("function:function:function:function:function:function:function");
+  await expect(page.locator("#exam-viewer-period-controls")).toBeVisible();
 
-  const dayButtons = page.locator("#cmd-live-days [data-live-date]");
-  const dayCount = await dayButtons.count();
-  expect(dayCount).toBeGreaterThan(1);
+  const placement = await page.evaluate(() => ({
+    timelineInsideViewer: document.getElementById("exam-viewer-root").contains(document.getElementById("cmd-live-timeline")),
+    timelineBeforePeriod: !!(document.getElementById("cmd-live-timeline").compareDocumentPosition(
+      document.getElementById("exam-viewer-period-controls")
+    ) & Node.DOCUMENT_POSITION_FOLLOWING),
+    hasDuplicateHeading: [...document.querySelectorAll("#exam-viewer-root main h2")]
+      .some(node => node.textContent.includes("استعراض لجان الاختبارات")),
+    hasOldTimelineDescription: document.getElementById("cmd-live-timeline").textContent.includes("عرض زمني للمراحل")
+  }));
+  expect(placement).toEqual({
+    timelineInsideViewer: true,
+    timelineBeforePeriod: true,
+    hasDuplicateHeading: false,
+    hasOldTimelineDescription: false
+  });
+
+  const dates = await page.evaluate(() => ({
+    today: commandTimelineTodayKey(),
+    expected: [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)).filter(Boolean))].sort(),
+    actual: [...document.querySelectorAll("#cmd-live-days [data-live-date]")].map(button => button.dataset.liveDate),
+    currentInSchedule: getActiveCommittees().some(item => commandTimelineDateKey(item.date) === commandTimelineTodayKey())
+  }));
+  expect(dates.expected.length).toBeGreaterThan(0);
+  expect(dates.actual).toEqual(dates.expected);
+  if (!dates.currentInSchedule) expect(dates.actual).not.toContain(dates.today);
+  expect(dates.actual).not.toContain("2026/12/12");
+
+  const statuses = await page.evaluate(() => {
+    const previous = activeCommandTimelineDate;
+    const today = commandTimelineTodayKey();
+    const sample = ["2026/12/11", "2026/12/12", "2026/12/13"].map((date, index) => ({
+      date, stageId: "grade9", grade: state.examStages[0].label,
+      startMin: 510, endMin: 600, start: "08:30", end: "10:00",
+      subject: "الرياضيات", uid: "timeline-state-" + index, committeeNum: index + 1,
+      committeeLabel: "لجنة " + (index + 1), classLabel: "9/" + (index + 1)
+    }));
+    renderCommandTimeline(sample);
+    const result = [...document.querySelectorAll("#cmd-live-days [data-live-date]")].map(button => ({
+      date: button.dataset.liveDate,
+      state: button.dataset.examDayState
+    }));
+    activeCommandTimelineDate = previous;
+    renderCommandTimeline(getActiveCommittees());
+    return { today, result };
+  });
+  expect(statuses.today).toBe("2026/12/12");
+  expect(statuses.result).toEqual([
+    { date: "2026/12/11", state: "completed" },
+    { date: "2026/12/12", state: "today" },
+    { date: "2026/12/13", state: "upcoming" }
+  ]);
+
+  expect(await page.evaluate(() => [
+    examArabicCommitteeCountLabel(6),
+    examArabicCommitteeCountLabel(8),
+    examArabicCommitteeCountLabel(21)
+  ])).toEqual(["6 لجان", "8 لجان", "21 لجنة"]);
 
   const laneCount = await page.locator("#cmd-live-lanes .cmd-live-lane").count();
   const configuredStageCount = await page.evaluate(() => state.examStages.length);
   expect(laneCount).toBe(configuredStageCount);
-  const metricsPlacement = await page.evaluate(() =>
-    !!(document.getElementById("cmd-live-timeline").compareDocumentPosition(
-      document.getElementById("cmd-operational-metrics")
-    ) & Node.DOCUMENT_POSITION_FOLLOWING)
-  );
-  expect(metricsPlacement).toBe(true);
-  const expectedCommitteeCount = await page.evaluate(() => getActiveCommittees().length);
-  await expect.poll(() => page.locator("#cmd-kpi-committees").textContent()).toBe(String(expectedCommitteeCount));
-  await expect(page.locator("#cmd-live-time-axis")).toContainText("07:00");
-  await expect(page.locator("#cmd-live-time-axis")).toContainText("13:00");
-  const axisLabelsInside = await page.locator("#cmd-live-time-axis").evaluate(element => {
-    const bounds = element.getBoundingClientRect();
-    return [...element.querySelectorAll("span")].every(label => {
-      const rect = label.getBoundingClientRect();
-      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1;
-    });
-  });
-  expect(axisLabelsInside).toBe(true);
+  const dayButtons = page.locator("#cmd-live-days [data-live-date]");
+  expect(await dayButtons.count()).toBe(dates.expected.length);
 
-  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
-  const firstScheduledDate = await page.evaluate(() =>
-    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort()[0]
-  );
-  expect(firstScheduledDate).toBeTruthy();
+  const firstScheduledDate = dates.expected[0];
   await page.locator('#cmd-live-days [data-live-date="' + firstScheduledDate + '"]').click();
   const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
   await expect(firstSlotButton).toBeVisible();
   const firstSlotId = await firstSlotButton.getAttribute("data-live-slot");
-  const expectedSlotCommitteeCount = await page.evaluate(slotId => commandTimelineSlots.get(slotId).committees.length, firstSlotId);
+  const expectedSlotCommitteeCount = await page.evaluate(slotId =>
+    commandTimelineSlots.get(slotId).committees.length, firstSlotId);
   const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
   await firstSlotButton.click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
   await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedSlotCommitteeCount);
-  await expect(page.locator("#cmd-live-slot-title")).not.toHaveText("");
-  await page.locator("#cmd-live-slot-close").click();
+  const detailButton = page.locator("#cmd-live-slot-list [data-timeline-open-committee]").first();
+  await expect(detailButton).toBeVisible();
+  await detailButton.click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
+  await expect(page.locator("#exam-viewer-modal")).toBeVisible();
+  await page.locator("#exam-viewer-modal-close").click();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeModal);
+
+  await page.locator('#exam-viewer-date-filters [data-view-date="range"]').click();
+  await expect(page.locator("#exam-viewer-range-panel")).toBeVisible();
+  const rangeValues = await page.evaluate(() => ({
+    from: document.getElementById("exam-viewer-date-from").value,
+    to: document.getElementById("exam-viewer-date-to").value,
+    expectedFrom: [...new Set(getExamViewerRecords().map(item => examViewerDateKey(item.date)).filter(Boolean))].sort()[0].replace(/\//g, "-"),
+    expectedTo: examViewerTodayKey(0).replace(/\//g, "-")
+  }));
+  expect(rangeValues.from).toBe(rangeValues.expectedFrom);
+  expect(rangeValues.to).toBe(rangeValues.expectedTo);
+  await page.locator("#exam-viewer-date-from").click();
+  await expect(page.locator("#exam-viewer-date-from")).toHaveAttribute("data-show-picker-called", "true");
+
+  const classCode = await page.evaluate(() => {
+    const record = getExamViewerRecords().find(item => examViewerGradeKey(item.grade) === "grade9");
+    const card = record && document.querySelector('[data-view-committee="' + record.uid + '"] .exam-viewer-class-code');
+    if (!card) return null;
+    const grade = card.querySelector(".exam-class-grade").getBoundingClientRect();
+    const slash = card.querySelector(".exam-class-separator").getBoundingClientRect();
+    const section = card.querySelector(".exam-class-section").getBoundingClientRect();
+    return {
+      text: card.textContent,
+      code: card.dataset.classCode,
+      gradeLeft: grade.left,
+      slashLeft: slash.left,
+      sectionLeft: section.left
+    };
+  });
+  expect(classCode).not.toBeNull();
+  expect(classCode.text).toBe("9/1");
+  expect(classCode.code).toBe("9/1");
+  expect(classCode.gradeLeft).toBeLessThan(classCode.slashLeft);
+  expect(classCode.slashLeft).toBeLessThan(classCode.sectionLeft);
+
+  const gradeHeader = await page.locator("#exam-viewer-list [data-view-grade-section='grade9'] .exam-viewer-grade-heading").first().evaluate(element => ({
+    title: element.querySelector(".exam-viewer-grade-title")?.textContent || "",
+    icon: element.querySelector(".exam-viewer-grade-icon")?.textContent || "",
+    fontSize: getComputedStyle(element.querySelector(".exam-viewer-grade-title")).fontSize
+  }));
+  expect(gradeHeader.title).toContain("لجان صف التاسع");
+  expect(gradeHeader.icon).toBe("🌿");
+  expect(Number.parseFloat(gradeHeader.fontSize)).toBeGreaterThanOrEqual(20);
 
   const before = await page.evaluate(() => JSON.stringify({
     examSchedule: state.examSchedule,
@@ -4834,14 +4917,24 @@ test("premium command timeline reads from the canonical exam schedule without mu
     distributionVersion: state.distributionVersion,
     distributionDirty: state.distributionDirty
   }));
-  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
 
-  const lastScheduledDate = await page.evaluate(() =>
-    [...new Set(getActiveCommittees().map(item => commandTimelineDateKey(item.date)))].sort().at(-1)
-  );
-  await page.locator('#cmd-live-days [data-live-date="' + lastScheduledDate + '"]').click();
-  await expect(page.locator("#cmd-live-days [aria-pressed='true']")).toHaveAttribute("data-live-date", lastScheduledDate);
-  await expect(page.locator("#cmd-live-date-label")).not.toHaveText("");
+  const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(visualOutput, { recursive: true });
+  await page.locator("#exam-viewer-modal").evaluate(element => element.classList.add("hidden"));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("#exam-viewer-theme-toggle").click();
+  await expect(page.locator("body")).toHaveClass(/theme-light/);
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-light.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(visualOutput, "committees-viewer-mobile.png"), fullPage: true, animations: "disabled" });
+  const widths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    viewport: window.innerWidth
+  }));
+  expect(widths.document).toBeLessThanOrEqual(widths.viewport + 1);
 
   const after = await page.evaluate(() => JSON.stringify({
     examSchedule: state.examSchedule,
@@ -4852,131 +4945,7 @@ test("premium command timeline reads from the canonical exam schedule without mu
     distributionDirty: state.distributionDirty
   }));
   expect(after).toBe(before);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
-
-  const palette = await page.evaluate(() => ({
-    grade9: getComputedStyle(document.documentElement).getPropertyValue("--exam-g9").trim(),
-    grade10: getComputedStyle(document.documentElement).getPropertyValue("--exam-g10").trim(),
-    grade11: getComputedStyle(document.documentElement).getPropertyValue("--exam-g11").trim()
-  }));
-  expect(palette).toEqual({ grade9: "#0D9488", grade10: "#2563EB", grade11: "#7C3AED" });
-  const stageAccents = await page.evaluate(() => Object.fromEntries(
-    ["grade9", "grade10", "grade11"].map(id => [
-      id,
-      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]'))
-        .getPropertyValue("--stage-color").trim()
-    ])
-  ));
-  expect(stageAccents).toEqual({
-    grade9: "#0D9488",
-    grade10: "#2563EB",
-    grade11: "#7C3AED"
-  });
-  const stageBackgrounds = await page.evaluate(() => Object.fromEntries(
-    ["grade9", "grade10", "grade11"].map(id => [
-      id,
-      getComputedStyle(document.querySelector('#tab-home [data-open-stage="' + id + '"]')).backgroundImage
-    ])
-  ));
-  expect(stageBackgrounds.grade9).toContain("linear-gradient");
-  expect(stageBackgrounds.grade10).toContain("linear-gradient");
-  expect(stageBackgrounds.grade11).toContain("linear-gradient");
-
-  const overlapLayout = await page.evaluate(() => {
-    const previousDate = activeCommandTimelineDate;
-    const today = commandTimelineTodayKey();
-    const sample = [
-      { date: today, stageId: "grade9", startMin: 480, endMin: 600, start: "08:00", end: "10:00", subject: "رياضيات", uid: "visual-overlap-a", committeeNum: 1, committeeLabel: "لجنة 1", grade: "تاسع", classLabel: "9/1" },
-      { date: today, stageId: "grade9", startMin: 540, endMin: 660, start: "09:00", end: "11:00", subject: "علوم", uid: "visual-overlap-b", committeeNum: 2, committeeLabel: "لجنة 2", grade: "تاسع", classLabel: "9/2" },
-      { date: today, stageId: "grade9", startMin: 600, endMin: 690, start: "10:00", end: "11:30", subject: "تاريخ", uid: "visual-overlap-c", committeeNum: 3, committeeLabel: "لجنة 3", grade: "تاسع", classLabel: "9/3" }
-    ];
-    renderCommandTimeline(sample);
-    const lane = document.querySelector("#cmd-live-lanes .cmd-live-lane");
-    const blocks = [...lane.querySelectorAll(".cmd-live-block")];
-    const top = blocks.map(block => getComputedStyle(block).top);
-    const height = getComputedStyle(lane.querySelector(".cmd-live-track")).height;
-    activeCommandTimelineDate = previousDate;
-    renderCommandTimeline(getActiveCommittees());
-    return { count: blocks.length, top, height };
-  });
-  expect(overlapLayout.count).toBe(3);
-  expect(overlapLayout.top[0]).not.toBe(overlapLayout.top[1]);
-  expect(overlapLayout.top[0]).toBe(overlapLayout.top[2]);
-  expect(overlapLayout.height).toBe("104px");
-
-  const sourceMarkup = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
-  const sourceStyles = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
-  expect(sourceMarkup + "\n" + sourceStyles).not.toMatch(/\b(indigo|purple)\b/i);
-
-  const visualOutput = path.join(process.cwd(), "test-results", "exam-control-visual-check");
-  fs.mkdirSync(visualOutput, { recursive: true });
-  const currentDayKeyForCapture = await page.evaluate(() => commandTimelineTodayKey());
-  await page.locator('#cmd-live-days [data-live-date="' + currentDayKeyForCapture + '"]').click();
-  await expect(page.locator("#cmd-live-date-label")).toContainText("اليوم في");
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-dark.png"), fullPage: true, animations: "disabled" });
-  await page.locator("#btn-theme-toggle").click();
-  await expect(page.locator("body")).toHaveClass(/theme-light/);
-  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-light.png"), fullPage: true, animations: "disabled" });
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: path.join(visualOutput, "command-dashboard-mobile.png"), animations: "disabled" });
-  const mobileNav = await page.evaluate(() => {
-    const nav = document.querySelector("header.no-print nav");
-    const rect = nav.getBoundingClientRect();
-    return {
-      position: getComputedStyle(nav).position,
-      left: rect.left,
-      right: rect.right,
-      bottom: rect.bottom,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      documentWidth: document.documentElement.scrollWidth,
-      visibleTabs: [...nav.querySelectorAll("button")].filter(button => getComputedStyle(button).display !== "none" && button.getBoundingClientRect().width > 0).length
-    };
-  });
-  expect(mobileNav.position).toBe("fixed");
-  expect(mobileNav.left).toBeGreaterThanOrEqual(0);
-  expect(mobileNav.right).toBeLessThanOrEqual(mobileNav.viewportWidth);
-  expect(mobileNav.bottom).toBeLessThanOrEqual(mobileNav.viewportHeight);
-  expect(mobileNav.documentWidth).toBeLessThanOrEqual(mobileNav.viewportWidth + 1);
-  expect(mobileNav.visibleTabs).toBeGreaterThan(0);
-
-  await page.evaluate(() => showToast("اختبار موضع الإشعار", "info"));
-  const toastNavigationGap = await page.evaluate(() => {
-    const toast = document.getElementById("toast-container");
-    const nav = document.querySelector("header.no-print nav");
-    const toastRect = toast.getBoundingClientRect();
-    const navRect = nav.getBoundingClientRect();
-    return {
-      toastBottom: toastRect.bottom,
-      navTop: navRect.top,
-      gap: navRect.top - toastRect.bottom
-    };
-  });
-  expect(toastNavigationGap.gap).toBeGreaterThanOrEqual(8);
-
-  const alertContrast = await page.locator("#cmd-alerts-list > span").first().evaluate(element => ({
-    color: getComputedStyle(element).color,
-    background: getComputedStyle(element).backgroundColor,
-    border: getComputedStyle(element).borderTopColor
-  }));
-  expect(alertContrast.color).toBe("rgb(159, 18, 57)");
-  expect(alertContrast.background).toBe("rgb(255, 241, 242)");
-
-  const lightSurface = await page.locator("#cmd-live-timeline").evaluate(element => ({
-    background: getComputedStyle(element).backgroundImage,
-    text: getComputedStyle(element.querySelector("h3")).color,
-    stage: getComputedStyle(element.querySelector(".cmd-live-stage-name span")).color,
-    stageMeta: getComputedStyle(element.querySelector(".cmd-live-stage-name small")).color
-  }));
-  expect(lightSurface.background).toContain("linear-gradient");
-  expect(lightSurface.text).not.toBe("rgb(255, 255, 255)");
-  expect(lightSurface.stage).toBe("rgb(23, 37, 54)");
-  expect(lightSurface.stageMeta).toBe("rgb(91, 109, 125)");
 });
-
-
 test("exam command defaults to light mode and changes themes only after an explicit user choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openExam(page, { role: "admin" });
