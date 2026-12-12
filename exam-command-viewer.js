@@ -60,23 +60,63 @@ function playExamViewerEndTone() {
     osc.connect(gain);gain.connect(ctx.destination);osc.start(at);osc.stop(at+.26);
   });
 }
+function getExamViewerTodaySessions(stageFilter = examViewerGradeFilter) {
+  const todayKey = examViewerTodayKey(0);
+  const sessions = new Map();
+  (state.examSchedule || []).forEach(function (exam) {
+    if (examViewerDateKey(exam.date) !== todayKey) return;
+    if (stageFilter !== "all" && exam.stageId !== stageFilter) return;
+    const stage = (state.examStages || []).find(item => item.id === exam.stageId);
+    const key = [exam.stageId || exam.grade || "", exam.id || "", exam.date, exam.start, exam.end].join("|");
+    if (!sessions.has(key)) sessions.set(key, {
+      key,
+      date: exam.date,
+      start: exam.start,
+      end: exam.end,
+      startAt: examViewerDateTimeEpoch(exam.date, exam.start),
+      endAt: examViewerDateTimeEpoch(exam.date, exam.end),
+      stageId: exam.stageId || "",
+      stageTitle: stage
+        ? ({ grade9: "صف التاسع", grade10: "صف العاشر", grade11: "صف الحادي عشر" }[stage.id] || stage.label)
+        : (exam.grade || "الاختبار"),
+      subjects: new Set()
+    });
+    const session = sessions.get(key);
+    [exam.subject, ...(Array.isArray(exam.subjKeys) ? exam.subjKeys : [])]
+      .filter(Boolean).forEach(subject => session.subjects.add(String(subject)));
+  });
+  return Array.from(sessions.values()).sort((a, b) => (a.startAt || 0) - (b.startAt || 0));
+}
+
+function renderExamViewerTimerPanel(sessions) {
+  if (!sessions.length) return "";
+  const cards = sessions.map(function (session) {
+    const subjectLabel = session.subjects.size === 1
+      ? Array.from(session.subjects)[0]
+      : (session.subjects.size > 1 ? "اختبارات متعددة" : "الاختبار");
+    return '<article class="exam-viewer-timer" data-countdown-timer data-countdown-key="' +
+      SecurityUtils.escapeHtml(session.key) + '" data-grade-tone="' +
+      SecurityUtils.escapeHtml(session.stageId || "custom") + '" data-start-at="' +
+      String(session.startAt || 0) + '" data-end-at="' + String(session.endAt || 0) + '">' +
+      '<div class="exam-viewer-timer-meta"><span>' +
+      SecurityUtils.escapeHtml(session.stageTitle + " • " + subjectLabel) +
+      '</span><b>' + SecurityUtils.escapeHtml(session.start || "--:--") + " – " +
+      SecurityUtils.escapeHtml(session.end || "--:--") + '</b></div>' +
+      '<div class="exam-viewer-timer-main"><svg class="exam-viewer-gauge" viewBox="0 0 56 56" aria-hidden="true">' +
+      '<circle class="exam-viewer-gauge-track" cx="28" cy="28" r="24"></circle>' +
+      '<circle class="exam-viewer-gauge-value" cx="28" cy="28" r="24" data-countdown-ring></circle>' +
+      '</svg><span data-countdown-state>لم يبدأ بعد</span></div>' +
+      '<div class="exam-viewer-progress"><i data-countdown-progress></i></div></article>';
+  }).join("");
+  return '<section class="exam-viewer-today-timers" aria-label="مواعيد اختبارات اليوم">' +
+    '<header><div><h3>مواعيد اختبارات اليوم</h3><p>المؤقتات بتوقيت مسقط</p></div>' +
+    '<span>' + sessions.length + ' فترة اختبار</span></header>' +
+    '<div class="exam-viewer-timer-stack">' + cards + '</div></section>';
+}
+
 function updateExamViewerTimers() {
   const now = Date.now();
-  const todayKey = examViewerTodayKey(0);
-  const todayRecords = getExamViewerRecords().filter(function (record) {
-    return examViewerDateKey(record.date) === todayKey;
-  });
-  const sessions = new Map();
-  todayRecords.forEach(function (record) {
-    const key = [record.examId || record.uid, record.date, record.start, record.end].join('|');
-    if (!sessions.has(key)) {
-      sessions.set(key, {
-        key,
-        start: examViewerDateTimeEpoch(record.date, record.start),
-        end: examViewerDateTimeEpoch(record.date, record.end)
-      });
-    }
-  });
+  const sessions = new Map(getExamViewerTodaySessions("all").map(session => [session.key, session]));
   sessions.forEach(function (session) {
     if (session.end && examViewerTimerLastNow < session.end && now >= session.end &&
         !examViewerRungSessions.has(session.key)) {
@@ -287,8 +327,16 @@ function renderExamViewer() {
     ? "لا توجد نتائج تطابق عبارة البحث ضمن الصف والفترة المحددين."
     : "لا توجد لجان ضمن الصف والفترة المحددين.";
 
+  const todayKey = examViewerTodayKey(0);
+  const showTodayTimers = examViewerDateFilter === "all" || examViewerDateFilter === "today" ||
+    (examViewerDateFilter === "range" && examViewerDateFrom && examViewerDateTo &&
+      examViewerDateKey(examViewerDateFrom) <= todayKey && examViewerDateKey(examViewerDateTo) >= todayKey);
+  const todayTimerMarkup = showTodayTimers
+    ? renderExamViewerTimerPanel(getExamViewerTodaySessions())
+    : "";
+
   if (!records.length) {
-    list.innerHTML = "";
+    list.innerHTML = todayTimerMarkup;
     return;
   }
 
@@ -299,7 +347,7 @@ function renderExamViewer() {
     byDate.get(key).records.push(item);
   });
 
-  list.innerHTML = Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
+  list.innerHTML = todayTimerMarkup + Array.from(byDate.values()).map(function (dayGroup, dayIndex) {
     const gradeDefinitions = state.examStages.map(function (stage) {
     const titleByStage = { grade9: "لجان صف التاسع", grade10: "لجان صف العاشر", grade11: "لجان صف الحادي عشر" };
       return { grade: stage.label, key: stage.id, title: titleByStage[stage.id] || ("لجان " + stage.label), tone: stage.id };
@@ -317,31 +365,11 @@ function renderExamViewer() {
     const cardsContent = gradeRecords.length
       ? '<div class="grid grid-cols-1 gap-3">' + cards + '</div>'
       : '<div class="rounded-xl border border-dashed border-slate-300 bg-white/65 px-3 py-6 text-center text-sm font-bold text-slate-500">لا توجد لجان لهذا الصف في هذا اليوم</div>';
-    const todayKey = examViewerTodayKey(0);
-    const todayGradeRecords = gradeRecords.filter(function (item) {
-      return examViewerDateKey(item.date) === todayKey;
-    });
-    const timerSessions = new Map();
-    todayGradeRecords.forEach(function(item) {
-      const sessionKey = [item.examId || item.uid, item.date, item.start, item.end].join('|');
-      if (!timerSessions.has(sessionKey)) timerSessions.set(sessionKey, {
-        key:sessionKey, date:item.date, start:item.start, end:item.end,
-        startAt:examViewerDateTimeEpoch(item.date,item.start), endAt:examViewerDateTimeEpoch(item.date,item.end), subjects:new Set()
-      });
-      if (item.subject) timerSessions.get(sessionKey).subjects.add(item.subject);
-    });
-    const timersMarkup = Array.from(timerSessions.values()).sort((a,b)=>(a.startAt||0)-(b.startAt||0)).map(function(session) {
-      const subjectLabel = session.subjects.size===1 ? Array.from(session.subjects)[0] : (session.subjects.size>1 ? 'اختبارات متعددة' : 'الاختبار');
-      return '<div class="exam-viewer-timer" data-countdown-timer data-countdown-key="' + SecurityUtils.escapeHtml(session.key) + '" data-start-at="' + String(session.startAt||0) + '" data-end-at="' + String(session.endAt||0) + '">' +
-        '<div class="exam-viewer-timer-meta"><span>' + SecurityUtils.escapeHtml(subjectLabel) + '</span><b>' + SecurityUtils.escapeHtml(session.start) + ' – ' + SecurityUtils.escapeHtml(session.end) + '</b></div>' +
-        '<div class="exam-viewer-timer-main"><svg class="exam-viewer-gauge" viewBox="0 0 56 56" aria-hidden="true"><circle class="exam-viewer-gauge-track" cx="28" cy="28" r="24"></circle><circle class="exam-viewer-gauge-value" cx="28" cy="28" r="24" data-countdown-ring></circle></svg><span data-countdown-state>قادم</span></div>' +
-        '<div class="exam-viewer-progress"><i data-countdown-progress></i></div></div>';
-    }).join('');
+
     return '<section class="exam-viewer-grade-section" data-view-grade-section="' + grade.key + '" data-grade-tone="' + grade.tone + '">' +
       '<header class="exam-viewer-grade-heading"><div class="exam-viewer-grade-heading-main">' +
         '<h4 class="exam-viewer-grade-title"><span class="exam-viewer-grade-dot"></span>' + grade.title + '</h4>' +
         '<span class="exam-viewer-grade-count">' + gradeRecords.length + ' لجنة</span></div>' +
-        (timersMarkup ? '<div class="exam-viewer-timer-stack">' + timersMarkup + '</div>' : '') +
       '</header>' + cardsContent + '</section>';
   }).join("");
 
