@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261212-cloud-1',
   './exam-command-print-gates.js?v=20261212-print-gates-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v97';
+const RUNTIME_CACHE = 'abudujana-static-v96';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
