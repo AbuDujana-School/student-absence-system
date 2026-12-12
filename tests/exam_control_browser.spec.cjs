@@ -36,30 +36,90 @@ function jsonResponse(route, status, body) {
   });
 }
 
+function installExamBootDiagnostics() {
+  window.__examControlDiagnostics = { requests: [], errors: [] };
+  window.__examControlIntervalDelays = [];
+  window.addEventListener("error", event => {
+    window.__examControlDiagnostics.errors.push({
+      type: "error",
+      message: String(event.message || ""),
+      file: String(event.filename || ""),
+      line: Number(event.lineno || 0)
+    });
+  });
+  window.addEventListener("unhandledrejection", event => {
+    window.__examControlDiagnostics.errors.push({
+      type: "unhandledrejection",
+      message: String(event.reason?.stack || event.reason?.message || event.reason || "")
+    });
+  });
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const url = typeof args[0] === "string" ? args[0] : String(args[0]?.url || "");
+    let action = "";
+    try { action = JSON.parse(args[1]?.body || "{}").action || ""; } catch (_) {}
+    try {
+      const response = await nativeFetch(...args);
+      window.__examControlDiagnostics.requests.push({ url, action, status: response.status });
+      return response;
+    } catch (error) {
+      window.__examControlDiagnostics.requests.push({ url, action, error: String(error?.message || error) });
+      throw error;
+    }
+  };
+
+  const nativeSetInterval = window.setInterval.bind(window);
+  window.setInterval = (callback, delay, ...args) => {
+    window.__examControlIntervalDelays.push(Number(delay));
+    return nativeSetInterval(callback, delay, ...args);
+  };
+
+  const snapshot = () => {
+    if (!document.body?.classList.contains("exam-booting")) return;
+    const symbols = {};
+    for (const name of ["EXAM_CONTROL_IS_PREVIEW", "examCloudAccess", "examCloudRevision"]) {
+      try { symbols[name] = typeof eval(name); } catch (_) { symbols[name] = "unreadable"; }
+    }
+    console.error("__EXAM_CONTROL_BOOT_DIAGNOSTIC__" + JSON.stringify({
+      bodyClass: document.body.className,
+      bootTitle: document.getElementById("exam-boot-title")?.textContent || "",
+      bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
+      scripts: [...document.scripts].map(script => script.src ? script.src.split("/").pop() : "inline"),
+      symbols,
+      requests: window.__examControlDiagnostics.requests,
+      errors: window.__examControlDiagnostics.errors
+    }));
+  };
+  window.setTimeout(snapshot, 3500);
+  window.setTimeout(snapshot, 8000);
+}
+
+function attachExamDiagnostics(targetPage) {
+  targetPage.on("pageerror", error => {
+    console.error("[Exam Control pageerror]", error.stack || error.message);
+  });
+  targetPage.on("console", message => {
+    if (message.type() === "error" &&
+        (/__EXAM_CONTROL_BOOT_DIAGNOSTIC__|exam-command|exam-control|Supabase|ReferenceError|TypeError/i.test(message.text()))) {
+      console.error("[Exam Control console error]", message.text());
+    }
+  });
+  targetPage.on("requestfailed", request => {
+    if (/exam-command|exam-control|supabase/i.test(request.url())) {
+      console.error("[Exam Control request failed]", request.url(), request.failure()?.errorText || "");
+    }
+  });
+}
+
 async function openExam(page, options = {}) {
   const calls = [];
   let saveAttempts = 0;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
-  // Keep diagnostics for both the main page and any authorized popup used by
-  // the session-handoff tests. Filter to Exam Control assets and API traffic.
-  const attachExamDiagnostics = targetPage => {
-    targetPage.on("pageerror", error => {
-      console.error("[Exam Control pageerror]", error.stack || error.message);
-    });
-    targetPage.on("console", message => {
-      if (message.type() === "error" && /exam-command|exam-control|Supabase|ReferenceError|TypeError/i.test(message.text())) {
-        console.error("[Exam Control console error]", message.text());
-      }
-    });
-    targetPage.on("requestfailed", request => {
-      if (/exam-command|exam-control|supabase/i.test(request.url())) {
-        console.error("[Exam Control request failed]", request.url(), request.failure()?.errorText || "");
-      }
-    });
-  };
   attachExamDiagnostics(page);
   page.context().on("page", attachExamDiagnostics);
+  await page.addInitScript(installExamBootDiagnostics);
 
   await page.addInitScript(({ sessionToken, memoryOnly }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
@@ -193,6 +253,9 @@ async function openSchoolIntegration(page, options = {}) {
   const token = "b".repeat(64);
   let isFrozen = options.frozen === true;
   calls.setFrozen = frozen => { isFrozen = frozen === true; };
+  attachExamDiagnostics(page);
+  page.context().on("page", attachExamDiagnostics);
+  await page.context().addInitScript(installExamBootDiagnostics);
   await page.context().addInitScript(({ sessionToken, memoryOnly }) => {
     sessionStorage.setItem("abuDujana_appSession", sessionToken);
     window.__testExamSessionToken = sessionToken;
@@ -583,12 +646,8 @@ test("teacher with an explicit Exam Control grant can open manager mode without 
 
 test("active exam page revalidates freeze state at a bounded interval", async ({ page }) => {
   await openExam(page, { role: "admin" });
-  const delay = await page.evaluate(() => {
-    const source = [...document.scripts].map(script => script.textContent || "").join("\\n");
-    const match = source.match(/setInterval\(\(\) => \{[\s\S]*?\}, (\d+)\);/);
-    return match ? Number(match[1]) : null;
-  });
-  expect(delay).toBe(60000);
+  const delays = await page.evaluate(() => window.__examControlIntervalDelays || []);
+  expect(delays).toContain(60000);
 });
 
 test("a frozen final-exam module rejects direct links before loading exam data", async ({ page }) => {
