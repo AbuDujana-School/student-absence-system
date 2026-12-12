@@ -1342,9 +1342,8 @@ test("exam viewer countdown follows the official stage date and time and sounds 
       subject: "الرياضيات"
     }],
     teachers: {
-      omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-        { id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
-      expat: []
+      omani: [{ id: "countdown-monitor-1", name: "مراقب أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }],
+      expat: [{ id: "countdown-monitor-2", name: "مراقب ثانٍ", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }]
     },
     assignments: [{ uid: "countdown-math-exam_c1", inv1Id: "countdown-monitor-1", inv2Id: "countdown-monitor-2" }]
   };
@@ -1355,7 +1354,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await page.clock.setFixedTime(new Date("2026-12-20T03:59:00.000Z"));
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer.locator("[data-countdown-state]")).toHaveText("لم يبدأ بعد");
-  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "150.8");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("150.8");
   await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "0px");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   await page.locator("#exam-viewer-audio-toggle").click();
@@ -1373,7 +1372,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   await page.evaluate(() => updateExamViewerTimers());
   await expect(timer).toHaveAttribute("data-timer-state", "finished");
   await expect(timer.locator("[data-countdown-state]")).toHaveText("انتهى الاختبار");
-  await expect(timer.locator("[data-countdown-ring]")).toHaveAttribute("stroke-dashoffset", "0");
+  await expect.poll(() => timer.locator("[data-countdown-ring]").evaluate(element => element.style.strokeDashoffset)).toBe("0");
   await expect(timer.locator("[data-countdown-progress]")).toHaveCSS("width", "100%");
   await expect(timer.locator("[data-countdown-clock]")).toHaveCount(0);
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
