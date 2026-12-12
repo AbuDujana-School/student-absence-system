@@ -479,4 +479,12 @@ assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="gra
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
   'Grade 11 committee controls must retain readable violet contrast in dark mode');
 
+
+assert.match(allocation, /const dayCountCounts = countValues\(list\.map\(t => t\.daysSet\.size\)\)/,
+  'Pass 3B must measure each teacher\'s number of distinct duty days');
+assert.match(allocation, /nextDayCountSpread > currentDayCountSpread/,
+  'Pass 3B must never worsen the spread of distinct duty days');
+assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \* 0\.15/,
+  'Pass 3B must include distinct-day fairness in its local-search objective');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
