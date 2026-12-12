@@ -3990,7 +3990,9 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
       scheduleDay: scheduleDateDay("2026/12/09"),
       scheduleMinutes: scheduleTimeMinutes("08:30"),
       invalidScheduleMinutes: scheduleTimeMinutes("8:30"),
-      inputDateKey: dateInputToKey("2026-12-09")
+      inputDateKey: dateInputToKey("2026-12-09"),
+      formattedSync: formatExamCloudLastSync("2026-12-09T08:30:00.000Z"),
+      missingSync: formatExamCloudLastSync("not-a-date")
     };
   });
   expect(values.normalizedDate).toBe("2026/12/09");
@@ -4006,6 +4008,9 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
   expect(values.scheduleMinutes).toBe(510);
   expect(Number.isNaN(values.invalidScheduleMinutes)).toBe(true);
   expect(values.inputDateKey).toBe("2026/12/09");
+  expect(values.formattedSync).toContain("آخر مزامنة:");
+  expect(values.formattedSync).not.toBe("لم تتم مزامنة سابقة");
+  expect(values.missingSync).toBe("لم تتم مزامنة سابقة");
 });
 
 
