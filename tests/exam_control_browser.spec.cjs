@@ -2040,6 +2040,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   expect(committeeReport.text).toContain("11/1");
   expect(committeeReport.text).not.toContain("ثاني عشر");
   expect(committeeReport.style).toContain("50px repeat(9");
+  expect(committeeReport.style).toContain("--committee-row-height:17mm");
 
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await expect(page.locator("#exam-general-pdf-style")).toHaveCount(0);
