@@ -453,7 +453,7 @@ assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?cac
 
 
 assert.ok(html.includes(String.raw`today.replace(/\\//g, '-')`),
-  'Emergency date bounds must use a valid slash-normalizing regular expression');
+assert.ok(html.includes(String.raw`today.replace(/\/g, '-')`),
 assert.match(html, /const rosterIds = new Set\(\[\.\.\.state\.teachers\.omani, \.\.\.state\.teachers\.expat\]/,
   'A completed day may be frozen only when every assigned monitor remains in the current teacher directory');
 assert.match(html, /usedTeacherIds\.has\(firstId\) \|\| usedTeacherIds\.has\(secondId\)/,
