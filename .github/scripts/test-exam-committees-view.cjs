@@ -310,8 +310,8 @@ assert.match(html, /function renderScheduleManager\(\)[\s\S]*?updateScheduleConf
   'The schedule renderer must recheck conflicts after every view refresh');
 assert.match(html, /applyG11ScheduleField\(field, false\);[\s\S]*?updateScheduleConflictFeedback\(\)/,
   'Grade 11 and Grade 12 subject, time and group edits must trigger immediate conflict feedback');
-assert.match(html, /shiftFrom < today/,
-  'Emergency rescheduling must reject a start date in the past');
+assert.match(html, /function isOnlyScheduleDateChanged\(/,
+  'Normal schedule editing must identify a date-only change without the emergency rescheduling workflow');
 
 
 assert.match(html, /schedule-exam-rows'\)\.addEventListener\('change'[\s\S]*?\[data-field="stageId"\][\s\S]*?updateScheduleConflictFeedback\(\)/,
