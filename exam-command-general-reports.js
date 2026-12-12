@@ -95,7 +95,7 @@
     const teachers = sourceState.teachers || {};
     return [...(Array.isArray(teachers.omani) ? teachers.omani : []),
       ...(Array.isArray(teachers.expat) ? teachers.expat : [])]
-      .filter(teacher => teacher && teacher.id != null && fullTeacherName(teacher.name));
+      .filter(teacher => teacher && teacher.id != null);
   }
 
   function resolveTeacher(record, slot, teacherMap) {
@@ -149,7 +149,15 @@
     }
 
     const teachers = rosterList(sourceState);
+    const unnamedTeachers = teachers.filter(teacher => !fullTeacherName(teacher.name));
+    if (unnamedTeachers.length) {
+      return { ok: false, error: 'يوجد ' + unnamedTeachers.length +
+        ' سجل معلم بلا اسم معتمد في دليل المعلمين؛ أصلح الدليل قبل إصدار التقرير حتى لا يُحذف أي معلم من الكشف.' };
+    }
     const teacherMap = new Map(teachers.map(teacher => [String(teacher.id), teacher]));
+    if (teacherMap.size !== teachers.length) {
+      return { ok: false, error: 'توجد معرّفات مكررة في دليل المعلمين؛ تعذر ضمان تطابق الأسماء بين التقريرين.' };
+    }
     const committees = committeeRows(sourceState, activeSchedule);
     if (!committees.length) {
       return { ok: false, error: 'لا توجد لجان فعلية للصفوف التاسع إلى الحادي عشر في جدول الاختبارات.' };
