@@ -423,9 +423,9 @@ assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
   'Print center summary must not be duplicated in main HTML');
 assert.match(printGates, /function getPrintGateResults\(state, context = \{\}\)/,
   'The standalone print gate module must calculate approval gates from an explicit state snapshot');
-assert.match(printGates, /id: 'roster'[\\s\\S]*?blocking: false/,
+assert.match(printGates, /id: 'roster'[\s\S]*?blocking: false/,
   'A teacher without a monitoring assignment must remain a non-blocking fairness warning');
-assert.match(printGates, /const requiresStandby = \\['daily-comprehensive', 'daily', 'general'\\]/,
+assert.match(printGates, /const requiresStandby = \['daily-comprehensive', 'daily', 'general'\]/,
   'Standby completeness must block only reports that include standby lists');
 assert.match(distributionManager, /اعتماد توزيع يدوي/,
   'A complete manually assigned schedule must be accepted without an automatic allocation run');
