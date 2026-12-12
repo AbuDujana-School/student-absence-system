@@ -131,7 +131,7 @@ function getPrintGateResults(state, context = {}) {
     {
       id: 'standby',
       label: 'اكتمال احتياط جميع الفترات',
-      ok: !requiresStandby || standbyComplete,
+      ok: standbyComplete,
       blocking: requiresStandby,
       detail: requiresStandby
         ? (standbyShortage
