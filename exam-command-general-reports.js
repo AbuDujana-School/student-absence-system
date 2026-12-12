@@ -29,7 +29,15 @@
   function formatTeacherName(value) {
     var parts = String(value || '').trim().split(/\s+/).filter(Boolean)
       .filter(function (part) { return part !== 'بن' && part !== 'ابن'; });
-    if (parts.length > 3) parts = [parts[0], parts[1], parts[parts.length - 1]];
+    if (parts.length > 3) {
+      var compoundAbd = parts[1] === 'عبد' &&
+        ['الله', 'الرحمن', 'العزيز', 'الكريم', 'اللطيف', 'الرزاق', 'الملك', 'الجبار', 'السلام', 'الحميد', 'القادر']
+          .indexOf(parts[2]) !== -1;
+      var compoundFamily = parts[parts.length - 2] === 'آل';
+      if (compoundAbd) parts = [parts[0], parts[1], parts[2], parts[parts.length - 1]];
+      else if (compoundFamily) parts = [parts[0], parts[1], 'آل', parts[parts.length - 1]];
+      else parts = [parts[0], parts[1], parts[parts.length - 1]];
+    }
     return parts.join(' ');
   }
 
