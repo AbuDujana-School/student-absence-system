@@ -3786,13 +3786,14 @@ function buildDateOnlyMovePayload() {
     examSchedule: [
       { id: "date-move-a", stageId: "grade9", grade: "تاسع", day: "الثلاثاء",
         date: "2026/12/22", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-        hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+        hours: 2, periodId: "1", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "date-move-b", stageId: "grade9", grade: "تاسع", day: "الجمعة",
         date: "2026/12/25", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-        hours: 2, subject: "العلوم", subjKeys: ["العلوم"] }
+        hours: 2, periodId: "2", subject: "العلوم", subjKeys: ["العلوم", "علوم بيئية"] }
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
+    standbyManualByPeriod: { "2026/12/25|2": ["date-move-teacher-3"] },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -3833,16 +3834,25 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 }).toBeGreaterThan(0);
   await expect(page.locator("#schedule-save-status")).toContainText("نُقل التاريخ والمراقبون كما هم");
   const after = await page.evaluate(() => ({
-    schedule: state.examSchedule.map(item => ({ id: item.id, date: item.date })).sort((a,b) => a.id.localeCompare(b.id)),
+    schedule: state.examSchedule.map(item => ({
+      id: item.id, date: item.date, subject: item.subject, hours: item.hours,
+      periodId: item.periodId, subjKeys: item.subjKeys
+    })).sort((a,b) => a.id.localeCompare(b.id)),
     assignments: state.assignments.map(item => ({
       uid: item.uid, date: item.date, inv1: item.inv1?.id, inv2: item.inv2?.id
     })).sort((a,b) => a.uid.localeCompare(b.uid)),
+    standbyManualByPeriod: JSON.parse(JSON.stringify(state.standbyManualByPeriod)),
     locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
     dirty: state.distributionDirty,
     distributionVersion: state.distributionVersion,
     violations: state.lastValidation?.violations || []
   }));
-  expect(after.schedule.find(item => item.id === "date-move-b").date).toBe("2026/12/22");
+  expect(after.schedule.find(item => item.id === "date-move-b")).toMatchObject({
+    date: "2026/12/22", subject: "العلوم", hours: 2,
+    periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
+  });
+  expect(after.standbyManualByPeriod["2026/12/22|2"]).toEqual(["date-move-teacher-3"]);
+  expect(after.standbyManualByPeriod).not.toHaveProperty("2026/12/25|2");
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
