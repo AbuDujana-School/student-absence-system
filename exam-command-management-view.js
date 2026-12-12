@@ -1,7 +1,9 @@
 // =========================================================================
 // MODULE 9C: Schedule & Teacher Management View Renderers
 // =========================================================================
-// Rendering and read-only projections only. State mutations, filters, event handlers, saving, editing and allocation stay in the main application.
+// Rendering and read-only projections only. State mutations, event handlers, saving, editing and allocation stay in the main application.
+
+function getFilteredTeachersList(){const natVal=document.getElementById('t-filter-nat').value,subjVal=document.getElementById('t-filter-subject').value,excuseVal=document.getElementById('t-filter-excuse')?.value||'all',searchVal=document.getElementById('t-filter-search').value.trim().toLocaleLowerCase('ar');return[...state.teachers.omani,...state.teachers.expat].filter(t=>{const excluded=Array.isArray(t.excludedDates)?t.excludedDates:[];if(natVal!=='all'&&t.nat!==natVal)return false;if(subjVal!=='all'&&normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal)return false;if(excuseVal==='has'&&!excluded.length)return false;if(excuseVal==='none'&&excluded.length)return false;if(excuseVal!=='all'&&excuseVal!=='has'&&excuseVal!=='none'&&!excluded.includes(excuseVal))return false;return!searchVal||String(t.name||'').toLocaleLowerCase('ar').includes(searchVal);});}
 
 function getG11SectionSetting(exam, committeeNum) {
   const saved = state.g11ClassSettings?.[exam.id]?.[committeeNum];
