@@ -554,8 +554,10 @@ assert.match(allocation, /!lowRole \|\| isMonitorSeatPinned\(cLow, lowRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the lower-workload teacher');
 assert.match(allocation, /!highRole \|\| isMonitorSeatPinned\(cHigh, highRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the higher-workload teacher');
-assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?isTemporallyFrozen\(committee\)/,
-  'A completed day must remain fully frozen while a partial manual lock protects only its selected seat');
+assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?return !!pinnedId/,
+  'Only the manually selected monitor seat must remain pinned during allocation');
+assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
+  'The allocator must not freeze any committee solely because of its exam date');
 assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
   'Pass 3B must preserve the minimum standby count for every active exam period');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
