@@ -3385,3 +3385,36 @@ body.theme-light #results-fairness-extremes :is(.text-slate-100,.text-white){col
 /* Explicit light-theme contrast for the rose and blue workload ranking headings. */
 body.theme-light #results-fairness-extremes h4.text-rose-200{color:#9F1239!important}
 body.theme-light #results-fairness-extremes h4.text-blue-200{color:#1D4ED8!important}
+
+
+/* Today-only exam timers are independent of committee staffing and retain grade identity. */
+.exam-viewer-today-timers{
+  margin:0 0 14px;padding:14px;border-radius:18px;
+  background:rgba(255,255,255,.9);border:1px solid rgba(71,85,105,.18);
+  box-shadow:0 8px 24px rgba(30,64,175,.06);
+}
+.exam-viewer-today-timers>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.exam-viewer-today-timers h3{margin:0;color:#172033;font-size:14px;font-weight:950}
+.exam-viewer-today-timers p{margin:3px 0 0;color:#64748b;font-size:10px;font-weight:800}
+.exam-viewer-today-timers>header>span{color:#475569;font-size:10px;font-weight:900;white-space:nowrap}
+.exam-viewer-timer[data-grade-tone="grade9"] .exam-viewer-gauge-value{stroke:#0D9488!important}
+.exam-viewer-timer[data-grade-tone="grade10"] .exam-viewer-gauge-value{stroke:#2563EB!important}
+.exam-viewer-timer[data-grade-tone="grade11"] .exam-viewer-gauge-value{stroke:#7C3AED!important}
+body:not(.theme-light) .exam-viewer-today-timers{background:rgba(17,25,40,.96)!important;border-color:#334155!important}
+body:not(.theme-light) .exam-viewer-today-timers h3{color:#f8fafc!important}
+body:not(.theme-light) .exam-viewer-today-timers p,
+body:not(.theme-light) .exam-viewer-today-timers>header>span{color:#cbd5e1!important}
+
+/* Apply the requested ninth/ tenth/ eleventh grade colors to both theme variants. */
+body.theme-light #tab-home .stage-card[data-stage="grade9"],
+body.theme-light #tab-home .stage-card[data-open-stage="grade9"]{--stage-accent:#0D9488!important;--stage-color:#0D9488!important}
+body.theme-light #tab-home .stage-card[data-stage="grade10"],
+body.theme-light #tab-home .stage-card[data-open-stage="grade10"]{--stage-accent:#2563EB!important;--stage-color:#2563EB!important}
+body.theme-light #tab-home .stage-card[data-stage="grade11"],
+body.theme-light #tab-home .stage-card[data-open-stage="grade11"]{--stage-accent:#7C3AED!important;--stage-color:#7C3AED!important}
+body:not(.theme-light) #tab-home .stage-card[data-stage="grade9"],
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade9"]{--stage-accent:#14B8A6!important;--stage-color:#14B8A6!important}
+body:not(.theme-light) #tab-home .stage-card[data-stage="grade10"],
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade10"]{--stage-accent:#3B82F6!important;--stage-color:#3B82F6!important}
+body:not(.theme-light) #tab-home .stage-card[data-stage="grade11"],
+body:not(.theme-light) #tab-home .stage-card[data-open-stage="grade11"]{--stage-accent:#8B5CF6!important;--stage-color:#8B5CF6!important}
