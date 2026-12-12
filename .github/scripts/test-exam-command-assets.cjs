@@ -29,7 +29,7 @@ const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-2';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-4';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
