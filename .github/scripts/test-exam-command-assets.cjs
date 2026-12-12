@@ -22,7 +22,7 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
+const stylesheetHref = './exam-command.css?v=20261212-external-styles-2';
 const coreScriptHref = './exam-command-core.js?v=20261212-core-5';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
@@ -397,6 +397,10 @@ assert.match(inlineStyles[0][1], /id=["']print-page-style["']/,
   'The dynamic print stylesheet ID must remain available');
 assert.match(reports, /getElementById\(['"]print-page-style['"]\)/,
   'The external print engine must retain the dynamic print stylesheet reference');
+assert.doesNotMatch(inlineStyles[0][2], /button#btn-exam-refresh#btn-exam-refresh/,
+  'Static light-theme header contrast rules must not remain in the dynamic print stylesheet');
+assert.match(css, /body\.theme-light button#btn-exam-refresh#btn-exam-refresh[\s\S]*?button#btn-back-school#btn-back-school/,
+  'Static light-theme header contrast rules must live in the external stylesheet');
 
 for (const selector of [
   '.exam-command-header',

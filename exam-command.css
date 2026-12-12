@@ -3101,3 +3101,13 @@ html.exam-committees-viewer body.theme-light #exam-viewer-root button.exam-viewe
     background: #fef3c7 !important;
     border-color: #fcd34d !important;
   }
+
+
+/* Static high-specificity light-theme header action contrast rules; print-page-style remains dynamic. */
+body.theme-light button#btn-exam-refresh#btn-exam-refresh,
+body.theme-light button#btn-back-school#btn-back-school {
+  color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+  background: rgba(15,23,42,.08) !important;
+  border-color: rgba(15,23,42,.20) !important;
+}
