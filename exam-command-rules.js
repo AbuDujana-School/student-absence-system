@@ -380,11 +380,26 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         if (!t.standbyDates.includes(date)) t.standbyDates.push(date);
       });
 
+      // One reserve seat belongs to each active grade in this period. Give the
+      // selected reserve records an explicit stage slot so reports can keep Grade 12
+      // separate without counting its reserve teacher in the Grade 9–11 overview.
+      const stageSlots = (state.examStages || [])
+        .filter(stage => group.committees.some(committee => String(committee.stageId) === String(stage.id)))
+        .slice()
+        .sort((a, b) =>
+          (Number.isFinite(Number(a.sortOrder)) ? Number(a.sortOrder) : 99) -
+          (Number.isFinite(Number(b.sortOrder)) ? Number(b.sortOrder) : 99)
+        );
       const entry = {
         key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
         required: group.stageIds.length, stageIds: group.stageIds.slice(),
+        stageSlots: stageSlots.map(stage => ({ stageId: String(stage.id), label: String(stage.label || '') })),
         committeeCount: group.committees.length,
-        teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+        teachers: chosen.map((t, index) => ({
+          id: t.id, name: t.name, nat: t.nat, subject: t.subject,
+          stageId: stageSlots[index] ? String(stageSlots[index].id) : null,
+          stageLabel: stageSlots[index] ? String(stageSlots[index].label || '') : ''
+        }))
       };
       byPeriod[group.key] = entry;
       byDate[date] = byDate[date] || [];
@@ -394,7 +409,14 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         shortages.push({
           date, periodId: group.periodId, label: group.label,
           required: entry.required, assigned: chosen.length,
-          missing: Math.max(0, entry.required - chosen.length), issues
+          missing: Math.max(0, entry.required - chosen.length),
+          missingStageIds: issues.length
+            ? stageSlots.map(stage => String(stage.id))
+            : stageSlots.slice(chosen.length).map(stage => String(stage.id)),
+          affectedStageIds: issues.length
+            ? stageSlots.map(stage => String(stage.id))
+            : stageSlots.slice(chosen.length).map(stage => String(stage.id)),
+          issues
         });
       }
     });
