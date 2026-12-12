@@ -1493,9 +1493,9 @@
     }
     function examEmergencyEndEpoch(dateKey, time) {
       const date = examEmergencyDateKey(dateKey);
-      const match = /^([01]\\d|2[0-3]):([0-5]\\d)$/.exec(String(time || ''));
-      if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !match) return 0;
-      const stamp = Date.parse(date.replace(/\\//g, '-') + 'T' + match[0] + ':00+04:00');
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time || ''));
+      if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !match) return 0;
+      const stamp = Date.parse(date.replace(/\//g, '-') + 'T' + match[0] + ':00+04:00');
       return Number.isFinite(stamp) ? stamp : 0;
     }
     function examEmergencySourceToken() {
