@@ -3542,6 +3542,116 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (1 / 1)");
 });
 
+function buildEmergencyPreviewPayload() {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "emergency-teacher-" + (index + 1),
+    name: "معلم طوارئ " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const examSchedule = [
+    { id: "emergency-completed", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/20", periodId: "1", start: "08:00", end: "09:00",
+      startMin: 480, endMin: 540, hours: 1, subject: "اختبار مكتمل", subjKeys: ["اختبار مكتمل"] },
+    { id: "emergency-upcoming", stageId: "grade9", grade: "تاسع", day: "الأحد",
+      date: "2026/12/27", periodId: "1", start: "08:00", end: "09:00",
+      startMin: 480, endMin: 540, hours: 1, subject: "اختبار قادم", subjKeys: ["اختبار قادم"] }
+  ];
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    lockedCommittees: {
+      "emergency-upcoming_c1": {
+        inv1Id: "emergency-teacher-1",
+        inv2Id: "emergency-teacher-2"
+      }
+    },
+    distributionDirty: false,
+    distributionVersion: 4,
+    lastDistributedAt: "2026-12-20T08:00:00.000Z",
+    temporalFrozenDates: [],
+    assignments: [
+      { uid: "emergency-completed_c1", inv1Id: "emergency-teacher-1", inv2Id: "emergency-teacher-2" },
+      { uid: "emergency-completed_c2", inv1Id: "emergency-teacher-3", inv2Id: "emergency-teacher-4" },
+      { uid: "emergency-upcoming_c1", inv1Id: "emergency-teacher-1", inv2Id: "emergency-teacher-2" },
+      { uid: "emergency-upcoming_c2", inv1Id: "emergency-teacher-5", inv2Id: "emergency-teacher-6" }
+    ]
+  };
+}
+
+test("emergency preview freezes a completed day, preserves a manual lock, and performs no writes", async ({ page }) => {
+  // Dec 24, 2026 at 12:00 in Muscat: Dec 20 is complete; Dec 27 is still upcoming.
+  await page.clock.install({ time: new Date("2026-12-24T08:00:00.000Z") });
+  const calls = await openExam(page, { role: "admin", payload: buildEmergencyPreviewPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#exam-emergency-panel")).toBeVisible();
+  const before = await page.evaluate(() => ({
+    schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
+    frozen: state.temporalFrozenDates.slice(),
+    dirty: state.distributionDirty
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator("#exam-emergency-freeze-through").fill("2026-12-20");
+  await page.locator("#exam-emergency-shift-from").fill("2026-12-27");
+  await page.locator("#exam-emergency-shift-days").selectOption("1");
+  await page.evaluate(() => examEmergencyUpdateStatus());
+  await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.locator("#btn-exam-emergency-preview").click();
+
+  await expect(page.locator("#exam-emergency-preview-result")).toBeVisible();
+  await expect(page.locator("#exam-emergency-preview-title")).toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
+  await expect(page.locator("#btn-exam-emergency-apply")).toBeEnabled();
+  const preview = await page.evaluate(() => {
+    const completed = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-completed_c1");
+    const locked = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-upcoming_c1");
+    return {
+      shiftedDate: examEmergencyPreview.nextSchedule.find(item => item.id === "emergency-upcoming")?.date,
+      frozenDates: examEmergencyPreview.nextFrozenDates,
+      completedDate: completed?.date,
+      completedPair: [completed?.inv1?.id, completed?.inv2?.id],
+      lockedDate: locked?.date,
+      lockedPair: [locked?.inv1?.id, locked?.inv2?.id]
+    };
+  });
+  expect(preview.shiftedDate).toBe("2026/12/28");
+  expect(preview.frozenDates).toContain("2026/12/20");
+  expect(preview.completedDate).toBe("2026/12/20");
+  expect(preview.completedPair).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+  expect(preview.lockedDate).toBe("2026/12/28");
+  expect(preview.lockedPair).toEqual(["emergency-teacher-1", "emergency-teacher-2"]);
+
+  const after = await page.evaluate(() => ({
+    schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees)),
+    frozen: state.temporalFrozenDates.slice(),
+    dirty: state.distributionDirty
+  }));
+  expect(after).toEqual(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
 test("schedule manager starts with three grade cards and saves one grade without dropping the others", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
