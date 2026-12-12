@@ -139,7 +139,7 @@
       }
       var parts = key.split('/');
       var displayDate = parts.length === 3 ? parts[2] + '/' + parts[1] : key;
-      return { key: key, label: day + ' ' + displayDate };
+      return { key: key, label: day + ' ' + displayDate, dayName: day, dateLabel: displayDate };
     });
   }
 
@@ -307,7 +307,7 @@
 
   function monitorHeaderHtml(model) {
     var top = '<div class="gmr-dates-line"><div class="gmr-side-head">#</div><div class="gmr-side-head">اسم المعلم</div>';
-    top += model.days.map(function (day) { return '<div class="gmr-day-head">' + escapeHtml(day.label) + '</div>'; }).join('');
+    top += model.days.map(function (day) { return '<div class="gmr-day-head"><span>' + escapeHtml(day.dayName) + '</span> <bdi dir="ltr">' + escapeHtml(day.dateLabel) + '</bdi></div>'; }).join('');
     top += '</div>';
     var sub = '<div class="gmr-subhead-line"><div class="gmr-sub-side"></div><div class="gmr-sub-side"></div>';
     model.days.forEach(function () {
@@ -393,7 +393,7 @@
       '<b>عدد الشعب: ' + stage.committeeNumbers.length + '</b></header>';
     var head = '<div class="cc-grid cc-grid-head" style="--grade-accent:' + stage.color + '">' +
       '<div class="cc-head-committee">اللجنة</div>' +
-      model.days.map(function (day) { return '<div class="cc-day-head">' + escapeHtml(day.label) + '</div>'; }).join('') +
+      model.days.map(function (day) { return '<div class="cc-day-head"><span>' + escapeHtml(day.dayName) + '</span> <bdi dir="ltr">' + escapeHtml(day.dateLabel) + '</bdi></div>'; }).join('') +
       '</div>';
     var rows = stage.committeeNumbers.map(function (number) {
       var code = classCode(stage.id, number, model.stages);
@@ -432,7 +432,7 @@
       '#print-area .gmr-header{margin-bottom:1mm;}',
       '#print-area .gmr-dates-line{display:grid;grid-template-columns:18px 86px repeat(9,minmax(0,3.38fr));direction:rtl;height:8mm;}',
       '#print-area .gmr-side-head{display:flex;align-items:center;justify-content:center;background:#e2e8f0;border:1px solid #64748b;font-size:8pt;font-weight:900;}',
-      '#print-area .gmr-day-head{display:flex;align-items:center;justify-content:center;background:#e2e8f0;border:1px solid #64748b;font-size:8pt;font-weight:900;white-space:nowrap;}',
+      '#print-area .gmr-day-head{display:flex;align-items:center;justify-content:center;gap:2px;direction:rtl;background:#e2e8f0;border:1px solid #64748b;font-size:8pt;font-weight:900;white-space:nowrap;}#print-area .gmr-day-head bdi,#print-area .cc-day-head bdi{direction:ltr;unicode-bidi:isolate;display:inline-block;}',
       '#print-area .gmr-subhead-line,#print-area .gmr-row{display:grid;grid-template-columns:' + GRID_38 + ';direction:rtl;}',
       '#print-area .gmr-subhead-line{height:7mm;}',
       '#print-area .gmr-sub-side{border:1px solid #64748b;background:#f8fafc;}',
@@ -454,7 +454,7 @@
       '#print-area .cc-title{border-bottom-color:var(--grade-accent);}',
       '#print-area .cc-grid{display:grid;grid-template-columns:' + GRID_10 + ';direction:rtl;width:100%;}',
       '#print-area .cc-grid-head{height:9mm;}',
-      '#print-area .cc-head-committee,#print-area .cc-day-head{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;background:#e2e8f0;font-size:8pt;font-weight:900;text-align:center;white-space:nowrap;}',
+      '#print-area .cc-head-committee,#print-area .cc-day-head{display:flex;align-items:center;justify-content:center;gap:2px;direction:rtl;border:1px solid #64748b;background:#e2e8f0;font-size:8pt;font-weight:900;text-align:center;white-space:nowrap;}',
       '#print-area .cc-class-code{display:flex;align-items:center;justify-content:center;border:1px solid var(--grade-accent);background:color-mix(in srgb,var(--grade-accent) 13%,white);font-size:10pt;font-weight:900;direction:rtl;unicode-bidi:isolate;}',
       '#print-area .cc-row-grid{min-height:var(--committee-row-height,17mm);max-height:var(--committee-row-height,17mm);break-inside:avoid;page-break-inside:avoid;}',
       '#print-area .cc-cell{box-sizing:border-box;min-width:0;min-height:var(--committee-row-height,17mm);max-height:var(--committee-row-height,17mm);border:1px solid #94a3b8;padding:3px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:right;}',
