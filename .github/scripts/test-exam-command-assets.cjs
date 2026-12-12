@@ -23,18 +23,18 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-view-refresh-2';
-const coreScriptHref = './exam-command-core.js?v=20261212-core-7';
+const stylesheetHref = './exam-command.css?v=20261212-grade12-1';
+const coreScriptHref = './exam-command-core.js?v=20261212-grade12-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-8';
-const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
+const viewerScriptHref = './exam-command-viewer.js?v=20261212-grade12-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261212-grade12-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-6';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-4';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-3';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-5';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-grade12-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-1';
@@ -73,6 +73,22 @@ assert.ok(rules.includes('getG11SubjectKeys('),
   'Teacher/committee rules must retain access to the canonical Grade 11 subject-key mapper');
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
+assert.ok(core.includes("{ id: 'grade12', label: 'ثاني عشر', sections: 0") && core.includes('EXAMS_G12'),
+  'Grade 12 must be a first-class stage with no fabricated classes or exam records');
+assert.ok(managementView.includes('state.examStages.slice().sort') && managementView.includes('data-stage-sections=') && managementView.includes('data-update-stage='),
+  'All stages, including Grade 12, must use the same visible schedule settings editor');
+assert.ok(dashboard.includes("'grade12'") && dashboard.includes('home-badge-g12'),
+  'The main dashboard must surface Grade 12 as a built-in stage, not a duplicate custom stage');
+assert.ok(viewer.includes('ev-sum-g12') && viewer.includes('grade12'),
+  'The committee viewer must include Grade 12 in its stage summary and filters');
+assert.ok(reports.includes("'ثاني عشر': 'الصف الثاني عشر'"),
+  'The official print center must label Grade 12 reports correctly');
+assert.ok(html.includes('data-open-stage="grade12"') && html.includes('data-view-grade="grade12"') && html.includes('ev-sum-g12'),
+  'Grade 12 must be reachable from the home view and committee viewer');
+assert.ok(html.includes("stage.id !== 'grade12' && !stage.committeeNumbers.length") && html.includes("id === 'grade12' ? 0 : 1"),
+  'Legacy v6 hydration must preserve the existing schedule while adding an unconfigured Grade 12 stage');
+assert.ok(distributionManager.includes('state.examStages') && managementView.includes('state.teachers.omani') && managementView.includes('state.teachers.expat'),
+  'Grade 12 must reuse the existing shared teacher directory and workload pipeline');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
   'Timeline rendering must remain in the dashboard module');
 assert.ok(reports.includes('function getSelectedPrintDates('),
@@ -456,8 +472,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v142['"]/,
-  'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v143['"]/,
+  'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
