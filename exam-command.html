@@ -3091,7 +3091,7 @@
     }
 
     function getPrintGateContext(action = 'preview', selectedDates = null, selectedStageIds = null) {
-      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp', 'general'];
+      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp'];
       let dates = Array.isArray(selectedDates)
         ? selectedDates.slice()
         : (typeof selectedDates === 'string' ? [selectedDates] : null);
