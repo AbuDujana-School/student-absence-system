@@ -512,8 +512,12 @@ assert.match(allocation, /Pass 5 \(final 2-Opt-style \/ Pass 3B local refinement
   'The final local-search pass must remain in the allocation engine after the existing fairness passes');
 assert.match(allocation, /hourDelta[\s\S]*?afternoonDelta[\s\S]*?nextDayEndSpread/,
   'Pass 3B must score hours, afternoon load and day-span balance together');
-assert.match(allocation, /state\.lockedCommittees\[cLow\.uid\] \|\| isTemporallyFrozen\(cLow\)[\s\S]*?state\.lockedCommittees\[cHigh\.uid\] \|\| isTemporallyFrozen\(cHigh\)/,
-  'Pass 3B must never exchange a manually locked or temporally frozen committee');
+assert.match(allocation, /!lowRole \|\| isMonitorSeatPinned\(cLow, lowRole\)/,
+  'Pass 3B must not exchange the exact manually pinned seat on the lower-workload teacher');
+assert.match(allocation, /!highRole \|\| isMonitorSeatPinned\(cHigh, highRole\)/,
+  'Pass 3B must not exchange the exact manually pinned seat on the higher-workload teacher');
+assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?isTemporallyFrozen\(committee\)/,
+  'A completed day must remain fully frozen while a partial manual lock protects only its selected seat');
 assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
   'Pass 3B must preserve the minimum standby count for every active exam period');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
