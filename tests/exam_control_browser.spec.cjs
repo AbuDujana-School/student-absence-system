@@ -1655,6 +1655,19 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
     const selection = defaultG11Selection();
     const subjects = defaultG11CommitteeSubjects();
     const sample = makeSampleTeachers(3, 2);
+    const sourceTeacher = {
+      id: "teacher-17",
+      name: "المعلم السابع عشر",
+      nat: "عماني",
+      subject: "الرياضيات",
+      nationalityNeedsReview: false,
+      classificationNeedsReview: true,
+      directoryGroup: "math",
+      directoryGroupLabel: "معلمو الرياضيات",
+      excludedDates: ["2026/12/20"],
+      internalNote: "must not be copied"
+    };
+    const assignmentRecord = toTeacherAssignmentRecord(sourceTeacher);
     const expectedSubjects = {};
     ExamConfig.EXAMS_G11.forEach(exam => {
       if (!exam.trackOptions || !exam.trackOptions.length) return;
@@ -1671,6 +1684,8 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
       expectedSubjects,
       omani: sample.omani,
       expat: sample.expat,
+      assignmentRecord,
+      sourceTeacherUnchanged: sourceTeacher.internalNote === "must not be copied" && sourceTeacher.excludedDates.length === 1,
       unchanged: before === JSON.stringify({
         g11Selection: state.g11Selection,
         g11CommitteeSubjects: state.g11CommitteeSubjects,
@@ -1684,6 +1699,17 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
   expect(result.expat.map(teacher => teacher.id)).toEqual(["ex_1", "ex_2"]);
   expect(result.omani.map(teacher => teacher.nat)).toEqual(["عماني", "عماني", "عماني"]);
   expect(result.expat.map(teacher => teacher.nat)).toEqual(["وافد", "وافد"]);
+  expect(result.assignmentRecord).toEqual({
+    id: "teacher-17",
+    name: "المعلم السابع عشر",
+    nat: "عماني",
+    subject: "الرياضيات",
+    nationalityNeedsReview: false,
+    classificationNeedsReview: true,
+    directoryGroup: "math",
+    directoryGroupLabel: "معلمو الرياضيات"
+  });
+  expect(result.sourceTeacherUnchanged).toBe(true);
   expect(result.omani.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
   expect(result.expat.every(teacher => Array.isArray(teacher.excludedDates) && teacher.excludedDates.length === 0)).toBe(true);
   expect(result.unchanged).toBe(true);
