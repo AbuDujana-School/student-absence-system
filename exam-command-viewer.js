@@ -113,14 +113,17 @@ function updateExamViewerTimers() {
 
 function getExamViewerRecords() {
   const assignedByUid = new Map((state.assignments || []).map(function (item) { return [item.uid, item]; }));
-  return getActiveCommittees().map(function (scheduled) {
+  // The public/read-only summary includes only fully staffed committees.
+  // Unfilled or duplicate-monitor committees remain visible to managers in
+  // the Control Panel, but are deliberately omitted from the viewer.
+  return getActiveCommittees().reduce(function (records, scheduled) {
     const assignment = assignedByUid.get(scheduled.uid);
-    return {
-      ...scheduled,
-      inv1: assignment && assignment.inv1 ? assignment.inv1 : null,
-      inv2: assignment && assignment.inv2 ? assignment.inv2 : null
-    };
-  });
+    const inv1 = assignment && assignment.inv1 ? assignment.inv1 : null;
+    const inv2 = assignment && assignment.inv2 ? assignment.inv2 : null;
+    if (!inv1?.id || !inv2?.id || inv1.id === inv2.id) return records;
+    records.push({ ...scheduled, inv1, inv2 });
+    return records;
+  }, []);
 }
 
 function normalizeExamViewerSearchText(value) {
