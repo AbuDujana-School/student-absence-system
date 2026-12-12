@@ -3252,13 +3252,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 
 /* Requested gradient command header and grade-specific stage detail identity. */
 body.theme-light header.exam-command-header.no-print{
-  background:linear-gradient(105deg,#14B8A6 0%,#2563EB 53%,#7C3AED 100%)!important;
-  border-bottom:1px solid rgba(255,255,255,.28)!important;
-  color:#fff!important;
+  background:linear-gradient(112deg,#F8FAFC 0%,#EAF6F3 58%,#EEF5FF 100%)!important;
+  border-bottom:1px solid #CBD5E1!important;
+  color:#0F2438!important;
 }
-body.theme-light header.exam-command-header.no-print :is(h1,h2,h3,p,span,label,strong,b){color:#fff}
+body.theme-light header.exam-command-header.no-print :is(h1,h2,h3,p,span,label,strong,b){
+  color:#0F2438!important;
+}
 body.theme-light header.exam-command-header.no-print button{
-  border-color:rgba(255,255,255,.38)!important;
+  border-color:#94A3B8!important;
 }
 #tab-stage [data-grade-tone="grade9"]{border-top-color:#0D9488!important}
 #tab-stage [data-grade-tone="grade10"]{border-top-color:#2563EB!important}
