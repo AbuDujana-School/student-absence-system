@@ -144,9 +144,21 @@ function renderCommandTimeline(committees) {
     '<span style="inset-inline-start:' + (((minute - timelineStart) / timelineSpan) * 100) + '%">' +
     String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0') + '</span>'
   ).join('');
+  if (selectedDate === today) {
+    const clockParts = new Intl.DateTimeFormat('en', { timeZone:'Asia/Muscat', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).formatToParts(new Date());
+    const clock = Object.fromEntries(clockParts.map(part => [part.type, part.value]));
+    const nowMinute = Number(clock.hour) * 60 + Number(clock.minute);
+    if (nowMinute >= timelineStart && nowMinute <= timelineEnd) {
+      const nowLine = document.createElement('span');
+      nowLine.className = 'cmd-live-now-line';
+      nowLine.style.insetInlineStart = (((nowMinute - timelineStart) / timelineSpan) * 100) + '%';
+      nowLine.setAttribute('aria-label', 'الوقت الحالي بتوقيت مسقط');
+      axisRoot.appendChild(nowLine);
+    }
+  }
 
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
-  const stageColors = { grade9: '#5cc8ff', grade10: '#34d399', grade11: '#e7c36b' };
+  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED' };
   let slotSequence = 0;
   const stageRows = stages.map(stage => {
     const stageRecords = selectedRecords.filter(item =>
