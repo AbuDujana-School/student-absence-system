@@ -57,6 +57,8 @@ assert.ok(html.includes('function getExamCloudLastSyncedAt(') && html.includes('
   'Cloud sync timestamp storage read/write must remain in the application state manager');
 assert.ok(!dateUtils.includes('localStorage') && !dateUtils.includes('EXAM_CONTROL_LAST_SYNC_KEY'),
   'Date formatting must not move cloud sync storage access into the utility module');
+assert.doesNotMatch(html, /getG11SubjectKeys/,
+  'The orphaned, unused G11 subject-key helper must not remain in the main HTML');
 assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager') && !dateUtils.includes('requireExamManageAccess'),
   'Date/time utilities must remain independent of application state, storage and authorization');
 assert.ok(dashboard.includes('function renderCommandTimeline('),
@@ -308,7 +310,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v126['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v127['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
