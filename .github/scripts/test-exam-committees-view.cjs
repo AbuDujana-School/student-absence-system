@@ -44,6 +44,8 @@ assert.match(html, /input\.showPicker\(\)/,
   'The whole date field must open the browser date picker when clicked');
 assert.match(html, /examArabicCommitteeCountLabel\(gradeRecords\.length\)/,
   'Grade heading counts must use Arabic plural forms');
+assert.match(html, /html\.exam-committees-viewer body #exam-viewer-root \.exam-viewer-grade-title\{[\s\S]*?font-size:24px!important/,
+  'Grade column titles must override the legacy 16px rule with a clearly readable display size');
 assert.match(html, /id="exam-viewer-modal-close"/, 'Existing viewer detail close action must remain available');
 
 assert.match(html, /id="exam-viewer-root"/, 'The committees-only screen must exist');
