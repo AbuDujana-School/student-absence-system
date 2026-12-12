@@ -402,10 +402,10 @@
       '#print-area .gmr-sub-side{border:1px solid #64748b;background:#f8fafc;}',
       '#print-area .gmr-subhead{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;font-size:8pt;font-weight:900;}',
       '#print-area .gmr-subhead.g9{background:#ccfbf1;color:#115e59;}#print-area .gmr-subhead.g10{background:#dbeafe;color:#1e40af;}#print-area .gmr-subhead.g11{background:#ede9fe;color:#5b21b6;}#print-area .gmr-subhead.reserve{background:#cbd5e1;color:#334155;}',
-      '#print-area .gmr-row{min-height:12.2mm;max-height:12.2mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#print-area .gmr-row{min-height:14.4mm;max-height:14.4mm;break-inside:avoid;page-break-inside:avoid;}',
       '#print-area .gmr-seq,#print-area .gmr-name{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;background:#f8fafc;min-width:0;overflow:hidden;}',
       '#print-area .gmr-seq{font-size:9pt;font-weight:900;}#print-area .gmr-name{font-size:8.5pt;font-weight:800;line-height:1.25;text-align:center;white-space:normal;padding:1px;overflow-wrap:anywhere;}',
-      '#print-area .gc{border:1px solid #94a3b8;min-width:0;min-height:12.2mm;max-height:12.2mm;box-sizing:border-box;padding:2px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;}',
+      '#print-area .gc{border:1px solid #94a3b8;min-width:0;min-height:14.4mm;max-height:14.4mm;box-sizing:border-box;padding:2px 0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;}',
       '#print-area .gc.is-yellow{background:#FEF08A;border-color:#CA8A04;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#print-area .gc-subj-small{display:inline-block;max-width:none;font-size:9pt;font-weight:800;line-height:1.1;white-space:nowrap;transform:scaleX(.60);transform-origin:center;}',
       '#print-area .cls-code{display:inline-block;font-size:9.5pt;font-weight:800;color:#1E3A8A;direction:rtl;unicode-bidi:isolate;white-space:nowrap;transform:scaleX(.88);transform-origin:center;}',
@@ -420,8 +420,8 @@
       '#print-area .cc-grid-head{height:9mm;}',
       '#print-area .cc-head-committee,#print-area .cc-day-head{display:flex;align-items:center;justify-content:center;border:1px solid #64748b;background:#e2e8f0;font-size:8pt;font-weight:900;text-align:center;white-space:nowrap;}',
       '#print-area .cc-class-code{display:flex;align-items:center;justify-content:center;border:1px solid var(--grade-accent);background:color-mix(in srgb,var(--grade-accent) 13%,white);font-size:10pt;font-weight:900;direction:rtl;unicode-bidi:isolate;}',
-      '#print-area .cc-row-grid{min-height:16.8mm;max-height:16.8mm;break-inside:avoid;page-break-inside:avoid;}',
-      '#print-area .cc-cell{box-sizing:border-box;min-width:0;min-height:16.8mm;max-height:16.8mm;border:1px solid #94a3b8;padding:3px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:right;}',
+      '#print-area .cc-row-grid{min-height:18mm;max-height:18mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#print-area .cc-cell{box-sizing:border-box;min-width:0;min-height:18mm;max-height:18mm;border:1px solid #94a3b8;padding:3px 3px;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:1px;text-align:right;}',
       '#print-area .cc-empty{align-items:center;justify-content:center;color:#94a3b8;font-size:10pt;}',
       '#print-area .cc-exam{border-bottom:1px dotted #94a3b8;padding:0 0 1px;margin:0 0 1px;}#print-area .cc-exam:last-child{border-bottom:0;margin-bottom:0;}',
       '#print-area .subj-pill{display:inline-block;max-width:100%;border-radius:99px;background:color-mix(in srgb,var(--grade-accent) 14%,white);border:1px solid var(--grade-accent);color:#0f172a;padding:0 5px;font-size:8.5pt;font-weight:900;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:clip;}',
@@ -447,6 +447,7 @@
     if (state.isDemoMode === true) errors.push('البيانات الحالية في الوضع التجريبي؛ لا يمكن إصدار تقرير رسمي منها.');
     if (state.distributionDirty === true) errors.push('توجد تعديلات غير معتمدة على التوزيع. احفظ التوزيع واعتمده أولاً.');
     if (!Array.isArray(state.assignments)) errors.push('لا يوجد توزيع محفوظ للمراقبين.');
+    if (!model.teachers.length) errors.push('دليل المعلمين فارغ؛ لا يمكن إصدار التقرير العام.');
     if (!model.committees.length) errors.push('لا توجد لجان فعلية للصفوف 9–11 ضمن الفترة المحددة.');
     model.committees.forEach(function (committee) {
       if (!committee.inv1 || !committee.inv2) errors.push('اللجنة ' + (committee.committeeLabel || committee.uid) + ' يوم ' + committee.date + ' لا تحتوي مراقبين اثنين.');
