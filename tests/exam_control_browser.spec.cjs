@@ -3614,6 +3614,7 @@ test("emergency preview freezes a completed day, preserves a manual lock, and pe
   await expect(page.locator("#exam-emergency-panel")).toBeVisible();
   const before = await page.evaluate(() => ({
     schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    examDateOrder: ExamConfig.EXAM_DATES_ORDER.slice(),
     assignments: state.assignments.map(item => ({
       uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
     })),
@@ -3628,11 +3629,32 @@ test("emergency preview freezes a completed day, preserves a manual lock, and pe
   await page.locator("#exam-emergency-shift-days").selectOption("1");
   await page.evaluate(() => examEmergencyUpdateStatus());
   await expect(page.locator("#btn-exam-emergency-preview")).toBeEnabled();
+  await page.evaluate(() => {
+    const original = ConstraintValidator.buildReleaseMap;
+    window.__emergencyReleaseMapOriginal = original;
+    window.__emergencyReleaseDateCapture = null;
+    ConstraintValidator.buildReleaseMap = function (committees) {
+      window.__emergencyReleaseDateCapture = {
+        active: ExamConfig.EXAM_DATES_ORDER.slice(),
+        expected: [...new Set(committees.map(item => item.date))].sort()
+      };
+      return original.call(this, committees);
+    };
+  });
   await page.locator("#btn-exam-emergency-preview").click();
 
   await expect(page.locator("#exam-emergency-preview-result")).toBeVisible();
   await expect(page.locator("#exam-emergency-preview-title")).toHaveText("المعاينة اجتازت فحص الجدول وقيود التوزيع");
   await expect(page.locator("#btn-exam-emergency-apply")).toBeEnabled();
+  const releaseDateOrder = await page.evaluate(() => {
+    const captured = window.__emergencyReleaseDateCapture;
+    ConstraintValidator.buildReleaseMap = window.__emergencyReleaseMapOriginal;
+    delete window.__emergencyReleaseMapOriginal;
+    delete window.__emergencyReleaseDateCapture;
+    return captured;
+  });
+  expect(releaseDateOrder.active).toEqual(releaseDateOrder.expected);
+  expect(releaseDateOrder.active).toEqual(["2026/12/20", "2026/12/28"]);
   const preview = await page.evaluate(() => {
     const completed = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-completed_c1");
     const locked = examEmergencyPreview.result.committees.find(item => item.uid === "emergency-upcoming_c1");
@@ -3654,6 +3676,7 @@ test("emergency preview freezes a completed day, preserves a manual lock, and pe
 
   const after = await page.evaluate(() => ({
     schedule: state.examSchedule.map(exam => ({ id: exam.id, date: exam.date })),
+    examDateOrder: ExamConfig.EXAM_DATES_ORDER.slice(),
     assignments: state.assignments.map(item => ({
       uid: item.uid, inv1: item.inv1?.id, inv2: item.inv2?.id
     })),
