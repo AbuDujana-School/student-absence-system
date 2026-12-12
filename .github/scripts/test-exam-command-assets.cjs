@@ -75,7 +75,7 @@ assert.ok(!dateUtils.includes('state.') && !dateUtils.includes('StorageManager')
   'Date/time utilities must remain independent of application state, storage and authorization');
 assert.ok(core.includes("{ id: 'grade12', label: 'ثاني عشر', sections: 0") && core.includes('EXAMS_G12'),
   'Grade 12 must be a first-class stage with no fabricated classes or exam records');
-assert.ok(managementView.includes('state.examStages.slice().sort') && managementView.includes('data-stage-sections=') && managementView.includes('data-update-stage='),
+assert.ok(managementView.includes('state.examStages.slice().sort') && managementView.includes('data-stage-sections=') && managementView.includes('data-update-stage=') && managementView.includes('fixedStageLabel') && managementView.includes('readonly aria-readonly="true"'),
   'All stages, including Grade 12, must use the same visible schedule settings editor');
 assert.ok(dashboard.includes("'grade12'") && dashboard.includes('home-badge-g12'),
   'The main dashboard must surface Grade 12 as a built-in stage, not a duplicate custom stage');
