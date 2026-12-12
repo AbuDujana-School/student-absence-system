@@ -1,5 +1,5 @@
-// 2026-12-12: precache the latest report date-selection helper and cloud/session modules for offline use.
-const CACHE_NAME = 'abudujana-app-v135';
+// 2026-12-12: precache the monitor-selection explanation rules with the current offline module set.
+const CACHE_NAME = 'abudujana-app-v136';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261212-external-styles-1',
   './exam-command-core.js?v=20261212-core-5',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261212-rules-2',
+  './exam-command-rules.js?v=20261212-rules-3',
   './exam-command-viewer.js?v=20261212-viewer-1',
   './exam-command-reports.js?v=20261212-reports-4',
   './exam-command-allocation.js?v=20261212-allocation-1',
