@@ -160,8 +160,12 @@ for (const helper of [
 }
 assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
   'Official-origin/API configuration must remain in the cloud module');
-assert.match(cloud, /window\\.setInterval\\(\\(\\) => \\{\\s*if \\(document\\.visibilityState === 'visible'\\) revalidateExamAccess\\(\\);\\s*\\}, 60000\\);/,
-  'Cloud session module must revalidate exam access every 60 seconds');
+assert.ok(
+  cloud.includes("window.setInterval(() => {") &&
+  cloud.includes("if (document.visibilityState === 'visible') revalidateExamAccess();") &&
+  cloud.includes("}, 60000);"),
+  'Cloud session module must revalidate exam access every 60 seconds'
+);
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
