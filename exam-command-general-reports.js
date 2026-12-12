@@ -80,6 +80,10 @@
 
   function stageIdFromLabel(value) {
     var label = String(value || '');
+    if (label === 'grade9') return 'grade9';
+    if (label === 'grade10') return 'grade10';
+    if (label === 'grade11') return 'grade11';
+    if (label === 'grade12') return 'grade12';
     if (/تاسع|التاسع/.test(label)) return 'grade9';
     if (/عاشر|العاشر/.test(label)) return 'grade10';
     if (/حادي عشر|الحادي عشر/.test(label)) return 'grade11';
