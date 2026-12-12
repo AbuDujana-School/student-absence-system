@@ -2013,7 +2013,9 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
       hasGrade12Committee: model.committees.some(item => item.stageId === "grade12"),
       hasGrade12Reserve: reserveRows.some(period => period.teachers.some(teacher => teacher.id === "print-teacher-112")),
       hasLastDayCommittee: model.committees.some(item => item.date === "2026/12/30"),
-      dates: model.days.map(day => day.label)
+      dates: model.days.map(day => day.label),
+      combinedSubjects: window.ExamGeneralReports.shortSubject("الرياضة المدرسية / الفنون التشكيلية / المهارات الموسيقية"),
+      mathTrack: window.ExamGeneralReports.shortSubject("الرياضيات (الأساسية / المتقدمة)")
     };
   });
   expect(scopeCheck.ok).toBe(true);
@@ -2024,6 +2026,8 @@ test("paired general invigilation reports share live Grade 9–11 data and keep 
   expect(scopeCheck.dates).toHaveLength(9);
   expect(scopeCheck.dates[0]).toBe("الأحد 20/12");
   expect(scopeCheck.dates[8]).toBe("الأربعاء 30/12");
+  expect(scopeCheck.combinedSubjects).toBe("رياضة / فنون / مهارات");
+  expect(scopeCheck.mathTrack).toBe("رياضيات");
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator('[data-print-action="general-monitors"]')).toBeVisible();
