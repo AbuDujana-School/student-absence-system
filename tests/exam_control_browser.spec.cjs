@@ -1909,6 +1909,16 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   expect(grade12State.gradeIds).toEqual(["grade9", "grade10", "grade11", "grade12"]);
   expect(calls.filter(call => call.action === "get_state")).toHaveLength(1);
 
+  // Verify the Grade 12 stage uses the same live stage-card renderer and
+  // opens its actual committee actions, not just a settings-only placeholder.
+  await page.locator('[data-tab="home"]').click();
+  await page.locator('#tab-home [data-open-stage="grade12"]').click();
+  await expect(page.locator("#tab-stage")).toBeVisible();
+  await expect(page.locator("#stage-title")).toContainText("الثاني عشر");
+  await expect(page.locator("#stage-exams-grid")).toContainText("الأحياء — اختبار الصف الثاني عشر");
+  await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c22"]')).toContainText("ثاني عشر 1");
+  await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c23"]')).toContainText("ثاني عشر 2");
+
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
   expect(saved.examSchedule).toHaveLength(30);
   expect(saved.examSchedule.filter(exam => exam.stageId === "grade12")).toHaveLength(1);
