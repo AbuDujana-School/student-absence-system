@@ -1915,6 +1915,7 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   await page.locator('#tab-home [data-open-stage="grade12"]').click();
   await expect(page.locator("#tab-stage")).toBeVisible();
   await expect(page.locator("#stage-title")).toContainText("الثاني عشر");
+  await expect(page.locator("#stage-subtitle")).toContainText("2 شعب");
   await expect(page.locator("#stage-exams-grid")).toContainText("الأحياء — اختبار الصف الثاني عشر");
   await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c22"]')).toContainText("ثاني عشر 1");
   await expect(page.locator('#stage-exams-grid [data-open-committee="manual_30_c23"]')).toContainText("ثاني عشر 2");
