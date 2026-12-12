@@ -18,6 +18,7 @@ const dashboard = fs.readFileSync('exam-command-dashboard.js', 'utf8');
 const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
+const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261212-external-styles-1';
@@ -33,6 +34,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-1'
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-view-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-management-view-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -131,6 +133,33 @@ assert.equal(html.split(dialogViewsScriptHref).length - 1, 1,
   'Exam Control must load exactly one standalone dialog view module');
 assert.ok(html.includes('src="' + dialogViewsScriptHref + '"'),
   'Exam Control must load the versioned dialog view script');
+assert.equal(html.split(cloudScriptHref).length - 1, 1,
+  'Exam Control must load exactly one standalone cloud/session module');
+assert.ok(html.includes('src="' + cloudScriptHref + '"'),
+  'Exam Control must load the versioned cloud/session module');
+assert.ok(html.indexOf(dialogViewsScriptHref) < html.indexOf(cloudScriptHref) &&
+  html.indexOf(cloudScriptHref) < html.lastIndexOf('<script>'),
+  'Cloud/session module must load after view helpers and before the main application orchestrator');
+for (const helper of [
+  'readExamLocalCache','writeExamLocalCache','canonicalExamJson','exportExamLocalRecovery',
+  'getExamCloudLastSyncedAt','markExamCloudSyncSuccess','setExamCloudStatus',
+  'requestExamControlSessionFromBroadcastChannel','requestExamControlSessionFromOpener',
+  'requireExamManageAccess','examControlRequest','queueExamCloudSave','flushExamCloudSave',
+  'bootExamCloud','executeExamControlReset','revalidateExamAccess','applyExamReadOnlyMode'
+]) {
+  assert.match(cloud, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
+    'Cloud/session module must retain ' + helper);
+  assert.doesNotMatch(html, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
+    'Cloud/session function must not be duplicated in the main HTML: ' + helper);
+}
+assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
+  'Official-origin/API configuration must remain in the cloud module');
+assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
+  'Canonical app state and local persistence serializer must remain in the main application');
+assert.ok(html.includes('bootExamCloud();'),
+  'The main application must retain its original cloud boot call');
+assert.ok(!cloud.includes('const StorageManager =') && !cloud.includes('let state ='),
+  'Cloud/session module must not own or recreate app state or StorageManager');
 for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
   assert.ok(dialogViews.includes('function ' + helper + '('), 'Dialog view module must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
@@ -316,7 +345,7 @@ for (const selector of [
 assert.ok(css.length > 100000, 'The extracted CSS payload is unexpectedly small');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v130['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v131['"]/,
   'Service Worker shell cache must be versioned for the extracted styles, viewer, reports and allocation engine release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -346,6 +375,8 @@ assert.ok(assetsMatch[1].includes(dashboardScriptHref),
   'Service Worker must precache the exact versioned dashboard renderer URL');
 assert.ok(assetsMatch[1].includes(uiHelpersScriptHref),
   'Service Worker must precache the exact versioned UI feedback helper URL');
+assert.ok(assetsMatch[1].includes(cloudScriptHref),
+  'Service Worker must precache the exact versioned cloud/session script URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
