@@ -28,7 +28,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261212-rules-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-4';
 const reportsScriptHref = './exam-command-reports.js?v=20261212-reports-4';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-3';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-dashboard-3';
