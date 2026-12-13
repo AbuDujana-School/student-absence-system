@@ -27,7 +27,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261212-command-ui-6';
 const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261213-general-release-planner-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
@@ -502,8 +502,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v158['"]/,
-  'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v159['"]/,
+  'Service Worker shell cache must be versioned for the generalized Exam Control correction-release planner');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
