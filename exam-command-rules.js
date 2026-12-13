@@ -289,6 +289,11 @@ function computeDailyStaffRequirement(committees) {
 
 function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const groups = getStandbyPeriodGroups(committees || []);
+  const committeesByDate = new Map();
+  (committees || []).forEach(committee => {
+    if (!committeesByDate.has(committee.date)) committeesByDate.set(committee.date, []);
+    committeesByDate.get(committee.date).push(committee);
+  });
   const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
   const assignedByDate = new Map();
   (committees || []).forEach(c => {
@@ -311,8 +316,11 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const periodStates = groups.map(group => {
     const assignedIds = assignedByDate.get(group.date) || new Set();
     const eligibleByStage = new Map(group.stageIds.map(stageLabel => {
-      const stageCommittees = group.committees.filter(c =>
-        String((state.examStages || []).find(item => item.id === c.stageId)?.label || c.grade || c.stageId) === String(stageLabel));
+      // A subject teacher is excluded from every standby pool that day if
+      // any exam in the same stage conflicts, even when that paper is in
+      // another non-overlapping period.
+      const stageCommittees = (committeesByDate.get(group.date) || [])
+        .filter(committee => isCommitteeInStandbyStage(committee, stageLabel));
       const candidates = [...teacherById.values()].filter(t =>
         !assignedIds.has(String(t.id)) &&
         teacherServesReleaseStage(t, stageLabel) &&
@@ -733,7 +741,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
     pinnedIds.forEach(id => {
       const teacher = uniqueTeachers.find(item => String(item.id) === id);
       const stageId = teacher && group.stageIds.find(candidateStageId => {
-        const stageCommittees = group.committees.filter(item =>
+        const stageCommittees = dayCommittees.filter(item =>
           isCommitteeInStandbyStage(item, candidateStageId));
         return !assignedStageIds.has(candidateStageId) &&
           teacherServesReleaseStage(teacher, candidateStageId) &&
@@ -749,7 +757,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
       tasks.push({ kind: 'standby-pinned', candidates: [id] });
     });
     group.stageIds.filter(stageId => !assignedStageIds.has(stageId)).forEach(stageId => {
-      const stageCommittees = group.committees.filter(item =>
+      const stageCommittees = dayCommittees.filter(item =>
         isCommitteeInStandbyStage(item, stageId));
       const candidates = uniqueTeachers.filter(teacher =>
         !pinnedIds.includes(String(teacher.id)) &&
