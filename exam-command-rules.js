@@ -289,15 +289,18 @@ function computeDailyStaffRequirement(committees) {
 
 function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const groups = getStandbyPeriodGroups(committees || []);
-  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [t.id, t]));
+  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
   const assignedByDate = new Map();
   (committees || []).forEach(c => {
     if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
-    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(id));
+    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(String(id)));
   });
+
   const byPeriod = {};
   const byDate = {};
   const requirementByDate = {};
+  const additionalByPeriod = {};
+  const additionalByDate = {};
   const shortages = [];
   const standbyRank = (a,b) =>
     (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
@@ -307,27 +310,30 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
 
   const periodStates = groups.map(group => {
     const assignedIds = assignedByDate.get(group.date) || new Set();
-    const eligible = [...teacherById.values()].filter(t =>
-      !assignedIds.has(t.id) &&
-      !ConstraintValidator.isExcused(t, group.date) &&
-      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-      // A specialist can be a standby for this period when at least one
-      // committee is compatible. The swap dialog still validates the exact
-      // target committee before allowing a replacement.
-      !group.committees.every(c => ConstraintValidator.isSubjectConflict(t, c))
-    );
+    const eligibleByStage = new Map(group.stageIds.map(stageLabel => {
+      const stageCommittees = group.committees.filter(c =>
+        String((state.examStages || []).find(item => item.id === c.stageId)?.label || c.grade || c.stageId) === String(stageLabel));
+      const candidates = [...teacherById.values()].filter(t =>
+        !assignedIds.has(String(t.id)) &&
+        teacherServesReleaseStage(t, stageLabel) &&
+        !ConstraintValidator.isExcused(t, group.date) &&
+        !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+        stageCommittees.some(c => !ConstraintValidator.isSubjectConflict(t, c))
+      );
+      return [stageLabel, candidates];
+    }));
+    const eligible = [...new Map([...eligibleByStage.values()].flat()
+      .map(t => [String(t.id), t])).values()];
     return {
-      group,
-      eligible,
-      eligibleById: new Map(eligible.map(t => [t.id, t])),
+      group, eligible, eligibleByStage,
+      eligibleById: new Map(eligible.map(t => [String(t.id), t])),
       pinnedIds: [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))],
-      chosen: [],
-      issues: []
+      chosen: [], stageAssignments: [], issues: []
     };
   });
 
-  // Allocate scarce and manually reserved periods first. This avoids consuming
-  // a teacher who is the only eligible standby for a later period on the same day.
+  // Solve the scarcest periods and stages first. The used set is per day, so
+  // one teacher cannot cover two standby duties on the same day.
   const statesByDate = new Map();
   periodStates.forEach(periodState => {
     const date = periodState.group.date;
@@ -341,40 +347,64 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       const aPinned = Math.min(a.pinnedIds.length, a.group.stageIds.length);
       const bPinned = Math.min(b.pinnedIds.length, b.group.stageIds.length);
       if (aPinned !== bPinned) return bPinned - aPinned;
-      const aSlots = Math.max(0, a.group.stageIds.length - aPinned);
-      const bSlots = Math.max(0, b.group.stageIds.length - bPinned);
-      const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots;
-      const bSlack = b.eligible.filter(t => !b.pinnedIds.includes(String(t.id))).length - bSlots;
-      return aSlack - bSlack ||
+      const slack = row => row.group.stageIds.reduce((sum, stage) =>
+        sum + (row.eligibleByStage.get(stage) || []).filter(t =>
+          !row.pinnedIds.includes(String(t.id))).length, 0) - row.group.stageIds.length;
+      return slack(a) - slack(b) ||
         a.group.startMin - b.group.startMin ||
         a.group.periodId.localeCompare(b.group.periodId);
     });
 
     dailyStates.forEach(periodState => {
-      const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
+      const { group, eligibleById, eligibleByStage, pinnedIds, chosen, stageAssignments, issues } = periodState;
       if (pinnedIds.length > group.stageIds.length) {
         issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
       }
+      const assignedStages = new Set();
       pinnedIds.forEach(id => {
-        const teacher = eligibleById.get(id);
+        const teacher = eligibleById.get(String(id));
         if (!teacher) {
-          issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
-        } else if (usedStandby.has(id)) {
-          issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
-        } else if (chosen.length < group.stageIds.length) {
-          chosen.push(teacher);
-          usedStandby.add(id);
+          issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(String(id))?.name || id));
+          return;
         }
+        if (usedStandby.has(String(id))) {
+          issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
+          return;
+        }
+        const stageLabel = group.stageIds.find(stage =>
+          !assignedStages.has(stage) &&
+          (eligibleByStage.get(stage) || []).some(item => String(item.id) === String(id))
+        );
+        if (!stageLabel) {
+          issues.push('المعلم المثبت لا يخدم أي مرحلة مطلوبة في هذه الفترة: ' + teacher.name);
+          return;
+        }
+        assignedStages.add(stageLabel);
+        chosen.push(teacher);
+        stageAssignments.push({ stageLabel, teacher });
+        usedStandby.add(String(id));
       });
 
-      eligible.filter(t => !pinnedIds.includes(String(t.id)) &&
-        !chosen.some(x => x.id === t.id) && !usedStandby.has(t.id))
-        .sort(standbyRank)
-        .slice(0, Math.max(0, group.stageIds.length - chosen.length))
-        .forEach(t => {
-          chosen.push(t);
-          usedStandby.add(t.id);
-        });
+      // Least-flexible stage first ensures a broad-scope teacher is not consumed
+      // before the only stage-specific standby candidate is assigned.
+      const pendingStages = group.stageIds.filter(stage => !assignedStages.has(stage))
+        .sort((a,b) =>
+          (eligibleByStage.get(a) || []).filter(t => !usedStandby.has(String(t.id))).length -
+          (eligibleByStage.get(b) || []).filter(t => !usedStandby.has(String(t.id))).length
+        );
+      pendingStages.forEach(stageLabel => {
+        const teacher = (eligibleByStage.get(stageLabel) || [])
+          .filter(t => !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id)))
+          .sort(standbyRank)[0];
+        if (!teacher) {
+          issues.push('لا يوجد احتياط مؤهل للمرحلة ' + stageLabel);
+          return;
+        }
+        assignedStages.add(stageLabel);
+        chosen.push(teacher);
+        stageAssignments.push({ stageLabel, teacher });
+        usedStandby.add(String(teacher.id));
+      });
 
       chosen.forEach(t => {
         if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
@@ -387,7 +417,11 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
         required: group.stageIds.length, stageIds: group.stageIds.slice(),
         committeeCount: group.committees.length,
-        teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }))
+        teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject })),
+        stageAssignments: stageAssignments.map(item => ({
+          stageLabel: item.stageLabel,
+          teacher: { id: item.teacher.id, name: item.teacher.name, nat: item.teacher.nat, subject: item.teacher.subject }
+        }))
       };
       byPeriod[group.key] = entry;
       byDate[date] = byDate[date] || [];
@@ -401,8 +435,37 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         });
       }
     });
+
+    // Additional standby remains a separate informational pool: it does not
+    // increase mandatory seats and can be used only after exact eligibility checks.
+    const basicIds = new Set(dailyStates.flatMap(row => row.chosen.map(t => String(t.id))));
+    const dateAdditional = new Map();
+    dailyStates.forEach(periodState => {
+      const extras = [...new Map([...periodState.eligibleByStage.values()].flat()
+        .filter(t => !basicIds.has(String(t.id)))
+        .map(t => [String(t.id), t])).values()]
+        .sort(standbyRank)
+        .map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }));
+      byPeriod[periodState.group.key].additionalTeachers = extras;
+      additionalByPeriod[periodState.group.key] = extras;
+      extras.forEach(teacher => {
+        const id = String(teacher.id);
+        if (!dateAdditional.has(id)) dateAdditional.set(id, { ...teacher, availablePeriods: [] });
+        dateAdditional.get(id).availablePeriods.push({
+          key: periodState.group.key,
+          periodId: periodState.group.periodId,
+          label: periodState.group.label
+        });
+      });
+    });
+    additionalByDate[date] = [...dateAdditional.values()];
   });
-  return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
+
+  return {
+    byPeriod, byDate, requirementByDate, shortages,
+    additionalByPeriod, additionalByDate,
+    ok: shortages.length === 0
+  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
@@ -562,6 +625,47 @@ function buildReleaseMapForEvents(events, assignments) {
     (event.matchSubjects || []).forEach(key => releaseMap[date].add(key));
   });
   return releaseMap;
+}
+
+function getTeacherStageIds(teacherObj) {
+  const fields = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
+  for (const field of fields) {
+    if (!teacherObj || !Object.prototype.hasOwnProperty.call(teacherObj, field)) continue;
+    const raw = teacherObj[field];
+    if (Array.isArray(raw)) return raw.map(item => {
+      const value = item && typeof item === 'object'
+        ? (item.id ?? item.stageId ?? item.gradeId ?? item.label ?? item.grade ?? item.name)
+        : item;
+      return String(value ?? '').trim();
+    }).filter(Boolean);
+    if (typeof raw === 'string') return raw.split(/[،,|]/).map(value => value.trim()).filter(Boolean);
+    if (raw && typeof raw === 'object') return Object.keys(raw).filter(key => raw[key] === true);
+    return [];
+  }
+  // Legacy teacher records stay in the core grades 9–11 pool. Grade 12 is
+  // excluded unless the administrator explicitly adds it to the teacher scope.
+  return ['grade9','grade10','grade11'];
+}
+
+function teacherServesReleaseStage(teacherObj, stageId) {
+  const values = getTeacherStageIds(teacherObj).map(value =>
+    String(value).trim().toLocaleLowerCase('ar'));
+  const stage = (state.examStages || []).find(item =>
+    String(item.id) === String(stageId) || String(item.label) === String(stageId));
+  const id = String(stage?.id || stageId || '');
+  const label = String(stage?.label || '');
+  const digits = id.match(/\d+/)?.[0] || '';
+  const aliases = new Set([id,label,digits].filter(Boolean)
+    .map(value => value.trim().toLocaleLowerCase('ar')));
+  if (label === 'تاسع') aliases.add('9');
+  if (label === 'عاشر') aliases.add('10');
+  if (label === 'حادي عشر') aliases.add('11');
+  if (label === 'ثاني عشر') aliases.add('12');
+  return values.some(value => {
+    if (aliases.has(value)) return true;
+    const match = value.match(/^(?:grade|stage|الصف)?\s*(9|10|11|12)$/i);
+    return !!match && aliases.has(match[1]);
+  });
 }
 
 function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
