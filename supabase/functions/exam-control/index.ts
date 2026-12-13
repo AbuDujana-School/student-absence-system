@@ -159,15 +159,19 @@ async function handle(req: Request): Promise<Response> {
       return reply(200, { ...data, updated_by: principal.name });
     }
 
-    if (body.action === "reset_exam_schedule" || body.action === "reset_exam_observers") {
-      if (!principal.isGeneralAdmin) return reply(403, { error: "تصفير بيانات الاختبارات متاح لمدير النظام العام فقط." });
-      const rpcName = body.action === "reset_exam_schedule"
-        ? "exam_control_reset_schedule"
-        : "exam_control_reset_observers";
-      const { data, error } = await db.rpc(rpcName, { p_actor: principal.name });
-      if (error) throw new Error("Unable to reset isolated exam-control data");
+    if (body.action === "reset_exam_observers") {
+      // Observer reset requires a fresh server-side check of the general
+      // administrator password through the Student Affairs authentication gate.
+      // Never allow the existing app session alone to bypass that second factor.
+      return reply(403, { error: "تصفير المراقبين يتطلب إعادة التحقق من كلمة مرور مدير النظام." });
+    }
+
+    if (body.action === "reset_exam_schedule") {
+      if (!principal.isGeneralAdmin) return reply(403, { error: "تصفير جدول الاختبارات متاح لمدير النظام العام فقط." });
+      const { data, error } = await db.rpc("exam_control_reset_schedule", { p_actor: principal.name });
+      if (error) throw new Error("Unable to reset isolated exam-control schedule");
       if (data?.frozen === true) return reply(423, { error: "قسم الاختبارات مجمّد. لا يمكن تنفيذ التصفير حتى إعادة تفعيله.", is_frozen: true });
-      if (data?.ok !== true) throw new Error("Exam-control reset was not confirmed");
+      if (data?.ok !== true) throw new Error("Exam schedule reset was not confirmed");
       return reply(200, { ...data, action: body.action });
     }
 
