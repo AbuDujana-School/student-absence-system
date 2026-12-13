@@ -6306,7 +6306,14 @@ test("manual monitor save exceptions release the manager lock and keep the local
   }, uid);
 
   await page.evaluate(() => {
-    StorageManager.save = () => { throw new Error("SIMULATED_LOCAL_SAVE_FAILURE"); };
+    // Exercise the actual quota/security failure path in the local recovery cache.
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "exam_control_local_cache_v1") {
+        throw new Error("SIMULATED_LOCAL_SAVE_FAILURE");
+      }
+      return originalSetItem.call(this, key, value);
+    };
   });
   await firstSelect.selectOption(teacherId);
 
