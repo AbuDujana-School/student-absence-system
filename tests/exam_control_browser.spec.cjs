@@ -6258,6 +6258,93 @@ test("an exam-control manager without general-admin status cannot approve a dist
 });
 
 
+test("distribution approval local-cache failures roll back and keep the proposal retryable", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.assignments = null;
+  payload.distributionDirty = true;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "approval-local-failure-" + (index + 1),
+      name: "مراقب اعتماد محلي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  const before = await page.evaluate(() => ({
+    assignments: structuredClone(state.assignments),
+    version: state.distributionVersion,
+    dirty: state.distributionDirty,
+    lastDistributedAt: state.lastDistributedAt,
+    audit: structuredClone(state.auditLog),
+    releaseMap: structuredClone(state.releaseMap),
+    releaseSchedule: structuredClone(state.gradingReleaseSchedule),
+    proposalCreatedAt: state.pendingDistributionProposal?.createdAt || null
+  }));
+  expect(before.proposalCreatedAt).toBeTruthy();
+
+  await page.evaluate(() => {
+    window.__examApprovalOriginalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "exam_control_local_cache_v1") {
+        throw new Error("SIMULATED_APPROVAL_LOCAL_SAVE_FAILURE");
+      }
+      return window.__examApprovalOriginalSetItem.call(this, key, value);
+    };
+  });
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect(page.locator("#edm-save-status")).toContainText("تعذر حفظ نسخة الاسترداد المحلية");
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+
+  const after = await page.evaluate(() => ({
+    assignments: structuredClone(state.assignments),
+    version: state.distributionVersion,
+    dirty: state.distributionDirty,
+    lastDistributedAt: state.lastDistributedAt,
+    audit: structuredClone(state.auditLog),
+    releaseMap: structuredClone(state.releaseMap),
+    releaseSchedule: structuredClone(state.gradingReleaseSchedule),
+    proposalCreatedAt: state.pendingDistributionProposal?.createdAt || null,
+    pendingCloudPayload: !!examCloudPendingPayload,
+    cloudSaving: !!examCloudSaving
+  }));
+  expect(after.assignments).toEqual(before.assignments);
+  expect(after.version).toBe(before.version);
+  expect(after.dirty).toBe(before.dirty);
+  expect(after.lastDistributedAt).toBe(before.lastDistributedAt);
+  expect(after.audit).toEqual(before.audit);
+  expect(after.releaseMap).toEqual(before.releaseMap);
+  expect(after.releaseSchedule).toEqual(before.releaseSchedule);
+  expect(after.proposalCreatedAt).toBe(before.proposalCreatedAt);
+  expect(after.pendingCloudPayload).toBe(false);
+  expect(after.cloudSaving).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+
+  await page.evaluate(() => {
+    Storage.prototype.setItem = window.__examApprovalOriginalSetItem;
+    delete window.__examApprovalOriginalSetItem;
+  });
+});
+
 test("manual monitor local-cache failures roll back safely and release the manager lock", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.assignments = null;
