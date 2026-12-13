@@ -967,8 +967,9 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
   controlGroupByStage.forEach((group, key) => {
     const selection = savedSelections[key];
     if (selection?.mode !== 'date' || eventByGroupStage.has(key)) return;
-    const latestExam = [...group.exams].sort((a,b) =>
-      a.date.localeCompare(b.date) || a.startMin - b.startMin).at(-1);
+    const orderedGroupExams = [...group.exams].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.startMin - b.startMin);
+    const latestExam = orderedGroupExams[orderedGroupExams.length - 1];
     eventByGroupStage.set(key, {
       groupId: group.groupId,
       groupLabel: group.groupLabel,
