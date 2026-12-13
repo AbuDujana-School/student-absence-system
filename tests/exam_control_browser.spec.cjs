@@ -5560,3 +5560,561 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
   expect(result.retainedSecond).not.toBeNull();
   expect(result.retainedSecond).not.toBe(result.retainedFirst);
 });
+
+
+function buildSynthetic75ExamAuditPayload(options = {}) {
+  const dates = ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24"];
+  const dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+  const stages = [
+    { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7, 8, 9, 10, 11, 12, 13, 14], sortOrder: 10, tone: "grade10" },
+    { id: "grade11", label: "حادي عشر", sections: 3, committeeNumbers: [15, 16, 17], sortOrder: 11, tone: "grade11" },
+    { id: "grade12", label: "ثاني عشر", sections: 2, committeeNumbers: [22, 23], sortOrder: 12, tone: "grade12" }
+  ];
+  const restricted = [
+    { subject: "الرياضيات", directoryGroup: "math" },
+    { subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" },
+    { subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" },
+    { subject: "اللغة الإنجليزية", directoryGroup: "english" },
+    { subject: "اللغة العربية", directoryGroup: "arabic" },
+    { subject: "التربية الإسلامية", directoryGroup: "islamic" },
+    { subject: "تقنية المعلومات", directoryGroup: "activities-it" },
+    { subject: "الرياضة المدرسية", directoryGroup: "activities-sports" },
+    { subject: "الفنون التشكيلية", directoryGroup: "activities-arts" },
+    { subject: "المهارات الموسيقية", directoryGroup: "activities-music" },
+    { subject: "المهارات الحياتية", directoryGroup: "activities-life-skills" }
+  ];
+  const teachers = Array.from({ length: 75 }, (_, index) => {
+    const profile = restricted[index] || { subject: "أخصائي", directoryGroup: "specialists" };
+    return {
+      id: "synthetic-" + String(index + 1).padStart(3, "0"),
+      name: "معلم وهمي " + String(index + 1).padStart(3, "0"),
+      nat: index % 2 === 0 ? "عماني" : "وافد",
+      subject: profile.subject,
+      directoryGroup: profile.directoryGroup,
+      nationalityNeedsReview: false,
+      classificationNeedsReview: false,
+      excludedDates: index === 74 ? [dates[2]] : []
+    };
+  });
+  const exams = [];
+  const g11ClassSettings = {};
+  const g11Selection = {};
+  const grade9Subjects = [
+    ["الرياضيات", ["الرياضيات"]],
+    ["اللغة العربية", ["اللغة العربية"]],
+    ["العلوم", ["العلوم"]],
+    ["التربية الإسلامية", ["التربية الإسلامية"]],
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]]
+  ];
+  const grade10Subjects = [
+    ["العلوم", ["العلوم"]],
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]],
+    ["الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية"]],
+    ["تقنية المعلومات", ["تقنية المعلومات"]],
+    ["المهارات الحياتية", ["المهارات الحياتية"]]
+  ];
+  const g11Plans = [
+    ["الرياضيات الأساسية", "الجغرافيا الاقتصادية", "الفيزياء", "التاريخ", "الأحياء"],
+    ["اللغة العربية", "اللغة الإنجليزية", "الكيمياء", "العلوم البيئية", "تقنية المعلومات"],
+    ["التربية الإسلامية", "الرياضة المدرسية", "العلوم", "الفنون التشكيلية", "المهارات الحياتية"],
+    ["اللغة العربية", "التاريخ", "الأحياء", "المهارات الموسيقية", "الفيزياء"],
+    ["اللغة الإنجليزية", "العلوم البيئية", "الجغرافيا الاقتصادية", "تقنية المعلومات", "المهارات الحياتية"]
+  ];
+  const grade12Subjects = [
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]],
+    ["اللغة العربية", ["اللغة العربية"]],
+    ["الدراسات الاجتماعية", ["الدراسات الاجتماعية"]],
+    ["العلوم", ["العلوم"]],
+    ["التربية الإسلامية", ["التربية الإسلامية"]]
+  ];
+  const makeExam = (id, stageId, grade, date, day, periodId, start, end, subject, subjKeys) => {
+    const startMin = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+    const endMin = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
+    return {
+      id, stageId, grade, day, date, periodId, start, end, startMin, endMin,
+      hours: (endMin - startMin) / 60, subject, subjKeys
+    };
+  };
+
+  dates.forEach((date, index) => {
+    const day = dayNames[index];
+    const g9 = grade9Subjects[index % grade9Subjects.length];
+    const g10 = grade10Subjects[index % grade10Subjects.length];
+    const g12 = grade12Subjects[index];
+    exams.push(makeExam("synthetic-g9-" + (index + 1), "grade9", "تاسع", date, day, "1", "08:00", "10:00", g9[0], g9[1]));
+    exams.push(makeExam("synthetic-g10-" + (index + 1), "grade10", "عاشر", date, day, "1", "08:00", "10:00", g10[0], g10[1]));
+    const g11Id = "synthetic-g11-" + (index + 1);
+    exams.push(makeExam(g11Id, "grade11", "حادي عشر", date, day, "1", "08:00", "10:00", "اختبارات متنوعة للحادي عشر", ["اختبارات متنوعة"]));
+    g11Selection[g11Id] = [15, 16, 17];
+    const plan = g11Plans[index];
+    g11ClassSettings[g11Id] = {
+      _mode: "varied",
+      "15": {
+        status: "groups", subject: "", start: "08:00", end: "10:00", periodId: "1",
+        groups: [
+          { id: g11Id + "-15-a", name: "المسار العلمي", subject: plan[0], room: "القاعة المشتركة" },
+          { id: g11Id + "-15-b", name: "المسار الأدبي", subject: plan[1], room: "القاعة المشتركة" }
+        ]
+      },
+      "16": {
+        status: "groups", subject: "", start: "08:00", end: "10:00", periodId: "1",
+        groups: [
+          { id: g11Id + "-16-a", name: "المجموعة أ", subject: plan[2], room: "قاعة أ" },
+          { id: g11Id + "-16-b", name: "المجموعة ب", subject: plan[3], room: "قاعة ب" }
+        ]
+      },
+      "17": {
+        status: "single", subject: plan[4], start: "08:00", end: "10:00", periodId: "1", groups: []
+      }
+    };
+    exams.push(makeExam("synthetic-g12-" + (index + 1), "grade12", "ثاني عشر", date, day, "2", "10:30", "12:30", g12[0], g12[1]));
+  });
+
+  if (options.includeScheduleOverlap) {
+    exams.push(makeExam(
+      "synthetic-g11-overlap", "grade11", "حادي عشر", dates[0], dayNames[0],
+      "1", "08:30", "10:30", "اختبار متداخل للشعبة", ["اللغة العربية"]
+    ));
+  }
+
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: stages,
+    examSchedule: exams,
+    g11Selection,
+    g11CommitteeSubjects: {},
+    g11ClassSettings,
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: null,
+    standbyByPeriod: {},
+    standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
+    standbyManualByPeriod: {},
+    lockedCommittees: {},
+    enableGradingRelease: true,
+    distributionDirty: true,
+    isDemoMode: false
+  };
+}
+
+test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 12, standby, correction release, fairness, printing and WhatsApp", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-19T20:00:00.000Z") });
+  const payload = buildSynthetic75ExamAuditPayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const scheduled = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const grade11 = committees.filter(item => item.stageId === "grade11");
+    return {
+      teachers: state.teachers.omani.length + state.teachers.expat.length,
+      committees: committees.length,
+      byGrade: Object.fromEntries(["grade9", "grade10", "grade11", "grade12"].map(id => [
+        id, committees.filter(item => item.stageId === id).length
+      ])),
+      grade11SplitRooms: grade11.filter(item => item.committeeNum === 16).length,
+      grade11SharedRoomMultiSubject: grade11.filter(item => item.committeeNum === 15 && (item.subjKeys || []).length >= 2).length,
+      grade12Afternoon: committees.filter(item => item.stageId === "grade12" && item.periodId === "2" && item.startMin >= 600).length,
+      examDates: [...new Set(committees.map(item => item.date))].sort()
+    };
+  });
+  expect(scheduled.teachers).toBe(75);
+  expect(scheduled.committees).toBe(100);
+  expect(scheduled.byGrade).toEqual({ grade9: 30, grade10: 40, grade11: 20, grade12: 10 });
+  expect(scheduled.grade11SplitRooms).toBe(10);
+  expect(scheduled.grade11SharedRoomMultiSubject).toBe(5);
+  expect(scheduled.grade12Afternoon).toBe(10);
+  expect(scheduled.examDates).toEqual(["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24"]);
+
+  const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
+  await runDistributionThroughManager(page);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 100
+  ), { timeout: 45000 }).toBe(true);
+
+  const audit = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const rosterById = new Map(roster.map(teacher => [teacher.id, teacher]));
+    const active = getActiveCommittees();
+    const assignments = state.assignments || [];
+    const releaseMap = state.releaseMap || {};
+    const byTeacherDate = new Set();
+    const assignedTeacherIds = new Set();
+    const violations = [];
+    let subjectConflicts = 0;
+    let correctionDayConflicts = 0;
+    let excuseConflicts = 0;
+    let duplicateSeats = 0;
+
+    assignments.forEach(committee => {
+      if (!committee.inv1 || !committee.inv2) {
+        violations.push("missing monitor seat " + committee.uid);
+        return;
+      }
+      if (committee.inv1.id === committee.inv2.id) duplicateSeats++;
+      [committee.inv1, committee.inv2].forEach(person => {
+        const teacher = rosterById.get(person.id);
+        if (!teacher) {
+          violations.push("monitor not in 75-person roster " + person.id);
+          return;
+        }
+        assignedTeacherIds.add(person.id);
+        const dayKey = person.id + "|" + committee.date;
+        if (byTeacherDate.has(dayKey)) violations.push("same teacher assigned twice on " + committee.date + ": " + person.name);
+        byTeacherDate.add(dayKey);
+        if (ConstraintValidator.isSubjectConflict(teacher, committee)) subjectConflicts++;
+        if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) correctionDayConflicts++;
+        if (ConstraintValidator.isExcused(teacher, committee.date)) excuseConflicts++;
+      });
+    });
+
+    const activeByPeriod = new Map();
+    active.forEach(committee => {
+      const key = getExamPeriodKey(committee);
+      if (!activeByPeriod.has(key)) activeByPeriod.set(key, []);
+      activeByPeriod.get(key).push(committee);
+    });
+    const periodRows = Object.values(state.standbyByPeriod || {}).map(period => {
+      const committees = activeByPeriod.get(period.key) || [];
+      const names = (period.teachers || []).map(teacher => teacher.name);
+      const ids = (period.teachers || []).map(teacher => teacher.id);
+      return {
+        date: period.date,
+        periodId: period.periodId,
+        required: period.required,
+        assigned: ids.length,
+        stageCount: (period.stageIds || []).length,
+        duplicateNames: new Set(names).size !== names.length,
+        sameDayMonitorOverlap: ids.some(id => byTeacherDate.has(id + "|" + period.date)),
+        subjectConflicts: (period.teachers || []).filter(teacher =>
+          committees.some(committee => ConstraintValidator.isSubjectConflict(teacher, committee))
+        ).length,
+        correctionDayConflicts: (period.teachers || []).filter(teacher =>
+          ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)
+        ).length,
+        excuseConflicts: (period.teachers || []).filter(teacher =>
+          ConstraintValidator.isExcused(teacher, period.date)
+        ).length
+      };
+    }).sort((a, b) => a.date.localeCompare(b.date) || String(a.periodId).localeCompare(String(b.periodId)));
+
+    const workload = state.teacherStats || [];
+    const hours = workload.map(teacher => Number(teacher.hours) || 0);
+    const days = workload.map(teacher => teacher.daysSet?.size || 0);
+    const afternoons = workload.map(teacher => Number(teacher.afternoonCount) || 0);
+    const mathTeacher = rosterById.get("synthetic-001");
+    const excusedTeacher = rosterById.get("synthetic-075");
+    const dayTwoMonitorIds = new Set(assignments.filter(item => item.date === "2026/12/21")
+      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean));
+    const dayTwoStandbyIds = (state.standbyByDate?.["2026/12/21"] || []).map(item => item.id);
+    const dayThreeMonitorIds = new Set(assignments.filter(item => item.date === "2026/12/22")
+      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean));
+    const dayThreeStandbyIds = (state.standbyByDate?.["2026/12/22"] || []).map(item => item.id);
+    return {
+      assignments: assignments.length,
+      completeSeats: assignments.filter(item => item.inv1 && item.inv2).length,
+      monitorSeats: assignments.length * 2,
+      assignedTeacherCount: assignedTeacherIds.size,
+      workloadTeacherCount: workload.length,
+      sameDayDuplicateCount: violations.filter(item => item.startsWith("same teacher assigned twice")).length,
+      missingRosterCount: violations.filter(item => item.startsWith("monitor not in 75-person roster")).length,
+      violations,
+      duplicateSeats,
+      subjectConflicts,
+      correctionDayConflicts,
+      excuseConflicts,
+      periodCount: periodRows.length,
+      periodRows,
+      standbyNames: periodRows.reduce((sum, row) => sum + row.assigned, 0),
+      standbyRequired: periodRows.reduce((sum, row) => sum + row.required, 0),
+      standbyComplete: periodRows.every(row => row.assigned === row.required),
+      standbyStageCounts: [...new Set(periodRows.map(row => row.stageCount))].sort(),
+      standbyDuplicateNames: periodRows.filter(row => row.duplicateNames).length,
+      standbySameDayMonitorOverlap: periodRows.filter(row => row.sameDayMonitorOverlap).length,
+      standbySubjectConflicts: periodRows.reduce((sum, row) => sum + row.subjectConflicts, 0),
+      standbyCorrectionConflicts: periodRows.reduce((sum, row) => sum + row.correctionDayConflicts, 0),
+      standbyExcuseConflicts: periodRows.reduce((sum, row) => sum + row.excuseConflicts, 0),
+      mathReleaseIncludesMath: (releaseMap["2026/12/21"] || new Set()).has("الرياضيات"),
+      mathTeacherHasDutyOnCorrectionDay: dayTwoMonitorIds.has(mathTeacher.id) || dayTwoStandbyIds.includes(mathTeacher.id),
+      mathTeacherEligibleLater: !ConstraintValidator.isGradingReleaseDay(mathTeacher, "2026/12/22", releaseMap),
+      excusedTeacherHasDutyOnExcusedDay: dayThreeMonitorIds.has(excusedTeacher.id) || dayThreeStandbyIds.includes(excusedTeacher.id),
+      hoursRange: [Math.min(...hours), Math.max(...hours)],
+      daysRange: [Math.min(...days), Math.max(...days)],
+      afternoonRange: [Math.min(...afternoons), Math.max(...afternoons)],
+      fairness: state.fairnessMetrics,
+      validation: state.lastValidation,
+      releaseRows: state.gradingReleaseSchedule || [],
+      grade12CommitteeCount: assignments.filter(item => item.stageId === "grade12").length,
+      grade11CommitteeCount: assignments.filter(item => item.stageId === "grade11").length
+    };
+  });
+
+  expect(audit.assignments).toBe(100);
+  expect(audit.completeSeats).toBe(100);
+  expect(audit.monitorSeats).toBe(200);
+  expect(audit.assignedTeacherCount).toBe(75);
+  expect(audit.workloadTeacherCount).toBe(75);
+  expect(audit.sameDayDuplicateCount).toBe(0);
+  expect(audit.missingRosterCount).toBe(0);
+  expect(audit.duplicateSeats).toBe(0);
+  expect(audit.subjectConflicts).toBe(0);
+  expect(audit.correctionDayConflicts).toBe(0);
+  expect(audit.excuseConflicts).toBe(0);
+  expect(audit.grade12CommitteeCount).toBe(10);
+  expect(audit.grade11CommitteeCount).toBe(20);
+  expect(audit.periodCount).toBe(10);
+  expect(audit.standbyNames).toBe(20);
+  expect(audit.standbyRequired).toBe(20);
+  expect(audit.standbyComplete).toBe(true);
+  expect(audit.standbyStageCounts).toEqual([1, 3]);
+  expect(audit.standbyDuplicateNames).toBe(0);
+  expect(audit.standbySameDayMonitorOverlap).toBe(0);
+  expect(audit.standbySubjectConflicts).toBe(0);
+  expect(audit.standbyCorrectionConflicts).toBe(0);
+  expect(audit.standbyExcuseConflicts).toBe(0);
+  expect(audit.mathReleaseIncludesMath).toBe(true);
+  expect(audit.mathTeacherHasDutyOnCorrectionDay).toBe(false);
+  expect(audit.mathTeacherEligibleLater).toBe(true);
+  expect(audit.excusedTeacherHasDutyOnExcusedDay).toBe(false);
+  expect(audit.fairness.safetyPct).toBe(100);
+  for (const key of ["hoursPct", "daysPct", "afternoonPct", "safetyPct"]) {
+    expect(Number.isFinite(audit.fairness[key])).toBe(true);
+    expect(audit.fairness[key]).toBeGreaterThanOrEqual(0);
+    expect(audit.fairness[key]).toBeLessThanOrEqual(100);
+  }
+  expect(audit.validation.ok).toBe(true);
+  expect(audit.validation.violations).toHaveLength(0);
+  expect(audit.releaseRows.length).toBeGreaterThan(0);
+
+  test.info().annotations.push({
+    type: "synthetic-75-audit",
+    description: "75 fictional teachers; 100 committees across grades 9–12; 200 monitor seats; 20 standby slots; five dates; Grade 11 room/subject variation; Grade 12 afternoon period."
+  });
+  console.log("[synthetic-75-audit-summary] " + JSON.stringify({
+    teachers: 75,
+    committees: audit.assignments,
+    monitorSeats: audit.monitorSeats,
+    grade11Committees: audit.grade11CommitteeCount,
+    grade12Committees: audit.grade12CommitteeCount,
+    standbySlots: audit.standbyNames,
+    fairness: audit.fairness,
+    workloadDays: audit.daysRange,
+    workloadHours: audit.hoursRange,
+    correctionReleaseProtected: !audit.mathTeacherHasDutyOnCorrectionDay,
+    excuseProtected: !audit.excusedTeacherHasDutyOnExcusedDay
+  }));
+
+  const reportDirectory = path.join(process.cwd(), "test-results", "exam-control-visual-check");
+  fs.mkdirSync(reportDirectory, { recursive: true });
+  fs.writeFileSync(path.join(reportDirectory, "synthetic-75-audit-summary.json"), JSON.stringify({
+    fixture: "75 fictional teachers / 4 grades / 5 exam dates",
+    schedule: scheduled,
+    integrity: {
+      completeSeats: audit.completeSeats,
+      monitorSeats: audit.monitorSeats,
+      assignedTeacherCount: audit.assignedTeacherCount,
+      subjectConflicts: audit.subjectConflicts,
+      correctionDayConflicts: audit.correctionDayConflicts,
+      excuseConflicts: audit.excuseConflicts,
+      duplicateSeats: audit.duplicateSeats,
+      sameDayDuplicateCount: audit.sameDayDuplicateCount
+    },
+    standby: {
+      periods: audit.periodCount,
+      assigned: audit.standbyNames,
+      required: audit.standbyRequired,
+      stageCounts: audit.standbyStageCounts,
+      duplicateNames: audit.standbyDuplicateNames,
+      sameDayMonitorOverlap: audit.standbySameDayMonitorOverlap
+    },
+    fairness: audit.fairness,
+    workload: { hoursRange: audit.hoursRange, daysRange: audit.daysRange, afternoonRange: audit.afternoonRange },
+    correctionRelease: { includesMath: audit.mathReleaseIncludesMath, protectedOnNextDay: !audit.mathTeacherHasDutyOnCorrectionDay },
+    excuseProtection: { excludedTeacherBlockedOnExcusedDate: !audit.excusedTeacherHasDutyOnExcusedDay },
+    validation: { ok: audit.validation.ok, violations: audit.validation.violations }
+  }, null, 2), "utf8");
+  await page.screenshot({ path: path.join(reportDirectory, "synthetic-75-results.png"), fullPage: true, animations: "disabled" });
+
+  await page.locator(".nav-tab[data-tab='results']").click();
+  await expect.poll(() => page.locator("#tbody-teachers [data-wa-teacher]").count()).toBe(75);
+  await page.evaluate(() => {
+    window.__syntheticClipboard = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: value => {
+        window.__syntheticClipboard.push(String(value));
+        return Promise.resolve();
+      } }
+    });
+  });
+  await page.locator("#tbody-teachers [data-wa-teacher]").first().click();
+  await expect.poll(() => page.evaluate(() => window.__syntheticClipboard.length)).toBe(1);
+  const individualMessage = await page.evaluate(() => window.__syntheticClipboard[0]);
+  expect(individualMessage).toContain("جدول مراقبة الاختبارات");
+  expect(individualMessage).toContain("المعلم:");
+  expect(individualMessage).toContain("معلم وهمي");
+  expect(individualMessage).not.toContain("undefined");
+
+  await page.evaluate(() => {
+    window.__syntheticPrintCount = 0;
+    window.__syntheticWhatsAppUrl = "";
+    window.print = () => { window.__syntheticPrintCount++; };
+    window.open = url => { window.__syntheticWhatsAppUrl = String(url); return null; };
+  });
+  const savesAfterAllocation = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator('[data-print-action="daily-comprehensive"]').click();
+  const dailyText = await page.locator("#print-area").innerText();
+  expect(dailyText).toContain("الكشف اليومي الشامل للمراقبة");
+  expect(dailyText).toContain("تاسع");
+  expect(dailyText).toContain("عاشر");
+  expect(dailyText).toContain("حادي عشر");
+  expect(dailyText).toContain("ثاني عشر");
+  expect(dailyText).toContain("احتياط");
+  expect(dailyText).toContain("معلم وهمي");
+  await expect.poll(() => page.evaluate(() => window.__syntheticPrintCount)).toBe(1);
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator('[data-print-action="whatsapp"]').click();
+  const waUrl = await page.evaluate(() => window.__syntheticWhatsAppUrl);
+  expect(waUrl).toContain("https://wa.me/?text=");
+  const waMessage = decodeURIComponent(waUrl.split("?text=")[1]);
+  expect(waMessage).toContain("المراقبون ليوم");
+  expect(waMessage).toContain("معلم وهمي");
+  expect(waMessage).not.toContain("لجنة رقم");
+  expect(waMessage).not.toContain("معلم غير موجود");
+
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  const detail = page.locator("#modal-print-center details").first();
+  await detail.locator("summary").click();
+
+  await page.locator('[data-print-mode="stages"]').click();
+  let printText = await page.locator("#print-area").innerText();
+  for (const label of ["تاسع", "عاشر", "حادي عشر", "ثاني عشر"]) expect(printText).toContain(label);
+
+  await page.locator('[data-print-mode="general"]').click();
+  printText = await page.locator("#print-area").innerText();
+  expect(printText).toContain("الكشف العام لجميع لجان");
+  expect(printText).toContain("الصف الثاني عشر");
+  expect(printText).toContain("الاحتياط");
+  expect(printText).toContain("معلم وهمي");
+
+  await page.locator('[data-print-mode="teachers"]').click();
+  printText = await page.locator("#print-area").innerText();
+  expect(printText).toContain("الكشف التفصيلي لأنصبة المعلمين");
+  expect(printText).toContain("كشف أيام التفريغ للتصحيح");
+  expect(printText).toContain("تفريغ لتصحيح");
+  expect(printText).toContain("75");
+
+  await page.locator('[data-print-mode="doors"]').click();
+  await expect(page.locator("#print-area .door-card")).toHaveCount(100);
+  printText = await page.locator("#print-area").innerText();
+  expect(printText).toContain("الصف الثاني عشر");
+
+  await page.locator('[data-print-mode="grade12"]').click();
+  printText = await page.locator("#print-area").innerText();
+  expect(printText).toContain("كشف مراقبة اختبارات الصف الثاني عشر");
+  expect(printText).toContain("احتياط الصف الثاني عشر حسب الفترة");
+  expect(printText).not.toContain("كشف مراقبة اختبارات الصف التاسع");
+  expect(printText).not.toContain("كشف مراقبة اختبارات الصف العاشر");
+  expect(printText).not.toContain("كشف مراقبة اختبارات الصف الحادي عشر");
+
+  await expect(page.locator("#exam-general-reports-export")).toBeVisible();
+  await page.locator("[data-exam-general-export='monitors']").click();
+  const monitorReport = await page.evaluate(() => ({
+    pages: document.querySelectorAll("#print-area .gmr-page").length,
+    text: document.getElementById("print-area").textContent
+  }));
+  expect(monitorReport.pages).toBe(8);
+  expect(monitorReport.text).toContain("التقرير العام للمراقبين");
+  expect(monitorReport.text).not.toContain("ثاني عشر");
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+  await page.locator("[data-exam-general-export='committees']").click();
+  const committeeReport = await page.evaluate(() => ({
+    pages: document.querySelectorAll("#print-area .cc-page").length,
+    text: document.getElementById("print-area").textContent
+  }));
+  expect(committeeReport.pages).toBe(3);
+  expect(committeeReport.text).toContain("الصف التاسع");
+  expect(committeeReport.text).toContain("الصف العاشر");
+  expect(committeeReport.text).toContain("الصف الحادي عشر");
+  expect(committeeReport.text).not.toContain("ثاني عشر");
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+  // Grade 12 is paid and separate, but overlapping time conflicts must still block ordinary reports.
+  await page.evaluate(() => {
+    const ordinary = state.assignments.find(item => item.stageId === "grade9" && item.date === "2026/12/20");
+    const paid = state.assignments.find(item => item.stageId === "grade12" && item.date === "2026/12/20");
+    if (!ordinary || !paid) throw new Error("Synthetic cross-grade fixtures are missing");
+    window.__syntheticSavedGrade12Monitor = paid.inv1;
+    paid.inv1 = { ...ordinary.inv1 };
+    const scheduleRow = state.examSchedule.find(item => item.stageId === "grade12" && item.date === "2026/12/20");
+    scheduleRow.start = "09:00";
+    scheduleRow.end = "11:00";
+    scheduleRow.startMin = 540;
+    scheduleRow.endMin = 660;
+  });
+  await page.locator("[data-exam-general-export='monitors']").click();
+  await expect(page.locator("#toast-container")).toContainText("تعارض توقيت مع تكليف الصف الثاني عشر");
+  await page.evaluate(() => {
+    const paid = state.assignments.find(item => item.stageId === "grade12" && item.date === "2026/12/20");
+    paid.inv1 = window.__syntheticSavedGrade12Monitor;
+    const scheduleRow = state.examSchedule.find(item => item.stageId === "grade12" && item.date === "2026/12/20");
+    scheduleRow.start = "10:30";
+    scheduleRow.end = "12:30";
+    scheduleRow.startMin = 630;
+    scheduleRow.endMin = 750;
+  });
+
+  await page.evaluate(() => {
+    const monitor = state.assignments.find(item => item.stageId === "grade9" && item.date === "2026/12/20").inv1;
+    const period = Object.values(state.standbyPlan.byPeriod).find(item => item.date === "2026/12/20" && item.periodId === "1");
+    window.__syntheticOriginalStandbyTeachers = period.teachers.slice();
+    period.teachers.push({ ...monitor });
+  });
+  await page.locator("[data-exam-general-export='monitors']").click();
+  await expect(page.locator("#toast-container")).toContainText("مُسجل مراقباً واحتياطياً");
+  await page.evaluate(() => {
+    const period = Object.values(state.standbyPlan.byPeriod).find(item => item.date === "2026/12/20" && item.periodId === "1");
+    period.teachers = window.__syntheticOriginalStandbyTeachers;
+  });
+
+  const duplicateGuard = await page.evaluate(() => {
+    const first = state.assignments.find(item => item.stageId === "grade9" && item.date === "2026/12/20");
+    const second = state.assignments.find(item => item.stageId === "grade10" && item.date === "2026/12/20");
+    const original = second.inv1;
+    second.inv1 = { ...first.inv1 };
+    const result = ConstraintValidator.validateSchedule(state.assignments, state.releaseMap);
+    second.inv1 = original;
+    return result.violations;
+  });
+  expect(duplicateGuard.some(message => message.includes("أكثر من لجنة في اليوم نفسه"))).toBe(true);
+
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesAfterAllocation);
+  await page.screenshot({
+    path: path.join(process.cwd(), "test-results", "exam-control-visual-check", "synthetic-75-print-center.png"),
+    fullPage: true,
+    animations: "disabled"
+  });
+});
+
+test("75-teacher synthetic schedule conflict blocks the Grade 11 schedule before distribution", async ({ page }) => {
+  const payload = buildSynthetic75ExamAuditPayload({ includeScheduleOverlap: true });
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-schedule").click();
+  await page.locator('[data-schedule-stage="grade11"]').click();
+  await expect(page.locator("#schedule-save-status")).toContainText("تعارض زمني للشعبة");
+  await expect(page.locator("#btn-schedule-save")).toBeDisabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
