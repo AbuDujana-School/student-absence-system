@@ -552,10 +552,21 @@
     const currentSave = ++saveSequence;
     setStatus('جارٍ حفظ التعديل سحابياً...', 'busy');
     renderManager();
-    StorageManager.save();
-    const result = await flushExamCloudSave();
+    let result = null;
+    try {
+      StorageManager.save();
+      result = await flushExamCloudSave();
+    } catch (error) {
+      result = {
+        ok: false,
+        error: error?.message || 'حدث خطأ غير متوقع أثناء حفظ التعديل اليدوي.'
+      };
+    } finally {
+      // A rejected promise must not leave the manual editor permanently locked.
+      // Only the newest save request owns the shared lock.
+      if (currentSave === saveSequence) saving = false;
+    }
     if (currentSave !== saveSequence) return;
-    saving = false;
     if (result?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
       recomputeDerivedState();
       renderAll();
