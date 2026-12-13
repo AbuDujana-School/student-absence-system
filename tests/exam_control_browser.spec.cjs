@@ -928,7 +928,7 @@ test("committee print gates block an unresolved general correction-release plan 
 });
 
 
-test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
+test("manual monitor assignment can complete all committee seats while unresolved coverage remains visible", async ({ page }) => {
   const teachers = Array.from({ length: 5 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
@@ -989,6 +989,8 @@ test("manual monitor assignment can complete the committee plan with a reserve w
       !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
     ),
     validationOk: state.lastValidation?.ok === true,
+    releasePlanOk: state.gradingReleasePlanOk === true,
+    releaseUnresolved: state.gradingReleaseUnresolved || [],
     standbyOk: state.standbyPlan?.ok === true,
     standbyShortages: state.standbyPlan?.shortages || []
   }));
@@ -997,26 +999,13 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   expect(manualState.lastDistributedAt).toBeTruthy();
   expect(manualState.seatsComplete).toBe(true);
   expect(manualState.validationOk).toBe(true);
+  expect(manualState.releasePlanOk).toBe(false);
+  expect(manualState.releaseUnresolved.length).toBeGreaterThan(0);
   expect(manualState.standbyOk).toBe(false);
   expect(manualState.standbyShortages.length).toBeGreaterThan(0);
-
-  await page.evaluate(() => {
-    window.__examPrintCalls = 0;
-    window.print = () => { window.__examPrintCalls += 1; };
-  });
-  await page.locator("#edm-close").click();
-  await page.locator("#btn-print-menu").click();
-  await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
-  await page.locator("#print-center-date-from").fill("2026-12-20");
-  await page.locator("#print-center-date-to").fill("2026-12-20");
-
-  await page.locator("[data-print-action='daily-comprehensive']").click();
-  await expect(page.locator("#print-gate-list [data-print-gate='standby']")).toHaveAttribute("data-blocking", "true");
-  await expect(page.locator("#toast-container")).toContainText("الطباعة متوقفة لهذا الكشف");
-
-  await page.locator("[data-print-action='monitors']").click();
-  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
-  await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
+  // A manually complete committee list remains saved and visible, but the
+  // unresolved day-coverage proof blocks committee reports until staffing is
+  // sufficient; report-specific standby gates are exercised separately above.
 });
 
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
