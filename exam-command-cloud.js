@@ -538,6 +538,8 @@ async function bootExamCloud() {
     applyExamReadOnlyMode();
     const scheduleNav = document.getElementById('nav-exam-schedule');
     if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
+    const gradingReleaseNav = document.getElementById('nav-exam-grading-release');
+    if (gradingReleaseNav) gradingReleaseNav.classList.toggle('hidden', examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE);
     const securityNav = document.getElementById('nav-exam-security');
     if (securityNav) securityNav.classList.toggle(
       'hidden',
@@ -796,7 +798,7 @@ function applyExamReadOnlyMode() {
   if (readOnly) {
     // Lock every editable control inside the stage panel, including the
     // Grade 11 subject selectors (not only the committee checkboxes).
-    document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea').forEach(control => {
+    document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea,#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     });
@@ -825,7 +827,7 @@ function applyExamReadOnlyMode() {
 document.addEventListener('click', (event) => {
   if (examCloudAccess?.canManage === true) return;
   const blocked = event.target?.closest?.([
-    '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','[data-tab="teachers"]',
+    '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','#nav-exam-grading-release','[data-tab="grading-release"]','#tab-grading-release input','#tab-grading-release select','#tab-grading-release button','[data-tab="teachers"]',
     '[data-swap-uid]','[data-confirm-swap]','[data-comm-pick]',
     '#btn-g11-default','[data-g11-all]','[data-g11-none]','[data-g11-track-all]',
     '#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
@@ -835,7 +837,7 @@ document.addEventListener('click', (event) => {
     '#btn-save-excuse','#btn-clear-excuse','#btn-confirm-preview',
     '#btn-export-json','#btn-export-csv','#input-import-json',
     '#btn-select-visible','#btn-unselect-all','#chk-grading-release',
-    '#nav-exam-schedule','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
+    '#nav-exam-schedule','#nav-exam-grading-release','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
     '[data-update-stage]','[data-remove-exam]'
   ].join(','));
   if (blocked) {
