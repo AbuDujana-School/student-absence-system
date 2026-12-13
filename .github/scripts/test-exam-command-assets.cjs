@@ -30,7 +30,7 @@ assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abo
   cloud.includes('clearTimeout(requestTimeout)'),
   'Cloud save requests must have a finite timeout and release their timer on every outcome');
 
-const stylesheetHref = './exam-command.css?v=20261213-general-release-proposal-2';
+const stylesheetHref = './exam-command.css?v=20261213-manual-release-manager-2';
 const coreScriptHref = './exam-command-core.js?v=20261213-teacher-stage-scope-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261213-release-metric-cache-1';
