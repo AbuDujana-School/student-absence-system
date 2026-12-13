@@ -1093,6 +1093,7 @@ const ConstraintValidator = {
           requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
         }
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
+        if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) violations.push(`المعلم (${inv.name}) لا يخدم المرحلة ${c.grade || c.stageId} في ${c.committeeLabel}`);
         if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
         if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
         const key = `${inv.id}|${c.date}`;
