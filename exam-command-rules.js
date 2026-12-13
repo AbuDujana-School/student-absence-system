@@ -375,6 +375,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         !assignedIds.has(t.id) &&
         teacherServesReleaseStage(t, stageId) &&
         !ConstraintValidator.isExcused(t, group.date) &&
+        !isCoreTeacherUnavailableOnDate(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
         !group.committees.filter(c => String(c.stageId || c.grade) === String(stageId))
           .some(c => ConstraintValidator.isSubjectConflict(t, c))
@@ -867,6 +868,7 @@ const ConstraintValidator = {
         ));
         const available = roster.filter(teacher =>
           !this.isExcused(teacher, date) &&
+          !isCoreTeacherUnavailableOnDate(teacher, date) &&
           !this.isGradingReleaseDay(teacher, date, map) &&
           !pinnedStandbyIds.has(String(teacher.id)) &&
           !this.isSubjectConflict(teacher, committee) &&
@@ -900,6 +902,7 @@ const ConstraintValidator = {
           );
           const eligibleIds = new Set(roster.filter(teacher =>
             !this.isExcused(teacher, date) &&
+            !isCoreTeacherUnavailableOnDate(teacher, date) &&
             !this.isGradingReleaseDay(teacher, date, map) &&
             !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
             teacherServesReleaseStage(teacher, stageId)
