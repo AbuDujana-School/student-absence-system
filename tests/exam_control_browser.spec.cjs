@@ -4697,10 +4697,12 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.engineModules).toBe(true);
   expect(result.noAutoRelease).toBe(true);
   expect(result.separateArabicStages).toBe(true);
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#edm-grading-release-rows")).toContainText("اللغة العربية");
-  await expect(page.locator("#edm-grading-release-rows")).toContainText("ثاني عشر");
-  const biologyNinthRow = page.locator("#edm-grading-release-rows tr")
+  await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
+  await page.locator("#nav-exam-grading-release").click();
+  await expect(page.locator("#tab-grading-release")).toBeVisible();
+  await expect(page.locator("#grading-release-control-rows")).toContainText("اللغة العربية");
+  await expect(page.locator("#grading-release-control-rows")).toContainText("ثاني عشر");
+  const biologyNinthRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "الأحياء" })
     .filter({ hasText: "تاسع" })
     .first();
