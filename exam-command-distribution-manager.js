@@ -571,7 +571,7 @@
     // Capture before legacy bubble handlers, so the button opens this manager
     // instead of immediately executing an entire-period allocation.
     document.addEventListener('click', event => {
-      const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun');
+      const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');
       if (!trigger) return;
       event.preventDefault();
       event.stopImmediatePropagation();
