@@ -6042,7 +6042,8 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   await page.locator('[data-print-mode="doors"]').click();
   await expect(page.locator("#print-area .door-card")).toHaveCount(100);
   printText = await page.locator("#print-area").innerText();
-  expect(printText).toContain("الصف الثاني عشر");
+  expect(printText).toContain("12/1");
+  expect(printText).toContain("12/2");
   console.log("[synthetic-75-audit-step] door-card print passed");
 
   await reopenOtherPrints();
