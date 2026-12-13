@@ -3343,7 +3343,7 @@ function buildSubjectFamilyEligibilityPayload() {
   ];
   const teachers = [
     ...restricted,
-    ...Array.from({ length: 16 }, (_, index) => ({
+    ...Array.from({ length: 18 }, (_, index) => ({
       id: `family-general-${index + 1}`,
       name: `معلم عام ${index + 1}`,
       subject: "أخصائي",
@@ -6145,6 +6145,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-date-list [data-edm-date]").first().click();
@@ -6441,7 +6442,19 @@ test("computed correction-release map keeps each department entitlement scoped t
     };
     const plan = ConstraintValidator.buildReleaseMap(
       [exam],
-      [legacyScienceTeacher, grade12ScienceTeacher]
+      [
+        legacyScienceTeacher,
+        grade12ScienceTeacher,
+        ...Array.from({ length: 3 }, (_, index) => ({
+          id: "grade12-general-monitor-" + (index + 1),
+          name: "مراقب عام للثاني عشر " + (index + 1),
+          nat: index % 2 ? "وافد" : "عماني",
+          subject: "أخصائي",
+          directoryGroup: "specialists",
+          stageIds: ["grade12"],
+          excludedDates: []
+        }))
+      ]
     );
     const releaseDate = plan.scheduleRows.find(row =>
       row.groupId === "science" && row.stageId === "grade12"
