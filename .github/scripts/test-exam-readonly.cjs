@@ -89,3 +89,7 @@ assert.match(
 );
 
 console.log('Exam Control read-only interaction regression tests passed.');
+
+assert.match(readOnlySource,
+  /querySelectorAll\(['"]#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button['"]\)/,
+  'Read-only mode must separately disable correction-release workspace controls');
