@@ -1,5 +1,5 @@
-// 2026-12-13: refresh non-blocking confirmation and coordinated correction-release planning.
-const CACHE_NAME = 'abudujana-app-v179';
+// 2026-12-13: add administrator-controlled correction-release planning.
+const CACHE_NAME = 'abudujana-app-v180';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261213-general-release-proposal-2',
+  './exam-command.css?v=20261213-manual-release-manager-2',
   './exam-command-core.js?v=20261213-teacher-stage-scope-2',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261213-release-metric-cache-1',
@@ -38,7 +38,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261213-additional-standby-1',
   './exam-command-cloud.js?v=20261213-local-cache-failure-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
-  './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1'
+  './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1',
+  './exam-command-grading-release.js?v=20261213-manual-release-manager-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v100';
 function fetchWithTimeout(request, timeoutMs = 7000) {

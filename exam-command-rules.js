@@ -626,6 +626,55 @@ function getExamReleaseEntitlements(exam) {
   return result;
 }
 
+
+function getExamReleaseControlEntitlements(exam) {
+  const keys = [...new Set((Array.isArray(exam?.subjKeys) ? exam.subjKeys : [])
+    .map(value => String(value || '').trim()).filter(Boolean))];
+  const subject = String(exam?.subject || '').trim();
+  const has = value => keys.includes(value) || subject.includes(value) ||
+    keys.some(key => key.includes(value));
+  const automatic = getExamReleaseEntitlements(exam);
+  const result = new Map(automatic.map(item => [item.groupId, { ...item, defaultEligible: true }]));
+  const add = (groupId, groupLabel, matchSubjects) => {
+    if (!result.has(groupId)) result.set(groupId, {
+      groupId, groupLabel, matchSubjects, defaultEligible: false
+    });
+  };
+
+  // Keep subjects that are deliberately not auto-entitled visible to the
+  // administrator. They remain "no release" unless the administrator opts in.
+  if (['الفيزياء','الكيمياء','الأحياء','العلوم البيئية','العلوم']
+      .some(token => has(token))) {
+    add('science', 'معلمو العلوم',
+      ['العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)']);
+  }
+  if (['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية']
+      .some(token => has(token))) {
+    add('social', 'معلمو الدراسات الاجتماعية',
+      ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)', 'الدراسات الاجتماعية']);
+  }
+
+  // A configured, real subject that has no department rule can still be
+  // managed explicitly using the same exact-subject compatibility fallback.
+  if (!result.size) {
+    const excludedOnly = new Set([
+      'الأحياء','العلوم','التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية',
+      'الدراسات الاجتماعية','هذا وطني'
+    ]);
+    const fallback = keys.find(key => !excludedOnly.has(key) &&
+      !['غير محدد','اختبار عجز تجريبي'].includes(key));
+    if (fallback) {
+      result.set('subject:' + fallback, {
+        groupId: 'subject:' + fallback,
+        groupLabel: 'معلمو ' + fallback,
+        matchSubjects: [fallback],
+        defaultEligible: false
+      });
+    }
+  }
+  return [...result.values()];
+}
+
 function addDaysToExamDate(dateKey, days) {
   const parts = String(dateKey || '').replace(/-/g, '/').split('/');
   if (parts.length !== 3) return '';
@@ -843,56 +892,91 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     }
   });
 
-  // One entitlement per subject department and stage, based on its latest
-  // qualifying examination in that stage. This avoids multiple releases for
-  // earlier papers in the same subject family.
-  const eventByGroupStage = new Map();
+
+  const controlGroupByStage = new Map();
   uniqueExams.forEach(exam => {
-    getExamReleaseEntitlements(exam).forEach(policy => {
-      const stageId = String(exam.stageId || exam.grade || 'unknown');
+    const stageId = String(exam.stageId || exam.grade || 'unknown');
+    const stageLabel = String(exam.grade ||
+      (state.examStages || []).find(stage => stage.id === stageId)?.label || stageId);
+    getExamReleaseControlEntitlements(exam).forEach(policy => {
       const key = policy.groupId + '|' + stageId;
-      const existing = eventByGroupStage.get(key);
-      const examDate = String(exam.date || '');
-      const examOrder = Number(exam.startMin) || 0;
-      if (!existing || examDate > existing.examDate ||
-        (examDate === existing.examDate && examOrder > existing.examStartMin)) {
-        eventByGroupStage.set(key, {
-          groupId: policy.groupId,
-          groupLabel: groupLabels[policy.groupId] || policy.groupLabel,
-          stageId,
-          stageLabel: String(exam.grade || (state.examStages || []).find(stage => stage.id === stageId)?.label || stageId),
-          examDate,
-          examStartMin: examOrder,
-          examLabel: (exam.subject || policy.groupLabel) + ' — الصف ' + (exam.grade || stageId),
-          examDateLabel: (exam.day ? exam.day + ' ' : '') + examDate,
-          matchSubjects: [...new Set(policy.matchSubjects || [])]
-        });
-      } else if (existing && examDate === existing.examDate) {
-        existing.matchSubjects = [...new Set([
-          ...(existing.matchSubjects || []),
-          ...(policy.matchSubjects || [])
-        ])];
-        const label = (exam.subject || policy.groupLabel) + ' — الصف ' + (exam.grade || stageId);
-        if (!existing.examLabel.includes(label)) existing.examLabel += ' / ' + label;
+      let group = controlGroupByStage.get(key);
+      if (!group) {
+        group = {
+          key, groupId: policy.groupId, groupLabel: policy.groupLabel,
+          stageId, stageLabel, subjects: [], exams: [], matchSubjects: new Set(),
+          latestExamDate: ''
+        };
+        controlGroupByStage.set(key, group);
       }
+      const examSubject = String(exam.subject || policy.groupLabel || '').trim();
+      if (examSubject && !group.subjects.includes(examSubject)) group.subjects.push(examSubject);
+      group.exams.push({
+        subject: examSubject,
+        date: String(exam.date || ''),
+        day: String(exam.day || ''),
+        startMin: Number(exam.startMin) || 0
+      });
+      (policy.matchSubjects || []).forEach(value => group.matchSubjects.add(String(value)));
+      if (String(exam.date || '') > group.latestExamDate) group.latestExamDate = String(exam.date || '');
     });
   });
+  const savedSelections = state.gradingReleaseSelections &&
+    typeof state.gradingReleaseSelections === 'object' && !Array.isArray(state.gradingReleaseSelections)
+    ? state.gradingReleaseSelections : {};
 
-  const events = [...eventByGroupStage.values()]
-    .sort((a, b) => a.examDate.localeCompare(b.examDate) ||
-      a.groupId.localeCompare(b.groupId) || a.stageId.localeCompare(b.stageId));
+
+  // Only administrator-confirmed dates create release reservations. An absent
+  // selection or an explicit "none" keeps every eligible teacher available
+  // for monitoring; the automatic planner no longer releases teachers silently.
+  const events = [];
+  controlGroupByStage.forEach((group, key) => {
+    const selection = savedSelections[key];
+    if (selection?.mode !== 'date') return;
+    const orderedGroupExams = [...group.exams].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.startMin - b.startMin);
+    const latestExam = orderedGroupExams[orderedGroupExams.length - 1];
+    events.push({
+      eventKey: key,
+      groupId: group.groupId,
+      groupLabel: group.groupLabel,
+      stageId: group.stageId,
+      stageLabel: group.stageLabel,
+      examDate: group.latestExamDate,
+      examStartMin: latestExam?.startMin || 0,
+      examLabel: group.subjects.join(' / ') + ' — الصف ' + group.stageLabel,
+      examDateLabel: group.latestExamDate,
+      matchSubjects: [...group.matchSubjects],
+      manualReleaseDate: String(selection.releaseDate || '')
+    });
+  });
+  events.sort((a, b) => a.examDate.localeCompare(b.examDate) ||
+    a.groupId.localeCompare(b.groupId) || a.stageId.localeCompare(b.stageId));
 
   const dateRank = new Map(candidateDates.map((date, index) => [date, index]));
+  const manualIssues = [];
   events.forEach(event => {
     event.candidateDates = candidateDates.filter(date => date > event.examDate);
     if (!event.candidateDates.length) event.candidateDates = [postScheduleDate];
     event.firstCandidateDate = event.candidateDates[0];
     event.firstCandidateRank = dateRank.get(event.firstCandidateDate) ?? candidateDates.length;
+    const selection = savedSelections[event.eventKey];
+    if (selection?.mode === 'date') {
+      const selectedDate = String(selection.releaseDate || '');
+      if (!event.candidateDates.includes(selectedDate)) {
+        manualIssues.push({
+          key: event.eventKey,
+          groupLabel: event.groupLabel,
+          stageLabel: event.stageLabel,
+          reason: 'تاريخ التفريغ المحدد يجب أن يكون بعد آخر اختبار مستحق لهذه المجموعة وضمن أيام الجدول.'
+        });
+      } else {
+        event.manualReleaseDate = selectedDate;
+      }
+    }
   });
 
-  if (!events.length) return { ok: true, releaseMap: {}, scheduleRows: [], diagnostics: { events: 0, moved: 0, shortages: [], dayMetrics: [] } };
-
-  const assignments = events.map(event => event.firstCandidateDate);
+  const assignments = events.map(event => event.manualReleaseDate || event.firstCandidateDate);
   const reserveTarget = 2;
   const minimumGap = Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2));
 
@@ -990,6 +1074,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     let bestScore = current.score;
     for (let eventIndex = 0; eventIndex < events.length; eventIndex++) {
       const event = events[eventIndex];
+      if (event.manualReleaseDate) continue;
       for (const date of event.candidateDates) {
         if (date === assignments[eventIndex]) continue;
         const trial = assignments.slice();
@@ -1007,7 +1092,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     // Common candidate dates preserve each entitlement's "after its own exam"
     // condition, while the spacing validator protects non-combinable policies.
     for (const eventIndexes of eventIndexesByGroup.values()) {
-      if (!eventIndexes.length) continue;
+      if (!eventIndexes.length || eventIndexes.some(index => events[index].manualReleaseDate)) continue;
       const commonDates = events[eventIndexes[0]].candidateDates.filter(date =>
         eventIndexes.every(index => events[index].candidateDates.includes(date))
       );
@@ -1049,21 +1134,57 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       stageLabel: event.stageLabel,
       matchSubjects: event.matchSubjects,
       examLabel: event.examLabel,
+      examDate: event.examDate,
       examDateLabel: event.examDateLabel,
+      eventKey: event.eventKey,
+      manual: !!event.manualReleaseDate,
       delayDays: Math.max(0, releaseRank - event.firstCandidateRank)
     };
   }).sort((a, b) => a.releaseIdx - b.releaseIdx ||
     a.groupLabel.localeCompare(b.groupLabel) || a.stageLabel.localeCompare(b.stageLabel));
 
+  const scheduledByKey = new Map(scheduleRows.map(row => [row.eventKey, row]));
+  const controlRows = [...controlGroupByStage.values()].map(group => {
+    const selection = savedSelections[group.key];
+    const scheduled = scheduledByKey.get(group.key) || null;
+    const mode = selection?.mode === 'date' ? 'date' : 'none';
+    const examRows = [...group.exams].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.startMin - b.startMin);
+    return {
+      key: group.key,
+      groupId: group.groupId,
+      groupLabel: group.groupLabel,
+      stageId: group.stageId,
+      stageLabel: group.stageLabel,
+      subjectLabel: group.subjects.join('، '),
+      examDate: scheduled?.examDate || group.latestExamDate,
+      examDetails: examRows.map(item => ({
+        subject: item.subject, date: item.date, day: item.day
+      })),
+      defaultEligible: false,
+      mode,
+      releaseDate: mode === 'none' ? '' :
+        mode === 'date' ? String(selection?.releaseDate || '') : String(scheduled?.releaseDate || ''),
+      suggestedDate: '',
+      allowedDates: candidateDates.filter(date => date > group.latestExamDate),
+      invalid: manualIssues.some(issue => issue.key === group.key)
+    };
+  }).sort((a,b) =>
+    (state.examStages || []).findIndex(stage => stage.id === a.stageId) -
+      (state.examStages || []).findIndex(stage => stage.id === b.stageId) ||
+    a.subjectLabel.localeCompare(b.subjectLabel, 'ar'));
+
   return {
     releaseMap,
     scheduleRows,
-    ok: current.shortageTotal === 0 && current.spacingPenalty === 0,
+    controlRows,
+    ok: current.shortageTotal === 0 && current.spacingPenalty === 0 && manualIssues.length === 0,
     diagnostics: {
       events: events.length,
       moved: scheduleRows.filter(row => row.delayDays > 0).length,
       shortages: current.dayMetrics.filter(day => day.shortage > 0),
       dayMetrics: current.dayMetrics,
+      manualIssues,
       reserveTarget,
       totalDelay: current.delay,
       spacingPenalty: current.spacingPenalty

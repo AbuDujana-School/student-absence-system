@@ -88,4 +88,10 @@ assert.match(
   'Read-only mode must be re-applied after Grade 11 dynamic controls are rendered'
 );
 
+assert.match(
+  guard,
+  /querySelectorAll\(['"]#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button['"]\)/,
+  'Read-only mode must separately disable correction-release workspace controls'
+);
+
 console.log('Exam Control read-only interaction regression tests passed.');

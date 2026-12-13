@@ -90,3 +90,40 @@ Deno.test("rejects a configured Grade 12 section-count mismatch", () => {
   };
   assert(!validExamPayload(payload), "The section count must continue to match the committee registry.");
 });
+
+Deno.test("accepts optional manual correction-release dates and no-release choices", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseSelections = {
+    "math|grade9": { mode: "date", releaseDate: "2026/12/22" },
+    "science|grade10": { mode: "none" },
+  };
+  assert(validExamPayload(payload), "Valid manual dates and no-release choices must pass payload validation.");
+});
+
+Deno.test("keeps older v6 payloads valid when correction-release selections are absent", () => {
+  assert(validExamPayload(basePayload()), "The new optional field must not invalidate existing v6 backups.");
+});
+
+Deno.test("rejects malformed correction-release selection values", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseSelections = {
+    "math|grade9": { mode: "date", releaseDate: "2026/02/31" },
+  };
+  assert(!validExamPayload(payload), "Impossible calendar dates must be rejected.");
+});
+
+Deno.test("rejects unknown correction-release selection modes", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseSelections = {
+    "math|grade9": { mode: "automatic" },
+  };
+  assert(!validExamPayload(payload), "Only explicit date and no-release choices are valid.");
+});
+
+Deno.test("rejects malformed correction-release selection keys", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseSelections = {
+    "": { mode: "none" },
+  };
+  assert(!validExamPayload(payload), "Every selection must identify a material group and stage.");
+});
