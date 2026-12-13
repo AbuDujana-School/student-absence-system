@@ -4561,7 +4561,7 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-test("general distribution rules are date-independent, stage-aware and preserve mobile standby", async ({ page }) => {
+test("correction release is chosen independently for each subject and stage", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const savesBeforeRules = calls.filter(call => call.action === "save_state").length;
@@ -4569,80 +4569,70 @@ test("general distribution rules are date-independent, stage-aware and preserve 
   const result = await page.evaluate(() => {
     state.examStages = [
       { id: "grade9", label: "تاسع", sortOrder: 9 },
-      { id: "grade10", label: "عاشر", sortOrder: 10 }
+      { id: "grade10", label: "عاشر", sortOrder: 10 },
+      { id: "grade11", label: "حادي عشر", sortOrder: 11 },
+      { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
     ];
-    state.gradingReleasePolicy = { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2 };
+    state.gradingReleaseDecisions = {};
+    state.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
     state.standbyManualByPeriod = {};
     state.lockedCommittees = {};
-
-    const scienceTeacher = { id: "science-1", name: "معلم علوم", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science" };
-    const socialTeacher = { id: "social-1", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social" };
-    const committee = (uid, stageId, date, subject, subjKeys, periodId = "1", committeeNum = 1) => ({
-      uid, stageId, grade: stageId === "grade9" ? "تاسع" : "عاشر",
-      date, day: "", periodId, startMin: 480, endMin: 600,
-      subject, subjKeys, committeeNum, committeeLabel: "لجنة " + committeeNum
+    state.assignments = null;
+    state.examSchedule = [
+      { id: "arabic-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/01", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "arabic-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "math-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/05", subject: "الرياضيات (الأساسية / المتقدمة)", subjKeys: ["الرياضيات"], trackOptions: ["الرياضيات الأساسية", "الرياضيات المتقدمة"] },
+      { id: "history-g11", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2032/05/06", subject: "التاريخ (الحضارة الإسلامية)", subjKeys: ["التاريخ", "الدراسات الاجتماعية"] }
+    ];
+    const committee = (examId, stageId, date, subject, subjKeys) => ({
+      uid: examId + "-committee-" + subject, examId, stageId, grade: state.examStages.find(item => item.id === stageId).label,
+      date, day: "", startMin: 480, endMin: 600, hours: 2, subject, subjKeys,
+      committeeNum: 1, committeeLabel: "لجنة 1"
     });
-    const releaseGroups = exam => ConstraintValidator.getGradingGroupsForExam(exam).map(item => item.groupId);
-    const compatibility = {
-      biologyNoRelease: !releaseGroups({ subject: "الأحياء", subjKeys: ["الأحياء"] }).includes("science"),
-      physicsReleasesScience: releaseGroups({ subject: "الفيزياء", subjKeys: ["الفيزياء"] }).includes("science"),
-      chemistryReleasesScience: releaseGroups({ subject: "الكيمياء", subjKeys: ["الكيمياء"] }).includes("science"),
-      environmentReleasesScience: releaseGroups({ subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"] }).includes("science"),
-      historyNoSocialRelease: !releaseGroups({ subject: "التاريخ (الحضارة الإسلامية)", subjKeys: ["التاريخ", "الدراسات الاجتماعية"] }).includes("social"),
-      economicGeographyNoSocialRelease: !releaseGroups({ subject: "الجغرافيا الاقتصادية", subjKeys: ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"] }).includes("social"),
-      islamicCivilizationNoSocialRelease: !releaseGroups({ subject: "الحضارة الإسلامية", subjKeys: ["الحضارة الإسلامية", "الدراسات الاجتماعية"] }).includes("social"),
-      thisWataniReleasesSocial: releaseGroups({ subject: "الدراسات الاجتماعية (هذا وطني)", subjKeys: ["الدراسات الاجتماعية"] }).includes("social"),
-      socialStudiesReleasesSocial: releaseGroups({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).includes("social"),
-      scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(scienceTeacher, committee("history", "grade9", "2032/05/01", "التاريخ", ["التاريخ"])),
-      scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(scienceTeacher, committee("biology", "grade9", "2032/05/01", "الأحياء", ["الأحياء"])),
-      socialCannotInvigilateHistory: ConstraintValidator.isSubjectConflict(socialTeacher, committee("history-social", "grade9", "2032/05/01", "التاريخ", ["التاريخ"]))
-    };
-
-    const makeTeachers = (scienceCount = 2, specialistCount = 40) => [
-      ...Array.from({ length: scienceCount }, (_, i) => ({
-        id: "science-" + i, name: "علوم " + i, nat: i % 2 ? "وافد" : "عماني",
-        subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science"
-      })),
-      ...Array.from({ length: specialistCount }, (_, i) => ({
-        id: "specialist-" + i, name: "أخصائي " + i, nat: i % 2 ? "وافد" : "عماني",
-        subject: "أخصائي", directoryGroup: "specialists"
-      }))
+    const source = [
+      committee("arabic-g9", "grade9", "2032/05/01", "اللغة العربية", ["اللغة العربية"]),
+      committee("arabic-g10", "grade10", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
+      committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
+      committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
+      committee("math-g11", "grade11", "2032/05/05", "الرياضيات الأساسية", ["الرياضيات"]),
+      committee("math-g11", "grade11", "2032/05/05", "الرياضيات المتقدمة", ["الرياضيات"]),
+      committee("history-g11", "grade11", "2032/05/06", "التاريخ (الحضارة الإسلامية)", ["التاريخ", "الدراسات الاجتماعية"])
     ];
+    const science9a = { id: "science-9a", name: "معلم علوم تاسع 1", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade9"] };
+    const science9b = { id: "science-9b", name: "معلم علوم تاسع 2", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade9"] };
+    const science10 = { id: "science-10", name: "معلم علوم عاشر", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade10"] };
+    const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
+    const social11 = { id: "social-11", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade11"] };
+    const math11 = { id: "math-11", name: "معلم رياضيات", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade11"] };
+    const roster = [science9a, science9b, science10, arabic9, social11, math11];
 
-    const stageEvents = [
-      committee("trigger-g9", "grade9", "2032/05/01", "الفيزياء", ["الفيزياء"], "1", 1),
-      committee("trigger-g10", "grade10", "2032/05/01", "الكيمياء", ["الكيمياء"], "1", 2)
-    ];
-    ["2032/05/02", "2032/05/03", "2032/05/04", "2032/05/05", "2032/05/06"].forEach((date, index) => {
-      stageEvents.push(
-        committee("later-g9-" + index, "grade9", date, "اللغة الإنجليزية", ["اللغة الإنجليزية"], "1", 1),
-        committee("later-g10-" + index, "grade10", date, "اللغة العربية", ["اللغة العربية"], "1", 2)
+    const noDecision = ConstraintValidator.buildReleaseMap(source, roster);
+    const findRow = (stageId, examId, subjectLabel) =>
+      noDecision.scheduleRows.find(row =>
+        row.stageId === stageId && row.examId === examId && row.subjectLabel === subjectLabel
       );
-    });
-    const stagedRoster = [
-      { id: "science-9", name: "علوم تاسع", nat: "عماني", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade9"] },
-      { id: "science-10", name: "علوم عاشر", nat: "وافد", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade10"] },
-      ...makeTeachers(0, 40)
-    ];
-    const separate = ConstraintValidator.buildReleaseMap(stageEvents, stagedRoster);
-    state.gradingReleasePolicy.allowCombineStageEntitlements = true;
-    const combined = ConstraintValidator.buildReleaseMap(stageEvents, stagedRoster);
-    state.gradingReleasePolicy.allowCombineStageEntitlements = false;
+    const biology9 = findRow("grade9", "biology-g9", "الأحياء");
+    const biology10 = findRow("grade10", "biology-g10", "الأحياء");
+    const arabic9Row = findRow("grade9", "arabic-g9", "اللغة العربية");
+    const mathBasic = findRow("grade11", "math-g11", "الرياضيات الأساسية");
+    const mathAdvanced = findRow("grade11", "math-g11", "الرياضيات المتقدمة");
+    const history = noDecision.scheduleRows.find(row => row.examId === "history-g11");
 
-    const busyDaySchedule = [
-      committee("busy-trigger", "grade9", "2033/01/01", "الفيزياء", ["الفيزياء"]),
-      ...[1,2,3].map(index => committee("busy-" + index, "grade9", "2033/01/02", ["التاريخ","اللغة الإنجليزية","اللغة العربية"][index-1], [["التاريخ"],["اللغة الإنجليزية"],["اللغة العربية"]][index-1], "1", index)),
-      committee("available-later", "grade9", "2033/01/03", "اللغة العربية", ["اللغة العربية"])
-    ];
-    const busyRoster = [
-      ...Array.from({ length: 2 }, (_, i) => ({
-        id: "busy-science-" + i, name: "علوم " + i, subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science"
-      })),
-      ...Array.from({ length: 5 }, (_, i) => ({
-        id: "busy-specialist-" + i, name: "أخصائي " + i, subject: "أخصائي", directoryGroup: "specialists"
-      }))
-    ];
-    const busyPlan = ConstraintValidator.buildReleaseMap(busyDaySchedule, busyRoster);
+    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/07" };
+    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/08" };
+    state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
+    const selected = ConstraintValidator.buildReleaseMap(source, roster);
+
+    const compatibility = {
+      biologyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science"),
+      historyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "التاريخ", subjKeys: ["التاريخ"] }).some(item => item.groupId === "social"),
+      socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
+      scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
+      scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
+      socialCannotInvigilateHistory: ConstraintValidator.isSubjectConflict(social11, { subjKeys: ["التاريخ"] })
+    };
 
     const standbyTeachers = Array.from({ length: 10 }, (_, i) => ({
       id: "standby-" + i, name: "مراقب " + i, nat: i % 2 ? "وافد" : "عماني",
@@ -4656,33 +4646,36 @@ test("general distribution rules are date-independent, stage-aware and preserve 
     const basicIds = (standbyRow.teachers || []).map(item => item.id);
     const additionalIds = (standbyRow.additionalTeachers || []).map(item => item.id);
 
+    const invalidDateRejected = (() => {
+      state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/03" };
+      const invalid = ConstraintValidator.buildReleaseMap(source, roster);
+      return invalid.scheduleRows.find(row => row.key === biology9.key)?.status === "invalid" &&
+        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", invalid.releaseMap);
+    })();
+
     return {
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
+      noAutoRelease: Object.keys(noDecision.releaseMap).length === 0 &&
+        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", noDecision.releaseMap),
+      separateArabicStages: !!arabic9Row && !!findRow("grade10", "arabic-g10", "اللغة العربية"),
+      separateBiologyStages: !!biology9 && !!biology10 && biology9.key !== biology10.key,
+      separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
+      historyRowIsIndependent: !!history && history.stageId === "grade11",
       compatibility,
-      separate: {
-        ok: separate.ok,
-        count: separate.scheduleRows.length,
-        stages: separate.scheduleRows.map(row => row.stageIds),
-        releaseDates: separate.scheduleRows.map(row => row.releaseDate),
-        stageAware: separate.scheduleRows.every(row => {
-          const stageId = row.stageIds[0];
-          const matchingTeacher = stagedRoster.find(teacher => teacher.stageIds?.includes(stageId));
-          const otherTeacher = stagedRoster.find(teacher => teacher.stageIds && !teacher.stageIds.includes(stageId));
-          return matchingTeacher && ConstraintValidator.isGradingReleaseDay(matchingTeacher, row.releaseDate, separate.releaseMap) &&
-            (!otherTeacher || !ConstraintValidator.isGradingReleaseDay(otherTeacher, row.releaseDate, separate.releaseMap));
-        })
+      selected: {
+        exactDatePreserved: selected.scheduleRows.find(row => row.key === biology9.key)?.releaseDate === "2032/05/07" &&
+          selected.scheduleRows.find(row => row.key === biology10.key)?.releaseDate === "2032/05/08",
+        allScienceTeachersReleasedInTheirSelectedStage: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/07", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/08", selected.releaseMap),
+        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/07", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/08", selected.releaseMap),
+        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/07", selected.releaseMap),
+        explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
+        invalidDateRejected
       },
-      combined: {
-        ok: combined.ok,
-        count: combined.scheduleRows.length,
-        stages: combined.scheduleRows[0]?.stageIds || []
-      },
-      busyDay: {
-        ok: busyPlan.ok,
-        selectedReleaseDate: busyPlan.scheduleRows[0]?.releaseDate || null,
-        searchLimitReached: busyPlan.searchLimitReached
-      },
+      decisionsSerialized: JSON.stringify(StorageManager.serialize().gradingReleaseDecisions) === JSON.stringify(state.gradingReleaseDecisions),
       standby: {
         ok: standbyPlan.ok,
         required: standbyRow.required,
@@ -4694,23 +4687,30 @@ test("general distribution rules are date-independent, stage-aware and preserve 
   });
 
   expect(result.engineModules).toBe(true);
-  expect(Object.values(result.compatibility).every(Boolean)).toBe(true);
-  expect(result.separate.ok).toBe(true);
-  expect(result.separate.count).toBe(2);
-  expect(result.separate.releaseDates[0]).not.toBe(result.separate.releaseDates[1]);
-  expect(result.separate.stageAware).toBe(true);
-  expect(result.combined.ok).toBe(true);
-  expect(result.combined.count).toBe(1);
-  expect(result.combined.stages).toEqual(expect.arrayContaining(["grade9", "grade10"]));
-  expect(result.busyDay.ok).toBe(true);
-  expect(result.busyDay.selectedReleaseDate).toBe("2033/01/03");
-  expect(result.busyDay.searchLimitReached).toBe(false);
+  expect(result.noAutoRelease).toBe(true);
+  expect(result.separateArabicStages).toBe(true);
+  expect(result.separateBiologyStages).toBe(true);
+  expect(result.separateMathTracks).toBe(true);
+  expect(result.historyRowIsIndependent).toBe(true);
+  expect(result.compatibility.biologyHasManualReleaseOption).toBe(true);
+  expect(result.compatibility.historyHasManualReleaseOption).toBe(true);
+  expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
+  expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
+  expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
+  expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
+  expect(result.selected.exactDatePreserved).toBe(true);
+  expect(result.selected.allScienceTeachersReleasedInTheirSelectedStage).toBe(true);
+  expect(result.selected.noCrossStageLeak).toBe(true);
+  expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
+  expect(result.selected.explicitNoRelease).toBe(true);
+  expect(result.selected.invalidDateRejected).toBe(true);
+  expect(result.decisionsSerialized).toBe(true);
   expect(result.standby.ok).toBe(true);
   expect(result.standby.required).toBe(1);
   expect(result.standby.basicCount).toBe(1);
   expect(result.standby.additionalCount).toBe(7);
   expect(result.standby.noDuplicate).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeRules);
 });
 
 test("automatic allocation stays preview-only until system administrator approval", async ({ page }) => {
