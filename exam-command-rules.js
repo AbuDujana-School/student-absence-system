@@ -928,9 +928,9 @@ const ConstraintValidator = {
       String(stage.id), Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
     ]));
     scheduleRows.sort((a, b) =>
+      String(a.subjectLabel).localeCompare(String(b.subjectLabel), 'ar') ||
       (stageOrder.get(a.stageId) ?? 99) - (stageOrder.get(b.stageId) ?? 99) ||
       a.examDate.localeCompare(b.examDate) ||
-      String(a.subjectLabel).localeCompare(String(b.subjectLabel), 'ar') ||
       String(a.examId).localeCompare(String(b.examId))
     );
 
