@@ -1388,7 +1388,7 @@
               decision && typeof decision === 'object' && !Array.isArray(decision) &&
               (decision.status === 'none' ||
                 (decision.status === 'release' && typeof decision.date === 'string' &&
-                  /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(decision.date)))
+                  /^\d{4}\/\d{2}\/\d{2}$/.test(decision.date)))
             ));
         if (!validGradingReleaseDecisions) return false;
         if (Number(parsed.schemaVersion) >= 6) {
@@ -1748,6 +1748,7 @@
         locks: state.lockedCommittees || {},
         standbyPins: state.standbyManualByPeriod || {},
         releasePolicy: state.gradingReleasePolicy || {},
+        gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
         grade12Assignments: (Array.isArray(state.assignments) ? state.assignments : [])
           .filter(isGrade12CommitteeRecord)
