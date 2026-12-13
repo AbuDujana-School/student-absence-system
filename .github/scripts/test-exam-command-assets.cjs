@@ -20,7 +20,6 @@ const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
-const gradingReleaseManager = fs.readFileSync('exam-command-grading-release.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const gradingReleaseManager = fs.readFileSync('exam-command-grading-release.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
@@ -48,7 +47,6 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additio
 const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-cache-failure-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1';
-const gradingReleaseManagerScriptHref = './exam-command-grading-release.js?v=20261213-manual-release-manager-1';
 const gradingReleaseManagerScriptHref = './exam-command-grading-release.js?v=20261213-manual-release-manager-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
