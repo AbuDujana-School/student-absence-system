@@ -674,6 +674,13 @@ function teacherServesReleaseStage(teacherObj, stageId) {
   });
 }
 
+function isCommitteeInStandbyStage(committee, stageLabel) {
+  const stage = (state.examStages || []).find(item =>
+    String(item.id) === String(committee.stageId) || String(item.label) === String(committee.grade));
+  const canonicalLabel = String(stage?.label || committee.grade || committee.stageId || 'unknown');
+  return canonicalLabel === String(stageLabel);
+}
+
 function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
   const dayCommittees = committees.filter(item => item.date === date);
   if (!dayCommittees.length) return { required: 0, matched: 0, shortage: 0, surplus: 999, eligible: 0 };
@@ -714,7 +721,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
       const teacher = uniqueTeachers.find(item => String(item.id) === id);
       const stageId = teacher && group.stageIds.find(candidateStageId => {
         const stageCommittees = group.committees.filter(item =>
-          String(item.stageId || item.grade) === String(candidateStageId));
+          isCommitteeInStandbyStage(item, candidateStageId));
         return !assignedStageIds.has(candidateStageId) &&
           teacherServesReleaseStage(teacher, candidateStageId) &&
           !ConstraintValidator.isExcused(teacher, date) &&
@@ -730,7 +737,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
     });
     group.stageIds.filter(stageId => !assignedStageIds.has(stageId)).forEach(stageId => {
       const stageCommittees = group.committees.filter(item =>
-        String(item.stageId || item.grade) === String(stageId));
+        isCommitteeInStandbyStage(item, stageId));
       const candidates = uniqueTeachers.filter(teacher =>
         !pinnedIds.includes(String(teacher.id)) &&
         teacherServesReleaseStage(teacher, stageId) &&
