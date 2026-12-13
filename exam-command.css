@@ -4471,3 +4471,46 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
   .edm-proposal-actions { display: grid; grid-template-columns: 1fr; }
   .edm-proposal-actions button { width: 100%; }
 }
+
+.edm-policy-details {
+  flex-basis: 100%;
+  border-top: 1px solid #cbd5e1;
+  padding-top: 12px;
+  margin-top: 5px;
+}
+.edm-policy-details > summary {
+  color: #0f766e;
+  font-size: .8rem;
+  font-weight: 950;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.edm-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.edm-policy-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #334e68;
+  font-size: .72rem;
+  font-weight: 850;
+}
+.edm-policy-grid input {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  padding: 7px 10px;
+  font: inherit;
+}
+.edm-policy-details > p {
+  color: #64748b;
+  font-size: .7rem;
+  margin: 9px 0 0;
+}
