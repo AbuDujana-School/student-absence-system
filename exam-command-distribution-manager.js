@@ -496,6 +496,11 @@
     const oldLocks = { ...(state.lockedCommittees || {}) };
     const oldAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : [];
     const oldDiagnostics = state.lastOptimizationDiagnostics;
+    const oldDistributionMeta = {
+      dirty: state.distributionDirty,
+      version: state.distributionVersion,
+      lastDistributedAt: state.lastDistributedAt
+    };
     const previousHardViolations = new Set((state.lastValidation?.violations || [])
       .filter(message => !String(message).startsWith('نقص مراقبين في ')));
     const target = state.assignments.find(item => item.uid === uid);
@@ -553,10 +558,23 @@
     setStatus('جارٍ حفظ التعديل سحابياً...', 'busy');
     renderManager();
     let result = null;
+    let localSaveFailed = false;
     try {
       StorageManager.save();
       result = await flushExamCloudSave();
     } catch (error) {
+      localSaveFailed = true;
+      // The local snapshot could not be written, so do not leave a manual
+      // change visible only in memory. Restore the last valid state; cloud
+      // failures remain handled by flushExamCloudSave with a recoverable copy.
+      state.assignments = oldAssignments;
+      state.lockedCommittees = oldLocks;
+      state.auditLog = oldAudit;
+      state.lastOptimizationDiagnostics = oldDiagnostics;
+      state.distributionDirty = oldDistributionMeta.dirty;
+      state.distributionVersion = oldDistributionMeta.version;
+      state.lastDistributedAt = oldDistributionMeta.lastDistributedAt;
+      recomputeDerivedState();
       result = {
         ok: false,
         error: error?.message || 'حدث خطأ غير متوقع أثناء حفظ التعديل اليدوي.'
