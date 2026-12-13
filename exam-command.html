@@ -1629,6 +1629,57 @@
       return (hash >>> 0).toString(16) + ':' + raw.length;
     }
 
+    // Reject malformed manual pins before the release-feasibility planner runs.
+    // Otherwise an impossible lock can masquerade as a department release shortage
+    // and hide the actionable cause from the administrator.
+    function getLockedDistributionPreflightIssue(committees, allTeachers, releaseMap = null) {
+      const teacherById = new Map((allTeachers || []).map(teacher => [String(teacher.id), teacher]));
+      const seenByDate = new Map();
+      for (const committee of committees || []) {
+        const lock = state.lockedCommittees?.[committee.uid];
+        if (!lock) continue;
+        const firstId = String(lock.inv1Id || '').trim();
+        const secondId = String(lock.inv2Id || '').trim();
+        if (!firstId && !secondId) {
+          return 'تعذر احترام التثبيت اليدوي للجنة ' + committee.committeeLabel + ': لا يوجد مراقب مثبت صالح.';
+        }
+        if (firstId && secondId && firstId === secondId) {
+          return 'تكرار نفس المعلم في التثبيت اليدوي للجنة ' + committee.committeeLabel + '.';
+        }
+
+        if (!seenByDate.has(committee.date)) seenByDate.set(committee.date, new Map());
+        const dayPins = seenByDate.get(committee.date);
+        for (const [slot, id] of [['inv1', firstId], ['inv2', secondId]]) {
+          if (!id) continue;
+          const teacher = teacherById.get(id);
+          if (!teacher) {
+            return 'تعذر احترام التثبيت اليدوي للجنة ' + committee.committeeLabel +
+              ': أحد المراقبين المثبتين غير موجود في قائمة المعلمين.';
+          }
+          if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+            return 'تعارض تخصص (' + teacher.name + ') في اللجنة المثبتة ' + committee.committeeLabel + '.';
+          }
+          if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {
+            return 'المعلم (' + teacher.name + ') لا يخدم المرحلة ' +
+              (committee.grade || committee.stageId) + ' في اللجنة المثبتة ' + committee.committeeLabel + '.';
+          }
+          if (ConstraintValidator.isExcused(teacher, committee.date)) {
+            return 'تعارض استثناء (' + teacher.name + ') يوم ' + committee.date + ' في اللجنة المثبتة.';
+          }
+          if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) {
+            return 'ممنوع تكليف ' + teacher.name + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date;
+          }
+          const previous = dayPins.get(id);
+          if (previous && previous.uid !== committee.uid) {
+            return 'ممنوع تكليف المعلم ' + teacher.name +
+              ' بأكثر من لجنة في اليوم نفسه: ' + committee.date;
+          }
+          dayPins.set(id, { uid: committee.uid, slot });
+        }
+      }
+      return '';
+    }
+
     // Calculate a proposal only. No assignment, version, audit record or storage
     // changes occur until the general system administrator explicitly approves.
     function runDistribution(silent = false) {
@@ -1661,7 +1712,20 @@
         return { ok: false, reason };
       }
 
+      const lockedIssue = getLockedDistributionPreflightIssue(committees, allTeachers);
+      if (lockedIssue) {
+        if (!silent) showToast(lockedIssue, 'error');
+        return { ok: false, reason: lockedIssue };
+      }
+
       const releasePlan = ConstraintValidator.buildReleaseMap(committees, allTeachers);
+      const lockedReleaseIssue = getLockedDistributionPreflightIssue(
+        committees, allTeachers, releasePlan?.releaseMap || {}
+      );
+      if (lockedReleaseIssue) {
+        if (!silent) showToast(lockedReleaseIssue, 'error');
+        return { ok: false, reason: lockedReleaseIssue };
+      }
       if (releasePlan?.ok !== true) {
         const shortage = releasePlan?.diagnostics?.shortages?.[0];
         const reason = shortage
