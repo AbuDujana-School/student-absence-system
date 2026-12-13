@@ -380,18 +380,53 @@ async function runDistributionThroughManager(page) {
 
   const statusTone = await page.locator("#edm-save-status").getAttribute("data-tone");
   if (statusTone === "bad") {
-    const diagnostic = await page.evaluate(() => ({
-      statusText: document.getElementById("edm-save-status")?.textContent || "",
-      toastText: document.getElementById("toast-container")?.innerText || "",
-      proposal: !!state.pendingDistributionProposal,
-      gradingReleasePlanOk: state.gradingReleasePlanOk,
-      gradingReleaseUnresolved: state.gradingReleaseUnresolved,
-      scheduleCount: getActiveCommittees().length,
-      teacherCount: (state.teachers?.omani || []).length + (state.teachers?.expat || []).length,
-      dailyRequirement: computeDailyStaffRequirement(getActiveCommittees()),
-      validation: state.lastValidation,
-      standbyShortages: state.standbyPlan?.shortages || []
-    }));
+    const diagnostic = await page.evaluate(() => {
+      const committees = getActiveCommittees();
+      refreshActiveStandbyPeriodKeys(committees);
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const releasePlan = ConstraintValidator.buildReleaseMap(committees, roster);
+      const releaseMap = releasePlan?.releaseMap || {};
+      const periodEligibility = getStandbyPeriodGroups(committees).map(group => {
+        const dayCommittees = committees.filter(item => item.date === group.date);
+        const assigned = new Set(dayCommittees.flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean).map(String)));
+        return {
+          date: group.date,
+          period: group.label,
+          stageChecks: group.stageIds.map(stageLabel => {
+            const stageCommittees = dayCommittees.filter(item => isCommitteeInStandbyStage(item, stageLabel));
+            const serving = roster.filter(teacher => teacherServesReleaseStage(teacher, stageLabel));
+            const free = serving.filter(teacher => !assigned.has(String(teacher.id)));
+            const notExcused = free.filter(teacher => !ConstraintValidator.isExcused(teacher, group.date));
+            const notReleased = notExcused.filter(teacher => !ConstraintValidator.isGradingReleaseDay(teacher, group.date, releaseMap));
+            const compatible = notReleased.filter(teacher =>
+              stageCommittees.every(item => !ConstraintValidator.isSubjectConflict(teacher, item)));
+            return {
+              stageLabel,
+              rosterCount: roster.length,
+              servingCount: serving.length,
+              freeCount: free.length,
+              notExcusedCount: notExcused.length,
+              notReleasedCount: notReleased.length,
+              subjectCompatibleCount: compatible.length,
+              candidateIds: compatible.slice(0, 12).map(teacher => teacher.id)
+            };
+          })
+        };
+      });
+      return {
+        statusText: document.getElementById("edm-save-status")?.textContent || "",
+        toastText: document.getElementById("toast-container")?.innerText || "",
+        proposal: !!state.pendingDistributionProposal,
+        gradingReleasePlanOk: releasePlan?.ok === true,
+        gradingReleaseUnresolved: releasePlan?.diagnostics?.shortages || [],
+        scheduleCount: committees.length,
+        teacherCount: roster.length,
+        dailyRequirement: computeDailyStaffRequirement(committees),
+        periodEligibility,
+        validation: state.lastValidation,
+        standbyShortages: state.standbyPlan?.shortages || []
+      };
+    });
     console.log("[EXAM DISTRIBUTION DIAGNOSTIC] " + JSON.stringify(diagnostic));
   }
   if (statusTone !== "bad") {
@@ -6562,9 +6597,9 @@ test("general release planner moves a department off a high-demand next exam day
 });
 
 
-test("subject specialists who cannot cover every committee remain in the compatible standby pool", async ({ page }) => {
+test("subject-conflicted teachers remain excluded from daily standby while a compatible general teacher is selected", async ({ page }) => {
   const teachers = [
-    ...Array.from({ length: 4 }, (_, index) => ({
+    ...Array.from({ length: 5 }, (_, index) => ({
       id: "mixed-general-" + (index + 1), name: "مراقب عام " + (index + 1),
       nat: index % 2 ? "وافد" : "عماني", subject: "أخصائي",
       directoryGroup: "specialists", excludedDates: []
@@ -6607,7 +6642,7 @@ test("subject specialists who cannot cover every committee remain in the compati
     state.standbyManualByPeriod = {};
     const roster = [...state.teachers.omani, ...state.teachers.expat];
     const byId = new Map(roster.map(item => [item.id, item]));
-    const general = ["mixed-general-1", "mixed-general-2", "mixed-general-3", "mixed-general-4"];
+    const general = ["mixed-general-1", "mixed-general-2", "mixed-general-3", "mixed-general-4", "mixed-general-5"];
     const committee = (uid, subject, keys, firstId, secondId) => ({
       uid, date: "2026/12/20", stageId: "grade9", grade: "تاسع",
       periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
@@ -6620,8 +6655,8 @@ test("subject specialists who cannot cover every committee remain in the compati
     ];
     const stats = roster.map(teacher => ({
       ...teacher,
-      hours: general.includes(teacher.id) ? 2 : 0,
-      daysSet: new Set(general.includes(teacher.id) ? ["2026/12/20"] : []),
+      hours: general.slice(0,4).includes(teacher.id) ? 2 : 0,
+      daysSet: new Set(general.slice(0,4).includes(teacher.id) ? ["2026/12/20"] : []),
       standbyPeriods: [],
       standbyDates: [],
       slots: []
@@ -6637,14 +6672,18 @@ test("subject specialists who cannot cover every committee remain in the compati
       canCoverMath: selectedTeacher ? !ConstraintValidator.isSubjectConflict(selectedTeacher, committees[0]) : false,
       canCoverEnglish: selectedTeacher ? !ConstraintValidator.isSubjectConflict(selectedTeacher, committees[1]) : false,
       mathTeacherConflict: ConstraintValidator.isSubjectConflict(byId.get("mixed-math-reserve"), committees[0]),
-      englishTeacherConflict: ConstraintValidator.isSubjectConflict(byId.get("mixed-english-reserve"), committees[1])
+      englishTeacherConflict: ConstraintValidator.isSubjectConflict(byId.get("mixed-english-reserve"), committees[1]),
+      additionalIds: (entry?.additionalTeachers || []).map(item => item.id)
     };
   });
 
   expect(result.ok).toBe(true);
-  expect(["mixed-math-reserve", "mixed-english-reserve"]).toContain(result.selectedId);
-  expect(result.canCoverMath || result.canCoverEnglish).toBe(true);
+  expect(result.selectedId).toBe("mixed-general-5");
+  expect(result.canCoverMath).toBe(true);
+  expect(result.canCoverEnglish).toBe(true);
   expect(result.mathTeacherConflict).toBe(true);
   expect(result.englishTeacherConflict).toBe(true);
+  expect(result.additionalIds).not.toContain("mixed-math-reserve");
+  expect(result.additionalIds).not.toContain("mixed-english-reserve");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
