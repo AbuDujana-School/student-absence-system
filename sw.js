@@ -1,5 +1,5 @@
 // 2026-12-13: rotate the offline shell for the schedule-aware Exam Control release planner.
-const CACHE_NAME = 'abudujana-app-v165';
+const CACHE_NAME = 'abudujana-app-v166';
 const APP_SHELL = [
   './',
   './index.html',
