@@ -65,10 +65,11 @@
     const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap);
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
-    const complete = !dirty && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
+    const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.gradingReleasePlanOk !== false;
+    const complete = !dirty && releasePlanOk && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
-      requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, complete
+      requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, releasePlanOk, complete
     };
   }
 
@@ -279,8 +280,8 @@
     const panel = byId('edm-proposal-notice');
     if (!panel) return;
     const proposal = activeProposal();
-    const approve = byId('edm-proposal-approve');
-    const discard = byId('edm-proposal-discard');
+    let approve = byId('edm-proposal-approve');
+    let discard = byId('edm-proposal-discard');
     const run = byId('edm-auto-run');
     if (!proposal) {
       panel.classList.add('hidden');
@@ -308,10 +309,13 @@
       '<details><summary>عرض خطة التفريغ المحسوبة من الجدول الحالي</summary><ul>' +
       (releaseHtml || '<li>لا توجد استحقاقات تفريغ حسب مواد الجدول الحالي.</li>') +
       '</ul></details>' +
-      '<p class="edm-proposal-note">المعاينة لم تغيّر الجدول الرسمي أو التكليفات المحفوظة. الاعتماد والحفظ يتطلبان حساب مدير النظام العام.</p>';
+      '<p class="edm-proposal-note">المعاينة لم تغيّر الجدول الرسمي أو التكليفات المحفوظة. الاعتماد والحفظ يتطلبان حساب مدير النظام العام.</p>' +
+      '<div class="edm-proposal-actions"><button id="edm-proposal-approve" type="button">اعتماد المقترح وحفظه</button>' +
+      '<button id="edm-proposal-discard" type="button">إلغاء المعاينة</button></div>';
+    approve = byId('edm-proposal-approve');
+    discard = byId('edm-proposal-discard');
     if (approve) {
       approve.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving;
-      approve.textContent = 'اعتماد المقترح وحفظه';
     }
     if (discard) discard.disabled = saving;
     if (run) run.disabled = true;
@@ -324,7 +328,7 @@
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
-    if (button) button.disabled = !canManage() || saving;
+    if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
     root().classList.toggle('edm-readonly', !canManage());
   }
   function openManager() {
