@@ -2139,14 +2139,32 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   await expect(page.locator('[data-stage-sections="grade12"]')).toHaveValue("2");
 
   await page.locator("#btn-schedule-add-exam").click();
+  const manualEntry = page.locator("#schedule-grade12-manual-entry");
+  await expect(manualEntry).toBeVisible();
+  await expect(manualEntry.locator("#grade12-new-exam-date")).toHaveValue("");
+  await expect(manualEntry.locator("#grade12-new-exam-start")).toHaveValue("");
+  await expect(manualEntry.locator("#grade12-new-exam-end")).toHaveValue("");
+  await manualEntry.locator("#grade12-new-exam-subject").fill("الأحياء — اختبار الصف الثاني عشر");
+  await manualEntry.locator("#grade12-new-exam-start").fill("10:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("08:00");
+  await manualEntry.locator("#grade12-new-exam-period").selectOption("1");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
+  await expect(manualEntry.locator("#schedule-grade12-manual-status")).toContainText("أكمل المادة والتاريخ");
+  await manualEntry.locator("#grade12-new-exam-date").fill("2027-01-06");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
+  await manualEntry.locator("#grade12-new-exam-start").fill("08:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("10:00");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(1);
   const grade12Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
   await expect(grade12Exam.locator("[data-stage-all-classes]")).toBeChecked();
-  await grade12Exam.locator('[data-field="subject"]').fill("الأحياء — اختبار الصف الثاني عشر");
-  await grade12Exam.locator('[data-field="date"]').fill("2027-01-06");
-  await grade12Exam.locator('[data-field="start"]').fill("08:00");
-  await grade12Exam.locator('[data-field="end"]').fill("10:00");
-  await grade12Exam.locator('[data-field="periodId"]').selectOption("1");
+  await expect(grade12Exam.locator('[data-field="subject"]')).toHaveValue("الأحياء — اختبار الصف الثاني عشر");
+  await expect(grade12Exam.locator('[data-field="date"]')).toHaveValue("2027-01-06");
+  await expect(grade12Exam.locator('[data-field="start"]')).toHaveValue("08:00");
+  await expect(grade12Exam.locator('[data-field="end"]')).toHaveValue("10:00");
+  await expect(grade12Exam.locator('[data-field="periodId"]')).toHaveValue("1");
   await page.locator("#btn-schedule-save").click();
 
   await expect.poll(() => calls.some(call =>
@@ -2157,7 +2175,8 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
     ) &&
     call.payload.examSchedule?.some(exam =>
       exam.stageId === "grade12" && exam.grade === "ثاني عشر" &&
-      exam.subject === "الأحياء — اختبار الصف الثاني عشر" && exam.date === "2027/01/06"
+      exam.subject === "الأحياء — اختبار الصف الثاني عشر" && exam.date === "2027/01/06" &&
+      exam.start === "08:00" && exam.end === "10:00" && exam.periodId === "1"
     )
   ), { timeout: 15000 }).toBe(true);
 
@@ -3991,13 +4010,17 @@ test("Grade 12 varied mode stores individual subjects, durations, periods and no
   await page.locator('[data-stage-sections="grade12"]').fill("2");
   await page.locator('[data-update-stage="grade12"]').click();
   await page.locator("#btn-schedule-add-exam").click();
+  const manualEntry = page.locator("#schedule-grade12-manual-entry");
+  await expect(manualEntry).toBeVisible();
+  await manualEntry.locator("#grade12-new-exam-subject").fill("اختبار موحد مبدئي");
+  await manualEntry.locator("#grade12-new-exam-date").fill("2027-01-08");
+  await manualEntry.locator("#grade12-new-exam-start").fill("08:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("10:00");
+  await manualEntry.locator("#grade12-new-exam-period").selectOption("1");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
 
   const exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
-  await exam.locator('[data-field="subject"]').fill("اختبار موحد مبدئي");
-  await exam.locator('[data-field="date"]').fill("2027-01-08");
-  await exam.locator('[data-field="start"]').fill("08:00");
-  await exam.locator('[data-field="end"]').fill("10:00");
-  await exam.locator('[data-field="periodId"]').selectOption("1");
+  await expect(exam.locator('[data-field="subject"]')).toHaveValue("اختبار موحد مبدئي");
   await exam.locator("[data-stage-all-classes]").uncheck();
 
   await exam.locator('[data-g11-class-status][data-class-num="22"]').selectOption("single");
@@ -4156,7 +4179,7 @@ test("date-only schedule edit moves saved monitors without reallocating and surf
   expect(movedBeyondOriginalRange.dirty).toBe(false);
 });
 
-test("Grade 12 varied schedule accepts class-specific subjects without a shared header subject", async ({ page }) => {
+test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#nav-exam-schedule").click();
@@ -4164,9 +4187,16 @@ test("Grade 12 varied schedule accepts class-specific subjects without a shared 
   await page.locator('[data-stage-sections="grade12"]').fill("2");
   await page.locator('[data-update-stage="grade12"]').click();
   await page.locator("#btn-schedule-add-exam").click();
+  const manualEntry = page.locator("#schedule-grade12-manual-entry");
+  await expect(manualEntry).toBeVisible();
+  await manualEntry.locator("#grade12-new-exam-subject").fill("اختبار متنوع للشعب");
+  await manualEntry.locator("#grade12-new-exam-date").fill("2027-01-07");
+  await manualEntry.locator("#grade12-new-exam-start").fill("08:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("10:00");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
 
   const exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
-  await exam.locator('[data-field="date"]').fill("2027-01-07");
+  await expect(exam.locator('[data-field="date"]')).toHaveValue("2027-01-07");
   await expect(exam.locator('[data-stage-all-classes]')).toBeChecked();
   await exam.locator('[data-stage-all-classes]').uncheck();
   await expect(page.locator('[data-g11-class-status][data-class-num="22"]')).toHaveValue("single");
@@ -4194,7 +4224,7 @@ test("Grade 12 varied schedule accepts class-specific subjects without a shared 
       periodId: item.periodId, hours: item.hours
     }))
   }));
-  expect(varied.scheduleSubject).toBe("");
+  expect(varied.scheduleSubject).toBe("اختبار متنوع للشعب");
   expect(varied.settings._mode).toBe("varied");
   expect(varied.committees).toEqual([{
     uid: "manual_30_c22", subject: "الرياضيات المتقدمة",
