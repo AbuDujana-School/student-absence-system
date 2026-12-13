@@ -1510,6 +1510,92 @@
 
     // AllocationEngine is loaded from exam-command-allocation.js.
     // The automatic allocator creates a proposal only; it never persists it.
+    // One public façade for the general, date-agnostic distribution engine.
+    // It composes the existing allocation/fairness modules rather than replacing them.
+    const ExamDistributionEngine = Object.freeze({
+      ScheduleAnalyzer: Object.freeze({
+        analyze(committees) {
+          const source = Array.isArray(committees) ? committees.slice() : [];
+          const dailyRequirement = computeDailyStaffRequirement(source);
+          const periodGroups = getStandbyPeriodGroups(source);
+          return {
+            dates: [...new Set(source.map(item => String(item.date || '').trim()).filter(Boolean))].sort(),
+            committees: source,
+            periodGroups,
+            dailyRequirement,
+            stageIds: [...new Set(periodGroups.flatMap(group => group.stageIds))].sort()
+          };
+        }
+      }),
+      SubjectCompatibility: Object.freeze({
+        canInvigilate(teacher, committee) {
+          return !!teacher && !!committee && !ConstraintValidator.isSubjectConflict(teacher, committee);
+        },
+        servesStage: (teacher, stageId) => teacherServesReleaseStage(teacher, stageId),
+        releaseGroup: teacher => getTeacherGradingReleaseGroupId(teacher),
+        gradingGroupsForExam: exam => ConstraintValidator.getGradingGroupsForExam(exam)
+      }),
+      GradingReleasePlanner: Object.freeze({
+        plan: (committees, roster) => ConstraintValidator.buildReleaseMap(committees, roster)
+      }),
+      CommitteeAllocator: Object.freeze({
+        allocate(committees, roster, releaseMap) {
+          const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
+          let best = null;
+          let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
+          for (const strategy of strategies) {
+            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
+            if (result.ok) {
+              if (!best || result.compositeScore > best.compositeScore) {
+                best = { ...result, strategy };
+              }
+            } else {
+              lastError = result.error || lastError;
+            }
+          }
+          return best ? { ...best, ok: true } : { ok: false, error: lastError };
+        }
+      }),
+      StandbyAllocator: Object.freeze({
+        plan: (committees, teacherStats, releaseMap) =>
+          buildStandbyPlan(committees, teacherStats, releaseMap)
+      }),
+      FairnessOptimizer: Object.freeze({
+        // These are the existing, approved weights; keep them in one place for reporting.
+        score(metrics) {
+          return Number(metrics?.safetyPct || 0) * 10 +
+            Number(metrics?.hoursPct || 0) * 3 +
+            Number(metrics?.daysPct || 0) * 2 +
+            Number(metrics?.afternoonPct || 0);
+        }
+      }),
+      ConflictValidator: Object.freeze({
+        validate: (committees, releaseMap) =>
+          ConstraintValidator.validateSchedule(committees, releaseMap)
+      }),
+      DistributionReporter: Object.freeze({
+        build({ analysis, releasePlan, allocation, validation, standbyPlan }) {
+          return {
+            dates: analysis.dates,
+            committeeCount: analysis.committees.length,
+            periodCount: analysis.periodGroups.length,
+            dailyRequirement: analysis.dailyRequirement,
+            releaseEntitlements: releasePlan.entitlements || [],
+            releaseSchedule: releasePlan.scheduleRows || [],
+            unresolvedReleases: releasePlan.unresolved || [],
+            allocationStrategy: allocation.strategy || null,
+            fairnessMetrics: allocation.metrics || null,
+            fairnessScore: allocation.compositeScore ?? null,
+            validation,
+            standbyShortages: standbyPlan.shortages || [],
+            ok: releasePlan.ok === true && allocation.ok === true &&
+              validation.ok === true && standbyPlan.ok === true
+          };
+        }
+      })
+    });
+    window.ExamDistributionEngine = ExamDistributionEngine;
+
     function distributionFingerprint(committees, allTeachers) {
       const source = {
         schedule: (state.examSchedule || []).map(item => ({
@@ -1567,7 +1653,8 @@
       // are applied to tasks, not by silently excluding records from fairness.
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const totalCount = allTeachers.length;
-      const dailyRequirement = computeDailyStaffRequirement(committees);
+      const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
+      const dailyRequirement = analysis.dailyRequirement;
       const minimumDailyStaff = dailyRequirement.peak;
       const peakDateInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
       if (totalCount < minimumDailyStaff) {
@@ -1580,7 +1667,7 @@
         return { ok: false, reason: msg };
       }
 
-      const releasePlan = ConstraintValidator.buildReleaseMap(committees, allTeachers);
+      const releasePlan = ExamDistributionEngine.GradingReleasePlanner.plan(committees, allTeachers);
       if (!releasePlan.ok) {
         const pending = releasePlan.unresolved?.[0];
         const msg = pending
@@ -1592,22 +1679,12 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
-      let bestResult = null;
-      let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
-
-      for (const mode of strategies) {
-        const result = AllocationEngine.runStrategy(committees, allTeachers, releaseMap, mode);
-        if (result.ok) {
-          if (!bestResult || result.compositeScore > bestResult.compositeScore) bestResult = result;
-        } else {
-          lastError = result.error;
-        }
+      const allocationResult = ExamDistributionEngine.CommitteeAllocator.allocate(committees, allTeachers, releaseMap);
+      if (!allocationResult.ok) {
+        if (!silent) showToast(allocationResult.error, 'error');
+        return { ok: false, reason: allocationResult.error };
       }
-      if (!bestResult) {
-        if (!silent) showToast(lastError, 'error');
-        return { ok: false, reason: lastError };
-      }
+      const bestResult = allocationResult;
 
       const stageOrder = new Map((state.examStages || []).map((stage, index) => [
         stage.label,
@@ -1621,13 +1698,13 @@
         a.committeeNum - b.committeeNum
       );
 
-      const validation = ConstraintValidator.validateSchedule(bestResult.committees, releaseMap);
+      const validation = ExamDistributionEngine.ConflictValidator.validate(bestResult.committees, releaseMap);
       if (!validation.ok) {
         const msg = validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
-      const standbyPlan = buildStandbyPlan(bestResult.committees, bestResult.teacherStats, releaseMap);
+      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(bestResult.committees, bestResult.teacherStats, releaseMap);
       if (!standbyPlan.ok) {
         const shortage = standbyPlan.shortages[0];
         const msg = shortage
@@ -1636,6 +1713,20 @@
           : 'تعذر التحقق من الاحتياط الأساسي.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
+      }
+
+      const engineReport = ExamDistributionEngine.DistributionReporter.build({
+        analysis,
+        releasePlan,
+        allocation: bestResult,
+        validation,
+        standbyPlan
+      });
+      const expectedFairnessScore = ExamDistributionEngine.FairnessOptimizer.score(bestResult.metrics);
+      if (Math.abs(expectedFairnessScore - bestResult.compositeScore) > 0.000001) {
+        const reason = 'توقف الاعتماد لأن درجة العدالة المحسوبة لا تطابق أوزان محرك العدالة المعتمد.';
+        if (!silent) showToast(reason, 'error');
+        return { ok: false, reason };
       }
 
       const inputFingerprint = distributionFingerprint(committees, allTeachers);
@@ -1653,6 +1744,7 @@
         teacherStats: bestResult.teacherStats,
         metrics: bestResult.metrics,
         compositeScore: bestResult.compositeScore,
+        engineReport,
         optimizationDiagnostics: bestResult.optimizationDiagnostics || null,
         createdAt: SecurityUtils.nowStamp(),
         scheduleCount: committees.length
