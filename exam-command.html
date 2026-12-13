@@ -1334,11 +1334,17 @@
           })) : null
         };
       },
-      save() {
-        if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return;
+      save(options = {}) {
+        if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return false;
         const snapshot = this.serialize();
-        writeExamLocalCache(snapshot, examCloudRevision);
+        if (!writeExamLocalCache(snapshot, examCloudRevision)) {
+          const message = 'تعذر حفظ نسخة الاسترداد المحلية. لم يتم إرسال التغيير إلى الخادم.';
+          setExamCloudStatus('تعذر الحفظ المحلي', 'bad');
+          if (options.silent !== true) showToast(message, 'error');
+          return false;
+        }
         queueExamCloudSave(snapshot);
+        return true;
       },
       hydrate(parsed) {
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
