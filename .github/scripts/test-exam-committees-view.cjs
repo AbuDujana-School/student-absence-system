@@ -345,8 +345,19 @@ assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.sli
   'Workload hour rankings must derive from actual teacher statistics');
 assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
-assert.match(html, /state\.lastOptimizationDiagnostics = bestResult\.optimizationDiagnostics/,
-  'The successful distribution must expose the diagnostics returned by the allocation engine');
+const runDistributionStart = html.indexOf('async function runDistribution(');
+const approveDistributionStart = html.indexOf('async function approveExamDistributionProposal()', runDistributionStart);
+assert.ok(runDistributionStart >= 0 && approveDistributionStart > runDistributionStart,
+  'Automatic allocation preview and explicit approval must remain separate operations');
+const distributionPreviewSource = html.slice(runDistributionStart, approveDistributionStart);
+assert.match(distributionPreviewSource, /optimizationDiagnostics: bestResult\.optimizationDiagnostics \|\| null/,
+  'The pending preview must retain diagnostics returned by the allocation engine');
+assert.doesNotMatch(distributionPreviewSource, /state\.lastOptimizationDiagnostics\s*=/,
+  'A preview must not overwrite saved distribution diagnostics before approval');
+assert.match(html, /state\.lastOptimizationDiagnostics = proposal\.optimizationDiagnostics \|\| null/,
+  'The approved proposal must transfer its optimizer diagnostics into the saved distribution');
+assert.match(html, /const diagnostic = state\.lastOptimizationDiagnostics/,
+  'The results panel must read diagnostics from the approved distribution');
 assert.match(html, /acceptedExchangeCount/,
   'Pass 5 must report the actual number of accepted pairwise exchanges');
 assert.match(html, /lastAcceptedExchangeType/,
