@@ -38,7 +38,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-no-freeze-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261212-cloud-header-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-recovery-quarantine-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
