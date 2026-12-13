@@ -399,7 +399,47 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       }
     });
   });
-  return { byPeriod, byDate, requirementByDate, shortages, ok: shortages.length === 0 };
+
+  // Additional mobile standby is a separate availability pool. It never
+  // increases the mandatory standby requirement and excludes every teacher
+  // already assigned to a committee or selected as basic standby that day.
+  const additionalByPeriod = {};
+  const additionalByDate = {};
+  statesByDate.forEach((dailyStates, date) => {
+    const basicIds = new Set(dailyStates.flatMap(periodState =>
+      periodState.chosen.map(teacher => String(teacher.id))
+    ));
+    const availableById = new Map();
+    dailyStates.forEach(periodState => {
+      const group = periodState.group;
+      const extras = periodState.eligible
+        .filter(teacher => !basicIds.has(String(teacher.id)))
+        .sort((a,b) =>
+          (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
+          ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
+          String(a.id).localeCompare(String(b.id))
+        )
+        .map(teacher => ({
+          id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject
+        }));
+      byPeriod[group.key].additionalTeachers = extras;
+      additionalByPeriod[group.key] = extras;
+      extras.forEach(teacher => {
+        if (!availableById.has(String(teacher.id))) {
+          availableById.set(String(teacher.id), { ...teacher, availablePeriods: [] });
+        }
+        availableById.get(String(teacher.id)).availablePeriods.push({
+          key: group.key, periodId: group.periodId, label: group.label
+        });
+      });
+    });
+    additionalByDate[date] = [...availableById.values()];
+  });
+  return {
+    byPeriod, byDate, requirementByDate, shortages,
+    additionalByPeriod, additionalByDate,
+    ok: shortages.length === 0
+  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
