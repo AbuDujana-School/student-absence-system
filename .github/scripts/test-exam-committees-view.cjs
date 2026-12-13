@@ -345,7 +345,7 @@ assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.sli
   'Workload hour rankings must derive from actual teacher statistics');
 assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
-const runDistributionStart = html.indexOf('async function runDistribution(');
+const runDistributionStart = html.indexOf('function runDistribution(');
 const approveDistributionStart = html.indexOf('async function approveExamDistributionProposal()', runDistributionStart);
 assert.ok(runDistributionStart >= 0 && approveDistributionStart > runDistributionStart,
   'Automatic allocation preview and explicit approval must remain separate operations');
