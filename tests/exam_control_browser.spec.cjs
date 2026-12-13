@@ -7116,3 +7116,165 @@ test("subject-conflicted teachers remain excluded from daily standby while a com
   expect(result.additionalIds).not.toContain("mixed-english-reserve");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+function buildCorrectionReleaseManagerFixture() {
+  const teachers = [
+    {
+      id: "correction-math-teacher",
+      name: "معلم الرياضيات للاختبار",
+      nat: "عماني",
+      subject: "الرياضيات",
+      directoryGroup: "math",
+      excludedDates: []
+    },
+    ...Array.from({ length: 30 }, (_, index) => ({
+      id: "correction-general-" + (index + 1),
+      name: "أخصائي تغطية " + (index + 1),
+      nat: index % 2 ? "وافد" : "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: []
+    }))
+  ];
+  const exam = (id, date, subject, subjKeys) => ({
+    id,
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الأحد",
+    date,
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject,
+    subjKeys
+  });
+  return {
+    schemaVersion: 6,
+    examStages: [{
+      id: "grade9",
+      label: "تاسع",
+      sections: 1,
+      committeeNumbers: [1],
+      sortOrder: 9,
+      tone: "grade9"
+    }],
+    examSchedule: [
+      exam("correction-math-exam", "2026/12/20", "الرياضيات", ["الرياضيات"]),
+      exam("correction-general-21", "2026/12/21", "اختبار عام", ["اختبار عام"]),
+      exam("correction-general-22", "2026/12/22", "اختبار عام", ["اختبار عام"]),
+      exam("correction-general-23", "2026/12/23", "اختبار عام", ["اختبار عام"])
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    standbyManualByPeriod: {},
+    gradingReleaseSelections: {},
+    gradingReleasePolicy: {
+      allowCombineStageEntitlements: true,
+      minimumGapScheduledDays: 2
+    },
+    distributionPolicy: {
+      subjectCompatibility: {},
+      gradingReleaseTriggers: {},
+      gradingReleaseExclusions: {}
+    },
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    isDemoMode: false,
+    distributionDirty: true,
+    distributionVersion: 0,
+    lastDistributedAt: null,
+    lockedCommittees: {},
+    auditLog: [],
+    assignments: null
+  };
+}
+
+test("administrator can schedule a correction release date, then mark the same material as no release", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildCorrectionReleaseManagerFixture()
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
+  await page.locator("#nav-exam-grading-release").click();
+  await expect(page.locator("#tab-grading-release")).toBeVisible();
+
+  const selector = page.locator('select[data-grm-selection="math|grade9"]');
+  await expect(selector).toBeVisible();
+  await expect(selector.locator('option[value="2026/12/22"]')).toHaveCount(1);
+  await selector.selectOption("2026/12/22");
+  await expect(page.locator("#grm-save")).toBeEnabled();
+
+  const originalTeacherIds = await page.evaluate(() =>
+    [...state.teachers.omani, ...state.teachers.expat].map(item => item.id).sort()
+  );
+  await page.locator("#grm-save").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length).toBe(1);
+  await expect.poll(() => page.evaluate(() =>
+    state.gradingReleaseSelections?.["math|grade9"]?.releaseDate || ""
+  )).toBe("2026/12/22");
+  await waitForExamCloudBootSync(page);
+
+  const manualResult = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "correction-math-teacher");
+    return {
+      blockedBefore: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/21", state.releaseMap),
+      blockedOnSelectedDate: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/22", state.releaseMap),
+      blockedAfter: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/23", state.releaseMap),
+      savedSelection: StorageManager.serialize().gradingReleaseSelections?.["math|grade9"] || null
+    };
+  });
+  expect(manualResult.blockedBefore).toBe(false);
+  expect(manualResult.blockedOnSelectedDate).toBe(true);
+  expect(manualResult.blockedAfter).toBe(false);
+  expect(manualResult.savedSelection).toEqual({ mode: "date", releaseDate: "2026/12/22" });
+
+  const savedPayload = calls.filter(call => call.action === "save_state").at(-1)?.payload;
+  expect(savedPayload?.gradingReleaseSelections?.["math|grade9"])
+    .toEqual({ mode: "date", releaseDate: "2026/12/22" });
+
+  await page.locator('select[data-grm-selection="math|grade9"]').selectOption("__none__");
+  await expect(page.locator("#grm-save")).toBeEnabled();
+  await page.locator("#grm-save").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length).toBe(2);
+  await expect.poll(() => page.evaluate(() =>
+    state.gradingReleaseSelections?.["math|grade9"]?.mode || ""
+  )).toBe("none");
+  await waitForExamCloudBootSync(page);
+
+  const noReleaseResult = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "correction-math-teacher");
+    return {
+      blockedDates: ["2026/12/21","2026/12/22","2026/12/23"].filter(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, state.releaseMap)
+      ),
+      teachers: [...state.teachers.omani, ...state.teachers.expat].map(item => item.id).sort(),
+      selection: StorageManager.serialize().gradingReleaseSelections?.["math|grade9"] || null
+    };
+  });
+  expect(noReleaseResult.blockedDates).toEqual([]);
+  expect(noReleaseResult.selection).toEqual({ mode: "none" });
+  expect(noReleaseResult.teachers).toEqual(originalTeacherIds);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(2);
+});
+
+test("correction release workspace is hidden and non-editable for read-only Exam Control users", async ({ page }) => {
+  await openExam(page, {
+    role: "teacher",
+    payload: buildCorrectionReleaseManagerFixture()
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#nav-exam-grading-release")).toBeHidden();
+  await page.evaluate(() => {
+    document.querySelector('[data-tab="grading-release"]').click();
+  });
+  await expect(page.locator("#tab-grading-release select[data-grm-selection]")).toHaveCount(0);
+});
