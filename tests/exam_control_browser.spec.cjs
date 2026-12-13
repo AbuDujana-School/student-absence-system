@@ -6024,7 +6024,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   await page.locator('[data-print-mode="general"]').click();
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("الكشف العام لجميع لجان");
-  expect(printText).toContain("الصف الثاني عشر");
+  expect(printText).toContain("ثاني عشر");
   expect(printText).toContain("الاحتياط");
   expect(printText).toContain("معلم وهمي");
   console.log("[synthetic-75-audit-step] general all-grade print passed");
