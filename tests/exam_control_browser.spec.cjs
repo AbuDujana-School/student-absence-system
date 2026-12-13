@@ -1877,7 +1877,7 @@ test("exam viewer today and tomorrow filters always use Asia/Muscat dates", asyn
 });
 
 
-test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page }) => {
+test("exam viewer adapts grade columns and keeps the mobile layout inside the viewport", async ({ page, browser }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: buildPrintCenterPayload() });
@@ -1987,9 +1987,11 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await page.screenshot({ path: path.join(output, "viewer-mobile-viewport.png"), animations: "disabled" });
   await page.screenshot({ path: path.join(output, "viewer-mobile.png"), fullPage: true, animations: "disabled" });
 
-  // Open a fresh administrator tab rather than reloading the viewer tab.
-  // This verifies the home cards independently of the read-only viewer boot path.
-  const homePage = await page.context().newPage();
+  // Use a separate browser context: a new tab shares localStorage with the
+  // read-only viewer and can inherit its test fixture state during concurrent boot.
+  // The administrator home must boot from an isolated, deterministic storage state.
+  const homeContext = await browser.newContext();
+  const homePage = await homeContext.newPage();
   await homePage.emulateMedia({ colorScheme: "light" });
   await homePage.setViewportSize({ width: 1440, height: 1000 });
   await openExam(homePage, { role: "admin", payload: buildPrintCenterPayload() });
@@ -2159,6 +2161,9 @@ function buildAllocationPolicyPayload() {
     nationalityById: new Map(teachers.map(teacher => [teacher.id, teacher.nat]))
   };
 }
+
+    await homePage.close();
+  await homeContext.close();
 
 test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
