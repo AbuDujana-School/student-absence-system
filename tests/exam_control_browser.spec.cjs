@@ -7252,6 +7252,19 @@ test("administrator can schedule a correction release date, then mark the same m
   await page.locator("#nav-exam-grading-release").click();
   await expect(page.locator("#tab-grading-release")).toBeVisible();
 
+  const themeContrast = await page.evaluate(() => {
+    const heading = document.querySelector("#grm-days article h4");
+    if (!heading) return null;
+    document.body.classList.add("theme-light");
+    const light = getComputedStyle(heading).color;
+    document.body.classList.remove("theme-light");
+    const dark = getComputedStyle(heading).color;
+    return { light, dark };
+  });
+  expect(themeContrast).not.toBeNull();
+  expect(themeContrast.light).toBe("rgb(23, 55, 80)");
+  expect(themeContrast.dark).toBe("rgb(255, 255, 255)");
+
   const selector = page.locator('select[data-grm-selection="math|grade9"]');
   await expect(selector).toBeVisible();
   await expect(selector.locator('option[value="2026/12/22"]')).toHaveCount(1);
