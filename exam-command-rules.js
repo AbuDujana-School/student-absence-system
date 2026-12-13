@@ -673,7 +673,7 @@ const ConstraintValidator = {
       if (!dateMeta.has(date)) dateMeta.set(date, committee);
       this.getGradingGroupsForExam(committee).forEach(group => {
         const stageId = String(committee.stageId || committee.grade || 'all');
-        const combineStageEntitlements = state.gradingReleasePolicy?.allowCombineStageEntitlements !== false;
+        const combineStageEntitlements = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
         const key = group.groupId + '|' + (combineStageEntitlements ? '*' : stageId) + '|' + date;
         if (!eventsByKey.has(key)) {
           eventsByKey.set(key, {
@@ -808,7 +808,7 @@ const ConstraintValidator = {
             !this.isExcused(teacher, date) &&
             !this.isGradingReleaseDay(teacher, date, map) &&
             !pinnedIds.includes(String(teacher.id)) &&
-            !dayCommittees.some(committee =>
+            !group.committees.some(committee =>
               this.isSubjectConflict(teacher, committee) ||
               !teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
             ) &&
@@ -863,6 +863,7 @@ const ConstraintValidator = {
       const groupDays = groupDateIndexes.get(event.groupId) || [];
       const candidates = dates.map((date, dateIndex) => ({ date, dateIndex }))
         .filter(item => item.dateIndex > event.examIndex);
+      let foundCompletePlan = false;
 
       for (const candidate of candidates) {
         if (groupDays.some(indexValue => Math.abs(indexValue - candidate.dateIndex) < minimumGapScheduledDays)) continue;
@@ -871,17 +872,21 @@ const ConstraintValidator = {
         if (canPreserveDailyCoverage(workingReleaseMap, candidate.date)) {
           currentAssignments.set(event.key, candidate.date);
           groupDateIndexes.set(event.groupId, [...groupDays, candidate.dateIndex]);
-          if (search(index + 1, assignedCount + 1, totalDelay + candidate.dateIndex - event.examIndex - 1)) return true;
+          const found = search(index + 1, assignedCount + 1, totalDelay + candidate.dateIndex - event.examIndex - 1);
+          foundCompletePlan = found || foundCompletePlan;
           currentAssignments.delete(event.key);
           if (groupDays.length) groupDateIndexes.set(event.groupId, groupDays);
           else groupDateIndexes.delete(event.groupId);
         }
         removeEventTokens(workingReleaseMap, candidate.date, event);
-        if (searchLimitReached) return false;
+        if (searchLimitReached) break;
       }
-      // Keep exploring the remaining departments when this entitlement has no
-      // feasible day. It is reported as pending rather than silently discarded.
-      return search(index + 1, assignedCount, totalDelay);
+      if (!searchLimitReached) {
+        // Keep the entitlement unresolved only if no later date can preserve it.
+        const skipped = search(index + 1, assignedCount, totalDelay);
+        foundCompletePlan = skipped || foundCompletePlan;
+      }
+      return foundCompletePlan;
     };
     const searchSucceeded = search(0, 0, 0);
 
