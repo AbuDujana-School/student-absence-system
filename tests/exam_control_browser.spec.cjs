@@ -2091,6 +2091,7 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
       inv1: firstTeacher,
       inv2: secondTeacher
     };
+    window.__grade12PrintRowForEmptyStandbyTest = grade12Row;
     renderPrintArea([grade12Row], state.teacherStats || [], 2, "grade12");
     return document.getElementById("print-area").textContent;
   });
@@ -2104,6 +2105,14 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
   expect(output).not.toContain("الصف التاسع");
   expect(output).not.toContain("الصف العاشر");
   expect(output).not.toContain("الصف الحادي عشر");
+
+  const noStandbyOutput = await page.evaluate(() => {
+    state.standbyPlan.byPeriod = {};
+    renderPrintArea([window.__grade12PrintRowForEmptyStandbyTest], state.teacherStats || [], 2, "grade12");
+    return document.getElementById("print-area").textContent;
+  });
+  expect(noStandbyOutput).toContain("لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.");
+  expect(noStandbyOutput).not.toContain("احتياط الصف الثاني عشر حسب الفترة");
 });
 
 test("Grade 12 starts unconfigured and can be set up through the shared schedule manager", async ({ page }) => {
@@ -5330,7 +5339,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v98'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v99'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
