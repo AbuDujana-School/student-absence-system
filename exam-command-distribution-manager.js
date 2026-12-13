@@ -558,12 +558,10 @@
     setStatus('جارٍ حفظ التعديل سحابياً...', 'busy');
     renderManager();
     let result = null;
-    let localSaveFailed = false;
     try {
       StorageManager.save();
       result = await flushExamCloudSave();
     } catch (error) {
-      localSaveFailed = true;
       // The local snapshot could not be written, so do not leave a manual
       // change visible only in memory. Restore the last valid state; cloud
       // failures remain handled by flushExamCloudSave with a recoverable copy.
