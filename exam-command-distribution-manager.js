@@ -290,20 +290,21 @@
   }
 
   function renderGradingReleaseControls() {
-    const body = byId('edm-grading-release-rows');
-    if (!body) return;
+    const bodies = ['grading-release-control-rows'].map(byId).filter(Boolean);
+    if (!bodies.length) return;
     const rows = Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [];
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6" class="edm-release-empty">لا توجد مواد في جدول الاختبارات الحالي.</td></tr>';
+      bodies.forEach(body => {
+        body.innerHTML = '<tr><td colspan="6" class="edm-release-empty">لا توجد مواد في جدول الاختبارات الحالي.</td></tr>';
+      });
       return;
     }
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
-    body.innerHTML = rows.map(row => {
+    const html = rows.map(row => {
       const releaseDateInput = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
-      const isReleased = row.status === 'released';
-      const isNone = row.status === 'none';
-      const tone = isReleased ? 'released' : (isNone ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
-      const saveLabel = isReleased ? 'تحديث التفريغ' : 'اعتماد التفريغ';
+      const tone = row.status === 'released' ? 'released' :
+        (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
+      const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
@@ -322,6 +323,7 @@
         '<td class="edm-release-count">' + Number(row.teacherCount || 0) + ' معلم</td>' +
       '</tr>';
     }).join('');
+    bodies.forEach(body => { body.innerHTML = html; });
   }
 
   function updateReleasePolicy(patch, description) {
@@ -667,6 +669,21 @@
   }
 
   function bindEvents() {
+    byId('tab-grading-release')?.addEventListener('click', event => {
+      const releaseSave = event.target.closest('[data-edm-release-save]');
+      if (releaseSave) {
+        event.preventDefault();
+        const key = String(releaseSave.dataset.edmReleaseSave || '');
+        const input = releaseSave.closest('tr')?.querySelector('[data-edm-release-date]');
+        saveGradingReleaseDecision(key, 'release', String(input?.value || '').replace(/-/g, '/'));
+        return;
+      }
+      const releaseNone = event.target.closest('[data-edm-release-none]');
+      if (releaseNone) {
+        event.preventDefault();
+        saveGradingReleaseDecision(String(releaseNone.dataset.edmReleaseNone || ''), 'none');
+      }
+    });
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
@@ -749,6 +766,7 @@
 
   window.openExamDistributionManager = openManager;
   window.refreshExamDistributionManager = renderManager;
+  window.refreshExamGradingReleaseControls = renderGradingReleaseControls;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents, { once: true });
   else bindEvents();
 })();
