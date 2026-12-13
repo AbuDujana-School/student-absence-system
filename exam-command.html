@@ -1283,7 +1283,7 @@
       gradingReleaseSchedule: [],
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
-      gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2 },
+      gradingReleasePolicy: { allowCombineStageEntitlements: true, minimumGapScheduledDays: 2 },
       distributionPolicy: { subjectCompatibility: {}, gradingReleaseTriggers: {}, gradingReleaseExclusions: {} },
       pendingDistributionProposal: null,
       additionalStandbyByPeriod: {},
@@ -1454,7 +1454,7 @@
         state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.
         if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
           state.gradingReleasePolicy = {
-            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements === true,
+            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements !== false,
             minimumGapScheduledDays: Math.max(2, Math.min(4, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2))
           };
         }
