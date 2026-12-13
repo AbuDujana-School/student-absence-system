@@ -4423,3 +4423,86 @@ body:not(.theme-light) #exam-distribution-manager .edm-grade12-policy .edm-polic
   #exam-distribution-manager .edm-grade12-add-row{flex-direction:column}
   #exam-distribution-manager .edm-grade12-add-row>*{width:100%}
 }
+
+
+/* Administrator-selected correction release: one row per material and stage. */
+#exam-distribution-manager .edm-release-panel{
+  margin:12px 0 14px;padding:14px;border:1px solid #b8cadb;
+  border-radius:16px;background:#f8fbff;color:#17324b;
+}
+#exam-distribution-manager .edm-release-heading{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;
+}
+#exam-distribution-manager .edm-release-heading strong{display:block;font-size:14px;font-weight:950}
+#exam-distribution-manager .edm-release-heading p{
+  margin:4px 0 0;color:#475569;font-size:11px;line-height:1.8;
+}
+#exam-distribution-manager .edm-release-admin-note{
+  flex:0 0 auto;padding:5px 9px;border:1px solid #cbd5e1;border-radius:999px;
+  background:#fff;color:#475569;font-size:10px;font-weight:900;
+}
+#exam-distribution-manager .edm-release-table-wrap{
+  overflow-x:auto;border:1px solid #cbd5e1;border-radius:12px;background:#fff;
+}
+#exam-distribution-manager .edm-release-table{
+  width:100%;min-width:850px;border-collapse:separate;border-spacing:0;
+  text-align:right;font-size:11px;
+}
+#exam-distribution-manager .edm-release-table th{
+  padding:10px 9px;background:#eaf1f8;color:#1e3a52;
+  border-bottom:1px solid #cbd5e1;font-weight:950;white-space:nowrap;
+}
+#exam-distribution-manager .edm-release-table td{
+  padding:9px;border-bottom:1px solid #e2e8f0;vertical-align:middle;color:#243b53;
+}
+#exam-distribution-manager .edm-release-table tr:last-child td{border-bottom:0}
+#exam-distribution-manager .edm-release-table td:first-child{font-weight:900;min-width:155px}
+#exam-distribution-manager .edm-release-table td:nth-child(2){white-space:nowrap;font-weight:850}
+#exam-distribution-manager .edm-release-date-cell{min-width:145px}
+#exam-distribution-manager .edm-release-table input[type="date"]{
+  width:100%;min-width:132px;padding:7px 8px;border:1px solid #94a3b8;
+  border-radius:8px;background:#fff;color:#0f172a;font-weight:800;
+}
+#exam-distribution-manager .edm-release-status{
+  display:block;margin-top:5px;font-size:9px;font-weight:850;line-height:1.55;
+}
+#exam-distribution-manager .edm-release-status.released{color:#047857}
+#exam-distribution-manager .edm-release-status.none{color:#64748b}
+#exam-distribution-manager .edm-release-status.pending{color:#a16207}
+#exam-distribution-manager .edm-release-status.invalid{color:#b91c1c}
+#exam-distribution-manager .edm-release-actions{display:flex;gap:5px;flex-wrap:wrap}
+#exam-distribution-manager .edm-release-actions button{
+  min-height:32px;padding:6px 9px;border-radius:8px;border:1px solid #0f766e;
+  background:#0f766e;color:#fff;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;
+}
+#exam-distribution-manager .edm-release-actions button[data-edm-release-none]{
+  border-color:#94a3b8;background:#fff;color:#334155;
+}
+#exam-distribution-manager .edm-release-actions button:disabled{opacity:.42;cursor:not-allowed}
+#exam-distribution-manager .edm-release-count{white-space:nowrap;font-weight:900;color:#075985!important}
+#exam-distribution-manager .edm-release-empty{text-align:center;padding:18px!important;color:#64748b!important}
+body:not(.theme-light) #exam-distribution-manager .edm-release-panel{
+  background:#10243a;border-color:#49657f;color:#f1f5f9;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-release-heading p{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-release-admin-note{
+  background:#1b344d;border-color:#58738d;color:#e2e8f0;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-release-table-wrap{background:#10243a;border-color:#49657f}
+body:not(.theme-light) #exam-distribution-manager .edm-release-table th{
+  background:#1b344d;color:#f1f5f9;border-color:#49657f;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-release-table td{
+  background:#10243a;color:#e2e8f0;border-color:#334e68;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-release-table input[type="date"]{
+  background:#0b192c;border-color:#6b8299;color:#f8fafc;color-scheme:dark;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-release-status.released{color:#6ee7b7}
+body:not(.theme-light) #exam-distribution-manager .edm-release-status.none{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-release-status.pending{color:#fcd34d}
+body:not(.theme-light) #exam-distribution-manager .edm-release-status.invalid{color:#fca5a5}
+body:not(.theme-light) #exam-distribution-manager .edm-release-count{color:#7dd3fc!important}
+body:not(.theme-light) #exam-distribution-manager .edm-release-actions button[data-edm-release-none]{
+  background:#243e58;border-color:#69819a;color:#f8fafc;
+}
