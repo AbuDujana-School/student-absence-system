@@ -5095,7 +5095,8 @@ test("a stalled cloud save times out, keeps its local payload and releases the s
   const calls = await openExam(page, { role: "admin", holdFirstSaveWithoutResponse: true });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#exam-cloud-status")).toContainText("انتهت مهلة الاتصال", { timeout: 25000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعذر الحفظ", { timeout: 25000 });
+  await expect(page.locator("#toast-container")).toContainText("انتهت مهلة الاتصال", { timeout: 5000 });
   await expect.poll(() => page.evaluate(() => ({
     saving: !!examCloudSaving,
     pending: !!examCloudPendingPayload,
