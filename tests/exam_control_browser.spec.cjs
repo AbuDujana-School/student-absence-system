@@ -5700,6 +5700,28 @@ test("distribution action opens date summaries and does not allocate or write st
 
 
 
+test("custom stage identifiers resolve through their canonical Arabic grade labels", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "custom-nine", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+    { id: "custom-ten", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10 },
+    { id: "custom-twelve", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+  ];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacher = { id: "legacy-custom-scope", name: "معلم قديم" };
+    return {
+      nine: teacherServesReleaseStage(teacher, "custom-nine"),
+      ten: teacherServesReleaseStage(teacher, "custom-ten"),
+      twelve: teacherServesReleaseStage(teacher, "custom-twelve")
+    };
+  });
+  expect(result).toEqual({ nine: true, ten: true, twelve: false });
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
 test("Grade 12 teachers require an explicit stage opt-in while legacy teachers stay in grades 9–11", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
