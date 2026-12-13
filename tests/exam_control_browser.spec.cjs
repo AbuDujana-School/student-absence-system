@@ -781,7 +781,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(7);
+  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(8);
   await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
@@ -827,7 +827,7 @@ test("print gate calculation separates hard blockers from roster and report-spec
     };
   });
 
-  expect(result.ids).toEqual(["distribution", "freshness", "validation", "review", "seats", "roster", "standby"]);
+  expect(result.ids).toEqual(["distribution", "freshness", "validation", "release", "review", "seats", "roster", "standby"]);
   expect(result.unchanged).toBe(true);
   expect(result.rosterWarning).toEqual({ ok: false, blocking: false });
   expect(result.previewStandby).toEqual({ ok: false, blocking: false });
@@ -836,6 +836,37 @@ test("print gate calculation separates hard blockers from roster and report-spec
   expect(result.staleFreshness).toBe(false);
 });
 
+
+
+test("committee print gates block an unresolved general correction-release plan but not door lists", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const snapshot = {
+      assignments: [],
+      teachers: { omani: [], expat: [] },
+      gradingReleasePlanOk: false,
+      gradingReleaseUnresolved: [{
+        groupId: "science",
+        groupLabel: "معلمو العلوم",
+        date: "2026/12/20",
+        reason: "لا يوجد يوم يحافظ على التغطية"
+      }]
+    };
+    const committeeGates = getPrintGateResults(snapshot, { action: "daily-comprehensive" });
+    const doorsGates = getPrintGateResults(snapshot, { action: "doors" });
+    return {
+      releaseGate: committeeGates.find(gate => gate.id === "release"),
+      doorsReleaseGate: doorsGates.find(gate => gate.id === "release")
+    };
+  });
+  expect(result.releaseGate?.ok).toBe(false);
+  expect(result.releaseGate?.blocking).toBe(true);
+  expect(result.releaseGate?.detail).toContain("معلمو العلوم");
+  expect(result.doorsReleaseGate?.ok).toBe(true);
+  expect(result.doorsReleaseGate?.blocking).toBe(false);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
 
 
 test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
