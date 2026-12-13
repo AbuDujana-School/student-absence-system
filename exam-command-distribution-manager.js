@@ -588,9 +588,20 @@
     button.disabled = true;
     button.textContent = 'جارٍ احتساب المقترح...';
     setStatus('يُحتسب المقترح مع احترام قيود التخصص والتفريغ والاحتياط والتثبيت والعدالة...', 'busy');
-    const result = runDistribution(true);
-    button.disabled = false;
-    button.textContent = 'احتساب توزيع مقترح';
+    let result = null;
+    try {
+      result = runDistribution(true);
+    } catch (error) {
+      result = {
+        ok: false,
+        reason: error?.message || 'حدث خطأ غير متوقع أثناء احتساب مقترح التوزيع.'
+      };
+    } finally {
+      // Always release the calculation control after a rejected or unexpected
+      // allocator failure. A successful proposal is re-locked by renderManager.
+      button.disabled = false;
+      button.textContent = 'احتساب توزيع مقترح';
+    }
     if (!result?.ok) {
       renderManager();
       const reason = result?.reason || 'تعذر إعداد المقترح. لم تتغير التكليفات المحفوظة.';
