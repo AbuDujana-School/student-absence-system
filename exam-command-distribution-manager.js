@@ -600,7 +600,10 @@
       updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 }, 'تعديل الفاصل بين أيام تفريغ القسم'));
     byId('edm-policy-share-grade12')?.addEventListener('change', event =>
       updateReleasePolicy({ allowGrade12TeachersInCore: event.target.checked }, 'تعديل مشاركة موارد الصف الثاني عشر في توزيع 9–11'));
-    byId('edm-grade12-teacher-select')?.addEventListener('change', renderPolicySettings);
+    byId('edm-grade12-teacher-select')?.addEventListener('change', event => {
+      const button = byId('edm-grade12-teacher-add');
+      if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !event.target.value;
+    });
     byId('edm-grade12-teacher-add')?.addEventListener('click', () => {
       const id = String(byId('edm-grade12-teacher-select')?.value || '');
       if (!id || !requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
