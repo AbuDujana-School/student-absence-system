@@ -1982,17 +1982,26 @@
       const startMin = scheduleTimeMinutes(start);
       const endMin = scheduleTimeMinutes(end);
       const status = document.getElementById('schedule-grade12-manual-status');
-      const invalid = !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) ||
-        !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin;
+      const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateInput);
+      const validDate = !!dateParts && (() => {
+        const [year, month, day] = dateParts.slice(1).map(Number);
+        const parsed = new Date(Date.UTC(year, month - 1, day));
+        return parsed.getUTCFullYear() === year &&
+          parsed.getUTCMonth() === month - 1 &&
+          parsed.getUTCDate() === day;
+      })();
+      const invalid = !subject || !validDate ||
+        !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin ||
+        !['auto', '1', '2', '3'].includes(periodValue);
       if (invalid) {
         if (status) status.textContent = 'أكمل المادة والتاريخ ووقت البداية والنهاية، وتأكد أن وقت النهاية بعد البداية.';
         showToast('بيانات اختبار الثاني عشر غير مكتملة أو أن وقت النهاية لا يتجاوز البداية.', 'warning');
         return;
       }
       const used = new Set(state.examSchedule.map(ex => ex.id));
-      let sequence = 1;
-      let id = 'g12_manual_' + sequence;
-      while (used.has(id)) id = 'g12_manual_' + (++sequence);
+      let n = state.examSchedule.length + 1;
+      let id = 'manual_' + n;
+      while (used.has(id)) id = 'manual_' + (++n);
       state.examSchedule.push({
         id, stageId: 'grade12', grade: stage.label,
         day: scheduleDateDay(date), date, start, end, startMin, endMin,
