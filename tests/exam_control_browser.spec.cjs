@@ -265,23 +265,8 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
       assignments: null
     }
   };
-  const validCloudPayload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
-    examSchedule: [],
-    examStages: [{
-      id: "grade9",
-      label: "تاسع",
-      sections: 1,
-      committeeNumbers: [1],
-      sortOrder: 9,
-      tone: "grade9"
-    }],
-    g11Selection: {},
-    g11CommitteeSubjects: {},
-    teachers: { omani: [], expat: [] },
-    assignments: null
-  };
+  // Reuse the same complete v6 cloud fixture exercised by the allocation regressions.
+  const validCloudPayload = buildDutySwapFixture();
 
   const calls = await openExam(page, {
     role: "admin",
