@@ -1094,7 +1094,7 @@ const ConstraintValidator = {
       searchLimitReached
     };
   },
-  validateSchedule(committees, releaseMap) {
+  validateSchedule(committees, releaseMap, options = {}) {
     const violations = [];
     const warnings = [];
     const requiresReview = [];
@@ -1135,6 +1135,14 @@ const ConstraintValidator = {
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
       [c.inv1, c.inv2].forEach(inv => {
+        if (options.enforceCoreScope === true) {
+          if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
+            violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
+          }
+          if (isCoreTeacherUnavailableOnDate(inv, c.date)) {
+            violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
+          }
+        }
         if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
           requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
         }
