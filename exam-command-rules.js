@@ -755,9 +755,6 @@ const ConstraintValidator = {
       ...event,
       exams: [...new Map(event.exams.map(item => [item.subject, item])).values()]
     }));
-    const demandByDate = new Map(
-      computeDailyStaffRequirement(source).details.map(item => [item.date, item.minimumTeachers])
-    );
     const groupDateIndexes = new Map();
     const currentAssignments = new Map();
     const MAX_SEARCH_NODES = 50000;
@@ -836,36 +833,59 @@ const ConstraintValidator = {
           tasks.push({ candidates: [] });
           return;
         }
-        pinnedIds.forEach(id => {
-          const teacher = roster.find(item => String(item.id) === id);
-          const valid = !!teacher &&
-            !this.isExcused(teacher, date) &&
-            !this.isGradingReleaseDay(teacher, date, map) &&
-            group.stageIds.some(stageId => {
-              const stageCommittees = group.committees.filter(committee =>
-                String(committee.stageId || committee.grade) === String(stageId)
-              );
-              return teacherServesReleaseStage(teacher, stageId) &&
-                !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee));
-            });
-          tasks.push({ candidates: valid ? [id] : [] });
-        });
-        for (let index = pinnedIds.length; index < group.stageIds.length; index++) {
-          const stageLabel = group.stageIds[index];
-          const stage = (state.examStages || []).find(item => item.label === stageLabel || item.id === stageLabel);
-          const stageId = stage?.id || stageLabel;
+        const stageEligibility = new Map(group.stageIds.map(stageId => {
           const stageCommittees = group.committees.filter(committee =>
             String(committee.stageId || committee.grade) === String(stageId)
           );
-          const candidates = roster.filter(teacher =>
+          const eligibleIds = new Set(roster.filter(teacher =>
             !this.isExcused(teacher, date) &&
             !this.isGradingReleaseDay(teacher, date, map) &&
-            !pinnedIds.includes(String(teacher.id)) &&
             !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
             teacherServesReleaseStage(teacher, stageId)
+          ).map(teacher => String(teacher.id)));
+          return [stageId, eligibleIds];
+        }));
+        const pinnedOptions = pinnedIds.map(id => ({
+          id,
+          stages: group.stageIds.filter(stageId => stageEligibility.get(stageId)?.has(id))
+        })).sort((a,b) => a.stages.length - b.stages.length);
+        if (pinnedOptions.some(item => !item.stages.length)) {
+          tasks.push({ candidates: [] });
+          return;
+        }
+        const stageToPinnedTeacher = new Map();
+        const assignPinnedTeacher = (index, visitedStages) => {
+          const pinned = pinnedOptions[index];
+          for (const stageId of pinned.stages) {
+            if (visitedStages.has(stageId)) continue;
+            visitedStages.add(stageId);
+            const previous = stageToPinnedTeacher.get(stageId);
+            if (previous === undefined || assignPinnedTeacher(previous, visitedStages)) {
+              stageToPinnedTeacher.set(stageId, index);
+              return true;
+            }
+          }
+          return false;
+        };
+        const pinnedMatch = pinnedOptions.every((_, index) =>
+          assignPinnedTeacher(index, new Set())
+        );
+        if (!pinnedMatch) {
+          tasks.push({ candidates: [] });
+          return;
+        }
+        group.stageIds.forEach(stageId => {
+          const pinnedIndex = stageToPinnedTeacher.get(stageId);
+          if (pinnedIndex !== undefined) {
+            tasks.push({ candidates: [pinnedOptions[pinnedIndex].id] });
+            return;
+          }
+          const candidates = roster.filter(teacher =>
+            !pinnedIds.includes(String(teacher.id)) &&
+            stageEligibility.get(stageId)?.has(String(teacher.id))
           ).map(teacher => String(teacher.id));
           tasks.push({ candidates });
-        }
+        });
       });
 
       // Maximum bipartite matching verifies that every committee seat and every
