@@ -6010,7 +6010,9 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   const reopenOtherPrints = async () => {
     await page.locator("#btn-print-menu").click();
     await expect(page.locator("#modal-print-center")).toBeVisible();
-    await page.locator("#modal-print-center details").first().locator("summary").click();
+    const otherPrints = page.locator("#modal-print-center details").first();
+    const isOpen = await otherPrints.evaluate(element => element.open);
+    if (!isOpen) await otherPrints.locator("summary").click();
   };
 
   await page.locator('[data-print-mode="stages"]').click();
