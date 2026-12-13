@@ -564,6 +564,114 @@ async function bootExamCloud() {
   }
 }
 
+function requestExamAdminPin() {
+  const modal = document.getElementById('exam-admin-pin-modal');
+  const form = document.getElementById('exam-admin-pin-form');
+  const input = document.getElementById('exam-admin-pin-input');
+  const cancel = document.getElementById('exam-admin-pin-cancel');
+  const error = document.getElementById('exam-admin-pin-error');
+  if (!modal || !form || !input || !cancel || !error) {
+    throw new Error('تعذر فتح نافذة التحقق من كلمة مرور مدير النظام.');
+  }
+
+  return new Promise(resolve => {
+    let settled = false;
+    const previousFocus = document.activeElement;
+    const cleanup = () => {
+      form.removeEventListener('submit', onSubmit);
+      cancel.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+      input.value = '';
+      error.textContent = '';
+      modal.classList.add('hidden');
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    };
+    const finish = value => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(value);
+    };
+    const onSubmit = event => {
+      event.preventDefault();
+      const pin = String(input.value || '').trim();
+      if (!/^[0-9]{4,10}$/.test(pin)) {
+        error.textContent = 'أدخل كلمة مرور مدير النظام المكونة من 4 إلى 10 أرقام.';
+        input.focus();
+        return;
+      }
+      finish(pin);
+    };
+    const onCancel = () => finish('');
+    const onBackdrop = event => {
+      if (event.target === modal) finish('');
+    };
+    const onKeydown = event => {
+      if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+        event.preventDefault();
+        finish('');
+      }
+    };
+
+    form.addEventListener('submit', onSubmit);
+    cancel.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+    modal.classList.remove('hidden');
+    input.value = '';
+    error.textContent = '';
+    input.focus();
+  });
+}
+
+async function resetExamObserversWithAdminPin(pin) {
+  if (!/^[0-9]{4,10}$/.test(String(pin || ''))) {
+    throw new Error('كلمة مرور مدير النظام غير صالحة.');
+  }
+  if (EXAM_CONTROL_IS_PREVIEW) {
+    const error = new Error('كنترول الاختبارات غير متاح خارج الموقع الرسمي.');
+    error.status = 503;
+    throw error;
+  }
+  const token = await getSchoolAppSessionToken();
+  if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+    const error = new Error('انتهت جلسة المدرسة. أعد تسجيل الدخول ثم حاول مجدداً.');
+    error.status = 401;
+    throw error;
+  }
+
+  let response;
+  try {
+    response = await fetch(STUDENT_AFFAIRS_API, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: EXAM_CONTROL_API_KEY,
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ action: 'admin_reset_exam_observers', pin }),
+      cache: 'no-store'
+    });
+  } catch (_) {
+    throw new Error('تعذر الاتصال بخدمة التحقق. لم يتم تصفير المراقبين.');
+  }
+  let data = {};
+  try { data = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    const error = new Error(data.error || 'تعذر التحقق من كلمة مرور مدير النظام.');
+    error.status = response.status;
+    throw error;
+  }
+  if (data.ok !== true) throw new Error('لم يؤكد الخادم اكتمال تصفير المراقبين.');
+  return {
+    ok: true,
+    changed: data.changed === true || data.result?.changed === true,
+    revision: Number(data.revision ?? data.result?.revision ?? 0),
+    result: data.result
+  };
+}
+
 async function executeExamControlReset(kind) {
   if (!requireExamManageAccess()) return;
   if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
