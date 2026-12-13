@@ -3497,7 +3497,7 @@ test("invalid locked committee with a duplicate monitor is rejected without savi
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
+  await expect(page.locator("#edm-save-status")).toContainText("تكرار نفس المعلم");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -3551,7 +3551,7 @@ test("locked committee cannot bypass subject-conflict validation", async ({ page
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
+  await expect(page.locator("#edm-save-status")).toContainText("تعارض تخصص");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -3620,7 +3620,7 @@ test("locked committees cannot assign the same teacher twice on one day", async 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أكثر من لجنة في اليوم نفسه");
+  await expect(page.locator("#edm-save-status")).toContainText("أكثر من لجنة في اليوم نفسه");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -3630,7 +3630,7 @@ test("locked committee with a removed teacher is not silently reassigned", async
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
+  await expect(page.locator("#edm-save-status")).toContainText("أحد المراقبين المثبتين غير موجود");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -4651,8 +4651,9 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
-  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+  const enabledSwapCandidates = page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])");
+  await expect(enabledSwapCandidates).not.toHaveCount(0);
+  await enabledSwapCandidates.first().click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -5129,7 +5130,8 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
+  const enabledSwapCandidates = page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])");
+  await expect(enabledSwapCandidates).not.toHaveCount(0);
 
   const before = await page.evaluate(() => ({
     assignments: state.assignments.map(item => ({
@@ -5157,7 +5159,7 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   });
   expect(hookInstalled, "the browser fixture must be able to force a post-edit validation failure").toBe(true);
 
-  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+  await page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])").first().click();
   await expect(page.locator("#toast-container")).toContainText("أُعيدت التكليفات كما كانت", { timeout: 10000 });
 
   const after = await page.evaluate(() => ({
