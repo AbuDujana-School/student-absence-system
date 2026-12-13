@@ -1524,7 +1524,23 @@
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows || [];
       state.gradingReleasePlanOk = releasePlan.ok === true;
-      state.gradingReleaseUnresolved = releasePlan.unresolved || [];
+      state.gradingReleaseUnresolved = Array.isArray(releasePlan.unresolved)
+        ? releasePlan.unresolved.slice()
+        : (releasePlan.diagnostics?.shortages || []).map(item => ({
+            groupId: 'coverage',
+            groupLabel: 'تغطية المراقبة',
+            date: item.date || '',
+            reason: 'المطلوب ' + (item.required ?? '?') + ' مهمة، والمتاح ' +
+              (item.matched ?? '?') + '، والعجز ' + (item.shortage ?? '?') + '.'
+          }));
+      if (releasePlan.ok !== true && state.gradingReleaseUnresolved.length === 0) {
+        state.gradingReleaseUnresolved = [{
+          groupId: 'release-policy',
+          groupLabel: 'سياسة الفاصل بين استحقاقات القسم',
+          date: '',
+          reason: 'تعذر إيجاد خطة تفريغ تحقق الفاصل المحدد مع الحفاظ على تغطية المراقبة.'
+        }];
+      }
 
       // Derived statistics always follow the current schedule. Preserve the saved
       // assignment snapshot as-is; project matching UIDs into active committee rows
