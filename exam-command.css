@@ -4285,6 +4285,11 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
 }
 
 
+/* Confirmation dialogs must remain above the full-screen distribution manager. */
+body.edm-manager-open #modal-confirm {
+  z-index: 1300 !important;
+}
+
 /* Schedule-aware distribution proposal and approval */
 .edm-proposal-notice,
 .edm-policy-box {
