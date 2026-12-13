@@ -5898,6 +5898,42 @@ test("teacher stage checkboxes persist an explicit Grade 12 opt-in", async ({ pa
 });
 
 
+
+test("a pending proposal is invalidated when saved assignments change before approval", async ({ page }) => {
+  const payload = buildExactCoveragePayload();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const savesBefore = calls.filter(item => item.action === "save_state").length;
+
+  await page.locator("#btn-run-algo").click();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!state.pendingDistributionProposal)).toBe(true);
+
+  const newerAssignment = [{
+    uid: "externally-updated-assignment",
+    inv1: { id: "external-monitor-1", name: "مراقب تحديث خارجي" },
+    inv2: { id: "external-monitor-2", name: "مراقب تحديث خارجي 2" }
+  }];
+  await page.evaluate(value => { state.assignments = value; }, newerAssignment);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => page.evaluate(() => state.pendingDistributionProposal)).toBeNull();
+  const after = await page.evaluate(() => ({
+    assignments: state.assignments,
+    pending: state.pendingDistributionProposal,
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(after.assignments).toEqual(newerAssignment);
+  expect(after.pending).toBeNull();
+  expect(after.saves).toBe(savesBefore);
+  await expect(page.locator("#edm-save-status")).toContainText("تغير جدول الاختبارات أو دليل المعلمين أو القيود");
+});
+
+
 test("automatic distribution stays preview-only until a general administrator approves it", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
