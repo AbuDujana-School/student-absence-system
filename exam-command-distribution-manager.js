@@ -248,22 +248,12 @@
     renderDates();
   }
   function renderPolicySettings() {
-    const combine = byId('edm-policy-combine-stages');
-    const gap = byId('edm-policy-min-gap');
     const share = byId('edm-policy-share-grade12');
     const select = byId('edm-grade12-teacher-select');
     const add = byId('edm-grade12-teacher-add');
     const list = byId('edm-grade12-dedicated-list');
     const autoList = byId('edm-grade12-auto-list');
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
-    if (combine) {
-      combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
-      combine.disabled = !canEdit;
-    }
-    if (gap) {
-      gap.value = String(Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)));
-      gap.disabled = !canEdit;
-    }
     if (share) {
       share.checked = state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
       share.disabled = !canEdit;
@@ -298,15 +288,49 @@
         : '<p class="edm-policy-hint">ستُكتشف أسماء مراقبي الثاني عشر من التكليفات الحالية تلقائياً.</p>';
     }
   }
+
+  function renderGradingReleaseControls() {
+    const body = byId('edm-grading-release-rows');
+    if (!body) return;
+    const rows = Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [];
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" class="edm-release-empty">لا توجد مواد في جدول الاختبارات الحالي.</td></tr>';
+      return;
+    }
+    const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
+    body.innerHTML = rows.map(row => {
+      const releaseDateInput = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+      const isReleased = row.status === 'released';
+      const isNone = row.status === 'none';
+      const tone = isReleased ? 'released' : (isNone ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
+      const saveLabel = isReleased ? 'تحديث التفريغ' : 'اعتماد التفريغ';
+      return '<tr data-edm-release-row="' + esc(row.key) + '">' +
+        '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
+        '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
+        '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
+        '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
+          (row.examDate ? ' min="' + esc(dayKey(row.examDate).replace(/\//g, '-')) + '"' : '') +
+          (canEdit ? '' : ' disabled') + ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
+          ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
+          '<small class="edm-release-status ' + tone + '">' + esc(row.statusLabel || '') + '</small></td>' +
+        '<td><div class="edm-release-actions">' +
+          '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+            '>' + saveLabel + '</button>' +
+          '<button type="button" data-edm-release-none="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+            '>لا تفريغ</button>' +
+        '</div></td>' +
+        '<td class="edm-release-count">' + Number(row.teacherCount || 0) + ' معلم</td>' +
+      '</tr>';
+    }).join('');
+  }
+
   function updateReleasePolicy(patch, description) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
-      showToast('تعديل سياسة التفريغ متاح لمدير النظام العام فقط.', 'warning');
+      showToast('تعديل سياسة موارد الصف الثاني عشر متاح لمدير النظام العام فقط.', 'warning');
       renderPolicySettings();
       return;
     }
     const next = {
-      allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements === true,
-      minimumGapScheduledDays: Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)),
       allowGrade12TeachersInCore: state.gradingReleasePolicy?.allowGrade12TeachersInCore === true,
       ...patch
     };
@@ -315,7 +339,55 @@
     recomputeDerivedState();
     markDistributionDirty(description);
     renderManager();
-    setStatus('تم حفظ سياسة التفريغ. يجب احتساب مقترح جديد قبل الاعتماد.', 'warn');
+    setStatus('تم حفظ سياسة موارد الصف الثاني عشر.', 'warn');
+  }
+
+  function saveGradingReleaseDecision(key, status, selectedDate) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+      showToast('تحديد تفريغ المواد متاح لمدير النظام فقط.', 'warning');
+      renderGradingReleaseControls();
+      return;
+    }
+    const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === String(key));
+    if (!row) {
+      showToast('تعذر العثور على مادة الاختبار. حدّث الشاشة ثم أعد المحاولة.', 'error');
+      return;
+    }
+    if (status === 'release') {
+      const date = String(selectedDate || '').trim().replace(/-/g, '/');
+      const validDate = /^\d{4}\/\d{2}\/\d{2}$/.test(date) &&
+        (() => {
+          const [year, month, day] = date.split('/').map(Number);
+          const parsed = new Date(Date.UTC(year, month - 1, day));
+          return parsed.getUTCFullYear() === year &&
+            parsed.getUTCMonth() === month - 1 &&
+            parsed.getUTCDate() === day;
+        })();
+      if (!validDate || !row.examDate || date <= dayKey(row.examDate)) {
+        showToast('اختر تاريخاً صحيحاً يأتي بعد تاريخ الاختبار.', 'warning');
+        return;
+      }
+      state.gradingReleaseDecisions = {
+        ...(state.gradingReleaseDecisions || {}),
+        [row.key]: { status: 'release', date }
+      };
+    } else if (status === 'none') {
+      state.gradingReleaseDecisions = {
+        ...(state.gradingReleaseDecisions || {}),
+        [row.key]: { status: 'none' }
+      };
+    } else {
+      return;
+    }
+    recomputeDerivedState();
+    markDistributionDirty(status === 'release'
+      ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
+      : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+    renderManager();
+    setStatus(status === 'release'
+      ? 'تم حفظ تاريخ التفريغ وتطبيقه على معلمي المادة في المرحلة المحددة فقط.'
+      : 'تم حفظ قرار عدم التفريغ لهذه المادة والمرحلة.', 'good');
+    showToast(status === 'release' ? 'حُفظ تاريخ التفريغ المحدد.' : 'حُفظ قرار «لا تفريغ».', 'success');
   }
 
   function renderProposalNotice() {
@@ -336,8 +408,10 @@
     const metrics = proposal.metrics || {};
     const releaseRows = proposal.releasePlan?.scheduleRows || [];
     const releaseHtml = releaseRows.map(row =>
-      '<li><strong>' + esc(row.groupLabel) + '</strong> — ' + esc(row.releaseDateLabel) +
-      ' — ' + esc(row.examLabel) + '</li>'
+      '<li><strong>' + esc(row.subjectLabel || row.groupLabel) + '</strong> — ' +
+      esc(row.stageLabel || row.stageLabels?.join(' + ') || '') + ' — ' +
+      esc(row.examDateLabel || '') + ' — ' + esc(row.releaseDateLabel || row.statusLabel || '') +
+      '</li>'
     ).join('');
     panel.innerHTML =
       '<div class="edm-proposal-heading"><strong>مقترح توزيع — لم يُحفظ بعد</strong>' +
@@ -367,6 +441,7 @@
     if (!root()) return;
     renderProposalNotice();
     renderPolicySettings();
+    renderGradingReleaseControls();
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
@@ -595,10 +670,6 @@
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
-    byId('edm-policy-combine-stages')?.addEventListener('change', event =>
-      updateReleasePolicy({ allowCombineStageEntitlements: event.target.checked }, 'تعديل سياسة دمج استحقاقات المراحل'));
-    byId('edm-policy-min-gap')?.addEventListener('change', event =>
-      updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 }, 'تعديل الفاصل بين أيام تفريغ القسم'));
     byId('edm-policy-share-grade12')?.addEventListener('change', event =>
       updateReleasePolicy({ allowGrade12TeachersInCore: event.target.checked }, 'تعديل مشاركة موارد الصف الثاني عشر في توزيع 9–11'));
     byId('edm-grade12-teacher-select')?.addEventListener('change', event => {
@@ -615,6 +686,21 @@
       setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
     });
     root()?.addEventListener('click', event => {
+      const releaseSave = event.target.closest('[data-edm-release-save]');
+      if (releaseSave) {
+        event.preventDefault();
+        const key = String(releaseSave.dataset.edmReleaseSave || '');
+        const input = releaseSave.closest('tr')?.querySelector('[data-edm-release-date]');
+        const date = String(input?.value || '').replace(/-/g, '/');
+        saveGradingReleaseDecision(key, 'release', date);
+        return;
+      }
+      const releaseNone = event.target.closest('[data-edm-release-none]');
+      if (releaseNone) {
+        event.preventDefault();
+        saveGradingReleaseDecision(String(releaseNone.dataset.edmReleaseNone || ''), 'none');
+        return;
+      }
       if (event.target.closest('#edm-proposal-approve')) {
         event.preventDefault();
         approveProposal();
