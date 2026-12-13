@@ -129,8 +129,11 @@ async function openExam(page, options = {}) {
   page.context().on("page", attachExamDiagnostics);
   await page.addInitScript(installExamBootDiagnostics);
 
-  await page.addInitScript(({ sessionToken, memoryOnly }) => {
+  await page.addInitScript(({ sessionToken, memoryOnly, localRecovery }) => {
     if (sessionToken) sessionStorage.setItem("abuDujana_appSession", sessionToken);
+    if (localRecovery) {
+      localStorage.setItem("exam_control_local_cache_v1", JSON.stringify(localRecovery));
+    }
     if (memoryOnly) {
       window.getExamControlSessionToken = () => sessionToken;
       const originalGetItem = Storage.prototype.getItem;
@@ -149,7 +152,11 @@ async function openExam(page, options = {}) {
     };
     if (document.documentElement) appendTestStyle();
     else document.addEventListener("DOMContentLoaded", appendTestStyle, { once: true });
-  }, { sessionToken: token, memoryOnly: options.memoryOnly === true });
+  }, {
+    sessionToken: token,
+    memoryOnly: options.memoryOnly === true,
+    localRecovery: options.localRecovery || null
+  });
 
   // Serve the real, committed Exam Control HTML from this checkout under the
   // official hostname. This preserves the production-host guard while all API
@@ -244,6 +251,54 @@ async function openExam(page, options = {}) {
   await page.goto(options.url || APP_URL, { waitUntil: "domcontentloaded" });
   return calls;
 }
+
+test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
+  const malformedLocalRecovery = {
+    cacheVersion: 1,
+    baseRevision: 4,
+    savedAt: "2026-12-13T07:00:00.000Z",
+    payload: {
+      schemaVersion: 6,
+      examSchedule: [],
+      examStages: [],
+      teachers: { omani: [], expat: [] },
+      assignments: null
+    }
+  };
+  // Reuse the same complete v6 cloud fixture exercised by the allocation regressions.
+  const validCloudPayload = buildDutySwapFixture();
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: validCloudPayload,
+    localRecovery: malformedLocalRecovery
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-boot-overlay")).toBeHidden();
+  await expect(page.locator("#exam-cloud-status")).toContainText("متصل");
+  await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
+
+  const recoveryState = await page.evaluate(() => ({
+    primary: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
+    quarantined: JSON.parse(localStorage.getItem("exam_control_local_quarantined_cache_v1") || "null"),
+    backup: examCloudLocalBackup?.payload || null,
+    revision: examCloudRevision,
+    stageLabels: state.examStages.map(stage => stage.label)
+  }));
+
+  expect(recoveryState.primary).toEqual(malformedLocalRecovery);
+  expect(recoveryState.quarantined).toEqual(malformedLocalRecovery);
+  expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
+  expect(recoveryState.revision).toBe(4);
+  expect(recoveryState.stageLabels).toContain("تاسع");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#btn-exam-download-local-recovery").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^exam_control_local_recovery_.*\.json$/);
+});
 
 async function runDistributionThroughManager(page) {
   await page.locator("#btn-run-algo").click();
@@ -5369,7 +5424,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v99'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v100'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

@@ -1,5 +1,5 @@
-// 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
-const CACHE_NAME = 'abudujana-app-v156';
+// 2026-12-13: rotate the offline shell and preserve quarantined Exam Control recovery snapshots.
+const CACHE_NAME = 'abudujana-app-v157';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,11 +36,11 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261212-results-no-freeze-1',
   './exam-command-management-view.js?v=20261212-shared-grade-settings-1',
   './exam-command-dialog-views.js?v=20261212-dialog-views-1',
-  './exam-command-cloud.js?v=20261212-cloud-header-1',
+  './exam-command-cloud.js?v=20261213-local-recovery-quarantine-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
   './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v99';
+const RUNTIME_CACHE = 'abudujana-static-v100';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

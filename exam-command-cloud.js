@@ -17,6 +17,7 @@ let examCloudLastSyncedAt = null;
 let examCloudLocalBackup = null;
 let lastExamAccessCheckAt = 0;
 const EXAM_CONTROL_LOCAL_CACHE_KEY = 'exam_control_local_cache_v1';
+const EXAM_CONTROL_LOCAL_QUARANTINE_KEY = 'exam_control_local_quarantined_cache_v1';
 const EXAM_CONTROL_LAST_SYNC_KEY = 'exam_control_last_cloud_sync_v1';
 
 function readExamLocalCache() {
@@ -30,6 +31,32 @@ function readExamLocalCache() {
     if ([5, 6].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
   } catch (error) {}
   return null;
+}
+
+function readExamQuarantinedLocalBackup() {
+  try {
+    const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.payload && typeof parsed.payload === 'object' ? parsed : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function preserveExamLocalBackup(localCache) {
+  if (!localCache?.payload) return;
+  examCloudLocalBackup = localCache;
+  try {
+    // Keep the first quarantined copy intact even when the primary local cache
+    // is later refreshed from cloud or receives a newer successful save.
+    if (!localStorage.getItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY)) {
+      localStorage.setItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY, JSON.stringify(localCache));
+    }
+  } catch (error) {
+    console.warn('Exam Control recovery backup could not be copied to its quarantine key.', error);
+  }
+  document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
 }
 
 function writeExamLocalCache(payload, baseRevision = examCloudRevision) {
@@ -52,15 +79,16 @@ function canonicalExamJson(value) {
 }
 
 function exportExamLocalRecovery() {
-  if (!examCloudLocalBackup?.payload) return;
-  const blob = new Blob([JSON.stringify(examCloudLocalBackup.payload, null, 2)], { type: 'application/json' });
+  const recovery = examCloudLocalBackup || readExamQuarantinedLocalBackup();
+  if (!recovery?.payload) return;
+  const blob = new Blob([JSON.stringify(recovery.payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = 'exam_control_local_recovery_' + new Date().toISOString().slice(0, 10) + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('تم تنزيل النسخة المحلية غير المتزامنة. راجعها قبل استيرادها.', 'success');
+  showToast('تم تنزيل نسخة الاسترداد المحلية للمراجعة. لم يتم اعتمادها تلقائياً.', 'success');
 }
 
 function getExamCloudLastSyncedAt() {
@@ -431,16 +459,28 @@ async function bootExamCloud() {
           writeExamLocalCache(cloud.payload, examCloudRevision);
         } else if (localCache.cacheVersion === 1 && localCache.baseRevision === examCloudRevision) {
           if (!StorageManager.hydrate(localCache.payload)) {
-            throw new Error('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها ولم نعتمدها.');
+            // The cloud snapshot has already been validated and hydrated above.
+            // A malformed local recovery copy must never prevent opening that
+            // authoritative cloud state or be silently promoted over it.
+            preserveExamLocalBackup(localCache);
+            showToast('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها للمراجعة ولم نعتمدها. تم فتح بيانات الخادم دون استبدالها.', 'warning');
+          } else {
+            examCloudPendingPayload = StorageManager.serialize();
+            writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
+            showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
           }
-          examCloudPendingPayload = StorageManager.serialize();
-          writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
-          showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
         } else {
-          examCloudLocalBackup = localCache;
-          document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+          preserveExamLocalBackup(localCache);
           showToast('توجد نسخة محلية غير متزامنة مع إصدار أحدث على الخادم. لم نستبدل بيانات الخادم؛ نزّل النسخة المحلية وراجعها قبل استيرادها.', 'warning');
         }
+      }
+      // A quarantined backup remains available after the primary cache is refreshed
+      // or after a later reload; it is never imported automatically.
+      const quarantinedLocalCache = readExamQuarantinedLocalBackup();
+      if (!examCloudLocalBackup && quarantinedLocalCache?.payload) {
+        examCloudLocalBackup = quarantinedLocalCache;
+        document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+        showToast('توجد نسخة استرداد محلية محفوظة من جلسة سابقة؛ يمكنك تنزيلها للمراجعة دون اعتمادها تلقائياً.', 'warning');
       }
     }
     // One-time, explicit migration from the original standalone browser key.
