@@ -436,13 +436,26 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       }
     });
 
-    // Additional standby remains a separate informational pool: it does not
-    // increase mandatory seats and can be used only after exact eligibility checks.
-    const basicIds = new Set(dailyStates.flatMap(row => row.chosen.map(t => String(t.id))));
+    // Additional standby is calculated per period, not as a full-day reservation.
+    // A teacher who is basic standby in another non-overlapping period remains
+    // available as an extra here; a simultaneous basic duty still blocks them.
+    const periodBounds = row => ({
+      start: Math.min(...row.group.committees.map(c => Number(c.startMin) || 0)),
+      end: Math.max(...row.group.committees.map(c => Number(c.endMin) || 0))
+    });
+    const overlaps = (left, right) => {
+      const a = periodBounds(left), b = periodBounds(right);
+      if (!a.start || !a.end || !b.start || !b.end) return true;
+      return a.start < b.end && b.start < a.end;
+    };
     const dateAdditional = new Map();
     dailyStates.forEach(periodState => {
+      const ownBasicIds = new Set(periodState.chosen.map(t => String(t.id)));
+      const overlappingBasicIds = new Set(dailyStates
+        .filter(other => other !== periodState && overlaps(other, periodState))
+        .flatMap(other => other.chosen.map(t => String(t.id))));
       const extras = [...new Map([...periodState.eligibleByStage.values()].flat()
-        .filter(t => !basicIds.has(String(t.id)))
+        .filter(t => !ownBasicIds.has(String(t.id)) && !overlappingBasicIds.has(String(t.id)))
         .map(t => [String(t.id), t])).values()]
         .sort(standbyRank)
         .map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject }));
