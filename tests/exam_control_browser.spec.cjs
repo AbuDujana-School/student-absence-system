@@ -3649,6 +3649,9 @@ function buildStandbyReleaseAndExcusePayload() {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
     },
+    gradingReleaseSelections: {
+      "math|grade9": { mode: "date", releaseDate: dates.dayTwo }
+    },
     assignments: [
       { uid: "release-math_c1", inv1Id: "standby-release-teacher-3", inv2Id: "standby-release-teacher-4" },
       { uid: "release-other-one_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" },
@@ -3914,7 +3917,7 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
 });
 
 
-test("release planner postpones a department entitlement rather than breaking a locked committee", async ({ page }) => {
+test("manual department release date preserves a locked committee and its entitlement", async ({ page }) => {
   const payload = buildLockedSubjectConflictPayload();
   payload.examSchedule[1].date = "2026/12/21";
   payload.examSchedule[1].day = "الاثنين";
@@ -3923,6 +3926,9 @@ test("release planner postpones a department entitlement rather than breaking a 
       inv1Id: "locked-subject-teacher-1",
       inv2Id: "locked-subject-teacher-3"
     }
+  };
+  payload.gradingReleaseSelections = {
+    "math|grade9": { mode: "date", releaseDate: "2026/12/22" }
   };
 
   const calls = await openExam(page, { role: "admin", payload });
@@ -3951,7 +3957,7 @@ test("release planner postpones a department entitlement rather than breaking a 
 });
 
 
-test("release planner shifts all eligible subject and life-skills entitlements around locked committees", async ({ page }) => {
+test("manual department release choices preserve all selected entitlements around locked committees", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   // Keep release-day committee numbers separate from the subject fixtures (1–15).
   const releaseCommitteeNumbers = [16, 17, 18, 19, 20, 21, 22, 23];
@@ -3991,6 +3997,21 @@ test("release planner shifts all eligible subject and life-skills entitlements a
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.evaluate(() => {
+    const qualifyingGroups = new Set([
+      "science","social","math","activities-it","activities-sports",
+      "activities-arts","activities-music","activities-life-skills"
+    ]);
+    const preview = ConstraintValidator.buildReleaseMap(
+      getActiveCommittees(), [...state.teachers.omani, ...state.teachers.expat]
+    );
+    state.gradingReleaseSelections = Object.fromEntries(
+      (preview.controlRows || []).filter(row => qualifyingGroups.has(row.groupId))
+        .map(row => [row.key, { mode: "date", releaseDate: "2026/12/22" }])
+    );
+    recomputeDerivedState();
+  });
 
   await runDistributionThroughManager(page);
   const result = await page.evaluate(() => ({
@@ -6592,7 +6613,7 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 
 
 
-test("department correction release never uses consecutive scheduled exam dates", async ({ page }) => {
+test("manual department correction releases cannot use consecutive scheduled exam dates", async ({ page }) => {
   const teachers = Array.from({ length: 30 }, (_, index) => ({
     id: "release-gap-" + (index + 1),
     name: "موظف تغطية " + (index + 1),
@@ -6636,6 +6657,10 @@ test("department correction release never uses consecutive scheduled exam dates"
     };
     state.standbyManualByPeriod = {};
     state.lockedCommittees = {};
+    state.gradingReleaseSelections = {
+      "science|grade9": { mode: "date", releaseDate: "2026/12/21" },
+      "science|grade10": { mode: "date", releaseDate: "2026/12/23" }
+    };
     const make = (uid, date, stageId, grade, subject, subjectKey) => ({
       uid, examId: uid, date, stageId, grade, day: "الأحد",
       subject, subjKeys: [subjectKey], start: "08:00", end: "10:00",
@@ -6693,6 +6718,10 @@ test("default correction-release policy permits two stage entitlements on the sa
       { id: "grade9", label: "تاسع", sortOrder: 9 },
       { id: "grade10", label: "عاشر", sortOrder: 10 }
     ];
+    state.gradingReleaseSelections = {
+      "science|grade9": { mode: "date", releaseDate: "2026/12/22" },
+      "science|grade10": { mode: "date", releaseDate: "2026/12/22" }
+    };
     const committees = [
       { uid: "release-science-9", date: "2026/12/20", stageId: "grade9", grade: "تاسع",
         subject: "الفيزياء", subjKeys: ["الفيزياء"], startMin: 480, endMin: 600,
@@ -6760,6 +6789,9 @@ test("computed correction-release map keeps each department entitlement scoped t
       id: "grade12-science-teacher",
       name: "معلم علوم للصف الثاني عشر",
       stageIds: ["grade12"]
+    };
+    state.gradingReleaseSelections = {
+      "science|grade12": { mode: "date", releaseDate: "2026/12/21" }
     };
     const plan = ConstraintValidator.buildReleaseMap(
       [exam],
@@ -6937,6 +6969,10 @@ test("general correction-release rules respect science and social-studies qualif
     ];
     state.standbyManualByPeriod = {};
     state.lockedCommittees = {};
+    state.gradingReleaseSelections = {
+      "science|grade10": { mode: "date", releaseDate: "2026/12/21" },
+      "social|grade9": { mode: "date", releaseDate: "2026/12/22" }
+    };
     const plan = ConstraintValidator.buildReleaseMap(schedule);
     const science = state.teachers.omani.find(item => item.id === "planner-science");
     const social = state.teachers.omani.find(item => item.id === "planner-social");
@@ -6962,7 +6998,7 @@ test("general correction-release rules respect science and social-studies qualif
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test("general release planner moves a department off a high-demand next exam day while preserving its entitlement", async ({ page }) => {
+test("manual release date avoids the high-demand exam day while preserving the department entitlement", async ({ page }) => {
   const teachers = [
     { id: "planner-math", name: "معلم الرياضيات", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] },
     ...Array.from({ length: 10 }, (_, index) => ({
@@ -7006,6 +7042,9 @@ test("general release planner moves a department off a high-demand next exam day
       ),
       make("light-day", "2026/12/22", "اختبار ختامي", ["اختبار ختامي"])
     ];
+    state.gradingReleaseSelections = {
+      "math|grade9": { mode: "date", releaseDate: "2026/12/22" }
+    };
     const plan = ConstraintValidator.buildReleaseMap(schedule);
     const mathRow = plan.scheduleRows.find(row => row.groupId === "math");
     const highDay = plan.diagnostics.dayMetrics.find(row => row.date === "2026/12/21");
