@@ -1516,17 +1516,31 @@
     // MODULE 5: Derived State & Standby Manager
     // =========================================================================
     function recomputeDerivedState() {
-      const committees = state.assignments || [];
-      const activeCommittees = committees.length ? committees : getActiveCommittees();
+      const activeCommittees = getActiveCommittees();
       refreshActiveStandbyPeriodKeys(activeCommittees);
-      const releasePlan = ConstraintValidator.buildReleaseMap(activeCommittees, [...state.teachers.omani, ...state.teachers.expat]);
+      const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
+      const releasePlan = ConstraintValidator.buildReleaseMap(activeCommittees, allTeachers);
       const releaseMap = releasePlan.releaseMap || {};
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows || [];
       state.gradingReleasePlanOk = releasePlan.ok === true;
       state.gradingReleaseUnresolved = releasePlan.unresolved || [];
 
-      const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
+      // Derived statistics always follow the current schedule. Preserve the saved
+      // assignment snapshot as-is; project matching UIDs into active committee rows
+      // without writing new or empty committees into persisted assignments.
+      const hasSavedAssignmentSnapshot = Array.isArray(state.assignments);
+      const savedByUid = new Map((state.assignments || []).map(item => [String(item.uid), item]));
+      const committees = hasSavedAssignmentSnapshot
+        ? activeCommittees.map(committee => {
+            const saved = savedByUid.get(String(committee.uid));
+            return {
+              ...committee,
+              inv1: saved?.inv1 ? { ...saved.inv1 } : null,
+              inv2: saved?.inv2 ? { ...saved.inv2 } : null
+            };
+          })
+        : [];
       const tMap = {};
       allTeachers.forEach(t => {
         tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: [] };
