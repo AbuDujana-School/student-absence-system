@@ -663,10 +663,10 @@ function teacherServesReleaseStage(teacherObj, stageId) {
   const digits = id.match(/\d+/)?.[0] || '';
   const aliases = new Set([id,label,digits].filter(Boolean)
     .map(value => value.trim().toLocaleLowerCase('ar')));
-  if (label === 'تاسع') aliases.add('9');
-  if (label === 'عاشر') aliases.add('10');
-  if (label === 'حادي عشر') aliases.add('11');
-  if (label === 'ثاني عشر') aliases.add('12');
+  if (label === 'تاسع') { aliases.add('9'); aliases.add('grade9'); }
+  if (label === 'عاشر') { aliases.add('10'); aliases.add('grade10'); }
+  if (label === 'حادي عشر') { aliases.add('11'); aliases.add('grade11'); }
+  if (label === 'ثاني عشر') { aliases.add('12'); aliases.add('grade12'); }
   return values.some(value => {
     if (aliases.has(value)) return true;
     const match = value.match(/^(?:grade|stage|الصف)?\s*(9|10|11|12)$/i);
