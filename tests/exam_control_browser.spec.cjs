@@ -6248,6 +6248,14 @@ test("manual monitor save exceptions release the manager lock and keep the local
   const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
   expect(teacherId).toBeTruthy();
   const savesBefore = calls.filter(call => call.action === "save_state").length;
+  const before = await page.evaluate(uid => ({
+    selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
+    lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
+    audit: state.auditLog.slice(),
+    dirty: state.distributionDirty,
+    version: state.distributionVersion,
+    lastDistributedAt: state.lastDistributedAt
+  }), uid);
 
   await page.evaluate(() => {
     StorageManager.save = () => { throw new Error("SIMULATED_LOCAL_SAVE_FAILURE"); };
@@ -6258,11 +6266,21 @@ test("manual monitor save exceptions release the manager lock and keep the local
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   const after = await page.evaluate(uid => ({
     selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
+    lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
+    audit: state.auditLog.slice(),
+    dirty: state.distributionDirty,
+    version: state.distributionVersion,
+    lastDistributedAt: state.lastDistributedAt,
     saving: !!document.getElementById("edm-auto-run")?.disabled,
     pendingCloudPayload: !!examCloudPendingPayload,
     cloudSaving: !!examCloudSaving
   }), uid);
-  expect(after.selectedId).toBe(teacherId);
+  expect(after.selectedId).toBe(before.selectedId);
+  expect(after.lockedFirst).toBe(before.lockedFirst);
+  expect(after.audit).toEqual(before.audit);
+  expect(after.dirty).toBe(before.dirty);
+  expect(after.version).toBe(before.version);
+  expect(after.lastDistributedAt).toBe(before.lastDistributedAt);
   expect(after.saving).toBe(false);
   expect(after.pendingCloudPayload).toBe(false);
   expect(after.cloudSaving).toBe(false);
