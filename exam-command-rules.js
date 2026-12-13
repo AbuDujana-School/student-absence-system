@@ -856,6 +856,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
 
   const assignments = events.map(event => event.firstCandidateDate);
   const reserveTarget = 2;
+  const minimumGap = Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2));
 
   function respectsDepartmentSpacing(nextAssignments) {
     const byGroup = new Map();
@@ -863,7 +864,6 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       if (!byGroup.has(event.groupId)) byGroup.set(event.groupId, []);
       byGroup.get(event.groupId).push(dateRank.get(nextAssignments[index]) ?? candidateDates.length);
     });
-    const minimumGap = Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2));
     for (const ranks of byGroup.values()) {
       if (state.gradingReleasePolicy?.allowCombineStageEntitlements !== true &&
           new Set(ranks).size !== ranks.length) return false;
