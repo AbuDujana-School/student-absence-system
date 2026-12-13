@@ -2612,7 +2612,14 @@
       else showToast('تعذر تحديد المرحلة لهذه اللجنة. راجع جدول الاختبارات المحفوظ.', 'warning');
     });
 
-    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => btn.dataset.tab === 'schedule' ? openScheduleManager() : switchTab(btn.dataset.tab)));
+    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.tab === 'schedule') {
+        openScheduleManager();
+        return;
+      }
+      switchTab(btn.dataset.tab);
+      if (btn.dataset.tab === 'grading-release') window.refreshExamGradingReleaseControls?.();
+    }));
     document.getElementById('btn-back-school')?.addEventListener('click', () => window.location.assign('./exam-command.html?mode=viewer'));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
