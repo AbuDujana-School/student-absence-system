@@ -8,6 +8,10 @@ const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSy
 const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+
+assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;/,
+  'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 
