@@ -268,7 +268,7 @@ function renderFilteredTables() {
     const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : allT.filter(t => row.matchSubjects.includes(t.subject)).length;
     return `
       <tr class="hover:bg-slate-50">
-        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel)}</td>
+        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel)}<small class="block mt-1 text-[10px] font-bold text-slate-500">${SecurityUtils.escapeHtml(row.statusLabel || '')}</small></td>
         <td class="p-2.5 border border-slate-200 font-bold text-slate-800">${SecurityUtils.escapeHtml(row.groupLabel)}</td>
         <td class="p-2.5 border border-slate-200">تفريغ لتصحيح: <strong>${SecurityUtils.escapeHtml(row.examLabel)}</strong></td>
         <td class="p-2.5 border border-slate-200 text-slate-600">${SecurityUtils.escapeHtml(row.examDateLabel)}</td>
