@@ -136,8 +136,7 @@
           : '<span class="inline-flex rounded-full bg-sky-100 px-2 py-1 text-[10px] font-bold text-sky-800">اقتراح النظام</span>';
       return '<tr class="align-top hover:bg-slate-50">' +
         '<td class="p-3"><div class="font-black text-slate-900">' + esc(row.subjectLabel || row.groupLabel) + '</div>' +
-        '<div class="mt-1 text-[10px] font-semibold text-slate-500">' + esc(row.groupLabel) + '</div>' +
-        '<div class="mt-1">' + details + '</div></td>' +
+        '<div class="mt-1 text-[10px] font-semibold text-slate-500">' + esc(row.groupLabel) + '</div></td>' +
         '<td class="p-3 whitespace-nowrap font-bold text-slate-700">' + esc(row.stageLabel) + '</td>' +
         '<td class="p-3 min-w-[190px]">' + details + '</td>' +
         '<td class="p-3">' + statusLabel + '</td>' +
