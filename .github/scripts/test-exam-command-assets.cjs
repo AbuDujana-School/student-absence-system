@@ -213,10 +213,17 @@ assert.ok(distributionManager.includes('function renderDates(') &&
   distributionManager.includes('function saveManualChange(') &&
   distributionManager.includes('function runAutoAllocation('),
   'The distribution manager must implement date summaries, committee details, manual updates and explicit auto-allocation');
-assert.ok(distributionManager.includes('StorageManager.save()') &&
+assert.ok(distributionManager.includes('StorageManager.save({ silent: true })') &&
+  distributionManager.includes('localSaved !== true') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
-  'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
+  'Manual and automatic allocation changes must use the existing local-recovery, cloud-save and authorized distribution paths');
+assert.match(cloud,
+  /function writeExamLocalCache\([\s\S]*?localStorage\.setItem\([\s\S]*?return true;[\s\S]*?catch \(error\) \{\s*return false;\s*\}\s*\}/,
+  'Local recovery cache writes must explicitly report success or failure');
+assert.match(html,
+  /save\(options = \{\}\) \{[\s\S]*?if \(!writeExamLocalCache\([\s\S]*?return false;[\s\S]*?queueExamCloudSave\(snapshot\);[\s\S]*?return true;/,
+  'StorageManager must stop cloud saves when the local recovery cache cannot be written');
 assert.ok(distributionManager.includes('ConstraintValidator.validateSchedule(list') &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
