@@ -318,7 +318,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         teacherServesReleaseStage(t, stageLabel) &&
         !ConstraintValidator.isExcused(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        stageCommittees.some(c => !ConstraintValidator.isSubjectConflict(t, c))
+        stageCommittees.every(c => !ConstraintValidator.isSubjectConflict(t, c))
       );
       return [stageLabel, candidates];
     }));
