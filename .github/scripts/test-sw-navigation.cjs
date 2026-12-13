@@ -108,7 +108,7 @@ async function navigate(path) {
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-command-rules-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
-  const reportsUrl = scope + 'exam-command-reports.js?v=20261213-grade12-print-2';
+  const reportsUrl = scope + 'exam-command-reports.js?v=20261213-grade12-print-3';
   const generalReportsUrl = scope + 'exam-command-general-reports.js?v=20261213-general-reports-7';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
@@ -120,7 +120,7 @@ async function navigate(path) {
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-header-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
-  const runtimeCache = await caches.open('abudujana-static-v98');
+  const runtimeCache = await caches.open('abudujana-static-v99');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
