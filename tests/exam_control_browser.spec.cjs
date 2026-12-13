@@ -7262,7 +7262,7 @@ test("administrator can schedule a correction release date, then mark the same m
     return { light, dark };
   });
   expect(themeContrast).not.toBeNull();
-  expect(themeContrast.light).toBe("rgb(23, 55, 80)");
+  expect(themeContrast.light).toBe("rgb(23, 37, 54)");
   expect(themeContrast.dark).toBe("rgb(255, 255, 255)");
 
   const selector = page.locator('select[data-grm-selection="math|grade9"]');
