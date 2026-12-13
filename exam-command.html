@@ -2616,12 +2616,11 @@
     // Committee Modal (Safe & Atomic)
     function openCommitteeModal(uid) {
       if (!state.assignments) {
-        if (examCloudAccess?.canManage !== true) {
-          showToast('لا يوجد توزيع محفوظ لهذه اللجنة بعد. لا يمكن إعادة التوزيع من حساب الاطلاع فقط.', 'warning');
-          return;
-        }
-        const res = runDistribution(true);
-        if (!res.ok) { showToast(res.reason || 'أضف المعلمين وشغّل التوزيع أولاً', 'warning'); return; }
+        showToast(examCloudAccess?.canManage === true
+          ? 'لا يوجد توزيع معتمد لهذه اللجنة بعد. افتح «توزيع المراقبة» لاحتساب مقترح ومراجعته ثم اعتماده.'
+          : 'لا يوجد توزيع محفوظ لهذه اللجنة بعد. يمكن لحساب الإدارة إنشاء المقترح واعتماده.',
+          'warning');
+        return;
       }
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c) {
