@@ -311,7 +311,10 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       !assignedIds.has(t.id) &&
       !ConstraintValidator.isExcused(t, group.date) &&
       !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-      !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))
+      // A specialist can be a standby for this period when at least one
+      // committee is compatible. The swap dialog still validates the exact
+      // target committee before allowing a replacement.
+      !group.committees.every(c => ConstraintValidator.isSubjectConflict(t, c))
     );
     return {
       group,
@@ -588,7 +591,9 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
     const eligible = uniqueTeachers.filter(teacher =>
       !ConstraintValidator.isExcused(teacher, date) &&
       !ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap) &&
-      !group.committees.some(committee => ConstraintValidator.isSubjectConflict(teacher, committee))
+      // Keep a subject specialist as a reserve option if at least one committee
+      // in this period is compatible; exact replacement remains strictly checked.
+      !group.committees.every(committee => ConstraintValidator.isSubjectConflict(teacher, committee))
     ).map(teacher => String(teacher.id));
     pinnedIds.forEach(id => tasks.push({
       kind: 'standby-pinned',
