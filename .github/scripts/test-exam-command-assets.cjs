@@ -231,6 +231,7 @@ assert.ok(html.includes('id="tab-grading-release"') &&
   'The administrator workspace must expose the all-grade correction-release table and the no-release choice');
 assert.ok(html.includes('gradingReleaseSelections: state.gradingReleaseSelections || {}') &&
   html.includes('validGradingReleaseSelections') &&
+  html.includes('state.examSchedule.length > 0') &&
   html.includes('state.gradingReleaseControlRows = releasePlan.controlRows || []'),
   'Correction-release selections must be validated, persisted in the existing payload and derived from the official schedule');
 assert.ok(cloud.includes('nav-exam-grading-release') &&
