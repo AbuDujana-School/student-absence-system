@@ -5670,6 +5670,107 @@ test("distribution action opens date summaries and does not allocate or write st
 });
 
 
+test("automatic distribution stays preview-only until a general administrator approves it", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "preview-monitor-" + (index + 1),
+      name: "مراقب معاينة " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  payload.assignments = null;
+  payload.distributionDirty = true;
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const before = await page.evaluate(() => ({
+    assignments: state.assignments,
+    version: state.distributionVersion,
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  const preview = await page.evaluate(() => ({
+    assignments: state.assignments,
+    version: state.distributionVersion,
+    pending: !!state.pendingDistributionProposal,
+    saveCount: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length,
+    scheduleCount: state.pendingDistributionProposal?.scheduleCount || 0
+  }));
+  expect(preview.pending).toBe(true);
+  expect(preview.scheduleCount).toBeGreaterThan(0);
+  expect(preview.assignments).toBe(before.assignments);
+  expect(preview.version).toBe(before.version);
+  expect(preview.saveCount).toBe(before.saves);
+
+  await page.locator("#edm-proposal-discard").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeHidden();
+  const discarded = await page.evaluate(() => ({
+    pending: state.pendingDistributionProposal,
+    assignments: state.assignments,
+    version: state.distributionVersion,
+    saveCount: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(discarded.pending).toBeNull();
+  expect(discarded.assignments).toBe(before.assignments);
+  expect(discarded.version).toBe(before.version);
+  expect(discarded.saveCount).toBe(before.saves);
+});
+
+
+test("an exam-control manager without general-admin status cannot approve a distribution proposal", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "restricted-preview-" + (index + 1),
+      name: "مراقب صلاحية " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  payload.assignments = null;
+
+  const calls = await openExam(page, { role: "teacher", canManage: true, payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-proposal-approve")).toBeDisabled();
+
+  const before = await page.evaluate(() => ({
+    assignments: state.assignments,
+    pending: !!state.pendingDistributionProposal,
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(before.pending).toBe(true);
+  await page.locator("#edm-proposal-approve").click({ force: true });
+  await page.waitForTimeout(100);
+  const after = await page.evaluate(() => ({
+    assignments: state.assignments,
+    pending: !!state.pendingDistributionProposal,
+    saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  }));
+  expect(after.assignments).toBe(before.assignments);
+  expect(after.pending).toBe(true);
+  expect(after.saves).toBe(before.saves);
+});
+
+
 test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
@@ -5731,12 +5832,16 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
 
-  // The manual pin remains fixed, but the previously vacant seat is filled by
-  // the existing fairness allocator when the administrator explicitly runs it.
+  // The manual pin remains fixed. Automatic calculation is only a proposal;
+  // the general administrator must explicitly confirm before any cloud save.
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
-  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"))
-    .toBe("good");
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => state.pendingDistributionProposal !== null)).toBe(true);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBeforeAllocation);
   const completed = await page.evaluate(uid => {
