@@ -811,7 +811,6 @@ const ConstraintValidator = {
           !this.isExcused(teacher, date) &&
           !this.isGradingReleaseDay(teacher, date, map) &&
           !pinnedStandbyIds.has(String(teacher.id)) &&
-          !teacher.classificationNeedsReview &&
           !this.isSubjectConflict(teacher, committee) &&
           teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
         );
