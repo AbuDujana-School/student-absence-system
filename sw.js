@@ -1,5 +1,5 @@
 // 2026-12-13: refresh non-blocking confirmation and coordinated correction-release planning.
-const CACHE_NAME = 'abudujana-app-v178';
+const CACHE_NAME = 'abudujana-app-v179';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,9 +36,9 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261213-standby-stage-audit-1',
   './exam-command-management-view.js?v=20261213-teacher-stage-scope-1',
   './exam-command-dialog-views.js?v=20261213-additional-standby-1',
-  './exam-command-cloud.js?v=20261213-save-timeout-1',
+  './exam-command-cloud.js?v=20261213-local-cache-failure-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
-  './exam-command-distribution-manager.js?v=20261213-manual-save-rollback-2'
+  './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v100';
 function fetchWithTimeout(request, timeoutMs = 7000) {
