@@ -1269,6 +1269,7 @@
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
       gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2 },
+      distributionPolicy: { subjectCompatibility: {}, gradingReleaseTriggers: {}, gradingReleaseExclusions: {} },
       pendingDistributionProposal: null,
       additionalStandbyByPeriod: {},
       additionalStandbyByDate: {},
@@ -1304,6 +1305,7 @@
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
           gradingReleasePolicy: state.gradingReleasePolicy,
+          distributionPolicy: state.distributionPolicy,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1442,6 +1444,21 @@
           };
         }
         state.pendingDistributionProposal = null;
+        const readPolicyMap = value => {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+          const result = {};
+          Object.entries(value).forEach(([key, list]) => {
+            if (Array.isArray(list) && list.every(item => typeof item === 'string')) {
+              result[key] = [...new Set(list.map(item => item.trim()).filter(Boolean))];
+            }
+          });
+          return result;
+        };
+        state.distributionPolicy = {
+          subjectCompatibility: readPolicyMap(parsed.distributionPolicy?.subjectCompatibility),
+          gradingReleaseTriggers: readPolicyMap(parsed.distributionPolicy?.gradingReleaseTriggers),
+          gradingReleaseExclusions: readPolicyMap(parsed.distributionPolicy?.gradingReleaseExclusions)
+        };
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
@@ -1546,7 +1563,8 @@
         })).sort((a,b) => String(a.id).localeCompare(String(b.id))),
         lockedCommittees: state.lockedCommittees || {},
         standbyManualByPeriod: state.standbyManualByPeriod || {},
-        gradingReleasePolicy: state.gradingReleasePolicy || {}
+        gradingReleasePolicy: state.gradingReleasePolicy || {},
+        distributionPolicy: state.distributionPolicy || {}
       };
       const raw = JSON.stringify(payload);
       let hash = 2166136261;
