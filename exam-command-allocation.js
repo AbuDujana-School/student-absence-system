@@ -394,11 +394,11 @@ const AllocationEngine = {
 
               const nextLowMaxDay = Math.max(
                 ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
-                activeDates.indexOf(cHigh.date)
+                (activeDateIndex.get(cHigh.date) ?? -1)
               );
               const nextHighMaxDay = Math.max(
                 ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
-                activeDates.indexOf(cLow.date)
+                (activeDateIndex.get(cLow.date) ?? -1)
               );
               const nextHourSpread = spreadAfterExchange(hourCounts,
                 Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
