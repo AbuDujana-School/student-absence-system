@@ -110,14 +110,14 @@ async function navigate(path) {
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261213-grade12-print-3';
   const generalReportsUrl = scope + 'exam-command-general-reports.js?v=20261213-general-reports-7';
-  const allocationUrl = scope + 'exam-command-allocation.js?v=20261213-stage-scope-1';
+  const allocationUrl = scope + 'exam-command-allocation.js?v=20261213-day-index-1';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-grade12-3';
   const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261212-results-no-freeze-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261213-teacher-stage-scope-1';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261213-additional-standby-1';
-  const cloudUrl = scope + 'exam-command-cloud.js?v=20261213-admin-password-reset-1';
+  const cloudUrl = scope + 'exam-command-cloud.js?v=20261213-save-timeout-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261213-proposal-ui-4';
   const runtimeCache = await caches.open('abudujana-static-v100');
