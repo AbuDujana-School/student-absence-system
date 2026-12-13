@@ -2060,6 +2060,8 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(mobileIconWidth).toBeLessThan(desktopIconWidth);
   expect(mobileIconWidth).toBeLessThanOrEqual(44);
   await homePage.screenshot({ path: path.join(output, "manager-home-mobile.png"), fullPage: true, animations: "disabled" });
+  await homePage.close();
+  await homeContext.close();
 });
 
 
@@ -2162,8 +2164,6 @@ function buildAllocationPolicyPayload() {
   };
 }
 
-    await homePage.close();
-  await homeContext.close();
 
 test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
