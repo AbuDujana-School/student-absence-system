@@ -7281,9 +7281,9 @@ test("correction release workspace is hidden and non-editable for read-only Exam
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-grading-release")).toBeHidden();
-  await page.evaluate(() => {
-    document.querySelector('[data-tab="grading-release"]').click();
-  });
+  // Open the panel programmatically to inspect its disabled controls;
+  // the real navigation click remains intentionally blocked for read-only users.
+  await page.evaluate(() => switchTab("grading-release"));
   await expect(page.locator("#tab-grading-release select[data-grm-selection]")).not.toHaveCount(0);
   await expect(page.locator("#tab-grading-release select[data-grm-selection]").first()).toBeDisabled();
   await expect(page.locator("#grm-save")).toBeDisabled();
