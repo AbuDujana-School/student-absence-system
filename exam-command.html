@@ -1660,16 +1660,17 @@
         if (!silent) showToast(configurationIssues[0], 'error');
         return { ok: false, reason: configurationIssues[0] };
       }
-      const committees = getActiveCommittees();
-      refreshActiveStandbyPeriodKeys(committees);
+      const allActiveCommittees = getActiveCommittees();
+      const committees = getCoreDistributionCommittees(allActiveCommittees);
       if (committees.length === 0) {
-        if (!silent) showToast('لا توجد أي لجان مفعّلة للتوزيع!', 'error');
-        return { ok: false, reason: 'no_committees' };
+        if (!silent) showToast('لا توجد لجان مفعّلة للصفوف التاسع إلى الحادي عشر في جدول الاختبارات.', 'error');
+        return { ok: false, reason: 'no_core_committees' };
       }
 
-      // The complete roster remains in the fairness pool. Eligibility constraints
-      // are applied to tasks, not by silently excluding records from fairness.
-      const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
+      // Grade 12 remains a separate paid assignment track. Its dedicated staff
+      // are excluded unless the General Admin explicitly enables shared resources.
+      const teacherDirectory = [...state.teachers.omani, ...state.teachers.expat];
+      const allTeachers = getCoreDistributionTeacherRoster(teacherDirectory);
       const totalCount = allTeachers.length;
       const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
       const dailyRequirement = analysis.dailyRequirement;
@@ -1747,7 +1748,7 @@
         return { ok: false, reason };
       }
 
-      const inputFingerprint = distributionFingerprint(committees, allTeachers);
+      const inputFingerprint = distributionFingerprint(allActiveCommittees, teacherDirectory);
       state.pendingDistributionProposal = {
         inputFingerprint,
         committees: bestResult.committees.map(item => ({
@@ -1765,7 +1766,8 @@
         engineReport,
         optimizationDiagnostics: bestResult.optimizationDiagnostics || null,
         createdAt: SecurityUtils.nowStamp(),
-        scheduleCount: committees.length
+        scheduleCount: committees.length,
+        excludedGrade12CommitteeCount: allActiveCommittees.length - committees.length
       };
 
       // No assignment, version, audit log, official schedule or storage write is
