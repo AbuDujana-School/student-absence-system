@@ -4488,6 +4488,48 @@ function buildDutySwapFixture() {
   };
 }
 
+test("automatic allocation stays preview-only until system administrator approval", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const officialSchedule = structuredClone(payload.examSchedule);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+
+  const preview = await page.evaluate(() => ({
+    assignments: state.assignments,
+    schedule: structuredClone(state.examSchedule),
+    pending: !!state.pendingDistributionProposal,
+    version: state.distributionVersion
+  }));
+  expect(preview.assignments).toBeNull();
+  expect(preview.schedule).toEqual(officialSchedule);
+  expect(preview.pending).toBe(true);
+  expect(preview.version).toBe(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
+    .toBeGreaterThan(savesBefore);
+  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
+    .toBe("good");
+
+  const approved = await page.evaluate(() => ({
+    assignmentCount: state.assignments?.length || 0,
+    pending: !!state.pendingDistributionProposal,
+    version: state.distributionVersion
+  }));
+  expect(approved.assignmentCount).toBeGreaterThan(0);
+  expect(approved.pending).toBe(false);
+  expect(approved.version).toBe(1);
+});
+
 test("monitor can be replaced by the standby teacher and the outgoing monitor becomes the reserved standby", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -5712,11 +5754,17 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
 
-  // The manual pin remains fixed, but the previously vacant seat is filled by
-  // the existing fairness allocator when the administrator explicitly runs it.
+  // The manual pin remains fixed. The automatic allocator must first produce a
+  // proposal; saving is available only after a separate system-admin confirmation.
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
-  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"))
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
     .toBe("good");
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBeforeAllocation);
