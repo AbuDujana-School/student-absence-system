@@ -673,17 +673,17 @@ const ConstraintValidator = {
       if (!dateMeta.has(date)) dateMeta.set(date, committee);
       this.getGradingGroupsForExam(committee).forEach(group => {
         const stageId = String(committee.stageId || committee.grade || 'all');
-        const key = group.groupId + '|' + stageId + '|' + date;
+        const combineStageEntitlements = state.gradingReleasePolicy?.allowCombineStageEntitlements !== false;
+        const key = group.groupId + '|' + (combineStageEntitlements ? '*' : stageId) + '|' + date;
         if (!eventsByKey.has(key)) {
-          const stage = (state.examStages || []).find(item => String(item.id) === stageId);
           eventsByKey.set(key, {
             key,
             groupId: group.groupId,
             groupLabel: group.groupLabel,
             matchSubjects: group.matchSubjects.slice(),
             triggerSubjects: [],
-            stageIds: [stageId],
-            stageLabels: [stage?.label || committee.grade || stageId],
+            stageIds: [],
+            stageLabels: [],
             date,
             examIndex: dates.indexOf(date),
             day: committee.day || '',
@@ -691,6 +691,11 @@ const ConstraintValidator = {
           });
         }
         const event = eventsByKey.get(key);
+        if (!event.stageIds.includes(stageId)) {
+          const stage = (state.examStages || []).find(item => String(item.id) === stageId);
+          event.stageIds.push(stageId);
+          event.stageLabels.push(stage?.label || committee.grade || stageId);
+        }
         group.triggerSubjects.forEach(subject => {
           if (!event.triggerSubjects.includes(subject)) event.triggerSubjects.push(subject);
         });
@@ -757,6 +762,7 @@ const ConstraintValidator = {
     // nearest eligible date. A department cannot be released on adjacent
     // scheduled exam days, and each department's entitlement remains stage-aware.
     const workingReleaseMap = {};
+    const minimumGapScheduledDays = Math.max(2, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2);
     const search = (index, assignedCount, totalDelay) => {
       searchedNodes++;
       captureBest(assignedCount, totalDelay);
@@ -774,7 +780,7 @@ const ConstraintValidator = {
         .filter(item => item.dateIndex > event.examIndex);
 
       for (const candidate of candidates) {
-        if (groupDays.some(indexValue => Math.abs(indexValue - candidate.dateIndex) <= 1)) continue;
+        if (groupDays.some(indexValue => Math.abs(indexValue - candidate.dateIndex) < minimumGapScheduledDays)) continue;
         if (hasGroupOnDate(workingReleaseMap, candidate.date, event.groupId)) continue;
         addEventTokens(workingReleaseMap, candidate.date, event);
         if (canPreserveDailyCoverage(workingReleaseMap, candidate.date)) {
