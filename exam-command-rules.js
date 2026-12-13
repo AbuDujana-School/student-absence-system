@@ -750,11 +750,96 @@ const ConstraintValidator = {
       return [...tokens].some(token => String(token).startsWith(prefix));
     };
     const canPreserveDailyCoverage = (map, date) => {
-      const required = Number(demandByDate.get(date) || 0);
-      const available = roster.filter(teacher =>
-        !this.isExcused(teacher, date) && !this.isGradingReleaseDay(teacher, date, map)
-      ).length;
-      return available >= required;
+      const dayCommittees = source.filter(item => String(item.date || '') === date);
+      const dayGroups = getStandbyPeriodGroups(dayCommittees);
+      const manuallyPinnedByPeriod = state.standbyManualByPeriod || {};
+      const candidatesFor = (committee, slotRole) => {
+        const lock = state.lockedCommittees?.[committee.uid] || {};
+        const lockedId = slotRole === 'inv1' ? lock.inv1Id : lock.inv2Id;
+        const pinnedStandbyIds = new Set(dayGroups.flatMap(group =>
+          (manuallyPinnedByPeriod[group.key] || []).map(String)
+        ));
+        const available = roster.filter(teacher =>
+          !this.isExcused(teacher, date) &&
+          !this.isGradingReleaseDay(teacher, date, map) &&
+          !pinnedStandbyIds.has(String(teacher.id)) &&
+          !teacher.classificationNeedsReview &&
+          !this.isSubjectConflict(teacher, committee) &&
+          teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
+        );
+        if (lockedId) return available.some(teacher => String(teacher.id) === String(lockedId)) ? [String(lockedId)] : [];
+        return available.map(teacher => String(teacher.id));
+      };
+
+      const tasks = [];
+      dayCommittees.forEach(committee => {
+        ['inv1','inv2'].forEach(role => {
+          const candidates = candidatesFor(committee, role);
+          if (!candidates.length) {
+            tasks.push({ candidates: [] });
+            return;
+          }
+          tasks.push({ candidates });
+        });
+      });
+
+      dayGroups.forEach(group => {
+        const pinnedIds = [...new Set((manuallyPinnedByPeriod[group.key] || []).map(String))];
+        if (pinnedIds.length > group.stageIds.length) {
+          tasks.push({ candidates: [] });
+          return;
+        }
+        pinnedIds.forEach(id => {
+          const teacher = roster.find(item => String(item.id) === id);
+          const valid = !!teacher &&
+            !this.isExcused(teacher, date) &&
+            !this.isGradingReleaseDay(teacher, date, map) &&
+            !dayCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
+            group.committees.every(committee =>
+              teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
+            );
+          tasks.push({ candidates: valid ? [id] : [] });
+        });
+        for (let index = pinnedIds.length; index < group.stageIds.length; index++) {
+          const stageLabel = group.stageIds[index];
+          const stage = (state.examStages || []).find(item => item.label === stageLabel || item.id === stageLabel);
+          const stageId = stage?.id || stageLabel;
+          const candidates = roster.filter(teacher =>
+            !this.isExcused(teacher, date) &&
+            !this.isGradingReleaseDay(teacher, date, map) &&
+            !pinnedIds.includes(String(teacher.id)) &&
+            !dayCommittees.some(committee =>
+              this.isSubjectConflict(teacher, committee) ||
+              !teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
+            ) &&
+            teacherServesReleaseStage(teacher, stageId)
+          ).map(teacher => String(teacher.id));
+          tasks.push({ candidates });
+        }
+      });
+
+      // Maximum bipartite matching verifies that every committee seat and every
+      // mandatory standby seat can be staffed by a distinct eligible teacher.
+      // This is stricter than merely comparing the total headcount with the demand.
+      if (tasks.some(task => !task.candidates.length)) return false;
+      tasks.sort((a,b) => a.candidates.length - b.candidates.length);
+      const teacherToTask = new Map();
+      const assignTask = (taskIndex, visited) => {
+        for (const teacherId of tasks[taskIndex].candidates) {
+          if (visited.has(teacherId)) continue;
+          visited.add(teacherId);
+          const previousTask = teacherToTask.get(teacherId);
+          if (previousTask === undefined || assignTask(previousTask, visited)) {
+            teacherToTask.set(teacherId, taskIndex);
+            return true;
+          }
+        }
+        return false;
+      };
+      for (let index = 0; index < tasks.length; index++) {
+        if (!assignTask(index, new Set())) return false;
+      }
+      return teacherToTask.size === tasks.length;
     };
 
     // Search the whole date sequence. The first objective is to preserve every
