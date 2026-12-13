@@ -554,8 +554,17 @@
       updateReleasePolicy({ allowCombineStageEntitlements: event.target.checked }, 'تعديل سياسة دمج استحقاقات المراحل'));
     byId('edm-policy-min-gap')?.addEventListener('change', event =>
       updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 }, 'تعديل الفاصل بين أيام تفريغ القسم'));
-    byId('edm-proposal-approve')?.addEventListener('click', approveProposal);
-    byId('edm-proposal-discard')?.addEventListener('click', discardProposal);
+    root()?.addEventListener('click', event => {
+      if (event.target.closest('#edm-proposal-approve')) {
+        event.preventDefault();
+        approveProposal();
+        return;
+      }
+      if (event.target.closest('#edm-proposal-discard')) {
+        event.preventDefault();
+        discardProposal();
+      }
+    });
     byId('edm-date-list')?.addEventListener('click', event => {
       const card = event.target.closest('[data-edm-date]');
       if (card) showDate(card.dataset.edmDate);
