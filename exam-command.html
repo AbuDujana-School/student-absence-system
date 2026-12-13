@@ -480,6 +480,9 @@
         <button data-tab="schedule" id="nav-exam-schedule" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
           إدارة جدول الاختبارات
         </button>
+        <button data-tab="grading-release" id="nav-exam-grading-release" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
+          تفريغ المواد للتصحيح
+        </button>
         <button data-tab="security" id="nav-exam-security" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
           أمان الكنترول
         </button>
@@ -503,6 +506,35 @@
 
   <!-- Main Content -->
   <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+    <section id="tab-grading-release" class="tab-panel hidden space-y-5">
+      <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
+        <div class="edm-release-heading">
+          <div>
+            <h2 class="text-lg font-black">تفريغ المواد للتصحيح</h2>
+            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام تاريخ التفريغ بعد الاختبار أو يختار «لا تفريغ». عند اعتماد التاريخ يُفرّغ جميع معلمي المادة المعنيين بالمرحلة في ذلك اليوم فقط.</p>
+          </div>
+          <span class="edm-release-admin-note">مدير النظام فقط</span>
+        </div>
+        <div class="edm-release-table-wrap">
+          <table class="edm-release-table">
+            <thead>
+              <tr>
+                <th>المادة</th>
+                <th>المرحلة</th>
+                <th>تاريخ الاختبار</th>
+                <th>تاريخ التفريغ المحدد</th>
+                <th>الإجراء</th>
+                <th>عدد المعلمين المعنيين</th>
+              </tr>
+            </thead>
+            <tbody id="grading-release-control-rows">
+              <tr><td colspan="6">جارٍ تحميل مواد الاختبارات...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
 
     <!-- General-administrator-only security tools for the isolated Exam Control module. -->
     <section id="tab-security" class="tab-panel hidden space-y-5">
@@ -1157,32 +1189,7 @@
         </div>
       </header>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
-      <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
-        <div class="edm-release-heading">
-          <div>
-            <strong>تفريغ المواد للتصحيح</strong>
-            <p>كل مادة وكل مرحلة سجل مستقل. لا يوجد تفريغ تلقائي أو تجميع لمعلمي القسم؛ يحدد مدير النظام التاريخ، أو يختار «لا تفريغ».</p>
-          </div>
-          <span class="edm-release-admin-note">مدير النظام فقط</span>
-        </div>
-        <div class="edm-release-table-wrap">
-          <table class="edm-release-table">
-            <thead>
-              <tr>
-                <th>المادة</th>
-                <th>المرحلة</th>
-                <th>تاريخ الاختبار</th>
-                <th>تاريخ التفريغ المحدد</th>
-                <th>الإجراء</th>
-                <th>المعلمون المعنيون</th>
-              </tr>
-            </thead>
-            <tbody id="edm-grading-release-rows">
-              <tr><td colspan="6">جارٍ تحميل مواد الاختبارات...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+
       <section class="edm-policy-box edm-grade12-policy" aria-label="سياسة موارد الصف الثاني عشر">
         <div><strong>موارد الصف الثاني عشر — مسار مستقل</strong><p>تكليفات الثاني عشر ومكافآته تبقى مستقلة. لا تدخل أسماء مراقبيه في توزيع 9–11 إلا بتفعيل المشاركة أدناه.</p></div>
         <label><input id="edm-policy-share-grade12" type="checkbox"> السماح بمشاركة موارد معلمي الثاني عشر في توزيع 9–11</label>
@@ -1250,7 +1257,7 @@
 <script src="./exam-command-results-view.js?v=20261214-manual-release-2"></script>
 <script src="./exam-command-management-view.js?v=20261212-shared-grade-settings-1"></script>
 <script src="./exam-command-dialog-views.js?v=20261213-general-distribution-1"></script>
-<script src="./exam-command-cloud.js?v=20261213-admin-password-reset-1"></script>
+<script src="./exam-command-cloud.js?v=20261214-manual-release-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261214-manual-release-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-2"></script>
 <script>
