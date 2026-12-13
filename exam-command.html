@@ -1151,10 +1151,22 @@
         </div>
         <div class="edm-header-actions">
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
-          <button id="edm-auto-run" type="button">تشغيل التوزيع الآلي للفترة كاملة</button>
+          <button id="edm-auto-run" type="button">احتساب توزيع مقترح</button>
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
+      <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
+      <section class="edm-policy-box" aria-label="سياسة التفريغ للتصحيح">
+        <div><strong>سياسة التفريغ للتصحيح</strong><p>تُعاد قراءة التواريخ والمواد من الجدول الحالي في كل احتساب.</p></div>
+        <label><input id="edm-policy-combine-stages" type="checkbox"> السماح بدمج استحقاق مرحلتين للقسم نفسه في يوم واحد</label>
+        <label>الفاصل الأدنى بين أيام تفريغ القسم
+          <select id="edm-policy-min-gap">
+            <option value="2">يوم اختبارات واحد على الأقل</option>
+            <option value="3">يومان على الأقل</option>
+            <option value="4">ثلاثة أيام على الأقل</option>
+          </select>
+        </label>
+      </section>
       <div id="edm-dates-panel">
         <section class="edm-intro">
           <div><h2>ملخص أيام الاختبارات</h2><p>اختر التاريخ لعرض جميع لجانه ومراقبيها بالتفصيل.</p></div>
@@ -1240,7 +1252,7 @@
       gradingReleaseSchedule: [],
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
-      gradingReleasePolicy: { allowCombineStageEntitlements: true, minimumGapScheduledDays: 2 },
+      gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2 },
       pendingDistributionProposal: null,
       additionalStandbyByPeriod: {},
       additionalStandbyByDate: {},
@@ -1409,7 +1421,7 @@
         state.enableGradingRelease = true; // Official invigilation rule: correction release cannot be disabled.
         if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
           state.gradingReleasePolicy = {
-            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements !== false,
+            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements === true,
             minimumGapScheduledDays: Math.max(2, Math.min(10, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2))
           };
         }
@@ -1538,6 +1550,7 @@
 
     function runDistribution(silent = false) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
+      state.pendingDistributionProposal = null;
       const configurationIssues = getScheduleConfigurationIssues();
       if (configurationIssues.length) {
         if (!silent) showToast(configurationIssues[0], 'error');
@@ -1728,7 +1741,6 @@
       renderAll();
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
-        if (!silent) {}
         showToast('تم اعتماد التوزيع وحفظه سحابياً بعد موافقة مدير النظام العام.', 'success');
         return { ok: true, saved: true };
       }
