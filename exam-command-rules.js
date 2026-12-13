@@ -891,7 +891,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       byGroup.get(event.groupId).push(dateRank.get(nextAssignments[index]) ?? candidateDates.length);
     });
     for (const ranks of byGroup.values()) {
-      if (state.gradingReleasePolicy?.allowCombineStageEntitlements !== true &&
+      if (state.gradingReleasePolicy?.allowCombineStageEntitlements === false &&
           new Set(ranks).size !== ranks.length) return false;
       const sorted = [...new Set(ranks)].sort((a, b) => a - b);
       for (let index = 1; index < sorted.length; index++) {
@@ -937,7 +937,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
           spacingPenalty += minimumGap - (sorted[index] - sorted[index - 1]);
         }
       }
-      if (state.gradingReleasePolicy?.allowCombineStageEntitlements !== true) {
+      if (state.gradingReleasePolicy?.allowCombineStageEntitlements === false) {
         spacingPenalty += ranks.length - new Set(ranks).size;
       }
     });
