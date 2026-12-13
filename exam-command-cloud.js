@@ -68,7 +68,10 @@ function writeExamLocalCache(payload, baseRevision = examCloudRevision) {
       savedAt: new Date().toISOString(),
       payload
     }));
-  } catch (error) {}
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
 
 function canonicalExamJson(value) {
