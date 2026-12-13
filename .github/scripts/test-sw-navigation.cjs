@@ -114,7 +114,7 @@ async function navigate(path) {
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + 'exam-command-dashboard.js?v=20261212-grade12-3';
-  const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261213-standby-period-key-1';
+  const resultsViewUrl = scope + 'exam-command-results-view.js?v=20261213-standby-stage-audit-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261213-teacher-stage-scope-1';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261213-additional-standby-1';
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261213-save-timeout-1';
