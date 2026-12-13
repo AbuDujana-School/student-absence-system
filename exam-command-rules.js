@@ -1031,15 +1031,19 @@ const ConstraintValidator = {
     if (!blockedToday) return false;
     const teacherGroupId = getTeacherReleaseGroupId(teacherObj);
     if (teacherGroupId) {
+      const prefix = '__release_group__:' + teacherGroupId + '|';
+      let hasStageAwareEntitlement = false;
       for (const token of blockedToday) {
-        const prefix = '__release_group__:' + teacherGroupId + '|';
         if (String(token).startsWith(prefix)) {
+          hasStageAwareEntitlement = true;
           const stageId = String(token).slice(prefix.length);
           if (teacherServesReleaseStage(teacherObj, stageId)) return true;
         }
-        // Compatibility with pre-stage-aware draft maps.
+        // Compatibility with old maps is allowed only when no stage-aware
+        // entitlement for this department exists on the requested date.
         if (String(token) === '__release_group__:' + teacherGroupId) return true;
       }
+      if (hasStageAwareEntitlement) return false;
     }
     const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup);
     return keys.some(key => blockedToday.has(key));
