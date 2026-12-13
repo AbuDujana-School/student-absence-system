@@ -11,7 +11,7 @@
       const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
       const otherInv = role === 1 ? c.inv2 : c.inv1;
       const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      const standbyIds = new Set((period?.teachers || []).map(teacher => teacher.id));
+      const standbyIds = new Set([...(period?.teachers || []), ...(period?.additionalTeachers || [])].map(teacher => teacher.id));
       const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const evaluated = state.teacherStats
         .filter(t => standbyIds.has(t.id) && (!otherInv || t.id !== otherInv.id) &&
@@ -19,6 +19,7 @@
         .map(t => {
           const issues = [];
           if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تعارض التخصص');
+          if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
           if (t.slots.some(slot => slot.uid !== c.uid && slot.date === c.date)) issues.push('مكلف بمراقبة أخرى في اليوم نفسه');
