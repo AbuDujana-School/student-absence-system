@@ -6181,6 +6181,84 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 
 
 
+test("department correction release never uses consecutive scheduled exam dates", async ({ page }) => {
+  const teachers = Array.from({ length: 30 }, (_, index) => ({
+    id: "release-gap-" + (index + 1),
+    name: "موظف تغطية " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
+      { id: "grade11", label: "حادي عشر", sections: 1, committeeNumbers: [15], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [],
+    gradingReleasePolicy: {
+      allowCombineStageEntitlements: false,
+      minimumGapScheduledDays: 2
+    },
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade10", label: "عاشر", sortOrder: 10 },
+      { id: "grade11", label: "حادي عشر", sortOrder: 11 }
+    ];
+    state.gradingReleasePolicy = {
+      allowCombineStageEntitlements: false,
+      minimumGapScheduledDays: 2
+    };
+    state.standbyManualByPeriod = {};
+    state.lockedCommittees = {};
+    const make = (uid, date, stageId, grade, subject, subjectKey) => ({
+      uid, examId: uid, date, stageId, grade, day: "الأحد",
+      subject, subjKeys: [subjectKey], start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, periodId: "1", committeeNum: 1
+    });
+    const schedule = [
+      make("release-science-grade9", "2026/12/20", "grade9", "تاسع", "الفيزياء", "الفيزياء"),
+      make("release-science-grade10", "2026/12/21", "grade10", "عاشر", "الكيمياء", "الكيمياء"),
+      make("release-unrelated-grade11", "2026/12/22", "grade11", "حادي عشر", "اللغة العربية", "اللغة العربية")
+    ];
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(schedule, roster);
+    const scienceRows = (plan.scheduleRows || []).filter(row => row.groupId === "science");
+    const dateOrder = [...new Set(schedule.map(row => row.date))].sort();
+    dateOrder.push(addDaysToExamDate(dateOrder[dateOrder.length - 1], 1));
+    const ranks = scienceRows.map(row => dateOrder.indexOf(row.releaseDate)).sort((a, b) => a - b);
+    return {
+      ok: plan.ok,
+      scienceRows: scienceRows.map(row => ({ stageId: row.stageId, releaseDate: row.releaseDate })),
+      ranks,
+      gap: ranks.length === 2 ? ranks[1] - ranks[0] : null
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.scienceRows).toHaveLength(2);
+  expect(result.ranks.every(rank => rank >= 0)).toBe(true);
+  expect(result.gap).toBeGreaterThanOrEqual(2);
+  expect(result.scienceRows.map(row => row.releaseDate).sort())
+    .toEqual(["2026/12/21", "2026/12/23"]);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
 test("default correction-release policy permits two stage entitlements on the same day", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
