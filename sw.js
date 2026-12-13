@@ -1,5 +1,5 @@
 // 2026-12-13: rotate the offline shell for server-verified administrator password resets.
-const CACHE_NAME = 'abudujana-app-v162';
+const CACHE_NAME = 'abudujana-app-v163';
 const APP_SHELL = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261212-print-gates-2',
   './exam-command-distribution-manager.js?v=20261214-manual-release-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v104';
+const RUNTIME_CACHE = 'abudujana-static-v105';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
