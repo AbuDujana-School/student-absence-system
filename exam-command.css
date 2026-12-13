@@ -1620,6 +1620,20 @@ body {
     body.theme-light #tab-results .glass-panel,
     body.theme-light #tab-stage .glass-panel,
     body.theme-light #tab-schedule .glass-panel { color: #172536 !important; }
+
+  /* Keep the correction-release workspace readable in light mode as well as dark mode. */
+  body.theme-light #tab-grading-release .glass-panel { color: #172536 !important; }
+  body.theme-light #tab-grading-release :is(h2,h3,h4) { color: #173B50 !important; }
+  body.theme-light #tab-grading-release .text-white:not(button):not(button *) { color: #172536 !important; }
+  body.theme-light #tab-grading-release :is(.text-slate-100,.text-slate-200,.text-slate-300) { color: #536577 !important; }
+  body.theme-light #tab-grading-release .text-teal-200 { color: #0F766E !important; }
+  body.theme-light #tab-grading-release .text-rose-100 { color: #9F1239 !important; }
+  body.theme-light #tab-grading-release .text-rose-200 { color: #BE123C !important; }
+  body.theme-light #tab-grading-release .text-amber-100 { color: #92400E !important; }
+  body.theme-light #tab-grading-release .text-amber-200 { color: #B45309 !important; }
+  body.theme-light #tab-grading-release .text-emerald-100 { color: #065F46 !important; }
+  body.theme-light #tab-grading-release .text-emerald-200 { color: #047857 !important; }
+  body.theme-light #tab-grading-release .bg-black\\/15 { background: rgba(15,23,42,.055) !important; }
     body.theme-light #tab-stage .text-white:not(button):not(button *),
     body.theme-light #tab-schedule .text-white:not(button):not(button *),
     body.theme-light #tab-results .text-white:not(button):not(button *) { color: #172536 !important; }
