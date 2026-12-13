@@ -1987,14 +1987,18 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await page.screenshot({ path: path.join(output, "viewer-mobile-viewport.png"), animations: "disabled" });
   await page.screenshot({ path: path.join(output, "viewer-mobile.png"), fullPage: true, animations: "disabled" });
 
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
+  // Open a fresh administrator tab rather than reloading the viewer tab.
+  // This verifies the home cards independently of the read-only viewer boot path.
+  const homePage = await homePage.context().newPage();
+  await homePage.emulateMedia({ colorScheme: "light" });
+  await homePage.setViewportSize({ width: 1440, height: 1000 });
+  await openExam(homePage, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(homePage.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(homePage.locator("#tab-home")).toBeVisible({ timeout: 15000 });
 
   // Verify all four grade actions are rendered before capturing mobile evidence;
   // a visible panel alone can hide an unfinished render.
-  const stageCards = page.locator("#tab-home button.stage-card[data-open-stage]");
+  const stageCards = homePage.locator("#tab-home button.stage-card[data-open-stage]");
   await expect(stageCards).toHaveCount(4);
   for (let index = 0; index < 4; index += 1) {
     const card = stageCards.nth(index);
@@ -2006,7 +2010,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card).toContainText(index === 3 ? "فتح وإدارة لجان الثاني عشر" : "فتح وإدارة اللجان");
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
-    const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
+    const lightTheme = await homePage.locator("body").evaluate(element => element.classList.contains("theme-light"));
     const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)", "rgb(29, 78, 216)"];
     const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
@@ -2043,17 +2047,17 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     expect(visualState.iconHeight).toBeGreaterThanOrEqual(38);
   }
 
-  const stageIcon = page.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
+  const stageIcon = homePage.locator("#tab-home .stage-card > div:first-child > div:first-child > span:first-child").first();
   const desktopIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
-  const desktopStageColumns = await page.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
+  const desktopStageColumns = await homePage.locator("#tab-home button[data-open-stage]").first().evaluate((element) => getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length);
   expect(desktopIconWidth).toBeGreaterThanOrEqual(54);
   expect(desktopStageColumns).toBe(4);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await homePage.setViewportSize({ width: 390, height: 844 });
   const mobileIconWidth = await stageIcon.evaluate((element) => parseFloat(getComputedStyle(element).width));
   expect(mobileIconWidth).toBeLessThan(desktopIconWidth);
   expect(mobileIconWidth).toBeLessThanOrEqual(44);
-  await page.screenshot({ path: path.join(output, "manager-home-mobile.png"), fullPage: true, animations: "disabled" });
+  await homePage.screenshot({ path: path.join(output, "manager-home-mobile.png"), fullPage: true, animations: "disabled" });
 });
 
 
@@ -6151,7 +6155,8 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   await firstSelect.selectOption(teacherId);
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBefore);
-  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل");
+  await waitForExamCloudBootSync(page);
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
 
   const saved = await page.evaluate(uid => {
     const assignment = state.assignments.find(item => item.uid === uid);
