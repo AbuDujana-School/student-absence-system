@@ -1689,6 +1689,10 @@
         locks: state.lockedCommittees || {},
         standbyPins: state.standbyManualByPeriod || {},
         releasePolicy: state.gradingReleasePolicy || {},
+        grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
+        grade12Assignments: (Array.isArray(state.assignments) ? state.assignments : [])
+          .filter(isGrade12CommitteeRecord)
+          .map(item => ({ uid:item.uid, inv1Id:item.inv1?.id || null, inv2Id:item.inv2?.id || null, date:item.date })),
         distributionVersion: state.distributionVersion || 0
       };
       const raw = JSON.stringify(source);
@@ -1837,9 +1841,11 @@
       const proposal = state.pendingDistributionProposal;
       if (!proposal) return { ok: false, reason: 'لا يوجد مقترح توزيع معلّق لاعتماده.' };
 
-      const currentCommittees = getActiveCommittees();
-      const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
-      const currentFingerprint = distributionFingerprint(currentCommittees, allTeachers);
+      const allActiveCommittees = getActiveCommittees();
+      const currentCommittees = getCoreDistributionCommittees(allActiveCommittees);
+      const teacherDirectory = [...state.teachers.omani, ...state.teachers.expat];
+      const allTeachers = getCoreDistributionTeacherRoster(teacherDirectory);
+      const currentFingerprint = distributionFingerprint(allActiveCommittees, teacherDirectory);
       if (currentFingerprint !== proposal.inputFingerprint) {
         state.pendingDistributionProposal = null;
         const reason = 'تغير جدول الاختبارات أو دليل المعلمين أو القيود بعد إعداد المقترح. أُلغيت المعاينة ويجب احتسابها من جديد.';
@@ -1878,11 +1884,27 @@
         return { ok: false, reason };
       }
 
-      state.assignments = proposal.committees.map(item => ({
-        ...item,
-        inv1: item.inv1 ? { ...item.inv1 } : null,
-        inv2: item.inv2 ? { ...item.inv2 } : null
-      }));
+      const previousAssignmentsByUid = new Map(
+        (Array.isArray(state.assignments) ? state.assignments : []).map(item => [item.uid, item])
+      );
+      const preservedGrade12Assignments = allActiveCommittees
+        .filter(isGrade12CommitteeRecord)
+        .map(item => {
+          const previous = previousAssignmentsByUid.get(item.uid);
+          return {
+            ...item,
+            inv1: previous?.inv1 ? { ...previous.inv1 } : null,
+            inv2: previous?.inv2 ? { ...previous.inv2 } : null
+          };
+        });
+      state.assignments = [
+        ...preservedGrade12Assignments,
+        ...proposal.committees.map(item => ({
+          ...item,
+          inv1: item.inv1 ? { ...item.inv1 } : null,
+          inv2: item.inv2 ? { ...item.inv2 } : null
+        }))
+      ];
       state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
