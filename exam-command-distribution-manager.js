@@ -67,7 +67,8 @@
     const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap());
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !hasProposal() && state.distributionDirty === true;
-    const complete = !dirty && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
+    const complete = !dirty && state.gradingReleasePlanOk !== false &&
+      !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
       requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, complete
