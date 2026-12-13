@@ -1716,7 +1716,7 @@
     function runDistribution(silent = false) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       state.pendingDistributionProposal = null;
-      const configurationIssues = getScheduleConfigurationIssues();
+      const configurationIssues = getScheduleConfigurationIssues({ includeGrade12: false });
       if (configurationIssues.length) {
         if (!silent) showToast(configurationIssues[0], 'error');
         return { ok: false, reason: configurationIssues[0] };
