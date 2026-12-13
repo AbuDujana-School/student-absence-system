@@ -1,5 +1,5 @@
 // 2026-12-13: refresh non-blocking confirmation and coordinated correction-release planning.
-const CACHE_NAME = 'abudujana-app-v172';
+const CACHE_NAME = 'abudujana-app-v173';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,11 +25,11 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261213-general-release-proposal-2',
   './exam-command-core.js?v=20261213-teacher-stage-scope-2',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261213-general-release-proposal-10',
+  './exam-command-rules.js?v=20261213-release-metric-cache-1',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
   './exam-command-reports.js?v=20261213-grade12-print-3',
   './exam-command-general-reports.js?v=20261213-general-reports-7',
-  './exam-command-allocation.js?v=20261213-day-index-1',
+  './exam-command-allocation.js?v=20261213-fairness-search-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-grade12-3',
@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261213-additional-standby-1',
   './exam-command-cloud.js?v=20261213-save-timeout-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
-  './exam-command-distribution-manager.js?v=20261213-proposal-ui-4'
+  './exam-command-distribution-manager.js?v=20261213-calculation-unlock-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v100';
 function fetchWithTimeout(request, timeoutMs = 7000) {
