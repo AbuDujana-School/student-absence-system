@@ -62,7 +62,7 @@
     const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
     const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
-    const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap);
+    const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap, { enforceCoreScope: true });
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
     const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.coreGradingReleasePlanOk !== false;
