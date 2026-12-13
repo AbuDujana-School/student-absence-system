@@ -1,5 +1,5 @@
 // 2026-12-13: refresh non-blocking confirmation and coordinated correction-release planning.
-const CACHE_NAME = 'abudujana-app-v176';
+const CACHE_NAME = 'abudujana-app-v177';
 const APP_SHELL = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-grade12-3',
-  './exam-command-results-view.js?v=20261212-results-no-freeze-1',
+  './exam-command-results-view.js?v=20261213-standby-period-key-1',
   './exam-command-management-view.js?v=20261213-teacher-stage-scope-1',
   './exam-command-dialog-views.js?v=20261213-additional-standby-1',
   './exam-command-cloud.js?v=20261213-save-timeout-1',
