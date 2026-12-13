@@ -6217,6 +6217,59 @@ test("an exam-control manager without general-admin status cannot approve a dist
 });
 
 
+test("manual monitor save exceptions release the manager lock and keep the local edit visible", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "manual-save-error-monitor-" + (index + 1),
+      name: "مراقب اختبار حفظ " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      directoryGroupLabel: "أخصائيون",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const row = page.locator("#edm-committee-body tr").first();
+  const uid = await row.getAttribute("data-edm-row");
+  const firstSelect = row.locator('select[data-edm-slot="inv1"]');
+  const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
+  expect(teacherId).toBeTruthy();
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.evaluate(() => {
+    StorageManager.save = () => { throw new Error("SIMULATED_LOCAL_SAVE_FAILURE"); };
+  });
+  await firstSelect.selectOption(teacherId);
+
+  await expect(page.locator("#edm-save-status")).toContainText("SIMULATED_LOCAL_SAVE_FAILURE");
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  const after = await page.evaluate(uid => ({
+    selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
+    saving: !!document.getElementById("edm-auto-run")?.disabled,
+    pendingCloudPayload: !!examCloudPendingPayload,
+    cloudSaving: !!examCloudSaving
+  }), uid);
+  expect(after.selectedId).toBe(teacherId);
+  expect(after.saving).toBe(false);
+  expect(after.pendingCloudPayload).toBe(false);
+  expect(after.cloudSaving).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
+
 test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
