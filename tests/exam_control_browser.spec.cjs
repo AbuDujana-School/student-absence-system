@@ -5111,7 +5111,8 @@ test("a stalled cloud save times out, keeps its local payload and releases the s
 
 test("distribution approval timeout releases the manager lock and keeps the approved snapshot pending locally", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.schemaVersion = 6;
+  // Keep the legacy v5 fixture so StorageManager performs the normal migration
+  // and supplies every required v6 field before this browser test reaches approval.
   payload.teachers = {
     omani: Array.from({ length: 80 }, (_, index) => ({
       id: "approval-timeout-monitor-" + (index + 1),
