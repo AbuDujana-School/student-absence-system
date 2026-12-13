@@ -526,6 +526,11 @@ async function bootExamCloud() {
     applyExamReadOnlyMode();
     const scheduleNav = document.getElementById('nav-exam-schedule');
     if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
+    const gradingReleaseNav = document.getElementById('nav-exam-grading-release');
+    if (gradingReleaseNav) gradingReleaseNav.classList.toggle(
+      'hidden',
+      !(requestedAdminMode && examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE)
+    );
     const securityNav = document.getElementById('nav-exam-security');
     if (securityNav) securityNav.classList.toggle(
       'hidden',
@@ -806,6 +811,10 @@ function applyExamReadOnlyMode() {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     });
+    document.querySelectorAll('#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
   }
 }
 
@@ -823,7 +832,7 @@ document.addEventListener('click', (event) => {
     '#btn-save-excuse','#btn-clear-excuse','#btn-confirm-preview',
     '#btn-export-json','#btn-export-csv','#input-import-json',
     '#btn-select-visible','#btn-unselect-all','#chk-grading-release',
-    '#nav-exam-schedule','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
+    '#nav-exam-schedule','#nav-exam-grading-release','#btn-schedule-save','#btn-schedule-add-exam','#btn-schedule-add-stage',
     '[data-update-stage]','[data-remove-exam]'
   ].join(','));
   if (blocked) {
