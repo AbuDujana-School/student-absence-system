@@ -1275,6 +1275,7 @@
           standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
+          gradingReleasePolicy: state.gradingReleasePolicy,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1405,7 +1406,14 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Official invigilation rule: next-day correction release cannot be disabled.
+        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.
+        if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
+          state.gradingReleasePolicy = {
+            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements === true,
+            minimumGapScheduledDays: Math.max(2, Math.min(4, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2))
+          };
+        }
+        state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
@@ -1449,10 +1457,14 @@
     // =========================================================================
     function recomputeDerivedState() {
       const committees = state.assignments || [];
-      refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
-      const { releaseMap, scheduleRows } = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
+      const activeCommittees = committees.length ? committees : getActiveCommittees();
+      refreshActiveStandbyPeriodKeys(activeCommittees);
+      const releasePlan = ConstraintValidator.buildReleaseMap(activeCommittees, [...state.teachers.omani, ...state.teachers.expat]);
+      const releaseMap = releasePlan.releaseMap || {};
       state.releaseMap = releaseMap;
-      state.gradingReleaseSchedule = scheduleRows;
+      state.gradingReleaseSchedule = releasePlan.scheduleRows || [];
+      state.gradingReleasePlanOk = releasePlan.ok === true;
+      state.gradingReleaseUnresolved = releasePlan.unresolved || [];
 
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
@@ -1479,6 +1491,8 @@
       state.standbyByPeriod = standbyPlan.byPeriod;
       state.standbyByDate = standbyPlan.byDate;
       state.standbyRequirementByDate = standbyPlan.requirementByDate;
+      state.additionalStandbyByPeriod = standbyPlan.additionalByPeriod || {};
+      state.additionalStandbyByDate = standbyPlan.additionalByDate || {};
       state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
