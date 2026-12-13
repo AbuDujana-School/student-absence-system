@@ -140,7 +140,7 @@ function renderDailySummary(committees) {
     const required = Number(state.standbyRequirementByDate?.[date] || 0);
     const deficit = periods.some(period => period.teachers.length < period.required);
     const periodHtml = periods.map(period => `
-      <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
+      <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5" data-standby-period-key="${SecurityUtils.escapeHtml(period.key)}">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (مراحل نشطة: ${period.stageIds.length})</strong>
         </div>
