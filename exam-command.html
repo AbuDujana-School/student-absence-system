@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261213-general-distribution-1" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-manual-release-1" />
 
   
 
@@ -1156,16 +1156,31 @@
         </div>
       </header>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
-      <section class="edm-policy-box" aria-label="سياسة التفريغ للتصحيح">
-        <div><strong>سياسة التفريغ للتصحيح</strong><p>تُعاد قراءة التواريخ والمواد من الجدول الحالي في كل احتساب.</p></div>
-        <label><input id="edm-policy-combine-stages" type="checkbox"> السماح بدمج استحقاق مرحلتين للقسم نفسه في يوم واحد</label>
-        <label>الفاصل الأدنى بين أيام تفريغ القسم
-          <select id="edm-policy-min-gap">
-            <option value="2">يوم اختبارات واحد على الأقل</option>
-            <option value="3">يومان على الأقل</option>
-            <option value="4">ثلاثة أيام على الأقل</option>
-          </select>
-        </label>
+      <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
+        <div class="edm-release-heading">
+          <div>
+            <strong>تفريغ المواد للتصحيح</strong>
+            <p>كل مادة وكل مرحلة سجل مستقل. لا يوجد تفريغ تلقائي أو تجميع لمعلمي القسم؛ يحدد مدير النظام التاريخ، أو يختار «لا تفريغ».</p>
+          </div>
+          <span class="edm-release-admin-note">مدير النظام فقط</span>
+        </div>
+        <div class="edm-release-table-wrap">
+          <table class="edm-release-table">
+            <thead>
+              <tr>
+                <th>المادة</th>
+                <th>المرحلة</th>
+                <th>تاريخ الاختبار</th>
+                <th>تاريخ التفريغ المحدد</th>
+                <th>الإجراء</th>
+                <th>المعلمون المعنيون</th>
+              </tr>
+            </thead>
+            <tbody id="edm-grading-release-rows">
+              <tr><td colspan="6">جارٍ تحميل مواد الاختبارات...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <section class="edm-policy-box edm-grade12-policy" aria-label="سياسة موارد الصف الثاني عشر">
         <div><strong>موارد الصف الثاني عشر — مسار مستقل</strong><p>تكليفات الثاني عشر ومكافآته تبقى مستقلة. لا تدخل أسماء مراقبيه في توزيع 9–11 إلا بتفعيل المشاركة أدناه.</p></div>
@@ -1223,7 +1238,7 @@
 
   <script src="./exam-command-core.js?v=20261212-command-settings-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261213-general-distribution-1"></script>
+<script src="./exam-command-rules.js?v=20261214-manual-release-1"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-theme-1"></script>
 <script src="./exam-command-reports.js?v=20261213-grade12-print-3"></script>
 <script src="./exam-command-general-reports.js?v=20261213-general-reports-7"></script>
@@ -1231,11 +1246,11 @@
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script src="./exam-command-dashboard.js?v=20261212-grade12-3"></script>
-<script src="./exam-command-results-view.js?v=20261213-general-distribution-1"></script>
+<script src="./exam-command-results-view.js?v=20261214-manual-release-1"></script>
 <script src="./exam-command-management-view.js?v=20261212-shared-grade-settings-1"></script>
 <script src="./exam-command-dialog-views.js?v=20261213-general-distribution-1"></script>
 <script src="./exam-command-cloud.js?v=20261213-admin-password-reset-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261213-general-distribution-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261214-manual-release-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-2"></script>
 <script>
     // =========================================================================
@@ -1265,7 +1280,8 @@
       gradingReleaseSchedule: [],
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
-      gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2, allowGrade12TeachersInCore: false },
+      gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+      gradingReleaseDecisions: {},
       grade12DedicatedTeacherIds: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
@@ -1308,6 +1324,7 @@
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
           gradingReleasePolicy: state.gradingReleasePolicy,
+          gradingReleaseDecisions: state.gradingReleaseDecisions,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
@@ -1362,6 +1379,17 @@
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
             (item.inv2Id == null || typeof item.inv2Id === 'string')));
         if (!validAssignments) return false;
+        const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
+          (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
+            Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
+            Object.entries(parsed.gradingReleaseDecisions).every(([key, decision]) =>
+              typeof key === 'string' && key.length > 0 && key.length <= 512 &&
+              decision && typeof decision === 'object' && !Array.isArray(decision) &&
+              (decision.status === 'none' ||
+                (decision.status === 'release' && typeof decision.date === 'string' &&
+                  /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(decision.date)))
+            ));
+        if (!validGradingReleaseDecisions) return false;
         if (Number(parsed.schemaVersion) >= 6) {
           if (!Array.isArray(parsed.examSchedule) || parsed.examSchedule.length > 1000 ||
               !Array.isArray(parsed.examStages) || !parsed.examStages.length) return false;
@@ -1439,16 +1467,18 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Official invigilation rule: correction release cannot be disabled.
-        if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
-          state.gradingReleasePolicy = {
-            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements === true,
-            minimumGapScheduledDays: Math.max(2, Math.min(10, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2)),
-            allowGrade12TeachersInCore: parsed.gradingReleasePolicy.allowGrade12TeachersInCore === true
-          };
-        } else {
-          state.gradingReleasePolicy = { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2, allowGrade12TeachersInCore: false };
-        }
+        state.enableGradingRelease = true; // Subject conflicts remain mandatory; correction release is administrator-selected.
+        state.gradingReleaseDecisions = parsed.gradingReleaseDecisions &&
+          typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions)
+          ? Object.fromEntries(Object.entries(parsed.gradingReleaseDecisions).map(([key, decision]) => [key,
+              decision.status === 'none'
+                ? { status: 'none' }
+                : { status: 'release', date: String(decision.date).replace(/-/g, '/') }
+            ]))
+          : {};
+        state.gradingReleasePolicy = {
+          allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
+        };
         state.grade12DedicatedTeacherIds = Array.isArray(parsed.grade12DedicatedTeacherIds)
           ? [...new Set(parsed.grade12DedicatedTeacherIds.filter(id => typeof id === 'string' && id.trim()).map(String))]
           : [];
