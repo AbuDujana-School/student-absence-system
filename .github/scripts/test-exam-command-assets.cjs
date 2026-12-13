@@ -27,7 +27,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261213-general-release-proposal-1';
 const coreScriptHref = './exam-command-core.js?v=20261213-teacher-stage-scope-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261213-general-release-proposal-3';
+const rulesScriptHref = './exam-command-rules.js?v=20261213-general-release-proposal-4';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
@@ -40,7 +40,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261213-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additional-standby-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261213-admin-password-reset-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-proposal-ui-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-proposal-ui-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
