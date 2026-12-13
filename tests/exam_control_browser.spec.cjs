@@ -6180,6 +6180,55 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 
 
 
+
+test("default correction-release policy permits two stage entitlements on the same day", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: Array.from({ length: 20 }, (_, index) => ({
+      id: "release-combine-" + (index + 1),
+      name: "معلم سياسة " + (index + 1),
+      nat: index % 2 ? "وافد" : "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: []
+    })),
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade10", label: "عاشر", sortOrder: 10 }
+    ];
+    const committees = [
+      { uid: "release-science-9", date: "2026/12/20", stageId: "grade9", grade: "تاسع",
+        subject: "الفيزياء", subjKeys: ["الفيزياء"], startMin: 480, endMin: 600,
+        start: "08:00", end: "10:00", hours: 2, periodId: "1" },
+      { uid: "release-science-10", date: "2026/12/21", stageId: "grade10", grade: "عاشر",
+        subject: "الكيمياء", subjKeys: ["الكيمياء"], startMin: 480, endMin: 600,
+        start: "08:00", end: "10:00", hours: 2, periodId: "1" }
+    ];
+    const teachers = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(committees, teachers);
+    return {
+      policy: { ...state.gradingReleasePolicy },
+      ok: plan.ok,
+      scienceRows: (plan.scheduleRows || []).filter(row => row.groupId === "science")
+        .map(row => ({ stageId: row.stageId, date: row.releaseDate }))
+    };
+  });
+
+  expect(result.policy.allowCombineStageEntitlements).toBe(true);
+  expect(result.policy.minimumGapScheduledDays).toBe(2);
+  expect(result.ok).toBe(true);
+  expect(result.scienceRows).toHaveLength(2);
+  expect(new Set(result.scienceRows.map(row => row.date)).size).toBe(1);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
 test("additional standby availability is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
   const teachers = Array.from({ length: 7 }, (_, index) => ({
     id: "period-pool-" + (index + 1),
