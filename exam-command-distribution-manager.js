@@ -370,6 +370,10 @@
   }
 
   async function saveManualChange(uid, slot, selectedId) {
+    if (activeProposal()) {
+      setStatus('المعاينة الحالية للقراءة فقط. ألغِها قبل إجراء أي تعديل يدوي.', 'warn');
+      return;
+    }
     if (!requireExamManageAccess() || saving) return;
     const committee = records().find(item => item.uid === uid);
     if (!committee) {
