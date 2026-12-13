@@ -1646,7 +1646,7 @@
       }),
       ConflictValidator: Object.freeze({
         validate: (committees, releaseMap) =>
-          ConstraintValidator.validateSchedule(committees, releaseMap)
+          ConstraintValidator.validateSchedule(committees, releaseMap, { enforceCoreScope: true })
       }),
       DistributionReporter: Object.freeze({
         build({ analysis, releasePlan, allocation, validation, standbyPlan }) {
@@ -1877,7 +1877,7 @@
         return { ok: false, reason };
       }
 
-      const validation = ConstraintValidator.validateSchedule(proposal.committees, freshReleasePlan.releaseMap);
+      const validation = ExamDistributionEngine.ConflictValidator.validate(proposal.committees, freshReleasePlan.releaseMap);
       if (!validation.ok) {
         const reason = validation.violations.slice(0, 5).join('؛ ') || 'فشل التحقق المستقل قبل الاعتماد.';
         showToast(reason, 'error');
