@@ -1779,7 +1779,12 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const standbyPlan = buildStandbyPlan(proposal.committees, proposal.teacherStats, freshReleasePlan.releaseMap);
+      const freshTeacherStats = (proposal.teacherStats || []).map(item => ({
+        ...item,
+        standbyPeriods: [],
+        standbyDates: []
+      }));
+      const standbyPlan = buildStandbyPlan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
       if (!standbyPlan.ok) {
         const shortage = standbyPlan.shortages?.[0];
         const reason = shortage
