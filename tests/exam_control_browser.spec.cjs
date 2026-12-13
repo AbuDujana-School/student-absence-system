@@ -4510,7 +4510,7 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
     const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
     const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
 
-    state.grade12DedicatedTeacherIds = [manualDedicated.id];
+    state.grade12DedicatedTeacherIds = [manualDedicated.id, assignedGrade12.id];
     state.assignments = [{
       ...grade12Committee,
       inv1: { id: assignedGrade12.id, name: assignedGrade12.name, subject: assignedGrade12.subject, directoryGroup: "specialists" },
