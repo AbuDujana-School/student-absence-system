@@ -559,7 +559,10 @@
     renderManager();
     let result = null;
     try {
-      StorageManager.save();
+      const localSaved = StorageManager.save({ silent: true });
+      if (localSaved !== true) {
+        throw new Error('تعذر حفظ نسخة الاسترداد المحلية. أُلغي التعديل اليدوي واستُعيدت الحالة السابقة.');
+      }
       result = await flushExamCloudSave();
     } catch (error) {
       // The local snapshot could not be written, so do not leave a manual
