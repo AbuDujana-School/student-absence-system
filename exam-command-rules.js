@@ -77,9 +77,10 @@ function parseBulkLines(text, defaultNat) {
   return parsed;
 }
 
-function getScheduleConfigurationIssues() {
+function getScheduleConfigurationIssues(options = {}) {
   const issues = [];
-  (state.examSchedule || []).filter(ex => ['grade11','grade12'].includes(ex.stageId)).forEach(exam => {
+  const includedStages = options.includeGrade12 === false ? ['grade11'] : ['grade11','grade12'];
+  (state.examSchedule || []).filter(ex => includedStages.includes(ex.stageId)).forEach(exam => {
     const stage = (state.examStages || []).find(item => item.id === exam.stageId);
     if (!stage || getStageScheduleMode(exam, stage) === 'all') return;
     (stage.committeeNumbers || []).forEach(num => {
