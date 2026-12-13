@@ -6194,6 +6194,8 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBeforeAllocation);
+  await waitForExamCloudBootSync(page);
+  await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع وحفظه سحابياً", { timeout: 15000 });
   const completed = await page.evaluate(uid => {
     const item = state.assignments.find(row => row.uid === uid);
     const lock = state.lockedCommittees[uid];
