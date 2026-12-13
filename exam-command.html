@@ -1524,6 +1524,54 @@
       state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
+
+      // A second, isolated derived view powers the grades 9–11 core allocator.
+      // The full state above remains available to Grade 12 reports and paid duty.
+      const activeSource = committees.length ? committees : getActiveCommittees();
+      const coreCommittees = getCoreDistributionCommittees(activeSource);
+      const coreRoster = getCoreDistributionTeacherRoster(allTeachers);
+      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreCommittees, coreRoster);
+      state.coreReleaseMap = coreReleasePlan.releaseMap;
+      state.coreGradingReleaseSchedule = coreReleasePlan.scheduleRows;
+      state.coreGradingReleasePlanOk = coreReleasePlan.ok === true;
+      state.coreGradingReleaseUnresolved = coreReleasePlan.unresolved || [];
+
+      const coreTeacherMap = {};
+      coreRoster.forEach(teacher => {
+        coreTeacherMap[teacher.id] = {
+          ...teacher, hours: 0, daysSet: new Set(), maxDayIdx: -1,
+          afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: []
+        };
+      });
+      coreCommittees.forEach(committee => {
+        [committee.inv1, committee.inv2].forEach(inv => {
+          const teacher = inv && coreTeacherMap[inv.id];
+          if (!teacher) return;
+          teacher.hours += Number(committee.hours) || 0;
+          teacher.daysSet.add(committee.date);
+          teacher.maxDayIdx = Math.max(teacher.maxDayIdx, ExamConfig.EXAM_DATES_ORDER.indexOf(committee.date));
+          if (committee.startMin >= 600) teacher.afternoonCount++;
+          teacher.slots.push(committee);
+        });
+      });
+      state.coreTeacherStats = Object.values(coreTeacherMap);
+
+      const fullManualStandby = state.standbyManualByPeriod || {};
+      const coreRosterIds = new Set(coreRoster.map(teacher => String(teacher.id)));
+      const corePeriodKeys = new Set(getStandbyPeriodGroups(coreCommittees).map(group => group.key));
+      const coreManualStandby = {};
+      Object.entries(fullManualStandby).forEach(([key, ids]) => {
+        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
+        coreManualStandby[key] = ids.filter(id => coreRosterIds.has(String(id)));
+      });
+      try {
+        state.standbyManualByPeriod = coreManualStandby;
+        refreshActiveStandbyPeriodKeys(coreCommittees);
+        state.coreStandbyPlan = buildStandbyPlan(coreCommittees, state.coreTeacherStats, state.coreReleaseMap);
+      } finally {
+        state.standbyManualByPeriod = fullManualStandby;
+        refreshActiveStandbyPeriodKeys(activeSource);
+      }
     }
 
     // AllocationEngine is loaded from exam-command-allocation.js.
