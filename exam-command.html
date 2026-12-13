@@ -916,6 +916,7 @@
                 <th class="p-2.5 border-b border-slate-200">اسم المعلم</th>
                 <th class="p-2.5 border-b border-slate-200 w-24">الفئة</th>
                 <th class="p-2.5 border-b border-slate-200 w-48">المادة / الوظيفة</th>
+                <th class="p-2.5 border-b border-slate-200 w-36 text-center">مراحل التكليف (12 اختيارية)</th>
                 <th class="p-2.5 border-b border-slate-200 w-28 text-center">الاستثناءات</th>
                 <th class="p-2.5 border-b border-slate-200 w-20 text-center">النصاب</th>
                 <th class="p-2.5 border-b border-slate-200 w-14 text-center">حذف</th>
@@ -3034,6 +3035,21 @@
       const nameInput = e.target.closest('[data-row-name]');
       if (nameInput) {
         if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===nameInput.dataset.rowName),nextName=String(nameInput.value||'').trim();if(!nextName){nameInput.value=t?.name||'';showToast('لا يمكن ترك اسم المعلم فارغاً.','warning');return;}if(t&&nextName!==t.name){t.name=nextName;markDistributionDirty(`تعديل اسم ${nextName}`);renderTeachers();}return;}
+      const stageScope = e.target.closest('[data-teacher-stage]');
+      if (stageScope) {
+        if (!requireExamManageAccess()) return;
+        const teacher = [...state.teachers.omani, ...state.teachers.expat]
+          .find(item => item.id === stageScope.dataset.teacherStage);
+        if (!teacher) return;
+        const availableStageIds = ['grade9','grade10','grade11','grade12'];
+        const selectedStages = new Set(availableStageIds.filter(id => teacherServesReleaseStage(teacher, id)));
+        if (stageScope.checked) selectedStages.add(stageScope.dataset.stageId);
+        else selectedStages.delete(stageScope.dataset.stageId);
+        teacher.stageIds = availableStageIds.filter(id => selectedStages.has(id));
+        markDistributionDirty('تعديل مراحل تكليف ' + teacher.name);
+        renderTeachers();
+        return;
+      }
       const subjSel = e.target.closest('[data-row-subj]');
       if (subjSel) {
         if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified';markDistributionDirty(`تغيير تخصص ${t.name}`);renderTeachers();} }
