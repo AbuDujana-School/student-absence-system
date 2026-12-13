@@ -494,6 +494,6 @@ const AllocationEngine = {
       lastAcceptedExchangeType,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على جميع قيود الصلاحية والاحتياط والتثبيت والتجميد.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan };
   }
 };
