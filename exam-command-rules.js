@@ -863,12 +863,13 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       if (!byGroup.has(event.groupId)) byGroup.set(event.groupId, []);
       byGroup.get(event.groupId).push(dateRank.get(nextAssignments[index]) ?? candidateDates.length);
     });
+    const minimumGap = Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2));
     for (const ranks of byGroup.values()) {
       if (state.gradingReleasePolicy?.allowCombineStageEntitlements !== true &&
           new Set(ranks).size !== ranks.length) return false;
       const sorted = [...new Set(ranks)].sort((a, b) => a - b);
       for (let index = 1; index < sorted.length; index++) {
-        if (sorted[index] - sorted[index - 1] === 1) return false;
+        if (sorted[index] - sorted[index - 1] < minimumGap) return false;
       }
     }
     return true;
@@ -906,7 +907,9 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     grouped.forEach(ranks => {
       const sorted = [...new Set(ranks)].sort((a, b) => a - b);
       for (let index = 1; index < sorted.length; index++) {
-        if (sorted[index] - sorted[index - 1] === 1) spacingPenalty++;
+        if (sorted[index] - sorted[index - 1] < minimumGap) {
+          spacingPenalty += minimumGap - (sorted[index] - sorted[index - 1]);
+        }
       }
       if (state.gradingReleasePolicy?.allowCombineStageEntitlements !== true) {
         spacingPenalty += ranks.length - new Set(ranks).size;
