@@ -320,6 +320,13 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+async function waitForExamCloudBootSync(page) {
+  await expect.poll(() => page.evaluate(() => ({
+    pending: !!examCloudPendingPayload,
+    saving: !!examCloudSaving
+  })), { timeout: 15000 }).toEqual({ pending: false, saving: false });
+}
+
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
@@ -891,6 +898,8 @@ test("print gate calculation separates hard blockers from roster and report-spec
 test("committee print gates block an unresolved general correction-release plan but not door lists", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
   const result = await page.evaluate(() => {
     const snapshot = {
       assignments: [],
@@ -915,7 +924,7 @@ test("committee print gates block an unresolved general correction-release plan 
   expect(result.releaseGate?.detail).toContain("معلمو العلوم");
   expect(result.doorsReleaseGate?.ok).toBe(true);
   expect(result.doorsReleaseGate?.blocking).toBe(false);
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
 });
 
 
@@ -2923,7 +2932,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const minimumDailyStaff = dailyRequirement.peak");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(code).toContain("تنبيه عدالة: يوجد معلم بلا تكليف مراقبة");
-  expect(code).toContain("if (totalCount < minimumDailyStaff)");
+  expect(code).toContain("if (allTeachers.length < minimumDailyStaff)");
   expect(code).toContain("statusEl.className = totalT < dailyRequirement.peak");
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
@@ -5782,14 +5791,16 @@ test("distribution action opens date summaries and does not allocate or write st
 
 
 test("custom stage identifiers resolve through their canonical Arabic grade labels", async ({ page }) => {
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.examStages = [
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
+  const stages = [
     { id: "custom-nine", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
     { id: "custom-ten", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10 },
     { id: "custom-twelve", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
   ];
-  const calls = await openExam(page, { role: "admin", payload });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(value => { state.examStages = value; }, stages);
   const result = await page.evaluate(() => {
     const teacher = { id: "legacy-custom-scope", name: "معلم قديم" };
     return {
@@ -5799,13 +5810,15 @@ test("custom stage identifiers resolve through their canonical Arabic grade labe
     };
   });
   expect(result).toEqual({ nine: true, ten: true, twelve: false });
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
 });
 
 
 test("stage-specific correction release cannot fall back to legacy subject keys for out-of-scope teachers", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
   const result = await page.evaluate(() => {
     state.examStages = [{ id: "grade12", label: "ثاني عشر" }];
     const legacy = {
@@ -5840,7 +5853,7 @@ test("stage-specific correction release cannot fall back to legacy subject keys 
     legacyReleased: false,
     optedInReleased: true
   });
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
 });
 
 
@@ -5861,6 +5874,8 @@ test("Grade 12 teachers require an explicit stage opt-in while legacy teachers s
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
 
   const eligibility = await page.evaluate(() => {
     const legacy = [...state.teachers.omani, ...state.teachers.expat].map(item => ({ ...item }));
@@ -5923,7 +5938,7 @@ test("Grade 12 teachers require an explicit stage opt-in while legacy teachers s
   expect(eligibility.optedDistributionOk).toBe(true);
   expect(eligibility.optedStandbyOk).toBe(true);
   expect(eligibility.allSeatsDistinct).toBe(true);
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
 });
 
 
@@ -6040,6 +6055,16 @@ test("automatic distribution stays preview-only until a general administrator ap
   expect(preview.assignments).toBe(before.assignments);
   expect(preview.version).toBe(before.version);
   expect(preview.saveCount).toBe(before.saves);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  const modalLayers = await page.evaluate(() => ({
+    manager: Number(getComputedStyle(document.getElementById("exam-distribution-manager")).zIndex),
+    confirmation: Number(getComputedStyle(document.getElementById("modal-confirm")).zIndex)
+  }));
+  expect(modalLayers.confirmation).toBeGreaterThan(modalLayers.manager);
+  await page.locator("#btn-confirm-cancel").click();
+  await expect(page.locator("#modal-confirm")).toBeHidden();
 
   await page.locator("#edm-proposal-discard").click();
   await expect(page.locator("#edm-proposal-notice")).toBeHidden();
@@ -6338,6 +6363,8 @@ test("default correction-release policy permits two stage entitlements on the sa
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
 
   const result = await page.evaluate(() => {
     state.examStages = [
@@ -6367,7 +6394,7 @@ test("default correction-release policy permits two stage entitlements on the sa
   expect(result.ok).toBe(true);
   expect(result.scienceRows).toHaveLength(2);
   expect(new Set(result.scienceRows.map(row => row.date)).size).toBe(1);
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
 });
 
 
