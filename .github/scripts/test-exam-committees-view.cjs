@@ -245,12 +245,17 @@ assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) /
 assert.ok(html.includes("const standbyRank = (a,b) =>") && html.includes("(Number(b.hours) || 0) - (Number(a.hours) || 0)"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
-assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
+assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'The planner-selected correction-release day must remain a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes('const needsReview = (validation?.requiresReview || []).length > 0') && html.includes("id: 'review'") && html.includes('blocking: requiresCommitteePlan'), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
 assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
 assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
-assert.ok(html.includes("const assignedIdx = examDayIdx + 1;"), 'Correction release must be the exact next exam day, not a later serialized day');
+assert.ok(html.includes("function buildGeneralGradingReleasePlan(committees, teachers)") &&
+  html.includes("function getExamReleaseEntitlements(exam)") &&
+  html.includes("respectsDepartmentSpacing") &&
+  html.includes("measureGradingReleaseDay(date, source, roster, releaseMap)") &&
+  html.includes("const releaseDate = assignments[index];"),
+  'Correction release must be derived from current stage exams and selected by coverage-aware planning, not fixed next-day offsets');
 assert.ok(html.includes("eligible.filter(t => !pinnedIds.includes(String(t.id))") && html.includes(".sort(standbyRank)"), 'Standby candidates must be selected by the deterministic workload and eligibility ranking');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
