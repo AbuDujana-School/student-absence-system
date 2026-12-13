@@ -371,9 +371,34 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
 async function runDistributionThroughManager(page) {
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const savesBefore = await page.evaluate(() =>
+    window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+  );
   await page.locator("#edm-auto-run").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
     .toMatch(/good|bad/);
+
+  const statusTone = await page.locator("#edm-save-status").getAttribute("data-tone");
+  if (statusTone !== "bad") {
+    await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+    await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+    const beforeApproval = await page.evaluate(() => ({
+      saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length,
+      pending: !!state.pendingDistributionProposal,
+      savedAssignments: Array.isArray(state.assignments) ? state.assignments.length : null
+    }));
+    expect(beforeApproval.saves).toBe(savesBefore);
+    expect(beforeApproval.pending).toBe(true);
+
+    await page.locator("#edm-proposal-approve").click();
+    await expect(page.locator("#modal-confirm")).toBeVisible();
+    await page.locator("#btn-confirm-ok").click();
+    await expect.poll(async () => page.evaluate(() =>
+      window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
+    ), { timeout: 30000 }).toBeGreaterThan(savesBefore);
+    await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
+      .toMatch(/good|bad/);
+  }
   await page.locator("#edm-close").click();
 }
 
