@@ -312,6 +312,7 @@
     };
     if (JSON.stringify(next) === JSON.stringify(state.gradingReleasePolicy || {})) return;
     state.gradingReleasePolicy = next;
+    recomputeDerivedState();
     markDistributionDirty(description);
     renderManager();
     setStatus('تم حفظ سياسة التفريغ. يجب احتساب مقترح جديد قبل الاعتماد.', 'warn');
@@ -608,6 +609,7 @@
       const id = String(byId('edm-grade12-teacher-select')?.value || '');
       if (!id || !requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
       state.grade12DedicatedTeacherIds = [...new Set([...(state.grade12DedicatedTeacherIds || []).map(String), id])];
+      recomputeDerivedState();
       markDistributionDirty('إضافة معلم إلى قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
       renderManager();
       setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
@@ -630,6 +632,7 @@
         const id = String(removeGrade12.dataset.edmG12Remove || '');
         state.grade12DedicatedTeacherIds = (state.grade12DedicatedTeacherIds || [])
           .filter(value => String(value) !== id);
+        recomputeDerivedState();
         markDistributionDirty('إزالة معلم من قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
         renderManager();
         setStatus('أزيلت الحماية اليدوية؛ تبقى حماية أي معلم مكلف فعلياً في لجنة للثاني عشر.', 'warn');
