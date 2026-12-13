@@ -1120,7 +1120,10 @@ test("general administrator runs isolated exam reset actions from the module sec
     },
     distributionDirty: false,
     distributionVersion: 1,
-    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+    lastDistributedAt: "2026-12-10T06:00:00.000Z",
+    gradingReleaseSelections: {
+      "manual-reset-test|grade9": { mode: "date", releaseDate: "2026/12/22" }
+    }
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1167,12 +1170,17 @@ test("general administrator runs isolated exam reset actions from the module sec
   expect(savedCache.payload.standbyManualByPeriod).toEqual({});
   expect(savedCache.payload.examSchedule.map(exam => exam.id)).toEqual(["duty-day-one", "duty-day-two"]);
   expect(savedCache.payload.examStages.map(stage => stage.id)).toEqual(["grade9"]);
+  expect(savedCache.payload.gradingReleaseSelections["manual-reset-test|grade9"])
+    .toEqual({ mode: "date", releaseDate: "2026/12/22" });
   await expect(page.locator("#exam-admin-pin-input")).toHaveValue("");
 
   // The unrelated schedule-reset action retains its own existing phrase confirmation.
   await page.locator("#btn-exam-reset-schedule").click();
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
   await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(state.gradingReleaseSelections || {}).length
+  )).toBe(0);
 });
 
 test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
