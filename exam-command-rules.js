@@ -841,24 +841,27 @@ const ConstraintValidator = {
           const valid = !!teacher &&
             !this.isExcused(teacher, date) &&
             !this.isGradingReleaseDay(teacher, date, map) &&
-            !dayCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
-            group.committees.every(committee =>
-              teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
-            );
+            group.stageIds.some(stageId => {
+              const stageCommittees = group.committees.filter(committee =>
+                String(committee.stageId || committee.grade) === String(stageId)
+              );
+              return teacherServesReleaseStage(teacher, stageId) &&
+                !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee));
+            });
           tasks.push({ candidates: valid ? [id] : [] });
         });
         for (let index = pinnedIds.length; index < group.stageIds.length; index++) {
           const stageLabel = group.stageIds[index];
           const stage = (state.examStages || []).find(item => item.label === stageLabel || item.id === stageLabel);
           const stageId = stage?.id || stageLabel;
+          const stageCommittees = group.committees.filter(committee =>
+            String(committee.stageId || committee.grade) === String(stageId)
+          );
           const candidates = roster.filter(teacher =>
             !this.isExcused(teacher, date) &&
             !this.isGradingReleaseDay(teacher, date, map) &&
             !pinnedIds.includes(String(teacher.id)) &&
-            !group.committees.some(committee =>
-              this.isSubjectConflict(teacher, committee) ||
-              !teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
-            ) &&
+            !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
             teacherServesReleaseStage(teacher, stageId)
           ).map(teacher => String(teacher.id));
           tasks.push({ candidates });
