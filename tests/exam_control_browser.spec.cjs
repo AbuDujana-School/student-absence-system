@@ -4488,6 +4488,79 @@ function buildDutySwapFixture() {
   };
 }
 
+test("Grade 12 committees and dedicated teachers stay separate unless sharing is explicitly enabled", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
+    ];
+    const committee = (uid, stageId, grade) => ({
+      uid, stageId, grade, date: "2035/12/20", subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    });
+    const coreCommittee = committee("core-9", "grade9", "تاسع");
+    const grade12Committee = committee("paid-12", "grade12", "ثاني عشر");
+    const manualDedicated = { id: "manual-g12", name: "معلم محمي", subject: "أخصائي", directoryGroup: "specialists" };
+    const stageDedicated = {
+      id: "stage-g12", name: "معلم ثاني عشر", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade12"]
+    };
+    const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
+    const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
+
+    state.grade12DedicatedTeacherIds = [manualDedicated.id];
+    state.assignments = [{
+      ...grade12Committee,
+      inv1: { id: assignedGrade12.id, name: assignedGrade12.name, subject: assignedGrade12.subject, directoryGroup: "specialists" },
+      inv2: null
+    }];
+    state.gradingReleasePolicy = {
+      allowCombineStageEntitlements: false,
+      minimumGapScheduledDays: 2,
+      allowGrade12TeachersInCore: false
+    };
+
+    const filteredCommittees = getCoreDistributionCommittees([coreCommittee, grade12Committee]);
+    const defaultRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+
+    state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
+    const sharedRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const sharedAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const assignedSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    const assignedOtherDayAvailable = !isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/21");
+
+    return {
+      coreCommitteeIds: filteredCommittees.map(item => item.uid),
+      defaultRosterIds: defaultRoster.map(item => item.id),
+      defaultAllowedStage,
+      sharedRosterIds: sharedRoster.map(item => item.id),
+      sharedAllowedStage,
+      assignedSameDayUnavailable,
+      assignedOtherDayAvailable,
+      manualIdsPersistable: Array.isArray(StorageManager.serialize().grade12DedicatedTeacherIds)
+    };
+  });
+
+  expect(result.coreCommitteeIds).toEqual(["core-9"]);
+  expect(result.defaultRosterIds).toEqual(["ordinary-9-11"]);
+  expect(result.defaultAllowedStage).toBe(false);
+  expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
+  expect(result.sharedAllowedStage).toBe(true);
+  expect(result.assignedSameDayUnavailable).toBe(true);
+  expect(result.assignedOtherDayAvailable).toBe(true);
+  expect(result.manualIdsPersistable).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("general distribution rules are date-independent, stage-aware and preserve mobile standby", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
