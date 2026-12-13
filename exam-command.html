@@ -480,6 +480,9 @@
         <button data-tab="schedule" id="nav-exam-schedule" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
           إدارة جدول الاختبارات
         </button>
+        <button data-tab="grading-release" id="nav-exam-grading-release" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
+          تفريغ المواد للتصحيح
+        </button>
         <button data-tab="security" id="nav-exam-security" class="nav-tab text-slate-200 hover:bg-white/10 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer hidden">
           أمان الكنترول
         </button>
@@ -620,6 +623,80 @@
           <button id="btn-schedule-save" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 font-black">حفظ الجدول الرسمي</button>
         </div>
       </div>
+    </section>
+
+    <!-- Administrator workspace: manually scheduled subject-correction releases. -->
+    <section id="tab-grading-release" class="tab-panel hidden space-y-5">
+      <section class="glass-panel rounded-3xl border border-teal-300/30 p-5 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-extrabold text-teal-200">إدارة التفريغ والتصحيح</p>
+            <h2 class="text-xl sm:text-2xl font-black text-white">تفريغ المواد للتصحيح</h2>
+            <p class="mt-2 max-w-3xl text-xs sm:text-sm text-slate-200 leading-7">
+              اختر تاريخ تفريغ كل مادة أو حدد «لا يحتاج إلى تفريغ». في يوم التفريغ لن يُسند معلمو المجموعة والمرحلة إلى المراقبة أو الاحتياط. لا تُطبق أي تغييرات قبل الحفظ.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="grm-reset" type="button" class="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-extrabold text-white hover:bg-white/15">تراجع عن التعديلات</button>
+            <button id="grm-save" type="button" class="rounded-xl bg-teal-500 px-4 py-2 text-xs font-black text-slate-950 hover:bg-teal-400">حفظ واعتماد مواعيد التفريغ</button>
+          </div>
+        </div>
+        <div id="grm-status" class="rounded-xl border border-white/15 bg-black/15 px-3 py-2 text-xs text-slate-100" role="status" aria-live="polite">
+          تُقرأ المواد والاختبارات من الجدول الرسمي المحفوظ.
+        </div>
+        <p class="text-[11px] text-slate-300 leading-6">
+          يشمل هذا القسم الصفوف التاسع والعاشر والحادي عشر والثاني عشر. مشاركة الثاني عشر هنا خاصة بتفريغ التصحيح فقط؛ وتبقى مراقبته ومكافآته وتقاريره مستقلة.
+        </p>
+      </section>
+
+      <div id="grm-kpis" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-300">مجموعات المواد</div><div id="grm-kpi-materials" class="mt-1 text-2xl font-black text-white">—</div></div>
+        <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-300">مواعيد التفريغ المحددة</div><div id="grm-kpi-releases" class="mt-1 text-2xl font-black text-teal-200">—</div></div>
+        <div class="glass-panel rounded-2xl p-4"><div class="text-xs text-slate-300">المهام غير المغطاة</div><div id="grm-kpi-shortages" class="mt-1 text-2xl font-black text-emerald-200">—</div></div>
+      </div>
+
+      <section class="glass-light rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-black text-slate-900">جدول المواد ومواعيد التفريغ</h3>
+            <p class="mt-1 text-xs leading-6 text-slate-600">تظهر المواد المرتبطة بالقسم والمرحلة في مجموعة واحدة عند اشتراكها في المعلمين أنفسهم؛ لتجنب حجز المعلمين أكثر من مرة للمجموعة نفسها.</p>
+          </div>
+          <select id="grm-filter-stage" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800" aria-label="تصفية حسب المرحلة">
+            <option value="all">جميع المراحل</option>
+            <option value="grade9">التاسع</option>
+            <option value="grade10">العاشر</option>
+            <option value="grade11">الحادي عشر</option>
+            <option value="grade12">الثاني عشر</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full min-w-[850px] border-collapse text-right text-sm">
+            <thead class="bg-slate-100 text-xs text-slate-700">
+              <tr>
+                <th class="border-b border-slate-200 p-3">المادة / مجموعة التصحيح</th>
+                <th class="border-b border-slate-200 p-3">المرحلة</th>
+                <th class="border-b border-slate-200 p-3">تواريخ الاختبارات</th>
+                <th class="border-b border-slate-200 p-3">قرار التفريغ</th>
+                <th class="border-b border-slate-200 p-3">تاريخ التفريغ</th>
+              </tr>
+            </thead>
+            <tbody id="grm-rows" class="divide-y divide-slate-100 bg-white text-slate-800">
+              <tr><td colspan="5" class="p-5 text-center text-sm text-slate-500">جارٍ تحميل المواد...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="glass-panel rounded-2xl border border-white/15 p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="font-black text-white">مؤشر ضغط اللجان والتغطية اليومية</h3>
+          <p class="mt-1 text-xs leading-6 text-slate-300">يعرض عدد اللجان ومقاعد المراقبة والاحتياط المطلوب وإمكانية تغطية المهام بعد تطبيق مواعيد التفريغ المختارة.</p>
+        </div>
+        <div id="grm-days" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          <p class="text-xs text-slate-300">جارٍ حساب التغطية اليومية...</p>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-6">المهمة المتاحة تُحسب وفق أهلية المرحلة والتخصص والاعتذارات والتثبيت اليدوي، مع منع تكليف المعلم بأكثر من مهمة في اليوم نفسه. لا يعتمد النظام اليوم لمجرد توفر عدد أسماء إجمالي.</p>
+      </section>
     </section>
 
     <!-- VIEW 1: EXAM COMMAND DASHBOARD -->
@@ -1254,6 +1331,7 @@
 <script src="./exam-command-dialog-views.js?v=20261213-additional-standby-1"></script>
 <script src="./exam-command-cloud.js?v=20261213-local-cache-failure-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1"></script>
+<script src="./exam-command-grading-release.js?v=20261213-manual-release-manager-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-2"></script>
 <script>
     // =========================================================================
@@ -1283,6 +1361,8 @@
       gradingReleaseSchedule: [],
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
+      gradingReleaseControlRows: [],
+      gradingReleaseSelections: {},
       gradingReleasePolicy: { allowCombineStageEntitlements: true, minimumGapScheduledDays: 2 },
       distributionPolicy: { subjectCompatibility: {}, gradingReleaseTriggers: {}, gradingReleaseExclusions: {} },
       pendingDistributionProposal: null,
@@ -1319,6 +1399,7 @@
           standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
+          gradingReleaseSelections: state.gradingReleaseSelections || {},
           gradingReleasePolicy: state.gradingReleasePolicy,
           distributionPolicy: state.distributionPolicy,
           isDemoMode: state.isDemoMode,
@@ -1373,6 +1454,15 @@
             Object.values(parsed.g11Selection).every(items =>
               Array.isArray(items) && items.every(Number.isSafeInteger)));
         if (!validG11Selection) return false;
+        const validGradingReleaseSelections = parsed.gradingReleaseSelections == null ||
+          (typeof parsed.gradingReleaseSelections === 'object' && !Array.isArray(parsed.gradingReleaseSelections) &&
+            Object.entries(parsed.gradingReleaseSelections).every(([key, selection]) =>
+              typeof key === 'string' && key.trim() && selection && typeof selection === 'object' &&
+              !Array.isArray(selection) &&
+              (selection.mode === 'none' ||
+                (selection.mode === 'date' && /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(String(selection.releaseDate || ''))))
+            ));
+        if (!validGradingReleaseSelections) return false;
         const validAssignments = parsed.assignments == null ||
           (Array.isArray(parsed.assignments) && parsed.assignments.every(item =>
             item && typeof item === 'object' && !Array.isArray(item) &&
@@ -1457,7 +1547,7 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.
+        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.\n        state.gradingReleaseSelections = parsed.gradingReleaseSelections && typeof parsed.gradingReleaseSelections === 'object'\n          ? Object.fromEntries(Object.entries(parsed.gradingReleaseSelections).map(([key, value]) => [key, { mode: value.mode, ...(value.mode === 'date' ? { releaseDate: value.releaseDate } : {}) }]))\n          : {};
         if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
           state.gradingReleasePolicy = {
             allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements !== false,
@@ -1529,6 +1619,7 @@
       const releaseMap = releasePlan.releaseMap || {};
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows || [];
+      state.gradingReleaseControlRows = releasePlan.controlRows || [];
       state.gradingReleasePlanOk = releasePlan.ok === true;
       state.gradingReleaseUnresolved = Array.isArray(releasePlan.unresolved)
         ? releasePlan.unresolved.slice()
@@ -2558,6 +2649,9 @@
       renderTeachers();
       renderResults();
       if (state.activeTab === 'stage') renderStage(state.activeStage);
+      if (state.activeTab === 'grading-release' && typeof window.refreshExamGradingReleaseManager === 'function') {
+        window.refreshExamGradingReleaseManager();
+      }
     }
 
     // =========================================================================
@@ -2576,6 +2670,9 @@
       });
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
       document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      if (tabName === 'grading-release' && typeof window.refreshExamGradingReleaseManager === 'function') {
+        window.refreshExamGradingReleaseManager();
+      }
     }
 
     function openStage(stageKey) { renderStage(stageKey); switchTab('stage'); }
