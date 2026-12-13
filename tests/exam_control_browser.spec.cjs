@@ -4650,6 +4650,19 @@ test("correction release is chosen independently for each subject and stage", as
     const basicIds = (standbyRow.teachers || []).map(item => item.id);
     const additionalIds = (standbyRow.additionalTeachers || []).map(item => item.id);
 
+    const mixedCommittee = committee("mixed-pool", "grade9", "2034/05/02", "اللغة العربية", ["اللغة العربية"]);
+    const mixedRoster = [
+      { id: "mix-science", name: "معلم علوم", nat: "عماني", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
+      { id: "mix-social", name: "معلم دراسات", nat: "وافد", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+      { id: "mix-specialist", name: "أخصائي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "mix-arabic", name: "معلم عربي", nat: "وافد", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: [] }
+    ];
+    const mixedPlan = AllocationEngine.runStrategy([mixedCommittee], mixedRoster, {}, "date_asc");
+    const mixedAssigned = mixedPlan.ok
+      ? [mixedPlan.committees[0].inv1, mixedPlan.committees[0].inv2]
+      : [];
+    const mixedAssignedGroups = new Set(mixedAssigned.map(teacher => teacher?.directoryGroup).filter(Boolean));
+
     const invalidDateRejected = (() => {
       state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/03" };
       const invalid = ConstraintValidator.buildReleaseMap(source, roster);
@@ -4684,6 +4697,11 @@ test("correction release is chosen independently for each subject and stage", as
         invalidDateRejected
       },
       decisionsSerialized: JSON.stringify(StorageManager.serialize().gradingReleaseDecisions) === JSON.stringify(state.gradingReleaseDecisions),
+      mixedPool: {
+        ok: mixedPlan.ok,
+        assignedAcrossDepartments: mixedAssignedGroups.size === 2,
+        subjectTeacherExcluded: mixedAssigned.every(teacher => teacher?.id !== "mix-arabic")
+      },
       standby: {
         ok: standbyPlan.ok,
         required: standbyRow.required,
@@ -4747,6 +4765,9 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.selected.explicitNoRelease).toBe(true);
   expect(result.selected.invalidDateRejected).toBe(true);
   expect(result.decisionsSerialized).toBe(true);
+  expect(result.mixedPool.ok).toBe(true);
+  expect(result.mixedPool.assignedAcrossDepartments).toBe(true);
+  expect(result.mixedPool.subjectTeacherExcluded).toBe(true);
   expect(result.standby.ok).toBe(true);
   expect(result.standby.required).toBe(1);
   expect(result.standby.basicCount).toBe(1);
