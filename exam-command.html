@@ -1554,16 +1554,10 @@
       state.additionalStandbyByPeriod = standbyPlan.additionalByPeriod || {};
       state.additionalStandbyByDate = standbyPlan.additionalByDate || {};
       state.standbyPlan = standbyPlan;
+      // Keep committee validation independent from correction-release feasibility.
+      // Manual assignments may be completed even when a reserve-bearing report
+      // still has a genuine standby shortage; report gates handle that separately.
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
-      if (releasePlan.ok !== true) {
-        const shortage = releasePlan.diagnostics?.shortages?.[0];
-        const reason = shortage
-          ? 'تعذر ضمان التغطية أثناء تفريغ قسم ' + (shortage.date || '') +
-            '؛ المطلوب ' + shortage.required + ' مهمة والمتاح ' + shortage.matched + '.'
-          : 'تعذر إكمال خطة التفريغ العامة وفق الفاصل والتغطية المحددين.';
-        state.lastValidation.violations.push(reason);
-        state.lastValidation.ok = false;
-      }
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
     }
 
@@ -1619,13 +1613,14 @@
 
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const dailyRequirement = computeDailyStaffRequirement(committees);
+      const minimumDailyStaff = dailyRequirement.peak;
       const peakInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
-      if (allTeachers.length < dailyRequirement.peak) {
+      if (allTeachers.length < minimumDailyStaff) {
         const reason = 'إجمالي المعلمين (' + allTeachers.length + ') لا يكفي ليوم ' +
           dailyRequirement.peakDate + ': ' + (peakInfo?.committeeCount || 0) +
           ' لجنة تحتاج ' + ((peakInfo?.committeeCount || 0) * 2) +
           ' مراقباً و' + (peakInfo?.requiredStandby || 0) +
-          ' احتياط حسب المراحل النشطة في الفترات (الإجمالي ' + dailyRequirement.peak + ').';
+          ' احتياط حسب المراحل النشطة في الفترات (الإجمالي ' + minimumDailyStaff + ').';
         if (!silent) showToast(reason, 'error');
         return { ok: false, reason };
       }
