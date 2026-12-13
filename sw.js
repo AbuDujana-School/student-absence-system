@@ -1,5 +1,5 @@
 // 2026-12-13: rotate the offline shell for server-verified administrator password resets.
-const CACHE_NAME = 'abudujana-app-v161';
+const CACHE_NAME = 'abudujana-app-v162';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,10 +22,10 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261214-manual-release-1',
+  './exam-command.css?v=20261214-manual-release-2',
   './exam-command-core.js?v=20261212-command-settings-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261214-manual-release-1',
+  './exam-command-rules.js?v=20261214-manual-release-2',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
   './exam-command-reports.js?v=20261213-grade12-print-3',
   './exam-command-general-reports.js?v=20261213-general-reports-7',
@@ -38,9 +38,9 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261213-general-distribution-1',
   './exam-command-cloud.js?v=20261214-manual-release-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
-  './exam-command-distribution-manager.js?v=20261214-manual-release-1'
+  './exam-command-distribution-manager.js?v=20261214-manual-release-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v103';
+const RUNTIME_CACHE = 'abudujana-static-v104';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
