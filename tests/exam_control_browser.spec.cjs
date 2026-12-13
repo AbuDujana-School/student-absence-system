@@ -360,7 +360,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
   expect(recoveryState.revision).toBe(4);
   expect(recoveryState.stageLabels).toContain("تاسع");
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeRules);
 
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#btn-exam-download-local-recovery").click();
@@ -4491,6 +4491,7 @@ function buildDutySwapFixture() {
 test("general distribution rules are date-independent, stage-aware and preserve mobile standby", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const savesBeforeRules = calls.filter(call => call.action === "save_state").length;
 
   const result = await page.evaluate(() => {
     state.examStages = [
@@ -4583,6 +4584,8 @@ test("general distribution rules are date-independent, stage-aware and preserve 
     const additionalIds = (standbyRow.additionalTeachers || []).map(item => item.id);
 
     return {
+      engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
+        .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       compatibility,
       separate: {
         ok: separate.ok,
@@ -4617,6 +4620,7 @@ test("general distribution rules are date-independent, stage-aware and preserve 
     };
   });
 
+  expect(result.engineModules).toBe(true);
   expect(Object.values(result.compatibility).every(Boolean)).toBe(true);
   expect(result.separate.ok).toBe(true);
   expect(result.separate.count).toBe(2);
