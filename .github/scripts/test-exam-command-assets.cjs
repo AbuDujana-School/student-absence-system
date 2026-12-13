@@ -20,7 +20,9 @@ const resultsView = fs.readFileSync('exam-command-results-view.js', 'utf8');
 const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8');
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
+const gradingReleaseManager = fs.readFileSync('exam-command-grading-release.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const gradingReleaseManager = fs.readFileSync('exam-command-grading-release.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
@@ -46,6 +48,8 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additio
 const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-cache-failure-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1';
+const gradingReleaseManagerScriptHref = './exam-command-grading-release.js?v=20261213-manual-release-manager-1';
+const gradingReleaseManagerScriptHref = './exam-command-grading-release.js?v=20261213-manual-release-manager-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -208,6 +212,34 @@ assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScript
   html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
   'The distribution manager must load after cloud persistence and before the main application orchestrator');
+assert.equal(html.split(gradingReleaseManagerScriptHref).length - 1, 1,
+  'Exam Control must load exactly one dedicated correction-release manager');
+assert.ok(html.includes('src="' + gradingReleaseManagerScriptHref + '"'),
+  'Exam Control must load the versioned correction-release manager');
+assert.ok(html.indexOf(distributionManagerScriptHref) < html.indexOf(gradingReleaseManagerScriptHref) &&
+  html.indexOf(gradingReleaseManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
+  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
+  'The correction-release manager must load after cloud state and before the application orchestrator');
+assert.ok(gradingReleaseManager.includes('function planForDraft()') &&
+  gradingReleaseManager.includes('function renderDays(') &&
+  gradingReleaseManager.includes('function save()') &&
+  gradingReleaseManager.includes('StorageManager.save({ silent: true })') &&
+  gradingReleaseManager.includes('flushExamCloudSave()'),
+  'Correction-release manager must preview daily coverage and use the existing local/cloud persistence path');
+assert.ok(html.includes('id="tab-grading-release"') &&
+  html.includes('id="nav-exam-grading-release"') &&
+  html.includes('لا يحتاج إلى تفريغ') &&
+  html.includes('الصف الثاني عشر'),
+  'The administrator workspace must expose the all-grade correction-release table and the no-release choice');
+assert.ok(html.includes('gradingReleaseSelections: state.gradingReleaseSelections || {}') &&
+  html.includes('validGradingReleaseSelections') &&
+  html.includes('state.gradingReleaseControlRows = releasePlan.controlRows || []'),
+  'Correction-release selections must be validated, persisted in the existing payload and derived from the official schedule');
+assert.ok(cloud.includes('nav-exam-grading-release') &&
+  cloud.includes("'#nav-exam-grading-release','#btn-schedule-save'") &&
+  cloud.includes("#tab-grading-release input"),
+  'Correction-release management must remain under the existing Exam Control management permission');
+
 assert.ok(distributionManager.includes('function renderDates(') &&
   distributionManager.includes('function renderDetails(') &&
   distributionManager.includes('function saveManualChange(') &&
@@ -522,7 +554,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v179['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v180['"]/,
   'Service Worker shell cache must be versioned for the generalized Exam Control correction-release planner');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -581,6 +613,8 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(assetsMatch[1].includes(gradingReleaseManagerScriptHref),
+  'Service Worker must precache the exact versioned correction-release manager URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
