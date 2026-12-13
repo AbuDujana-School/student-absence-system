@@ -74,7 +74,7 @@ assert.doesNotMatch(
 );
 assert.match(
   html,
-  /save\(\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return;/,
+  /save\(options = \{\}\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return false;/,
   'Local/cloud persistence must remain blocked unless the user has explicit manager access'
 );
 
