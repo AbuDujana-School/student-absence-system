@@ -1585,6 +1585,25 @@
 
     // AllocationEngine is loaded from exam-command-allocation.js.
     // The automatic allocator creates a proposal only; it never persists it.
+    function buildCoreStandbyPlan(committees, teacherStats, releaseMap) {
+      const originalManual = state.standbyManualByPeriod || {};
+      const coreRosterIds = new Set((teacherStats || []).map(item => String(item.id)));
+      const corePeriodKeys = new Set(getStandbyPeriodGroups(committees || []).map(group => group.key));
+      const coreManual = {};
+      Object.entries(originalManual).forEach(([key, ids]) => {
+        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
+        coreManual[key] = ids.filter(id => coreRosterIds.has(String(id)));
+      });
+      try {
+        state.standbyManualByPeriod = coreManual;
+        refreshActiveStandbyPeriodKeys(committees || []);
+        return buildStandbyPlan(committees, teacherStats, releaseMap);
+      } finally {
+        state.standbyManualByPeriod = originalManual;
+        refreshActiveStandbyPeriodKeys(getActiveCommittees());
+      }
+    }
+
     // One public façade for the general, date-agnostic distribution engine.
     // It composes the existing allocation/fairness modules rather than replacing them.
     const ExamDistributionEngine = Object.freeze({
@@ -1633,7 +1652,7 @@
       }),
       StandbyAllocator: Object.freeze({
         plan: (committees, teacherStats, releaseMap) =>
-          buildStandbyPlan(committees, teacherStats, releaseMap)
+          buildCoreStandbyPlan(committees, teacherStats, releaseMap)
       }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
@@ -1883,7 +1902,7 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const standbyPlan = buildStandbyPlan(proposal.committees, proposal.teacherStats, freshReleasePlan.releaseMap);
+      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, proposal.teacherStats, freshReleasePlan.releaseMap);
       if (!standbyPlan.ok) {
         const shortage = standbyPlan.shortages[0];
         const reason = shortage
@@ -1920,10 +1939,6 @@
       state.lastDistributedAt = SecurityUtils.nowStamp();
       state.pendingDistributionProposal = null;
       recomputeDerivedState();
-      state.releaseMap = freshReleasePlan.releaseMap;
-      state.gradingReleaseSchedule = freshReleasePlan.scheduleRows;
-      state.gradingReleasePlanOk = true;
-      state.gradingReleaseUnresolved = [];
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
         state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والاحتياط والعدالة.');
       StorageManager.save();
