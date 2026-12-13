@@ -1012,8 +1012,6 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     }
   });
 
-  if (!events.length) return { ok: true, releaseMap: {}, scheduleRows: [], diagnostics: { events: 0, moved: 0, shortages: [], dayMetrics: [] } };
-
   const assignments = events.map(event => event.manualReleaseDate || event.firstCandidateDate);
   const reserveTarget = 2;
   const minimumGap = Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2));
