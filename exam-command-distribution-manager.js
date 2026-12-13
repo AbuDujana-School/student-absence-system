@@ -303,7 +303,7 @@
     const combine = byId('edm-policy-combine-stages');
     const gap = byId('edm-policy-min-gap');
     if (combine) {
-      combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
+      combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements !== false;
       combine.disabled = !canManage() || saving || hasProposal();
     }
     if (gap) {
@@ -339,7 +339,7 @@
   function updateReleasePolicy(patch, reason) {
     if (!requireExamManageAccess() || hasProposal()) return;
     state.gradingReleasePolicy = {
-      allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements === true,
+      allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements !== false,
       minimumGapScheduledDays: Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)),
       ...patch
     };
