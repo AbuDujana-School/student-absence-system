@@ -5783,3 +5783,149 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
   expect(result.retainedSecond).not.toBeNull();
   expect(result.retainedSecond).not.toBe(result.retainedFirst);
 });
+
+
+test("general correction-release rules respect science and social-studies qualifications by stage", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
+      { id: "grade11", label: "حادي عشر", sections: 1, committeeNumbers: [15], sortOrder: 11, tone: "grade11" }
+    ],
+    examSchedule: [],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: [
+        { id: "planner-science", name: "معلم العلوم", nat: "عماني", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", excludedDates: [] },
+        { id: "planner-social", name: "معلم الدراسات الاجتماعية", nat: "عماني", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", excludedDates: [] }
+      ],
+      expat: Array.from({ length: 24 }, (_, index) => ({
+        id: "planner-general-" + (index + 1), name: "أخصائي " + (index + 1),
+        nat: index % 2 ? "وافد" : "عماني", subject: "أخصائي",
+        directoryGroup: "specialists", excludedDates: []
+      }))
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع" },
+      { id: "grade10", label: "عاشر" },
+      { id: "grade11", label: "حادي عشر" }
+    ];
+    const make = (uid, date, stageId, grade, subject, subjKeys) => ({
+      uid, examId: uid, date, stageId, grade, day: "الأحد",
+      subject, subjKeys, start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, periodId: "1", committeeNum: 1
+    });
+    const schedule = [
+      make("biology-grade9", "2026/12/20", "grade9", "تاسع", "الأحياء", ["الأحياء"]),
+      make("history-grade11", "2026/12/20", "grade11", "حادي عشر", "التاريخ (الحضارة الإسلامية)", ["التاريخ", "الدراسات الاجتماعية"]),
+      make("physics-grade10", "2026/12/20", "grade10", "عاشر", "الفيزياء", ["الفيزياء"]),
+      make("social-grade9", "2026/12/21", "grade9", "تاسع", "الدراسات الاجتماعية", ["الدراسات الاجتماعية"]),
+      make("general-grade10", "2026/12/22", "grade10", "عاشر", "اختبار عام", ["اختبار عام"])
+    ];
+    state.standbyManualByPeriod = {};
+    state.lockedCommittees = {};
+    const plan = ConstraintValidator.buildReleaseMap(schedule);
+    const science = state.teachers.omani.find(item => item.id === "planner-science");
+    const social = state.teachers.omani.find(item => item.id === "planner-social");
+    const history = schedule.find(item => item.uid === "history-grade11");
+    return {
+      scienceRows: plan.scheduleRows.filter(row => row.groupId === "science").map(row => ({ stageId: row.stageId, releaseDate: row.releaseDate })),
+      socialRows: plan.scheduleRows.filter(row => row.groupId === "social").map(row => ({ stageId: row.stageId, releaseDate: row.releaseDate })),
+      scienceReleased21: ConstraintValidator.isGradingReleaseDay(science, "2026/12/21", plan.releaseMap),
+      socialReleased21: ConstraintValidator.isGradingReleaseDay(social, "2026/12/21", plan.releaseMap),
+      socialReleased22: ConstraintValidator.isGradingReleaseDay(social, "2026/12/22", plan.releaseMap),
+      scienceCanMonitorHistory: !ConstraintValidator.isSubjectConflict(science, history),
+      biologyOnlyDoesNotCreateGrade9ScienceRelease: !plan.scheduleRows.some(row => row.groupId === "science" && row.stageId === "grade9")
+    };
+  });
+
+  expect(result.scienceRows).toEqual([{ stageId: "grade10", releaseDate: "2026/12/21" }]);
+  expect(result.socialRows).toEqual([{ stageId: "grade9", releaseDate: "2026/12/22" }]);
+  expect(result.scienceReleased21).toBe(true);
+  expect(result.socialReleased21).toBe(false);
+  expect(result.socialReleased22).toBe(true);
+  expect(result.scienceCanMonitorHistory).toBe(true);
+  expect(result.biologyOnlyDoesNotCreateGrade9ScienceRelease).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+test("general release planner moves a department off a high-demand next exam day while preserving its entitlement", async ({ page }) => {
+  const teachers = [
+    { id: "planner-math", name: "معلم الرياضيات", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] },
+    ...Array.from({ length: 10 }, (_, index) => ({
+      id: "planner-reserve-" + (index + 1), name: "أخصائي احتياط " + (index + 1),
+      nat: index % 2 ? "وافد" : "عماني", subject: "أخصائي",
+      directoryGroup: "specialists", excludedDates: []
+    }))
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 5, committeeNumbers: [1, 2, 3, 4, 5], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع" }];
+    state.standbyManualByPeriod = {};
+    state.lockedCommittees = {};
+    const make = (uid, date, subject, subjKeys) => ({
+      uid, examId: uid, date, stageId: "grade9", grade: "تاسع", day: "الأحد",
+      subject, subjKeys, start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, periodId: "1", committeeNum: 1
+    });
+    const schedule = [
+      make("math-trigger", "2026/12/20", "الرياضيات", ["الرياضيات"]),
+      ...Array.from({ length: 5 }, (_, index) =>
+        make("heavy-day-" + (index + 1), "2026/12/21", "مواد عامة", ["مواد عامة"])
+      ),
+      make("light-day", "2026/12/22", "اختبار ختامي", ["اختبار ختامي"])
+    ];
+    const plan = ConstraintValidator.buildReleaseMap(schedule);
+    const mathRow = plan.scheduleRows.find(row => row.groupId === "math");
+    const highDay = plan.diagnostics.dayMetrics.find(row => row.date === "2026/12/21");
+    const shiftedDay = plan.diagnostics.dayMetrics.find(row => row.date === "2026/12/22");
+    return {
+      releaseDate: mathRow?.releaseDate || null,
+      mathBlockedOnHighDay: ConstraintValidator.isGradingReleaseDay(
+        state.teachers.omani.find(item => item.id === "planner-math"),
+        "2026/12/21",
+        plan.releaseMap
+      ),
+      highDayShortage: highDay?.shortage ?? null,
+      highDaySurplus: highDay?.surplus ?? null,
+      shiftedDayShortage: shiftedDay?.shortage ?? null,
+      shiftedDaySurplus: shiftedDay?.surplus ?? null,
+      movedEvents: plan.diagnostics.moved
+    };
+  });
+
+  expect(result.releaseDate).toBe("2026/12/22");
+  expect(result.mathBlockedOnHighDay).toBe(false);
+  expect(result.highDayShortage).toBe(0);
+  expect(result.shiftedDayShortage).toBe(0);
+  expect(result.movedEvents).toBeGreaterThan(0);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
