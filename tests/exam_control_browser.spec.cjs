@@ -3100,22 +3100,37 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
-      const periods = [...card.querySelectorAll("div.mt-1")]
-        .filter(element => element.querySelector("strong"));
+      const periods = [...card.querySelectorAll("div[data-standby-period-key]")];
       return periods.map(period => {
         const summary = period.querySelector("strong")?.textContent || "";
         const match = summary.match(/(\d+)\s*\/\s*(\d+)\s*احتياط/);
         const names = [...period.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean);
-        return { assigned: match ? Number(match[1]) : -1, required: match ? Number(match[2]) : -1, names };
+        return {
+          key: period.dataset.standbyPeriodKey || "",
+          assigned: match ? Number(match[1]) : -1,
+          required: match ? Number(match[2]) : -1,
+          names
+        };
       });
     })
   );
-  // Period presentation order may follow the active grade/date ordering;
-  // fairness depends on the per-period counts, not whether the smaller stage
-  // count appears before or after the larger one in the rendered summary.
+  // Keep the broad daily requirement regression above, then verify every rendered
+  // period against its own stable key so counts cannot be swapped between stages.
   expect(actualStandbyByDate.map(periods =>
     periods.map(period => period.required).sort((a, b) => a - b)
   )).toEqual(expectedStandbyCountsByDate.map(periods => periods.slice().sort((a, b) => a - b)));
+  const expectedStandbyByKey = await page.evaluate(() =>
+    Object.values(state.standbyByPeriod || {}).map(period => ({
+      key: String(period.key),
+      required: Number(period.required)
+    })).sort((a, b) => a.key.localeCompare(b.key))
+  );
+  const actualStandbyByKey = actualStandbyByDate.flat()
+    .map(period => ({ key: period.key, assigned: period.assigned, required: period.required }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+  expect(actualStandbyByKey).toEqual(expectedStandbyByKey.map(period => ({
+    key: period.key, assigned: period.required, required: period.required
+  })));
   const teacherIdByName = new Map([...workload.entries()].map(([id, stat]) => [stat.name, id]));
   for (let dateIndex = 0; dateIndex < actualStandbyByDate.length; dateIndex++) {
     const usedOnDate = new Set();
