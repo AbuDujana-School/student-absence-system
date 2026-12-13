@@ -189,7 +189,7 @@
     panel.innerHTML = periods.map(period => {
       const names = period.teachers.map(item => esc(item.name)).join('، ');
       const additional = period.additionalTeachers.map(item => esc(item.name)).join('، ');
-      const plan = activeProposal()?.standbyPlan || state.standbyPlan || {};
+      const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
       const issue = (plan.shortages || []).some(item =>
         dayKey(item.date) === date && item.periodId === period.periodId);
       return '<div class="edm-standby-period"><div><strong>' + esc(period.label) +
@@ -507,7 +507,7 @@
       recomputeDerivedState();
       renderAll();
       renderManager();
-      const shortage = state.standbyPlan?.shortages?.[0];
+      const shortage = state.coreStandbyPlan?.shortages?.[0];
       if (!state.distributionDirty) {
         setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
         showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
