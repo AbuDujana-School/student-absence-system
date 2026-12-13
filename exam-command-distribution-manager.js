@@ -250,6 +250,11 @@
   function renderPolicySettings() {
     const combine = byId('edm-policy-combine-stages');
     const gap = byId('edm-policy-min-gap');
+    const share = byId('edm-policy-share-grade12');
+    const select = byId('edm-grade12-teacher-select');
+    const add = byId('edm-grade12-teacher-add');
+    const list = byId('edm-grade12-dedicated-list');
+    const autoList = byId('edm-grade12-auto-list');
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     if (combine) {
       combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
@@ -259,8 +264,40 @@
       gap.value = String(Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)));
       gap.disabled = !canEdit;
     }
+    if (share) {
+      share.checked = state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
+      share.disabled = !canEdit;
+    }
+    const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .slice().sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+    const manualIds = new Set((state.grade12DedicatedTeacherIds || []).map(String));
+    const automaticIds = new Set(getGrade12DedicatedTeacherIds().map(String));
+    if (select) {
+      const options = directory.filter(item => !manualIds.has(String(item.id)) && !automaticIds.has(String(item.id)));
+      select.innerHTML = '<option value="">اختر معلماً لحمايته من توزيع 9–11</option>' +
+        options.map(item => '<option value="' + esc(item.id) + '">' +
+          esc(item.name || 'اسم غير متاح') + ' — ' + esc(item.subject || 'التخصص غير محدد') + '</option>').join('');
+      select.disabled = !canEdit || !options.length;
+    }
+    if (add) add.disabled = !canEdit || !select?.value;
+    if (list) {
+      const entries = [...manualIds].map(id => directory.find(item => String(item.id) === id) || {id,name:id});
+      list.innerHTML = entries.length
+        ? '<div class="edm-g12-protected-list">' + entries.map(item =>
+            '<span>' + esc(item.name || item.id) +
+            '<button type="button" data-edm-g12-remove="' + esc(item.id) + '"' + (canEdit ? '' : ' disabled') +
+            ' aria-label="إزالة الحماية عن ' + esc(item.name || item.id) + '">إزالة</button></span>'
+          ).join('') + '</div>'
+        : '<p class="edm-policy-hint">لا توجد أسماء يدوية في القائمة المحمية.</p>';
+    }
+    if (autoList) {
+      const entries = [...automaticIds].map(id => directory.find(item => String(item.id) === id) || {id,name:id});
+      autoList.innerHTML = entries.length
+        ? '<p class="edm-policy-hint"><strong>محمون تلقائياً لأن لديهم تكليفاً في لجان الثاني عشر:</strong> ' +
+          entries.map(item => esc(item.name || item.id)).join('، ') + '</p>'
+        : '<p class="edm-policy-hint">ستُكتشف أسماء مراقبي الثاني عشر من التكليفات الحالية تلقائياً.</p>';
+    }
   }
-
   function updateReleasePolicy(patch, description) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
       showToast('تعديل سياسة التفريغ متاح لمدير النظام العام فقط.', 'warning');
@@ -270,6 +307,7 @@
     const next = {
       allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements === true,
       minimumGapScheduledDays: Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)),
+      allowGrade12TeachersInCore: state.gradingReleasePolicy?.allowGrade12TeachersInCore === true,
       ...patch
     };
     if (JSON.stringify(next) === JSON.stringify(state.gradingReleasePolicy || {})) return;
@@ -560,6 +598,17 @@
       updateReleasePolicy({ allowCombineStageEntitlements: event.target.checked }, 'تعديل سياسة دمج استحقاقات المراحل'));
     byId('edm-policy-min-gap')?.addEventListener('change', event =>
       updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 }, 'تعديل الفاصل بين أيام تفريغ القسم'));
+    byId('edm-policy-share-grade12')?.addEventListener('change', event =>
+      updateReleasePolicy({ allowGrade12TeachersInCore: event.target.checked }, 'تعديل مشاركة موارد الصف الثاني عشر في توزيع 9–11'));
+    byId('edm-grade12-teacher-select')?.addEventListener('change', renderPolicySettings);
+    byId('edm-grade12-teacher-add')?.addEventListener('click', () => {
+      const id = String(byId('edm-grade12-teacher-select')?.value || '');
+      if (!id || !requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
+      state.grade12DedicatedTeacherIds = [...new Set([...(state.grade12DedicatedTeacherIds || []).map(String), id])];
+      markDistributionDirty('إضافة معلم إلى قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
+      renderManager();
+      setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
+    });
     root()?.addEventListener('click', event => {
       if (event.target.closest('#edm-proposal-approve')) {
         event.preventDefault();
@@ -569,6 +618,18 @@
       if (event.target.closest('#edm-proposal-discard')) {
         event.preventDefault();
         discardProposal();
+        return;
+      }
+      const removeGrade12 = event.target.closest('[data-edm-g12-remove]');
+      if (removeGrade12) {
+        event.preventDefault();
+        if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
+        const id = String(removeGrade12.dataset.edmG12Remove || '');
+        state.grade12DedicatedTeacherIds = (state.grade12DedicatedTeacherIds || [])
+          .filter(value => String(value) !== id);
+        markDistributionDirty('إزالة معلم من قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
+        renderManager();
+        setStatus('أزيلت الحماية اليدوية؛ تبقى حماية أي معلم مكلف فعلياً في لجنة للثاني عشر.', 'warn');
       }
     });
     byId('edm-date-list')?.addEventListener('click', event => {
