@@ -3135,7 +3135,10 @@
 
       const periodKey = getExamPeriodKey(c);
       const period = state.standbyByPeriod?.[periodKey];
-      const currentStandbyIds = new Set((period?.teachers || []).map(t => t.id));
+      const currentStandbyIds = new Set([
+        ...(period?.teachers || []).map(t => t.id),
+        ...(period?.additionalTeachers || []).map(t => t.id)
+      ]);
       if (!currentStandbyIds.has(newTId)) {
         showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
         return;
