@@ -187,6 +187,17 @@ function renderG11SectionSettingsEditor(exam, stage) {
       document.getElementById('schedule-save-status').textContent =
         'الصف المختار: ' + (selectedStage?.label || '') + ' • ' + selectedExams.length +
         ' اختبارات. ينتهي الجدول عند آخر يوم مسجل لهذه المرحلة فقط.';
+      const addExamButton = document.getElementById('btn-schedule-add-exam');
+      if (addExamButton) {
+        addExamButton.textContent = selectedStage?.id === 'grade12'
+          ? '＋ إدخال اختبار وتحديد موعده'
+          : '＋ إضافة اختبار';
+      }
+      const grade12ManualPanel = document.getElementById('schedule-grade12-manual-entry');
+      if (grade12ManualPanel) {
+        grade12ManualPanel.classList.toggle('hidden',
+          !(selectedStage?.id === 'grade12' && grade12ManualEntryOpen === true));
+      }
       if (typeof updateScheduleConflictFeedback === 'function') updateScheduleConflictFeedback();
     }
 
