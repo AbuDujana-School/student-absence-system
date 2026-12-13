@@ -1,5 +1,5 @@
 // 2026-12-12: precache the monitor-selection rules and isolated print-approval gate calculator.
-const CACHE_NAME = 'abudujana-app-v154';
+const CACHE_NAME = 'abudujana-app-v156';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,7 +27,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261212-command-rules-1',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
-  './exam-command-reports.js?v=20261212-print-center-gates-1',
+  './exam-command-reports.js?v=20261213-grade12-print-3',
+  './exam-command-general-reports.js?v=20261213-general-reports-7',
   './exam-command-allocation.js?v=20261212-allocation-no-freeze-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
@@ -39,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261212-print-gates-2',
   './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v97';
+const RUNTIME_CACHE = 'abudujana-static-v99';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

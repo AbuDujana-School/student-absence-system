@@ -108,7 +108,8 @@ async function navigate(path) {
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261212-command-rules-1';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
-  const reportsUrl = scope + 'exam-command-reports.js?v=20261212-print-center-gates-1';
+  const reportsUrl = scope + 'exam-command-reports.js?v=20261213-grade12-print-3';
+  const generalReportsUrl = scope + 'exam-command-general-reports.js?v=20261213-general-reports-7';
   const allocationUrl = scope + 'exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
   const fairnessUrl = scope + 'exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + 'exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -119,13 +120,14 @@ async function navigate(path) {
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261212-cloud-header-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
-  const runtimeCache = await caches.open('abudujana-static-v97');
+  const runtimeCache = await caches.open('abudujana-static-v99');
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
   const precachedRules = await runtimeCache.match(rulesUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
+  const precachedGeneralReports = await runtimeCache.match(generalReportsUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
   const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
@@ -142,6 +144,7 @@ async function navigate(path) {
   assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
+  assert.ok(precachedGeneralReports, 'Synchronized general monitor/committee PDF reports must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
   assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
@@ -158,6 +161,7 @@ async function navigate(path) {
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+  assert.equal(await precachedGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
   assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
   assert.equal(await precachedFairness.text(), 'network:/student-absence-system/exam-command-fairness.js');
   assert.equal(await precachedUiHelpers.text(), 'network:/student-absence-system/exam-command-ui-helpers.js');
@@ -175,6 +179,7 @@ async function navigate(path) {
   failingPaths.add(new URL(rulesUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
   failingPaths.add(new URL(reportsUrl).pathname);
+  failingPaths.add(new URL(generalReportsUrl).pathname);
   failingPaths.add(new URL(allocationUrl).pathname);
   failingPaths.add(new URL(fairnessUrl).pathname);
   failingPaths.add(new URL(uiHelpersUrl).pathname);
@@ -244,6 +249,16 @@ async function navigate(path) {
   const offlineReports = await reportsResponsePromise;
   assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
   assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
+
+  let generalReportsResponsePromise;
+  registered.fetch({
+    request: new Request(generalReportsUrl),
+    respondWith(promise) { generalReportsResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineGeneralReports = await generalReportsResponsePromise;
+  assert.equal(offlineGeneralReports.status, 200, 'Synchronized general PDF reports must load from cache offline');
+  assert.equal(await offlineGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
 
   let allocationResponsePromise;
   registered.fetch({

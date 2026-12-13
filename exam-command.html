@@ -413,6 +413,14 @@
           <button data-print-mode="doors" class="btn-print-mode rounded-xl border border-slate-200 bg-white p-3 text-right text-xs font-bold text-slate-800">🚪 بطاقات أبواب اللجان</button>
         </div>
       </details>
+
+      <section class="rounded-2xl border border-amber-300 bg-amber-50/80 p-3 space-y-2">
+        <div>
+          <h3 class="font-black text-amber-950 text-sm">قسم مستقل — الصف الثاني عشر</h3>
+          <p class="mt-1 text-[10px] font-semibold leading-5 text-amber-900">تكليفات مراقبة الصف الثاني عشر تُطبع منفصلة عن نصاب الصفوف 9–11؛ لأنها تخضع للمكافآت والمقابل المالي الخاص بها.</p>
+        </div>
+        <button data-print-mode="grade12" class="btn-print-mode w-full rounded-xl border border-amber-400 bg-white p-3 text-right text-xs font-black text-amber-950 hover:bg-amber-100">💰 طباعة لجان ومراقبي الصف الثاني عشر (مستقل)</button>
+      </section>
       <p class="text-[10px] text-slate-500 font-semibold border-t border-slate-200 pt-3">تُطبع الكشوف اليومية على مقاس A4، وتُستخرج الأسماء والتكليفات من التوزيع المعتمد دون تعديل البيانات.</p>
     </div>
   </div>
@@ -1138,7 +1146,8 @@
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
 <script src="./exam-command-rules.js?v=20261212-command-rules-1"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-theme-1"></script>
-<script src="./exam-command-reports.js?v=20261212-print-center-gates-1"></script>
+<script src="./exam-command-reports.js?v=20261213-grade12-print-3"></script>
+<script src="./exam-command-general-reports.js?v=20261213-general-reports-7"></script>
 <script src="./exam-command-allocation.js?v=20261212-allocation-no-freeze-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
@@ -3063,7 +3072,7 @@
     }
 
     function getPrintGateContext(action = 'preview', selectedDates = null) {
-      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp'];
+      const dateScopedActions = ['daily-comprehensive', 'daily', 'monitors', 'whatsapp', 'grade12'];
       let dates = Array.isArray(selectedDates)
         ? selectedDates.slice()
         : (typeof selectedDates === 'string' ? [selectedDates] : null);
@@ -3071,9 +3080,12 @@
       const dateSet = Array.isArray(dates)
         ? new Set(dates.map(normalizePrintDate)) : null;
       const activeCommittees = getActiveCommittees();
-      const scopedCommittees = dateSet
-        ? activeCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
+      const actionCommittees = action === 'grade12'
+        ? activeCommittees.filter(item => item.stageId === 'grade12' || item.grade === 'ثاني عشر')
         : activeCommittees;
+      const scopedCommittees = dateSet
+        ? actionCommittees.filter(item => dateSet.has(normalizePrintDate(item.date)))
+        : actionCommittees;
       const savedByUid = new Map((Array.isArray(state.assignments) ? state.assignments : [])
         .map(item => [String(item.uid || ''), item]));
       const scopedAssignments = scopedCommittees.map(committee => {
@@ -3119,6 +3131,17 @@
 
     function executePrint(mode, dailyDate = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
+      if (mode === 'grade12') {
+        const dates = getSelectedPrintDates();
+        const dateSet = new Set(dates.map(normalizePrintDate));
+        const hasGrade12 = getActiveCommittees().some(item =>
+          (item.stageId === 'grade12' || item.grade === 'ثاني عشر') && dateSet.has(normalizePrintDate(item.date))
+        );
+        if (!hasGrade12) {
+          showToast('لا توجد لجان للصف الثاني عشر في الفترة المحددة للطباعة.', 'warning');
+          return;
+        }
+      }
       if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
