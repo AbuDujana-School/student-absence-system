@@ -224,6 +224,14 @@ assert.match(cloud,
 assert.match(html,
   /save\(options = \{\}\) \{[\s\S]*?if \(!writeExamLocalCache\([\s\S]*?return false;[\s\S]*?queueExamCloudSave\(snapshot\);[\s\S]*?return true;/,
   'StorageManager must stop cloud saves when the local recovery cache cannot be written');
+const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
+assert.ok(approvalStart >= 0, 'General-admin distribution approval must have an explicit persistence path');
+const approvalSource = html.slice(approvalStart, approvalStart + 12000);
+assert.ok(approvalSource.includes('const localSaved = StorageManager.save();') &&
+  approvalSource.includes('if (localSaved !== true)') &&
+  approvalSource.includes('state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;') &&
+  approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
+  'Distribution approval must roll back and retain its pending proposal when local recovery storage fails');
 assert.ok(distributionManager.includes('ConstraintValidator.validateSchedule(list') &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
