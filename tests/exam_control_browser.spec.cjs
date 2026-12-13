@@ -4716,6 +4716,21 @@ test("correction release is chosen independently for each subject and stage", as
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
   expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/07" });
+  const arabicNinthRow = page.locator("#grading-release-control-rows tr")
+    .filter({ hasText: "اللغة العربية" })
+    .filter({ hasText: "تاسع" })
+    .first();
+  await arabicNinthRow.locator("[data-edm-release-none]").click();
+  await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("لا تفريغ");
+  const savedNoReleaseDecision = await page.evaluate(() => {
+    const row = state.gradingReleaseSchedule.find(item =>
+      item.stageId === "grade9" && item.examId === "arabic-g9" && item.subjectLabel === "اللغة العربية"
+    );
+    return row ? state.gradingReleaseDecisions[row.key] : null;
+  });
+  expect(savedNoReleaseDecision).toEqual({ status: "none" });
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
+    .toBeGreaterThan(savesBeforeRules);
   expect(result.separateBiologyStages).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
@@ -4737,7 +4752,6 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.standby.basicCount).toBe(1);
   expect(result.standby.additionalCount).toBe(7);
   expect(result.standby.noDuplicate).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeRules);
 });
 
 test("automatic allocation stays preview-only until system administrator approval", async ({ page }) => {
