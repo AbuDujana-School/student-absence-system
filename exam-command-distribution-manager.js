@@ -13,14 +13,14 @@
     const p = dayKey(value).split('/');
     return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) : String(value || '');
   };
-  const roster = () => [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+  const roster = () => getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
 
   const activeProposal = () => state.pendingDistributionProposal || null;
   function records() {
     const proposal = activeProposal();
     const source = proposal?.committees || state.assignments || [];
     const saved = new Map(source.map(item => [item.uid, item]));
-    return getActiveCommittees().map(item => {
+    return getCoreDistributionCommittees(getActiveCommittees()).map(item => {
       const row = saved.get(item.uid);
       return { ...item, inv1: row?.inv1 ? { ...row.inv1 } : null, inv2: row?.inv2 ? { ...row.inv2 } : null };
     });
@@ -38,7 +38,7 @@
   }
 
   function standbyPeriods(date, dayRecords) {
-    const plan = activeProposal()?.standbyPlan || state.standbyPlan || {};
+    const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
     return getStandbyPeriodGroups(dayRecords).map(group => {
       const saved = plan.byPeriod?.[group.key];
       return {
@@ -57,15 +57,15 @@
     const requiredStandby = periods.reduce((n, p) => n + p.stageIds.length, 0);
     const assignedStandby = periods.reduce((n, p) => n + p.teachers.length, 0);
     const proposal = activeProposal();
-    const activePlan = proposal?.standbyPlan || state.standbyPlan || {};
-    const activeReleaseMap = proposal?.releaseMap || state.releaseMap || {};
+    const activePlan = proposal?.standbyPlan || state.coreStandbyPlan || {};
+    const activeReleaseMap = proposal?.releaseMap || state.coreReleaseMap || {};
     const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
     const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
     const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap);
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
-    const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.gradingReleasePlanOk !== false;
+    const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.coreGradingReleasePlanOk !== false;
     const complete = !dirty && releasePlanOk && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
@@ -118,7 +118,7 @@
   }
 
   function statsMap() {
-    const stats = activeProposal()?.teacherStats || state.teacherStats || [];
+    const stats = activeProposal()?.teacherStats || state.coreTeacherStats || [];
     return new Map(stats.map(item => [item.id, item]));
   }
   function monitorDays(id, stats) {
@@ -140,9 +140,11 @@
     const occupied = records().find(item => item.uid !== committee.uid && dayKey(item.date) === dayKey(committee.date) &&
       (item.inv1?.id === teacher.id || item.inv2?.id === teacher.id));
     if (occupied) return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
+    if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) return 'المعلم غير مرتبط بالمرحلة المطلوبة.';
+    if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
-    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.releaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
+    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
     if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطياً في هذا اليوم.';
     return '';
   }
