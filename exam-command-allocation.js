@@ -338,9 +338,33 @@ const AllocationEngine = {
 
     let acceptedExchangeCount = 0;
     let lastAcceptedExchangeType = null;
+    // A valid allocation assigns each teacher at most once per day. Keep a
+    // defensive fallback for legacy/manual duplicate-day records, but use the
+    // invariant directly on normal allocations to avoid allocating temporary
+    // Sets and scanning every slot for every candidate exchange.
+    const exchangeAssignmentsHaveUniqueDays = exchangeStats.every(teacher =>
+      new Set(teacher.slots.map(slot => slot.date)).size === teacher.slots.length
+    );
     for (let iter = 0; iter < 120; iter++) {
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
+      const exchangeDayExtremes = new Map();
+      if (exchangeAssignmentsHaveUniqueDays) {
+        for (const teacher of list) {
+          let maxDay = -1;
+          let secondMaxDay = -1;
+          for (const slot of teacher.slots) {
+            const dayIndex = activeDateIndex.get(slot.date) ?? -1;
+            if (dayIndex >= maxDay) {
+              secondMaxDay = maxDay;
+              maxDay = dayIndex;
+            } else if (dayIndex > secondMaxDay) {
+              secondMaxDay = dayIndex;
+            }
+          }
+          exchangeDayExtremes.set(teacher.id, { maxDay, secondMaxDay });
+        }
+      }
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
       const dayCountCounts = countValues(list.map(t => t.daysSet.size));
@@ -373,7 +397,10 @@ const AllocationEngine = {
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
 
-              if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
+              if (exchangeAssignmentsHaveUniqueDays) {
+                if (cLow.date !== cHigh.date &&
+                    (lowT.daysSet.has(cHigh.date) || highT.daysSet.has(cLow.date))) continue;
+              } else if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
@@ -388,25 +415,48 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
-              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
-              nextLowDates.add(cHigh.date);
-              nextHighDates.add(cLow.date);
-              const nextLowDayCount = nextLowDates.size;
-              const nextHighDayCount = nextHighDates.size;
+              // With unique daily assignments and the cross-day occupancy guard
+              // above, each teacher loses one occupied date and gains one date.
+              // Therefore the unique-day count is unchanged by this exchange.
+              let nextLowDayCount;
+              let nextHighDayCount;
+              if (exchangeAssignmentsHaveUniqueDays) {
+                nextLowDayCount = lowT.daysSet.size;
+                nextHighDayCount = highT.daysSet.size;
+              } else {
+                const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
+                const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
+                nextLowDates.add(cHigh.date);
+                nextHighDates.add(cLow.date);
+                nextLowDayCount = nextLowDates.size;
+                nextHighDayCount = nextHighDates.size;
+              }
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
               if (combinedDelta >= bestDelta) continue;
 
-              const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
-                (activeDateIndex.get(cHigh.date) ?? -1)
-              );
-              const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
-                (activeDateIndex.get(cLow.date) ?? -1)
-              );
+              let nextLowMaxDay;
+              let nextHighMaxDay;
+              if (exchangeAssignmentsHaveUniqueDays) {
+                const lowExtremes = exchangeDayExtremes.get(lowT.id);
+                const highExtremes = exchangeDayExtremes.get(highT.id);
+                const lowRemainingMax = (activeDateIndex.get(cLow.date) ?? -1) === lowExtremes.maxDay
+                  ? lowExtremes.secondMaxDay : lowExtremes.maxDay;
+                const highRemainingMax = (activeDateIndex.get(cHigh.date) ?? -1) === highExtremes.maxDay
+                  ? highExtremes.secondMaxDay : highExtremes.maxDay;
+                nextLowMaxDay = Math.max(lowRemainingMax, activeDateIndex.get(cHigh.date) ?? -1);
+                nextHighMaxDay = Math.max(highRemainingMax, activeDateIndex.get(cLow.date) ?? -1);
+              } else {
+                nextLowMaxDay = Math.max(
+                  ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
+                  (activeDateIndex.get(cHigh.date) ?? -1)
+                );
+                nextHighMaxDay = Math.max(
+                  ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
+                  (activeDateIndex.get(cLow.date) ?? -1)
+                );
+              }
               const nextHourSpread = spreadAfterExchange(hourCounts,
                 Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
                 Math.round(nextLowHours * 100), Math.round(nextHighHours * 100));
