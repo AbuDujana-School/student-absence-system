@@ -5670,6 +5670,111 @@ test("distribution action opens date summaries and does not allocate or write st
 });
 
 
+
+test("Grade 12 teachers require an explicit stage opt-in while legacy teachers stay in grades 9–11", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: Array.from({ length: 3 }, (_, index) => ({
+      id: "grade12-scope-" + (index + 1),
+      name: "مراقب نطاق " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const eligibility = await page.evaluate(() => {
+    const legacy = [...state.teachers.omani, ...state.teachers.expat].map(item => ({ ...item }));
+    const committee = {
+      uid: "grade12-scope-committee",
+      examId: "grade12-scope-exam",
+      date: "2026/12/20",
+      day: "الأحد",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      committeeNum: 22,
+      committeeLabel: "لجنة 22",
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      periodId: "1"
+    };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sortOrder: 12, committeeNumbers: [22] }];
+    state.lockedCommittees = {};
+    state.standbyManualByPeriod = {};
+    state.teachers = { omani: legacy, expat: [] };
+    refreshActiveStandbyPeriodKeys([committee]);
+
+    const legacyResult = AllocationEngine.runStrategy([committee], legacy, {}, "date_asc");
+    const opted = legacy.map(item => ({ ...item, stageIds: ["grade12"] }));
+    state.teachers = { omani: opted, expat: [] };
+    const optedResult = AllocationEngine.runStrategy([committee], opted, {}, "date_asc");
+    return {
+      legacyEligible: legacy.map(item => teacherServesReleaseStage(item, "grade12")),
+      legacyDistributionOk: legacyResult.ok === true,
+      optedEligible: opted.map(item => teacherServesReleaseStage(item, "grade12")),
+      optedDistributionOk: optedResult.ok === true,
+      optedStandbyOk: optedResult.standbyPlan?.ok === true,
+      allSeatsDistinct: !!optedResult.committees?.[0]?.inv1 && !!optedResult.committees?.[0]?.inv2 &&
+        optedResult.committees[0].inv1.id !== optedResult.committees[0].inv2.id
+    };
+  });
+
+  expect(eligibility.legacyEligible).toEqual([false, false, false]);
+  expect(eligibility.legacyDistributionOk).toBe(false);
+  expect(eligibility.optedEligible).toEqual([true, true, true]);
+  expect(eligibility.optedDistributionOk).toBe(true);
+  expect(eligibility.optedStandbyOk).toBe(true);
+  expect(eligibility.allSeatsDistinct).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
+test("teacher stage checkboxes persist an explicit Grade 12 opt-in", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [{
+      id: "stage-scope-editor",
+      name: "معلم نطاق المراحل",
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    }],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const grade12 = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-editor"][data-stage-id="grade12"]');
+  const grade9 = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-editor"][data-stage-id="grade9"]');
+  await expect(grade9).toBeChecked();
+  await expect(grade12).not.toBeChecked();
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await grade12.check();
+
+  await expect.poll(() => page.evaluate(() =>
+    state.teachers.omani.find(item => item.id === "stage-scope-editor")?.stageIds
+  )).toEqual(["grade9","grade10","grade11","grade12"]);
+  await expect.poll(() => state.distributionDirty).toBe(true);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+});
+
+
 test("automatic distribution stays preview-only until a general administrator approves it", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
