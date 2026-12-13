@@ -181,6 +181,17 @@ async function openExam(page, options = {}) {
   });
 
   await page.route(STUDENT_AFFAIRS_API_URL, async route => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "authorization, apikey, content-type"
+        },
+        body: ""
+      });
+    }
     let body = {};
     try { body = route.request().postDataJSON() || {}; } catch (_) {}
     if (body.action === "admin_reset_exam_observers") {
