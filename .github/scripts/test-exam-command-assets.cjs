@@ -32,11 +32,11 @@ assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abo
 const stylesheetHref = './exam-command.css?v=20261213-general-release-proposal-2';
 const coreScriptHref = './exam-command-core.js?v=20261213-teacher-stage-scope-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261213-general-release-proposal-10';
+const rulesScriptHref = './exam-command-rules.js?v=20261213-release-metric-cache-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261213-day-index-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261213-fairness-search-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
@@ -45,7 +45,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261213-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additional-standby-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261213-save-timeout-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-proposal-ui-4';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-calculation-unlock-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -507,7 +507,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v172['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v173['"]/,
   'Service Worker shell cache must be versioned for the generalized Exam Control correction-release planner');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
