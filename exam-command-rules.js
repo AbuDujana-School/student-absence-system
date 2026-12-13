@@ -661,13 +661,37 @@ function getGradingGroupsForExam(exam) {
     ? exam.subjKeys
     : [exam?.subject || ''];
   const keys = [...new Set(rawKeys.map(normalizeTeacherExamSubject).filter(Boolean))];
-  const examLabel = String(exam?.subject || '');
-  const labelLower = examLabel.toLocaleLowerCase('ar');
+  const subjectToGroup = {
+    'العلوم': 'science',
+    'الفيزياء': 'science',
+    'الكيمياء': 'science',
+    'الأحياء': 'science',
+    'احياء': 'science',
+    'العلوم البيئية': 'science',
+    'الدراسات الاجتماعية': 'social',
+    'هذا وطني': 'social',
+    'التاريخ': 'social',
+    'الجغرافيا الاقتصادية': 'social',
+    'الحضارة الإسلامية': 'social',
+    'الحضارة الاسلامية': 'social',
+    'الرياضيات': 'math',
+    'الرياضيات الأساسية': 'math',
+    'الرياضيات المتقدمة': 'math',
+    'اللغة الإنجليزية': 'english',
+    'اللغة العربية': 'arabic',
+    'التربية الإسلامية': 'islamic',
+    'المهارات الحياتية': 'activities-life-skills',
+    'تقنية المعلومات': 'activities-it',
+    'الرياضة المدرسية': 'activities-sports',
+    'الفنون التشكيلية': 'activities-arts',
+    'المهارات الموسيقية': 'activities-music'
+  };
   const groups = new Map();
-  const addGroup = (groupId, triggerSubjects) => {
+  keys.forEach(subject => {
+    const groupId = subjectToGroup[subject] || ('subject:' + subject);
     const meta = EXAM_GRADING_RELEASE_GROUP_META[groupId] || {
       label: 'معلمو ' + String(groupId).replace(/^subject:/, ''),
-      matchSubjects: [String(groupId).replace(/^subject:/, '')]
+      matchSubjects: [subject]
     };
     if (!groups.has(groupId)) {
       groups.set(groupId, {
@@ -677,54 +701,8 @@ function getGradingGroupsForExam(exam) {
         triggerSubjects: []
       });
     }
-    const row = groups.get(groupId);
-    (triggerSubjects || []).forEach(subject => {
-      if (!row.triggerSubjects.includes(subject)) row.triggerSubjects.push(subject);
-    });
-  };
-
-  // Science release is triggered by Physics, Chemistry or Environmental Science only.
-  // Biology remains a subject conflict for science teachers, but does not earn release.
-  const scienceTriggers = keys.filter(subject =>
-    ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)
-  );
-  if (scienceTriggers.length) addGroup('science', scienceTriggers);
-
-  // Social Studies and "هذا وطني" qualify. History, Economic Geography and
-  // Islamic Civilization must not trigger a release through a broad compatibility key.
-  const hasThisWatani = keys.includes('هذا وطني') || labelLower.includes('هذا وطني');
-  const hasSocialStudiesKey = keys.includes('الدراسات الاجتماعية');
-  const hasExcludedSocialTitle =
-    /التاريخ|الجغرافيا الاقتصادية|الحضارة الإسلامية|الحضارة الاسلامية/.test(examLabel) && !hasThisWatani;
-  if (hasThisWatani || (hasSocialStudiesKey && !hasExcludedSocialTitle)) {
-    const triggers = [];
-    if (hasThisWatani) triggers.push('هذا وطني');
-    if (hasSocialStudiesKey && !hasExcludedSocialTitle) triggers.push('الدراسات الاجتماعية');
-    addGroup('social', triggers);
-  }
-
-  const subjectToGroup = {
-    'الرياضيات':'math',
-    'الرياضيات الأساسية':'math',
-    'الرياضيات المتقدمة':'math',
-    'اللغة الإنجليزية':'english',
-    'اللغة العربية':'arabic',
-    'التربية الإسلامية':'islamic',
-    'المهارات الحياتية':'activities-life-skills',
-    'تقنية المعلومات':'activities-it',
-    'الرياضة المدرسية':'activities-sports',
-    'الفنون التشكيلية':'activities-arts',
-    'المهارات الموسيقية':'activities-music'
-  };
-  const excludedStandaloneKeys = new Set([
-    'العلوم','الأحياء','احياء','التاريخ','الجغرافيا الاقتصادية',
-    'الحضارة الإسلامية','الحضارة الاسلامية','الدراسات الاجتماعية',
-    'هذا وطني','الفيزياء','الكيمياء','العلوم البيئية'
-  ]);
-  keys.forEach(subject => {
-    if (excludedStandaloneKeys.has(subject)) return;
-    const groupId = subjectToGroup[subject] || ('subject:' + subject);
-    addGroup(groupId, [subject]);
+    const group = groups.get(groupId);
+    if (!group.triggerSubjects.includes(subject)) group.triggerSubjects.push(subject);
   });
   return [...groups.values()];
 }
@@ -759,19 +737,25 @@ const ConstraintValidator = {
   isGradingReleaseDay(teacherObj, date, releaseMap) {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
-    if (!dayTokens) return false;
-    if (groupId && dayTokens instanceof Set) {
-      const prefix = '__release__:' + groupId + '|';
-      for (const token of dayTokens) {
-        if (String(token).startsWith(prefix)) {
-          const stageId = String(token).slice(prefix.length);
-          if (teacherServesReleaseStage(teacherObj, stageId)) return true;
-        }
+    if (!groupId || !dayTokens || !(dayTokens instanceof Set)) return false;
+    const teacherKeys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
+      .map(value => normalizeTeacherExamSubject(value));
+    const prefix = '__release__:' + groupId + '|';
+    for (const token of dayTokens) {
+      const value = String(token);
+      if (!value.startsWith(prefix)) continue;
+      const remainder = value.slice(prefix.length);
+      const separator = remainder.indexOf('|');
+      if (separator < 0) {
+        // Compatibility with a legacy in-memory token: group + stage only.
+        if (teacherServesReleaseStage(teacherObj, remainder)) return true;
+        continue;
       }
+      const stageId = remainder.slice(0, separator);
+      const subjectKey = remainder.slice(separator + 1);
+      if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
-    // Keep compatibility with callers that still pass legacy subject-key maps.
-    const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup);
-    return keys.length > 0 && [...keys].some(key => dayTokens.has?.(key));
+    return false;
   },
   getGradingGroupsForExam(exam) {
     return getGradingGroupsForExam(exam);
@@ -786,322 +770,175 @@ const ConstraintValidator = {
   },
   buildReleaseMap(committees, teacherRoster) {
     const source = Array.isArray(committees) ? committees : [];
-    const dates = [...new Set(source.map(item => String(item.date || '').trim()).filter(Boolean))].sort();
     const roster = Array.isArray(teacherRoster) ? teacherRoster :
       [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
-    const eventsByKey = new Map();
-    const dateMeta = new Map();
-
-    source.forEach(committee => {
-      const date = String(committee.date || '').trim();
-      if (!date) return;
-      if (!dateMeta.has(date)) dateMeta.set(date, committee);
-      this.getGradingGroupsForExam(committee).forEach(group => {
-        const stageId = String(committee.stageId || committee.grade || 'all');
-        const combineStageEntitlements = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
-        const key = group.groupId + '|' + (combineStageEntitlements ? '*' : stageId) + '|' + date;
-        if (!eventsByKey.has(key)) {
-          eventsByKey.set(key, {
-            key,
-            groupId: group.groupId,
-            groupLabel: group.groupLabel,
-            matchSubjects: group.matchSubjects.slice(),
-            triggerSubjects: [],
-            stageIds: [],
-            stageLabels: [],
-            date,
-            examIndex: dates.indexOf(date),
-            day: committee.day || '',
-            exams: []
-          });
-        }
-        const event = eventsByKey.get(key);
-        if (!event.stageIds.includes(stageId)) {
-          const stage = (state.examStages || []).find(item => String(item.id) === stageId);
-          event.stageIds.push(stageId);
-          event.stageLabels.push(stage?.label || committee.grade || stageId);
-        }
-        group.triggerSubjects.forEach(subject => {
-          if (!event.triggerSubjects.includes(subject)) event.triggerSubjects.push(subject);
+    const examRows = new Map();
+    const stageLabelFor = stageId =>
+      (state.examStages || []).find(item => String(item.id) === String(stageId))?.label || '';
+    const addExamRecord = (record, fromSchedule = false) => {
+      if (!record || typeof record !== 'object') return;
+      const stageId = String(record.stageId || record.grade || 'all').trim();
+      const examId = String(record.examId || record.id || record.uid || '').trim();
+      const examDate = String(record.date || '').trim().replace(/-/g, '/');
+      const examSubject = String(record.subject || '').trim();
+      if (!stageId || !examId || !examDate || !examSubject) return;
+      const key = stageId + '|' + examId;
+      if (!examRows.has(key)) {
+        examRows.set(key, {
+          key,
+          stageId,
+          stageLabel: stageLabelFor(stageId) || String(record.grade || stageId),
+          examId,
+          examDate,
+          examDay: String(record.day || ''),
+          exam: fromSchedule ? record : null,
+          records: []
         });
-        event.exams.push({ subject: String(committee.subject || ''), day: String(committee.day || ''), date });
-      });
+      }
+      const row = examRows.get(key);
+      if (fromSchedule) row.exam = record;
+      else row.records.push(record);
+      if (!row.examDay && record.day) row.examDay = String(record.day);
+    };
+
+    source.forEach(record => addExamRecord(record, false));
+    // Keep every official schedule subject visible, including a stage with no
+    // active committee rows yet (notably Grade 12 before its sections are set).
+    (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(exam => {
+      addExamRecord(exam, true);
     });
-
-    const events = [...eventsByKey.values()].map(event => ({
-      ...event,
-      exams: [...new Map(event.exams.map(item => [item.subject, item])).values()]
-    }));
-    const groupDateIndexes = new Map();
-    const currentAssignments = new Map();
-    const MAX_SEARCH_NODES = 50000;
-    let searchedNodes = 0;
-    let searchLimitReached = false;
-    let bestCount = -1;
-    let bestDelay = Infinity;
-    let bestAssignments = new Map();
-
-    const orderedEvents = events.slice().sort((a, b) =>
-      (dates.length - a.examIndex - 1) - (dates.length - b.examIndex - 1) ||
-      a.examIndex - b.examIndex ||
-      a.groupId.localeCompare(b.groupId) ||
-      a.stageIds[0].localeCompare(b.stageIds[0])
-    );
-
-    const captureBest = (assignedCount, totalDelay) => {
-      if (assignedCount > bestCount || (assignedCount === bestCount && totalDelay < bestDelay)) {
-        bestCount = assignedCount;
-        bestDelay = totalDelay;
-        bestAssignments = new Map(currentAssignments);
-      }
-    };
-    const addEventTokens = (map, date, event) => {
-      if (!map[date]) map[date] = new Set();
-      event.stageIds.forEach(stageId => map[date].add('__release__:' + event.groupId + '|' + stageId));
-    };
-    const removeEventTokens = (map, date, event) => {
-      const tokens = map[date];
-      if (!tokens) return;
-      event.stageIds.forEach(stageId => tokens.delete('__release__:' + event.groupId + '|' + stageId));
-      if (tokens.size === 0) delete map[date];
-    };
-    const hasGroupOnDate = (map, date, groupId) => {
-      const tokens = map[date];
-      if (!tokens) return false;
-      const prefix = '__release__:' + groupId + '|';
-      return [...tokens].some(token => String(token).startsWith(prefix));
-    };
-    const canPreserveDailyCoverage = (map, date) => {
-      const dayCommittees = source.filter(item => String(item.date || '') === date);
-      const dayGroups = getStandbyPeriodGroups(dayCommittees);
-      const manuallyPinnedByPeriod = state.standbyManualByPeriod || {};
-      const candidatesFor = (committee, slotRole) => {
-        const lock = state.lockedCommittees?.[committee.uid] || {};
-        const lockedId = slotRole === 'inv1' ? lock.inv1Id : lock.inv2Id;
-        const pinnedStandbyIds = new Set(dayGroups.flatMap(group =>
-          (manuallyPinnedByPeriod[group.key] || []).map(String)
-        ));
-        const available = roster.filter(teacher =>
-          !this.isExcused(teacher, date) &&
-          !isCoreTeacherUnavailableOnDate(teacher, date) &&
-          !this.isGradingReleaseDay(teacher, date, map) &&
-          !pinnedStandbyIds.has(String(teacher.id)) &&
-          !this.isSubjectConflict(teacher, committee) &&
-          teacherServesReleaseStage(teacher, committee.stageId || committee.grade)
-        );
-        if (lockedId) return available.some(teacher => String(teacher.id) === String(lockedId)) ? [String(lockedId)] : [];
-        return available.map(teacher => String(teacher.id));
-      };
-
-      const tasks = [];
-      dayCommittees.forEach(committee => {
-        ['inv1','inv2'].forEach(role => {
-          const candidates = candidatesFor(committee, role);
-          if (!candidates.length) {
-            tasks.push({ candidates: [] });
-            return;
-          }
-          tasks.push({ candidates });
-        });
-      });
-
-      dayGroups.forEach(group => {
-        const pinnedIds = [...new Set((manuallyPinnedByPeriod[group.key] || []).map(String))];
-        if (pinnedIds.length > group.stageIds.length) {
-          tasks.push({ candidates: [] });
-          return;
-        }
-        const stageEligibility = new Map(group.stageIds.map(stageId => {
-          const stageCommittees = group.committees.filter(committee =>
-            String(committee.stageId || committee.grade) === String(stageId)
-          );
-          const eligibleIds = new Set(roster.filter(teacher =>
-            !this.isExcused(teacher, date) &&
-            !isCoreTeacherUnavailableOnDate(teacher, date) &&
-            !this.isGradingReleaseDay(teacher, date, map) &&
-            !stageCommittees.some(committee => this.isSubjectConflict(teacher, committee)) &&
-            teacherServesReleaseStage(teacher, stageId)
-          ).map(teacher => String(teacher.id)));
-          return [stageId, eligibleIds];
-        }));
-        const pinnedOptions = pinnedIds.map(id => ({
-          id,
-          stages: group.stageIds.filter(stageId => stageEligibility.get(stageId)?.has(id))
-        })).sort((a,b) => a.stages.length - b.stages.length);
-        if (pinnedOptions.some(item => !item.stages.length)) {
-          tasks.push({ candidates: [] });
-          return;
-        }
-        const stageToPinnedTeacher = new Map();
-        const assignPinnedTeacher = (index, visitedStages) => {
-          const pinned = pinnedOptions[index];
-          for (const stageId of pinned.stages) {
-            if (visitedStages.has(stageId)) continue;
-            visitedStages.add(stageId);
-            const previous = stageToPinnedTeacher.get(stageId);
-            if (previous === undefined || assignPinnedTeacher(previous, visitedStages)) {
-              stageToPinnedTeacher.set(stageId, index);
-              return true;
-            }
-          }
-          return false;
-        };
-        const pinnedMatch = pinnedOptions.every((_, index) =>
-          assignPinnedTeacher(index, new Set())
-        );
-        if (!pinnedMatch) {
-          tasks.push({ candidates: [] });
-          return;
-        }
-        group.stageIds.forEach(stageId => {
-          const pinnedIndex = stageToPinnedTeacher.get(stageId);
-          if (pinnedIndex !== undefined) {
-            tasks.push({ candidates: [pinnedOptions[pinnedIndex].id] });
-            return;
-          }
-          const candidates = roster.filter(teacher =>
-            !pinnedIds.includes(String(teacher.id)) &&
-            stageEligibility.get(stageId)?.has(String(teacher.id))
-          ).map(teacher => String(teacher.id));
-          tasks.push({ candidates });
-        });
-      });
-
-      // Maximum bipartite matching verifies that every committee seat and every
-      // mandatory standby seat can be staffed by a distinct eligible teacher.
-      // This is stricter than merely comparing the total headcount with the demand.
-      if (tasks.some(task => !task.candidates.length)) return false;
-      tasks.sort((a,b) => a.candidates.length - b.candidates.length);
-      const teacherToTask = new Map();
-      const assignTask = (taskIndex, visited) => {
-        for (const teacherId of tasks[taskIndex].candidates) {
-          if (visited.has(teacherId)) continue;
-          visited.add(teacherId);
-          const previousTask = teacherToTask.get(teacherId);
-          if (previousTask === undefined || assignTask(previousTask, visited)) {
-            teacherToTask.set(teacherId, taskIndex);
-            return true;
-          }
-        }
-        return false;
-      };
-      for (let index = 0; index < tasks.length; index++) {
-        if (!assignTask(index, new Set())) return false;
-      }
-      return teacherToTask.size === tasks.length;
-    };
-
-    // Search the whole date sequence. The first objective is to preserve every
-    // department entitlement; among complete solutions the search prefers the
-    // nearest eligible date. A department cannot be released on adjacent
-    // scheduled exam days, and each department's entitlement remains stage-aware.
-    const workingReleaseMap = {};
-    const minimumGapScheduledDays = Math.max(2, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2);
-    const search = (index, assignedCount, totalDelay) => {
-      searchedNodes++;
-      captureBest(assignedCount, totalDelay);
-      if (assignedCount === events.length) return true;
-      if (index >= orderedEvents.length) return false;
-      if (searchedNodes >= MAX_SEARCH_NODES) {
-        searchLimitReached = true;
-        return false;
-      }
-      if (assignedCount + (orderedEvents.length - index) < bestCount) return false;
-
-      const event = orderedEvents[index];
-      const groupDays = groupDateIndexes.get(event.groupId) || [];
-      const candidates = dates.map((date, dateIndex) => ({ date, dateIndex }))
-        .filter(item => item.dateIndex > event.examIndex);
-      let foundCompletePlan = false;
-
-      for (const candidate of candidates) {
-        if (groupDays.some(indexValue => Math.abs(indexValue - candidate.dateIndex) < minimumGapScheduledDays)) continue;
-        if (hasGroupOnDate(workingReleaseMap, candidate.date, event.groupId)) continue;
-        addEventTokens(workingReleaseMap, candidate.date, event);
-        if (canPreserveDailyCoverage(workingReleaseMap, candidate.date)) {
-          currentAssignments.set(event.key, candidate.date);
-          groupDateIndexes.set(event.groupId, [...groupDays, candidate.dateIndex]);
-          const found = search(index + 1, assignedCount + 1, totalDelay + candidate.dateIndex - event.examIndex - 1);
-          foundCompletePlan = found || foundCompletePlan;
-          currentAssignments.delete(event.key);
-          if (groupDays.length) groupDateIndexes.set(event.groupId, groupDays);
-          else groupDateIndexes.delete(event.groupId);
-        }
-        removeEventTokens(workingReleaseMap, candidate.date, event);
-        if (searchLimitReached) break;
-      }
-      if (!searchLimitReached) {
-        // Keep the entitlement unresolved only if no later date can preserve it.
-        const skipped = search(index + 1, assignedCount, totalDelay);
-        foundCompletePlan = skipped || foundCompletePlan;
-      }
-      return foundCompletePlan;
-    };
-    const searchSucceeded = search(0, 0, 0);
 
     const releaseMap = {};
-    const chosenEvents = [];
-    events.forEach(event => {
-      const targetDate = bestAssignments.get(event.key);
-      if (!targetDate) return;
-      addEventTokens(releaseMap, targetDate, event);
-      chosenEvents.push({ event, targetDate });
+    const scheduleRows = [];
+    const unresolved = [];
+    const decisions = state.gradingReleaseDecisions && typeof state.gradingReleaseDecisions === 'object'
+      ? state.gradingReleaseDecisions : {};
+    const normalizeKey = value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim();
+    const validExamDate = value => /^\d{4}\/\d{2}\/\d{2}$/.test(String(value || ''));
+    const addToken = (date, groupId, stageId, subjectKey) => {
+      if (!releaseMap[date]) releaseMap[date] = new Set();
+      releaseMap[date].add('__release__:' + groupId + '|' + stageId + '|' + subjectKey);
+    };
+
+    [...examRows.values()].forEach(event => {
+      const baseExam = event.exam || event.records[0] || {};
+      const rawSubjects = [...new Set(event.records.map(item => String(item.subject || '').trim()).filter(Boolean))];
+      const trackOptions = Array.isArray(baseExam.trackOptions)
+        ? [...new Set(baseExam.trackOptions.map(value => String(value || '').trim()).filter(Boolean))]
+        : [];
+      let subjects = rawSubjects;
+      const baseLabel = String(baseExam.subject || '').trim();
+      if (trackOptions.length && (!subjects.length || subjects.every(value => value === baseLabel || value.includes(' / ')))) {
+        subjects = trackOptions;
+      }
+      if (!subjects.length) subjects = baseLabel ? [baseLabel] : [];
+      subjects = [...new Set(subjects.flatMap(value =>
+        trackOptions.length && trackOptions.includes(value)
+          ? [value]
+          : (value.includes(' / ') ? value.split(/\s*\/\s*/).map(part => part.trim()).filter(Boolean) : [value])
+      ))];
+
+      subjects.forEach(subjectLabel => {
+        const subjectKey = normalizeKey(subjectLabel);
+        if (!subjectKey) return;
+        const matchingRecords = event.records.filter(record =>
+          normalizeKey(record.subject || '') === subjectKey
+        );
+        const isTrackSubject = trackOptions.some(option => normalizeKey(option) === subjectKey);
+        const rawSubjectKeys = isTrackSubject
+          ? [subjectLabel]
+          : matchingRecords.flatMap(record =>
+              Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
+            );
+        const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
+          .map(normalizeKey).filter(Boolean))];
+        const groups = this.getGradingGroupsForExam({
+          subject: subjectLabel,
+          subjKeys: subjectMatchKeys
+        });
+        if (!groups.length) return;
+
+        groups.forEach(group => {
+          const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
+          const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
+          const decisionStatus = decision?.status === 'release' || decision?.status === 'none'
+            ? decision.status : 'pending';
+          const selectedDate = decisionStatus === 'release'
+            ? String(decision.date || '').trim().replace(/-/g, '/') : '';
+          const dateIsValid = decisionStatus !== 'release' ||
+            (validExamDate(event.examDate) && validExamDate(selectedDate) && selectedDate > event.examDate);
+          const teacherCount = roster.filter(teacher => {
+            if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
+            if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
+            const blockedKeys = this.getBlockedKeys(teacher.subject, teacher.directoryGroup).map(normalizeKey);
+            return subjectMatchKeys.some(matchKey => blockedKeys.includes(matchKey));
+          }).length;
+
+          let status = decisionStatus;
+          let statusLabel = 'لم يحدد المدير قرار التفريغ';
+          let releaseDateLabel = '—';
+          if (decisionStatus === 'none') {
+            statusLabel = 'لا تفريغ — حسب قرار المدير';
+          } else if (decisionStatus === 'release' && dateIsValid) {
+            status = 'released';
+            statusLabel = 'تفريغ معتمد في التاريخ المحدد';
+            releaseDateLabel = selectedDate;
+            subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
+          } else if (decisionStatus === 'release') {
+            status = 'invalid';
+            statusLabel = 'تاريخ التفريغ يجب أن يكون بعد تاريخ الاختبار وبصيغة صحيحة';
+            unresolved.push({
+              key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
+              date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
+            });
+          }
+
+          const examDateLabel = (event.examDay ? event.examDay + ' ' : '') + event.examDate;
+          scheduleRows.push({
+            key,
+            stageId: event.stageId,
+            stageLabel: event.stageLabel,
+            stageIds: [event.stageId],
+            stageLabels: [event.stageLabel],
+            examId: event.examId,
+            subjectKey,
+            subjectLabel,
+            subjectMatchKeys,
+            groupId: group.groupId,
+            groupLabel: group.groupLabel,
+            matchSubjects: subjectMatchKeys,
+            triggerSubjects: group.triggerSubjects,
+            examLabel: subjectLabel,
+            examDate: event.examDate,
+            examDateLabel,
+            releaseDate: status === 'released' ? selectedDate : null,
+            releaseDateLabel,
+            teacherCount,
+            status,
+            statusLabel
+          });
+        });
+      });
     });
 
-    const unresolved = [];
-    const scheduleRows = events.map(event => {
-      const targetDate = bestAssignments.get(event.key) || '';
-      const teacherCount = roster.filter(teacher =>
-        getTeacherGradingReleaseGroupId(teacher) === event.groupId &&
-        event.stageIds.some(stageId => teacherServesReleaseStage(teacher, stageId))
-      ).length;
-      const examNames = event.exams.map(item => item.subject).filter(Boolean);
-      const examDateLabel = (event.day ? event.day + ' ' : '') + event.date;
-      const targetMeta = targetDate ? dateMeta.get(targetDate) : null;
-      const releaseDateLabel = targetDate
-        ? ((targetMeta?.day ? targetMeta.day + ' ' : '') + targetDate)
-        : 'غير مجدول — الاستحقاق محفوظ للمراجعة';
-      const row = {
-        releaseIdx: targetDate ? dates.indexOf(targetDate) : Number.MAX_SAFE_INTEGER,
-        releaseDate: targetDate || null,
-        releaseDateLabel,
-        groupId: event.groupId,
-        groupLabel: event.groupLabel,
-        matchSubjects: event.matchSubjects,
-        triggerSubjects: event.triggerSubjects,
-        examLabel: examNames.join('، ') + ' — المرحلة ' + event.stageLabels.join(' + '),
-        examDateLabel,
-        stageIds: event.stageIds,
-        stageLabels: event.stageLabels,
-        teacherCount,
-        status: targetDate ? 'scheduled' : 'pending'
-      };
-      if (!targetDate) {
-        const reason = event.examIndex >= dates.length - 1
-          ? 'لا يوجد يوم اختبارات تالٍ بعد الاختبار المؤهل.'
-          : searchLimitReached
-            ? 'بلغ مخطط التفريغ حد البحث دون إيجاد خطة مكتملة.'
-            : 'لم يتوفر يوم يحافظ على تغطية اللجان والاحتياط ويمنع التفريغ المتتالي للقسم.';
-        unresolved.push({ key: event.key, groupId: event.groupId, date: event.date, groupLabel: event.groupLabel, reason });
-        row.statusLabel = reason;
-      } else {
-        row.statusLabel = 'تم تحديد يوم التفريغ';
-      }
-      return row;
-    }).sort((a, b) =>
-      a.releaseIdx - b.releaseIdx ||
-      String(a.groupLabel).localeCompare(String(b.groupLabel), 'ar') ||
-      String(a.examDateLabel).localeCompare(String(b.examDateLabel))
+    const stageOrder = new Map((state.examStages || []).map((stage, index) => [
+      String(stage.id), Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
+    ]));
+    scheduleRows.sort((a, b) =>
+      (stageOrder.get(a.stageId) ?? 99) - (stageOrder.get(b.stageId) ?? 99) ||
+      a.examDate.localeCompare(b.examDate) ||
+      String(a.subjectLabel).localeCompare(String(b.subjectLabel), 'ar') ||
+      String(a.examId).localeCompare(String(b.examId))
     );
 
     return {
       releaseMap,
       scheduleRows,
-      entitlements: events,
+      entitlements: scheduleRows,
       unresolved,
-      ok: unresolved.length === 0 && searchSucceeded,
-      searchNodes: searchedNodes,
-      searchLimitReached
+      ok: unresolved.length === 0,
+      searchNodes: 0,
+      searchLimitReached: false
     };
   },
   validateSchedule(committees, releaseMap, options = {}) {
