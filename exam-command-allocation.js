@@ -11,6 +11,9 @@ const AllocationEngine = {
 
     const isAfternoon = c => c.startMin >= 600;
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
+    // Reuse the canonical day index throughout fairness passes without changing
+    // date ordering, candidate ordering, or any fairness weights.
+    const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
     const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * 2, 0);
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
     const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
@@ -22,7 +25,7 @@ const AllocationEngine = {
       const tm = teacherMap[t.id];
       tm.hours += c.hours;
       tm.daysSet.add(c.date);
-      tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDates.indexOf(c.date));
+      tm.maxDayIdx = Math.max(tm.maxDayIdx, (activeDateIndex.get(c.date) ?? -1));
       if (isAfternoon(c)) tm.afternoonCount++;
       tm.slots.push(c);
     }
@@ -68,15 +71,31 @@ const AllocationEngine = {
     }
 
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
+    // Eligibility rules are invariant during a strategy run. Precompute them once
+    // per teacher/committee so the fairness exchange search does not repeatedly
+    // normalize stages, inspect exclusions, or scan the same release constraints.
+    const baseEligibilityByTeacher = new Map();
+    for (const teacher of allTeachers) {
+      const byCommittee = new Map();
+      for (const committee of committees) {
+        byCommittee.set(committee.uid,
+          !ConstraintValidator.isExcused(teacher, committee.date) &&
+          !ConstraintValidator.isSubjectConflict(teacher, committee) &&
+          teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+          !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date));
+      }
+      baseEligibilityByTeacher.set(teacher.id, byCommittee);
+    }
+    const isBaseEligibleForCommittee = (teacher, committee) =>
+      baseEligibilityByTeacher.get(teacher.id)?.get(committee.uid) === true;
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
-      teacher.id !== excludeId && !ConstraintValidator.isExcused(teacher, c.date) &&
-      !ConstraintValidator.isSubjectConflict(teacher, c) &&
-      !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
-      !isTeacherPinnedAsStandbyOnDate(teacher.id, c.date) &&
+      teacher.id !== excludeId &&
+      isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
 
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
-      const curDayIdx = activeDates.indexOf(c.date);
+      const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
       // Hard constraints: no same-day double duty, no subject conflict, no excuse,
       // and no monitoring on the teacher's next-day correction release.
@@ -129,7 +148,7 @@ const AllocationEngine = {
       const t = teacherMap[id];
       t.hours = t.slots.reduce((s, x) => s + x.hours, 0);
       t.daysSet = new Set(t.slots.map(x => x.date));
-      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, activeDates.indexOf(x.date)), -1);
+      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, (activeDateIndex.get(x.date) ?? -1)), -1);
       t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
     };
 
@@ -189,7 +208,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
+        if (!isBaseEligibleForCommittee(minT, cMax)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -209,7 +228,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
+          if (!isBaseEligibleForCommittee(maxT, cMin)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -245,16 +264,16 @@ const AllocationEngine = {
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
-        if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-        if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
+        if ((activeDateIndex.get(cLate.date) ?? -1) !== lateT.maxDayIdx) continue;
+        if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
-          if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-          if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
+          if ((activeDateIndex.get(cEarly.date) ?? -1) >= lateT.maxDayIdx - 1) continue;
+          if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -292,7 +311,8 @@ const AllocationEngine = {
       const eligibleIds = new Set(exchangeStats.filter(t =>
         !ConstraintValidator.isExcused(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c)) &&
+        group.stageIds.some(stage => teacherServesReleaseStage(t, stage) &&
+          group.committees.some(c => String((state.examStages || []).find(item => item.id === c.stageId)?.label || c.grade || c.stageId) === String(stage) && !ConstraintValidator.isSubjectConflict(t, c))) &&
         (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
       ).map(t => t.id));
       standbyEligibleByPeriod.set(group.key, eligibleIds);
@@ -318,9 +338,33 @@ const AllocationEngine = {
 
     let acceptedExchangeCount = 0;
     let lastAcceptedExchangeType = null;
+    // A valid allocation assigns each teacher at most once per day. Keep a
+    // defensive fallback for legacy/manual duplicate-day records, but use the
+    // invariant directly on normal allocations to avoid allocating temporary
+    // Sets and scanning every slot for every candidate exchange.
+    const exchangeAssignmentsHaveUniqueDays = exchangeStats.every(teacher =>
+      new Set(teacher.slots.map(slot => slot.date)).size === teacher.slots.length
+    );
     for (let iter = 0; iter < 120; iter++) {
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
+      const exchangeDayExtremes = new Map();
+      if (exchangeAssignmentsHaveUniqueDays) {
+        for (const teacher of list) {
+          let maxDay = -1;
+          let secondMaxDay = -1;
+          for (const slot of teacher.slots) {
+            const dayIndex = activeDateIndex.get(slot.date) ?? -1;
+            if (dayIndex >= maxDay) {
+              secondMaxDay = maxDay;
+              maxDay = dayIndex;
+            } else if (dayIndex > secondMaxDay) {
+              secondMaxDay = dayIndex;
+            }
+          }
+          exchangeDayExtremes.set(teacher.id, { maxDay, secondMaxDay });
+        }
+      }
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
       const dayCountCounts = countValues(list.map(t => t.daysSet.size));
@@ -353,16 +397,13 @@ const AllocationEngine = {
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
 
-              if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
+              if (exchangeAssignmentsHaveUniqueDays) {
+                if (cLow.date !== cHigh.date &&
+                    (lowT.daysSet.has(cHigh.date) || highT.daysSet.has(cLow.date))) continue;
+              } else if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
-              if (ConstraintValidator.isExcused(highT, cLow.date) ||
-                  ConstraintValidator.isSubjectConflict(highT, cLow) ||
-                  ConstraintValidator.isGradingReleaseDay(highT, cLow.date, releaseMap) ||
-                  isTeacherPinnedAsStandbyOnDate(highT.id, cLow.date) ||
-                  ConstraintValidator.isExcused(lowT, cHigh.date) ||
-                  ConstraintValidator.isSubjectConflict(lowT, cHigh) ||
-                  ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap) ||
-                  isTeacherPinnedAsStandbyOnDate(lowT.id, cHigh.date)) continue;
+              if (!isBaseEligibleForCommittee(highT, cLow) ||
+                  !isBaseEligibleForCommittee(lowT, cHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
@@ -374,25 +415,48 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
-              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
-              nextLowDates.add(cHigh.date);
-              nextHighDates.add(cLow.date);
-              const nextLowDayCount = nextLowDates.size;
-              const nextHighDayCount = nextHighDates.size;
+              // With unique daily assignments and the cross-day occupancy guard
+              // above, each teacher loses one occupied date and gains one date.
+              // Therefore the unique-day count is unchanged by this exchange.
+              let nextLowDayCount;
+              let nextHighDayCount;
+              if (exchangeAssignmentsHaveUniqueDays) {
+                nextLowDayCount = lowT.daysSet.size;
+                nextHighDayCount = highT.daysSet.size;
+              } else {
+                const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
+                const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
+                nextLowDates.add(cHigh.date);
+                nextHighDates.add(cLow.date);
+                nextLowDayCount = nextLowDates.size;
+                nextHighDayCount = nextHighDates.size;
+              }
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
               if (combinedDelta >= bestDelta) continue;
 
-              const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cHigh.date)
-              );
-              const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cLow.date)
-              );
+              let nextLowMaxDay;
+              let nextHighMaxDay;
+              if (exchangeAssignmentsHaveUniqueDays) {
+                const lowExtremes = exchangeDayExtremes.get(lowT.id);
+                const highExtremes = exchangeDayExtremes.get(highT.id);
+                const lowRemainingMax = (activeDateIndex.get(cLow.date) ?? -1) === lowExtremes.maxDay
+                  ? lowExtremes.secondMaxDay : lowExtremes.maxDay;
+                const highRemainingMax = (activeDateIndex.get(cHigh.date) ?? -1) === highExtremes.maxDay
+                  ? highExtremes.secondMaxDay : highExtremes.maxDay;
+                nextLowMaxDay = Math.max(lowRemainingMax, activeDateIndex.get(cHigh.date) ?? -1);
+                nextHighMaxDay = Math.max(highRemainingMax, activeDateIndex.get(cLow.date) ?? -1);
+              } else {
+                nextLowMaxDay = Math.max(
+                  ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
+                  (activeDateIndex.get(cHigh.date) ?? -1)
+                );
+                nextHighMaxDay = Math.max(
+                  ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
+                  (activeDateIndex.get(cLow.date) ?? -1)
+                );
+              }
               const nextHourSpread = spreadAfterExchange(hourCounts,
                 Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
                 Math.round(nextLowHours * 100), Math.round(nextHighHours * 100));
@@ -490,6 +554,6 @@ const AllocationEngine = {
       lastAcceptedExchangeType,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على جميع قيود الصلاحية والاحتياط والتثبيت والتجميد.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
   }
 };

@@ -235,7 +235,8 @@ function toTeacherAssignmentRecord(teacher) {
     nationalityNeedsReview: teacher.nationalityNeedsReview,
     classificationNeedsReview: teacher.classificationNeedsReview,
     directoryGroup: teacher.directoryGroup,
-    directoryGroupLabel: teacher.directoryGroupLabel
+    directoryGroupLabel: teacher.directoryGroupLabel,
+    ...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})
   };
 }
 

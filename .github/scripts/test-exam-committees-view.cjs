@@ -8,6 +8,10 @@ const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSy
 const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+
+assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;/,
+  'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 
@@ -219,7 +223,10 @@ assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject res
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
-assert.ok(html.includes("return ['المهارات الحياتية']"), 'Life-skills teachers must be blocked only from their own subject');
+assert.ok(html.includes("return ['المهارات الحياتية'].concat("), 'Life-skills teachers must retain a standalone conflict with their own subject');
+const normalizedRulesSource = html.replace(/\s+/g, ' ');
+assert.ok(normalizedRulesSource.includes("directoryGroup === 'activities-life-skills' ? ['تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
+  'Life-skills department must also be excluded from IT, sports, fine arts and music exams');
 assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية']"), 'Life-skills must have a standalone subject-conflict rule');
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
@@ -245,13 +252,26 @@ assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) /
 assert.ok(html.includes("const standbyRank = (a,b) =>") && html.includes("(Number(b.hours) || 0) - (Number(a.hours) || 0)"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
-assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
+assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'The planner-selected correction-release day must remain a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes('const needsReview = (validation?.requiresReview || []).length > 0') && html.includes("id: 'review'") && html.includes('blocking: requiresCommitteePlan'), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
 assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
 assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
-assert.ok(html.includes("const assignedIdx = examDayIdx + 1;"), 'Correction release must be the exact next exam day, not a later serialized day');
-assert.ok(html.includes("eligible.filter(t => !pinnedIds.includes(String(t.id))") && html.includes(".sort(standbyRank)"), 'Standby candidates must be selected by the deterministic workload and eligibility ranking');
+assert.ok(html.includes("function buildGeneralGradingReleasePlan(committees, teachers)") &&
+  html.includes("function getExamReleaseEntitlements(exam)") &&
+  html.includes("respectsDepartmentSpacing") &&
+  html.includes("measureGradingReleaseDay(date, source, roster, releaseMap)") &&
+  html.includes("const releaseDate = assignments[index];"),
+  'Correction release must be derived from current stage exams and selected by coverage-aware planning, not fixed next-day offsets');
+assert.ok(
+  html.includes("const standbyRank = (a,b) =>") &&
+  html.includes("const usedStandby = new Set();") &&
+  html.includes("pinnedIds.forEach(id =>") &&
+  html.includes("const pendingStages = group.stageIds.filter(stage => !assignedStages.has(stage))") &&
+  html.includes("!usedStandby.has(String(t.id))") &&
+  html.includes(".sort(standbyRank)[0]"),
+  'Standby candidates must be selected by the deterministic workload and eligibility ranking, with per-day uniqueness and stage eligibility'
+);
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
@@ -329,8 +349,19 @@ assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.sli
   'Workload hour rankings must derive from actual teacher statistics');
 assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
-assert.match(html, /state\.lastOptimizationDiagnostics = bestResult\.optimizationDiagnostics/,
-  'The successful distribution must expose the diagnostics returned by the allocation engine');
+const runDistributionStart = html.indexOf('function runDistribution(');
+const approveDistributionStart = html.indexOf('async function approveExamDistributionProposal()', runDistributionStart);
+assert.ok(runDistributionStart >= 0 && approveDistributionStart > runDistributionStart,
+  'Automatic allocation preview and explicit approval must remain separate operations');
+const distributionPreviewSource = html.slice(runDistributionStart, approveDistributionStart);
+assert.match(distributionPreviewSource, /optimizationDiagnostics: bestResult\.optimizationDiagnostics \|\| null/,
+  'The pending preview must retain diagnostics returned by the allocation engine');
+assert.doesNotMatch(distributionPreviewSource, /state\.lastOptimizationDiagnostics\s*=/,
+  'A preview must not overwrite saved distribution diagnostics before approval');
+assert.match(html, /state\.lastOptimizationDiagnostics = proposal\.optimizationDiagnostics \|\| null/,
+  'The approved proposal must transfer its optimizer diagnostics into the saved distribution');
+assert.match(html, /const diagnostic = state\.lastOptimizationDiagnostics/,
+  'The results panel must read diagnostics from the approved distribution');
 assert.match(html, /acceptedExchangeCount/,
   'Pass 5 must report the actual number of accepted pairwise exchanges');
 assert.match(html, /lastAcceptedExchangeType/,

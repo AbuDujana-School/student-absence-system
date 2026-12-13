@@ -24,23 +24,28 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-command-ui-6';
-const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
+assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abort(), 20000)') &&
+  cloud.includes("error.code = timedOut ? 'EXAM_CLOUD_TIMEOUT' : 'EXAM_CLOUD_NETWORK'") &&
+  cloud.includes('clearTimeout(requestTimeout)'),
+  'Cloud save requests must have a finite timeout and release their timer on every outcome');
+
+const stylesheetHref = './exam-command.css?v=20261213-general-release-proposal-2';
+const coreScriptHref = './exam-command-core.js?v=20261213-teacher-stage-scope-2';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261213-release-metric-cache-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261213-fairness-search-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-no-freeze-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261213-admin-password-reset-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261213-standby-stage-audit-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261213-teacher-stage-scope-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additional-standby-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-cache-failure-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -208,10 +213,25 @@ assert.ok(distributionManager.includes('function renderDates(') &&
   distributionManager.includes('function saveManualChange(') &&
   distributionManager.includes('function runAutoAllocation('),
   'The distribution manager must implement date summaries, committee details, manual updates and explicit auto-allocation');
-assert.ok(distributionManager.includes('StorageManager.save()') &&
+assert.ok(distributionManager.includes('StorageManager.save({ silent: true })') &&
+  distributionManager.includes('localSaved !== true') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
-  'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
+  'Manual and automatic allocation changes must use the existing local-recovery, cloud-save and authorized distribution paths');
+assert.match(cloud,
+  /function writeExamLocalCache\([\s\S]*?localStorage\.setItem\([\s\S]*?return true;[\s\S]*?catch \(error\) \{\s*return false;\s*\}\s*\}/,
+  'Local recovery cache writes must explicitly report success or failure');
+assert.match(html,
+  /save\(options = \{\}\) \{[\s\S]*?if \(!writeExamLocalCache\([\s\S]*?return false;[\s\S]*?queueExamCloudSave\(snapshot\);[\s\S]*?return true;/,
+  'StorageManager must stop cloud saves when the local recovery cache cannot be written');
+const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
+assert.ok(approvalStart >= 0, 'General-admin distribution approval must have an explicit persistence path');
+const approvalSource = html.slice(approvalStart, approvalStart + 12000);
+assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
+  approvalSource.includes('if (localSaved !== true)') &&
+  approvalSource.includes('state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;') &&
+  approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
+  'Distribution approval must roll back and retain its pending proposal when local recovery storage fails');
 assert.ok(distributionManager.includes('ConstraintValidator.validateSchedule(list') &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
@@ -502,8 +522,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v158['"]/,
-  'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v179['"]/,
+  'Service Worker shell cache must be versioned for the generalized Exam Control correction-release planner');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),

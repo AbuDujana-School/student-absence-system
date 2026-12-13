@@ -64,12 +64,17 @@ const openCommitteeEnd = html.indexOf('// Atomic Single-Committee Auto-Assign', 
 const openCommittee = html.slice(openCommitteeStart, openCommitteeEnd);
 assert.match(
   openCommittee,
-  /if\s*\(examCloudAccess\?\.canManage\s*!==\s*true\)[\s\S]*?return;[\s\S]*?runDistribution\(true\)/,
-  'Read-only users must not trigger implicit distribution when opening an unassigned committee'
+  /if\s*\(!state\.assignments\)[\s\S]*?showToast\([\s\S]*?return;[\s\S]*?if\s*\(!c\)[\s\S]*?showToast\([\s\S]*?return;/,
+  'Opening a committee without saved assignments must show a notice and never allocate implicitly'
+);
+assert.doesNotMatch(
+  openCommittee,
+  /runDistribution\s*\(/,
+  'Opening a committee must never run allocation; proposals are created only from the explicit distribution manager'
 );
 assert.match(
   html,
-  /save\(\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return;/,
+  /save\(options = \{\}\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return false;/,
   'Local/cloud persistence must remain blocked unless the user has explicit manager access'
 );
 

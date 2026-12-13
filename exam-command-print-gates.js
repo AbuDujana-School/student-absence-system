@@ -94,6 +94,22 @@ function getPrintGateResults(state, context = {}) {
       action: 'مراجعة النتائج'
     },
     {
+      id: 'release',
+      label: 'إمكانية تنفيذ خطة التفريغ العامة',
+      ok: !requiresCommitteePlan || state.gradingReleasePlanOk !== false,
+      blocking: requiresCommitteePlan,
+      detail: !requiresCommitteePlan
+        ? notRequiredDetail
+        : (state.gradingReleasePlanOk === false
+          ? ((state.gradingReleaseUnresolved || []).slice(0, 2).map(item =>
+              (item.groupLabel || item.groupId || 'قسم') + ' بعد اختبار ' + (item.date || '') +
+              (item.reason ? ': ' + item.reason : '')
+            ).join('؛ ') || 'تعذر تخطيط جميع استحقاقات التفريغ مع المحافظة على تغطية المراقبة.')
+          : 'تم تخطيط استحقاقات التفريغ مع مراعاة التغطية والقيود والفاصل بين الأيام.'),
+      fix: 'distribution',
+      action: 'مراجعة خطة التفريغ'
+    },
+    {
       id: 'review',
       label: 'اعتماد بيانات التخصص والجنسية',
       ok: !requiresCommitteePlan || !needsReview,
