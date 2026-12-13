@@ -1151,10 +1151,38 @@
         </div>
         <div class="edm-header-actions">
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
-          <button id="edm-auto-run" type="button">تشغيل التوزيع الآلي للفترة كاملة</button>
+          <button id="edm-auto-run" type="button">احتساب توزيع مقترح</button>
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
+      <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite">
+        <div class="edm-proposal-title">
+          <div><p class="edm-eyebrow">معاينة غير محفوظة</p><h2>مقترح توزيع المراقبة</h2>
+            <p>هذه النتيجة مؤقتة ولا تغيّر التكليفات الحالية أو السجل السحابي حتى يعتمدها مدير النظام العام.</p></div>
+          <span class="edm-proposal-state">بانتظار الاعتماد</span>
+        </div>
+        <div id="edm-proposal-summary" class="edm-proposal-kpis"></div>
+        <div id="edm-proposal-release-rows" class="edm-proposal-release"></div>
+        <div class="edm-proposal-actions">
+          <button id="edm-proposal-approve" type="button">اعتماد المقترح وحفظه</button>
+          <button id="edm-proposal-discard" type="button">إلغاء المعاينة</button>
+        </div>
+      </section>
+      <section class="edm-policy-box" aria-label="سياسة التفريغ العامة">
+        <div><strong>سياسة التفريغ العامة</strong><p>يمكن تعديلها قبل إنشاء المقترح. تغييرها يلغي أي معاينة سابقة.</p></div>
+        <label class="edm-policy-control">
+          <input id="edm-policy-combine-stages" type="checkbox" />
+          <span>السماح بدمج استحقاق مرحلتين للقسم نفسه في يوم واحد</span>
+        </label>
+        <label class="edm-policy-control">
+          <span>الحد الأدنى للفاصل بين يومي تفريغ القسم</span>
+          <select id="edm-policy-min-gap">
+            <option value="2">يومان اختباريان على الأقل</option>
+            <option value="3">ثلاثة أيام اختبارية على الأقل</option>
+            <option value="4">أربعة أيام اختبارية على الأقل</option>
+          </select>
+        </label>
+      </section>
       <div id="edm-dates-panel">
         <section class="edm-intro">
           <div><h2>ملخص أيام الاختبارات</h2><p>اختر التاريخ لعرض جميع لجانه ومراقبيها بالتفصيل.</p></div>
