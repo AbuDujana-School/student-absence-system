@@ -294,6 +294,10 @@
     }
   }
 
+  function parsePolicyList(value) {
+    return [...new Set(String(value || '').split(/[،,;|]/).map(item => item.trim()).filter(Boolean))];
+  }
+
   function renderPolicySettings() {
     const combine = byId('edm-policy-combine-stages');
     const gap = byId('edm-policy-min-gap');
@@ -305,6 +309,30 @@
       gap.value = String(Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)));
       gap.disabled = !canManage() || saving || hasProposal();
     }
+
+    const policy = state.distributionPolicy || {};
+    const compatibility = policy.subjectCompatibility || {};
+    const triggers = policy.gradingReleaseTriggers || {};
+    const exclusions = policy.gradingReleaseExclusions || {};
+    const put = (id, values) => {
+      const input = byId(id);
+      if (!input) return;
+      input.value = Array.isArray(values) ? values.join('، ') : '';
+      input.disabled = !canManage() || saving || hasProposal();
+    };
+    put('edm-policy-science-blocked',
+      compatibility.science ?? ConstraintValidator.getBlockedKeys('العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)', 'science'));
+    put('edm-policy-social-blocked',
+      compatibility.social ?? ConstraintValidator.getBlockedKeys('الدراسات الاجتماعية', 'social'));
+    put('edm-policy-math-blocked',
+      compatibility.math ?? ConstraintValidator.getBlockedKeys('الرياضيات', 'math'));
+    put('edm-policy-life-skills-blocked',
+      compatibility['activities-life-skills'] ?? ConstraintValidator.getBlockedKeys('المهارات الحياتية', 'activities-life-skills'));
+    put('edm-policy-activities-blocked',
+      compatibility.activities ?? ConstraintValidator.getBlockedKeys('غير محدد (يراقب الكل)', 'activities'));
+    put('edm-policy-science-triggers', triggers.science ?? ['الفيزياء','الكيمياء','العلوم البيئية']);
+    put('edm-policy-social-triggers', triggers.social ?? ['الدراسات الاجتماعية','هذا وطني']);
+    put('edm-policy-social-exclusions', exclusions.social ?? ['التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية']);
   }
 
   function updateReleasePolicy(patch, reason) {
@@ -318,6 +346,21 @@
     renderPolicySettings();
     renderProposalNotice();
     setStatus('حُفظت سياسة التفريغ. أعد احتساب المقترح بعد مراجعة أثرها.', 'warn');
+  }
+
+  function updateDistributionPolicy(section, key, inputValue, reason) {
+    if (!requireExamManageAccess() || hasProposal()) return;
+    const value = parsePolicyList(inputValue);
+    const current = state.distributionPolicy || {
+      subjectCompatibility: {}, gradingReleaseTriggers: {}, gradingReleaseExclusions: {}
+    };
+    state.distributionPolicy = {
+      ...current,
+      [section]: { ...(current[section] || {}), [key]: value }
+    };
+    markDistributionDirty(reason || 'تعديل قواعد التخصص والتفريغ');
+    renderPolicySettings();
+    setStatus('حُفظت قواعد التخصص والتفريغ. أعد احتساب المقترح لتطبيقها.', 'warn');
   }
 
   function discardProposal() {
@@ -559,6 +602,17 @@
     byId('edm-policy-min-gap')?.addEventListener('change', event =>
       updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 },
         'تغيير الحد الأدنى للفاصل بين أيام تفريغ القسم'));
+    [
+      ['edm-policy-science-blocked','subjectCompatibility','science','تعديل المواد المحظورة على معلمي العلوم'],
+      ['edm-policy-social-blocked','subjectCompatibility','social','تعديل المواد المحظورة على معلمي الدراسات الاجتماعية'],
+      ['edm-policy-math-blocked','subjectCompatibility','math','تعديل المواد المحظورة على معلمي الرياضيات'],
+      ['edm-policy-life-skills-blocked','subjectCompatibility','activities-life-skills','تعديل تعارضات معلمي المهارات الحياتية'],
+      ['edm-policy-activities-blocked','subjectCompatibility','activities','تعديل تعارضات مجموعة الأنشطة'],
+      ['edm-policy-science-triggers','gradingReleaseTriggers','science','تعديل مواد استحقاق تفريغ العلوم'],
+      ['edm-policy-social-triggers','gradingReleaseTriggers','social','تعديل مواد استحقاق تفريغ الدراسات الاجتماعية'],
+      ['edm-policy-social-exclusions','gradingReleaseExclusions','social','تعديل استثناءات تفريغ الدراسات الاجتماعية']
+    ].forEach(([id,section,key,reason]) => byId(id)?.addEventListener('change', event =>
+      updateDistributionPolicy(section,key,event.target.value,reason)));
     byId('edm-date-list')?.addEventListener('click', event => {
       const card = event.target.closest('[data-edm-date]');
       if (card) showDate(card.dataset.edmDate);
