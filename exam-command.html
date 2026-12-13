@@ -3167,12 +3167,14 @@
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c || ![1,2].includes(Number(role))) return;
       const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      if (!period || !period.teachers.length) {
-        showToast('لا يوجد احتياط متاح لهذه الفترة. أعد التوزيع أو راجع أهلية الاحتياط.', 'warning');
+      const availableBasic = period?.teachers || [];
+      const availableAdditional = period?.additionalTeachers || [];
+      if (!period || (!availableBasic.length && !availableAdditional.length)) {
+        showToast('لا يوجد احتياط مؤهل لهذه الفترة. راجع الاحتياط الأساسي والإضافي.', 'warning');
         return;
       }
       state.swapTarget = { uid, role: Number(role) };
-      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • ${period.teachers.length}/${period.required} احتياط`;
+      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • أساسي ${availableBasic.length}/${period.required} • إضافي ${availableAdditional.length}`;
       document.getElementById('modal-swap-search').value = '';
       renderSwapCandidates();
       document.getElementById('modal-swap').classList.remove('hidden');
@@ -3246,13 +3248,20 @@
       }
 
       const pinned = new Set((state.standbyManualByPeriod[periodKey] || []).map(String));
-      pinned.delete(String(newTId));
-      pinned.add(String(previousMonitor.id));
+      const wasBasicStandby = (period?.teachers || []).some(t => String(t.id) === String(newTId));
+      if (wasBasicStandby) {
+        // Replace the basic standby seat with the outgoing monitor. An additional
+        // standby does not consume that mandatory seat; it remains mobile.
+        pinned.delete(String(newTId));
+        pinned.add(String(previousMonitor.id));
+      }
       state.standbyManualByPeriod[periodKey] = [...pinned];
 
       recomputeDerivedState();
       const refreshedPeriod = state.standbyByPeriod?.[periodKey];
-      const formerMonitorIsStandby = (refreshedPeriod?.teachers || []).some(t => t.id === previousMonitor.id);
+      const formerMonitorIsStandby =
+        (refreshedPeriod?.teachers || []).some(t => String(t.id) === String(previousMonitor.id)) ||
+        (refreshedPeriod?.additionalTeachers || []).some(t => String(t.id) === String(previousMonitor.id));
       if (!state.lastValidation?.ok || !state.standbyPlan?.ok || !formerMonitorIsStandby) {
         const reason = state.standbyPlan?.shortages?.[0];
         restoreDutyEditSnapshot(snapshot);
