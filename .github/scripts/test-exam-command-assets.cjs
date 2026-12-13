@@ -227,7 +227,7 @@ assert.match(html,
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 assert.ok(approvalStart >= 0, 'General-admin distribution approval must have an explicit persistence path');
 const approvalSource = html.slice(approvalStart, approvalStart + 12000);
-assert.ok(approvalSource.includes('const localSaved = StorageManager.save();') &&
+assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
