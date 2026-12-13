@@ -1900,6 +1900,27 @@
         return { ok: false, reason };
       }
 
+      // Keep the current saved distribution and pending proposal intact until the
+      // recovery snapshot has been written successfully. A failed local write must
+      // never be mistaken for a successful no-op cloud flush.
+      const previousApprovalState = {
+        assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
+          ...item,
+          inv1: item.inv1 ? { ...item.inv1 } : null,
+          inv2: item.inv2 ? { ...item.inv2 } : null
+        })) : state.assignments,
+        lastOptimizationDiagnostics: state.lastOptimizationDiagnostics,
+        distributionDirty: state.distributionDirty,
+        distributionVersion: state.distributionVersion,
+        lastDistributedAt: state.lastDistributedAt,
+        pendingDistributionProposal: proposal,
+        auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog,
+        releaseMap: state.releaseMap,
+        gradingReleaseSchedule: state.gradingReleaseSchedule,
+        gradingReleasePlanOk: state.gradingReleasePlanOk,
+        gradingReleaseUnresolved: state.gradingReleaseUnresolved
+      };
+
       state.assignments = proposal.committees.map(item => ({
         ...item,
         inv1: item.inv1 ? { ...item.inv1 } : null,
@@ -1917,7 +1938,35 @@
       state.gradingReleaseSchedule = freshReleasePlan.scheduleRows || [];
       state.gradingReleasePlanOk = true;
       state.gradingReleaseUnresolved = [];
-      StorageManager.save();
+
+      let localSaved = false;
+      let localSaveError = null;
+      try {
+        localSaved = StorageManager.save();
+      } catch (error) {
+        localSaveError = error;
+      }
+      if (localSaved !== true) {
+        state.assignments = previousApprovalState.assignments;
+        state.lastOptimizationDiagnostics = previousApprovalState.lastOptimizationDiagnostics;
+        state.distributionDirty = previousApprovalState.distributionDirty;
+        state.distributionVersion = previousApprovalState.distributionVersion;
+        state.lastDistributedAt = previousApprovalState.lastDistributedAt;
+        state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;
+        state.auditLog = previousApprovalState.auditLog;
+        state.releaseMap = previousApprovalState.releaseMap;
+        state.gradingReleaseSchedule = previousApprovalState.gradingReleaseSchedule;
+        state.gradingReleasePlanOk = previousApprovalState.gradingReleasePlanOk;
+        state.gradingReleaseUnresolved = previousApprovalState.gradingReleaseUnresolved;
+        recomputeDerivedState();
+        if (typeof window.refreshExamDistributionManager === 'function') {
+          window.refreshExamDistributionManager();
+        }
+        const reason = 'تعذر حفظ نسخة الاسترداد المحلية. لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم.' +
+          (localSaveError?.message ? ' ' + localSaveError.message : '');
+        return { ok: false, saved: false, reason };
+      }
+
       renderAll();
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
