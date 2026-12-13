@@ -38,7 +38,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-no-freeze-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-recovery-quarantine-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261213-admin-password-reset-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -222,7 +222,8 @@ for (const helper of [
   'getExamCloudLastSyncedAt','markExamCloudSyncSuccess','setExamCloudStatus',
   'requestExamControlSessionFromBroadcastChannel','requestExamControlSessionFromOpener',
   'requireExamManageAccess','examControlRequest','queueExamCloudSave','flushExamCloudSave',
-  'bootExamCloud','executeExamControlReset','revalidateExamAccess','applyExamReadOnlyMode'
+  'bootExamCloud','requestExamAdminPin','resetExamObserversWithAdminPin',
+  'executeExamControlReset','revalidateExamAccess','applyExamReadOnlyMode'
 ]) {
   assert.match(cloud, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
     'Cloud/session module must retain ' + helper);
@@ -231,6 +232,13 @@ for (const helper of [
 }
 assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
   'Official-origin/API configuration must remain in the cloud module');
+assert.ok(cloud.includes('const STUDENT_AFFAIRS_API =') &&
+  cloud.includes("action: 'admin_reset_exam_observers', pin"),
+  'Observer reset must send the entered password to the authenticated Student Affairs server action');
+assert.ok(html.includes('id="exam-admin-pin-modal"') &&
+  html.includes('id="exam-admin-pin-input"') &&
+  html.includes('type="password"'),
+  'Observer reset must collect the administrator password in a masked input rather than a phrase prompt');
 assert.ok(
   cloud.includes("window.setInterval(() => {") &&
   cloud.includes("if (document.visibilityState === 'visible') revalidateExamAccess();") &&
@@ -494,7 +502,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v157['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v158['"]/,
   'Service Worker shell cache must be versioned for the Grade 12 stage and unified settings release');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');

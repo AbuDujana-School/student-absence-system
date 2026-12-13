@@ -1014,6 +1014,74 @@ async function handle(req: Request) {
     }
   }
 
+  if (body?.action === "admin_reset_exam_observers") {
+    try {
+      const session = await readAuthorizedAppSession(req.headers.get("authorization"));
+      if (!session) return reply(401, { error: "انتهت الجلسة. أعد تسجيل الدخول." });
+      const principal = session.principal;
+      if (!isGeneralAdminPrincipal(principal) ||
+          principal.name !== "مدير النظام العام" ||
+          !hasFullAdministrativeAccess(principal)) {
+        return reply(403, { error: "تصفير مراقبي الاختبارات متاح لمدير النظام العام فقط." });
+      }
+
+      const pin = body.pin;
+      if (!validPin(pin)) {
+        return reply(400, { error: "أدخل كلمة مرور مدير النظام المكوّنة من 4 إلى 10 أرقام." });
+      }
+      const rate = await rateLimit(req);
+      if (rate.blocked) return reply(429, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." });
+
+      const [{ data: adminSetting, error: adminSettingError }, { data: adminSecure, error: adminSecureError }] =
+        await Promise.all([
+          db.from("school_settings").select("value").eq("key", "admin_pin").maybeSingle(),
+          db.from("student_affairs_credentials")
+            .select("pin_salt,pin_hash,source_hash,source_salt")
+            .eq("principal_type", "admin")
+            .eq("principal_name", "مدير النظام العام")
+            .maybeSingle(),
+        ]);
+      if (adminSettingError || adminSecureError) throw new Error("تعذر تحميل بيانات تحقق مدير النظام.");
+
+      const adminRecord = adminSetting?.value;
+      let pinMatches = false;
+      if (adminRecord?.hash && adminRecord?.salt) {
+        if (adminSecure &&
+            adminSecure.source_hash === adminRecord.hash &&
+            adminSecure.source_salt === adminRecord.salt) {
+          pinMatches = await verifyNewPin(pin, adminSecure.pin_salt, adminSecure.pin_hash, await getPepper());
+        } else {
+          pinMatches = await verifyExistingPin(pin, adminRecord.salt, adminRecord.hash, await getLegacyPeppers());
+        }
+      }
+      if (!pinMatches) {
+        await failedLogin(rate.key);
+        return reply(401, { error: "كلمة مرور مدير النظام غير صحيحة." });
+      }
+
+      const { data: result, error: resetError } = await db.rpc(
+        "exam_control_reset_observers",
+        { p_actor: principal.name }
+      );
+      if (resetError) throw resetError;
+      if (result?.frozen === true) {
+        return reply(423, { error: "قسم الاختبارات مجمّد. لا يمكن تصفير المراقبين حتى إعادة تفعيله.", is_frozen: true });
+      }
+      if (result?.ok !== true) throw new Error("لم يؤكد إجراء قاعدة البيانات اكتمال تصفير مراقبي الاختبارات.");
+
+      await clearFailedLogin(rate.key);
+      return reply(200, {
+        ok: true,
+        changed: result.changed === true,
+        revision: Number(result.revision || 0),
+        result,
+      });
+    } catch (error) {
+      console.error("Admin exam-observer reset failed:", error instanceof Error ? error.message : "unknown error");
+      return reply(500, { error: "تعذر تصفير مراقبي الاختبارات حالياً. لم يتم تأكيد نجاح العملية." });
+    }
+  }
+
   if (body?.action === "admin_reset_reserve_records") {
     try {
       const session = await readAuthorizedAppSession(req.headers.get("authorization"));

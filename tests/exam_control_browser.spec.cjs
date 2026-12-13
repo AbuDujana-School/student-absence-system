@@ -6,6 +6,7 @@ const APP_ORIGIN = "https://abudujana-school.github.io";
 const APP_BASE = "/student-absence-system/";
 const APP_URL = APP_ORIGIN + APP_BASE + "exam-command.html";
 const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
+const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
@@ -114,6 +115,9 @@ function attachExamDiagnostics(targetPage) {
 
 async function openExam(page, options = {}) {
   const calls = [];
+  calls.adminActions = [];
+  let cloudPayload = options.payload || EMPTY_EXAM_PAYLOAD;
+  let cloudRevision = 4;
   let saveAttempts = 0;
   let resolveFirstSaveConflict = null;
   let signalFirstSaveStarted = null;
@@ -176,6 +180,53 @@ async function openExam(page, options = {}) {
     return route.fulfill({ status: 200, contentType, body: fs.readFileSync(safePath) });
   });
 
+  await page.route(STUDENT_AFFAIRS_API_URL, async route => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "authorization, apikey, content-type"
+        },
+        body: ""
+      });
+    }
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    if (body.action === "admin_reset_exam_observers") {
+      calls.adminActions.push(body);
+      if (options.role === "teacher") {
+        return jsonResponse(route, 403, { error: "تصفير مراقبي الاختبارات متاح لمدير النظام العام فقط." });
+      }
+      if (options.adminObserverResetStatus && options.adminObserverResetStatus !== 200) {
+        return jsonResponse(route, options.adminObserverResetStatus, {
+          error: options.adminObserverResetStatus === 401
+            ? "كلمة مرور مدير النظام غير صحيحة."
+            : "تعذر التحقق من كلمة مرور مدير النظام."
+        });
+      }
+      cloudPayload = {
+        ...cloudPayload,
+        teachers: { omani: [], expat: [] },
+        assignments: null,
+        lockedCommittees: {},
+        standbyManualByPeriod: {},
+        distributionDirty: false,
+        distributionVersion: 0,
+        lastDistributedAt: null
+      };
+      cloudRevision = Math.max(cloudRevision + 1, 5);
+      return jsonResponse(route, 200, {
+        ok: true,
+        changed: true,
+        revision: cloudRevision,
+        result: { ok: true, changed: true, revision: cloudRevision }
+      });
+    }
+    return jsonResponse(route, 400, { error: "Unknown Student Affairs test action." });
+  });
+
   await page.route(API_URL, async (route) => {
     const request = route.request();
     let body = {};
@@ -203,19 +254,34 @@ async function openExam(page, options = {}) {
 
     if (body.action === "get_state") {
       return jsonResponse(route, 200, {
-        payload: options.payload || EMPTY_EXAM_PAYLOAD,
-        revision: 4,
+        payload: cloudPayload,
+        revision: cloudRevision,
         updated_at: "2026-12-09T00:00:00.000Z",
         updated_by: "fixture",
         can_manage: options.role !== "teacher" || options.canManage === true
       });
     }
 
-    if (body.action === "reset_exam_schedule" || body.action === "reset_exam_observers") {
+    if (body.action === "reset_exam_observers") {
+      return jsonResponse(route, 403, { error: "تصفير المراقبين يتطلب التحقق من كلمة مرور مدير النظام." });
+    }
+
+    if (body.action === "reset_exam_schedule") {
       if (options.role === "teacher") {
         return jsonResponse(route, 403, { error: "إدارة أمان الكنترول متاحة لمدير النظام العام فقط." });
       }
-      return jsonResponse(route, 200, { ok: true, changed: true, revision: 5 });
+      cloudPayload = {
+        ...cloudPayload,
+        examSchedule: [],
+        assignments: null,
+        lockedCommittees: {},
+        standbyManualByPeriod: {},
+        distributionDirty: false,
+        distributionVersion: 0,
+        lastDistributedAt: null
+      };
+      cloudRevision += 1;
+      return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
     if (body.action === "save_state") {
@@ -238,9 +304,11 @@ async function openExam(page, options = {}) {
           revision: 5
         });
       }
+      cloudPayload = body.payload;
+      cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
       return jsonResponse(route, 200, {
         ok: true,
-        revision: Number(body.expected_revision || 4) + 1,
+        revision: cloudRevision,
         updated_at: "2026-12-09T00:01:00.000Z"
       });
     }
@@ -927,15 +995,24 @@ test("an empty exam schedule is a valid reset state and remains editable", async
 });
 
 test("general administrator runs isolated exam reset actions from the module security tab", async ({ page }) => {
+  const fixture = buildDutySwapFixture();
   const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
-    examSchedule: [],
-    examStages: [
-      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
-      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
-      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
-    ]
+    ...fixture,
+    assignments: [
+      { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+      { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+    ],
+    lockedCommittees: {
+      "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+      "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+    },
+    standbyManualByPeriod: {
+      "2026/12/20|1": ["duty-swap-teacher-5"],
+      "2026/12/21|1": ["duty-swap-teacher-6"]
+    },
+    distributionDirty: false,
+    distributionVersion: 1,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -951,13 +1028,74 @@ test("general administrator runs isolated exam reset actions from the module sec
     }
   });
 
+  const beforeObserverReset = await page.evaluate(() => ({
+    teachers: state.teachers,
+    assignments: state.assignments,
+    lockedCommittees: state.lockedCommittees,
+    standbyManualByPeriod: state.standbyManualByPeriod,
+    examSchedule: state.examSchedule,
+    examStages: state.examStages
+  }));
+  expect(beforeObserverReset.teachers.omani.length + beforeObserverReset.teachers.expat.length).toBeGreaterThan(0);
+  expect(beforeObserverReset.examSchedule).toHaveLength(2);
+  expect(beforeObserverReset.assignments.length).toBe(2);
+  expect(beforeObserverReset.assignments.every(item => item.inv1 && item.inv2)).toBe(true);
+  expect(Object.keys(beforeObserverReset.lockedCommittees)).toHaveLength(2);
+  expect(Object.values(beforeObserverReset.standbyManualByPeriod).flat()).toHaveLength(2);
+
+  await page.locator("#btn-exam-reset-observers").click();
+  await expect(page.locator("#exam-admin-pin-modal")).toBeVisible();
+  await expect(page.locator("#exam-admin-pin-input")).toHaveAttribute("type", "password");
+  await page.locator("#exam-admin-pin-input").fill("123456");
+  await page.locator("#exam-admin-pin-submit").click();
+  await expect.poll(() => calls.adminActions.length).toBe(1);
+  expect(calls.adminActions[0]).toEqual({ action: "admin_reset_exam_observers", pin: "123456" });
+  expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
+  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+  const savedCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "{}"));
+  expect(savedCache.payload.teachers).toEqual({ omani: [], expat: [] });
+  expect(savedCache.payload.assignments).toBe(null);
+  expect(savedCache.payload.lockedCommittees).toEqual({});
+  expect(savedCache.payload.standbyManualByPeriod).toEqual({});
+  expect(savedCache.payload.examSchedule.map(exam => exam.id)).toEqual(["duty-day-one", "duty-day-two"]);
+  expect(savedCache.payload.examStages.map(stage => stage.id)).toEqual(["grade9"]);
+  await expect(page.locator("#exam-admin-pin-input")).toHaveValue("");
+
+  // The unrelated schedule-reset action retains its own existing phrase confirmation.
   await page.locator("#btn-exam-reset-schedule").click();
   await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
   await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+});
+
+test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
+      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
+      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
+    ]
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    adminObserverResetStatus: 401,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-security").click();
+  page.on("dialog", async dialog => {
+    if (dialog.type() === "confirm") await dialog.accept();
+  });
 
   await page.locator("#btn-exam-reset-observers").click();
-  await expect.poll(() => calls.filter(call => call.action === "reset_exam_observers").length).toBe(1);
-  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+  await page.locator("#exam-admin-pin-input").fill("111111");
+  await page.locator("#exam-admin-pin-submit").click();
+  await expect(page.locator("#exam-command-security-status")).toContainText("كلمة مرور مدير النظام غير صحيحة.");
+  expect(calls.adminActions).toEqual([{ action: "admin_reset_exam_observers", pin: "111111" }]);
+  expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
 });
 
 test("delegated exam managers cannot access general-administrator reset actions", async ({ page }) => {

@@ -1,5 +1,5 @@
-// 2026-12-13: rotate the offline shell and preserve quarantined Exam Control recovery snapshots.
-const CACHE_NAME = 'abudujana-app-v157';
+// 2026-12-13: rotate the offline shell for server-verified administrator password resets.
+const CACHE_NAME = 'abudujana-app-v158';
 const APP_SHELL = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261212-results-no-freeze-1',
   './exam-command-management-view.js?v=20261212-shared-grade-settings-1',
   './exam-command-dialog-views.js?v=20261212-dialog-views-1',
-  './exam-command-cloud.js?v=20261213-local-recovery-quarantine-1',
+  './exam-command-cloud.js?v=20261213-admin-password-reset-1',
   './exam-command-print-gates.js?v=20261212-print-gates-2',
   './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1'
 ];

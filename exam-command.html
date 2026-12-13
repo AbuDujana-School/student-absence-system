@@ -527,7 +527,28 @@
           <button id="btn-exam-reset-observers" type="button" class="w-full rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-3 text-xs font-black text-white">تصفير جميع مراقبي الاختبارات</button>
         </article>
       </div>
-      <div id="exam-command-security-status" class="rounded-xl border border-white/15 bg-slate-950/35 px-4 py-3 text-xs font-bold text-slate-200" role="status" aria-live="polite">لن ينفذ أي تصفير إلا بعد التأكيد الكتابي، ويُسجل الخادم العملية في سجل تدقيق الكنترول.</div>
+      <div id="exam-command-security-status" class="rounded-xl border border-white/15 bg-slate-950/35 px-4 py-3 text-xs font-bold text-slate-200" role="status" aria-live="polite">يتطلب تصفير المراقبين إدخال كلمة مرور مدير النظام والتحقق منها في الخادم. تُسجل العملية في سجل تدقيق الكنترول.</div>
+
+      <div id="exam-admin-pin-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4" role="dialog" aria-modal="true" aria-labelledby="exam-admin-pin-title">
+        <section class="w-full max-w-md rounded-2xl border border-amber-300/35 bg-slate-900 p-5 shadow-2xl space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/15 text-amber-200 text-xl">🔐</span>
+            <div>
+              <h3 id="exam-admin-pin-title" class="font-black text-white">التحقق من كلمة مرور مدير النظام</h3>
+              <p class="mt-1 text-xs leading-5 text-slate-300">أدخل كلمة المرور الحالية لمدير النظام لتأكيد تصفير قائمة مراقبي الاختبارات.</p>
+            </div>
+          </div>
+          <form id="exam-admin-pin-form" class="space-y-3">
+            <label for="exam-admin-pin-input" class="block text-xs font-bold text-slate-200">كلمة مرور مدير النظام</label>
+            <input id="exam-admin-pin-input" name="admin-password" type="password" inputmode="numeric" pattern="[0-9]{4,10}" minlength="4" maxlength="10" autocomplete="current-password" required dir="ltr" class="w-full rounded-xl border border-slate-600 bg-white px-4 py-3 text-center text-lg font-black tracking-[.3em] text-slate-900 placeholder:text-slate-400 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300/30" placeholder="••••••" />
+            <p id="exam-admin-pin-error" class="min-h-5 text-xs font-bold text-rose-300" role="alert" aria-live="assertive"></p>
+            <div class="flex gap-2 pt-1">
+              <button id="exam-admin-pin-cancel" type="button" class="flex-1 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-bold text-slate-200 hover:bg-white/15">إلغاء</button>
+              <button id="exam-admin-pin-submit" type="submit" class="flex-1 rounded-xl bg-amber-500 px-4 py-3 text-sm font-black text-slate-950 hover:bg-amber-400">تحقق وتصفير المراقبين</button>
+            </div>
+          </form>
+        </section>
+      </div>
     </section>
 
     <!-- Official editable exam schedule: manager-only -->
@@ -1188,7 +1209,7 @@
 <script src="./exam-command-results-view.js?v=20261212-results-no-freeze-1"></script>
 <script src="./exam-command-management-view.js?v=20261212-shared-grade-settings-1"></script>
 <script src="./exam-command-dialog-views.js?v=20261212-dialog-views-1"></script>
-<script src="./exam-command-cloud.js?v=20261213-local-recovery-quarantine-1"></script>
+<script src="./exam-command-cloud.js?v=20261213-admin-password-reset-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1"></script>
 <script src="./exam-command-print-gates.js?v=20261212-print-gates-2"></script>
 <script>
