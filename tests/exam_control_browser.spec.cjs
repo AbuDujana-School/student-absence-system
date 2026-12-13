@@ -205,7 +205,7 @@ async function openExam(page, options = {}) {
         distributionVersion: 0,
         lastDistributedAt: null
       };
-      cloudRevision = 5;
+      cloudRevision = Math.max(cloudRevision + 1, 5);
       return jsonResponse(route, 200, {
         ok: true,
         changed: true,
@@ -259,7 +259,18 @@ async function openExam(page, options = {}) {
       if (options.role === "teacher") {
         return jsonResponse(route, 403, { error: "إدارة أمان الكنترول متاحة لمدير النظام العام فقط." });
       }
-      return jsonResponse(route, 200, { ok: true, changed: true, revision: 5 });
+      cloudPayload = {
+        ...cloudPayload,
+        examSchedule: [],
+        assignments: null,
+        lockedCommittees: {},
+        standbyManualByPeriod: {},
+        distributionDirty: false,
+        distributionVersion: 0,
+        lastDistributedAt: null
+      };
+      cloudRevision += 1;
+      return jsonResponse(route, 200, { ok: true, changed: true, revision: cloudRevision });
     }
 
     if (body.action === "save_state") {
@@ -282,9 +293,11 @@ async function openExam(page, options = {}) {
           revision: 5
         });
       }
+      cloudPayload = body.payload;
+      cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
       return jsonResponse(route, 200, {
         ok: true,
-        revision: Number(body.expected_revision || 4) + 1,
+        revision: cloudRevision,
         updated_at: "2026-12-09T00:01:00.000Z"
       });
     }
@@ -986,9 +999,16 @@ test("general administrator runs isolated exam reset actions from the module sec
     }
   });
 
-  await page.locator("#btn-exam-reset-schedule").click();
-  await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
-  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+  await runDistributionThroughManager(page);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && Array.isArray(call.payload?.assignments) && call.payload.assignments.length > 0
+  ), { timeout: 30000 }).toBe(true);
+  const beforeObserverReset = calls.filter(call =>
+    call.action === "save_state" && Array.isArray(call.payload?.assignments) && call.payload.assignments.length > 0
+  ).at(-1).payload;
+  expect(beforeObserverReset.teachers.omani.length + beforeObserverReset.teachers.expat.length).toBeGreaterThan(0);
+  expect(beforeObserverReset.examSchedule).toHaveLength(2);
+  expect(beforeObserverReset.assignments.length).toBeGreaterThan(0);
 
   await page.locator("#btn-exam-reset-observers").click();
   await expect(page.locator("#exam-admin-pin-modal")).toBeVisible();
@@ -1002,9 +1022,16 @@ test("general administrator runs isolated exam reset actions from the module sec
   const savedCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "{}"));
   expect(savedCache.payload.teachers).toEqual({ omani: [], expat: [] });
   expect(savedCache.payload.assignments).toBe(null);
+  expect(savedCache.payload.lockedCommittees).toEqual({});
+  expect(savedCache.payload.standbyManualByPeriod).toEqual({});
   expect(savedCache.payload.examSchedule.map(exam => exam.id)).toEqual(["duty-day-one", "duty-day-two"]);
   expect(savedCache.payload.examStages.map(stage => stage.id)).toEqual(["grade9"]);
   await expect(page.locator("#exam-admin-pin-input")).toHaveValue("");
+
+  // The unrelated schedule-reset action retains its own existing phrase confirmation.
+  await page.locator("#btn-exam-reset-schedule").click();
+  await expect.poll(() => calls.filter(call => call.action === "reset_exam_schedule").length).toBe(1);
+  await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
 });
 
 test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
