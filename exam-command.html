@@ -561,6 +561,39 @@
           </div>
         </div>
         <div id="schedule-exam-rows" class="space-y-2"></div>
+        <section id="schedule-grade12-manual-entry" class="hidden rounded-2xl border border-blue-300/40 bg-blue-950/35 p-4 space-y-3" aria-labelledby="schedule-grade12-manual-title">
+          <div>
+            <h4 id="schedule-grade12-manual-title" class="text-base font-black text-blue-100">إدخال اختبار جديد للصف الثاني عشر</h4>
+            <p class="mt-1 text-xs leading-6 text-blue-100/80">أدخل المادة والتاريخ ووقت البداية والنهاية بنفسك. لن يُستخدم تاريخ 30 ديسمبر أو وقت افتراضي تلقائياً.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label class="block text-xs font-bold text-blue-50">المادة / نوع الاختبار
+              <input id="grade12-new-exam-subject" type="text" maxlength="120" autocomplete="off" placeholder="اكتب مادة الاختبار" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-sm font-bold" />
+            </label>
+            <label class="block text-xs font-bold text-blue-50">تاريخ الاختبار
+              <input id="grade12-new-exam-date" type="date" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-sm font-bold" />
+            </label>
+            <label class="block text-xs font-bold text-blue-50">وقت البداية
+              <input id="grade12-new-exam-start" type="time" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-sm font-bold" />
+            </label>
+            <label class="block text-xs font-bold text-blue-50">وقت النهاية
+              <input id="grade12-new-exam-end" type="time" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-sm font-bold" />
+            </label>
+            <label class="block text-xs font-bold text-blue-50 sm:col-span-2 lg:col-span-1">الفترة
+              <select id="grade12-new-exam-period" class="mt-1 w-full rounded-xl bg-white text-slate-900 px-3 py-3 text-sm font-bold">
+                <option value="auto">تلقائي حسب الوقت</option>
+                <option value="1">الفترة الأولى</option>
+                <option value="2">الفترة الثانية</option>
+                <option value="3">الفترة الثالثة</option>
+              </select>
+            </label>
+          </div>
+          <p id="schedule-grade12-manual-status" class="text-xs font-bold text-blue-100" role="status" aria-live="polite">لن يضاف الاختبار إلى الجدول حتى تُكمل الحقول المطلوبة.</p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button id="btn-cancel-grade12-manual-entry" type="button" class="rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 text-white px-4 py-2.5 text-xs font-bold">إلغاء</button>
+            <button id="btn-confirm-grade12-manual-entry" type="button" class="rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 text-xs font-black">إضافة الاختبار إلى الجدول</button>
+          </div>
+        </section>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
           <p id="schedule-save-status" class="text-xs text-slate-300">التعديلات تحفظ في قاعدة بيانات الكنترول.</p>
           <button id="btn-schedule-save" type="button" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 font-black">حفظ الجدول الرسمي</button>
@@ -1536,6 +1569,7 @@
     // =========================================================================
     let scheduleEditorBaseline = null;
     let scheduleManagerStageId = 'grade9';
+    let grade12ManualEntryOpen = false;
     function findScheduleConflicts(committees) {
       const conflicts = [];
       for (let i = 0; i < committees.length; i++) {
@@ -1899,11 +1933,29 @@
         showToast('حدد عدد شعب هذه المرحلة من بطاقة إعداد المرحلة أولاً، ثم أضف الاختبارات.', 'warning');
         return;
       }
+      if (stage.id === 'grade12') {
+        grade12ManualEntryOpen = true;
+        renderScheduleManager();
+        const fields = {
+          subject: document.getElementById('grade12-new-exam-subject'),
+          date: document.getElementById('grade12-new-exam-date'),
+          start: document.getElementById('grade12-new-exam-start'),
+          end: document.getElementById('grade12-new-exam-end'),
+          period: document.getElementById('grade12-new-exam-period')
+        };
+        Object.values(fields).forEach(field => { if (field) field.value = ''; });
+        if (fields.period) fields.period.value = 'auto';
+        document.getElementById('schedule-grade12-manual-status').textContent =
+          'أدخل المادة والتاريخ ووقت البداية والنهاية يدوياً، ثم أضف الاختبار واضغط حفظ الجدول الرسمي.';
+        fields.subject?.focus();
+        document.getElementById('schedule-grade12-manual-entry')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       const used = new Set(state.examSchedule.map(ex => ex.id));
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
       const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
-      let date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
@@ -1912,6 +1964,48 @@
       const row = document.querySelector('[data-exam-id="' + id + '"]');
       row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       row?.querySelector('[data-field="subject"]')?.focus();
+    }
+
+    function addGrade12ManualExam() {
+      if (!requireExamManageAccess()) return;
+      const stage = state.examStages.find(item => item.id === 'grade12');
+      if (!stage || !Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length) {
+        showToast('حدد عدد شعب الصف الثاني عشر من بطاقة إعداد المرحلة أولاً.', 'warning');
+        return;
+      }
+      const subject = String(document.getElementById('grade12-new-exam-subject')?.value || '').trim();
+      const dateInput = String(document.getElementById('grade12-new-exam-date')?.value || '').trim();
+      const date = dateInput.replace(/-/g, '/');
+      const start = String(document.getElementById('grade12-new-exam-start')?.value || '').trim();
+      const end = String(document.getElementById('grade12-new-exam-end')?.value || '').trim();
+      const periodValue = String(document.getElementById('grade12-new-exam-period')?.value || 'auto');
+      const startMin = scheduleTimeMinutes(start);
+      const endMin = scheduleTimeMinutes(end);
+      const status = document.getElementById('schedule-grade12-manual-status');
+      const invalid = !subject || !/^\d{4}\/\d{2}\/\d{2}$/.test(date) ||
+        !Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin;
+      if (invalid) {
+        if (status) status.textContent = 'أكمل المادة والتاريخ ووقت البداية والنهاية، وتأكد أن وقت النهاية بعد البداية.';
+        showToast('بيانات اختبار الثاني عشر غير مكتملة أو أن وقت النهاية لا يتجاوز البداية.', 'warning');
+        return;
+      }
+      const used = new Set(state.examSchedule.map(ex => ex.id));
+      let sequence = 1;
+      let id = 'g12_manual_' + sequence;
+      while (used.has(id)) id = 'g12_manual_' + (++sequence);
+      state.examSchedule.push({
+        id, stageId: 'grade12', grade: stage.label,
+        day: scheduleDateDay(date), date, start, end, startMin, endMin,
+        hours: (endMin - startMin) / 60,
+        subject, periodId: periodValue === 'auto' ? '' : periodValue,
+        subjKeys: [subject]
+      });
+      state.examSchedule.sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
+      ExamConfig.replaceSchedule(state.examSchedule);
+      grade12ManualEntryOpen = false;
+      renderScheduleManager();
+      renderDashboard();
+      showToast('أُضيف الاختبار بموعده الذي حددته. اضغط «حفظ الجدول الرسمي» لاعتماده سحابياً.', 'success');
     }
 
     function updateScheduleStage(id) {
@@ -2053,6 +2147,11 @@
     document.getElementById('btn-back-school')?.addEventListener('click', () => window.location.assign('./exam-command.html?mode=viewer'));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
     document.getElementById('btn-schedule-add-exam').addEventListener('click', addScheduleExam);
+    document.getElementById('btn-confirm-grade12-manual-entry').addEventListener('click', addGrade12ManualExam);
+    document.getElementById('btn-cancel-grade12-manual-entry').addEventListener('click', () => {
+      grade12ManualEntryOpen = false;
+      renderScheduleManager();
+    });
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
       const removeExam = event.target.closest('[data-remove-exam]');
@@ -2206,6 +2305,7 @@
       if (!button) return;
       captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
+      if (scheduleManagerStageId !== 'grade12') grade12ManualEntryOpen = false;
       renderScheduleManager();
       updateScheduleConflictFeedback();
     });
