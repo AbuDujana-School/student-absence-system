@@ -634,10 +634,10 @@ function buildReleaseMapForEvents(events, assignments) {
 }
 
 function getTeacherStageIds(teacherObj) {
-  const fields = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
-  for (const field of fields) {
-    if (!teacherObj || !Object.prototype.hasOwnProperty.call(teacherObj, field)) continue;
-    const raw = teacherObj[field];
+  // stageIds is the dedicated Exam Control scope property introduced for this
+  // module. Do not reinterpret older "stages", "grades" or school-class fields.
+  if (teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, 'stageIds')) {
+    const raw = teacherObj.stageIds;
     if (Array.isArray(raw)) return raw.map(item => {
       const value = item && typeof item === 'object'
         ? (item.id ?? item.stageId ?? item.gradeId ?? item.label ?? item.grade ?? item.name)
@@ -648,8 +648,8 @@ function getTeacherStageIds(teacherObj) {
     if (raw && typeof raw === 'object') return Object.keys(raw).filter(key => raw[key] === true);
     return [];
   }
-  // Legacy teacher records stay in the core grades 9–11 pool. Grade 12 is
-  // excluded unless the administrator explicitly adds it to the teacher scope.
+  // Existing school teacher records have no Exam Control stage scope. Keep
+  // them eligible for grades 9–11 only; grade 12 requires explicit opt-in.
   return ['grade9','grade10','grade11'];
 }
 
