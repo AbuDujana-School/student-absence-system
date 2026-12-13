@@ -4286,6 +4286,9 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
 
 
 /* Confirmation dialogs must remain above the full-screen distribution manager. */
+body.edm-manager-open #toast-container {
+  z-index: 1250 !important;
+}
 body.edm-manager-open #modal-confirm {
   z-index: 1300 !important;
 }
