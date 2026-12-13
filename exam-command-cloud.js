@@ -4,6 +4,7 @@
 // Local files, localhost, preview deployments, and forks fail closed.
 const EXAM_CONTROL_IS_PREVIEW = location.hostname !== "abudujana-school.github.io" || !/^\/student-absence-system(?:\/|$)/.test(location.pathname);
 const EXAM_CONTROL_API = 'https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control';
+const STUDENT_AFFAIRS_API = EXAM_CONTROL_API.replace("/exam-control", "/student-affairs");
 const EXAM_CONTROL_API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
 let examCloudAccess = null;
 let examCloudRevision = 0;
@@ -577,19 +578,24 @@ async function executeExamControlReset(kind) {
       message: 'سيتم إفراغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. ستبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.'
     },
     observers: {
-      action: 'reset_exam_observers',
-      phrase: 'تصفير المراقبين',
       title: 'تصفير قائمة مراقبي الاختبارات النهائية',
-      message: 'سيتم حذف قائمة المراقبين وتكليفاتهم وأقفالهم من كنترول الاختبارات فقط. لن يُحذف أي معلم من دليل المدرسة، ولن يتغير جدول الاختبارات.'
+      message: 'سيتم حذف أسماء المراقبين من قائمة الكنترول وتكليفاتهم وأقفالهم واحتياطهم فقط. سيبقى دليل معلمي المدرسة وجدول الاختبارات وجميع سجلات تطبيق المدرسة كما هي.'
     }
   };
   const item = actions[kind];
   if (!item) return;
-  if (!window.confirm(item.title + '\\n\\n' + item.message + '\\n\\nهذا الإجراء لا يمكن التراجع عنه من داخل الكنترول.')) return;
-  const typed = window.prompt('للتأكيد اكتب العبارة التالية كما هي:\\n' + item.phrase);
-  if (typed !== item.phrase) {
-    showToast('لم يتم تنفيذ التصفير؛ عبارة التأكيد غير مطابقة.', 'warning');
-    return;
+  if (!window.confirm(item.title + '\n\n' + item.message + '\n\nهذا الإجراء لا يمكن التراجع عنه من داخل الكنترول.')) return;
+
+  let adminPin = '';
+  if (kind === 'schedule') {
+    const typed = window.prompt('للتأكيد اكتب العبارة التالية كما هي:\n' + item.phrase);
+    if (typed !== item.phrase) {
+      showToast('لم يتم تنفيذ التصفير؛ عبارة التأكيد غير مطابقة.', 'warning');
+      return;
+    }
+  } else {
+    adminPin = await requestExamAdminPin();
+    if (!adminPin) return;
   }
 
   const status = document.getElementById('exam-command-security-status');
@@ -608,7 +614,10 @@ async function executeExamControlReset(kind) {
       }
     }
 
-    const result = await examControlRequest(item.action);
+    const result = kind === 'observers'
+      ? await resetExamObserversWithAdminPin(adminPin)
+      : await examControlRequest(item.action);
+    adminPin = '';
     if (result.ok !== true) throw new Error('لم يؤكد الخادم إتمام عملية التصفير.');
     const suffix = result.changed === false
       ? ' لم تكن هناك بيانات سابقة تحتاج إلى تصفير.'
@@ -627,13 +636,14 @@ async function executeExamControlReset(kind) {
     switchTab('security');
     if (status) status.textContent = item.title + ' بنجاح.' + suffix;
   } catch (error) {
+    adminPin = '';
     if (status) status.textContent = error.message || 'تعذر تنفيذ عملية التصفير.';
     showToast(status?.textContent || 'تعذر تنفيذ عملية التصفير.', 'error');
   } finally {
+    adminPin = '';
     buttons.forEach(button => { button.disabled = false; });
   }
 }
-
 async function revalidateExamAccess() {
   if (!examCloudAccess || document.visibilityState === 'hidden') return;
   if (Date.now() - lastExamAccessCheckAt < 20000) return;
