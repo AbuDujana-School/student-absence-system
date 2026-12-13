@@ -6398,6 +6398,82 @@ test("default correction-release policy permits two stage entitlements on the sa
 });
 
 
+test("computed correction-release map keeps each department entitlement scoped to its exam stage", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await waitForExamCloudBootSync(page);
+  const savesBeforeInspection = calls.filter(call => call.action === "save_state").length;
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
+    ];
+    const exam = {
+      uid: "stage-token-science-grade12",
+      examId: "stage-token-science-grade12",
+      id: "stage-token-science-grade12",
+      date: "2026/12/20",
+      day: "الأحد",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      subject: "الكيمياء",
+      subjKeys: ["الكيمياء"],
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      periodId: "1"
+    };
+    const legacyScienceTeacher = {
+      id: "legacy-science-teacher",
+      name: "معلم علوم للصفوف 9–11",
+      subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)",
+      directoryGroup: "science",
+      excludedDates: []
+    };
+    const grade12ScienceTeacher = {
+      ...legacyScienceTeacher,
+      id: "grade12-science-teacher",
+      name: "معلم علوم للصف الثاني عشر",
+      stageIds: ["grade12"]
+    };
+    const plan = ConstraintValidator.buildReleaseMap(
+      [exam],
+      [legacyScienceTeacher, grade12ScienceTeacher]
+    );
+    const releaseDate = plan.scheduleRows.find(row =>
+      row.groupId === "science" && row.stageId === "grade12"
+    )?.releaseDate;
+    const tokens = [...(plan.releaseMap[releaseDate] || [])];
+    return {
+      ok: plan.ok,
+      releaseDate,
+      tokens,
+      legacyServesGrade12: teacherServesReleaseStage(legacyScienceTeacher, "grade12"),
+      optedInServesGrade12: teacherServesReleaseStage(grade12ScienceTeacher, "grade12"),
+      legacyBlocked: ConstraintValidator.isGradingReleaseDay(
+        legacyScienceTeacher, releaseDate, plan.releaseMap
+      ),
+      optedInBlocked: ConstraintValidator.isGradingReleaseDay(
+        grade12ScienceTeacher, releaseDate, plan.releaseMap
+      )
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.releaseDate).toBe("2026/12/21");
+  expect(result.tokens).toContain("__release_group__:science|grade12");
+  expect(result.tokens).toContain("الكيمياء");
+  expect(result.legacyServesGrade12).toBe(false);
+  expect(result.optedInServesGrade12).toBe(true);
+  expect(result.legacyBlocked).toBe(false);
+  expect(result.optedInBlocked).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeInspection);
+});
+
+
 test("additional standby availability is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
   const teachers = Array.from({ length: 7 }, (_, index) => ({
     id: "period-pool-" + (index + 1),
