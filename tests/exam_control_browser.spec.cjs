@@ -5929,3 +5929,91 @@ test("general release planner moves a department off a high-demand next exam day
   expect(result.movedEvents).toBeGreaterThan(0);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
+
+
+test("subject specialists who cannot cover every committee remain in the compatible standby pool", async ({ page }) => {
+  const teachers = [
+    ...Array.from({ length: 4 }, (_, index) => ({
+      id: "mixed-general-" + (index + 1), name: "مراقب عام " + (index + 1),
+      nat: index % 2 ? "وافد" : "عماني", subject: "أخصائي",
+      directoryGroup: "specialists", excludedDates: []
+    })),
+    { id: "mixed-math-reserve", name: "معلم الرياضيات", nat: "عماني", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] },
+    { id: "mixed-english-reserve", name: "معلم الإنجليزية", nat: "وافد", subject: "اللغة الإنجليزية", directoryGroup: "english", excludedDates: [] }
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "mixed-standby-math", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "mixed-standby-english", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480,
+        endMin: 600, hours: 2, subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"]
+      }
+    ],
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    distributionDirty: true,
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع" }];
+    state.standbyManualByPeriod = {};
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const byId = new Map(roster.map(item => [item.id, item]));
+    const general = ["mixed-general-1", "mixed-general-2", "mixed-general-3", "mixed-general-4"];
+    const committee = (uid, subject, keys, firstId, secondId) => ({
+      uid, date: "2026/12/20", stageId: "grade9", grade: "تاسع",
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject, subjKeys: keys,
+      inv1: { ...byId.get(firstId) }, inv2: { ...byId.get(secondId) }
+    });
+    const committees = [
+      committee("mixed-math", "الرياضيات", ["الرياضيات"], general[0], general[1]),
+      committee("mixed-english", "اللغة الإنجليزية", ["اللغة الإنجليزية"], general[2], general[3])
+    ];
+    const stats = roster.map(teacher => ({
+      ...teacher,
+      hours: general.includes(teacher.id) ? 2 : 0,
+      daysSet: new Set(general.includes(teacher.id) ? ["2026/12/20"] : []),
+      standbyPeriods: [],
+      standbyDates: [],
+      slots: []
+    }));
+    const plan = buildStandbyPlan(committees, stats, {});
+    const entry = plan.byPeriod["2026/12/20|1"];
+    const selected = entry?.teachers?.[0];
+    const selectedTeacher = selected ? byId.get(selected.id) : null;
+    return {
+      ok: plan.ok,
+      selectedId: selected?.id || null,
+      selectedSubject: selectedTeacher?.subject || null,
+      canCoverMath: selectedTeacher ? !ConstraintValidator.isSubjectConflict(selectedTeacher, committees[0]) : false,
+      canCoverEnglish: selectedTeacher ? !ConstraintValidator.isSubjectConflict(selectedTeacher, committees[1]) : false,
+      mathTeacherConflict: ConstraintValidator.isSubjectConflict(byId.get("mixed-math-reserve"), committees[0]),
+      englishTeacherConflict: ConstraintValidator.isSubjectConflict(byId.get("mixed-english-reserve"), committees[1])
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(["mixed-math-reserve", "mixed-english-reserve"]).toContain(result.selectedId);
+  expect(result.canCoverMath || result.canCoverEnglish).toBe(true);
+  expect(result.mathTeacherConflict).toBe(true);
+  expect(result.englishTeacherConflict).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
