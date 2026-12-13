@@ -215,8 +215,11 @@ function isGrade12OnlyTeacher(teacher) {
 }
 
 function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
-  return [...new Set((Array.isArray(assignments) ? assignments : [])
+  const activeGrade12Ids = new Set(getActiveCommittees()
     .filter(isGrade12CommitteeRecord)
+    .map(item => String(item.uid)));
+  return [...new Set((Array.isArray(assignments) ? assignments : [])
+    .filter(item => isGrade12CommitteeRecord(item) && activeGrade12Ids.has(String(item.uid)))
     .flatMap(item => [item.inv1?.id, item.inv2?.id])
     .filter(Boolean)
     .map(String))];
@@ -600,6 +603,7 @@ function getTeacherStageIds(teacherObj) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
+  if (isGrade12OnlyTeacher(teacherObj) && isGrade12CommitteeRecord({ stageId })) return true;
   if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true &&
       isGrade12OnlyTeacher(teacherObj) &&
       !isGrade12CommitteeRecord({ stageId })) return true;
