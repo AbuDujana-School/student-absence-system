@@ -1,5 +1,5 @@
 // 2026-12-13: rotate the offline shell for the schedule-aware Exam Control release planner.
-const CACHE_NAME = 'abudujana-app-v162';
+const CACHE_NAME = 'abudujana-app-v163';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,7 +23,7 @@ const STARTUP_ASSETS = [
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261213-general-release-proposal-1',
-  './exam-command-core.js?v=20261212-command-settings-1',
+  './exam-command-core.js?v=20261213-teacher-stage-scope-2',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261213-general-release-proposal-3',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
