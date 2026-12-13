@@ -5998,6 +5998,8 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(waMessage).not.toContain("معلم غير موجود");
   console.log("[synthetic-75-audit-step] daily WhatsApp message passed");
 
+  await page.locator("#btn-close-print-center").click();
+  await expect(page.locator("#modal-print-center")).toBeHidden();
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   const detail = page.locator("#modal-print-center details").first();
