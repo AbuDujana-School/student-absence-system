@@ -1611,6 +1611,12 @@
         })).sort((a,b) => String(a.id).localeCompare(String(b.id))),
         lockedCommittees: state.lockedCommittees || {},
         standbyManualByPeriod: state.standbyManualByPeriod || {},
+        savedAssignments: (state.assignments || []).map(item => ({
+          uid: item.uid,
+          inv1Id: item.inv1?.id || null,
+          inv2Id: item.inv2?.id || null
+        })).sort((a,b) => String(a.uid).localeCompare(String(b.uid))),
+        distributionVersion: state.distributionVersion || 0,
         gradingReleasePolicy: state.gradingReleasePolicy || {},
         distributionPolicy: state.distributionPolicy || {}
       };
