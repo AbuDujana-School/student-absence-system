@@ -67,7 +67,7 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
       }
       if (rawSelection.mode !== "date" ||
           typeof rawSelection.releaseDate !== "string" ||
-          !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(rawSelection.releaseDate)) return false;
+          !/^\d{4}\/\d{2}\/\d{2}$/.test(rawSelection.releaseDate)) return false;
       const [year, month, day] = rawSelection.releaseDate.split("/").map(Number);
       const date = new Date(Date.UTC(year, month - 1, day));
       if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
