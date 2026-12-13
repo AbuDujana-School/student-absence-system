@@ -194,8 +194,9 @@
         '</strong><span>الاحتياط الأساسي: ' + period.teachers.length + '/' + period.stageIds.length +
         (issue ? ' • يحتاج معالجة' : '') + '</span></div><p>' +
         (names || 'لم يكتمل تعيين الاحتياط الأساسي بعد') + '</p>' +
-        '<div class="edm-additional-standby"><strong>الاحتياط الإضافي المتاح (لا يدخل في العدد المطلوب):</strong><p>' +
-        (additional || 'لا يوجد احتياط إضافي مؤهل لهذه الفترة') + '</p></div></div>';
+        '<details class="edm-additional-standby"><summary>الاحتياط الإضافي المتاح: ' +
+        period.additionalTeachers.length + ' معلم (لا يدخل في العدد المطلوب)</summary><p>' +
+        (additional || 'لا يوجد احتياط إضافي مؤهل لهذه الفترة') + '</p></details></div>';
     }).join('');
   }
 
