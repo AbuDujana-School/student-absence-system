@@ -11,6 +11,9 @@ const AllocationEngine = {
 
     const isAfternoon = c => c.startMin >= 600;
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
+    // Reuse the canonical day index throughout fairness passes without changing
+    // date ordering, candidate ordering, or any fairness weights.
+    const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
     const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * 2, 0);
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
     const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
@@ -22,7 +25,7 @@ const AllocationEngine = {
       const tm = teacherMap[t.id];
       tm.hours += c.hours;
       tm.daysSet.add(c.date);
-      tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDates.indexOf(c.date));
+      tm.maxDayIdx = Math.max(tm.maxDayIdx, (activeDateIndex.get(c.date) ?? -1));
       if (isAfternoon(c)) tm.afternoonCount++;
       tm.slots.push(c);
     }
@@ -77,7 +80,7 @@ const AllocationEngine = {
       !hasSameDay(teacherMap[teacher.id], c);
 
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
-      const curDayIdx = activeDates.indexOf(c.date);
+      const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
       // Hard constraints: no same-day double duty, no subject conflict, no excuse,
       // and no monitoring on the teacher's next-day correction release.
@@ -130,7 +133,7 @@ const AllocationEngine = {
       const t = teacherMap[id];
       t.hours = t.slots.reduce((s, x) => s + x.hours, 0);
       t.daysSet = new Set(t.slots.map(x => x.date));
-      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, activeDates.indexOf(x.date)), -1);
+      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, (activeDateIndex.get(x.date) ?? -1)), -1);
       t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
     };
 
@@ -246,7 +249,7 @@ const AllocationEngine = {
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
-        if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
+        if ((activeDateIndex.get(cLate.date) ?? -1) !== lateT.maxDayIdx) continue;
         if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || !teacherServesReleaseStage(earlyT, cLate.stageId || cLate.grade) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
@@ -254,7 +257,7 @@ const AllocationEngine = {
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
-          if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
+          if ((activeDateIndex.get(cEarly.date) ?? -1) >= lateT.maxDayIdx - 1) continue;
           if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || !teacherServesReleaseStage(lateT, cEarly.stageId || cEarly.grade) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
@@ -390,11 +393,11 @@ const AllocationEngine = {
               if (combinedDelta >= bestDelta) continue;
 
               const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
+                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
                 activeDates.indexOf(cHigh.date)
               );
               const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => activeDates.indexOf(s.date)),
+                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => (activeDateIndex.get(s.date) ?? -1)),
                 activeDates.indexOf(cLow.date)
               );
               const nextHourSpread = spreadAfterExchange(hourCounts,
