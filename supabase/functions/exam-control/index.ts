@@ -31,6 +31,20 @@ function bearerToken(header: string | null): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
+function gradingReleaseDecisionSignature(value: unknown): string {
+  const decisions = isPlainObject(value) ? value : {};
+  const signature = Object.keys(decisions).sort().map((key) => {
+    const decision = decisions[key];
+    if (!isPlainObject(decision)) return [key, null, null];
+    return [
+      key,
+      decision.status,
+      decision.status === "release" ? decision.date : null,
+    ];
+  });
+  return JSON.stringify(signature);
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -221,6 +235,30 @@ async function handle(req: Request): Promise<Response> {
       const expectedRevision = body.expected_revision;
       if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         return reply(400, { error: "رقم إصدار البيانات غير صالح." });
+      }
+
+      // Release dates directly remove teachers from the invigilation pool.
+      // Only the authenticated general administrator may change those decisions;
+      // other granted exam managers may still save unrelated control settings.
+      const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+      if (currentError) throw new Error("Unable to verify current exam-control release decisions");
+      const currentRevision = Number(current?.revision || 0);
+      if (currentRevision !== expectedRevision) {
+        return reply(409, {
+          error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل إجراء أي تعديل.",
+          revision: currentRevision,
+        });
+      }
+      if (!principal.isGeneralAdmin) {
+        const currentPayload = isPlainObject(current?.payload) ? current.payload : {};
+        const currentDecisions = currentPayload.gradingReleaseDecisions;
+        const requestedDecisions = body.payload.gradingReleaseDecisions;
+        if (gradingReleaseDecisionSignature(requestedDecisions) !==
+            gradingReleaseDecisionSignature(currentDecisions)) {
+          return reply(403, {
+            error: "تحديد أو تعديل تفريغ المواد للتصحيح متاح لمدير النظام العام فقط.",
+          });
+        }
       }
 
       const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
