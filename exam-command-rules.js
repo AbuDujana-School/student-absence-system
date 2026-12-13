@@ -201,10 +201,20 @@ function getCoreDistributionCommittees(committees = getActiveCommittees()) {
   return (Array.isArray(committees) ? committees : []).filter(item => !isGrade12CommitteeRecord(item));
 }
 
+function isTeacherAssignedToAnyGrade12(teacherId) {
+  const id = String(teacherId || '');
+  if (!id) return false;
+  return (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
+    isGrade12CommitteeRecord(item) &&
+    (String(item.inv1?.id || '') === id || String(item.inv2?.id || '') === id)
+  );
+}
+
 function isGrade12OnlyTeacher(teacher) {
   if (!teacher || typeof teacher !== 'object') return false;
   const id = String(teacher.id || '');
   if (id && (state.grade12DedicatedTeacherIds || []).map(String).includes(id)) return true;
+  if (id && isTeacherAssignedToAnyGrade12(id)) return true;
   if (teacher.grade12Only === true || teacher.grade12Dedicated === true ||
       teacher.isGrade12Teacher === true || String(teacher.examStageId || '') === 'grade12') return true;
   const scope = getTeacherStageIds(teacher);
@@ -603,10 +613,10 @@ function getTeacherStageIds(teacherObj) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
-  if (isGrade12OnlyTeacher(teacherObj) && isGrade12CommitteeRecord({ stageId })) return true;
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true &&
-      isGrade12OnlyTeacher(teacherObj) &&
-      !isGrade12CommitteeRecord({ stageId })) return true;
+  if (isGrade12OnlyTeacher(teacherObj)) {
+    if (isGrade12CommitteeRecord({ stageId })) return true;
+    return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
+  }
   const values = getTeacherStageIds(teacherObj);
   const stage = (state.examStages || []).find(item =>
     String(item.id) === String(stageId) || String(item.label) === String(stageId));
