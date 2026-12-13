@@ -4562,7 +4562,7 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
 });
 
 test("correction release is chosen independently for each subject and stage", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture(), url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const savesBeforeRules = calls.filter(call => call.action === "save_state").length;
 
