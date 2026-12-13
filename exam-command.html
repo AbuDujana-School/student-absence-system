@@ -1238,6 +1238,10 @@
       g11ClassSettings: {},
       releaseMap: {},
       gradingReleaseSchedule: [],
+      gradingReleasePlanOk: true,
+      gradingReleaseUnresolved: [],
+      gradingReleasePolicy: { allowCombineStageEntitlements: true, minimumGapScheduledDays: 2 },
+      pendingDistributionProposal: null,
       lockedCommittees: {},
       auditLog: [],
       distributionDirty: false,
@@ -1269,6 +1273,7 @@
           standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
+          gradingReleasePolicy: state.gradingReleasePolicy,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1399,7 +1404,14 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Official invigilation rule: next-day correction release cannot be disabled.
+        state.enableGradingRelease = true; // Official invigilation rule: correction release cannot be disabled.
+        if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
+          state.gradingReleasePolicy = {
+            allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements !== false,
+            minimumGapScheduledDays: Math.max(2, Math.min(10, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2))
+          };
+        }
+        state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
         if (typeof parsed.distributionVersion === 'number') state.distributionVersion = parsed.distributionVersion;
@@ -1444,9 +1456,11 @@
     function recomputeDerivedState() {
       const committees = state.assignments || [];
       refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
-      const { releaseMap, scheduleRows } = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
-      state.releaseMap = releaseMap;
-      state.gradingReleaseSchedule = scheduleRows;
+      const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
+      state.releaseMap = releasePlan.releaseMap;
+      state.gradingReleaseSchedule = releasePlan.scheduleRows;
+      state.gradingReleasePlanOk = releasePlan.ok === true;
+      state.gradingReleaseUnresolved = releasePlan.unresolved || [];
 
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
@@ -1573,6 +1587,7 @@
       // Keep the manager gate, but invalidate the plan after every teacher-data
       // change, including before the first allocation exists.
       state.lastOptimizationDiagnostics = null;
+      state.pendingDistributionProposal = null;
       state.distributionDirty = true;
       if (reason) logAudit('تعديل بيانات', `${reason} (التوزيع يحتاج إعادة احتساب)`);
       StorageManager.save();
