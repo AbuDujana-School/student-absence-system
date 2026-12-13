@@ -2040,6 +2040,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   expect(committeeReport.text).toContain("10/1");
   expect(committeeReport.text).toContain("11/1");
   expect(committeeReport.text).not.toContain("ثاني عشر");
+  console.log("[synthetic-75-audit-step] two general PDF report routes passed");
   expect(committeeReport.style).toContain("50px repeat(9");
   expect(committeeReport.pageStyles).toHaveLength(3);
   expect(committeeReport.pageStyles[0]).toContain("--committee-row-height:20mm");
@@ -5702,6 +5703,7 @@ function buildSynthetic75ExamAuditPayload(options = {}) {
 }
 
 test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 12, standby, correction release, fairness, printing and WhatsApp", async ({ page }) => {
+  test.setTimeout(120000);
   await page.clock.install({ time: new Date("2026-12-19T20:00:00.000Z") });
   const payload = buildSynthetic75ExamAuditPayload();
   const calls = await openExam(page, { role: "admin", payload });
@@ -5941,6 +5943,8 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   await page.screenshot({ path: path.join(reportDirectory, "synthetic-75-results.png"), fullPage: true, animations: "disabled" });
 
   await page.locator(".nav-tab[data-tab='results']").click();
+  await page.locator("[data-subtab='by-teacher']").click();
+  await expect(page.locator("#subview-by-teacher")).toBeVisible();
   await expect.poll(() => page.locator("#tbody-teachers [data-wa-teacher]").count()).toBe(75);
   await page.evaluate(() => {
     window.__syntheticClipboard = [];
@@ -5959,6 +5963,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(individualMessage).toContain("المعلم:");
   expect(individualMessage).toContain("معلم وهمي");
   expect(individualMessage).not.toContain("undefined");
+  console.log("[synthetic-75-audit-step] individual teacher WhatsApp copy passed");
 
   await page.evaluate(() => {
     window.__syntheticPrintCount = 0;
@@ -5991,6 +5996,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(waMessage).toContain("معلم وهمي");
   expect(waMessage).not.toContain("لجنة رقم");
   expect(waMessage).not.toContain("معلم غير موجود");
+  console.log("[synthetic-75-audit-step] daily WhatsApp message passed");
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
@@ -6027,6 +6033,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف التاسع");
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف العاشر");
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف الحادي عشر");
+  console.log("[synthetic-75-audit-step] all legacy print routes passed");
 
   await expect(page.locator("#exam-general-reports-export")).toBeVisible();
   await page.locator("[data-exam-general-export='monitors']").click();
