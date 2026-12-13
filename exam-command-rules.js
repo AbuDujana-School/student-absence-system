@@ -802,11 +802,14 @@ const ConstraintValidator = {
     };
 
     source.forEach(record => addExamRecord(record, false));
-    // Keep every official schedule subject visible, including a stage with no
-    // active committee rows yet (notably Grade 12 before its sections are set).
-    (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(exam => {
-      addExamRecord(exam, true);
-    });
+    // The full-school view also includes official schedule rows with no active
+    // committee sections yet. A scoped core-roster calculation must not pull
+    // Grade 12 rows back into the 9–11 release map.
+    if (!Array.isArray(teacherRoster)) {
+      (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(exam => {
+        addExamRecord(exam, true);
+      });
+    }
 
     const releaseMap = {};
     const scheduleRows = [];
