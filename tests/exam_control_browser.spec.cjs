@@ -6317,7 +6317,7 @@ test("manual monitor local-cache failures roll back safely and release the manag
   });
   await firstSelect.selectOption(teacherId);
 
-  await expect(page.locator("#edm-save-status")).toContainText("SIMULATED_LOCAL_SAVE_FAILURE");
+  await expect(page.locator("#edm-save-status")).toContainText("تعذر حفظ نسخة الاسترداد المحلية");
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   const after = await page.evaluate(uid => ({
     selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
