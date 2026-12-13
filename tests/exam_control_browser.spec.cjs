@@ -2958,7 +2958,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("t.standbyPeriods.push(group.key)");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("teacherServesReleaseStage(t, stageLabel)");
-  expect(code).toContain("stageCommittees.some(c => !ConstraintValidator.isSubjectConflict(t, c))");
+  expect(code).toContain("stageCommittees.every(c => !ConstraintValidator.isSubjectConflict(t, c))");
   expect(code).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
