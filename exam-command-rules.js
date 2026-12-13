@@ -189,6 +189,64 @@ function getActiveCommittees() {
   return list;
 }
 
+function isGrade12CommitteeRecord(committee) {
+  const stageId = String(committee?.stageId || '').trim().toLowerCase();
+  const grade = String(committee?.grade || '').trim().toLocaleLowerCase('ar');
+  return stageId === 'grade12' || stageId === 'grade_12' ||
+    ['12','ثاني عشر','الثاني عشر','الصف الثاني عشر'].includes(grade);
+}
+
+function getCoreDistributionCommittees(committees = getActiveCommittees()) {
+  return (Array.isArray(committees) ? committees : []).filter(item => !isGrade12CommitteeRecord(item));
+}
+
+function isGrade12OnlyTeacher(teacher) {
+  if (!teacher || typeof teacher !== 'object') return false;
+  const id = String(teacher.id || '');
+  if (id && (state.grade12DedicatedTeacherIds || []).map(String).includes(id)) return true;
+  if (teacher.grade12Only === true || teacher.grade12Dedicated === true ||
+      teacher.isGrade12Teacher === true || String(teacher.examStageId || '') === 'grade12') return true;
+  const scope = getTeacherStageIds(teacher);
+  const normalized = scope.map(value => String(value).trim().toLocaleLowerCase('ar'));
+  return normalized.length > 0 && normalized.every(value =>
+    ['grade12','grade_12','12','ثاني عشر','الثاني عشر','الصف الثاني عشر'].includes(value)
+  );
+}
+
+function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
+  return [...new Set((Array.isArray(assignments) ? assignments : [])
+    .filter(isGrade12CommitteeRecord)
+    .flatMap(item => [item.inv1?.id, item.inv2?.id])
+    .filter(Boolean)
+    .map(String))];
+}
+
+function getCoreDistributionTeacherRoster(teachers) {
+  const source = Array.isArray(teachers) ? teachers : [];
+  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true) return source.slice();
+  const protectedIds = new Set([
+    ...(state.grade12DedicatedTeacherIds || []).map(String),
+    ...getGrade12DedicatedTeacherIds()
+  ]);
+  return source.filter(teacher =>
+    !protectedIds.has(String(teacher.id)) && !isGrade12OnlyTeacher(teacher)
+  );
+}
+
+function isTeacherAssignedToGrade12OnDate(teacherId, date) {
+  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true) return false;
+  return (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
+    isGrade12CommitteeRecord(item) && String(item.date || '') === String(date || '') &&
+    (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
+  );
+}
+
+function isCoreTeacherUnavailableOnDate(teacher, date) {
+  if (!teacher) return true;
+  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true && isGrade12OnlyTeacher(teacher)) return true;
+  return isTeacherAssignedToGrade12OnDate(teacher.id, date);
+}
+
 function computePeakConcurrent(committees) {
   const byDate = {};
   committees.forEach(c => { if (!byDate[c.date]) byDate[c.date] = []; byDate[c.date].push(c); });
@@ -540,6 +598,9 @@ function getTeacherStageIds(teacherObj) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
+  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true &&
+      isGrade12OnlyTeacher(teacherObj) &&
+      !isGrade12CommitteeRecord({ stageId })) return true;
   const values = getTeacherStageIds(teacherObj);
   const stage = (state.examStages || []).find(item =>
     String(item.id) === String(stageId) || String(item.label) === String(stageId));
