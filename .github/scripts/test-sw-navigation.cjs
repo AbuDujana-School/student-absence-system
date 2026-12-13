@@ -104,7 +104,7 @@ async function navigate(path) {
   await installPromise;
 
   const cssUrl = scope + 'exam-command.css?v=20261213-general-release-proposal-1';
-  const coreUrl = scope + 'exam-command-core.js?v=20261212-command-settings-1';
+  const coreUrl = scope + 'exam-command-core.js?v=20261213-teacher-stage-scope-2';
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + 'exam-command-rules.js?v=20261213-general-release-proposal-3';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
