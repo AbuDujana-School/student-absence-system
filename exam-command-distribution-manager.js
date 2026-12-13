@@ -9,6 +9,14 @@
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
   const esc = value => SecurityUtils.escapeHtml(String(value ?? ''));
   const dayKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+  const nextDateInput = value => {
+    const parts = dayKey(value).split('/').map(Number);
+    if (parts.length !== 3 || parts.some(part => !Number.isFinite(part) || part <= 0)) return '';
+    const next = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]) + 86400000);
+    return next.getUTCFullYear() + '-' +
+      String(next.getUTCMonth() + 1).padStart(2, '0') + '-' +
+      String(next.getUTCDate()).padStart(2, '0');
+  };
   const dateLabel = value => {
     const p = dayKey(value).split('/');
     return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) : String(value || '');
@@ -310,7 +318,7 @@
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
         '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
         '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
-          (row.examDate ? ' min="' + esc(dayKey(row.examDate).replace(/\//g, '-')) + '"' : '') +
+          (row.examDate ? ' min="' + esc(nextDateInput(row.examDate)) + '"' : '') +
           (canEdit ? '' : ' disabled') + ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
           '<small class="edm-release-status ' + tone + '">' + esc(row.statusLabel || '') + '</small></td>' +
