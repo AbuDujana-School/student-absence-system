@@ -925,52 +925,19 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     typeof state.gradingReleaseSelections === 'object' && !Array.isArray(state.gradingReleaseSelections)
     ? state.gradingReleaseSelections : {};
 
-  // One entitlement per subject department and stage, based on its latest
-  // qualifying examination in that stage. This avoids multiple releases for
-  // earlier papers in the same subject family.
-  const eventByGroupStage = new Map();
-  uniqueExams.forEach(exam => {
-    getExamReleaseEntitlements(exam).forEach(policy => {
-      const stageId = String(exam.stageId || exam.grade || 'unknown');
-      const key = policy.groupId + '|' + stageId;
-      const existing = eventByGroupStage.get(key);
-      const examDate = String(exam.date || '');
-      const examOrder = Number(exam.startMin) || 0;
-      if (!existing || examDate > existing.examDate ||
-        (examDate === existing.examDate && examOrder > existing.examStartMin)) {
-        eventByGroupStage.set(key, {
-          groupId: policy.groupId,
-          groupLabel: groupLabels[policy.groupId] || policy.groupLabel,
-          stageId,
-          stageLabel: String(exam.grade || (state.examStages || []).find(stage => stage.id === stageId)?.label || stageId),
-          examDate,
-          examStartMin: examOrder,
-          examLabel: (exam.subject || policy.groupLabel) + ' — الصف ' + (exam.grade || stageId),
-          examDateLabel: (exam.day ? exam.day + ' ' : '') + examDate,
-          matchSubjects: [...new Set(policy.matchSubjects || [])]
-        });
-      } else if (existing && examDate === existing.examDate) {
-        existing.matchSubjects = [...new Set([
-          ...(existing.matchSubjects || []),
-          ...(policy.matchSubjects || [])
-        ])];
-        const label = (exam.subject || policy.groupLabel) + ' — الصف ' + (exam.grade || stageId);
-        if (!existing.examLabel.includes(label)) existing.examLabel += ' / ' + label;
-      }
-    });
-  });
 
-
-  // Explicit manual releases may opt in even when the standard subject policy
-  // does not grant an automatic entitlement (for example, a paper the manager
-  // decides needs correction time). A "none" selection removes the entitlement.
+  // Only administrator-confirmed dates create release reservations. An absent
+  // selection or an explicit "none" keeps every eligible teacher available
+  // for monitoring; the automatic planner no longer releases teachers silently.
+  const events = [];
   controlGroupByStage.forEach((group, key) => {
     const selection = savedSelections[key];
-    if (selection?.mode !== 'date' || eventByGroupStage.has(key)) return;
+    if (selection?.mode !== 'date') return;
     const orderedGroupExams = [...group.exams].sort((a,b) =>
       a.date.localeCompare(b.date) || a.startMin - b.startMin);
     const latestExam = orderedGroupExams[orderedGroupExams.length - 1];
-    eventByGroupStage.set(key, {
+    events.push({
+      eventKey: key,
       groupId: group.groupId,
       groupLabel: group.groupLabel,
       stageId: group.stageId,
@@ -980,14 +947,11 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       examLabel: group.subjects.join(' / ') + ' — الصف ' + group.stageLabel,
       examDateLabel: group.latestExamDate,
       matchSubjects: [...group.matchSubjects],
-      manualOnly: true
+      manualReleaseDate: String(selection.releaseDate || '')
     });
   });
-  const events = [...eventByGroupStage.entries()]
-    .filter(([key]) => savedSelections[key]?.mode !== 'none')
-    .map(([key, event]) => ({ ...event, eventKey: key }))
-    .sort((a, b) => a.examDate.localeCompare(b.examDate) ||
-      a.groupId.localeCompare(b.groupId) || a.stageId.localeCompare(b.stageId));
+  events.sort((a, b) => a.examDate.localeCompare(b.examDate) ||
+    a.groupId.localeCompare(b.groupId) || a.stageId.localeCompare(b.stageId));
 
   const dateRank = new Map(candidateDates.map((date, index) => [date, index]));
   const manualIssues = [];
@@ -1183,9 +1147,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
   const controlRows = [...controlGroupByStage.values()].map(group => {
     const selection = savedSelections[group.key];
     const scheduled = scheduledByKey.get(group.key) || null;
-    const mode = selection?.mode === 'none' ? 'none'
-      : selection?.mode === 'date' ? 'date'
-      : scheduled ? 'auto' : 'none';
+    const mode = selection?.mode === 'date' ? 'date' : 'none';
     const examRows = [...group.exams].sort((a,b) =>
       a.date.localeCompare(b.date) || a.startMin - b.startMin);
     return {
@@ -1199,12 +1161,11 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
       examDetails: examRows.map(item => ({
         subject: item.subject, date: item.date, day: item.day
       })),
-      defaultEligible: eventByGroupStage.has(group.key) &&
-        !events.find(event => event.eventKey === group.key)?.manualOnly,
+      defaultEligible: false,
       mode,
       releaseDate: mode === 'none' ? '' :
         mode === 'date' ? String(selection?.releaseDate || '') : String(scheduled?.releaseDate || ''),
-      suggestedDate: scheduled?.manual ? '' : String(scheduled?.releaseDate || ''),
+      suggestedDate: '',
       allowedDates: candidateDates.filter(date => date > group.latestExamDate),
       invalid: manualIssues.some(issue => issue.key === group.key)
     };
