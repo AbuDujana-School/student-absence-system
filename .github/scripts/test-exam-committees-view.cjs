@@ -219,7 +219,8 @@ assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject res
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
-assert.ok(html.includes("return ['المهارات الحياتية']"), 'Life-skills teachers must be blocked only from their own subject');
+assert.ok(html.includes("return ['المهارات الحياتية'].concat("), 'Life-skills teachers must retain a standalone conflict with their own subject');
+assert.ok(html.includes("directoryGroup === 'activities-life-skills' ? ['تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills department must also be excluded from IT, sports, fine arts and music exams');
 assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية']"), 'Life-skills must have a standalone subject-conflict rule');
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
