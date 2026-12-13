@@ -798,7 +798,11 @@ function applyExamReadOnlyMode() {
   if (readOnly) {
     // Lock every editable control inside the stage panel, including the
     // Grade 11 subject selectors (not only the committee checkboxes).
-    document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea,#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
+    document.querySelectorAll('#tab-stage input,#tab-stage select,#tab-stage textarea').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+    document.querySelectorAll('#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     });
