@@ -6007,12 +6007,18 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   const detail = page.locator("#modal-print-center details").first();
   await detail.locator("summary").click();
   console.log("[synthetic-75-audit-step] print categories expanded");
+  const reopenOtherPrints = async () => {
+    await page.locator("#btn-print-menu").click();
+    await expect(page.locator("#modal-print-center")).toBeVisible();
+    await page.locator("#modal-print-center details").first().locator("summary").click();
+  };
 
   await page.locator('[data-print-mode="stages"]').click();
   let printText = await page.locator("#print-area").innerText();
   for (const label of ["تاسع", "عاشر", "حادي عشر", "ثاني عشر"]) expect(printText).toContain(label);
   console.log("[synthetic-75-audit-step] stage print passed");
 
+  await reopenOtherPrints();
   await page.locator('[data-print-mode="general"]').click();
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("الكشف العام لجميع لجان");
@@ -6021,6 +6027,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).toContain("معلم وهمي");
   console.log("[synthetic-75-audit-step] general all-grade print passed");
 
+  await reopenOtherPrints();
   await page.locator('[data-print-mode="teachers"]').click();
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("الكشف التفصيلي لأنصبة المعلمين");
@@ -6029,12 +6036,14 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).toContain("75");
   console.log("[synthetic-75-audit-step] teachers and correction release print passed");
 
+  await reopenOtherPrints();
   await page.locator('[data-print-mode="doors"]').click();
   await expect(page.locator("#print-area .door-card")).toHaveCount(100);
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("الصف الثاني عشر");
   console.log("[synthetic-75-audit-step] door-card print passed");
 
+  await reopenOtherPrints();
   await page.locator('[data-print-mode="grade12"]').click();
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("كشف مراقبة اختبارات الصف الثاني عشر");
