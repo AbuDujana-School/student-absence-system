@@ -1,4 +1,4 @@
-// 2026-12-13: rotate the offline shell for server-verified administrator password resets.
+// 2026-12-14: refresh the offline shell for administrator-selected correction releases.
 const CACHE_NAME = 'abudujana-app-v163';
 const APP_SHELL = [
   './',
