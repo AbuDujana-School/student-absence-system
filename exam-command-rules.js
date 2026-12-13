@@ -533,9 +533,11 @@ function getExamReleaseEntitlements(exam) {
     'activities-music': 'معلمو المهارات الموسيقية'
   };
 
-  // Science release is earned only after Physics, Chemistry, or Environmental
-  // Science. Biology by itself is deliberately not a release trigger.
-  const scienceTriggers = ['الفيزياء', 'الكيمياء', 'العلوم البيئية'];
+  // Science release is earned only after the configured qualifying papers.
+  // The default excludes Biology; an administrator may change the trigger list in settings.
+  const scienceTriggers = Array.isArray(state.distributionPolicy?.gradingReleaseTriggers?.science)
+    ? state.distributionPolicy.gradingReleaseTriggers.science
+    : ['الفيزياء', 'الكيمياء', 'العلوم البيئية'];
   const matchedScience = scienceTriggers.filter(has);
   if (matchedScience.length) {
     result.push({
@@ -548,10 +550,14 @@ function getExamReleaseEntitlements(exam) {
   // Social-studies release is earned after Social Studies / This Is My Country.
   // History, Islamic Civilization, and Economic Geography are explicitly excluded,
   // even if legacy exam rows also contain the broad "الدراسات الاجتماعية" tag.
-  const socialBlocked = ['التاريخ', 'الحضارة الإسلامية', 'الجغرافيا الاقتصادية'];
+  const socialBlocked = Array.isArray(state.distributionPolicy?.gradingReleaseExclusions?.social)
+    ? state.distributionPolicy.gradingReleaseExclusions.social
+    : ['التاريخ', 'الحضارة الإسلامية', 'الجغرافيا الاقتصادية'];
+  const socialTriggers = Array.isArray(state.distributionPolicy?.gradingReleaseTriggers?.social)
+    ? state.distributionPolicy.gradingReleaseTriggers.social
+    : ['الدراسات الاجتماعية', 'هذا وطني'];
   const hasSocialBlock = socialBlocked.some(token => has(token) || subject.includes(token));
-  const hasSocialTrigger = has('الدراسات الاجتماعية') || has('هذا وطني') ||
-    subject.includes('الدراسات الاجتماعية') || subject.includes('هذا وطني');
+  const hasSocialTrigger = socialTriggers.some(token => has(token) || subject.includes(token));
   if (hasSocialTrigger && !hasSocialBlock) {
     result.push({
       groupId: 'social',
@@ -984,12 +990,15 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
 
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
+    const customRules = state.distributionPolicy?.subjectCompatibility || {};
+    if (Object.prototype.hasOwnProperty.call(customRules, directoryGroup) &&
+        Array.isArray(customRules[directoryGroup])) return customRules[directoryGroup].map(String);
     if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech'].includes(directoryGroup)) return [];
     const normalizedSubject = normalizeTeacherExamSubject(subject);
     if (directoryGroup === 'science' || normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)') return ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
     if (directoryGroup === 'social' || normalizedSubject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || normalizedSubject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية'];
     if (directoryGroup === 'math' || normalizedSubject === 'الرياضيات') return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'];
-    if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية'];
+    if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
     if (directoryGroup === 'activities-it' || normalizedSubject === 'تقنية المعلومات') return ['تقنية المعلومات'];
     if (directoryGroup === 'activities-sports' || normalizedSubject === 'الرياضة المدرسية') return ['الرياضة المدرسية'];
     if (directoryGroup === 'activities-arts' || normalizedSubject === 'الفنون التشكيلية') return ['الفنون التشكيلية'];
