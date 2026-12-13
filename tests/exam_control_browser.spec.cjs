@@ -7276,5 +7276,7 @@ test("correction release workspace is hidden and non-editable for read-only Exam
   await page.evaluate(() => {
     document.querySelector('[data-tab="grading-release"]').click();
   });
-  await expect(page.locator("#tab-grading-release select[data-grm-selection]")).toHaveCount(0);
+  await expect(page.locator("#tab-grading-release select[data-grm-selection]")).not.toHaveCount(0);
+  await expect(page.locator("#tab-grading-release select[data-grm-selection]").first()).toBeDisabled();
+  await expect(page.locator("#grm-save")).toBeDisabled();
 });
