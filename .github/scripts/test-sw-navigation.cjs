@@ -103,10 +103,10 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261213-general-release-proposal-1';
+  const cssUrl = scope + 'exam-command.css?v=20261213-general-release-proposal-2';
   const coreUrl = scope + 'exam-command-core.js?v=20261213-teacher-stage-scope-2';
   const dateUtilsUrl = scope + 'exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + 'exam-command-rules.js?v=20261213-general-release-proposal-7';
+  const rulesUrl = scope + 'exam-command-rules.js?v=20261213-general-release-proposal-8';
   const viewerUrl = scope + 'exam-command-viewer.js?v=20261212-viewer-theme-1';
   const reportsUrl = scope + 'exam-command-reports.js?v=20261213-grade12-print-3';
   const generalReportsUrl = scope + 'exam-command-general-reports.js?v=20261213-general-reports-7';
