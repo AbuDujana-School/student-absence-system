@@ -3767,7 +3767,7 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
 });
 
 
-test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
+test("release planner postpones a department entitlement rather than breaking a locked committee", async ({ page }) => {
   const payload = buildLockedSubjectConflictPayload();
   payload.examSchedule[1].date = "2026/12/21";
   payload.examSchedule[1].day = "الاثنين";
@@ -3782,12 +3782,29 @@ test("locked committee cannot bypass a teacher's subject-correction release day"
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  const result = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "locked-subject-teacher-1");
+    const locked = state.assignments.find(item => item.uid === "locked-other-exam_c1");
+    const release = state.gradingReleaseSchedule.find(item => item.groupId === "math");
+    return {
+      releaseDate: release?.releaseDate || null,
+      lockedInvigilators: [locked?.inv1?.id, locked?.inv2?.id],
+      releasedOnLockDate: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/21", state.releaseMap),
+      releasedOnPostScheduleDate: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/22", state.releaseMap),
+      validationOk: state.lastValidation?.ok === true
+    };
+  });
+  expect(result.releaseDate).toBe("2026/12/22");
+  expect(result.lockedInvigilators).toContain("locked-subject-teacher-1");
+  expect(result.releasedOnLockDate).toBe(false);
+  expect(result.releasedOnPostScheduleDate).toBe(true);
+  expect(result.validationOk).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(true);
 });
 
 
-test("all subject-specific teachers, including life-skills, are blocked from locked committees on their correction-release day", async ({ page }) => {
+test("release planner shifts all eligible subject and life-skills entitlements around locked committees", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   // Keep release-day committee numbers separate from the subject fixtures (1–15).
   const releaseCommitteeNumbers = [16, 17, 18, 19, 20, 21, 22, 23];
@@ -3829,8 +3846,19 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  const result = await page.evaluate(() => ({
+    releaseRows: state.gradingReleaseSchedule,
+    lockedAssignments: (state.assignments || []).filter(item => item.date === "2026/12/21"),
+    validationOk: state.lastValidation?.ok === true
+  }));
+  const qualifying = result.releaseRows.filter(row =>
+    ["science","social","math","activities-it","activities-sports","activities-arts","activities-music","activities-life-skills"].includes(row.groupId)
+  );
+  expect(qualifying.length).toBeGreaterThan(0);
+  expect(qualifying.every(row => row.releaseDate === "2026/12/22")).toBe(true);
+  expect(result.lockedAssignments).toHaveLength(8);
+  expect(result.validationOk).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(true);
 });
 
 
