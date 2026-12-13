@@ -6112,6 +6112,87 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 });
 
 
+
+test("additional standby availability is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
+  const teachers = Array.from({ length: 7 }, (_, index) => ({
+    id: "period-pool-" + (index + 1),
+    name: "مراقب فترة " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1,2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "pool-period-1", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار أول", subjKeys: ["اختبار أول"] },
+      { id: "pool-period-2", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "10:00", end: "12:00", startMin: 600, endMin: 720, hours: 2, periodId: "2",
+        subject: "اختبار ثانٍ", subjKeys: ["اختبار ثانٍ"] }
+    ],
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const byId = new Map(roster.map(item => [item.id, item]));
+    const committee = (uid, start, end, periodId, first, second) => ({
+      uid, date: "2026/12/20", stageId: "grade9", grade: "تاسع", periodId,
+      start, end, startMin: start === "08:00" ? 480 : 600, endMin: end === "10:00" ? 600 : 720,
+      hours: 2, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...byId.get(first) }, inv2: { ...byId.get(second) }
+    });
+    const committees = [
+      committee("pool-c1", "08:00", "10:00", "1", "period-pool-1", "period-pool-2"),
+      committee("pool-c2", "10:00", "12:00", "2", "period-pool-3", "period-pool-4")
+    ];
+    const stats = roster.map(teacher => ({
+      ...teacher,
+      hours: teacher.id === "period-pool-5" ? 50 :
+        teacher.id === "period-pool-6" ? 40 :
+        teacher.id === "period-pool-7" ? 30 : 0,
+      daysSet: new Set(),
+      standbyPeriods: [],
+      standbyDates: [],
+      slots: []
+    }));
+    const plan = buildStandbyPlan(committees, stats, {});
+    const first = plan.byPeriod["2026/12/20|1"];
+    const second = plan.byPeriod["2026/12/20|2"];
+    return {
+      ok: plan.ok,
+      firstBasic: first?.teachers?.map(item => item.id) || [],
+      secondBasic: second?.teachers?.map(item => item.id) || [],
+      firstExtras: first?.additionalTeachers?.map(item => item.id) || [],
+      secondExtras: second?.additionalTeachers?.map(item => item.id) || []
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.firstBasic).toEqual(["period-pool-5"]);
+  expect(result.secondBasic).toEqual(["period-pool-6"]);
+  expect(result.firstExtras).toContain("period-pool-6");
+  expect(result.secondExtras).toContain("period-pool-5");
+  expect(result.firstExtras).toContain("period-pool-7");
+  expect(result.secondExtras).toContain("period-pool-7");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
 test("general correction-release rules respect science and social-studies qualifications by stage", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
