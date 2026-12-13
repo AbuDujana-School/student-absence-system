@@ -289,11 +289,11 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           return dateSet.has(periodDate) && stageLabels.includes('ثاني عشر') &&
             stageLabels.some(label => ['تاسع', 'عاشر', 'حادي عشر'].includes(label));
         });
-      const standbySection = grade12OnlyStandby
+      const standbySection = grade12OnlyStandby.length
         ? '<h3 class="font-black text-xs mt-4 mb-1">احتياط الصف الثاني عشر حسب الفترة</h3>' +
           '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>العدد / المطلوب</th><th>معلمو الاحتياط</th></tr></thead><tbody>' +
           grade12OnlyStandby + '</tbody></table>'
-        : '';
+        : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.</p>';
       const sharedNote = sharedStandby
         ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة بين الصف الثاني عشر وصفوف أخرى؛ لم تُنسب أسماؤها إلى مراقبة الثاني عشر المدفوعة لعدم وجود ربط مستقل لكل صف في بيانات الفترة.</p>'
         : '';
