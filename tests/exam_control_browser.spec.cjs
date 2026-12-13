@@ -5722,6 +5722,47 @@ test("custom stage identifiers resolve through their canonical Arabic grade labe
 });
 
 
+test("stage-specific correction release cannot fall back to legacy subject keys for out-of-scope teachers", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade12", label: "ثاني عشر" }];
+    const legacy = {
+      id: "legacy-science-nine-to-eleven",
+      name: "معلم علوم قديم",
+      subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)",
+      directoryGroup: "science"
+    };
+    const optedIn = {
+      ...legacy,
+      id: "science-grade-twelve",
+      stageIds: ["grade12"]
+    };
+    const releaseMap = {
+      "2026/12/21": new Set([
+        "__release_group__:science|grade12",
+        "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)",
+        "الفيزياء",
+        "الكيمياء"
+      ])
+    };
+    return {
+      legacyServesTwelve: teacherServesReleaseStage(legacy, "grade12"),
+      optedInServesTwelve: teacherServesReleaseStage(optedIn, "grade12"),
+      legacyReleased: ConstraintValidator.isGradingReleaseDay(legacy, "2026/12/21", releaseMap),
+      optedInReleased: ConstraintValidator.isGradingReleaseDay(optedIn, "2026/12/21", releaseMap)
+    };
+  });
+  expect(result).toEqual({
+    legacyServesTwelve: false,
+    optedInServesTwelve: true,
+    legacyReleased: false,
+    optedInReleased: true
+  });
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+
 test("Grade 12 teachers require an explicit stage opt-in while legacy teachers stay in grades 9–11", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.teachers = {
