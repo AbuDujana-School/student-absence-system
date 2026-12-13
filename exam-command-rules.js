@@ -642,13 +642,17 @@ function gradingReleaseDateLabel(dateKey) {
 
 function buildReleaseMapForEvents(events, assignments) {
   const releaseMap = {};
-  const dateRanks = new Map();
-  events.forEach((event, index) => dateRanks.set(event.candidateDates[index] || '', index));
   events.forEach((event, index) => {
     const date = assignments[index];
     if (!date) return;
     if (!releaseMap[date]) releaseMap[date] = new Set();
-    releaseMap[date].add('__release_group__:' + event.groupId);
+    // Every current release entitlement is scoped to its exam stage. Without
+    // this suffix, the compatibility fallback below would block all teachers
+    // in the department, including teachers who do not serve this stage.
+    const stageId = String(event.stageId || '').trim();
+    releaseMap[date].add(stageId
+      ? '__release_group__:' + event.groupId + '|' + stageId
+      : '__release_group__:' + event.groupId);
     (event.matchSubjects || []).forEach(key => releaseMap[date].add(key));
   });
   return releaseMap;
