@@ -2645,7 +2645,8 @@
         };
         const cand = pool.filter(t =>
           t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-          !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
+          !ConstraintValidator.isSubjectConflict(t, c) && teacherServesReleaseStage(t, c.stageId || c.grade) &&
+          !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
         );
         if (!cand.length) return null;
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
@@ -3076,7 +3077,7 @@
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c || ![1,2].includes(Number(role))) return;
       const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      if (!period || !period.teachers.length) {
+      if (!period || !(period.teachers.length || period.additionalTeachers?.length)) {
         showToast('لا يوجد احتياط متاح لهذه الفترة. أعد التوزيع أو راجع أهلية الاحتياط.', 'warning');
         return;
       }
@@ -3136,7 +3137,7 @@
 
       const periodKey = getExamPeriodKey(c);
       const period = state.standbyByPeriod?.[periodKey];
-      const currentStandbyIds = new Set((period?.teachers || []).map(t => t.id));
+      const currentStandbyIds = new Set([...(period?.teachers || []), ...(period?.additionalTeachers || [])].map(t => t.id));
       if (!currentStandbyIds.has(newTId)) {
         showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
         return;
@@ -3181,6 +3182,7 @@
     function getDutyExchangeEligibilityError(teacher, committee, releasedUid) {
       if (!teacher) return 'بيانات أحد المعلمين غير متاحة.';
       if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تعارض تخصص مع مادة الاختبار.';
+      if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) return 'المعلم لا يخدم هذه المرحلة.';
       if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم معتذر في هذا اليوم.';
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) return 'هذا يوم تصحيح مادة المعلم.';
       if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطًا في هذا اليوم.';
