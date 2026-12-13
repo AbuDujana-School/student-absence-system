@@ -257,8 +257,8 @@
     }
     const metrics = proposal.metrics || {};
     const standby = proposal.standbyPlan || {};
-    const extras = Object.values(standby.additionalByPeriod || {}).reduce((count, rows) =>
-      count + (Array.isArray(rows) ? rows.length : 0), 0);
+    const extras = new Set(Object.values(standby.additionalByPeriod || {}).flatMap(rows =>
+      Array.isArray(rows) ? rows.map(item => String(item.id)) : [])).size;
     const shortages = Array.isArray(standby.shortages) ? standby.shortages.length : 0;
     const releasePlan = proposal.releasePlan || {};
     const diagnostic = releasePlan.diagnostics || {};
