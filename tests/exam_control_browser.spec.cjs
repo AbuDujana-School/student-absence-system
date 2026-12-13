@@ -4517,8 +4517,6 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
       inv2: null
     }];
     state.gradingReleasePolicy = {
-      allowCombineStageEntitlements: false,
-      minimumGapScheduledDays: 2,
       allowGrade12TeachersInCore: false
     };
 
@@ -4676,10 +4674,11 @@ test("correction release is chosen independently for each subject and stage", as
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       noAutoRelease: Object.keys(noDecision.releaseMap).length === 0 &&
         !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", noDecision.releaseMap),
-      separateArabicStages: !!arabic9Row &&
-        ["grade10","grade11","grade12"].every(stageId =>
-          !!findRow(stageId, "arabic-" + stageId.slice(-2), "اللغة العربية")
-        ),
+      separateArabicStages: !!arabic9Row && [
+        ["grade10", "arabic-g10"],
+        ["grade11", "arabic-g11"],
+        ["grade12", "arabic-g12"]
+      ].every(([stageId, examId]) => !!findRow(stageId, examId, "اللغة العربية")),
       separateBiologyStages: !!biology9 && !!biology10 && biology9.key !== biology10.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
