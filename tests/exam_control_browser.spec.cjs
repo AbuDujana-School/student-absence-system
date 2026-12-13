@@ -6,6 +6,7 @@ const APP_ORIGIN = "https://abudujana-school.github.io";
 const APP_BASE = "/student-absence-system/";
 const APP_URL = APP_ORIGIN + APP_BASE + "exam-command.html";
 const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
+const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
@@ -112,8 +113,11 @@ function attachExamDiagnostics(targetPage) {
   });
 }
 
-async function openExam(page, options = {}) {
+async function openExam(page, options = {}) { 
+
+
   const calls = [];
+  calls.adminActions = [];
   let saveAttempts = 0;
   let resolveFirstSaveConflict = null;
   let signalFirstSaveStarted = null;
@@ -174,6 +178,31 @@ async function openExam(page, options = {}) {
       : extension === ".css" ? "text/css; charset=utf-8"
       : "application/octet-stream";
     return route.fulfill({ status: 200, contentType, body: fs.readFileSync(safePath) });
+  });
+
+  await page.route(STUDENT_AFFAIRS_API_URL, async route => {
+    let body = {};
+    try { body = route.request().postDataJSON() || {}; } catch (_) {}
+    if (body.action === "admin_reset_exam_observers") {
+      calls.adminActions.push(body);
+      if (options.role === "teacher") {
+        return jsonResponse(route, 403, { error: "تصفير مراقبي الاختبارات متاح لمدير النظام العام فقط." });
+      }
+      if (options.adminObserverResetStatus && options.adminObserverResetStatus !== 200) {
+        return jsonResponse(route, options.adminObserverResetStatus, {
+          error: options.adminObserverResetStatus === 401
+            ? "كلمة مرور مدير النظام غير صحيحة."
+            : "تعذر التحقق من كلمة مرور مدير النظام."
+        });
+      }
+      return jsonResponse(route, 200, {
+        ok: true,
+        changed: true,
+        revision: 5,
+        result: { ok: true, changed: true, revision: 5 }
+      });
+    }
+    return jsonResponse(route, 400, { error: "Unknown Student Affairs test action." });
   });
 
   await page.route(API_URL, async (route) => {
@@ -956,8 +985,45 @@ test("general administrator runs isolated exam reset actions from the module sec
   await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
 
   await page.locator("#btn-exam-reset-observers").click();
-  await expect.poll(() => calls.filter(call => call.action === "reset_exam_observers").length).toBe(1);
+  await expect(page.locator("#exam-admin-pin-modal")).toBeVisible();
+  await expect(page.locator("#exam-admin-pin-input")).toHaveAttribute("type", "password");
+  await page.locator("#exam-admin-pin-input").fill("123456");
+  await page.locator("#exam-admin-pin-submit").click();
+  await expect.poll(() => calls.adminActions.length).toBe(1);
+  expect(calls.adminActions[0]).toEqual({ action: "admin_reset_exam_observers", pin: "123456" });
+  expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
   await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+});
+
+test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examSchedule: [],
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
+      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
+      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
+    ]
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    adminObserverResetStatus: 401,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-security").click();
+  page.on("dialog", async dialog => {
+    if (dialog.type() === "confirm") await dialog.accept();
+  });
+
+  await page.locator("#btn-exam-reset-observers").click();
+  await page.locator("#exam-admin-pin-input").fill("111111");
+  await page.locator("#exam-admin-pin-submit").click();
+  await expect(page.locator("#exam-command-security-status")).toContainText("كلمة مرور مدير النظام غير صحيحة.");
+  expect(calls.adminActions).toEqual([{ action: "admin_reset_exam_observers", pin: "111111" }]);
+  expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
 });
 
 test("delegated exam managers cannot access general-administrator reset actions", async ({ page }) => {
