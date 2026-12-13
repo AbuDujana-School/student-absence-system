@@ -6057,6 +6057,10 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   console.log("[synthetic-75-audit-step] separate Grade 12 print passed");
   console.log("[synthetic-75-audit-step] all legacy print routes passed");
 
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  console.log("[synthetic-75-audit-step] print center reopened for synchronized general PDF reports");
+
   await expect(page.locator("#exam-general-reports-export")).toBeVisible();
   await page.locator("[data-exam-general-export='monitors']").click();
   const monitorReport = await page.evaluate(() => ({
