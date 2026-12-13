@@ -960,6 +960,17 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
   }
   let current = scorePlan(assignments);
   const maxIterations = Math.max(20, events.length * candidateDates.length * 2);
+  // A department's stage entitlements may be combined on one correction day.
+  // When locked committees consume those same teachers, moving only one stage
+  // entitlement can be forbidden by the minimum-gap rule and therefore cannot
+  // improve the score. Evaluate a coordinated whole-department move as well as
+  // single-stage moves so the planner can escape that local-search dead end.
+  const eventIndexesByGroup = new Map();
+  events.forEach((event, index) => {
+    if (!eventIndexesByGroup.has(event.groupId)) eventIndexesByGroup.set(event.groupId, []);
+    eventIndexesByGroup.get(event.groupId).push(index);
+  });
+
   for (let iteration = 0; iteration < maxIterations; iteration++) {
     let bestMove = null;
     let bestScore = current.score;
@@ -977,8 +988,34 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
         }
       }
     }
+
+    // Move every stage entitlement for one department to a shared eligible day.
+    // Common candidate dates preserve each entitlement's "after its own exam"
+    // condition, while the spacing validator protects non-combinable policies.
+    for (const eventIndexes of eventIndexesByGroup.values()) {
+      if (!eventIndexes.length) continue;
+      const commonDates = events[eventIndexes[0]].candidateDates.filter(date =>
+        eventIndexes.every(index => events[index].candidateDates.includes(date))
+      );
+      for (const date of commonDates) {
+        if (eventIndexes.every(index => assignments[index] === date)) continue;
+        const trial = assignments.slice();
+        eventIndexes.forEach(index => { trial[index] = date; });
+        if (!respectsDepartmentSpacing(trial)) continue;
+        const trialScore = scorePlan(trial);
+        if (trialScore.score + 0.0001 < bestScore) {
+          bestScore = trialScore.score;
+          bestMove = { eventIndexes: eventIndexes.slice(), date, score: trialScore };
+        }
+      }
+    }
+
     if (!bestMove) break;
-    assignments[bestMove.eventIndex] = bestMove.date;
+    if (Array.isArray(bestMove.eventIndexes)) {
+      bestMove.eventIndexes.forEach(index => { assignments[index] = bestMove.date; });
+    } else {
+      assignments[bestMove.eventIndex] = bestMove.date;
+    }
     current = bestMove.score;
   }
 
