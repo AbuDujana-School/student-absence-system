@@ -6258,7 +6258,7 @@ test("an exam-control manager without general-admin status cannot approve a dist
 });
 
 
-test("manual monitor save exceptions release the manager lock and keep the local edit visible", async ({ page }) => {
+test("manual monitor local-cache failures roll back safely and release the manager lock", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.assignments = null;
   payload.teachers = {
