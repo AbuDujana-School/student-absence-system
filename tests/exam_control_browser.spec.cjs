@@ -6249,17 +6249,18 @@ test("manual monitor save exceptions release the manager lock and keep the local
   expect(teacherId).toBeTruthy();
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   const before = await page.evaluate(uid => {
-    // The manager can render an unallocated schedule before any assignment rows exist.
-    // Match saveManualChange's normal pre-edit initialization before capturing rollback state.
-    ensureAssignmentRows();
+    // The manager can render an unallocated schedule before assignment rows exist.
+    // The save handler creates blank rows itself; capture the semantic empty state here.
+    const assignments = Array.isArray(state.assignments) ? state.assignments : [];
     recomputeDerivedState();
     return {
-    selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
-    lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
-    audit: state.auditLog.slice(),
-    dirty: state.distributionDirty,
-    version: state.distributionVersion,
-    lastDistributedAt: state.lastDistributedAt
+      selectedId: assignments.find(item => item.uid === uid)?.inv1?.id || null,
+      assignmentUids: getActiveCommittees().map(item => item.uid),
+      lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
+      audit: state.auditLog.slice(),
+      dirty: state.distributionDirty,
+      version: state.distributionVersion,
+      lastDistributedAt: state.lastDistributedAt
     };
   }, uid);
 
@@ -6277,11 +6278,15 @@ test("manual monitor save exceptions release the manager lock and keep the local
     dirty: state.distributionDirty,
     version: state.distributionVersion,
     lastDistributedAt: state.lastDistributedAt,
+    assignmentUids: Array.isArray(state.assignments) ? state.assignments.map(item => item.uid) : [],
+    allAssignmentSeatsEmpty: Array.isArray(state.assignments) && state.assignments.every(item => !item.inv1 && !item.inv2),
     saving: !!document.getElementById("edm-auto-run")?.disabled,
     pendingCloudPayload: !!examCloudPendingPayload,
     cloudSaving: !!examCloudSaving
   }), uid);
   expect(after.selectedId).toBe(before.selectedId);
+  expect(after.assignmentUids).toEqual(before.assignmentUids);
+  expect(after.allAssignmentSeatsEmpty).toBe(true);
   expect(after.lockedFirst).toBe(before.lockedFirst);
   expect(after.audit).toEqual(before.audit);
   expect(after.dirty).toBe(before.dirty);
