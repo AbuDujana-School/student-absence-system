@@ -14,9 +14,16 @@
     return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) : String(value || '');
   };
   const roster = () => [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+  const activeProposal = () => state.pendingDistributionProposal || null;
+  const activeAssignments = () => activeProposal()?.committees || state.assignments || [];
+  const activeStandbyPlan = () => activeProposal()?.standbyPlan || state.standbyPlan || {};
+  const activeReleaseMap = () => activeProposal()?.releaseMap || state.releaseMap || {};
+  const activeTeacherStats = () => activeProposal()?.teacherStats || state.teacherStats || [];
+  const hasProposal = () => !!activeProposal();
+  const canEditAssignments = () => canManage() && !hasProposal();
 
   function records() {
-    const saved = new Map((Array.isArray(state.assignments) ? state.assignments : []).map(item => [item.uid, item]));
+    const saved = new Map((Array.isArray(activeAssignments()) ? activeAssignments() : []).map(item => [item.uid, item]));
     return getActiveCommittees().map(item => {
       const row = saved.get(item.uid);
       return { ...item, inv1: row?.inv1 ? { ...row.inv1 } : null, inv2: row?.inv2 ? { ...row.inv2 } : null };
@@ -35,10 +42,14 @@
   }
 
   function standbyPeriods(date, dayRecords) {
-    const plan = state.standbyPlan || {};
+    const plan = activeStandbyPlan();
     return getStandbyPeriodGroups(dayRecords).map(group => {
-      const saved = plan.byPeriod?.[group.key];
-      return { ...group, teachers: Array.isArray(saved?.teachers) ? saved.teachers : [] };
+      const saved = plan.byPeriod?.[group.key] || {};
+      return {
+        ...group,
+        teachers: Array.isArray(saved.teachers) ? saved.teachers : [],
+        additionalTeachers: Array.isArray(saved.additionalTeachers) ? saved.additionalTeachers : []
+      };
     });
   }
 
@@ -49,12 +60,13 @@
     const assignedSeats = list.reduce((n, c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0);
     const requiredStandby = periods.reduce((n, p) => n + p.stageIds.length, 0);
     const assignedStandby = periods.reduce((n, p) => n + p.teachers.length, 0);
-    const shortages = (state.standbyPlan?.shortages || []).filter(item => dayKey(item.date) === date);
+    const standbyPlan = activeStandbyPlan();
+    const shortages = (standbyPlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
     const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
-    const dayValidation = ConstraintValidator.validateSchedule(list, state.releaseMap || {});
+    const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap());
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
-    const dirty = state.distributionDirty === true;
+    const dirty = !hasProposal() && state.distributionDirty === true;
     const complete = !dirty && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
@@ -107,7 +119,7 @@
   }
 
   function statsMap() {
-    return new Map((state.teacherStats || []).map(item => [item.id, item]));
+    return new Map(activeTeacherStats().map(item => [item.id, item]));
   }
   function monitorDays(id, stats) {
     const days = stats.get(id)?.daysSet;
@@ -130,7 +142,8 @@
     if (occupied) return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
-    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
+    if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) return 'المعلم لا يخدم هذه المرحلة.';
+    if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeReleaseMap())) return 'هذا يوم تصحيح مادة المعلم.';
     if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطياً في هذا اليوم.';
     return '';
   }
@@ -141,7 +154,7 @@
     if (current && !options.some(item => item.id === current.id)) {
       options.unshift({ ...current, __unavailable: true });
     }
-    const disabled = !canManage() || saving;
+    const disabled = !canEditAssignments() || saving;
     const list = '<option value="">' + (current ? 'إلغاء التعيين' : 'لم يعيّن بعد — اختر معلماً') + '</option>' +
       options.map(item => '<option value="' + esc(item.id) + '"' +
         (item.id === current?.id ? ' selected' : '') +
@@ -168,12 +181,16 @@
     }
     panel.innerHTML = periods.map(period => {
       const names = period.teachers.map(item => esc(item.name)).join('، ');
-      const issue = (state.standbyPlan?.shortages || []).some(item =>
+      const extras = period.additionalTeachers.map(item => esc(item.name)).join('، ');
+      const issue = (activeStandbyPlan().shortages || []).some(item =>
         dayKey(item.date) === date && item.periodId === period.periodId);
       return '<div class="edm-standby-period"><div><strong>' + esc(period.label) +
         '</strong><span>' + period.teachers.length + '/' + period.stageIds.length +
-        ' احتياط' + (issue ? ' • يحتاج معالجة' : '') + '</span></div><p>' +
-        (names || 'لم يكتمل تعيين الاحتياط بعد') + '</p></div>';
+        ' احتياط أساسي' + (issue ? ' • يحتاج معالجة' : '') + '</span></div><p>' +
+        (names || 'لم يكتمل تعيين الاحتياط الأساسي بعد') + '</p>' +
+        '<div class="edm-additional-standby"><strong>احتياط إضافي متاح (' + period.additionalTeachers.length + ')</strong><p>' +
+        (extras || 'لا يوجد احتياط إضافي متاح لهذه الفترة') +
+        '</p><small>قائمة إتاحة إضافية ولا تُحسب ضمن مقاعد الاحتياط الأساسية.</small></div></div>';
     }).join('');
   }
 
@@ -193,8 +210,8 @@
     body.innerHTML = list.map(item => {
       const locked = !!state.lockedCommittees?.[item.uid];
       const lockLabel = locked ? '<span class="edm-lock-label">مثبتة يدوياً</span>' : '';
-      const first = canManage() ? renderSelect(item, 'inv1') : esc(item.inv1?.name || 'لم يعيّن بعد');
-      const second = canManage() ? renderSelect(item, 'inv2') : esc(item.inv2?.name || 'لم يعيّن بعد');
+      const first = canEditAssignments() ? renderSelect(item, 'inv1') : esc(item.inv1?.name || 'لم يعيّن بعد');
+      const second = canEditAssignments() ? renderSelect(item, 'inv2') : esc(item.inv2?.name || 'لم يعيّن بعد');
       return '<tr data-edm-row="' + esc(item.uid) + '">' +
         '<td><strong class="edm-class-code" dir="ltr"><bdi>' + esc(committeeCode(item)) +
         '</bdi></strong><small>' + esc(item.committeeLabel || '') + '</small>' + lockLabel + '</td>' +
@@ -213,8 +230,10 @@
     byId('edm-dates-panel')?.classList.add('hidden');
     byId('edm-details-panel')?.classList.remove('hidden');
     renderDetails(activeDate);
-    setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
-      state.distributionDirty ? 'warn' : 'neutral');
+    setStatus(hasProposal()
+      ? 'مقترح مؤقت غير محفوظ — راجعه ثم اعتمده'
+      : (state.distributionDirty ? 'التوزيع يحتاج إلى إعادة احتساب' : 'بيانات الكنترول الحالية'),
+      hasProposal() ? 'good' : (state.distributionDirty ? 'warn' : 'neutral'));
   }
   function showDates() {
     activeDate = '';
@@ -222,12 +241,137 @@
     byId('edm-dates-panel')?.classList.remove('hidden');
     renderDates();
   }
+  function renderProposalNotice() {
+    const panel = byId('edm-proposal-notice');
+    const summary = byId('edm-proposal-summary');
+    const releaseRows = byId('edm-proposal-release-rows');
+    const approve = byId('edm-proposal-approve');
+    if (!panel) return;
+    const proposal = activeProposal();
+    panel.classList.toggle('hidden', !proposal);
+    if (!proposal) {
+      if (summary) summary.innerHTML = '';
+      if (releaseRows) releaseRows.innerHTML = '';
+      return;
+    }
+    const metrics = proposal.metrics || {};
+    const standby = proposal.standbyPlan || {};
+    const extras = Object.values(standby.additionalByPeriod || {}).reduce((count, rows) =>
+      count + (Array.isArray(rows) ? rows.length : 0), 0);
+    const shortages = Array.isArray(standby.shortages) ? standby.shortages.length : 0;
+    const releasePlan = proposal.releasePlan || {};
+    const diagnostic = releasePlan.diagnostics || {};
+    const releaseItems = Array.isArray(releasePlan.scheduleRows) ? releasePlan.scheduleRows : [];
+    summary.innerHTML = [
+      '<div class="edm-proposal-kpi"><strong>' + proposal.scheduleCount + '</strong><span>لجنة</span></div>',
+      '<div class="edm-proposal-kpi"><strong>' + (metrics.hoursPct ?? '—') + '%</strong><span>عدالة الساعات</span></div>',
+      '<div class="edm-proposal-kpi"><strong>' + (metrics.daysPct ?? '—') + '%</strong><span>عدالة الأيام</span></div>',
+      '<div class="edm-proposal-kpi"><strong>' + (metrics.afternoonPct ?? '—') + '%</strong><span>عدالة الفترات المتأخرة</span></div>',
+      '<div class="edm-proposal-kpi"><strong>' + (metrics.safetyPct ?? '—') + '%</strong><span>السلامة</span></div>',
+      '<div class="edm-proposal-kpi"><strong>' + extras + '</strong><span>احتياط إضافي متاح</span></div>'
+    ].join('');
+    const proposalRows = releaseItems.map(item =>
+      '<tr><td>' + esc(item.releaseDateLabel || item.releaseDate || '—') + '</td>' +
+      '<td>' + esc(item.groupLabel || '') + '</td>' +
+      '<td>' + esc(item.stageLabel || '') + '</td>' +
+      '<td>' + esc(item.examLabel || '') + '</td></tr>'
+    ).join('');
+    releaseRows.innerHTML =
+      '<div class="edm-proposal-release-head"><strong>خطة التفريغ المقترحة</strong><span>' +
+      (diagnostic.moved || 0) + ' استحقاق تم نقله لحماية التغطية</span></div>' +
+      (proposalRows
+        ? '<div class="edm-proposal-table-wrap"><table><thead><tr><th>يوم التفريغ</th><th>القسم</th><th>المرحلة</th><th>الاختبار المؤهل</th></tr></thead><tbody>' + proposalRows + '</tbody></table></div>'
+        : '<p class="edm-muted">لا توجد استحقاقات تفريغ لهذا الجدول.</p>') +
+      (shortages
+        ? '<p class="edm-proposal-warning">يوجد نقص في الاحتياط الأساسي في ' + shortages + ' فترة. لا يمكن اعتماد هذا المقترح.</p>'
+        : '<p class="edm-proposal-safe">اجتاز المقترح فحص التخصص والتفريغ والاحتياط الأساسي.</p>');
+    if (approve) {
+      const authorized = examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      approve.disabled = !authorized || saving || shortages > 0;
+      approve.title = !authorized
+        ? 'اعتماد المقترح متاح لمدير النظام العام فقط'
+        : (shortages > 0 ? 'عالج نقص الاحتياط الأساسي قبل الاعتماد' : '');
+    }
+  }
+
+  function renderPolicySettings() {
+    const combine = byId('edm-policy-combine-stages');
+    const gap = byId('edm-policy-min-gap');
+    if (combine) {
+      combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
+      combine.disabled = !canManage() || saving || hasProposal();
+    }
+    if (gap) {
+      gap.value = String(Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)));
+      gap.disabled = !canManage() || saving || hasProposal();
+    }
+  }
+
+  function updateReleasePolicy(patch, reason) {
+    if (!requireExamManageAccess() || hasProposal()) return;
+    state.gradingReleasePolicy = {
+      allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements === true,
+      minimumGapScheduledDays: Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)),
+      ...patch
+    };
+    markDistributionDirty(reason || 'تعديل سياسة التفريغ العامة');
+    renderPolicySettings();
+    renderProposalNotice();
+    setStatus('حُفظت سياسة التفريغ. أعد احتساب المقترح بعد مراجعة أثرها.', 'warn');
+  }
+
+  function discardProposal() {
+    if (!hasProposal()) return;
+    state.pendingDistributionProposal = null;
+    renderManager();
+    setStatus('أُلغيت المعاينة المؤقتة. لم تتغير التكليفات المحفوظة.', 'neutral');
+    showToast('أُلغيت معاينة التوزيع دون حفظ أي تغيير.', 'info');
+  }
+
+  function approveProposal() {
+    if (!requireExamManageAccess() || saving) return;
+    if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+      const reason = 'اعتماد التوزيع وحفظه متاح لمدير النظام العام فقط.';
+      setStatus(reason, 'bad');
+      showToast(reason, 'warning');
+      return;
+    }
+    if (!hasProposal()) return;
+    openConfirmModal(
+      'اعتماد مقترح توزيع المراقبة',
+      'سيتم اعتماد أسماء المراقبين والاحتياط الأساسي المبينة في المعاينة وحفظها في كنترول الاختبارات. لن يتغير جدول الاختبارات. هل تؤكد الاعتماد؟',
+      async () => {
+        saving = true;
+        renderManager();
+        setStatus('جارٍ التحقق النهائي ثم حفظ الاعتماد سحابياً...', 'busy');
+        const result = await approveExamDistributionProposal();
+        saving = false;
+        renderAll();
+        renderManager();
+        if (result?.ok === true && result.saved === true) {
+          switchTab('results');
+          setStatus('تم اعتماد التوزيع وحفظه سحابياً • الإصدار #' + state.distributionVersion, 'good');
+          showToast('تم اعتماد مقترح التوزيع وحفظه بنجاح.', 'success');
+        } else {
+          const reason = result?.reason || 'تعذر اعتماد المقترح.';
+          setStatus(reason, 'bad');
+          showToast(reason, 'error');
+        }
+      }
+    );
+  }
+
   function renderManager() {
     if (!root()) return;
+    renderProposalNotice();
+    renderPolicySettings();
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
-    if (button) button.disabled = !canManage() || saving;
+    if (button) {
+      button.disabled = !canManage() || saving || hasProposal();
+      button.textContent = hasProposal() ? 'مقترح جاهز للمراجعة' : 'احتساب توزيع مقترح';
+    }
     root().classList.toggle('edm-readonly', !canManage());
   }
   function openManager() {
@@ -268,7 +412,7 @@
   }
 
   async function saveManualChange(uid, slot, selectedId) {
-    if (!requireExamManageAccess() || saving) return;
+    if (!requireExamManageAccess() || saving || hasProposal()) return;
     const committee = records().find(item => item.uid === uid);
     if (!committee) {
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
@@ -382,50 +526,39 @@
   }
 
   async function runAutoAllocation() {
-    if (!requireExamManageAccess() || saving) return;
+    if (!requireExamManageAccess() || saving || hasProposal()) return;
     const button = byId('edm-auto-run');
     if (!button) return;
     button.disabled = true;
-    button.textContent = 'جارٍ احتساب التوزيع...';
-    setStatus('يُحتسب توزيع الفترة كاملة مع احترام التثبيت اليدوي...', 'busy');
+    button.textContent = 'جارٍ احتساب المقترح...';
+    setStatus('يُحتسب المقترح مع احترام قيود التخصص والتفريغ والاحتياط والتثبيت والعدالة...', 'busy');
     const result = runDistribution(true);
+    button.disabled = false;
+    button.textContent = 'احتساب توزيع مقترح';
     if (!result?.ok) {
-      button.textContent = 'تشغيل التوزيع الآلي للفترة كاملة';
       renderManager();
-      const reason = result?.reason || 'تعذر إكمال التوزيع. لم يُعتمد توزيع جديد.';
+      const reason = result?.reason || 'تعذر إعداد المقترح. لم تتغير التكليفات المحفوظة.';
       setStatus(reason, 'bad');
       showToast(reason, 'error');
       return;
     }
-    saving = true;
-    const currentSave = ++saveSequence;
-    button.textContent = 'جارٍ اعتماد التوزيع...';
-    setStatus('اكتمل الاحتساب؛ جارٍ انتظار تأكيد الحفظ السحابي...', 'busy');
-    const saved = await flushExamCloudSave();
-    if (currentSave !== saveSequence) return;
-    saving = false;
-    button.textContent = 'تشغيل التوزيع الآلي للفترة كاملة';
-    renderAll();
     renderManager();
-    if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
-      // Preserve the legacy results destination behind the open date manager.
-      switchTab('results');
-      renderManager();
-      setStatus('تم حفظ التوزيع كاملاً • الإصدار #' + state.distributionVersion, 'good');
-      showToast('تم توزيع المراقبة وحفظ النتيجة السحابية.', 'success');
-    } else {
-      const message = examCloudConflict
-        ? 'اكتمل الاحتساب محلياً لكن ظهرت نسخة سحابية أحدث. لم تُستبدل بيانات الخادم.'
-        : saved?.error || 'لم يصل تأكيد الحفظ السحابي. راجع حالة المزامنة قبل إعادة المحاولة.';
-      setStatus(message, 'bad');
-      showToast(message, 'error');
-    }
+    setStatus('المقترح جاهز وغير محفوظ. راجع النتائج ثم اطلب اعتماد مدير النظام العام.', 'good');
+    showToast('تم إعداد المعاينة فقط. لم تُحفظ أي تكليفات.', 'success');
   }
 
   function bindEvents() {
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
+    byId('edm-proposal-approve')?.addEventListener('click', approveProposal);
+    byId('edm-proposal-discard')?.addEventListener('click', discardProposal);
+    byId('edm-policy-combine-stages')?.addEventListener('change', event =>
+      updateReleasePolicy({ allowCombineStageEntitlements: event.target.checked },
+        'تغيير سياسة دمج استحقاقات المراحل في يوم واحد'));
+    byId('edm-policy-min-gap')?.addEventListener('change', event =>
+      updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 },
+        'تغيير الحد الأدنى للفاصل بين أيام تفريغ القسم'));
     byId('edm-date-list')?.addEventListener('click', event => {
       const card = event.target.closest('[data-edm-date]');
       if (card) showDate(card.dataset.edmDate);
@@ -449,6 +582,7 @@
     }, true);
   }
 
+  window.refreshExamDistributionManager = renderManager;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents, { once: true });
   else bindEvents();
 })();
