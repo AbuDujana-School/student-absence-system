@@ -3107,6 +3107,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
         const names = [...period.querySelectorAll("span")].map(span => span.textContent.trim()).filter(Boolean);
         return {
           key: period.dataset.standbyPeriodKey || "",
+          stages: (period.dataset.standbyStages || "").split("|").filter(Boolean).sort(),
           assigned: match ? Number(match[1]) : -1,
           required: match ? Number(match[2]) : -1,
           names
@@ -3119,17 +3120,42 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   expect(actualStandbyByDate.map(periods =>
     periods.map(period => period.required).sort((a, b) => a - b)
   )).toEqual(expectedStandbyCountsByDate.map(periods => periods.slice().sort((a, b) => a - b)));
-  const expectedStandbyByKey = await page.evaluate(() =>
-    Object.values(state.standbyByPeriod || {}).map(period => ({
-      key: String(period.key),
-      required: Number(period.required)
-    })).sort((a, b) => a.key.localeCompare(b.key))
-  );
+  const expectedStandbyByKey = await page.evaluate(() => {
+    // Derive the expected groups from scheduled committees, independently of the
+    // standby planner, so a stage cannot silently move to another period.
+    const groups = new Map();
+    getActiveCommittees().forEach(committee => {
+      const explicitId = String(committee.periodId || committee.periodNumber || committee.period || "").trim();
+      const periodId = explicitId || (Number.isFinite(Number(committee.startMin))
+        ? "start-" + committee.startMin
+        : "start-" + String(committee.start || "unknown"));
+      const key = String(committee.date || "") + "|" + periodId;
+      if (!groups.has(key)) groups.set(key, new Set());
+      const stageLabel = String(
+        state.examStages.find(stage => stage.id === committee.stageId)?.label ||
+        committee.grade || committee.stageId || "unknown"
+      );
+      groups.get(key).add(stageLabel);
+    });
+    return [...groups.entries()].map(([key, stages]) => ({
+      key,
+      stages: [...stages].sort(),
+      required: stages.size
+    })).sort((a, b) => a.key.localeCompare(b.key));
+  });
   const actualStandbyByKey = actualStandbyByDate.flat()
-    .map(period => ({ key: period.key, assigned: period.assigned, required: period.required }))
+    .map(period => ({
+      key: period.key,
+      stages: period.stages,
+      assigned: period.assigned,
+      required: period.required
+    }))
     .sort((a, b) => a.key.localeCompare(b.key));
   expect(actualStandbyByKey).toEqual(expectedStandbyByKey.map(period => ({
-    key: period.key, assigned: period.required, required: period.required
+    key: period.key,
+    stages: period.stages,
+    assigned: period.required,
+    required: period.required
   })));
   const teacherIdByName = new Map([...workload.entries()].map(([id, stat]) => [stat.name, id]));
   for (let dateIndex = 0; dateIndex < actualStandbyByDate.length; dateIndex++) {
