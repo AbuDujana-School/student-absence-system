@@ -2145,14 +2145,17 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
   await expect(manualEntry.locator("#grade12-new-exam-start")).toHaveValue("");
   await expect(manualEntry.locator("#grade12-new-exam-end")).toHaveValue("");
   await manualEntry.locator("#grade12-new-exam-subject").fill("الأحياء — اختبار الصف الثاني عشر");
-  await manualEntry.locator("#grade12-new-exam-date").fill("2027-02-30");
-  await manualEntry.locator("#grade12-new-exam-start").fill("08:00");
-  await manualEntry.locator("#grade12-new-exam-end").fill("10:00");
+  await manualEntry.locator("#grade12-new-exam-start").fill("10:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("08:00");
   await manualEntry.locator("#grade12-new-exam-period").selectOption("1");
   await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
   await expect(manualEntry.locator("#schedule-grade12-manual-status")).toContainText("أكمل المادة والتاريخ");
   await manualEntry.locator("#grade12-new-exam-date").fill("2027-01-06");
+  await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(0);
+  await manualEntry.locator("#grade12-new-exam-start").fill("08:00");
+  await manualEntry.locator("#grade12-new-exam-end").fill("10:00");
   await manualEntry.locator("#btn-confirm-grade12-manual-entry").click();
   await expect(page.locator("#schedule-exam-rows .schedule-exam-row")).toHaveCount(1);
   const grade12Exam = page.locator("#schedule-exam-rows .schedule-exam-row").first();
@@ -2172,7 +2175,8 @@ test("Grade 12 starts unconfigured and can be set up through the shared schedule
     ) &&
     call.payload.examSchedule?.some(exam =>
       exam.stageId === "grade12" && exam.grade === "ثاني عشر" &&
-      exam.subject === "الأحياء — اختبار الصف الثاني عشر" && exam.date === "2027/01/06"
+      exam.subject === "الأحياء — اختبار الصف الثاني عشر" && exam.date === "2027/01/06" &&
+      exam.start === "08:00" && exam.end === "10:00" && exam.periodId === "1"
     )
   ), { timeout: 15000 }).toBe(true);
 
