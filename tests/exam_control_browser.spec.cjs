@@ -3852,7 +3852,7 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
+  await expect(page.locator("#edm-save-status")).toContainText("تعارض استثناء");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -3987,7 +3987,7 @@ test("allocation is not saved when subject conflicts leave fewer than the requir
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("المطلوب 1 احتياط");
+  await expect(page.locator("#edm-save-status")).toContainText("المطلوب 1 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -4141,7 +4141,7 @@ test("duplicate teacher IDs cannot inflate the eligible standby count for two ac
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
+  await expect(page.locator("#edm-save-status")).toContainText("المطلوب 2 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
