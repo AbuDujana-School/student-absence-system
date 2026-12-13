@@ -913,6 +913,20 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     return true;
   }
 
+  // A release-plan score repeatedly evaluates the same exam day while nearby
+  // entitlements move between candidate dates. Day feasibility depends only on
+  // that day's entitlement tokens and the immutable schedule/roster constraints,
+  // so memoize it without changing matching or scoring decisions.
+  const dayMetricCache = new Map();
+  function getCachedDayMetric(date, releaseMap) {
+    const tokens = [...(releaseMap?.[date] || [])].map(String).sort();
+    const key = JSON.stringify([date, tokens]);
+    if (dayMetricCache.has(key)) return dayMetricCache.get(key);
+    const metric = measureGradingReleaseDay(date, source, roster, releaseMap);
+    dayMetricCache.set(key, metric);
+    return metric;
+  }
+
   function scorePlan(nextAssignments) {
     const releaseMap = {};
     events.forEach((event, index) => {
@@ -927,7 +941,7 @@ function buildGeneralGradingReleasePlan(committees, teachers) {
     let reserveDebt = 0;
     const dayMetrics = [];
     for (const date of examDates) {
-      const metric = measureGradingReleaseDay(date, source, roster, releaseMap);
+      const metric = getCachedDayMetric(date, releaseMap);
       shortageTotal += metric.shortage;
       reserveDebt += Math.max(0, reserveTarget - metric.surplus);
       dayMetrics.push({ date, ...metric });
