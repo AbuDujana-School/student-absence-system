@@ -5769,7 +5769,7 @@ test("teacher stage checkboxes persist an explicit Grade 12 opt-in", async ({ pa
   await expect.poll(() => page.evaluate(() =>
     state.teachers.omani.find(item => item.id === "stage-scope-editor")?.stageIds
   )).toEqual(["grade9","grade10","grade11","grade12"]);
-  await expect.poll(() => state.distributionDirty).toBe(true);
+  await expect.poll(() => page.evaluate(() => state.distributionDirty)).toBe(true);
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(savesBefore);
 });
