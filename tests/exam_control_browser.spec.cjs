@@ -995,7 +995,25 @@ test("an empty exam schedule is a valid reset state and remains editable", async
 });
 
 test("general administrator runs isolated exam reset actions from the module security tab", async ({ page }) => {
-  const payload = buildDutySwapFixture();
+  const fixture = buildDutySwapFixture();
+  const payload = {
+    ...fixture,
+    assignments: [
+      { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+      { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+    ],
+    lockedCommittees: {
+      "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+      "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+    },
+    standbyManualByPeriod: {
+      "2026/12/20|1": ["duty-swap-teacher-5"],
+      "2026/12/21|1": ["duty-swap-teacher-6"]
+    },
+    distributionDirty: false,
+    distributionVersion: 1,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+  };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-security")).toBeVisible();
@@ -1010,16 +1028,20 @@ test("general administrator runs isolated exam reset actions from the module sec
     }
   });
 
-  await runDistributionThroughManager(page);
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" && Array.isArray(call.payload?.assignments) && call.payload.assignments.length > 0
-  ), { timeout: 30000 }).toBe(true);
-  const beforeObserverReset = calls.filter(call =>
-    call.action === "save_state" && Array.isArray(call.payload?.assignments) && call.payload.assignments.length > 0
-  ).at(-1).payload;
+  const beforeObserverReset = await page.evaluate(() => ({
+    teachers: state.teachers,
+    assignments: state.assignments,
+    lockedCommittees: state.lockedCommittees,
+    standbyManualByPeriod: state.standbyManualByPeriod,
+    examSchedule: state.examSchedule,
+    examStages: state.examStages
+  }));
   expect(beforeObserverReset.teachers.omani.length + beforeObserverReset.teachers.expat.length).toBeGreaterThan(0);
   expect(beforeObserverReset.examSchedule).toHaveLength(2);
-  expect(beforeObserverReset.assignments.length).toBeGreaterThan(0);
+  expect(beforeObserverReset.assignments.length).toBe(2);
+  expect(beforeObserverReset.assignments.every(item => item.inv1 && item.inv2)).toBe(true);
+  expect(Object.keys(beforeObserverReset.lockedCommittees)).toHaveLength(2);
+  expect(Object.values(beforeObserverReset.standbyManualByPeriod).flat()).toHaveLength(2);
 
   await page.locator("#btn-exam-reset-observers").click();
   await expect(page.locator("#exam-admin-pin-modal")).toBeVisible();
