@@ -25,6 +25,7 @@ assert.ok(
 const supabaseConfig = fs.readFileSync('supabase/config.toml', 'utf8');
 assert.match(supabaseConfig, /\[functions\.exam-control\][\s\S]*?verify_jwt\s*=\s*false/, 'Exam Control must preserve its own school-app session authentication gateway');
 const backend = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
+const studentAffairsBackend = fs.readFileSync('supabase/functions/student-affairs/index.ts', 'utf8');
 const storageMigration = fs.readFileSync(
   'supabase/migrations/20261209154149_create_isolated_exam_control_storage.sql',
   'utf8'
@@ -56,11 +57,8 @@ assert.deepEqual(
 const rpcNames = [...backend.matchAll(/\.rpc\(\s*["']([^"']+)["']/g)].map(match => match[1]);
 assert.ok(rpcNames.length > 0, 'Exam Control must use its private RPC gateway');
 assert.ok(rpcNames.every(name => name.startsWith('exam_control_')), 'Every database RPC must be scoped to Exam Control');
-for (const rpc of ['exam_control_get_control_settings', 'exam_control_fetch_state', 'exam_control_save_state', 'exam_control_set_frozen', 'exam_control_reset_schedule', 'exam_control_reset_observers']) {
-  assert.ok(
-    rpcNames.includes(rpc) || backend.includes('db.rpc(rpcName') && rpc.startsWith('exam_control_reset_'),
-    'Missing private Exam Control RPC call: ' + rpc
-  );
+for (const rpc of ['exam_control_get_control_settings', 'exam_control_fetch_state', 'exam_control_save_state', 'exam_control_set_frozen', 'exam_control_reset_schedule']) {
+  assert.ok(rpcNames.includes(rpc), 'Missing private Exam Control RPC call: ' + rpc);
 }
 
 assert.doesNotMatch(
@@ -73,7 +71,27 @@ assert.match(atomicAuditMigration, /insert into exam_control\.audit_events[\s\S]
 assert.match(backend, /body\.action === "get_control_settings"[\s\S]*?principal\.isGeneralAdmin/);
 assert.match(backend, /body\.action === "set_control_frozen"[\s\S]*?exam_control_set_frozen/);
 assert.match(backend, /body\.action === "reset_exam_schedule"[\s\S]*?exam_control_reset_schedule/);
-assert.match(backend, /body\.action === "reset_exam_observers"[\s\S]*?exam_control_reset_observers/);
+const directObserverResetStart = backend.indexOf('if (body.action === "reset_exam_observers")');
+const directObserverResetEnd = backend.indexOf('if (body.action === "reset_exam_schedule")', directObserverResetStart);
+assert.notEqual(directObserverResetStart, -1, 'Legacy observer reset action must be explicitly intercepted');
+assert.notEqual(directObserverResetEnd, -1, 'Observer reset rejection must precede the schedule reset action');
+const directObserverResetGate = backend.slice(directObserverResetStart, directObserverResetEnd);
+assert.match(directObserverResetGate, /return reply\(403/);
+assert.doesNotMatch(directObserverResetGate, /db\.rpc|exam_control_reset_observers/,
+  'The regular Exam Control session must never bypass the administrator password for observer reset');
+
+const observerResetStart = studentAffairsBackend.indexOf('if (body?.action === "admin_reset_exam_observers")');
+const observerResetEnd = studentAffairsBackend.indexOf('if (body?.action === "admin_reset_reserve_records")', observerResetStart);
+assert.notEqual(observerResetStart, -1, 'Student Affairs must expose the server-side password-verified observer reset action');
+assert.notEqual(observerResetEnd, -1, 'Observer reset action must remain isolated from the following reserve reset action');
+const observerResetAction = studentAffairsBackend.slice(observerResetStart, observerResetEnd);
+assert.match(observerResetAction, /readAuthorizedAppSession/);
+assert.match(observerResetAction, /isGeneralAdminPrincipal\(principal\)[\s\S]*?hasFullAdministrativeAccess\(principal\)/);
+assert.match(observerResetAction, /validPin\(pin\)/);
+assert.match(observerResetAction, /rateLimit\(req\)[\s\S]*?failedLogin\(rate\.key\)/);
+assert.match(observerResetAction, /verifyNewPin\(pin[\s\S]*?verifyExistingPin\(pin/);
+assert.match(observerResetAction, /db\.rpc\([\s\S]*?["']exam_control_reset_observers["']/);
+assert.match(observerResetAction, /clearFailedLogin\(rate\.key\)/);
 assert.match(backend, /if \(settings\.is_frozen\)[\s\S]*?reply\(423/);
 assert.match(backend, /has_explicit_view:\s*hasExplicitView[\s\S]*?has_explicit_control:\s*hasExplicitControl/);
 assert.match(backend, /canManageTeacherPermissions/);
