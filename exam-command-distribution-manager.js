@@ -388,8 +388,20 @@
         saving = true;
         renderManager();
         setStatus('جارٍ التحقق النهائي ثم حفظ الاعتماد سحابياً...', 'busy');
-        const result = await approveExamDistributionProposal();
-        saving = false;
+        let result = null;
+        try {
+          result = await approveExamDistributionProposal();
+        } catch (error) {
+          result = {
+            ok: false,
+            saved: false,
+            reason: error?.message || 'حدث خطأ غير متوقع أثناء اعتماد التوزيع وحفظه.'
+          };
+        } finally {
+          // Never leave the manager locked when validation, rendering, or cloud
+          // persistence rejects. The cloud module retains any unsaved recovery data.
+          saving = false;
+        }
         renderAll();
         renderManager();
         if (result?.ok === true && result.saved === true) {
