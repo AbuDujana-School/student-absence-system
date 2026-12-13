@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261213-general-release-proposal-2',
+  './exam-command.css?v=20261213-manual-release-manager-2',
   './exam-command-core.js?v=20261213-teacher-stage-scope-2',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261213-release-metric-cache-1',
