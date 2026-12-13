@@ -5109,6 +5109,70 @@ test("a stalled cloud save times out, keeps its local payload and releases the s
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
+test("distribution approval timeout releases the manager lock and keeps the approved snapshot pending locally", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "approval-timeout-monitor-" + (index + 1),
+      name: "مراقب اعتماد " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  payload.assignments = null;
+  payload.distributionDirty = true;
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    holdFirstSaveWithoutResponse: true
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(
+    () => calls.filter(call => call.action === "save_state").length,
+    { timeout: 15000 }
+  ).toBe(1);
+  await expect(page.locator("#toast-container")).toContainText("انتهت مهلة الاتصال", { timeout: 25000 });
+  await expect(page.locator("#edm-save-status")).toContainText("انتهت مهلة الاتصال", { timeout: 5000 });
+  await expect(page.locator("#edm-auto-run")).toBeEnabled({ timeout: 5000 });
+
+  const result = await page.evaluate(() => ({
+    cloudSaving: !!examCloudSaving,
+    pendingCloudPayload: !!examCloudPendingPayload,
+    cloudError: examCloudLastError?.code || null,
+    approvedAssignments: Array.isArray(state.assignments) ? state.assignments.length : 0,
+    proposalCleared: state.pendingDistributionProposal === null,
+    managerUnlocked: document.getElementById("edm-auto-run")?.disabled === false
+  }));
+  expect(result).toEqual({
+    cloudSaving: false,
+    pendingCloudPayload: true,
+    cloudError: "EXAM_CLOUD_TIMEOUT",
+    approvedAssignments: expect.any(Number),
+    proposalCleared: true,
+    managerUnlocked: true
+  });
+  expect(result.approvedAssignments).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+});
+
 test("failed cloud save is retained and retried with the same revision when the browser returns online", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", failFirstSave: true });
 
