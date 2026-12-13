@@ -115,7 +115,7 @@ function renderResults() {
   const heatmapRoot = document.getElementById('results-heatmap-grid');
   if (heatmapRoot) {
     const dates = [...new Set(committees.map(item => item.date))].sort();
-    const head = '<thead><tr><th>المعلم</th>' + dates.map(date => '<th dir="ltr">' + SecurityUtils.escapeHtml(date.slice(5)) + '</th>').join('') + '</tr></thead>';
+    const head = '<thead><tr><th>المعلم</th>' + dates.map(date => '<th dir="ltr">' + SecurityUtils.escapeHtml(String(date || '').slice(5)) + '</th>').join('') + '</tr></thead>';
     const body = stats.map(teacher => {
       const dutyDates = new Set((teacher.slots || []).map(slot => slot.date));
       return '<tr><td>' + SecurityUtils.escapeHtml(teacher.name || teacher.fullName || '') + '</td>' +
