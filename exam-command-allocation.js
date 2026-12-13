@@ -69,7 +69,10 @@ const AllocationEngine = {
 
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
-      teacher.id !== excludeId && !ConstraintValidator.isExcused(teacher, c.date) &&
+      teacher.id !== excludeId &&
+      teacherServesReleaseStage(teacher, c.stageId || c.grade) &&
+      !isCoreTeacherUnavailableOnDate(teacher, c.date) &&
+      !ConstraintValidator.isExcused(teacher, c.date) &&
       !ConstraintValidator.isSubjectConflict(teacher, c) &&
       !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
       !isTeacherPinnedAsStandbyOnDate(teacher.id, c.date) &&
@@ -189,7 +192,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
+        if (!teacherServesReleaseStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -209,7 +212,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
+          if (!teacherServesReleaseStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -246,7 +249,7 @@ const AllocationEngine = {
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-        if (ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
+        if (!teacherServesReleaseStage(earlyT, cLate.stageId || cLate.grade) || isCoreTeacherUnavailableOnDate(earlyT, cLate.date) || ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
@@ -254,7 +257,7 @@ const AllocationEngine = {
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-          if (ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
+          if (!teacherServesReleaseStage(lateT, cEarly.stageId || cEarly.grade) || isCoreTeacherUnavailableOnDate(lateT, cEarly.date) || ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -291,8 +294,13 @@ const AllocationEngine = {
       const pinnedInThisPeriod = new Set((state.standbyManualByPeriod?.[group.key] || []).map(String));
       const eligibleIds = new Set(exchangeStats.filter(t =>
         !ConstraintValidator.isExcused(t, group.date) &&
+        !isCoreTeacherUnavailableOnDate(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        !group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c)) &&
+        group.stageIds.some(stageId => {
+          const stageCommittees = group.committees.filter(c => String(c.stageId || c.grade) === String(stageId));
+          return teacherServesReleaseStage(t, stageId) &&
+            !stageCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c));
+        }) &&
         (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
       ).map(t => t.id));
       standbyEligibleByPeriod.set(group.key, eligibleIds);
