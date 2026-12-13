@@ -1555,6 +1555,15 @@
       state.additionalStandbyByDate = standbyPlan.additionalByDate || {};
       state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
+      if (releasePlan.ok !== true) {
+        const shortage = releasePlan.diagnostics?.shortages?.[0];
+        const reason = shortage
+          ? 'تعذر ضمان التغطية أثناء تفريغ قسم ' + (shortage.date || '') +
+            '؛ المطلوب ' + shortage.required + ' مهمة والمتاح ' + shortage.matched + '.'
+          : 'تعذر إكمال خطة التفريغ العامة وفق الفاصل والتغطية المحددين.';
+        state.lastValidation.violations.push(reason);
+        state.lastValidation.ok = false;
+      }
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
     }
 
