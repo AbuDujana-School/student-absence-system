@@ -113,11 +113,11 @@ function attachExamDiagnostics(targetPage) {
   });
 }
 
-async function openExam(page, options = {}) { 
-
-
+async function openExam(page, options = {}) {
   const calls = [];
   calls.adminActions = [];
+  let cloudPayload = options.payload || EMPTY_EXAM_PAYLOAD;
+  let cloudRevision = 4;
   let saveAttempts = 0;
   let resolveFirstSaveConflict = null;
   let signalFirstSaveStarted = null;
@@ -195,11 +195,22 @@ async function openExam(page, options = {}) {
             : "تعذر التحقق من كلمة مرور مدير النظام."
         });
       }
+      cloudPayload = {
+        ...cloudPayload,
+        teachers: { omani: [], expat: [] },
+        assignments: null,
+        lockedCommittees: {},
+        standbyManualByPeriod: {},
+        distributionDirty: false,
+        distributionVersion: 0,
+        lastDistributedAt: null
+      };
+      cloudRevision = 5;
       return jsonResponse(route, 200, {
         ok: true,
         changed: true,
-        revision: 5,
-        result: { ok: true, changed: true, revision: 5 }
+        revision: cloudRevision,
+        result: { ok: true, changed: true, revision: cloudRevision }
       });
     }
     return jsonResponse(route, 400, { error: "Unknown Student Affairs test action." });
@@ -232,15 +243,19 @@ async function openExam(page, options = {}) {
 
     if (body.action === "get_state") {
       return jsonResponse(route, 200, {
-        payload: options.payload || EMPTY_EXAM_PAYLOAD,
-        revision: 4,
+        payload: cloudPayload,
+        revision: cloudRevision,
         updated_at: "2026-12-09T00:00:00.000Z",
         updated_by: "fixture",
         can_manage: options.role !== "teacher" || options.canManage === true
       });
     }
 
-    if (body.action === "reset_exam_schedule" || body.action === "reset_exam_observers") {
+    if (body.action === "reset_exam_observers") {
+      return jsonResponse(route, 403, { error: "تصفير المراقبين يتطلب التحقق من كلمة مرور مدير النظام." });
+    }
+
+    if (body.action === "reset_exam_schedule") {
       if (options.role === "teacher") {
         return jsonResponse(route, 403, { error: "إدارة أمان الكنترول متاحة لمدير النظام العام فقط." });
       }
@@ -956,16 +971,7 @@ test("an empty exam schedule is a valid reset state and remains editable", async
 });
 
 test("general administrator runs isolated exam reset actions from the module security tab", async ({ page }) => {
-  const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
-    examSchedule: [],
-    examStages: [
-      { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
-      { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7,8,9,10,11,12,13,14] },
-      { id: "grade11", label: "حادي عشر", sections: 13, committeeNumbers: Array.from({ length: 13 }, (_, i) => i + 15) }
-    ]
-  };
+  const payload = buildDutySwapFixture();
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-security")).toBeVisible();
@@ -993,6 +999,12 @@ test("general administrator runs isolated exam reset actions from the module sec
   expect(calls.adminActions[0]).toEqual({ action: "admin_reset_exam_observers", pin: "123456" });
   expect(calls.some(call => call.action === "reset_exam_observers")).toBe(false);
   await expect(page.locator("#exam-command-security-status")).toContainText("بنجاح");
+  const savedCache = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "{}"));
+  expect(savedCache.payload.teachers).toEqual({ omani: [], expat: [] });
+  expect(savedCache.payload.assignments).toBe(null);
+  expect(savedCache.payload.examSchedule.map(exam => exam.id)).toEqual(["duty-day-one", "duty-day-two"]);
+  expect(savedCache.payload.examStages.map(stage => stage.id)).toEqual(["grade9"]);
+  await expect(page.locator("#exam-admin-pin-input")).toHaveValue("");
 });
 
 test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
