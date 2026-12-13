@@ -2,6 +2,34 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function validCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("/").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day;
+}
+
+function validGradingReleaseDecisions(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  const entries = Object.entries(value);
+  if (entries.length > 2500) return false;
+  return entries.every(([key, decision]) => {
+    if (!key.trim() || key.length > 512 || !isPlainObject(decision)) return false;
+    const fields = Object.keys(decision);
+    if (decision.status === "none") {
+      return fields.length === 1 && fields[0] === "status";
+    }
+    return decision.status === "release" &&
+      fields.length === 2 &&
+      fields.includes("status") &&
+      fields.includes("date") &&
+      validCalendarDate(decision.date);
+  });
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 6) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
@@ -51,5 +79,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
+  if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   return true;
 }
