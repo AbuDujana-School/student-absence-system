@@ -243,6 +243,38 @@
     byId('edm-dates-panel')?.classList.remove('hidden');
     renderDates();
   }
+  function renderPolicySettings() {
+    const combine = byId('edm-policy-combine-stages');
+    const gap = byId('edm-policy-min-gap');
+    const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
+    if (combine) {
+      combine.checked = state.gradingReleasePolicy?.allowCombineStageEntitlements === true;
+      combine.disabled = !canEdit;
+    }
+    if (gap) {
+      gap.value = String(Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)));
+      gap.disabled = !canEdit;
+    }
+  }
+
+  function updateReleasePolicy(patch, description) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+      showToast('تعديل سياسة التفريغ متاح لمدير النظام العام فقط.', 'warning');
+      renderPolicySettings();
+      return;
+    }
+    const next = {
+      allowCombineStageEntitlements: state.gradingReleasePolicy?.allowCombineStageEntitlements === true,
+      minimumGapScheduledDays: Math.max(2, Math.min(4, Number(state.gradingReleasePolicy?.minimumGapScheduledDays) || 2)),
+      ...patch
+    };
+    if (JSON.stringify(next) === JSON.stringify(state.gradingReleasePolicy || {})) return;
+    state.gradingReleasePolicy = next;
+    markDistributionDirty(description);
+    renderManager();
+    setStatus('تم حفظ سياسة التفريغ. يجب احتساب مقترح جديد قبل الاعتماد.', 'warn');
+  }
+
   function renderProposalNotice() {
     const panel = byId('edm-proposal-notice');
     if (!panel) return;
@@ -288,6 +320,7 @@
   function renderManager() {
     if (!root()) return;
     renderProposalNotice();
+    renderPolicySettings();
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
@@ -512,6 +545,10 @@
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
+    byId('edm-policy-combine-stages')?.addEventListener('change', event =>
+      updateReleasePolicy({ allowCombineStageEntitlements: event.target.checked }, 'تعديل سياسة دمج استحقاقات المراحل'));
+    byId('edm-policy-min-gap')?.addEventListener('change', event =>
+      updateReleasePolicy({ minimumGapScheduledDays: Number(event.target.value) || 2 }, 'تعديل الفاصل بين أيام تفريغ القسم'));
     byId('edm-proposal-approve')?.addEventListener('click', approveProposal);
     byId('edm-proposal-discard')?.addEventListener('click', discardProposal);
     byId('edm-date-list')?.addEventListener('click', event => {
