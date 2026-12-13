@@ -882,7 +882,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
             <input id="chk-grading-release" type="checkbox" checked disabled aria-disabled="true" class="accent-teal-400 w-4 h-4" />
-            <span>تخطيط تفريغ الأقسام للتصحيح وفق استحقاق المرحلة وتوازن التغطية</span>
+            <span>تطبيق مواعيد التفريغ التي اعتمدتها الإدارة عند توزيع المراقبة</span>
           </label>
           <button id="btn-import-school-teachers" class="bg-teal-500/25 hover:bg-teal-500/40 border border-teal-300/40 text-teal-100 px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer">⬇️ استيراد أسماء المدرسة (قراءة فقط)</button>
           <button id="btn-export-json" class="bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/40 text-emerald-100 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
@@ -1547,7 +1547,10 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.\n        state.gradingReleaseSelections = parsed.gradingReleaseSelections && typeof parsed.gradingReleaseSelections === 'object'\n          ? Object.fromEntries(Object.entries(parsed.gradingReleaseSelections).map(([key, value]) => [key, { mode: value.mode, ...(value.mode === 'date' ? { releaseDate: value.releaseDate } : {}) }]))\n          : {};
+        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.\n        state.gradingReleaseSelections = Array.isArray(state.examSchedule) && state.examSchedule.length > 0 &&
+          parsed.gradingReleaseSelections && typeof parsed.gradingReleaseSelections === 'object'
+          ? Object.fromEntries(Object.entries(parsed.gradingReleaseSelections).map(([key, value]) => [key, { mode: value.mode, ...(value.mode === 'date' ? { releaseDate: value.releaseDate } : {}) }]))
+          : {}; // Cleared schedules must not retain dates from a previous exam period.
         if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
           state.gradingReleasePolicy = {
             allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements !== false,
