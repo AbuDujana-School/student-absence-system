@@ -51,5 +51,28 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
+
+  // Correction-release choices are optional for backward compatibility with
+  // existing v6 payloads. Validate the new value before it can be saved to the
+  // shared state document; do not require a schema/database migration.
+  if (value.gradingReleaseSelections !== undefined) {
+    const selections = value.gradingReleaseSelections;
+    if (!isPlainObject(selections) || Object.keys(selections).length > 5000) return false;
+    for (const [key, rawSelection] of Object.entries(selections)) {
+      if (!key.trim() || key.length > 512 || key.lastIndexOf("|") <= 0 ||
+          !isPlainObject(rawSelection)) return false;
+      if (rawSelection.mode === "none") {
+        if (rawSelection.releaseDate !== undefined) return false;
+        continue;
+      }
+      if (rawSelection.mode !== "date" ||
+          typeof rawSelection.releaseDate !== "string" ||
+          !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(rawSelection.releaseDate)) return false;
+      const [year, month, day] = rawSelection.releaseDate.split("/").map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+      if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
+          date.getUTCDate() !== day) return false;
+    }
+  }
   return true;
 }
