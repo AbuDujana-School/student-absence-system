@@ -265,7 +265,7 @@ function renderFilteredTables() {
 
   const allT = [...state.teachers.omani, ...state.teachers.expat];
   document.getElementById('tbody-grading').innerHTML = (state.gradingReleaseSchedule || []).map(row => {
-    const count = allT.filter(t => row.matchSubjects.includes(t.subject)).length;
+    const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : allT.filter(t => row.matchSubjects.includes(t.subject)).length;
     return `
       <tr class="hover:bg-slate-50">
         <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel)}</td>
