@@ -739,7 +739,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
           teacherServesReleaseStage(teacher, candidateStageId) &&
           !ConstraintValidator.isExcused(teacher, date) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap) &&
-          !stageCommittees.every(committee => ConstraintValidator.isSubjectConflict(teacher, committee));
+          stageCommittees.every(committee => !ConstraintValidator.isSubjectConflict(teacher, committee));
       });
       if (!stageId) {
         tasks.push({ kind: 'standby-pinned', candidates: [] });
@@ -756,7 +756,7 @@ function measureGradingReleaseDay(date, committees, teachers, releaseMap) {
         teacherServesReleaseStage(teacher, stageId) &&
         !ConstraintValidator.isExcused(teacher, date) &&
         !ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap) &&
-        !stageCommittees.every(committee => ConstraintValidator.isSubjectConflict(teacher, committee))
+        stageCommittees.every(committee => !ConstraintValidator.isSubjectConflict(teacher, committee))
       ).map(teacher => String(teacher.id));
       tasks.push({ kind: 'standby', candidates });
     });
