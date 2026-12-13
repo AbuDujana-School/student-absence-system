@@ -1989,7 +1989,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
 
   // Open a fresh administrator tab rather than reloading the viewer tab.
   // This verifies the home cards independently of the read-only viewer boot path.
-  const homePage = await homePage.context().newPage();
+  const homePage = await page.context().newPage();
   await homePage.emulateMedia({ colorScheme: "light" });
   await homePage.setViewportSize({ width: 1440, height: 1000 });
   await openExam(homePage, { role: "admin", payload: buildPrintCenterPayload() });
