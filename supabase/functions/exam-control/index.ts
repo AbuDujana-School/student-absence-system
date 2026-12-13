@@ -238,18 +238,19 @@ async function handle(req: Request): Promise<Response> {
       }
 
       // Release dates directly remove teachers from the invigilation pool.
-      // Only the authenticated general administrator may change those decisions;
-      // other granted exam managers may still save unrelated control settings.
-      const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
-      if (currentError) throw new Error("Unable to verify current exam-control release decisions");
-      const currentRevision = Number(current?.revision || 0);
-      if (currentRevision !== expectedRevision) {
-        return reply(409, {
-          error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل إجراء أي تعديل.",
-          revision: currentRevision,
-        });
-      }
+      // Only non-general administrators need a read-back comparison here;
+      // ordinary saves by the general administrator use the existing atomic
+      // expected-revision check in exam_control_save_state.
       if (!principal.isGeneralAdmin) {
+        const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+        if (currentError) throw new Error("Unable to verify current exam-control release decisions");
+        const currentRevision = Number(current?.revision || 0);
+        if (currentRevision !== expectedRevision) {
+          return reply(409, {
+            error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل إجراء أي تعديل.",
+            revision: currentRevision,
+          });
+        }
         const currentPayload = isPlainObject(current?.payload) ? current.payload : {};
         const currentDecisions = currentPayload.gradingReleaseDecisions;
         const requestedDecisions = body.payload.gradingReleaseDecisions;
