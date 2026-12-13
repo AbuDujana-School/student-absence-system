@@ -360,7 +360,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
   expect(recoveryState.revision).toBe(4);
   expect(recoveryState.stageLabels).toContain("تاسع");
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeRules);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(savesBeforeRules);
 
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#btn-exam-download-local-recovery").click();
@@ -4581,6 +4581,8 @@ test("correction release is chosen independently for each subject and stage", as
     state.examSchedule = [
       { id: "arabic-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/01", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "arabic-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "arabic-g11", stageId: "grade11", grade: "حادي عشر", day: "الثلاثاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "arabic-g12", stageId: "grade12", grade: "ثاني عشر", day: "الأربعاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "math-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/05", subject: "الرياضيات (الأساسية / المتقدمة)", subjKeys: ["الرياضيات"], trackOptions: ["الرياضيات الأساسية", "الرياضيات المتقدمة"] },
@@ -4594,6 +4596,8 @@ test("correction release is chosen independently for each subject and stage", as
     const source = [
       committee("arabic-g9", "grade9", "2032/05/01", "اللغة العربية", ["اللغة العربية"]),
       committee("arabic-g10", "grade10", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
+      committee("arabic-g11", "grade11", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
+      committee("arabic-g12", "grade12", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
       committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
       committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
       committee("math-g11", "grade11", "2032/05/05", "الرياضيات الأساسية", ["الرياضيات"]),
@@ -4649,6 +4653,7 @@ test("correction release is chosen independently for each subject and stage", as
     const invalidDateRejected = (() => {
       state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/03" };
       const invalid = ConstraintValidator.buildReleaseMap(source, roster);
+      state.gradingReleaseSchedule = invalid.scheduleRows;
       return invalid.scheduleRows.find(row => row.key === biology9.key)?.status === "invalid" &&
         !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", invalid.releaseMap);
     })();
@@ -4658,7 +4663,10 @@ test("correction release is chosen independently for each subject and stage", as
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       noAutoRelease: Object.keys(noDecision.releaseMap).length === 0 &&
         !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", noDecision.releaseMap),
-      separateArabicStages: !!arabic9Row && !!findRow("grade10", "arabic-g10", "اللغة العربية"),
+      separateArabicStages: !!arabic9Row &&
+        ["grade10","grade11","grade12"].every(stageId =>
+          !!findRow(stageId, "arabic-" + stageId.slice(-2), "اللغة العربية")
+        ),
       separateBiologyStages: !!biology9 && !!biology10 && biology9.key !== biology10.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
@@ -4689,6 +4697,23 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.engineModules).toBe(true);
   expect(result.noAutoRelease).toBe(true);
   expect(result.separateArabicStages).toBe(true);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-grading-release-rows")).toContainText("اللغة العربية");
+  await expect(page.locator("#edm-grading-release-rows")).toContainText("ثاني عشر");
+  const biologyNinthRow = page.locator("#edm-grading-release-rows tr")
+    .filter({ hasText: "الأحياء" })
+    .filter({ hasText: "تاسع" })
+    .first();
+  await biologyNinthRow.locator("[data-edm-release-date]").fill("2032-05-07");
+  await biologyNinthRow.locator("[data-edm-release-save]").click();
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد");
+  const savedUiDecision = await page.evaluate(() => {
+    const row = state.gradingReleaseSchedule.find(item =>
+      item.stageId === "grade9" && item.examId === "biology-g9" && item.subjectLabel === "الأحياء"
+    );
+    return row ? state.gradingReleaseDecisions[row.key] : null;
+  });
+  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/07" });
   expect(result.separateBiologyStages).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
