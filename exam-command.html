@@ -1252,7 +1252,14 @@
       gradingReleaseSchedule: [],
       gradingReleasePlanOk: true,
       gradingReleaseUnresolved: [],
-      gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2 },
+      gradingReleasePolicy: { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2, allowGrade12TeachersInCore: false },
+      grade12DedicatedTeacherIds: [],
+      coreReleaseMap: {},
+      coreGradingReleaseSchedule: [],
+      coreGradingReleasePlanOk: true,
+      coreGradingReleaseUnresolved: [],
+      coreTeacherStats: [],
+      coreStandbyPlan: { byPeriod: {}, byDate: {}, shortages: [], ok: true },
       pendingDistributionProposal: null,
       additionalStandbyByPeriod: {},
       additionalStandbyByDate: {},
@@ -1288,6 +1295,7 @@
           teachers: state.teachers,
           enableGradingRelease: state.enableGradingRelease,
           gradingReleasePolicy: state.gradingReleasePolicy,
+          grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1422,9 +1430,15 @@
         if (parsed.gradingReleasePolicy && typeof parsed.gradingReleasePolicy === 'object' && !Array.isArray(parsed.gradingReleasePolicy)) {
           state.gradingReleasePolicy = {
             allowCombineStageEntitlements: parsed.gradingReleasePolicy.allowCombineStageEntitlements === true,
-            minimumGapScheduledDays: Math.max(2, Math.min(10, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2))
+            minimumGapScheduledDays: Math.max(2, Math.min(10, Number(parsed.gradingReleasePolicy.minimumGapScheduledDays) || 2)),
+            allowGrade12TeachersInCore: parsed.gradingReleasePolicy.allowGrade12TeachersInCore === true
           };
+        } else {
+          state.gradingReleasePolicy = { allowCombineStageEntitlements: false, minimumGapScheduledDays: 2, allowGrade12TeachersInCore: false };
         }
+        state.grade12DedicatedTeacherIds = Array.isArray(parsed.grade12DedicatedTeacherIds)
+          ? [...new Set(parsed.grade12DedicatedTeacherIds.filter(id => typeof id === 'string' && id.trim()).map(String))]
+          : [];
         state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
@@ -1452,6 +1466,10 @@
           // Legacy v5 backups may omit assignments; preserve the live allocation.
           state.assignments = null;
         }
+        state.grade12DedicatedTeacherIds = [...new Set([
+          ...state.grade12DedicatedTeacherIds,
+          ...getGrade12DedicatedTeacherIds(state.assignments)
+        ])];
         if (Number(parsed.schemaVersion) >= 6 && parsed.lastDistributedAt == null) {
           state.lastDistributedAt = null;
         }
