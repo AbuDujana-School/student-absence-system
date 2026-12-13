@@ -259,7 +259,15 @@ assert.ok(html.includes("function buildGeneralGradingReleasePlan(committees, tea
   html.includes("measureGradingReleaseDay(date, source, roster, releaseMap)") &&
   html.includes("const releaseDate = assignments[index];"),
   'Correction release must be derived from current stage exams and selected by coverage-aware planning, not fixed next-day offsets');
-assert.ok(html.includes("eligible.filter(t => !pinnedIds.includes(String(t.id))") && html.includes(".sort(standbyRank)"), 'Standby candidates must be selected by the deterministic workload and eligibility ranking');
+assert.ok(
+  html.includes("const standbyRank = (a,b) =>") &&
+  html.includes("const usedStandby = new Set();") &&
+  html.includes("pinnedIds.forEach(id =>") &&
+  html.includes("const pendingStages = group.stageIds.filter(stage => !assignedStages.has(stage))") &&
+  html.includes("!usedStandby.has(String(t.id))") &&
+  html.includes(".sort(standbyRank)[0]"),
+  'Standby candidates must be selected by the deterministic workload and eligibility ranking, with per-day uniqueness and stage eligibility'
+);
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
