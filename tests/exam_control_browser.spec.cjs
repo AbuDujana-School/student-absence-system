@@ -6248,14 +6248,20 @@ test("manual monitor save exceptions release the manager lock and keep the local
   const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
   expect(teacherId).toBeTruthy();
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  const before = await page.evaluate(uid => ({
+  const before = await page.evaluate(uid => {
+    // The manager can render an unallocated schedule before any assignment rows exist.
+    // Match saveManualChange's normal pre-edit initialization before capturing rollback state.
+    ensureAssignmentRows();
+    recomputeDerivedState();
+    return {
     selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
     lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
     audit: state.auditLog.slice(),
     dirty: state.distributionDirty,
     version: state.distributionVersion,
     lastDistributedAt: state.lastDistributedAt
-  }), uid);
+    };
+  }, uid);
 
   await page.evaluate(() => {
     StorageManager.save = () => { throw new Error("SIMULATED_LOCAL_SAVE_FAILURE"); };
