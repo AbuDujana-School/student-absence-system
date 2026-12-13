@@ -265,14 +265,15 @@ function renderFilteredTables() {
 
   const allT = [...state.teachers.omani, ...state.teachers.expat];
   document.getElementById('tbody-grading').innerHTML = (state.gradingReleaseSchedule || []).map(row => {
-    const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : allT.filter(t => row.matchSubjects.includes(t.subject)).length;
+    const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : 0;
     return `
       <tr class="hover:bg-slate-50">
-        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel)}<small class="block mt-1 text-[10px] font-bold text-slate-500">${SecurityUtils.escapeHtml(row.statusLabel || '')}</small></td>
-        <td class="p-2.5 border border-slate-200 font-bold text-slate-800">${SecurityUtils.escapeHtml(row.groupLabel)}</td>
-        <td class="p-2.5 border border-slate-200">تفريغ لتصحيح: <strong>${SecurityUtils.escapeHtml(row.examLabel)}</strong></td>
-        <td class="p-2.5 border border-slate-200 text-slate-600">${SecurityUtils.escapeHtml(row.examDateLabel)}</td>
+        <td class="p-2.5 border border-slate-200 font-bold text-slate-800">${SecurityUtils.escapeHtml(row.subjectLabel || row.examLabel || '—')}</td>
+        <td class="p-2.5 border border-slate-200">${SecurityUtils.escapeHtml(row.stageLabel || row.stageId || '—')}</td>
+        <td class="p-2.5 border border-slate-200 text-slate-600">${SecurityUtils.escapeHtml(row.examDateLabel || row.examDate || '—')}</td>
+        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel || '—')}</td>
         <td class="p-2.5 border border-slate-200 text-center font-extrabold text-sky-700">${count} معلم</td>
+        <td class="p-2.5 border border-slate-200 text-xs font-bold">${SecurityUtils.escapeHtml(row.statusLabel || '')}</td>
       </tr>
     `;
   }).join('');
