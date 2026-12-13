@@ -1547,7 +1547,8 @@
         if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
           state.standbyManualByPeriod = parsed.standbyManualByPeriod;
         }
-        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.\n        state.gradingReleaseSelections = Array.isArray(state.examSchedule) && state.examSchedule.length > 0 &&
+        state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.
+        state.gradingReleaseSelections = Array.isArray(state.examSchedule) && state.examSchedule.length > 0 &&
           parsed.gradingReleaseSelections && typeof parsed.gradingReleaseSelections === 'object'
           ? Object.fromEntries(Object.entries(parsed.gradingReleaseSelections).map(([key, value]) => [key, { mode: value.mode, ...(value.mode === 'date' ? { releaseDate: value.releaseDate } : {}) }]))
           : {}; // Cleared schedules must not retain dates from a previous exam period.
