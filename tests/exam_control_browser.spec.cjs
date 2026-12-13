@@ -379,6 +379,21 @@ async function runDistributionThroughManager(page) {
     .toMatch(/good|bad/);
 
   const statusTone = await page.locator("#edm-save-status").getAttribute("data-tone");
+  if (statusTone === "bad") {
+    const diagnostic = await page.evaluate(() => ({
+      statusText: document.getElementById("edm-save-status")?.textContent || "",
+      toastText: document.getElementById("toast-container")?.innerText || "",
+      proposal: !!state.pendingDistributionProposal,
+      gradingReleasePlanOk: state.gradingReleasePlanOk,
+      gradingReleaseUnresolved: state.gradingReleaseUnresolved,
+      scheduleCount: getActiveCommittees().length,
+      teacherCount: (state.teachers?.omani || []).length + (state.teachers?.expat || []).length,
+      dailyRequirement: computeDailyStaffRequirement(getActiveCommittees()),
+      validation: state.lastValidation,
+      standbyShortages: state.standbyPlan?.shortages || []
+    }));
+    console.log("[EXAM DISTRIBUTION DIAGNOSTIC] " + JSON.stringify(diagnostic));
+  }
   if (statusTone !== "bad") {
     await expect(page.locator("#edm-proposal-notice")).toBeVisible();
     await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
@@ -5853,6 +5868,20 @@ test("Grade 12 teachers require an explicit stage opt-in while legacy teachers s
     };
   });
 
+  console.log("[GRADE12 STANDBY DIAGNOSTIC] " + JSON.stringify({
+    eligibility,
+    stage: "grade12",
+    standby: await page.evaluate(() => ({
+      stages: state.examStages,
+      group: getStandbyPeriodGroups([{
+        uid: "grade12-scope-committee", date: "2026/12/20", stageId: "grade12",
+        grade: "ثاني عشر", periodId: "1", startMin: 480, endMin: 600
+      }]),
+      teacherStages: [...state.teachers.omani, ...state.teachers.expat].map(t => ({
+        id: t.id, stageIds: t.stageIds, serves: teacherServesReleaseStage(t, "ثاني عشر")
+      }))
+    }))
+  }));
   expect(eligibility.legacyEligible).toEqual([false, false, false]);
   expect(eligibility.legacyDistributionOk).toBe(false);
   expect(eligibility.optedEligible).toEqual([true, true, true]);
