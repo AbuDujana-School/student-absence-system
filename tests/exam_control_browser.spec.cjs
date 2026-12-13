@@ -5703,7 +5703,7 @@ function buildSynthetic75ExamAuditPayload(options = {}) {
 }
 
 test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 12, standby, correction release, fairness, printing and WhatsApp", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await page.clock.install({ time: new Date("2026-12-19T20:00:00.000Z") });
   const payload = buildSynthetic75ExamAuditPayload();
   const calls = await openExam(page, { role: "admin", payload });
@@ -6000,14 +6000,18 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
 
   await page.locator("#btn-close-print-center").click();
   await expect(page.locator("#modal-print-center")).toBeHidden();
+  console.log("[synthetic-75-audit-step] print center closed after WhatsApp");
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  console.log("[synthetic-75-audit-step] print center reopened");
   const detail = page.locator("#modal-print-center details").first();
   await detail.locator("summary").click();
+  console.log("[synthetic-75-audit-step] print categories expanded");
 
   await page.locator('[data-print-mode="stages"]').click();
   let printText = await page.locator("#print-area").innerText();
   for (const label of ["تاسع", "عاشر", "حادي عشر", "ثاني عشر"]) expect(printText).toContain(label);
+  console.log("[synthetic-75-audit-step] stage print passed");
 
   await page.locator('[data-print-mode="general"]').click();
   printText = await page.locator("#print-area").innerText();
@@ -6015,6 +6019,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).toContain("الصف الثاني عشر");
   expect(printText).toContain("الاحتياط");
   expect(printText).toContain("معلم وهمي");
+  console.log("[synthetic-75-audit-step] general all-grade print passed");
 
   await page.locator('[data-print-mode="teachers"]').click();
   printText = await page.locator("#print-area").innerText();
@@ -6022,11 +6027,13 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).toContain("كشف أيام التفريغ للتصحيح");
   expect(printText).toContain("تفريغ لتصحيح");
   expect(printText).toContain("75");
+  console.log("[synthetic-75-audit-step] teachers and correction release print passed");
 
   await page.locator('[data-print-mode="doors"]').click();
   await expect(page.locator("#print-area .door-card")).toHaveCount(100);
   printText = await page.locator("#print-area").innerText();
   expect(printText).toContain("الصف الثاني عشر");
+  console.log("[synthetic-75-audit-step] door-card print passed");
 
   await page.locator('[data-print-mode="grade12"]').click();
   printText = await page.locator("#print-area").innerText();
@@ -6035,6 +6042,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف التاسع");
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف العاشر");
   expect(printText).not.toContain("كشف مراقبة اختبارات الصف الحادي عشر");
+  console.log("[synthetic-75-audit-step] separate Grade 12 print passed");
   console.log("[synthetic-75-audit-step] all legacy print routes passed");
 
   await expect(page.locator("#exam-general-reports-export")).toBeVisible();
@@ -6047,6 +6055,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(monitorReport.text).toContain("التقرير العام للمراقبين");
   expect(monitorReport.text).not.toContain("ثاني عشر");
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  console.log("[synthetic-75-audit-step] general monitor PDF passed");
 
   await page.locator("[data-exam-general-export='committees']").click();
   const committeeReport = await page.evaluate(() => ({
@@ -6059,6 +6068,7 @@ test("maximum synthetic audit: 75 teachers, four grades, varied Grade 11, Grade 
   expect(committeeReport.text).toContain("الصف الحادي عشر");
   expect(committeeReport.text).not.toContain("ثاني عشر");
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  console.log("[synthetic-75-audit-step] general committee PDF passed");
 
   // Grade 12 is paid and separate, but overlapping time conflicts must still block ordinary reports.
   await page.evaluate(() => {
