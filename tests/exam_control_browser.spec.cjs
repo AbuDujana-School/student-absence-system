@@ -371,9 +371,15 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
 async function runDistributionThroughManager(page) {
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
   await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
-    .toMatch(/good|bad/);
+    .toBe("good");
   await page.locator("#edm-close").click();
 }
 
