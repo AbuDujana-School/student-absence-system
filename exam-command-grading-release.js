@@ -110,15 +110,8 @@
         esc(item.subject) + ' — ' + esc(dateLabel(item.date)) + '</div>'
       ).join('');
       const options = [];
-      if (row.defaultEligible && row.suggestedDate) {
-        options.push('<option value="__auto__"' + (row.mode === 'auto' ? ' selected' : '') +
-          '>مقترح النظام — ' + esc(dateLabel(row.suggestedDate)) + '</option>');
-      } else if (row.defaultEligible) {
-        options.push('<option value="__auto__"' + (row.mode === 'auto' ? ' selected' : '') +
-          '>إعادة احتساب اقتراح النظام</option>');
-      }
       options.push('<option value="__none__"' + (row.mode === 'none' ? ' selected' : '') +
-        '>لا يحتاج إلى تفريغ</option>');
+        '>لا يحتاج إلى تفريغ — متاح للمراقبة</option>');
       (row.allowedDates || []).forEach(date => {
         options.push('<option value="' + esc(date) + '"' +
           (row.mode === 'date' && row.releaseDate === date ? ' selected' : '') + '>' +
@@ -332,9 +325,7 @@
     if (!key) return;
     const value = select.value;
     ensureDraft();
-    if (value === '__auto__') {
-      delete draft[key];
-    } else if (value === '__none__') {
+    if (value === '__none__') {
       draft[key] = { mode: 'none' };
     } else if (/^\d{4}\/\d{2}\/\d{2}$/.test(value)) {
       draft[key] = { mode: 'date', releaseDate: value };
