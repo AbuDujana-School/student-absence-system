@@ -363,10 +363,14 @@ const AllocationEngine = {
 
               if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
-              if (ConstraintValidator.isExcused(highT, cLow.date) ||
+              if (!teacherServesReleaseStage(highT, cLow.stageId || cLow.grade) ||
+                  isCoreTeacherUnavailableOnDate(highT, cLow.date) ||
+                  ConstraintValidator.isExcused(highT, cLow.date) ||
                   ConstraintValidator.isSubjectConflict(highT, cLow) ||
                   ConstraintValidator.isGradingReleaseDay(highT, cLow.date, releaseMap) ||
                   isTeacherPinnedAsStandbyOnDate(highT.id, cLow.date) ||
+                  !teacherServesReleaseStage(lowT, cHigh.stageId || cHigh.grade) ||
+                  isCoreTeacherUnavailableOnDate(lowT, cHigh.date) ||
                   ConstraintValidator.isExcused(lowT, cHigh.date) ||
                   ConstraintValidator.isSubjectConflict(lowT, cHigh) ||
                   ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap) ||
