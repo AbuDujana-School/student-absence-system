@@ -349,7 +349,7 @@ function getStandbyPeriodGroups(committees) {
     ...group,
     stageIds: [...group.stageIds].sort(),
     stageLabels: Object.fromEntries(group.stageLabels),
-    requiredStandby: Math.min(4, Math.ceil(group.committees.length / 7))
+    requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))
   })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
 }
 
@@ -449,7 +449,9 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     dailyStates.forEach(periodState => {
       const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
       const required = group.requiredStandby;
-      if (pinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+      const assignedIds = assignedByDate.get(group.date) || new Set();
+      const remainingPinnedIds = pinnedIds.filter(id => !assignedIds.has(id));
+      if (remainingPinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا المتبقي يتجاوز المطلوب لهذه الفترة');
       const assign = (teacher, pinned = false) => {
         chosen.push(teacher);
         usedStandby.add(String(teacher.id));
@@ -458,9 +460,12 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         if (!Array.isArray(teacher.standbyDates)) teacher.standbyDates = [];
         if (!teacher.standbyDates.includes(group.date)) teacher.standbyDates.push(group.date);
       };
-      pinnedIds.forEach(id => {
+      remainingPinnedIds.forEach(id => {
         const teacher = eligibleById.get(id);
         if (!teacher) {
+          // A manually reserved teacher may be drawn into a missing monitor seat
+          // by the allocator; do not report that deliberate draw as a broken pin.
+          if (assignedIds.has(id)) return;
           issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
           return;
         }
@@ -669,7 +674,7 @@ function teacherServesReleaseStage(teacherObj, stageId) {
   });
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
-// The returned offset is the number of working days after the exam; weekends are not counted.
+// Offset counts complete working days strictly after the exam and before the release date.
 function getSchoolWorkingDayOffset(examDate, releaseDate) {
   const parse = value => {
     const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
@@ -685,8 +690,10 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
   if (start === null || end === null || end <= start) return null;
   const endDay = new Date(end).getUTCDay();
   if (endDay === 5 || endDay === 6) return null;
+  // Count only complete working days strictly between the exam and release.
+  // The release date itself must be the next working day after the required wait.
   let offset = 0;
-  for (let stamp = start + 86400000; stamp <= end; stamp += 86400000) {
+  for (let stamp = start + 86400000; stamp < end; stamp += 86400000) {
     const weekday = new Date(stamp).getUTCDay();
     if (weekday >= 0 && weekday <= 4) offset++;
   }
@@ -695,20 +702,22 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
 
 function getSchoolWorkingDayDate(examDate, offset = 3) {
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
-  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 10) return '';
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 30) return '';
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const start = Date.UTC(year, month - 1, day);
   const parsed = new Date(start);
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 ||
       parsed.getUTCDate() !== day) return '';
-  let remaining = Number(offset);
-  for (let stamp = start + 86400000; remaining > 0; stamp += 86400000) {
+  let completedDays = 0;
+  for (let stamp = start + 86400000; ; stamp += 86400000) {
     const weekday = new Date(stamp).getUTCDay();
-    if (weekday >= 0 && weekday <= 4) remaining--;
-    if (remaining === 0) {
-      const result = new Date(stamp);
-      return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
-        String(result.getUTCDate()).padStart(2, '0')].join('-');
+    if (weekday >= 0 && weekday <= 4) {
+      if (completedDays === Number(offset)) {
+        const result = new Date(stamp);
+        return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
+          String(result.getUTCDate()).padStart(2, '0')].join('-');
+      }
+      completedDays++;
     }
   }
   return '';
@@ -832,6 +841,26 @@ function getGradingGroupsForExam(exam) {
 }
 
 
+function isExamCrossScienceFallbackCandidate(teacher, committee) {
+  const subject = normalizeTeacherExamSubject(teacher?.subject);
+  const explicit = getTeacherDirectorySubjectClassification(subject);
+  const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
+  const ownByGroup = {
+    'science-physics': 'الفيزياء',
+    'science-chemistry': 'الكيمياء',
+    'science-biology': 'الأحياء'
+  };
+  const ownSubject = ownByGroup[group] || subject;
+  if (!['science-physics','science-chemistry','science-biology'].includes(group) ||
+      !['الفيزياء','الكيمياء','الأحياء'].includes(ownSubject)) return false;
+  const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
+    ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
+  const crossScienceKeys = ['الفيزياء','الكيمياء','الأحياء'];
+  return committeeKeys.some(key => crossScienceKeys.includes(key) && key !== ownSubject) &&
+    !committeeKeys.includes(ownSubject) &&
+    !committeeKeys.includes('العلوم البيئية');
+}
+
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
     const normalizedSubject = normalizeTeacherExamSubject(subject);
@@ -855,13 +884,19 @@ const ConstraintValidator = {
     const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
       normalizedSubject === 'العلوم' ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // A named science teacher may support the other scientific subjects when
-    // staffing requires it, but never monitors their own subject or Environmental Science.
-    // Broad/unclassified science records remain blocked from the entire science family.
-    const scienceBlockedKeys = ownScienceSubject
-      ? [...new Set(['العلوم', ownScienceSubject, 'العلوم البيئية'])]
-      : (isBroadScienceTeacher || scienceGroups.has(group) ? scienceKeys : null);
-    const isScienceTeacher = Array.isArray(scienceBlockedKeys);
+    // Named physics/chemistry/biology teachers may cross-cover the other two
+    // named subjects, but never their own subject or Environmental Science.
+    // Environmental-science teachers may cover the other named sciences, but
+    // not their own subject; broad/unclassified science teachers remain excluded.
+    const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
+    const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
+    const isEnvironmentalScienceTeacher = group === 'science-environmental';
+    const scienceBlockedKeys = !isScienceTeacher ? null
+      : isNamedCrossScienceTeacher
+        ? ['العلوم', ownScienceSubject, 'العلوم البيئية']
+        : isEnvironmentalScienceTeacher
+          ? ['العلوم', 'العلوم البيئية']
+          : scienceKeys;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
@@ -1051,7 +1086,7 @@ const ConstraintValidator = {
                   return day >= 0 && day <= 4;
                 })()
               : validExamDate(event.examDate) && validExamDate(selectedDate) &&
-                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
+                Number.isInteger(workingDayOffset) && workingDayOffset >= 3 && workingDayOffset <= 30);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -1081,7 +1116,10 @@ const ConstraintValidator = {
               : 'تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
-              date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
+              date: event.examDate, selectedDate,
+              minimumReleaseDate: validExamDate(event.examDate)
+                ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '',
+              groupLabel: group.groupLabel, reason: statusLabel
             });
           }
 
@@ -1107,6 +1145,7 @@ const ConstraintValidator = {
             examDateLabel,
             recommendedReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
+            savedReleaseDate: decisionStatus === 'release' ? selectedDate : '',
             releaseDateLabel,
             teacherCount,
             status,
@@ -1125,10 +1164,10 @@ const ConstraintValidator = {
     const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
       .some(ids => Array.isArray(ids) && ids.length > 0);
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
-    const mayOptimizeRecommendations = options.skipRecommendationOptimization !== true &&
-      Array.isArray(teacherRoster) && roster.length > 0 &&
-      source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
-      !hasManualStandbyPins && !hasManualCommitteeLocks;
+    // Release dates are an explicit General Admin decision. The engine may
+    // validate dates and expose the earliest permissible date as a blank/default
+    // aid, but it must never optimize or choose a delayed release date.
+    const mayOptimizeRecommendations = false;
 
     if (mayOptimizeRecommendations) {
       const manualRows = scheduleRows.filter(row => {
@@ -1300,12 +1339,12 @@ const ConstraintValidator = {
           const key = String(row.key);
           const currentOffset = offsets.get(key) || 3;
           let best = null;
-          for (const candidateOffset of [4, 2, 1]) {
+          for (const candidateOffset of [4, 5, 6, 7, 8, 9, 10]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
             const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets), candidateOffsets);
-            const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
+            const preference = candidateOffset - 4;
             if (isBetterPlan(metrics, current) &&
                 (!best || isBetterPlan(metrics, best.metrics) ||
                   (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
@@ -1327,8 +1366,8 @@ const ConstraintValidator = {
         row.recommendedReleaseDate = date;
         row.recommendationReason = offset === 3
           ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
-          : 'اقتراح ترحيل التفريغ إلى اليوم ' + (offset === 4 ? 'الرابع' : offset === 2 ? 'الثاني' : 'الأول') +
-            ' لتأمين التغطية؛ التاريخ المقترح ' + date;
+          : 'اقتراح ترحيل التفريغ إلى ما بعد اكتمال ' + offset +
+            ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
           row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
             current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
@@ -1340,8 +1379,8 @@ const ConstraintValidator = {
         row.recommendedReleaseOffset = 3;
         row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
         row.recommendationReason = options.skipRecommendationOptimization === true
-          ? 'الموعد الافتراضي بعد ثلاثة أيام عمل؛ أُجّل تحسين التغطية إلى ما بعد فتح قسم التفريغ.'
-          : 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+          ? 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ التاريخ للتهيئة فقط والاعتماد النهائي لمدير النظام.'
+          : 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ يختار مدير النظام تاريخ التفريغ النهائي يدوياً.';
       });
     }
 
@@ -1384,9 +1423,9 @@ const ConstraintValidator = {
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
       if (inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
         const roster = [...state.teachers.omani, ...state.teachers.expat];
-        const hasEligibleOpposite = roster.some(t =>
+        const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
-          t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
+          ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
           teacherServesReleaseStage(t, c.stageId || c.grade) &&
@@ -1397,9 +1436,15 @@ const ConstraintValidator = {
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
-        if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
-          // Nationality mixing is a preference only; it must never override workload fairness.
-          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`);
+        // Match allocation: ordinary eligible staff first; named science
+        // cross-cover is considered only when no ordinary candidate is available.
+        const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+        const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+        const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);
+        if (oppositeCandidates.length && !state.lockedCommittees[c.uid]) {
+          // Include date and candidate names so repeated committee labels on different
+          // exam dates remain distinguishable during audit and in the admin warning.
+          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ ${c.committeeLabel} — ${c.date}: ${oppositeCandidates.map(t => t.name).join('، ')}`);
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }

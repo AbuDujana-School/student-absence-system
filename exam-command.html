@@ -1934,8 +1934,10 @@
       if (!releasePlan.ok) {
         const pending = releasePlan.unresolved?.[0];
         const msg = pending
-          ? 'لم يُعثر على يوم تفريغ صالح لاستحقاق ' + pending.groupLabel + ' بعد اختبار ' +
-            pending.date + '. الاستحقاق محفوظ ولم يُلغَ: ' + pending.reason
+          ? 'تاريخ التفريغ المحفوظ لاستحقاق ' + pending.groupLabel + ' (' +
+            (pending.selectedDate || 'غير محدد') + ') لا يحقق شرط الأيام الثلاثة الكاملة بعد اختبار ' +
+            pending.date + '. الاستحقاق محفوظ ولم يُلغَ. حدّد المدير تاريخاً صالحاً يدوياً؛ أقرب تاريخ صالح ' +
+            (pending.minimumReleaseDate || 'غير متاح') + '. السبب: ' + pending.reason
           : 'تعذر التحقق من جميع استحقاقات التفريغ؛ لم يُنشأ توزيع مقترح.';
         if (!silent) showToast(msg, 'error');
         state.pendingDistributionProposal = null;

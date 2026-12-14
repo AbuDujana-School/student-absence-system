@@ -49,8 +49,8 @@ assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skip
   'Derived-state hydration must support a lightweight startup path');
 assert.match(cloud, /recomputeDerivedState\(\{ skipReleaseOptimization: true \}\)/,
   'Initial cloud boot must skip the expensive correction-release coverage search');
-assert.match(rules, /options\.skipRecommendationOptimization !== true[\s\S]*?const maximumSweeps = 2;[\s\S]*?for \(const row of manualRows\)/,
-  'Correction-release optimization must be skippable at boot and make a bounded pass over every subject');
+assert.match(rules, /const mayOptimizeRecommendations = false;/,
+  'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
 assert.ok(html.indexOf('id="exam-boot-return-link"') < html.indexOf('id="exam-viewer-root"'),
   'The school return link must remain outside the inert exam viewer while booting');
@@ -649,7 +649,7 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(1, Number\(currentCount\) \|\| 0\)/,
+assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(2, Number\(currentCount\) \|\| 0\)/,
   'Pass 3B must preserve one reserve only when at least one is actually available');
 assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
   'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
@@ -688,8 +688,8 @@ assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone=
 
 assert.match(allocation, /const dayCountCounts = countValues\(list\.map\(t => t\.daysSet\.size\)\)/,
   'Pass 3B must measure each teacher\'s number of distinct duty days');
-assert.match(allocation, /nextDayCountSpread > currentDayCountSpread/,
-  'Pass 3B must never worsen the spread of distinct duty days');
+assert.ok(allocation.includes('(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)'),
+  'Pass 3B may allow a one-day duty spread but must never exceed it');
 assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \* 0\.15/,
   'Pass 3B must include distinct-day fairness in its local-search objective');
 

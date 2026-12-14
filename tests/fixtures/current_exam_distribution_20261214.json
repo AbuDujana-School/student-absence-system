@@ -1935,15 +1935,15 @@
       "status": "none"
     },
     "[\"grade9\",\"g9_1\",\"الرياضيات\",\"math\"]": {
-      "date": "2026/12/22",
+      "date": "2026/12/24",
       "status": "release"
     },
     "[\"grade10\",\"g10_1\",\"الرياضيات\",\"math\"]": {
-      "date": "2026/12/23",
+      "date": "2026/12/24",
       "status": "release"
     },
     "[\"grade9\",\"g9_8\",\"الأحياء\",\"science-biology\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/04",
       "status": "release"
     },
     "[\"grade10\",\"g10_8\",\"الأحياء\",\"science-biology\"]": {
@@ -1954,53 +1954,53 @@
       "status": "release"
     },
     "[\"grade9\",\"g9_6\",\"الفيزياء\",\"science-physics\"]": {
-      "date": "2026/12/28",
-      "status": "release"
-    },
-    "[\"grade11\",\"g11_13\",\"الأحياء\",\"science-biology\"]": {
       "date": "2026/12/31",
       "status": "release"
     },
+    "[\"grade11\",\"g11_13\",\"الأحياء\",\"science-biology\"]": {
+      "date": "2027/01/05",
+      "status": "release"
+    },
     "[\"grade10\",\"g10_5\",\"اللغة العربية\",\"arabic\"]": {
-      "date": "2026/12/29",
+      "date": "2026/12/30",
       "status": "release"
     },
     "[\"grade10\",\"g10_6\",\"الفيزياء\",\"science-physics\"]": {
       "status": "none"
     },
     "[\"grade11\",\"g11_7\",\"اللغة العربية\",\"arabic\"]": {
-      "date": "2026/12/28",
-      "status": "release"
-    },
-    "[\"grade11\",\"g11_8\",\"الفيزياء\",\"science-physics\"]": {
       "date": "2026/12/30",
       "status": "release"
     },
+    "[\"grade11\",\"g11_8\",\"الفيزياء\",\"science-physics\"]": {
+      "date": "2026/12/31",
+      "status": "release"
+    },
     "[\"grade9\",\"g9_4\",\"الكيمياء\",\"science-chemistry\"]": {
-      "date": "2026/12/24",
+      "date": "2026/12/29",
       "status": "release"
     },
     "[\"grade10\",\"g10_4\",\"الكيمياء\",\"science-chemistry\"]": {
-      "date": "2026/12/28",
+      "date": "2026/12/29",
       "status": "release"
     },
     "[\"grade11\",\"g11_4\",\"الكيمياء\",\"science-chemistry\"]": {
       "status": "none"
     },
     "[\"grade9\",\"g9_3\",\"اللغة الإنجليزية\",\"english\"]": {
-      "date": "2026/12/27",
+      "date": "2026/12/28",
       "status": "release"
     },
     "[\"grade10\",\"g10_3\",\"اللغة الإنجليزية\",\"english\"]": {
-      "date": "2026/12/24",
+      "date": "2026/12/28",
       "status": "release"
     },
     "[\"grade11\",\"g11_2\",\"اللغة الإنجليزية\",\"english\"]": {
-      "date": "2026/12/22",
+      "date": "2026/12/27",
       "status": "release"
     },
     "[\"grade9\",\"g9_7\",\"التربية الإسلامية\",\"islamic\"]": {
-      "date": "2026/12/29",
+      "date": "2027/01/03",
       "status": "release"
     },
     "[\"grade11\",\"g11_1\",\"الرياضيات الأساسية\",\"math\"]": {
@@ -2011,11 +2011,11 @@
       "status": "none"
     },
     "[\"grade10\",\"g10_7\",\"التربية الإسلامية\",\"islamic\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/03",
       "status": "release"
     },
     "[\"grade11\",\"g11_6\",\"التربية الإسلامية\",\"islamic\"]": {
-      "date": "2026/12/27",
+      "date": "2026/12/29",
       "status": "release"
     },
     "[\"grade9\",\"g9_2\",\"الدراسات الاجتماعية\",\"social\"]": {
@@ -2027,14 +2027,14 @@
       "status": "release"
     },
     "[\"grade11\",\"g11_12\",\"العلوم البيئية\",\"science-biology\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/04",
       "status": "release"
     },
     "[\"grade11\",\"g11_4\",\"الجغرافيا الاقتصادية\",\"social\"]": {
       "status": "none"
     },
     "[\"grade12\",\"manual_27\",\"تقنية المعلومات\",\"activities-it\"]": {
-      "date": "2026/12/29",
+      "date": "2026/12/31",
       "status": "release"
     },
     "[\"grade11\",\"g11_3\",\"الرياضة المدرسية\",\"activities-sports\"]": {
@@ -2045,18 +2045,18 @@
       "status": "none"
     },
     "[\"grade12\",\"manual_28\",\"الرياضة المدرسية\",\"activities-sports\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/04",
       "status": "release"
     },
     "[\"grade11\",\"g11_4\",\"الجغرافيا الاقتصادية + 4 (11\\\\6)\",\"social\"]": {
       "status": "none"
     },
     "[\"grade11\",\"g11_10\",\"الدراسات الاجتماعية (هذا وطني)\",\"social\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/03",
       "status": "release"
     },
     "[\"grade12\",\"manual_28\",\"الفنون التشكيلية + 8 (12\\\\1)\",\"activities-arts\"]": {
-      "date": "2026/12/30",
+      "date": "2027/01/04",
       "status": "release"
     },
     "[\"grade11\",\"g11_3\",\"الرياضة (11\\\\7-11\\\\3)\",\"subject:الرياضة (11\\\\7-11\\\\3)\"]": {

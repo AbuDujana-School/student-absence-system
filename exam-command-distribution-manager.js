@@ -5,7 +5,6 @@
   let saving = false;
   let saveSequence = 0;
   const pendingReleaseDateEdits = new Map();
-  const automaticReleaseDateSuggestions = new Set();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
@@ -334,48 +333,34 @@
     }
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     const html = rows.map(row => {
-      const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+      const storedValue = row.releaseDate || row.savedReleaseDate || '';
+      const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
         ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
-      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
-      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
-      const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
-      const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
-      const useRecommendedDate = !!expectedReleaseDate && (
-        row.status === 'invalid' ||
-        (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
-      );
+      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : '';
+      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 30) : '';
       const releaseKey = String(row.key);
-      const shouldStageRecommendation = canEdit && !policyLocked && row.status !== 'none' &&
-        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate;
-      if (shouldStageRecommendation) {
-        if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
-          pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
-          automaticReleaseDateSuggestions.add(releaseKey);
-        }
-      } else if (automaticReleaseDateSuggestions.has(releaseKey)) {
-        pendingReleaseDateEdits.delete(releaseKey);
-        automaticReleaseDateSuggestions.delete(releaseKey);
-      }
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
+      // Legacy saved dates can predate the full-three-workday rule. Show the
+      // earliest valid date as an editable suggestion, but never save it implicitly.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (useRecommendedDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
+        : (row.status === 'invalid' && expectedReleaseDate
+          ? expectedReleaseDate
+          : (storedDate || (row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : expectedReleaseDate)));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
       const statusText = row.status === 'none'
         ? (row.statusLabel || 'لا تفريغ — حسب قرار المدير')
         : (hasPendingDate
-          ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
-          : (row.recommendationWarning
-            ? row.recommendationWarning
-            : (useRecommendedDate
-              ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
-                ' — ' + expectedReleaseDate.replace(/-/g, '/')
-              : (row.statusLabel || ''))));
+          ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
+          : (row.status === 'invalid'
+            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح. عُرض أقرب تاريخ صالح ' +
+              expectedReleaseDate.replace(/-/g, '/') + ' كاقتراح فقط؛ يجب على المدير اعتماده يدوياً.'
+            : (row.statusLabel || '')));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
@@ -411,7 +396,6 @@
     if (!key || !row || row.policyLocked === true) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
-    automaticReleaseDateSuggestions.delete(key);
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
     else pendingReleaseDateEdits.set(key, value);
     const status = rowElement.querySelector('.edm-release-status');
@@ -449,9 +433,9 @@
         })();
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
-        setStatus('تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'bad');
-        showToast('تعذر الاعتماد: اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار.', 'warning');
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 3 || workingDayOffset > 30) {
+        setStatus('يحدد مدير النظام يوم التفريغ؛ ويجب أن يكون بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار، ويجوز تأجيله لمعالجة نقص المراقبين.', 'bad');
+        showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -489,7 +473,6 @@
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         edits.forEach(([key, value]) => {
           if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
-          automaticReleaseDateSuggestions.delete(key);
         });
         setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
         showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
@@ -557,8 +540,8 @@
         })();
       const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!validDate || !Number.isInteger(workingDayOffset) ||
-          workingDayOffset < 1 || workingDayOffset > 4) {
-        showToast('اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
+          workingDayOffset < 3 || workingDayOffset > 30) {
+        showToast('حدد يوم التفريغ بنفسك بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار (الأحد إلى الخميس)، ويمكن تأجيله عند الحاجة.', 'warning');
         return;
       }
       decision = { status: 'release', date };
@@ -605,7 +588,6 @@
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         pendingReleaseDateEdits.delete(String(row.key));
-        automaticReleaseDateSuggestions.delete(String(row.key));
         const message = status === 'release'
           ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';

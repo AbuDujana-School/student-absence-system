@@ -107,23 +107,25 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
-    // Keep scientific cross-cover as a fallback pool, not as the default.
-    // The helper is used by pickDeterministic below to prefer ordinary eligible staff.
-    const scienceSubjectKeys = new Set(['الفيزياء','الكيمياء','الأحياء','العلوم البيئية']);
-    const scienceTeacherGroups = new Set([
-      'science','science-unclassified','science-physics','science-chemistry',
-      'science-biology','science-environmental'
-    ]);
-    const isCrossScienceFallbackCandidate = (teacher, committee) => {
-      const subject = normalizeTeacherExamSubject(teacher?.subject);
-      const explicit = getTeacherDirectorySubjectClassification(subject);
-      const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
-      if (!scienceTeacherGroups.has(group) || !scienceSubjectKeys.has(subject)) return false;
-      const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
-        ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
-      return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
-        !committeeKeys.includes(subject);
-    };
+    // Schedule the most constrained committees first. In particular, do not
+    // consume ordinary staff on flexible committees before scarce subjects have
+    // received their seats; science cross-cover remains a last-resort pool.
+    const originalCommitteeOrder = new Map(unlocked.map((committee, index) => [committee.uid, index]));
+    const candidateCounts = new Map(unlocked.map(committee => {
+      const eligible = allTeachers.filter(teacher => isBaseEligibleForCommittee(teacher, committee));
+      const ordinary = eligible.filter(teacher => !isExamCrossScienceFallbackCandidate(teacher, committee));
+      return [committee.uid, { ordinary: ordinary.length, total: eligible.length }];
+    }));
+    unlocked.sort((a, b) => {
+      const aCount = candidateCounts.get(a.uid) || { ordinary: 0, total: 0 };
+      const bCount = candidateCounts.get(b.uid) || { ordinary: 0, total: 0 };
+      return aCount.ordinary - bCount.ordinary ||
+        aCount.total - bCount.total ||
+        originalCommitteeOrder.get(a.uid) - originalCommitteeOrder.get(b.uid);
+    });
+    // Named science cross-cover is a controlled fallback: prefer ordinary
+    // eligible staff, and use physics/chemistry/biology cross-cover only when
+    // the ordinary pool cannot fill this seat. Environmental Science stays blocked.
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
@@ -165,18 +167,43 @@ const AllocationEngine = {
       stageDemandCounts.set(stageKey, (stageDemandCounts.get(stageKey) || 0) + 1);
     });
 
+    const reservePulledByPeriod = new Map();
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
       const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
       // Hard constraints: no same-day double duty, no subject conflict, no excuse,
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
-      if (eligibleCandidates.length === 0) return null;
-      // Keep ordinary non-science and general staff ahead of cross-science
-      // cover. A science specialist may cover a different science subject only
-      // when no ordinary eligible teacher remains for this specific seat.
-      const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));
-      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+      let candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      const reserveCandidateIds = new Set();
+      // Emergency reserve draw: if no ordinary/cross-science candidate can fill
+      // this seat, draw at most two manually reserved staff from this period,
+      // and only when more than two reserves are pinned so two remain available.
+      if (!candidates.length) {
+        const periodKey = getExamPeriodKey(c);
+        const pinnedIds = [...new Set((state.standbyManualByPeriod?.[periodKey] || []).map(String))];
+        const alreadyPulled = reservePulledByPeriod.get(periodKey) || new Set();
+        const pullLimit = Math.min(2, Math.max(0, pinnedIds.length - 2));
+        if (alreadyPulled.size < pullLimit) {
+          const pinnedSet = new Set(pinnedIds);
+          const reserveCandidates = pool.filter(t =>
+            String(t.id) !== String(excludeId || '') &&
+            pinnedSet.has(String(t.id)) &&
+            !alreadyPulled.has(String(t.id)) &&
+            teacherServesReleaseStage(t, c.stageId || c.grade) &&
+            !isCoreTeacherUnavailableOnDate(t, c.date) &&
+            !ConstraintValidator.isExcused(t, c.date) &&
+            !ConstraintValidator.isSubjectConflict(t, c) &&
+            !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
+            !hasSameDay(teacherMap[t.id], c)
+          );
+          const reserveOrdinary = reserveCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+          candidates = reserveOrdinary.length ? reserveOrdinary : reserveCandidates;
+          candidates.forEach(t => reserveCandidateIds.add(String(t.id)));
+        }
+      }
+      if (!candidates.length) return null;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
@@ -223,7 +250,14 @@ const AllocationEngine = {
         if (pairCountA !== pairCountB) return pairCountA - pairCountB;
         return a.id.localeCompare(b.id);
       });
-      return candidates[0];
+      const chosen = candidates[0];
+      if (chosen && reserveCandidateIds.has(String(chosen.id))) {
+        const periodKey = getExamPeriodKey(c);
+        const pulled = reservePulledByPeriod.get(periodKey) || new Set();
+        pulled.add(String(chosen.id));
+        reservePulledByPeriod.set(periodKey, pulled);
+      }
+      return chosen;
     }
 
     for (const c of unlocked) {
@@ -537,7 +571,7 @@ const AllocationEngine = {
                 lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
               if (nextHourSpread > currentHourSpread ||
                   nextAfternoonSpread > currentAfternoonSpread ||
-                  nextDayCountSpread > currentDayCountSpread ||
+                  (nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread) ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
               const nextStandbyCounts = [];
@@ -551,9 +585,10 @@ const AllocationEngine = {
                     ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
                     : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
                   const nextCount = currentCount + delta;
-                  // Preserve one eligible reserve where at least one is already
-                  // available. If none is available, keep the shortage non-blocking.
-                  const minimumStandbyToPreserve = Math.min(1, Number(currentCount) || 0);
+                  // Preserve two eligible reserves where two are available.
+                  // If fewer exist, preserve the actual available count and keep
+                  // a numeric shortage as a warning rather than blocking allocation.
+                  const minimumStandbyToPreserve = Math.min(2, Number(currentCount) || 0);
                   if (nextCount < minimumStandbyToPreserve) { preservesStandby = false; break; }
                   nextStandbyCounts.push([group.key, nextCount]);
                 }
@@ -603,8 +638,8 @@ const AllocationEngine = {
       };
     }
 
-    // Independently build the per-period standby plan. Every period needs one
-    // standby per active stage, with no teacher repeated on the same date.
+    // Independently build the per-period standby plan. Keep at least two reserves
+    // per period where staffing allows, with no teacher repeated on the same date.
     const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
     if (!standbyPlan.acceptable) {
       const shortage = standbyPlan.shortages[0];
@@ -626,7 +661,7 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
-      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطي واحد إذا كان متاحاً أصلاً؛ ونقص العدد المستهدف يبقى تنبيهاً.'
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطيين إذا كانا متاحين أصلاً، ويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
   }
