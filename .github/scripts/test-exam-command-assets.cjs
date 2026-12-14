@@ -717,4 +717,14 @@ assert.match(html, /function markDistributionDirty\(reason\)[\s\S]*?state\.lastO
 assert.match(resultsView, /optimizationNote\.textContent = state\.distributionDirty[\s\S]*?تغيّرت بيانات التوزيع[\s\S]*?diagnostic/,
   'The results panel must not present stale optimization details while the schedule is dirty');
 
+const gradingReleaseNavStart = html.indexOf("document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click'");
+const gradingReleaseNavEnd = html.indexOf("document.getElementById('btn-back-school')", gradingReleaseNavStart);
+const gradingReleaseNav = html.slice(gradingReleaseNavStart, gradingReleaseNavEnd);
+assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
+  html.includes('deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;') &&
+  gradingReleaseNavStart >= 0 && gradingReleaseNavEnd > gradingReleaseNavStart &&
+  gradingReleaseNav.includes('if (deferredReleaseOptimizationPending) recomputeDerivedState();') &&
+  gradingReleaseNav.indexOf('recomputeDerivedState()') < gradingReleaseNav.indexOf('refreshExamGradingReleaseControls'),
+  'Opening the correction-release panel must run the deferred recommendation optimization once before rendering its rows');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
