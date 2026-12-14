@@ -929,7 +929,7 @@ const ConstraintValidator = {
       triggerSubjects: []
     };
   },
-  buildReleaseMap(committees, teacherRoster) {
+  buildReleaseMap(committees, teacherRoster, options = {}) {
     const source = Array.isArray(committees) ? committees : [];
     const roster = Array.isArray(teacherRoster) ? teacherRoster :
       [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
@@ -1125,7 +1125,8 @@ const ConstraintValidator = {
     const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
       .some(ids => Array.isArray(ids) && ids.length > 0);
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
-    const mayOptimizeRecommendations = Array.isArray(teacherRoster) && roster.length > 0 &&
+    const mayOptimizeRecommendations = options.skipRecommendationOptimization !== true &&
+      Array.isArray(teacherRoster) && roster.length > 0 &&
       source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
       !hasManualStandbyPins && !hasManualCommitteeLocks;
 
@@ -1284,7 +1285,9 @@ const ConstraintValidator = {
 
       let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
       let iterations = 0;
-      const maximumIterations = Math.max(1, manualRows.length * 4);
+      // Bound coordinate-descent sweeps so release previews cannot monopolize the browser.
+      // Every sweep still evaluates all eligible subjects and all alternative day offsets.
+      const maximumIterations = Math.min(2, Math.max(1, manualRows.length * 4));
       const isBetterPlan = (candidate, baseline) =>
         candidate.score < baseline.score ||
         (candidate.score === baseline.score &&
@@ -1334,7 +1337,9 @@ const ConstraintValidator = {
         if (row.policyLocked || !validExamDate(row.examDate)) return;
         row.recommendedReleaseOffset = 3;
         row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
-        row.recommendationReason = 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+        row.recommendationReason = options.skipRecommendationOptimization === true
+          ? 'الموعد الافتراضي بعد ثلاثة أيام عمل؛ أُجّل تحسين التغطية إلى ما بعد فتح قسم التفريغ.'
+          : 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
       });
     }
 
