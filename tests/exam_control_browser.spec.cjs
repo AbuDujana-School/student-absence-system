@@ -779,65 +779,21 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
-test("print gate calculation separates hard blockers from roster and report-specific standby warnings", async ({ page }) => {
+test("all exam reports remain printable without readiness or reserve gates", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const result = await page.evaluate(() => {
-    const snapshot = {
-      assignments: [{
-        uid: "committee-a",
-        inv1: { id: "teacher-omani" },
-        inv2: { id: "teacher-expat" }
-      }],
-      teacherStats: [{ id: "teacher-omani" }, { id: "teacher-expat" }],
-      lastValidation: { ok: true, requiresReview: [] },
-      teachers: {
-        omani: [{ id: "teacher-omani", name: "معلم عماني" }, { id: "teacher-unused", name: "معلم بلا تكليف" }],
-        expat: [{ id: "teacher-expat", name: "معلم وافد" }]
-      },
-      standbyByPeriod: {
-        "2026/12/20|1": { date: "2026/12/20", label: "الفترة الأولى", required: 1, teachers: [] }
-      },
-      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", assigned: 0, required: 1 }] },
-      gradingReleasePlanOk: false,
-      gradingReleaseUnresolved: [{ stageId: "grade9", groupLabel: "معلمو الرياضيات", date: "2026/12/20", reason: "تاريخ غير صالح" }],
-      distributionDirty: false
-    };
-    const before = JSON.stringify(snapshot);
-    const preview = getPrintGateResults(snapshot);
-    const daily = getPrintGateResults(snapshot, { action: "daily-comprehensive" });
-    const grade9Release = getPrintGateResults(snapshot, { action: "daily-comprehensive", assignments: [{ stageId: "grade9", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
-    const grade12Release = getPrintGateResults(snapshot, { action: "grade12", assignments: [{ stageId: "grade12", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
-    const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
-    staleSnapshot.distributionDirty = true;
-    const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
-    const find = (gates, id) => gates.find(gate => gate.id === id);
-    return {
-      ids: preview.map(gate => gate.id),
-      unchanged: JSON.stringify(snapshot) === before,
-      rosterWarning: { ok: find(preview, "roster")?.ok, blocking: find(preview, "roster")?.blocking },
-      previewStandby: { ok: find(preview, "standby")?.ok, blocking: find(preview, "standby")?.blocking },
-      dailyStandby: { ok: find(daily, "standby")?.ok, blocking: find(daily, "standby")?.blocking },
-      grade9Release: { ok: grade9Release?.ok, blocking: grade9Release?.blocking },
-      grade12Release: { ok: grade12Release?.ok, blocking: grade12Release?.blocking },
-      seats: { ok: find(preview, "seats")?.ok, blocking: find(preview, "seats")?.blocking },
-      staleFreshness: staleFreshness?.ok
-    };
-  });
-
-  expect(result.ids).toEqual(["distribution", "freshness", "validation", "release", "review", "seats", "roster", "standby"]);
-  expect(result.unchanged).toBe(true);
-  expect(result.rosterWarning).toEqual({ ok: false, blocking: false });
-  expect(result.previewStandby).toEqual({ ok: false, blocking: false });
-  expect(result.dailyStandby).toEqual({ ok: false, blocking: true });
-  expect(result.grade9Release).toEqual({ ok: false, blocking: true });
-  expect(result.grade12Release).toEqual({ ok: true, blocking: true });
-  expect(result.seats).toEqual({ ok: true, blocking: true });
-  expect(result.staleFreshness).toBe(false);
+  const result = await page.evaluate(() => ({
+    gates: getPrintGateResults({ assignments: [], standbyPlan: { ok: false }, distributionDirty: true }),
+    allowed: checkPrintAllowed("daily-comprehensive", ["2026/12/20"]),
+    hasGateChecklist: !!document.querySelector("#print-gate-checklist"),
+    hasGateList: !!document.querySelector("#print-gate-list")
+  }));
+  expect(result.gates).toEqual([]);
+  expect(result.allowed).toBe(true);
+  expect(result.hasGateChecklist).toBe(false);
+  expect(result.hasGateList).toBe(false);
 });
-
-
 
 test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
   const teachers = Array.from({ length: 4 }, (_, index) => ({
@@ -936,12 +892,11 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   await page.locator("#print-center-date-to").fill("2026-12-20");
 
   await page.locator("[data-print-action='daily-comprehensive']").click();
-  await expect(page.locator("#print-gate-list [data-print-gate='standby']")).toHaveAttribute("data-blocking", "true");
-  await expect(page.locator("#toast-container")).toContainText("الطباعة متوقفة لهذا الكشف");
-
-  await page.locator("[data-print-action='monitors']").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
+
+  await page.locator("[data-print-action='monitors']").click();
+  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
 
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
