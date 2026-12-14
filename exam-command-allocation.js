@@ -320,11 +320,7 @@ const AllocationEngine = {
         !ConstraintValidator.isExcused(t, group.date) &&
         !isCoreTeacherUnavailableOnDate(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        group.stageIds.some(stageId => {
-          const stageCommittees = group.committees.filter(c => String(c.stageId || c.grade) === String(stageId));
-          return teacherServesReleaseStage(t, stageId) &&
-            !stageCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c));
-        }) &&
+        group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
         (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
       ).map(t => t.id));
       standbyEligibleByPeriod.set(group.key, eligibleIds);
