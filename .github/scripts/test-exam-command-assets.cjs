@@ -23,6 +23,8 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
+const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
@@ -694,7 +696,7 @@ assert.match(officialPrintCenter, /function matrixModel\(/,
   'The monitor distribution matrix must be calculated from actual saved assignments and standbys');
 assert.match(officialPrintCenter, /function signatureModel\(/,
   'The daily monitor-signature report must use the selected date and saved assignments');
-assert.match(officialPrintCenter, /checkPrintAllowed\('daily-comprehensive',\\[date\\]\)/,
+assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'The daily signature report must pass the existing official print approval gates');
 assert.match(officialPrintCenter, /Times New Roman/,
   'The formal print documents must use Times New Roman');
@@ -702,5 +704,21 @@ assert.match(officialPrintCenter, /grade12.*مستقل|ثاني عشر.*مستق
   'Grade 12 must remain a separate print section from core-grade workload reports');
 assert.match(officialPrintCenter, /exam-viewer-print-center-button/,
   'The shared print center must be reachable from the main final-exams viewer');
+
+
+assert.ok(homeHtml.includes('examControlHomePrintCenter') === false,
+  'The home print-center entry is injected by the access-controlled integration, not hard-coded into the static shell');
+assert.match(examControlIntegration, /examControlHomePrintCenter/,
+  'The main dashboard must expose the official print center entry');
+assert.match(examControlIntegration, /openExamControl\('viewer', true\)/,
+  'The home print-center entry must open the authenticated viewer directly into the shared print center');
+assert.match(officialPrintCenter, /openPrintCenter/ && /URLSearchParams/,
+  'The shared print center must honor the secure dashboard entry request after authorization');
+assert.match(officialPrintCenter, /المراقب الأول:[^\n]*المراقب الثاني:/,
+  'The daily signature report must align the two monitor names in separate signing rows');
+assert.match(officialPrintCenter, /مسؤول الكنترول/ && /رئيس لجنة الكنترول/ && /مدير المدرسة/,
+  'The daily signature report must include all three final approval signatories');
+assert.match(officialPrintCenter, /معلمي الاحتياط/,
+  'The daily signature report must include a separate expandable reserve-teacher table');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
