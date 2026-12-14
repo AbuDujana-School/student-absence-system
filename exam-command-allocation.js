@@ -105,19 +105,17 @@ const AllocationEngine = {
       return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
         !committeeKeys.includes(subject);
     };
-    const hasAvailableNonScienceAlternative = (committee, teacherId, releasedSlotUid = null) =>
+    const hasAvailableNonScienceAlternative = (committee, teacherId) =>
       allTeachers.some(candidate => {
         if (String(candidate.id) === String(teacherId) ||
             isCrossScienceFallbackCandidate(candidate, committee) ||
             !isBaseEligibleForCommittee(candidate, committee)) return false;
-        const occupied = teacherMap[candidate.id]?.slots?.some(slot =>
-          slot.date === committee.date && slot.uid !== releasedSlotUid
-        );
+        const occupied = teacherMap[candidate.id]?.slots?.some(slot => slot.date === committee.date);
         return !occupied;
       });
-    const isScienceFallbackAllowed = (teacher, committee, releasedSlotUid = null) =>
+    const isScienceFallbackAllowed = (teacher, committee) =>
       !isCrossScienceFallbackCandidate(teacher, committee) ||
-      !hasAvailableNonScienceAlternative(committee, teacher.id, releasedSlotUid);
+      !hasAvailableNonScienceAlternative(committee, teacher.id);
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
@@ -167,8 +165,15 @@ const AllocationEngine = {
         const stageShareA = stageCountA / stageDemand;
         const stageShareB = stageCountB / stageDemand;
         if (Math.abs(stageShareA - stageShareB) > 0.000001) return stageShareA - stageShareB;
-        // Rotate partners before secondary workload tie-breaks, so the same
-        // two teachers are not repeatedly paired when suitable alternatives exist.
+        if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;
+        if (ta.daysSet.size !== tb.daysSet.size) return ta.daysSet.size - tb.daysSet.size;
+        const gapA = curDayIdx - ta.maxDayIdx;
+        const gapB = curDayIdx - tb.maxDayIdx;
+        const restedA = gapA >= 2, restedB = gapB >= 2;
+        if (restedA !== restedB) return restedA ? -1 : 1;
+        if (gapA !== gapB) return gapB - gapA;
+        // Among otherwise comparable candidates, rotate partners to avoid
+        // repeatedly assigning the same two teachers together.
         const pairedStats = pairedTeacher?.id ? teacherMap[pairedTeacher.id] : null;
         const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>
           slot.inv1?.id === a.id || slot.inv2?.id === a.id
@@ -177,13 +182,6 @@ const AllocationEngine = {
           slot.inv1?.id === b.id || slot.inv2?.id === b.id
         ).length : 0;
         if (pairCountA !== pairCountB) return pairCountA - pairCountB;
-        if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;
-        if (ta.daysSet.size !== tb.daysSet.size) return ta.daysSet.size - tb.daysSet.size;
-        const gapA = curDayIdx - ta.maxDayIdx;
-        const gapB = curDayIdx - tb.maxDayIdx;
-        const restedA = gapA >= 2, restedB = gapB >= 2;
-        if (restedA !== restedB) return restedA ? -1 : 1;
-        if (gapA !== gapB) return gapB - gapA;
         return a.id.localeCompare(b.id);
       });
       return candidates[0];
@@ -323,7 +321,7 @@ const AllocationEngine = {
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-        if (!isBaseEligibleForCommittee(earlyT, cLate) || !isScienceFallbackAllowed(earlyT, cLate, cEarly.uid)) continue;
+        if (!isBaseEligibleForCommittee(earlyT, cLate) || !isScienceFallbackAllowed(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
@@ -331,7 +329,7 @@ const AllocationEngine = {
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-          if (!isBaseEligibleForCommittee(lateT, cEarly) || !isScienceFallbackAllowed(lateT, cEarly, cLate.uid)) continue;
+          if (!isBaseEligibleForCommittee(lateT, cEarly) || !isScienceFallbackAllowed(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -435,8 +433,8 @@ const AllocationEngine = {
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
                   !isBaseEligibleForCommittee(lowT, cHigh) ||
-                  !isScienceFallbackAllowed(highT, cLow, cHigh.uid) ||
-                  !isScienceFallbackAllowed(lowT, cHigh, cLow.uid)) continue;
+                  !isScienceFallbackAllowed(highT, cLow) ||
+                  !isScienceFallbackAllowed(lowT, cHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
