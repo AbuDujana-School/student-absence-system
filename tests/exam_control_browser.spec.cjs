@@ -2727,6 +2727,82 @@ test("teacher directory pure helpers normalize, classify and group without mutat
   expect(result.groups.every(group => group.count === 1)).toBe(true);
 });
 
+test("administrator applies the approved 16-teacher science and IT roster without duplicates or loss of teacher history", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.teachers = {
+    omani: [],
+    expat: [{
+      id: "existing-ahmed-dhiyabi",
+      name: "أحمد عامر الذيابي",
+      nat: "وافد",
+      subject: "العلوم",
+      directoryGroup: "science",
+      directoryGroupLabel: "معلمو العلوم",
+      excludedDates: ["2026/12/30"],
+      stageIds: ["grade9"],
+      customHistoryMarker: "preserve-me"
+    }]
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const applyButton = page.locator("#btn-apply-approved-teacher-roster");
+  await expect(applyButton).toBeVisible();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await applyButton.click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+  await expect(page.locator("#teacher-directory-save-status")).toContainText("تمت إضافة 15 وتحديث 1");
+
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  const teachers = [...saved.teachers.omani, ...saved.teachers.expat];
+  expect(teachers).toHaveLength(16);
+  expect(saved.teachers.omani).toHaveLength(8);
+  expect(saved.teachers.expat).toHaveLength(8);
+
+  const counts = Object.fromEntries(
+    ["الكيمياء", "الفيزياء", "الأحياء", "تقنية المعلومات"].map(subject => [
+      subject, teachers.filter(teacher => teacher.subject === subject).length
+    ])
+  );
+  expect(counts).toEqual({
+    "الكيمياء": 3,
+    "الفيزياء": 5,
+    "الأحياء": 6,
+    "تقنية المعلومات": 2
+  });
+
+  const preserved = teachers.find(teacher => teacher.id === "existing-ahmed-dhiyabi");
+  expect(preserved).toMatchObject({
+    name: "أحمد عامر الذيابي",
+    nat: "عماني",
+    subject: "الأحياء",
+    directoryGroup: "science-biology",
+    excludedDates: ["2026/12/30"],
+    stageIds: ["grade9"],
+    customHistoryMarker: "preserve-me"
+  });
+  expect(new Set(teachers.map(teacher => teacher.id)).size).toBe(16);
+  expect(await page.locator("#teacher-group-overview > section b").allTextContents())
+    .not.toContain("معلمو قسم العلوم");
+  expect(await page.locator("#teacher-group-overview > section b").allTextContents())
+    .not.toContain("معلمو العلوم البيئية");
+
+  const savesAfterFirstApply = calls.filter(call => call.action === "save_state").length;
+  await applyButton.click();
+  await page.locator("#btn-confirm-ok").click();
+  await expect(page.locator("#teacher-directory-save-status")).toContainText("موجودة بالتخصصات والجنسية المحددين بالفعل");
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesAfterFirstApply);
+  const finalCount = await page.evaluate(() => state.teachers.omani.length + state.teachers.expat.length);
+  expect(finalCount).toBe(16);
+});
+
+
 test("science subjects normalize consistently, release through separate departments, and retain family-wide invigilation conflicts", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
