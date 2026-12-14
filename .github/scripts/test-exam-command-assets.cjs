@@ -262,7 +262,7 @@ const storageSaveStart = html.indexOf('      save() {', html.indexOf('const Stor
 const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
 const storageSaveSource = html.slice(storageSaveStart, storageSaveEnd);
 const failedWriteStart = storageSaveSource.indexOf('if (!writeExamLocalCache(snapshot, examCloudRevision)) {');
-const successfulWriteStart = storageSaveSource.indexOf('lastDurableExamSnapshot = snapshot;');
+const successfulWriteStart = storageSaveSource.indexOf('lastDurableExamSnapshot = JSON.parse(JSON.stringify(snapshot));');
 const failedWriteSource = storageSaveSource.slice(failedWriteStart, successfulWriteStart);
 assert.ok(failedWriteStart >= 0 && successfulWriteStart > failedWriteStart &&
   failedWriteSource.includes('this.hydrate(lastDurableExamSnapshot, { updateRollbackAnchor: false })') &&
