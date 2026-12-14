@@ -632,6 +632,60 @@ const AllocationEngine = {
       (nextStandbyCounts || []).forEach(([key, count]) => standbyCountByPeriod.set(key, count));
     }
 
+    // Final nationality repair: fairness swaps above may leave a same-nationality
+    // pair even when an eligible opposite-nationality teacher exists. Repair each
+    // unlocked seat independently, without weakening subject, date, stage, reserve,
+    // manual-pin, or retained-roster constraints.
+    let nationalityRepairCount = 0;
+    for (const c of committees) {
+      if (state.lockedCommittees?.[c.uid]) continue;
+      if (!c.inv1 || !c.inv2 || !hasKnownNationality(c.inv1) ||
+          !hasKnownNationality(c.inv2) || c.inv1.nat !== c.inv2.nat) continue;
+
+      const tryRepairSeat = (slotKey, partner) => {
+        const current = c[slotKey];
+        const currentStats = current && teacherMap[current.id];
+        if (!currentStats || currentStats.slots.length <= 1 || isMonitorSeatPinned(c, slotKey)) return false;
+
+        const eligible = allTeachers.filter(candidate =>
+          candidate.id !== current.id &&
+          candidate.id !== partner.id &&
+          hasKnownNationality(candidate) &&
+          candidate.nat !== partner.nat &&
+          isBaseEligibleForCommittee(candidate, c) &&
+          !hasSameDay(teacherMap[candidate.id], c) &&
+          !isTeacherPinnedAsStandbyOnDate(candidate.id, c.date)
+        );
+        const ordinary = eligible.filter(candidate => !isExamCrossScienceFallbackCandidate(candidate, c));
+        const pool = ordinary.length ? ordinary : eligible;
+        pool.sort((a, b) => {
+          const aStats = teacherMap[a.id], bStats = teacherMap[b.id];
+          if (aStats.hours !== bStats.hours) return aStats.hours - bStats.hours;
+          if (aStats.daysSet.size !== bStats.daysSet.size) return aStats.daysSet.size - bStats.daysSet.size;
+          return String(a.id).localeCompare(String(b.id));
+        });
+        const replacement = pool[0];
+        if (!replacement) return false;
+
+        currentStats.slots = currentStats.slots.filter(slot => slot.uid !== c.uid);
+        teacherMap[replacement.id].slots.push(c);
+        c[slotKey] = { ...replacement };
+        recomputeOne(current.id);
+        recomputeOne(replacement.id);
+        nationalityRepairCount++;
+        return true;
+      };
+
+      // Prefer replacing the more heavily loaded seat; never remove a teacher's
+      // final assignment. The second attempt covers cases where only one seat is movable.
+      const firstKey = teacherMap[c.inv1.id]?.hours >= teacherMap[c.inv2.id]?.hours ? 'inv1' : 'inv2';
+      const secondKey = firstKey === 'inv1' ? 'inv2' : 'inv1';
+      const firstPartner = c[firstKey === 'inv1' ? 'inv2' : 'inv1'];
+      if (!tryRepairSeat(firstKey, firstPartner)) {
+        tryRepairSeat(secondKey, c[secondKey === 'inv1' ? 'inv2' : 'inv1']);
+      }
+    }
+
     // Final coverage invariant: when the number of available monitor seats can cover
     // the retained roster, every retained teacher must still have a real assignment.
     // This independently catches regressions in any later fairness/day-spread pass.
