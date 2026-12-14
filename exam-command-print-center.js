@@ -917,6 +917,9 @@
   }
   function injectCenter() {
     var modal = document.getElementById('modal-print-center');
+    // In viewer mode the admin shell is hidden. Keep this one shared modal as
+    // a direct body child so both the admin header and viewer header can open it.
+    if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
     var host = modal && modal.querySelector('.glass-light');
     if (host && !document.getElementById('official-print-center-controls')) {
       var section = document.createElement('section');
