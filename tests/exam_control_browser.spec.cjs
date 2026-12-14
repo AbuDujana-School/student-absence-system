@@ -4619,7 +4619,7 @@ function buildLockedSubjectConflictPayload() {
     // not an automatically inferred next-day rule.
     gradingReleaseDecisions: {
       [JSON.stringify(["grade9", "locked-math-exam", "الرياضيات", "math"])]: {
-        status: "release", date: "2026/12/21"
+        status: "release", date: "2026/12/24"
       }
     },
     teachers: {
@@ -5927,7 +5927,7 @@ test("correction release is chosen independently for each subject and stage", as
     const arts = findRow("grade11", "arts-g11", "الفنون التشكيلية");
     const it = findRow("grade12", "it-g12", "تقنية المعلومات");
 
-    state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/10" };
+    state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/11" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
@@ -6009,7 +6009,7 @@ test("correction release is chosen independently for each subject and stage", as
         return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
       };
-      return isRejected("2032/05/12") && // day 5
+      return isRejected("2032/05/13") && // day 5
         isRejected("2032/05/14") && // Friday
         isRejected("2032/05/15"); // Saturday
     })();
@@ -6084,20 +6084,20 @@ test("correction release is chosen independently for each subject and stage", as
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
-      workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 1 &&
-        getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 3 &&
-        getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 4 &&
-        getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 5 &&
+      workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 0 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 2 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 3 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 4 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
-        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-10" &&
-        getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-23" &&
-        getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-24" &&
-        getSchoolWorkingDayDate("2026/12/22", 3) === "2026-12-27" &&
-        getSchoolWorkingDayDate("2026/12/23", 3) === "2026-12-28" &&
-        getSchoolWorkingDayDate("2026/12/24", 3) === "2026-12-29" &&
-        getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-30" &&
-        getSchoolWorkingDayDate("2026/12/28", 3) === "2026-12-31" &&
-        mathBasic?.recommendedReleaseDate === "2032/05/10",
+        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-11" &&
+        getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-24" &&
+        getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-27" &&
+        getSchoolWorkingDayDate("2026/12/22", 3) === "2026-12-28" &&
+        getSchoolWorkingDayDate("2026/12/23", 3) === "2026-12-29" &&
+        getSchoolWorkingDayDate("2026/12/24", 3) === "2026-12-30" &&
+        getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-31" &&
+        getSchoolWorkingDayDate("2026/12/28", 3) === "2027-01-03" &&
+        mathBasic?.recommendedReleaseDate === "2032/05/11",
       fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
         biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
@@ -6177,7 +6177,7 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "الرياضيات الأساسية" })
     .filter({ hasText: "حادي عشر" })
     .first();
-  await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-10");
+  await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-11");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
   await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
@@ -6188,7 +6188,7 @@ test("correction release is chosen independently for each subject and stage", as
     );
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
-  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/10" });
+  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/11" });
   const arabicNinthRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "اللغة العربية" })
     .filter({ hasText: "تاسع" })
@@ -7882,13 +7882,13 @@ test("manual correction release dates and no-release decisions are acknowledged 
   await page.locator("#nav-exam-grading-release").click();
   const releaseRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
   await expect(releaseRow).toContainText("الرياضيات");
-  await releaseRow.locator("[data-edm-release-date]").fill("2026-12-21");
+  await releaseRow.locator("[data-edm-release-date]").fill("2026-12-24");
   await releaseRow.locator("[data-edm-release-save]").click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     Object.values(call.payload?.gradingReleaseDecisions || {}).some(decision =>
-      decision.status === "release" && decision.date === "2026/12/21"
+      decision.status === "release" && decision.date === "2026/12/24"
     )
   ), { timeout: 10000 }).toBe(true);
 
@@ -7959,7 +7959,7 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
 
   const mathKey = await mathRow.getAttribute("data-edm-release-row");
   const arabicKey = await arabicRow.getAttribute("data-edm-release-row");
-  await mathRow.locator("[data-edm-release-date]").fill("2026-12-21");
+  await mathRow.locator("[data-edm-release-date]").fill("2026-12-24");
   await mathRow.locator("[data-edm-release-save]").click();
   await calls.waitForHeldFirstSave();
 
@@ -8043,7 +8043,7 @@ test("manual correction release rolls back when the local recovery cache cannot 
       return window.__examReleaseOriginalSetItem.call(this, key, value);
     };
   });
-  await row.locator("[data-edm-release-date]").fill("2026-12-21");
+  await row.locator("[data-edm-release-date]").fill("2026-12-24");
   await row.locator("[data-edm-release-save]").click();
 
   await expect.poll(() => page.evaluate(() =>
