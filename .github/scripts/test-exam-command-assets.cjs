@@ -24,6 +24,9 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
+const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
+const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
@@ -42,6 +45,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261214-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-4';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -726,5 +730,20 @@ assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
   gradingReleaseNav.includes('if (deferredReleaseOptimizationPending) recomputeDerivedState();') &&
   gradingReleaseNav.indexOf('recomputeDerivedState()') < gradingReleaseNav.indexOf('refreshExamGradingReleaseControls'),
   'Opening the correction-release panel must run the deferred recommendation optimization once before rendering its rows');
+
+
+assert.equal((html.match(/<script[^>]+exam-command-print-center\\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one shared official print-center module');
+assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'));
+assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref));
+assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"));
+assert.match(officialPrintCenter, /function timetableModel\\(/);
+assert.match(officialPrintCenter, /function matrixModel\\(/);
+assert.match(officialPrintCenter, /function signatureModel\\(/);
+assert.match(officialPrintCenter, /Times New Roman/);
+assert.match(officialPrintCenter, /exam-viewer-print-center-button/);
+assert.match(examControlIntegration, /examControlHomePrintCenter/);
+assert.match(examControlIntegration, /openExamControl\\('viewer', true\\)/);
+assert.match(homeHtml, /exam-control-integration\\.js\\?v=20261214-home-print-center-2/);
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
