@@ -4211,7 +4211,7 @@ test("standby selection prefers subject teachers while keeping them out of their
 });
 
 
-test("Grade 12 auto assignment rewards the highest eligible monitoring workloads and prefers a mixed-nationality pair", async ({ page }) => {
+test("Grade 12 auto assignment prioritizes the highest actual core duty count before nationality pairing", async ({ page }) => {
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-next-expat", name: "مراقب ساعات تال وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
@@ -4275,7 +4275,7 @@ test("Grade 12 auto assignment rewards the highest eligible monitoring workloads
   ), { timeout: 10000 }).toBe(true);
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
   const committee = saved.assignments.find(item => item.uid === uid);
-  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-next-expat"]);
+  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-second-omani"]);
 });
 
 function buildInsufficientMonitorRosterPayload() {
