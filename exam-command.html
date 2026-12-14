@@ -850,6 +850,9 @@
             <span>تفريغ المعلم للتصحيح في اليوم التالي (قاعدة ثابتة)</span>
           </label>
           <button id="btn-import-school-teachers" class="bg-teal-500/25 hover:bg-teal-500/40 border border-teal-300/40 text-teal-100 px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer">⬇️ استيراد أسماء المدرسة (قراءة فقط)</button>
+          <button id="btn-apply-approved-teacher-roster" type="button" class="rounded-xl border border-sky-300/40 bg-sky-500/25 px-3 py-2 text-xs font-extrabold text-sky-100 hover:bg-sky-500/40">
+            إضافة/تحديث قائمة المعلمين المعتمدة (16)
+          </button>
           <button id="btn-save-teacher-directory-changes" type="button" class="rounded-xl border border-emerald-300/40 bg-emerald-500/25 px-3 py-2 text-xs font-extrabold text-emerald-100 hover:bg-emerald-500/40">
             💾 حفظ تغييرات المعلمين
           </button>
@@ -1337,6 +1340,7 @@
     let lastDurableExamSnapshot = null;
     let restoringDurableExamSnapshot = false;
     let teacherDirectorySaveInFlight = false;
+    let approvedTeacherRosterInFlight = false;
 
     const StorageManager = {
       KEY: 'exam_invigilation_v5',
@@ -2211,6 +2215,172 @@
         if (button) {
           button.disabled = !examCloudAccess?.canManage;
           button.textContent = '💾 حفظ تغييرات المعلمين';
+        }
+      }
+    }
+
+    async function applyApprovedTeacherRosterNow() {
+      if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true ||
+          approvedTeacherRosterInFlight || EXAM_COMMITTEES_VIEWER_MODE || state.isDemoMode === true) {
+        showToast('إضافة القائمة المعتمدة متاحة لمدير النظام العام داخل الكنترول الرسمي فقط.', 'warning');
+        return;
+      }
+      const button = document.getElementById('btn-apply-approved-teacher-roster');
+      approvedTeacherRosterInFlight = true;
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'جارٍ تحديث قائمة المعلمين...';
+      }
+      setTeacherDirectorySaveStatus('تتم مطابقة الأسماء مع القائمة الحالية دون تكرار أو حذف...', 'pending');
+
+      const requested = [
+        { name: 'أسامه عيسى الجديدي', nat: 'عماني', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
+        { name: 'سعيد حمد النوفلي', nat: 'عماني', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
+        { name: 'أسامه غريب الخميسي', nat: 'عماني', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
+        { name: 'هلال جميل المخمري', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'علاء سالم السهي', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'أحمد عامر الذيابي', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'محمد عبدالله السعدي', nat: 'عماني', subject: 'تقنية المعلومات', group: 'activities-it', label: 'معلمو تقنية المعلومات' },
+        { name: 'حسان محمد الجابري', nat: 'عماني', subject: 'تقنية المعلومات', group: 'activities-it', label: 'معلمو تقنية المعلومات' },
+        { name: 'محمد حسن حسن', nat: 'وافد', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
+        { name: 'محمود رمضان ادريس', nat: 'وافد', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
+        { name: 'أسامة محمد فتيان', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'إسلام أحمد ابوالمجد', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'ابراهيم منسي شمس الدين', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
+        { name: 'جمال السيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
+        { name: 'إبراهيم البشير', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
+        { name: 'محمد العبيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' }
+      ];
+
+      const previousTeachers = JSON.parse(JSON.stringify({
+        omani: state.teachers?.omani || [],
+        expat: state.teachers?.expat || []
+      }));
+      const roster = [...previousTeachers.omani, ...previousTeachers.expat];
+      const usedIds = new Set(roster.map(teacher => String(teacher.id || '')));
+      let added = 0;
+      let updated = 0;
+      let unchanged = 0;
+      const duplicateNames = [];
+
+      requested.forEach(spec => {
+        const nameKey = normalizeTeacherDirectoryName(spec.name);
+        const matches = roster.filter(teacher =>
+          normalizeTeacherDirectoryName(teacher.name) === nameKey);
+        if (matches.length > 1) {
+          duplicateNames.push(spec.name);
+          return;
+        }
+        const values = {
+          name: spec.name,
+          nat: spec.nat,
+          subject: spec.subject,
+          directoryGroup: spec.group,
+          directoryGroupLabel: spec.label,
+          nationalityNeedsReview: false,
+          classificationNeedsReview: false
+        };
+        if (matches.length === 1) {
+          const teacher = matches[0];
+          let changed = false;
+          Object.entries(values).forEach(([key, value]) => {
+            if (teacher[key] !== value) {
+              teacher[key] = value;
+              changed = true;
+            }
+          });
+          if (teacher.sourceCategory == null) teacher.sourceCategory = 'قائمة معتمدة من مدير النظام';
+          if (!Array.isArray(teacher.excludedDates)) teacher.excludedDates = [];
+          if (changed) updated += 1;
+          else unchanged += 1;
+          return;
+        }
+
+        const baseId = stableSchoolTeacherId(spec.name);
+        let id = baseId;
+        let suffix = 2;
+        while (usedIds.has(id)) id = baseId + '_' + suffix++;
+        usedIds.add(id);
+        roster.push({
+          id: id,
+          name: spec.name,
+          nat: spec.nat,
+          subject: spec.subject,
+          directoryGroup: spec.group,
+          directoryGroupLabel: spec.label,
+          nationalityNeedsReview: false,
+          classificationNeedsReview: false,
+          sourceCategory: 'قائمة معتمدة من مدير النظام',
+          excludedDates: []
+        });
+        added += 1;
+      });
+
+      if (added + updated === 0) {
+        const message = duplicateNames.length
+          ? 'لم تُجرَ تغييرات لأن بعض الأسماء مكررة داخل القائمة الحالية: ' + duplicateNames.join('، ')
+          : 'الأسماء الستة عشر موجودة بالتخصصات والجنسية المحددين بالفعل.';
+        setTeacherDirectorySaveStatus(message, duplicateNames.length ? 'bad' : 'good');
+        showToast(message, duplicateNames.length ? 'warning' : 'success');
+        approvedTeacherRosterInFlight = false;
+        if (button) {
+          button.disabled = !examCloudAccess?.isGeneralAdmin;
+          button.textContent = 'إضافة/تحديث قائمة المعلمين المعتمدة (16)';
+        }
+        return;
+      }
+
+      state.teachers = {
+        omani: roster.filter(teacher => teacher.nat === 'عماني'),
+        expat: roster.filter(teacher => teacher.nat !== 'عماني')
+      };
+      state.isDemoMode = false;
+      recomputeDerivedState();
+      const locallySaved = markDistributionDirty(
+        'اعتماد قائمة المعلمين: إضافة ' + added + ' وتحديث ' + updated + ' من الأسماء المطلوبة'
+      );
+      if (!locallySaved) {
+        state.teachers = previousTeachers;
+        recomputeDerivedState();
+        renderAll();
+        const message = 'تعذر حفظ القائمة محلياً؛ أُعيدت بيانات المعلمين كما كانت ولم تُرسل إلى الخادم.';
+        setTeacherDirectorySaveStatus(message, 'bad');
+        showToast(message, 'error');
+        approvedTeacherRosterInFlight = false;
+        if (button) {
+          button.disabled = !examCloudAccess?.isGeneralAdmin;
+          button.textContent = 'إضافة/تحديث قائمة المعلمين المعتمدة (16)';
+        }
+        return;
+      }
+
+      renderAll();
+      setTeacherDirectorySaveStatus('تم تجهيز القائمة محلياً. جارٍ اعتمادها على خادم الكنترول...', 'pending');
+      try {
+        const cloudResult = await flushExamCloudSave();
+        if (cloudResult?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+          const details = 'تمت إضافة ' + added + ' وتحديث ' + updated + ' وبقي ' + unchanged + ' دون تغيير.';
+          const duplicateNote = duplicateNames.length
+            ? ' الأسماء التي تحتاج مراجعة بسبب التكرار: ' + duplicateNames.join('، ')
+            : '';
+          setTeacherDirectorySaveStatus(details + duplicateNote, duplicateNames.length ? 'bad' : 'good');
+          showToast(details + duplicateNote, duplicateNames.length ? 'warning' : 'success');
+        } else {
+          const message = examCloudConflict
+            ? 'حُفظت القائمة محلياً فقط بسبب تعارض النسخة السحابية. لم تُستبدل النسخة السحابية.'
+            : (cloudResult?.error || 'لم يصل تأكيد اعتماد القائمة سحابياً؛ بقيت نسخة الاسترداد المحلية محفوظة.');
+          setTeacherDirectorySaveStatus(message, 'bad');
+          showToast(message, 'error');
+        }
+      } catch (error) {
+        const message = error?.message || 'تعذر اعتماد القائمة على خادم الكنترول.';
+        setTeacherDirectorySaveStatus(message + ' بقيت النسخة المحلية محفوظة للمراجعة.', 'bad');
+        showToast(message, 'error');
+      } finally {
+        approvedTeacherRosterInFlight = false;
+        if (button) {
+          button.disabled = !examCloudAccess?.isGeneralAdmin;
+          button.textContent = 'إضافة/تحديث قائمة المعلمين المعتمدة (16)';
         }
       }
     }
@@ -3772,6 +3942,14 @@
     }
     document.getElementById('btn-import-school-teachers').addEventListener('click', importSchoolTeacherDirectory);
     document.getElementById('btn-save-teacher-directory-changes')?.addEventListener('click', saveTeacherDirectoryChangesNow);
+    document.getElementById('btn-apply-approved-teacher-roster')?.addEventListener('click', () => {
+      if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
+      openConfirmModal(
+        'اعتماد قائمة المعلمين المطلوبة',
+        'سيتم إضافة الأسماء الناقصة وتصحيح تخصص/جنسية الاسم الموجود مرة واحدة فقط. لن تُحذف أي أسماء أو أيام تفريغ أو تكليفات محفوظة. هل تعتمد القائمة؟',
+        applyApprovedTeacherRosterNow
+      );
+    });
 
     document.getElementById('btn-delete-selected-teachers').addEventListener('click', () => {
       if (!requireExamManageAccess()) return;
@@ -3827,6 +4005,7 @@
       setThemeInline('grading-release-label', { color: '#172033', background: '#f1f5f9', borderColor: '#94a3b8' });
       setThemeInline('btn-import-school-teachers', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
       setThemeInline('btn-save-teacher-directory-changes', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
+      setThemeInline('btn-apply-approved-teacher-roster', { color: '#075985', background: '#e0f2fe', borderColor: '#7dd3fc' });
       setThemeInline('btn-export-json', { color: '#065f46', background: '#d1fae5', borderColor: '#6ee7b7' });
       setThemeInline('label-import-exam-backup', { color: '#1e40af', background: '#dbeafe', borderColor: '#93c5fd' });
       const iconEl = document.getElementById('theme-toggle-icon');
