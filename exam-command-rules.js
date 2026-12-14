@@ -1123,7 +1123,7 @@ const ConstraintValidator = {
 
     if (mayOptimizeRecommendations) {
       const manualRows = scheduleRows.filter(row => {
-        if (row.policyLocked || !validExamDate(row.examDate)) return false;
+        if (row.policyLocked || !validExamDate(row.examDate) || Number(row.teacherCount || 0) <= 0) return false;
         const saved = decisions[String(row.key)];
         return saved?.status !== 'none';
       });
