@@ -1083,7 +1083,7 @@ const ConstraintValidator = {
                   return day >= 0 && day <= 4;
                 })()
               : validExamDate(event.examDate) && validExamDate(selectedDate) &&
-                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
+                Number.isInteger(workingDayOffset) && workingDayOffset >= 3 && workingDayOffset <= 10);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -1332,12 +1332,12 @@ const ConstraintValidator = {
           const key = String(row.key);
           const currentOffset = offsets.get(key) || 3;
           let best = null;
-          for (const candidateOffset of [4, 2, 1]) {
+          for (const candidateOffset of [4, 5, 6, 7, 8, 9, 10]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
             const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets), candidateOffsets);
-            const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
+            const preference = candidateOffset - 4;
             if (isBetterPlan(metrics, current) &&
                 (!best || isBetterPlan(metrics, best.metrics) ||
                   (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
@@ -1360,7 +1360,7 @@ const ConstraintValidator = {
         row.recommendationReason = offset === 3
           ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
           : 'اقتراح ترحيل التفريغ إلى اليوم ' + (offset === 4 ? 'الرابع' : offset === 2 ? 'الثاني' : 'الأول') +
-            ' لتأمين التغطية؛ التاريخ المقترح ' + date;
+            ' لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
           row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
             current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
