@@ -1668,6 +1668,24 @@
       state.coreGradingReleasePlanOk = coreReleasePlan.ok === true;
       state.coreGradingReleaseUnresolved = coreReleasePlan.unresolved || [];
 
+      // The visible release table uses the full-school schedule for backward
+      // compatibility. Copy only 9–11 recommendation metadata from the isolated
+      // core planner; never replace the saved release map or Grade 12 records.
+      const coreRecommendationByKey = new Map((coreReleasePlan.scheduleRows || []).map(row => [
+        String(row.key), row
+      ]));
+      state.gradingReleaseSchedule = (state.gradingReleaseSchedule || []).map(row => {
+        const recommendation = coreRecommendationByKey.get(String(row.key));
+        if (!recommendation) return row;
+        return {
+          ...row,
+          recommendedReleaseDate: recommendation.recommendedReleaseDate || row.recommendedReleaseDate || '',
+          recommendedReleaseOffset: recommendation.recommendedReleaseOffset ?? row.recommendedReleaseOffset,
+          recommendationReason: recommendation.recommendationReason || row.recommendationReason || '',
+          recommendationWarning: recommendation.recommendationWarning || ''
+        };
+      });
+
       const coreTeacherMap = {};
       coreRoster.forEach(teacher => {
         coreTeacherMap[teacher.id] = {
