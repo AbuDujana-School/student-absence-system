@@ -348,8 +348,7 @@
         (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
       );
       const releaseKey = String(row.key);
-      const shouldStageRecommendation = canEdit && !policyLocked && row.status !== 'none' &&
-        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate && false;
+      const shouldStageRecommendation = false;
       if (shouldStageRecommendation) {
         if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
           pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
