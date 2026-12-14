@@ -829,20 +829,24 @@ test("one or two available reserve teachers are accepted with an explicit shorta
         daysSet: new Set()
       }));
       const plan = buildStandbyPlan(committees, teachers, {});
+      const strategy = AllocationEngine.runStrategy(committees, teachers, {}, "date_asc");
       return {
         availableCount,
         required: plan.shortages[0]?.required || 0,
         assigned: plan.shortages[0]?.assigned || 0,
         strictComplete: plan.ok,
         acceptable: plan.acceptable,
-        hasWarning: plan.shortages.length > 0
+        hasWarning: plan.shortages.length > 0,
+        strategyOk: strategy.ok,
+        strategyStandbyAcceptable: strategy.standbyPlan?.acceptable === true,
+        strategyStandbyShortage: strategy.standbyPlan?.shortages?.[0]?.assigned || 0
       };
     });
   });
 
   expect(outcomes).toEqual([
-    { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true },
-    { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true }
+    { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 1 },
+    { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 2 }
   ]);
 });
 
