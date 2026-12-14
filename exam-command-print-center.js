@@ -899,8 +899,14 @@
     if (dates.includes(current)) select.value = current;
   }
   function openSharedCenter() {
-    var status = accessGate('timetable');
-    if (!status.ok) { notify(status.message); return; }
+    // Opening the center is read-only. Each print action independently enforces accessGate().
+    if (typeof state === 'undefined' || !state ||
+        typeof examCloudAccess === 'undefined' || !examCloudAccess ||
+        document.body.classList.contains('exam-booting') ||
+        document.body.classList.contains('exam-access-denied')) {
+      notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
+      return;
+    }
     refreshDateOptions();
     document.getElementById('modal-print-center')?.classList.remove('hidden');
   }
@@ -919,7 +925,7 @@
         '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3"><strong class="block text-sm text-slate-900">ثالثاً: كشف التوقيع على المراقبة</strong>'+
         '<label for="official-print-signature-date" class="block mt-2 text-xs font-bold text-slate-700">اليوم والتاريخ</label>'+
         '<select id="official-print-signature-date" class="w-full mt-1 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">اختر تاريخاً</option></select>'+
-        '<button type="button" data-official-print-kind="signature" class="w-full mt-2 rounded-xl bg-slate-800 p-2.5 text-sm font-bold text-white">طباعة كشف التوقيع</button></div>'+
+        '<button type="button" data-official-print-kind="signature" class="w-full mt-2 rounded-xl bg-slate-800 p-2.5 text-sm font-bold text-white">طباعة كشف التوقيع على المراقبة</button></div>'+
         '<button type="button" data-official-print-kind="hours" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">رابعاً: كشف ساعات المراقبة للمراقبين</strong><small>اللجان ومدد الاختبار الفعلية وإجمالي ساعات المعلم</small></button>'+
         '<button type="button" data-official-print-kind="summary" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">خامساً: ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>المواد والشعب والفترات والتوقيت وأرقام اللجان</small></button></div>';
       host.insertBefore(section,host.children[1]||null);
