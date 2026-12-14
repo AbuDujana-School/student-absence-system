@@ -832,6 +832,26 @@ function getGradingGroupsForExam(exam) {
 }
 
 
+function isExamCrossScienceFallbackCandidate(teacher, committee) {
+  const subject = normalizeTeacherExamSubject(teacher?.subject);
+  const explicit = getTeacherDirectorySubjectClassification(subject);
+  const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
+  const ownByGroup = {
+    'science-physics': 'الفيزياء',
+    'science-chemistry': 'الكيمياء',
+    'science-biology': 'الأحياء'
+  };
+  const ownSubject = ownByGroup[group] || subject;
+  if (!['science-physics','science-chemistry','science-biology'].includes(group) ||
+      !['الفيزياء','الكيمياء','الأحياء'].includes(ownSubject)) return false;
+  const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
+    ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
+  const crossScienceKeys = ['الفيزياء','الكيمياء','الأحياء'];
+  return committeeKeys.some(key => crossScienceKeys.includes(key) && key !== ownSubject) &&
+    !committeeKeys.includes(ownSubject) &&
+    !committeeKeys.includes('العلوم البيئية');
+}
+
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
     const normalizedSubject = normalizeTeacherExamSubject(subject);
@@ -855,10 +875,16 @@ const ConstraintValidator = {
     const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
       normalizedSubject === 'العلوم' ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // Every science teacher is excluded from every science-family exam.
-    // This is a hard restriction, not a fallback preference.
+    // Named physics/chemistry/biology teachers may cross-cover the other two
+    // named subjects, but never their own subject or Environmental Science.
+    // Environmental-science and broad/unclassified science teachers remain
+    // excluded from the complete science family.
+    const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
     const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
-    const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;
+    const scienceBlockedKeys = !isScienceTeacher ? null
+      : isNamedCrossScienceTeacher
+        ? ['العلوم', ownScienceSubject, 'العلوم البيئية']
+        : scienceKeys;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
@@ -1394,9 +1420,10 @@ const ConstraintValidator = {
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
-        // Eligibility already enforces the hard subject exclusions, including
-        // the complete science-family restriction for all science teachers.
-        const candidatePool = eligibleCandidates;
+        // Match allocation: ordinary eligible staff first; named science
+        // cross-cover is considered only when no ordinary candidate is available.
+        const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+        const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
         const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);
         if (oppositeCandidates.length && !state.lockedCommittees[c.uid]) {
           // Include date and candidate names so repeated committee labels on different
