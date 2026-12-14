@@ -1,5 +1,5 @@
 // 2026-12-14: preserve the manual correction-release UI and fix explicit IT teacher specialty persistence and directory re-import.
-const CACHE_NAME = 'abudujana-app-v192';
+const CACHE_NAME = 'abudujana-app-v193';
 const APP_SHELL = [
   './',
   './index.html',
