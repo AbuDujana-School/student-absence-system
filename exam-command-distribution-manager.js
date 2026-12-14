@@ -343,7 +343,6 @@
       const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 30) : '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
-      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       // Legacy saved dates can predate the full-three-workday rule. Show the
       // earliest valid date as an editable suggestion, but never save it implicitly.
       const releaseDateInput = hasPendingDate
