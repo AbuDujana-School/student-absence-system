@@ -108,9 +108,13 @@ const AllocationEngine = {
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
       if (eligibleCandidates.length === 0) return null;
-      // Cross-science teaching specialties are ordinary eligible candidates;
-      // the hard subject-conflict rule already excludes a teacher's own subject.
-      const candidates = eligibleCandidates;
+      // Keep ordinary non-science and general staff ahead of cross-science
+      // cover. A science specialist may cover a different science subject only
+      // when no ordinary eligible teacher remains for this specific seat.
+      const ordinaryCandidates = eligibleCandidates.filter(t =>
+        !isCrossScienceFallbackCandidate(t, c)
+      );
+      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
