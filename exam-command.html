@@ -3985,6 +3985,13 @@
         showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
         return;
       }
+      if (isGrade12CommitteeRecord(c) && (state.assignments || []).some(item =>
+        item.uid !== c.uid && isGrade12CommitteeRecord(item) &&
+        (String(item.inv1?.id || '') === String(newTId) || String(item.inv2?.id || '') === String(newTId))
+      )) {
+        showToast('هذا المعلم استنفد تكليفه الوحيد في الصف الثاني عشر ولا يمكن نقله إلى لجنة أخرى.', 'warning');
+        return;
+      }
       const previousMonitor = role === 1 ? c.inv1 : c.inv2;
       if (!previousMonitor || previousMonitor.id === newTId) return;
       const snapshot = captureDutyEditSnapshot();
