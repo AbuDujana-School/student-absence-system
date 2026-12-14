@@ -8247,6 +8247,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(proposal.committees).toBe(168);
   expect(proposal.seats).toBe(336);
   expect(proposal.validation.ok).toBe(true);
+  expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBe(0);
   expect(proposal.releaseSummary.unresolved).toHaveLength(0);
   expect(proposal.unassignedTeachers).toHaveLength(0);
 
