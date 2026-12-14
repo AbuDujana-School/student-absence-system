@@ -796,16 +796,19 @@
       return !!saved?.inv1 && !!saved?.inv2 && saved.inv1.id !== saved.inv2.id;
     });
     const independentlyValid = state.lastValidation?.ok === true;
+    const hasVacancies = state.lastValidation?.hasVacancies === true;
 
     state.lastOptimizationDiagnostics = null;
-    if (allSeatsComplete && independentlyValid) {
-      // A complete, independently validated manual plan is a current plan in its
-      // own right; it must not be forced through the automatic allocator.
+    if (independentlyValid) {
+      // A partial but conflict-free plan is durable and printable. Missing second
+      // seats remain an explicit completion status, not a dirty/reallocation gate.
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
-      logAudit('اعتماد توزيع يدوي',
-        'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
+      logAudit(hasVacancies ? 'حفظ توزيع أولي مع مقاعد شاغرة' : 'اعتماد توزيع يدوي',
+        hasVacancies
+          ? 'حُفظ التوزيع دون تعارض؛ بقيت مقاعد مراقب ثانٍ محددة للاستكمال اليدوي دون إعادة توزيع اللجان الأخرى.'
+          : 'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
     } else {
       state.distributionDirty = true;
     }
@@ -849,7 +852,13 @@
       renderAll();
       renderManager();
       const shortage = state.coreStandbyPlan?.shortages?.[0];
-      if (!state.distributionDirty && shortage) {
+      const remainingVacancies = state.lastValidation?.missingSecondSeats || [];
+      if (!state.distributionDirty && remainingVacancies.length) {
+        const warning = 'حُفظ التعديل اليدوي دون إعادة توزيع بقية اللجان. بقي ' +
+          remainingVacancies.length + ' لجنة تحتاج استكمال المراقب الثاني؛ الطباعة متاحة مع إظهار المقعد غير المستكمل.';
+        setStatus(warning, 'warn');
+        showToast(warning, 'warning');
+      } else if (!state.distributionDirty && shortage) {
         const warning = 'تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان؛ بقي نقص احتياط ' +
           shortage.label + ' يوم ' + dateLabel(shortage.date) +
           '. النقص لا يلغي الاعتماد ولا يمنع استكمال مقاعد اللجان أو الطباعة.';
