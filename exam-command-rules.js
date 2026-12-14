@@ -1078,6 +1078,8 @@ const ConstraintValidator = {
           }
 
           const examDateLabel = (event.examDay ? event.examDay + ' ' : '') + event.examDate;
+          const recommendedReleaseDate = policy.mode === 'manual' && validExamDate(event.examDate)
+            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
           scheduleRows.push({
             key,
             stageId: event.stageId,
@@ -1095,6 +1097,7 @@ const ConstraintValidator = {
             examLabel: subjectLabel,
             examDate: event.examDate,
             examDateLabel,
+            recommendedReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
             releaseDateLabel,
             teacherCount,
