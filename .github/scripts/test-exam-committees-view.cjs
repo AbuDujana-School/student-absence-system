@@ -246,7 +246,11 @@ assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكل�
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") && html.includes("// Workload, rest and spreading always outrank nationality composition.") && html.includes("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.") && !html.includes("const oppositeNationalityPool = nationality =>"), 'Committee workload fairness must outrank nationality pairing, which is only a tie-breaker');
 assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>') && html.includes('warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`)') && !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Mixed nationality must remain a non-blocking preference and never override workload fairness');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
-assert.ok(html.includes("const standbyRank = (a,b) =>") && html.includes("(Number(b.hours) || 0) - (Number(a.hours) || 0)"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
+assert.ok(html.includes("const standbyRank = (a,b) =>") &&
+  html.includes("(Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0))") &&
+  html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
+  html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
+  'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
