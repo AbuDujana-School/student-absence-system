@@ -110,7 +110,7 @@ async function navigate(path) {
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261213-general-reports-7';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261214-official-print-center-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261214-official-print-center-2';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261214-stage-partner-emergency-cover-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
