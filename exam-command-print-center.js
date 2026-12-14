@@ -6,10 +6,23 @@
     var subtitle = val(document.getElementById('exam-command-subtitle') && document.getElementById('exam-command-subtitle').textContent);
     var prefix = 'مدرسة أبو دجانة الأنصاري';
     if (subtitle && subtitle.indexOf(prefix) === 0) subtitle = subtitle.slice(prefix.length).replace(/^\s*[•·-]\s*/, '');
-    if (subtitle) return subtitle;
+    if (!subtitle) {
+      var pageText = val(document.body && document.body.innerText);
+      var semester = pageText.match(/الفصل الدراسي (الأول|الثاني)/);
+      var round = pageText.match(/الدور (الأول|الثاني)/);
+      subtitle = [semester ? 'الفصل الدراسي ' + semester[1] : '', round ? 'الدور ' + round[1] : ''].filter(Boolean).join(' • ');
+    }
     var dates = uniqueDates(activeRecords());
-    return dates.length ? 'الفترة الفعلية: ' + displayDate(dates[0]) +
-      (dates.length > 1 ? ' — ' + displayDate(dates[dates.length-1]) : '') : '';
+    if (dates.length) {
+      var first = dateParts(dates[0]), last = dateParts(dates[dates.length-1]);
+      if (first && last) {
+        var academicStart = first.month >= 8 ? first.year : first.year - 1;
+        var academicEnd = academicStart + 1;
+        subtitle = [subtitle, 'العام الدراسي ' + academicStart + ' / ' + academicEnd + ' م'].filter(Boolean).join(' • ');
+      }
+    }
+    return subtitle || (dates.length ? 'الفترة الفعلية: ' + displayDate(dates[0]) +
+      (dates.length > 1 ? ' — ' + displayDate(dates[dates.length-1]) : '') : '');
   }
   var ROOT_ID = 'official-exam-print-root';
   var STYLE_ID = 'official-exam-print-runtime-style';
