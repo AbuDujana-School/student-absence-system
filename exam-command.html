@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-direct-entry-shell-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-inline-auth-shell-3" />
 
   
 
@@ -55,6 +55,12 @@
         </div>
       </div>
     </header>
+
+    <section id="exam-viewer-boot-status" class="exam-boot-inline-status mx-auto mt-5 max-w-7xl px-4" role="status" aria-live="polite">
+      <div class="rounded-2xl border border-teal-300/25 bg-slate-900/70 px-4 py-3 text-sm font-bold text-slate-100 shadow-lg">
+        <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية عرض الاختبارات النهائية...</span>
+      </div>
+    </section>
 
     <main class="max-w-7xl mx-auto px-4 py-5 sm:py-7 space-y-4">
       <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
@@ -505,6 +511,9 @@
 
   <!-- Main Content -->
   <main inert class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+    <section id="exam-admin-boot-status" class="exam-boot-inline-status mb-5 rounded-2xl border border-teal-300/25 bg-slate-900/70 px-4 py-3 text-sm font-bold text-slate-100 shadow-lg" role="status" aria-live="polite">
+      <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية إدارة الكنترول...</span>
+    </section>
 
     <section id="tab-grading-release" class="tab-panel hidden space-y-5">
       <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
