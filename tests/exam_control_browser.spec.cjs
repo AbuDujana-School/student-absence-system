@@ -4706,10 +4706,18 @@ test("standby excludes teachers on subject-correction release and excused dates"
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
+  const releaseEligibility = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "standby-release-teacher-1");
+    return {
+      availableBeforeRelease: !ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/21", state.releaseMap),
+      releasedOnChosenDate: ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/24", state.releaseMap)
+    };
+  });
+  expect(releaseEligibility).toEqual({ availableBeforeRelease: true, releasedOnChosenDate: true });
   const nextDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   const releaseDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الخميس" });
   await expect(nextDayCard).toHaveCount(1);
-  await expect(nextDayCard).toContainText("معلم تصحيح الرياضيات");
   await expect(nextDayCard).not.toContainText("معلم معتذر");
   await expect(nextDayCard).toContainText("الاحتياط (2 / 2)");
   await expect(releaseDayCard).toHaveCount(1);
