@@ -503,6 +503,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalHours,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalHours,
       hoursRosterCount: hoursCore.roster.length,
+      hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
       hoursShowsActualDuration: hours.includes("1.5 ساعة") && hours.includes("2.0 ساعة"),
       hoursShowsGrade12Separate: hours.includes("الصف الثاني عشر (مستقل)"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
@@ -540,7 +541,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
   expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
   expect(result.hoursGrade12DedicatedTotal).toBe(2);
-  expect(result.hoursRosterCount).toBe(4);
+  expect(result.hoursRosterCount).toBe(5);
+  expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Separate).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
