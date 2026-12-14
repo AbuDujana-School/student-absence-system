@@ -3411,6 +3411,33 @@ function buildExactCoveragePayload() {
   };
 }
 
+test("WhatsApp roster lists each period with its standby names and second-period start time", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const message = await page.evaluate(() => {
+    const date = "2026/12/20";
+    const rows = [
+      { uid:"wa-1", date, day:"الأحد", periodId:"1", periodLabel:"الفترة الأولى", start:"08:00", end:"10:00", startMin:480, committeeNum:1,
+        stageId:"grade9", grade:"تاسع", inv1:{id:"m1",name:"مراقب الفترة الأولى"}, inv2:{id:"m2",name:"مراقب آخر"} },
+      { uid:"wa-2", date, day:"الأحد", periodId:"2", periodLabel:"الفترة الثانية", start:"10:30", end:"12:30", startMin:630, committeeNum:1,
+        stageId:"grade9", grade:"تاسع", inv1:{id:"m3",name:"مراقب الفترة الثانية"}, inv2:{id:"m4",name:"مراقب رابع"} }
+    ];
+    state.coreStandbyPlan = { byPeriod: {
+      [date + "|1"]:{teachers:[{id:"s1",name:"اسم احتياط أول"}]},
+      [date + "|2"]:{teachers:[{id:"s2",name:"اسم احتياط ثان"}]}
+    }};
+    return buildMonitorWhatsAppMessage([date], rows);
+  });
+  expect(message).toContain("المراقبون ليوم غد (الأحد)");
+  expect(message).toContain("تاريخ (20\\\\12\\\\2026)");
+  expect(message).toContain("الفترة الأولى");
+  expect(message).toContain("اسم احتياط أول");
+  expect(message).toContain("الفترة الثانية");
+  expect(message).toContain("اسم احتياط ثان");
+  expect(message).toContain("تبدأ الفترة الثانية الساعة 10:30");
+  expect(message).not.toContain("احتياط");
+});
+
 test("standby quota is calculated per period from committee count, not active stages", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
