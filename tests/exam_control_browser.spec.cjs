@@ -3073,6 +3073,42 @@ test("non-teaching specialists and individual-skills staff may invigilate every 
 });
 
 
+test("every mathematics teacher designation is barred from all mathematics exam levels", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const mathSubjects = ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"];
+    const designations = [
+      "رياضيات",
+      "معلم رياضيات",
+      "معلم مادة الرياضيات",
+      "مدرس الرياضيات العامة",
+      "الرياضيات الأساسية",
+      "معلم الرياضيات المتقدمة",
+      "قسم الرياضيات"
+    ];
+    return designations.map((subject, index) => {
+      const teacher = { id: "math-designation-" + index, subject, directoryGroup: "" };
+      return {
+        subject,
+        classifiedGroup: classifySchoolDepartment(subject).groupId,
+        blockedKeys: ConstraintValidator.getBlockedKeys(subject, ""),
+        conflicts: mathSubjects.map(examSubject =>
+          ConstraintValidator.isSubjectConflict(teacher, { subject: examSubject, subjKeys: [examSubject] })
+        )
+      };
+    });
+  });
+  for (const teacher of result) {
+    expect(teacher.classifiedGroup, teacher.subject).toBe("math");
+    expect(teacher.blockedKeys, teacher.subject).toEqual([
+      "الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"
+    ]);
+    expect(teacher.conflicts, teacher.subject).toEqual([true, true, true]);
+  }
+});
+
+
 test("Arabic subject teachers are prioritized as standby when all three grades sit the same exam", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
