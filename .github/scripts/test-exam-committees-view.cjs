@@ -259,7 +259,7 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
 assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
   html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
-  html.includes('warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`)') &&
+  html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(html.includes("const standbyRank = (a,b) =>") &&
