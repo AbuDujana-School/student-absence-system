@@ -2769,7 +2769,8 @@ test("IT specialty survives deleting and re-importing a teacher whose school dir
   await expect(page.locator("#teacher-group-overview")).toContainText("معلمو تقنية المعلومات");
   await expect(page.locator("#teacher-group-overview")).not.toContainText("معلمو العلوم — بحاجة لتحديد التخصص");
 
-  const nameKey = "محمد عبدالله السعدي";
+  const teacherName = "محمد عبدالله السعدي";
+  const nameKey = await page.evaluate(name => normalizeTeacherDirectoryName(name), teacherName);
   await page.locator('[data-del-teacher="teacher-it-reimport"]').click();
   await expect.poll(() => page.evaluate(() => state.teachers.omani.length + state.teachers.expat.length)).toBe(0);
   await expect.poll(() => page.evaluate(key => state.teacherDirectorySubjectOverrides[key], nameKey)).toBe("تقنية المعلومات");
