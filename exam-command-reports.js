@@ -463,10 +463,14 @@ function buildMonitorWhatsAppMessage(dates, committees) {
         const name = String(teacher?.name || '').trim();
         if (name && !seen.has(name)) { seen.add(name); names.push(name); }
       });
-      lines.push('', '*الفترة ' + (periodIndex === 0 ? 'الأولى' : periodIndex === 1 ? 'الثانية' : 'الثالثة') + '*');
+      const periodNumber = period.periodId === '1' ? 1 :
+        (period.periodId === '2' ? 2 :
+          (periods.length === 1 && period.startMin >= 600 ? 2 : periodIndex + 1));
+      const periodLabel = periodNumber === 1 ? 'الأولى' : periodNumber === 2 ? 'الثانية' : 'الثالثة';
+      lines.push('', '*الفترة ' + periodLabel + '*');
       if (!names.length) lines.push('لا توجد أسماء مكلفين.');
       else names.forEach((name,index) => lines.push((index + 1) + '- ' + name));
-      if (periodIndex === 1) {
+      if (periodNumber === 2) {
         const firstCommittee = periodRows[0];
         const start = firstCommittee?.start || '';
         lines.push('', '*ملاحظة:*', 'تبدأ الفترة الثانية الساعة ' + (start || 'حسب الجدول المعتمد') + '.');
