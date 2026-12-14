@@ -6786,7 +6786,7 @@ test("subject teachers may be standby for their own exam period but cannot monit
   expect(result.mathCanMonitorDifferentSubject).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
-test("additional standby is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
+test("additional standby suggestions never reuse people selected for another period", async ({ page }) => {
   const teachers = Array.from({ length: 7 }, (_, index) => ({
     id: "period-pool-" + (index + 1),
     name: "مراقب فترة " + (index + 1),
