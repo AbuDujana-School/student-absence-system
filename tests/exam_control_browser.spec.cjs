@@ -367,6 +367,7 @@ test("read-only final-exams viewer opens the same print center without write acc
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const button = page.locator("#exam-viewer-print-center-button");
   await expect(button).toBeVisible({ timeout: 10000 });
+  await expect.poll(() => page.locator("#modal-print-center").evaluate(el => el.parentElement === document.body)).toBe(true);
   await button.click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
