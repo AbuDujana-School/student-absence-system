@@ -732,7 +732,7 @@ assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
   'Opening the correction-release panel must run the deferred recommendation optimization once before rendering its rows');
 
 
-assert.equal((html.match(/<script[^>]+exam-command-print-center\\.js[^>]*>/g) || []).length, 1,
+assert.equal(html.split('exam-command-print-center.js').length - 1, 1,
   'Exam Control must load exactly one shared official print-center module');
 assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
@@ -740,28 +740,28 @@ assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterS
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the official print center');
-assert.match(officialPrintCenter, /function timetableModel\\(/,
+assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
-assert.match(officialPrintCenter, /function matrixModel\\(/,
+assert.ok(officialPrintCenter.includes('function matrixModel('),
   'Monitor matrix must use saved assignments and reserve records');
-assert.match(officialPrintCenter, /function signatureModel\\(/,
+assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
-assert.match(officialPrintCenter, /Times New Roman/,
+assert.ok(officialPrintCenter.includes('Times New Roman'),
   'Formal print documents must use Times New Roman');
-assert.match(officialPrintCenter, /الصف الثاني عشر \(مستقل\)/,
+assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل)'),
   'Grade 12 must be presented as a separate print section');
 assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
   'Each signature row must pair two monitor names with two signing lines');
 assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
   officialPrintCenter.includes('مدير المدرسة'),
   'Daily signature sheet must include all three approval signatories');
-assert.match(officialPrintCenter, /معلمي الاحتياط/,
+assert.ok(officialPrintCenter.includes('معلمي الاحتياط'),
   'Daily signature sheet must include a separate reserve section');
-assert.match(examControlIntegration, /examControlHomePrintCenter/,
+assert.ok(examControlIntegration.includes('examControlHomePrintCenter'),
   'The main dashboard must expose the official print center');
-assert.match(examControlIntegration, /openExamControl\\('viewer', true\\)/,
+assert.ok(examControlIntegration.includes("openExamControl('viewer', true)"),
   'The dashboard shortcut must open the authenticated viewer into the shared print center');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must wait for the authorized viewer entry request');
