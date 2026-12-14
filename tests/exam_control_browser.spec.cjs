@@ -3198,8 +3198,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const assignedIds = assignedByDate.get(group.date) || new Set();");
   expect(code).toContain("!assignedIds.has(String(t.id))");
-  expect(code).toContain(".filter(c => String(c.stageId || c.grade) === String(stageId))");
-  expect(code).toContain(".every(c => !ConstraintValidator.isSubjectConflict(t, c))");
+  expect(code).toContain("group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId))");
+  expect(code).toContain("periodSubjects.includes(normalizedSubject)");
+  expect(code).toContain("return teachesExamA - teachesExamB || standbyRank(a,b);");
   expect(code).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
