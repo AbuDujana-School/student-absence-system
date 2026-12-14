@@ -204,7 +204,7 @@
     var unmatched = [];
     scoped.forEach(function (committee) {
       [committee.inv1, committee.inv2].forEach(function (record) {
-        if (record && !personFromRecord(record, byId, byName, duplicates)) {
+        if (record && record.externalManual !== true && !personFromRecord(record, byId, byName, duplicates)) {
           unmatched.push(String(record.name || record.id || 'مراقب غير معروف'));
         }
       });
@@ -359,7 +359,7 @@
     if (!records.length) return '<div class="cc-cell cc-empty">—</div>';
     var html = records.map(function (record) {
       var first = personName(record.inv1Person) || formatTeacherName(record.inv1 && record.inv1.name) || '—';
-      var second = personName(record.inv2Person) || formatTeacherName(record.inv2 && record.inv2.name) || '—';
+      var second = record.inv2 ? (personName(record.inv2Person) || formatTeacherName(record.inv2.name) || '—') : 'غير مستكمل';
       return '<div class="cc-exam"><span class="subj-pill">' + escapeHtml(shortSubjects(record)) +
         '</span><div class="cc-observer"><b>1</b><span class="inv-name">' + escapeHtml(first) + '</span></div>' +
         '<div class="cc-observer"><b>2</b><span class="inv-name">' + escapeHtml(second) + '</span></div></div>';
@@ -486,14 +486,15 @@
     if (!model.teachers.length) errors.push('دليل المعلمين فارغ؛ لا يمكن إصدار التقرير العام.');
     if (!model.committees.length) errors.push('لا توجد لجان فعلية للصفوف 9–11 ضمن الفترة المحددة.');
     model.committees.forEach(function (committee) {
-      if (!committee.inv1 || !committee.inv2) errors.push('اللجنة ' + (committee.committeeLabel || committee.uid) + ' يوم ' + committee.date + ' لا تحتوي مراقبين اثنين.');
+      if (!committee.inv1) errors.push('اللجنة ' + (committee.committeeLabel || committee.uid) + ' يوم ' + committee.date + ' لا تحتوي مراقباً أول.');
       if (committee.inv1 && committee.inv2) {
         var firstId = String(committee.inv1.id || normalizeNameKey(committee.inv1.name));
         var secondId = String(committee.inv2.id || normalizeNameKey(committee.inv2.name));
         if (firstId && firstId === secondId) errors.push('المراقب مكرر في ' + (committee.committeeLabel || committee.uid) + ' يوم ' + committee.date + '.');
       }
-      if ((committee.inv1 || committee.inv2) && (!committee.inv1Person || !committee.inv2Person)) {
-        errors.push('يوجد مراقب في ' + (committee.committeeLabel || committee.uid) + ' غير مرتبط بدليل المعلمين.');
+      if ((committee.inv1 && !committee.inv1Person && committee.inv1.externalManual !== true) ||
+          (committee.inv2 && !committee.inv2Person && committee.inv2.externalManual !== true)) {
+        errors.push('يوجد مراقب في ' + (committee.committeeLabel || committee.uid) + ' غير مرتبط بدليل المعلمين أو غير معرّف كتكلّيف خارجي.');
       }
     });
     if (model.unmatched.length) errors.push('توجد أسماء تكليف أو احتياط غير مطابقة لدليل المعلمين: ' + model.unmatched.slice(0, 3).join('، '));
