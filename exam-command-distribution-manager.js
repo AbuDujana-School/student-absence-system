@@ -943,7 +943,10 @@
           showToast(message, 'error');
           return;
         }
-        if (result?.ok) {
+        if (result?.ok && result.hasVacancies === true) {
+          setStatus('حُفظ التوزيع الأولي. توجد ' + (result.vacancies?.length || 0) +
+            ' لجنة تحتاج استكمال المراقب الثاني؛ لم تُغيّر تكليفات بقية اللجان.', 'warn');
+        } else if (result?.ok) {
           setStatus('تم اعتماد التوزيع وحفظه سحابياً.', 'good');
         } else {
           setStatus(result?.reason || 'لم يكتمل الاعتماد السحابي.', 'bad');
