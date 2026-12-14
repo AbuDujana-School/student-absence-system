@@ -1276,8 +1276,14 @@ const ConstraintValidator = {
 
       let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
       let iterations = 0;
-      const maximumIterations = Math.max(1, manualRows.length * 3);
-      while (current.score > 0 && iterations < maximumIterations) {
+      const maximumIterations = Math.max(1, manualRows.length * 4);
+      const isBetterPlan = (candidate, baseline) =>
+        candidate.score < baseline.score ||
+        (candidate.score === baseline.score &&
+          (candidate.correctionLoadBalance < baseline.correctionLoadBalance ||
+            (candidate.correctionLoadBalance === baseline.correctionLoadBalance &&
+              candidate.maximumCorrectionLoad < baseline.maximumCorrectionLoad)));
+      while (iterations < maximumIterations) {
         iterations++;
         let best = null;
         for (const row of manualRows) {
@@ -1289,12 +1295,9 @@ const ConstraintValidator = {
             candidateOffsets.set(key, candidateOffset);
             const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets), candidateOffsets);
             const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
-            if (metrics.score < current.score &&
-                (!best || metrics.score < best.metrics.score ||
-                  (metrics.score === best.metrics.score &&
-                    (metrics.correctionLoadBalance < best.metrics.correctionLoadBalance ||
-                      (metrics.correctionLoadBalance === best.metrics.correctionLoadBalance &&
-                        preference < best.preference))))) {
+            if (isBetterPlan(metrics, current) &&
+                (!best || isBetterPlan(metrics, best.metrics) ||
+                  (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
               best = { key, candidateOffset, metrics, preference };
             }
           }
