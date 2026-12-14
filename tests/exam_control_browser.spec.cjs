@@ -491,6 +491,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
+      signatureRowsDebug: ExamOfficialPrintCenter.signatureModel("2036/01/07", "core").rows.map(row => ({
+        uid: row.uid, inv1Name: row.inv1Name, inv2Name: row.inv2Name
+      })),
+      activeUidsDebug: getActiveCommittees().map(row => row.uid),
+      savedUidsDebug: (state.assignments || []).map(row => row.uid),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("مدرسة أبو دجانة الأنصاري للبنين (9-12)"),
@@ -516,6 +521,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية")
     };
   });
+  console.log("[official-print-center-debug]", JSON.stringify({
+    signatureRows: result.signatureRowsDebug,
+    activeUids: result.activeUidsDebug,
+    savedUids: result.savedUidsDebug
+  }));
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
