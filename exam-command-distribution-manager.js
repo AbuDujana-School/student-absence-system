@@ -573,7 +573,11 @@
       pendingDistributionProposal: state.pendingDistributionProposal,
       auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog
     };
-    saving = true;
+    // StorageManager.save writes the newest local recovery snapshot immediately.
+    // Keep this single-decision path out of the manager-wide network lock: if a
+    // second date is selected while the first cloud write is in flight, the cloud
+    // queue coalesces it and flushes it using the revision acknowledged by the
+    // preceding write instead of rejecting the user's next edit.
     try {
       state.gradingReleaseDecisions = {
         ...(state.gradingReleaseDecisions || {}),
@@ -617,7 +621,6 @@
       setStatus('احتُفظ بالقرار في النسخة المحلية للمراجعة، ولم يتأكد حفظه سحابياً: ' + message, 'bad');
       showToast(message, 'error');
     } finally {
-      saving = false;
       renderGradingReleaseControls();
       updateReleaseSaveAllButton();
       renderManager();
