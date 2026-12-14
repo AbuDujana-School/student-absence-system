@@ -238,7 +238,7 @@ function renderCommandTimeline(committees) {
         '</button>';
     }).join('');
 
-    return '<div class="cmd-live-lane">' +
+    return '<div class="cmd-live-lane" data-live-stage="' + SecurityUtils.escapeHtml(stage.id) + '">' +
       '<div class="cmd-live-stage-name"><span>' + SecurityUtils.escapeHtml(stage.label) + '</span>' +
       '<small>' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(stageRecords.length)) + '</small></div>' +
       '<div class="cmd-live-track" style="height:' + trackHeight + 'px;--cmd-time-divisions:' + Math.max(1,Math.ceil(timelineSpan / 60)) + '">' + blocks + (blocks ? '' : '<div class="cmd-live-lane-empty">لا توجد اختبارات لهذه المرحلة في هذا اليوم</div>') + '</div>' +
