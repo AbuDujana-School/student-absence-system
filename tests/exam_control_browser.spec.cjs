@@ -4421,7 +4421,95 @@ test("standby selection prefers subject teachers while keeping them out of their
 });
 
 
-test("Grade 12 auto assignment rewards the highest eligible monitoring workloads and prefers a mixed-nationality pair", async ({ page }) => {
+test("Grade 12 paid monitoring is one committee per teacher across dates and keeps the shared roster available", async ({ page }) => {
+  const teachers = [
+    { id: "g12-once-1", name: "مراقب مدفوع أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "g12-once-2", name: "مراقب مدفوع ثان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "g12-once-3", name: "مراقب مدفوع ثالث", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "g12-once-4", name: "مراقب مدفوع رابع", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
+  ];
+  const firstUid = "grade12-once-first_c22";
+  const secondUid = "grade12-once-second_c22";
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
+    ],
+    examSchedule: [
+      {
+        id: "grade12-once-first", stageId: "grade12", grade: "ثاني عشر",
+        day: "الأربعاء", date: "2026/12/30", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
+      },
+      {
+        id: "grade12-once-second", stageId: "grade12", grade: "ثاني عشر",
+        day: "الخميس", date: "2026/12/31", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
+      }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [
+      { uid: firstUid, inv1Id: null, inv2Id: null },
+      { uid: secondUid, inv1Id: null, inv2Id: null }
+    ],
+    gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+    distributionDirty: false
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-open-stage="grade12"]').first().click();
+
+  for (const uid of [firstUid, secondUid]) {
+    await page.locator('[data-open-committee="' + uid + '"]').click();
+    await expect(page.locator("#modal-committee")).toBeVisible();
+    await page.locator("#btn-comm-auto").click();
+    await expect.poll(() => calls.some(call =>
+      call.action === "save_state" &&
+      call.payload?.assignments?.some(item => item.uid === uid && item.inv1Id && item.inv2Id)
+    ), { timeout: 10000 }).toBe(true);
+    await page.locator("#btn-close-committee").click();
+  }
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
+  const grade12Assignments = saved.assignments.filter(item => [firstUid, secondUid].includes(item.uid));
+  expect(grade12Assignments).toHaveLength(2);
+  const assignedIds = grade12Assignments.flatMap(item => [item.inv1Id, item.inv2Id]);
+  expect(new Set(assignedIds).size).toBe(4);
+
+  const sharedPool = await page.evaluate(() => {
+    const assignedId = state.assignments.find(item => item.uid === "grade12-once-first_c22").inv1.id;
+    const teacher = state.teacherStats.find(item => item.id === assignedId);
+    const coreRoster = getCoreDistributionTeacherRoster([...state.teachers.omani, ...state.teachers.expat]);
+    const committee = state.assignments.find(item => item.uid === "grade12-once-first_c22");
+    return {
+      retainedInCoreRoster: coreRoster.some(item => item.id === assignedId),
+      unavailableOnGrade12Date: isCoreTeacherUnavailableOnDate(teacher, committee.date),
+      availableOnOtherDate: !isCoreTeacherUnavailableOnDate(teacher, "2027/01/02")
+    };
+  });
+  expect(sharedPool).toEqual({
+    retainedInCoreRoster: true,
+    unavailableOnGrade12Date: true,
+    availableOnOtherDate: true
+  });
+
+  const duplicateValidation = await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "grade12-once-first_c22");
+    const duplicate = { ...first, uid: "grade12-duplicate-regression", date: "2027/01/03" };
+    const result = ConstraintValidator.validateSchedule([...state.assignments, duplicate], state.releaseMap);
+    return result.violations;
+  });
+  expect(duplicateValidation.join("؛ ")).toContain("بأكثر من لجنة واحدة في الصف الثاني عشر");
+});
+
+
+test("Grade 12 auto assignment prioritizes the highest actual core duty count before nationality pairing", async ({ page }) => {
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-next-expat", name: "مراقب ساعات تال وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
@@ -4468,7 +4556,13 @@ test("Grade 12 auto assignment rewards the highest eligible monitoring workloads
       teacher.daysSet = new Set();
       teacher.maxDayIdx = -1;
       teacher.afternoonCount = 0;
-      teacher.slots = [];
+      teacher.slots = Array.from({ length: workload[teacher.id] ?? 0 }, (_, index) => ({
+        uid: `core-duty-${teacher.id}-${index}`,
+        stageId: "grade9",
+        grade: "تاسع",
+        date: `2026/12/${String(index + 1).padStart(2, "0")}`,
+        hours: 1
+      }));
     });
   });
 
@@ -4480,12 +4574,12 @@ test("Grade 12 auto assignment rewards the highest eligible monitoring workloads
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
-      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-next-expat"
+      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-second-omani"
     )
   ), { timeout: 10000 }).toBe(true);
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
   const committee = saved.assignments.find(item => item.uid === uid);
-  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-next-expat"]);
+  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-second-omani"]);
 });
 
 function buildInsufficientMonitorRosterPayload() {

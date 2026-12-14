@@ -32,7 +32,7 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261214-boot-responsive-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261215-grade12-single-duty-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261214-no-print-gates-8';
@@ -42,7 +42,7 @@ const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-standby-warning-2';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-fair-standby-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
