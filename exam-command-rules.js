@@ -606,14 +606,13 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
     'الكيمياء': 'science-chemistry',
     'الأحياء': 'science-biology'
   };
-  // Infer the precise science discipline before considering the legacy
-  // combined "science" directory marker. Environmental Science is not a
-  // teacher department: its correction release is assigned to Biology.
+  // Resolve each science subject separately before considering a legacy
+  // combined science directory marker.
   if (subjectGroups[subject]) return subjectGroups[subject];
-  if (subject === 'العلوم البيئية') return null;
+  if (subject === 'العلوم البيئية') return 'science-environmental';
   if (['science','science-unclassified','science-environmental'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
-    'science-physics','science-chemistry','science-biology',
+    'science-physics','science-chemistry','science-biology','science-environmental',
     'social','math','english','arabic','islamic',
     'activities-life-skills','activities-it','activities-sports','activities-arts','activities-music'
   ]);
@@ -695,7 +694,11 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
   },
   'science-biology': {
     label: 'معلمو الأحياء',
-    matchSubjects: ['الأحياء','العلوم البيئية']
+    matchSubjects: ['الأحياء']
+  },
+  'science-environmental': {
+    label: 'معلمو العلوم البيئية',
+    matchSubjects: ['العلوم البيئية']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
@@ -723,7 +726,7 @@ function getGradingGroupsForExam(exam) {
     'الفيزياء': ['science-physics'],
     'الكيمياء': ['science-chemistry'],
     'الأحياء': ['science-biology'],
-    'العلوم البيئية': ['science-biology'],
+    'العلوم البيئية': ['science-environmental'],
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
     'التاريخ': ['social'],
