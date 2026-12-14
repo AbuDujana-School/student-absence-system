@@ -774,8 +774,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(8);
-  await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
+  await expect(page.locator("#print-gate-list")).toHaveCount(0);
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -795,7 +794,59 @@ test("all exam reports remain printable without readiness or reserve gates", asy
   expect(result.hasGateList).toBe(false);
 });
 
-test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
+test("one or two available reserve teachers are accepted with an explicit shortage", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const outcomes = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 15, committeeNumbers: Array.from({ length: 15 }, (_, i) => i + 1) }
+    ];
+    const committees = Array.from({ length: 15 }, (_, index) => ({
+      uid: "reserve-shortage-" + index,
+      date: "2026/12/20",
+      periodId: "1",
+      stageId: "grade9",
+      grade: "تاسع",
+      startMin: 480,
+      endMin: 600,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: { id: "assigned-" + (index * 2) },
+      inv2: { id: "assigned-" + (index * 2 + 1) }
+    }));
+    return [1, 2].map(availableCount => {
+      const teachers = Array.from({ length: 30 + availableCount }, (_, index) => ({
+        id: "assigned-" + index,
+        name: "معلم " + index,
+        nat: index % 2 ? "وافد" : "عماني",
+        subject: "أخصائي",
+        stageIds: ["grade9"],
+        excludedDates: [],
+        standbyDates: [],
+        standbyPeriods: [],
+        hours: 0,
+        daysSet: new Set()
+      }));
+      const plan = buildStandbyPlan(committees, teachers, {});
+      return {
+        availableCount,
+        required: plan.shortages[0]?.required || 0,
+        assigned: plan.shortages[0]?.assigned || 0,
+        strictComplete: plan.ok,
+        acceptable: plan.acceptable,
+        hasWarning: plan.shortages.length > 0
+      };
+    });
+  });
+
+  expect(outcomes).toEqual([
+    { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true },
+    { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true }
+  ]);
+});
+
+test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
   const teachers = Array.from({ length: 4 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
