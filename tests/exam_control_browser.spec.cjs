@@ -2123,7 +2123,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   const waUrl = await page.evaluate(() => window.__openedWhatsAppUrl);
   expect(waUrl).toContain("https://wa.me/?text=");
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
-  expect(message).toContain("المراقبون ليوم غد (الاثنين)");
+  expect(message).toContain("المراقبون ليوم غدًا (الاثنين)");
   expect(message).toContain("الفترة الأولى");
   expect(message).toContain("تاريخ (");
   expect(message).not.toContain("احتياط");
@@ -3330,10 +3330,10 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  // Each distinct active academic stage contributes one standby per period.
-  // Early-finishing stages disappear from later dates; G11 afternoon sessions remain independent.
+  // Each period receives one standby per seven committees, capped at four.
+  // Separate periods remain independent and never share the same basic standby teachers.
   const expectedStandbyCountsByDate = [
-    [3], [3, 1], [3, 1], [3], [3], [3, 1], [3, 1], [3], [1]
+    [3], [3, 1], [4], [3], [3], [3, 1], [3, 1], [3], [1]
   ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
