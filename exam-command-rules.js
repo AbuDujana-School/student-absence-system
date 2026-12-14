@@ -1363,13 +1363,12 @@ const ConstraintValidator = {
         }
       });
     } else {
+      // No automatic date, offset, or recommendation: the General Admin alone
+      // chooses whether to release and the exact calendar date for every subject.
       scheduleRows.forEach(row => {
-        if (row.policyLocked || !validExamDate(row.examDate)) return;
-        row.recommendedReleaseOffset = 3;
-        row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
-        row.recommendationReason = options.skipRecommendationOptimization === true
-          ? 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ التاريخ للتهيئة فقط والاعتماد النهائي لمدير النظام.'
-          : 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ يختار مدير النظام تاريخ التفريغ النهائي يدوياً.';
+        row.recommendedReleaseOffset = null;
+        row.recommendedReleaseDate = '';
+        row.recommendationReason = 'يحدد مدير النظام قرار التفريغ وتاريخه يدوياً.';
       });
     }
 
