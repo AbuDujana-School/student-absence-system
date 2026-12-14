@@ -250,7 +250,7 @@ assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
 assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.committeeCount || 0) * 2') && html.includes('Reserve targets are intentionally excluded from the hard roster check.'), 'The hard roster check must require two unique monitors per committee and must exclude the standby quota');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
-assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكليف مراقبة') && html.includes("id: 'roster'") && html.includes('blocking: false'), 'An unassigned teacher must remain a non-blocking fairness warning');
+assert.ok(html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')') && html.includes('reviewNote.textContent = notices.length ? notices.join'), 'Unassigned retained teachers must remain visible as a review notice rather than being silently omitted');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
   html.includes("Prefer an opposite confirmed nationality for the second seat whenever one is eligible.") &&
   html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
