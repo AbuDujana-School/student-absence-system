@@ -90,32 +90,6 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
-    const scienceSubjectKeys = new Set(['الفيزياء','الكيمياء','الأحياء','العلوم البيئية']);
-    const scienceTeacherGroups = new Set([
-      'science','science-unclassified','science-physics','science-chemistry',
-      'science-biology','science-environmental'
-    ]);
-    const isCrossScienceFallbackCandidate = (teacher, committee) => {
-      const subject = normalizeTeacherExamSubject(teacher?.subject);
-      const explicit = getTeacherDirectorySubjectClassification(subject);
-      const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
-      if (!scienceTeacherGroups.has(group) || !scienceSubjectKeys.has(subject)) return false;
-      const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
-        ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
-      return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
-        !committeeKeys.includes(subject);
-    };
-    const hasAvailableNonScienceAlternative = (committee, teacherId) =>
-      allTeachers.some(candidate => {
-        if (String(candidate.id) === String(teacherId) ||
-            isCrossScienceFallbackCandidate(candidate, committee) ||
-            !isBaseEligibleForCommittee(candidate, committee)) return false;
-        const occupied = teacherMap[candidate.id]?.slots?.some(slot => slot.date === committee.date);
-        return !occupied;
-      });
-    const isScienceFallbackAllowed = (teacher, committee) =>
-      !isCrossScienceFallbackCandidate(teacher, committee) ||
-      !hasAvailableNonScienceAlternative(committee, teacher.id);
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
@@ -134,10 +108,9 @@ const AllocationEngine = {
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
       if (eligibleCandidates.length === 0) return null;
-      // Scientific cross-cover is a contingency pool: use it only when no
-      // eligible non-science teacher remains for this committee seat.
-      const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));
-      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      // Cross-science teaching specialties are ordinary eligible candidates;
+      // the hard subject-conflict rule already excludes a teacher's own subject.
+      const candidates = eligibleCandidates;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
@@ -223,7 +196,7 @@ const AllocationEngine = {
         ).slice().sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date));
         const replacementOptions = [];
         for (const c of orderedCommittees) {
-          if (!isEligibleForCommittee(candidateRecord, c) || !isScienceFallbackAllowed(candidateRecord, c)) continue;
+          if (!isEligibleForCommittee(candidateRecord, c)) continue;
           for (const role of [1, 2]) {
             const slotKey = role === 1 ? 'inv1' : 'inv2';
             const roleName = slotKey;
@@ -264,7 +237,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (!teacherServesReleaseStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date) || !isScienceFallbackAllowed(minT, cMax)) continue;
+        if (!teacherServesReleaseStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -284,7 +257,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (!teacherServesReleaseStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date) || !isScienceFallbackAllowed(maxT, cMin)) continue;
+          if (!teacherServesReleaseStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -321,7 +294,7 @@ const AllocationEngine = {
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-        if (!isBaseEligibleForCommittee(earlyT, cLate) || !isScienceFallbackAllowed(earlyT, cLate)) continue;
+        if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
@@ -329,7 +302,7 @@ const AllocationEngine = {
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-          if (!isBaseEligibleForCommittee(lateT, cEarly) || !isScienceFallbackAllowed(lateT, cEarly)) continue;
+          if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -433,8 +406,7 @@ const AllocationEngine = {
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
                   !isBaseEligibleForCommittee(lowT, cHigh) ||
-                  !isScienceFallbackAllowed(highT, cLow) ||
-                  !isScienceFallbackAllowed(lowT, cHigh)) continue;
+) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
