@@ -120,12 +120,17 @@ async function openExam(page, options = {}) {
   let cloudRevision = 4;
   let saveAttempts = 0;
   let resolveFirstSaveConflict = null;
+  let resolveFirstSaveSuccessfully = null;
   let signalFirstSaveStarted = null;
   const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
   calls.waitForHeldFirstSave = () => firstSaveStarted;
   calls.resolveHeldFirstSaveAsConflict = () => {
     if (!resolveFirstSaveConflict) throw new Error("No held first save is waiting for a conflict response.");
     resolveFirstSaveConflict();
+  };
+  calls.resolveHeldFirstSaveAsSuccess = () => {
+    if (!resolveFirstSaveSuccessfully) throw new Error("No held first save is waiting for a success response.");
+    resolveFirstSaveSuccessfully();
   };
   const token = options.withToken === false ? "" : "a".repeat(64);
 
@@ -292,6 +297,15 @@ async function openExam(page, options = {}) {
             error: "هناك نسخة سحابية أحدث من هذه النسخة.",
             revision: 5
           }));
+          resolveFirstSaveSuccessfully = () => {
+            cloudPayload = body.payload;
+            cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
+            resolve(jsonResponse(route, 200, {
+              ok: true,
+              revision: cloudRevision,
+              updated_at: "2026-12-09T00:01:00.000Z"
+            }));
+          };
           signalFirstSaveStarted();
         });
       }
@@ -820,7 +834,7 @@ test("one or two available reserve teachers are accepted with an explicit shorta
       inv1: { id: "assigned-" + (index * 2) },
       inv2: { id: "assigned-" + (index * 2 + 1) }
     }));
-    return [1, 2].map(availableCount => {
+    return [0, 1, 2].map(availableCount => {
       const teachers = Array.from({ length: 30 + availableCount }, (_, index) => ({
         id: "assigned-" + index,
         name: "معلم " + index,
@@ -850,6 +864,7 @@ test("one or two available reserve teachers are accepted with an explicit shorta
   });
 
   expect(outcomes).toEqual([
+    { availableCount: 0, required: 3, assigned: 0, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 0 },
     { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 1 },
     { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 2 }
   ]);
@@ -7549,6 +7564,100 @@ test("manual correction release dates and no-release decisions are acknowledged 
   ), { timeout: 10000 }).toBe(true);
 });
 
+
+
+test("rapid correction-release decisions stay cached and serialize cloud revisions", async ({ page }) => {
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "rapid-release-math", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] },
+      { id: "rapid-release-arabic", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "rapid-release-math-teacher", name: "معلم رياضيات سريع", nat: "عماني",
+        subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: [{
+        id: "rapid-release-arabic-teacher", name: "معلم عربي سريع", nat: "وافد",
+        subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+      }]
+    },
+    assignments: null,
+    distributionDirty: false
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    holdFirstSave: true,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-grading-release").click();
+
+  const mathRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]")
+    .filter({ hasText: "الرياضيات" }).first();
+  const arabicRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]")
+    .filter({ hasText: "اللغة العربية" }).first();
+  await expect(mathRow.locator("[data-edm-release-save]")).toBeEnabled();
+  await expect(arabicRow.locator("[data-edm-release-none]")).toBeEnabled();
+
+  const mathKey = await mathRow.getAttribute("data-edm-release-row");
+  const arabicKey = await arabicRow.getAttribute("data-edm-release-row");
+  await mathRow.locator("[data-edm-release-date]").fill("2026-12-21");
+  await mathRow.locator("[data-edm-release-save]").click();
+  await calls.waitForHeldFirstSave();
+
+  // A second edit is allowed while the first cloud write is unresolved.
+  await arabicRow.locator("[data-edm-release-none]").click();
+  const cacheDuringFlight = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(cacheDuringFlight).toBeTruthy();
+  expect(cacheDuringFlight.payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(cacheDuringFlight.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+
+  calls.resolveHeldFirstSaveAsSuccess();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(2);
+  await expect.poll(() => page.evaluate(() => ({
+    revision: examCloudRevision,
+    conflict: examCloudConflict,
+    pending: !!examCloudPendingPayload
+  }))).toEqual({ revision: 6, conflict: false, pending: false });
+
+  const writes = calls.filter(call => call.action === "save_state");
+  expect(writes.map(call => call.expected_revision)).toEqual([4, 5]);
+  expect(writes[1].payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(writes[1].payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+
+  await page.waitForTimeout(1100);
+  const durableCache = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(durableCache).toBeTruthy();
+  expect(durableCache.baseRevision).toBe(6);
+  expect(durableCache.payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(durableCache.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+});
 
 test("manual correction release rolls back when the local recovery cache cannot be written", async ({ page }) => {
   const payload = {
