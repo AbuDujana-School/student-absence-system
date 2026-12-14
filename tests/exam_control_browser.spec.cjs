@@ -5567,11 +5567,16 @@ test("correction release is chosen independently for each subject and stage", as
     const mixedAssignedGroups = new Set(mixedAssigned.map(teacher => teacher?.directoryGroup).filter(Boolean));
 
     const invalidDateRejected = (() => {
-      state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/15" };
-      const invalid = ConstraintValidator.buildReleaseMap(source, roster);
-      state.gradingReleaseSchedule = invalid.scheduleRows;
-      return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
-        !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/15", invalid.releaseMap);
+      const isRejected = date => {
+        state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
+        const invalid = ConstraintValidator.buildReleaseMap(source, roster);
+        state.gradingReleaseSchedule = invalid.scheduleRows;
+        return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
+          !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
+      };
+      return isRejected("2032/05/06") && // day 1
+        isRejected("2032/05/11") && // day 4
+        isRejected("2032/05/15"); // Friday
     })();
 
     return {
@@ -5579,9 +5584,11 @@ test("correction release is chosen independently for each subject and stage", as
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
       workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 1 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 3 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 4 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 5 &&
-        getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null,
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
+        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-10",
       fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
         biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
