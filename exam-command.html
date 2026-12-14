@@ -3347,7 +3347,18 @@
         const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
         const targetHours = averageWorkHours * progress;
         const afternoon = c.startMin >= 600;
+        const isGrade12Committee = c.stageId === 'grade12' || c.grade === 'ثاني عشر';
         cand.sort((a, b) => {
+          // A confirmed mixed pair is the preferred composition in every grade.
+          if (pairedNat) {
+            const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
+            const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
+            if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+          }
+          // Grade 12 invigilation is paid separately: offer those seats first
+          // to teachers who already carried the highest monitoring-hour load.
+          if (isGrade12Committee && a.hours !== b.hours) return b.hours - a.hours;
+          if (isGrade12Committee && a.daysSet.size !== b.daysSet.size) return b.daysSet.size - a.daysSet.size;
           const deficitA = targetHours - a.hours;
           const deficitB = targetHours - b.hours;
           if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
@@ -3359,12 +3370,6 @@
           const restedA = gapA >= 2, restedB = gapB >= 2;
           if (restedA !== restedB) return restedA ? -1 : 1;
           if (gapA !== gapB) return gapB - gapA;
-          // Nationality is only a final tie-break after workload and rest are equal.
-          if (pairedNat) {
-            const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
-            const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
-            if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
-          }
           return a.id.localeCompare(b.id);
         });
         return cand[0];
