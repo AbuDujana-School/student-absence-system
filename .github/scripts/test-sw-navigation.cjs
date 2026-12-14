@@ -120,7 +120,9 @@ async function navigate(path) {
   const cloudUrl = scope + 'exam-command-cloud.js?v=20261213-admin-password-reset-1';
   const printGatesUrl = scope + 'exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + 'exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
-  const runtimeCache = await caches.open('abudujana-static-v100');
+  const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
+  assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
+  const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
   const precachedCss = await runtimeCache.match(cssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
