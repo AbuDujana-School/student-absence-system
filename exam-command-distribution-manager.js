@@ -339,8 +339,8 @@
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
         ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
-      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
-      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
+      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : '';
+      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 10) : '';
       const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
       const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
       const useRecommendedDate = !!expectedReleaseDate && (
@@ -449,9 +449,9 @@
         })();
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
-        setStatus('يجب أن يأتي التفريغ بعد اكتمال 1–4 أيام عمل من الاختبار، ويكون في يوم عمل (الأحد إلى الخميس).', 'bad');
-        showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال يوم إلى أربعة أيام عمل من الاختبار.', 'warning');
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 3 || workingDayOffset > 10) {
+        setStatus('يحدد مدير النظام يوم التفريغ؛ ويجب أن يكون بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار، ويجوز تأجيله لمعالجة نقص المراقبين.', 'bad');
+        showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -557,8 +557,8 @@
         })();
       const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!validDate || !Number.isInteger(workingDayOffset) ||
-          workingDayOffset < 1 || workingDayOffset > 4) {
-        showToast('اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
+          workingDayOffset < 3 || workingDayOffset > 10) {
+        showToast('حدد يوم التفريغ بنفسك بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار (الأحد إلى الخميس)، ويمكن تأجيله عند الحاجة.', 'warning');
         return;
       }
       decision = { status: 'release', date };
