@@ -107,9 +107,8 @@ const AllocationEngine = {
       candidates.sort((a, b) => {
         const ta = teacherMap[a.id];
         const tb = teacherMap[b.id];
-        // Workload, rest and spreading always outrank nationality composition.
-        // The first choice establishes a pair; the second seat first prefers
-        // the opposite confirmed nationality, then returns to workload fairness.
+        // Prefer an opposite confirmed nationality for the second seat whenever one is eligible.
+        // If no opposite category is available, fall back to workload, rest and spreading.
         if (pairedNationality) {
           const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
           const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
@@ -128,12 +127,6 @@ const AllocationEngine = {
         const restedA = gapA >= 2, restedB = gapB >= 2;
         if (restedA !== restedB) return restedA ? -1 : 1;
         if (gapA !== gapB) return gapB - gapA;
-        // Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.
-        if (pairedNationality) {
-          const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
-          const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
-          if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
-        }
         return a.id.localeCompare(b.id);
       });
       return candidates[0];
