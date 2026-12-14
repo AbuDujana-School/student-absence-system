@@ -2783,6 +2783,69 @@ test("science subjects normalize consistently, release through separate departme
 });
 
 
+test("environmental science correction release uses only the biology department", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+    state.gradingReleaseDecisions = {};
+    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const records = subjects.map((subject, index) => ({
+      uid: "science-release-" + index,
+      examId: "science-release-" + index,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2033/06/0" + (index + 1),
+      day: "الأحد",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject,
+      subjKeys: [subject]
+    }));
+    const teachers = [
+      { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
+      { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
+      { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
+    ];
+    const initial = ConstraintValidator.buildReleaseMap(records, teachers);
+    const row = subject => initial.scheduleRows.find(item => item.subjectLabel === subject);
+    const physics = row("الفيزياء");
+    const chemistry = row("الكيمياء");
+    const biology = row("الأحياء");
+    const environmental = row("العلوم البيئية");
+    state.gradingReleaseDecisions = {
+      [physics.key]: { status: "release", date: "2033/06/11" },
+      [chemistry.key]: { status: "release", date: "2033/06/12" },
+      [biology.key]: { status: "release", date: "2033/06/13" },
+      [environmental.key]: { status: "release", date: "2033/06/14" }
+    };
+    const selected = ConstraintValidator.buildReleaseMap(records, teachers).releaseMap;
+    return {
+      allRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
+      separatePhysicsDate: ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/11", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/12", selected),
+      separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/12", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/11", selected),
+      biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/13", selected),
+      biologyOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
+      physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
+      chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
+      environmentalSubjectTeacherNotTreatedAsBiology: !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected)
+    };
+  });
+  expect(result.allRowsFound).toBe(true);
+  expect(result.separatePhysicsDate).toBe(true);
+  expect(result.separateChemistryDate).toBe(true);
+  expect(result.biologyOnBiologyExamDate).toBe(true);
+  expect(result.biologyOnEnvironmentalExamDate).toBe(true);
+  expect(result.physicsNotReleasedOnEnvironmentalDate).toBe(true);
+  expect(result.chemistryNotReleasedOnEnvironmentalDate).toBe(true);
+  expect(result.environmentalSubjectTeacherNotTreatedAsBiology).toBe(true);
+});
+
+
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
