@@ -461,7 +461,9 @@ const AllocationEngine = {
                     ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
                     : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
                   const nextCount = currentCount + delta;
-                  if (nextCount < group.requiredStandby) { preservesStandby = false; break; }
+                  // In shortage mode, preserve the accepted minimum of one eligible
+                  // reserve per active period rather than demanding the full target.
+                  if (nextCount < Math.min(1, group.requiredStandby)) { preservesStandby = false; break; }
                   nextStandbyCounts.push([group.key, nextCount]);
                 }
               }
@@ -531,7 +533,7 @@ const AllocationEngine = {
       pass: 'Pass 5 / 2-Opt Local Search',
       acceptedExchangeCount,
       lastAcceptedExchangeType,
-      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على جميع قيود الصلاحية والاحتياط والتثبيت والتجميد.'
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد وعلى احتياط مؤهل واحد على الأقل لكل فترة.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
   }
