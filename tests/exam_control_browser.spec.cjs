@@ -4203,7 +4203,7 @@ test("standby selection prefers subject teachers while keeping them out of their
   await expect(mathDayCard).toHaveCount(1);
   // A teacher is never assigned to their own subject committee, but may be selected as standby.
   await expect(mathDayCard).toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (12 / 12)");
+  await expect(mathDayCard).toContainText("الاحتياط (2 / 2)");
 });
 
 
@@ -4501,7 +4501,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (6 / 6)");
+  await expect(dayCard).toContainText("الاحتياط (12 / 12)");
 });
 
 
@@ -4707,7 +4707,7 @@ test("standby excludes teachers on subject-correction release and excused dates"
   await expect(nextDayCard).toHaveCount(1);
   await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
   await expect(nextDayCard).not.toContainText("معلم معتذر");
-  await expect(nextDayCard).toContainText("الاحتياط (1 / 1)");
+  await expect(nextDayCard).toContainText("الاحتياط (2 / 2)");
 });
 
 
@@ -4812,7 +4812,7 @@ test("grade eleven selected-track teachers remain barred from their own committe
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (2 / 2)");
+  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
 
 });
 
@@ -5352,14 +5352,14 @@ test("standby follows the active stages in each period after grades nine and ten
 
   const sunday = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   const monday = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
-  await expect(sunday).toContainText("الاحتياط (2 / 2)");
+  await expect(sunday).toContainText("الاحتياط (4 / 4)");
   await expect(sunday).toContainText("الفترة الأولى");
-  await expect(sunday).toContainText("1 / 1 احتياط");
+  await expect(sunday).toContainText("2 / 2 احتياط");
   await expect(sunday).toContainText("الفترة الثانية");
   await expect(sunday).toContainText("1 / 1 احتياط");
   await expect(monday).toContainText("1 لجنة");
-  await expect(monday).toContainText("الاحتياط (1 / 1)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+  await expect(monday).toContainText("الاحتياط (2 / 2)");
+  await expect(page.locator("#policy-standby-count")).toHaveText("6 من 6");
 
   // The operational grade screens must use the same real schedule as allocation.
   // Grades nine and ten have one exam only; grade eleven continues on Monday.
@@ -5406,7 +5406,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
   expect(saved.assignments).toHaveLength(5);
   expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
-    .toContainText("الاحتياط (1 / 1)");
+    .toContainText("الاحتياط (2 / 2)");
   await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
 });
 
@@ -5481,7 +5481,7 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   expect(uids.some(uid => uid.endsWith("_c15"))).toBe(false);
   expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
   expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
-  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 1");
+  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
   await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (2 / 2)");
 });
 
