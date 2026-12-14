@@ -407,16 +407,13 @@ const AllocationEngine = {
     let lastAcceptedExchangeType = null;
     let exchangeIterations = 0;
     let exchangeEvaluations = 0;
-    // Bound the synchronous 2-Opt search. The former 120 full all-pairs sweeps
-    // multiplied teacher-pair and assignment-pair counts on the UI thread and
-    // could freeze the browser with a full-school roster. Each pass now has a
-    // deterministic candidate budget and the total pass count is capped.
-    const MAX_EXCHANGE_ITERATIONS = 16;
-    const MAX_EXCHANGE_EVALUATIONS_PER_ITERATION = 12000;
+    // Keep the full fairness search depth. The asynchronous UI path yields
+    // between small batches, so preserving the 120-sweep search no longer
+    // monopolizes the browser or sacrifices workload balance.
+    const MAX_EXCHANGE_ITERATIONS = 120;
     for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
-      yield;
+      if (iter % 8 === 0) yield;
       exchangeIterations++;
-      let iterationEvaluations = 0;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
@@ -438,7 +435,7 @@ const AllocationEngine = {
 
       let bestExchange = null;
       let bestDelta = -0.0001;
-      exchangeSearch: for (let i = 0; i < list.length; i++) {
+      for (let i = 0; i < list.length; i++) {
         const lowT = list[i];
         for (let j = i + 1; j < list.length; j++) {
           const highT = list[j];
@@ -447,7 +444,6 @@ const AllocationEngine = {
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
-              if (++iterationEvaluations > MAX_EXCHANGE_EVALUATIONS_PER_ITERATION) break exchangeSearch;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
