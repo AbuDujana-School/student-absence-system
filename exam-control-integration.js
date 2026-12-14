@@ -392,6 +392,9 @@
         const dashboard = document.getElementById('dashboardSelectionView');
         if (dashboard && !dashboard.classList.contains('hidden')) {
           document.getElementById(HOME_CARD_ID)?.remove();
+      document.getElementById('examControlHomePrintCenter')?.remove();
+        document.getElementById('examControlHomePrintCenter')?.remove();
+          document.getElementById('examControlHomePrintCenter')?.remove();
         }
       }
     } catch (error) {
