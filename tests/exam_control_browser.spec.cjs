@@ -356,7 +356,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
   await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
-  await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("طباعة كشف التوقيع");
+  await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator('[data-official-print-kind="hours"]')).toContainText("كشف ساعات المراقبة للمراقبين");
   await expect(page.locator('[data-official-print-kind="summary"]')).toContainText("ملخص جدول الاختبارات واللجان");
 });
@@ -420,11 +421,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       ]
     },
     assignments: [
-      { uid: "official-g9-paper_c1", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
-      { uid: "official-g11-math_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
-      { uid: "official-g11-math_c16", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
-      { uid: "official-g11-second_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
-      { uid: "official-g12-paper_c31", inv1: teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") }
+      { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: "official-print-2" },
+      { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
+      { uid: "official-g11-math_c16", inv1Id: "official-print-1", inv2Id: "official-print-2" },
+      { uid: "official-g11-second_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
+      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-4" }
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
