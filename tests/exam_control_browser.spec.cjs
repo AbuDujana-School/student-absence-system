@@ -6856,11 +6856,11 @@ test("additional standby suggestions never reuse people selected for another per
   });
 
   expect(result.ok).toBe(true);
-  expect(result.firstBasic).toEqual(["period-pool-5"]);
+  expect(result.firstBasic).toEqual(["period-pool-7"]);
   expect(result.secondBasic).toEqual(["period-pool-6"]);
+  expect(result.firstExtras).toContain("period-pool-5");
   expect(result.firstExtras).not.toContain("period-pool-6");
   expect(result.secondExtras).not.toContain("period-pool-5");
-  expect(result.firstExtras).toContain("period-pool-7");
   expect(result.secondExtras).not.toContain("period-pool-7");
   const allPeriodStandbys = [
     ...result.firstBasic, ...result.secondBasic,
