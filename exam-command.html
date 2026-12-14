@@ -1444,7 +1444,7 @@
         if (!validG11Selection) return false;
         const validManualMonitor = (manual, id) => manual == null ||
           (manual && typeof manual === 'object' && !Array.isArray(manual) &&
-            manual.externalManual === true &&
+            manual.externalManual === true && manual.externalScope === 'committee-seat' &&
             typeof manual.id === 'string' && /^external:[A-Za-z0-9:_-]{1,180}$/.test(manual.id) &&
             manual.id === id &&
             typeof manual.name === 'string' && manual.name.trim().length > 0 && manual.name.length <= 160 &&
