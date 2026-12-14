@@ -6009,7 +6009,8 @@ test("correction release is chosen independently for each subject and stage", as
         return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
       };
-      return isRejected("2032/05/13") && // day 5
+      return isRejected("2032/05/10") && // only two complete working days: reject
+        isRejected("2032/05/13") && // day 5
         isRejected("2032/05/14") && // Friday
         isRejected("2032/05/15"); // Saturday
     })();
@@ -6091,7 +6092,9 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
         getSchoolWorkingDayOffset("2026/12/21", "2026/12/24") === 2 &&
         getSchoolWorkingDayOffset("2026/12/21", "2026/12/27") === 3 &&
+        getSchoolWorkingDayOffset("2026/12/21", "2026/12/28") === 4 &&
         getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-27" &&
+        getSchoolWorkingDayDate("2026/12/21", 4) === "2026-12-28" &&
         getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-11" &&
         getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-24" &&
         getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-27" &&
