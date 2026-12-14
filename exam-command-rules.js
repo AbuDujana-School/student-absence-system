@@ -1142,6 +1142,7 @@ const ConstraintValidator = {
             examDateLabel,
             recommendedReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
+            savedReleaseDate: decisionStatus === 'release' ? selectedDate : '',
             releaseDateLabel,
             teacherCount,
             status,
