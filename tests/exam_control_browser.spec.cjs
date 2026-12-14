@@ -3234,11 +3234,12 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const html = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const rules = fs.readFileSync(path.join(REPO_ROOT, "exam-command-rules.js"), "utf8");
   const dashboard = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dashboard.js"), "utf8");
+  const viewer = fs.readFileSync(path.join(REPO_ROOT, "exam-command-viewer.js"), "utf8");
   const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
   const resultsView = fs.readFileSync(path.join(REPO_ROOT, "exam-command-results-view.js"), "utf8");
   const dialogViews = fs.readFileSync(path.join(REPO_ROOT, "exam-command-dialog-views.js"), "utf8");
   const printGates = fs.readFileSync(path.join(REPO_ROOT, "exam-command-print-gates.js"), "utf8");
-  const code = html + "\\n" + rules + "\\n" + dashboard + "\\n" + allocation + "\\n" + resultsView + "\\n" + dialogViews + "\\n" + printGates;
+  const code = html + "\\\\n" + rules + "\\\\n" + dashboard + "\\\\n" + viewer + "\\\\n" + allocation + "\\\\n" + resultsView + "\\\\n" + dialogViews + "\\\\n" + printGates;
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
@@ -3250,6 +3251,15 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
+  expect(code).toContain("const isCrossScienceFallbackCandidate =");
+  expect(code).toContain("const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));");
+  expect(code).toContain("const stageDemandCounts = new Map();");
+  expect(code).toContain("const stageShareA = stageCountA / stageDemand;");
+  expect(code).toContain("const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>");
+  expect(code).toContain("stageId: ex.stageId || stage.id");
+  expect(code).toContain("examViewerGradeKey(item.stageId || item.grade) === grade.key");
+  expect(code).not.toContain("EXAM COMMAND");
+  expect(code).not.toContain("جارٍ التحقق من صلاحية الدخول وتحميل بيانات كنترول الاختبارات...");
   expect(code).toContain("// Prefer an opposite confirmed nationality for the second seat whenever one is eligible.");
   expect(code).toContain("// If no opposite category is available, fall back to workload, rest and spreading.");
   expect(code).not.toContain("const oppositeNationalityPool = nationality =>");
@@ -3286,6 +3296,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("state.lastValidation.requiresReview");
   expect(code).toContain("String(inv.subject).includes('غير محدد')");
   expect(css).toContain("body:not(.theme-light) #allocation-policy-overview");
+  expect(css).toContain(".cmd-live-day strong");
+  expect(css).toContain("body.theme-light .cmd-live-day[aria-pressed=\"true\"] small");
   expect(code).toContain("policy-minimum-staff");
 });
 
