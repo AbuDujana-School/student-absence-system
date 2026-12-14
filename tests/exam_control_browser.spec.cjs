@@ -3999,6 +3999,54 @@ test("standby quota is calculated per period from committee count, not active st
   expect(result.shortages).toEqual([]);
 });
 
+test("physics chemistry and biology cross-cover each other but never Environmental Science", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teachers = {
+      physics: { id: "physics", subject: "الفيزياء", directoryGroup: "science-physics" },
+      chemistry: { id: "chemistry", subject: "الكيمياء", directoryGroup: "science-chemistry" },
+      biology: { id: "biology", subject: "الأحياء", directoryGroup: "science-biology" },
+      environmental: { id: "environmental", subject: "العلوم البيئية", directoryGroup: "science-environmental" }
+    };
+    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const matrix = Object.fromEntries(Object.entries(teachers).map(([key, teacher]) => [
+      key,
+      Object.fromEntries(subjects.map(subject => [
+        subject,
+        ConstraintValidator.isSubjectConflict(teacher, { subject, subjKeys: [subject] })
+      ]))
+    ]));
+    const fallback = {
+      chemistryToPhysics: isExamCrossScienceFallbackCandidate(teachers.chemistry, { subject: "الفيزياء", subjKeys: ["الفيزياء"] }),
+      biologyToChemistry: isExamCrossScienceFallbackCandidate(teachers.biology, { subject: "الكيمياء", subjKeys: ["الكيمياء"] }),
+      physicsToBiology: isExamCrossScienceFallbackCandidate(teachers.physics, { subject: "الأحياء", subjKeys: ["الأحياء"] }),
+      environmentalToPhysics: isExamCrossScienceFallbackCandidate(teachers.environmental, { subject: "الفيزياء", subjKeys: ["الفيزياء"] }),
+      physicsToEnvironmental: isExamCrossScienceFallbackCandidate(teachers.physics, { subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"] })
+    };
+    return { matrix, fallback };
+  });
+  expect(result.matrix.physics).toEqual({
+    "الفيزياء": true, "الكيمياء": false, "الأحياء": false, "العلوم البيئية": true
+  });
+  expect(result.matrix.chemistry).toEqual({
+    "الفيزياء": false, "الكيمياء": true, "الأحياء": false, "العلوم البيئية": true
+  });
+  expect(result.matrix.biology).toEqual({
+    "الفيزياء": false, "الكيمياء": false, "الأحياء": true, "العلوم البيئية": true
+  });
+  expect(result.matrix.environmental).toEqual({
+    "الفيزياء": true, "الكيمياء": true, "الأحياء": true, "العلوم البيئية": true
+  });
+  expect(result.fallback).toEqual({
+    chemistryToPhysics: true,
+    biologyToChemistry: true,
+    physicsToBiology: true,
+    environmentalToPhysics: false,
+    physicsToEnvironmental: false
+  });
+});
+
 test("one or two missing monitors may be drawn from manual reserve while two remain", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
