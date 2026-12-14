@@ -3316,15 +3316,34 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect.poll(() => calls.some(call =>
+  const distributionDiagnostic = await page.evaluate(() => ({
+    status: document.getElementById("edm-save-status")?.textContent || "",
+    tone: document.getElementById("edm-save-status")?.dataset?.tone || "",
+    releasePlanOk: state.coreGradingReleasePlanOk,
+    unresolvedReleases: (state.coreGradingReleaseUnresolved || []).map(item => ({
+      stageId: item.stageId, examId: item.examId, groupId: item.groupId,
+      subject: item.groupLabel, status: item.reason
+    })),
+    releaseRows: (state.coreGradingReleaseSchedule || []).map(item => ({
+      stageId: item.stageId, examId: item.examId, groupId: item.groupId,
+      subject: item.subjectLabel, decision: item.status, teacherCount: item.teacherCount
+    })),
+    standbyShortages: (state.coreStandbyPlan?.shortages || []).map(item => ({
+      date: item.date, period: item.label, required: item.required, assigned: item.assigned, issues: item.issues
+    })),
+    validation: {
+      ok: state.lastValidation?.ok,
+      violations: (state.lastValidation?.violations || []).slice(0, 8)
+    }
+  }));
+  const savedCalls = calls.filter(call =>
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
-  ), { timeout: 10000 }).toBe(true);
-
-  const saved = calls.filter(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 6
-  ).at(-1).payload;
+  );
+  expect(savedCalls.length > 0,
+    "No approved committee payload was saved. Distribution diagnostics: " + JSON.stringify(distributionDiagnostic)
+  ).toBe(true);
+  const saved = savedCalls.at(-1).payload;
   const blockedByExam = {
     "family-math-exam": "family-math",
     "family-science-exam": "family-science",
@@ -4901,8 +4920,12 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])").first()).toBeEnabled();
-  await page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])").first().click();
+  const basicStandbyCandidate = page.locator("#modal-swap-list > div")
+    .filter({ hasText: "احتياط أساسي" })
+    .locator("[data-confirm-swap]:not([disabled])")
+    .first();
+  await expect(basicStandbyCandidate).toBeEnabled();
+  await basicStandbyCandidate.click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
