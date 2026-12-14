@@ -1,5 +1,5 @@
 // 2026-12-14: allow reserve shortages, serialize rapid correction-release saves, and keep all report exports available.
-const CACHE_NAME = 'abudujana-app-v198';
+const CACHE_NAME = 'abudujana-app-v199';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,9 +38,9 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4'
+  './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v112';
+const RUNTIME_CACHE = 'abudujana-static-v113';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
