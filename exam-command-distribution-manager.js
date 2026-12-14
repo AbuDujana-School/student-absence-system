@@ -187,7 +187,11 @@
         '<button type="button" class="edm-external-action" data-edm-external-remove="true" data-edm-uid="' + esc(committee.uid) +
         '" data-edm-slot="' + slot + '">حذف</button></span>';
     }
-    const options = roster().filter(item => !candidateError(item, committee, slot))
+    const directory = roster();
+    const exclusions = slot === 'inv2'
+      ? directory.map(item => ({ item, reason: candidateError(item, committee, slot) })).filter(entry => entry.reason)
+      : [];
+    const options = directory.filter(item => !candidateError(item, committee, slot))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
     if (current && !options.some(item => item.id === current.id)) {
       options.unshift({ ...current, __unavailable: true });
@@ -205,6 +209,11 @@
       (slot === 'inv2' && !current && !disabled && options.length === 0
         ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
           esc(committee.uid) + '" data-edm-slot="inv2">إدخال اسم يدوي</button>'
+        : '') +
+      (slot === 'inv2' && exclusions.length
+        ? '<details class="edm-candidate-exclusions"><summary>أسباب عدم أهلية ' + exclusions.length + ' مرشحاً</summary><ul>' +
+          exclusions.slice(0, 80).map(entry => '<li>' + esc(entry.item.name || 'اسم غير متاح') + ': ' +
+            esc(entry.reason) + '</li>').join('') + '</ul></details>'
         : '');
   }
   function pill(committee, summary) {
