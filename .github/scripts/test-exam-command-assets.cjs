@@ -638,7 +638,7 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /if \(nextCount < group\.stageIds\.length\) \{ preservesStandby = false; break; \}/,
+assert.match(allocation, /if \(nextCount < group\.requiredStandby\) \{ preservesStandby = false; break; \}/,
   'Pass 3B must preserve the minimum standby count for every active exam period');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
