@@ -673,6 +673,14 @@
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
       root.setTimeout(refreshDateOptions,0);
     });
+    if (typeof MutationObserver === 'function') {
+      var domObserver = new MutationObserver(function () {
+        injectCenter();
+        if (document.getElementById('exam-viewer-print-center-button') &&
+            document.getElementById('official-print-center-controls')) domObserver.disconnect();
+      });
+      domObserver.observe(document.body,{childList:true,subtree:true});
+    }
     var requested = false;
     try { requested = new URLSearchParams(root.location.search).get('openPrintCenter') === '1'; } catch (_) {}
     if (requested) {
