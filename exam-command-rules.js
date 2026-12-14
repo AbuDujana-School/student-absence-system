@@ -1113,7 +1113,10 @@ const ConstraintValidator = {
               : 'تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
-              date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
+              date: event.examDate, selectedDate,
+              minimumReleaseDate: validExamDate(event.examDate)
+                ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '',
+              groupLabel: group.groupLabel, reason: statusLabel
             });
           }
 
