@@ -142,7 +142,7 @@ function renderDailySummary(committees) {
     const periodHtml = periods.map(period => `
       <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (مراحل نشطة: ${period.stageIds.length})</strong>
+          <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (${period.committeeCount || 0} لجنة)</strong>
         </div>
         <div class="flex flex-wrap gap-1 mt-1">
           ${period.teachers.map(teacher => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(teacher.name)}</span>`).join('')}
