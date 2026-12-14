@@ -104,20 +104,20 @@ async function navigate(path) {
   await installPromise;
 
   const cssUrl = scope + 'exam-command.css?v=20261212-command-ui-6';
-  const coreUrl = scope + './exam-command-core.js?v=20261212-command-settings-1';
+  const coreUrl = scope + './exam-command-core.js?v=20261214-stage-scope-snapshot-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + './exam-command-rules.js?v=20261214-manual-release-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261212-viewer-theme-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261213-grade12-print-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261213-general-reports-7';
-  const allocationUrl = scope + './exam-command-allocation.js?v=20261213-general-distribution-1';
+  const allocationUrl = scope + './exam-command-allocation.js?v=20261214-eligibility-cache-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261212-grade12-3';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261214-manual-release-2';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
-  const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261213-general-distribution-1';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261214-manual-release-1';
+  const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261214-cloud-timeout-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261212-print-gates-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-manual-release-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
