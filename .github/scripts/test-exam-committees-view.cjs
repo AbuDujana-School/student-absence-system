@@ -213,23 +213,23 @@ assert.ok(html.includes("function parseBulkLines(text, defaultNat)"), 'Manual te
 assert.ok(html.includes("directoryGroupLabel: safeClassification.groupLabel"), 'Manual entries must retain their inferred job-title group');
 assert.ok(html.includes("groupId: 'career'") && html.includes("groupId: 'school-systems'") && html.includes("groupId: 'science-lab-tech'"), 'Career guidance, school systems and science lab technicians must be classified separately');
 assert.ok(html.includes('id="bulk-omani"') && html.includes('id="bulk-expat"'), 'Separate nationality entry areas must remain available');
-assert.ok(["groupId: 'science'","groupId: 'social'","groupId: 'math'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'activities-sports'"].every(value => html.includes(value)), 'Science, social studies, mathematics and activity specialties must be grouped');
-assert.ok(html.includes("/إدار|ادار|admin/.test(v)"), 'Administration staff must be excluded from invigilation import');
+assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'social'","groupId: 'math'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'activities-sports'"].every(value => html.includes(value)), 'Each science specialty, social studies, mathematics and activity department must have a distinct safe group');
+assert.ok(html.includes("/ادار|admin/.test(v)"), 'Administration staff must be excluded from invigilation import after Arabic token normalization');
 assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
 assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
 assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must be blocked from their own subject and the four activity subjects');
-assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
-assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
+assert.ok(html.includes("if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
+assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';") && html.includes("return raw.replace(/\\s+/g, ' ').trim();"), 'Legacy life-skills and Arabic spelling variants must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
-assert.ok(html.includes("const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')"), 'Teacher rows must display legacy life-skills records with the canonical standalone label');
-assert.ok(html.includes("normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية'"), 'Teacher department cards must group legacy life-skills records into the independent section');
+assert.ok(html.includes("const rawSubject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')") && html.includes("subject=rawSubject==='العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'"), 'Teacher rows must display legacy combined science records as unclassified until reviewed');
+assert.ok(html.includes("const subject = normalizeTeacherExamSubject(teacher.subject);") && html.includes("const isLifeSkills = subject === 'المهارات الحياتية';"), 'Teacher department cards must group legacy life-skills records into the independent section');
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
-assert.ok(html.includes("'المهارات الحياتية': 'activities-life-skills'") &&
+assert.ok(html.includes("'المهارات الحياتية': ['activities-life-skills']") &&
   html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
-  html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
+  html.includes("if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
   'Life-skills must map to a standalone release group and preserve its own subject/activity conflict restrictions');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
@@ -262,7 +262,7 @@ assert.ok(html.includes("const aSlack = a.eligible.filter(t => !a.pinnedIds.incl
   'Standby candidates must be selected by deterministic workload, eligibility and daily uniqueness ranking');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
-assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
+assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');
 assert.ok(html.includes("const rows=[...(schoolDb.teachers||[])]"), 'Only teacher accounts may be imported, not custom users');
 assert.ok(!html.includes('id="btn-clear-teachers"') && !html.includes('id="btn-delete-all-teachers"'), 'Bulk deletion must be removed from the teacher management area');
 assert.ok(html.includes("انتقلت أدوات تصفير الاختبارات إلى تبويب أمان الكنترول"), 'The legacy destructive URL must no longer execute a reset');

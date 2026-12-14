@@ -4,6 +4,7 @@
   let activeDate = '';
   let saving = false;
   let saveSequence = 0;
+  const pendingReleaseDateEdits = new Map();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
@@ -297,6 +298,25 @@
     }
   }
 
+  function updateReleaseSaveAllButton() {
+    const button = byId('edm-release-save-all');
+    const status = byId('edm-release-save-all-status');
+    const canSave = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
+    const count = pendingReleaseDateEdits.size;
+    if (button) {
+      button.disabled = !canSave || count === 0;
+      button.textContent = count
+        ? 'حفظ واعتماد مواعيد التفريغ (' + count + ')'
+        : 'حفظ واعتماد مواعيد التفريغ';
+    }
+    if (status) {
+      status.textContent = count
+        ? 'توجد ' + count + ' تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
+        : 'لا توجد تعديلات غير محفوظة.';
+      status.className = 'text-xs ' + (count ? 'font-bold text-amber-200' : 'text-slate-300');
+    }
+  }
+
   function renderGradingReleaseControls() {
     const bodies = ['grading-release-control-rows'].map(byId).filter(Boolean);
     if (!bodies.length) return;
@@ -305,14 +325,18 @@
       bodies.forEach(body => {
         body.innerHTML = '<tr><td colspan="6" class="edm-release-empty">لا توجد مواد في جدول الاختبارات الحالي.</td></tr>';
       });
+      updateReleaseSaveAllButton();
       return;
     }
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     const html = rows.map(row => {
-      const releaseDateInput = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+      const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+      const hasPendingDate = pendingReleaseDateEdits.has(String(row.key));
+      const releaseDateInput = hasPendingDate ? String(pendingReleaseDateEdits.get(String(row.key)) || '') : storedDate;
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
+      const statusText = hasPendingDate ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد' : (row.statusLabel || '');
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
@@ -321,7 +345,7 @@
           (row.examDate ? ' min="' + esc(nextDateInput(row.examDate)) + '"' : '') +
           (canEdit ? '' : ' disabled') + ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
-          '<small class="edm-release-status ' + tone + '">' + esc(row.statusLabel || '') + '</small></td>' +
+          '<small class="edm-release-status ' + (hasPendingDate ? 'invalid' : tone) + '">' + esc(statusText) + '</small></td>' +
         '<td><div class="edm-release-actions">' +
           '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
             '>' + saveLabel + '</button>' +
@@ -332,8 +356,113 @@
       '</tr>';
     }).join('');
     bodies.forEach(body => { body.innerHTML = html; });
+    updateReleaseSaveAllButton();
   }
 
+  function trackReleaseDateEdit(event) {
+    const input = event.target.closest('input[data-edm-release-date]');
+    if (!input) return;
+    const rowElement = input.closest('tr[data-edm-release-row]');
+    const key = String(rowElement?.dataset.edmReleaseRow || '');
+    const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === key);
+    if (!key || !row) return;
+    const value = String(input.value || '');
+    const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+    if (value === savedValue) pendingReleaseDateEdits.delete(key);
+    else pendingReleaseDateEdits.set(key, value);
+    const status = rowElement.querySelector('.edm-release-status');
+    if (status) {
+      status.textContent = pendingReleaseDateEdits.has(key)
+        ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
+        : (row.statusLabel || '');
+      status.classList.toggle('invalid', pendingReleaseDateEdits.has(key));
+    }
+    updateReleaseSaveAllButton();
+  }
+
+  async function savePendingGradingReleaseDates() {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+      showToast('اعتماد مواعيد التفريغ متاح لمدير النظام العام فقط.', 'warning');
+      updateReleaseSaveAllButton();
+      return;
+    }
+    if (!pendingReleaseDateEdits.size) {
+      updateReleaseSaveAllButton();
+      return;
+    }
+    const edits = [...pendingReleaseDateEdits.entries()];
+    const decisions = {};
+    for (const [key, rawValue] of edits) {
+      const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === key);
+      const date = String(rawValue || '').trim().replace(/-/g, '/');
+      const validDate = /^\d{4}\/\d{2}\/\d{2}$/.test(date) &&
+        (() => {
+          const [year, month, day] = date.split('/').map(Number);
+          const parsed = new Date(Date.UTC(year, month - 1, day));
+          return parsed.getUTCFullYear() === year &&
+            parsed.getUTCMonth() === month - 1 &&
+            parsed.getUTCDate() === day;
+        })();
+      if (!row || !validDate || !row.examDate || date <= dayKey(row.examDate)) {
+        setStatus('يوجد تاريخ تفريغ فارغ أو غير صحيح أو ليس بعد الاختبار. صحّح التاريخ أو استخدم «لا تفريغ» للصف المقصود.', 'bad');
+        showToast('تعذر الاعتماد: راجع التواريخ المحددة، ويجب أن يأتي كل تاريخ بعد الاختبار.', 'warning');
+        return;
+      }
+      decisions[key] = { status: 'release', date };
+    }
+
+    const previous = {
+      gradingReleaseDecisions: { ...(state.gradingReleaseDecisions || {}) },
+      distributionDirty: state.distributionDirty,
+      lastOptimizationDiagnostics: state.lastOptimizationDiagnostics,
+      pendingDistributionProposal: state.pendingDistributionProposal,
+      auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog
+    };
+    saving = true;
+    updateReleaseSaveAllButton();
+    try {
+      state.gradingReleaseDecisions = {
+        ...(state.gradingReleaseDecisions || {}),
+        ...decisions
+      };
+      recomputeDerivedState();
+      const localSaved = markDistributionDirty('حفظ واعتماد ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح');
+      if (localSaved !== true) {
+        state.gradingReleaseDecisions = previous.gradingReleaseDecisions;
+        state.distributionDirty = previous.distributionDirty;
+        state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
+        state.pendingDistributionProposal = previous.pendingDistributionProposal;
+        state.auditLog = previous.auditLog;
+        recomputeDerivedState();
+        const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغيت تعديلات التفريغ ولم تُرسل إلى الخادم.';
+        setStatus(message, 'bad');
+        showToast(message, 'error');
+        return;
+      }
+      const saved = await flushExamCloudSave();
+      if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        edits.forEach(([key, value]) => {
+          if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
+        });
+        setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
+        showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
+      } else {
+        const message = examCloudConflict
+          ? 'تعذر اعتماد التواريخ بسبب تعارض النسخة السحابية. بقيت التغييرات المحلية للمراجعة.'
+          : (saved?.error || 'لم يصل تأكيد الحفظ السحابي؛ بقيت التواريخ معلّمة كتعديلات غير معتمدة.');
+        setStatus(message, 'bad');
+        showToast(message, 'error');
+      }
+    } catch (error) {
+      const message = error?.message || 'تعذر حفظ مواعيد التفريغ.';
+      setStatus(message, 'bad');
+      showToast(message, 'error');
+    } finally {
+      saving = false;
+      renderGradingReleaseControls();
+      renderManager();
+    }
+  }
   function updateReleasePolicy(patch, description) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
       showToast('تعديل سياسة موارد الصف الثاني عشر متاح لمدير النظام العام فقط.', 'warning');
@@ -393,7 +522,6 @@
       auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog
     };
     saving = true;
-    renderManager();
     try {
       state.gradingReleaseDecisions = {
         ...(state.gradingReleaseDecisions || {}),
@@ -415,12 +543,12 @@
         showToast(message, 'error');
         return;
       }
-      renderManager();
 
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        pendingReleaseDateEdits.delete(String(row.key));
         const message = status === 'release'
-          ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على جميع معلمي المادة في المرحلة المحددة فقط.'
+          ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
         setStatus(message, 'good');
         showToast('تم حفظ قرار التفريغ سحابياً.', 'success');
@@ -437,10 +565,11 @@
       showToast(message, 'error');
     } finally {
       saving = false;
+      renderGradingReleaseControls();
+      updateReleaseSaveAllButton();
       renderManager();
     }
   }
-
   function renderProposalNotice() {
     const panel = byId('edm-proposal-notice');
     if (!panel) return;
@@ -760,7 +889,15 @@
   }
 
   function bindEvents() {
+    byId('tab-grading-release')?.addEventListener('input', trackReleaseDateEdit);
+    byId('tab-grading-release')?.addEventListener('change', trackReleaseDateEdit);
     byId('tab-grading-release')?.addEventListener('click', event => {
+      const saveAll = event.target.closest('#edm-release-save-all');
+      if (saveAll) {
+        event.preventDefault();
+        savePendingGradingReleaseDates();
+        return;
+      }
       const releaseSave = event.target.closest('[data-edm-release-save]');
       if (releaseSave) {
         event.preventDefault();

@@ -419,13 +419,16 @@ function renderDashboard() {
   document.getElementById('cmd-alerts-list').innerHTML = alerts.map(a => `<span class="border px-3 py-1 rounded-xl font-bold ${a.cls}">${SecurityUtils.escapeHtml(a.text)}</span>`).join('');
 
   // Keep stage cards driven by the same configurable stage registry.
+  const stageSectionCount = stage => Array.isArray(stage?.committeeNumbers)
+    ? stage.committeeNumbers.length
+    : Math.max(0, Number(stage?.sections) || 0);
   const stageCardContainer = document.getElementById('home-custom-stage-cards');
   const customStages = state.examStages.filter(stage => !['grade9','grade10','grade11','grade12'].includes(stage.id));
   stageCardContainer.innerHTML = customStages.map(stage => {
     const examCount = state.examSchedule.filter(ex => ex.stageId === stage.id).length;
     return '<button type="button" data-open-custom-stage="' + SecurityUtils.escapeHtml(stage.id) + '" class="text-right glass-panel rounded-2xl p-5 border border-sky-300/30 bg-gradient-to-br from-sky-500/15 to-teal-600/10 flex flex-col justify-between min-h-[150px] cursor-pointer group">' +
       '<div class="flex items-center justify-between gap-2"><span class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-300/30 flex items-center justify-center text-lg font-black text-sky-100">' + SecurityUtils.escapeHtml(String(stage.label).replace(/^الصف\s*/, '').slice(0,3)) + '</span>' +
-      '<span class="text-[11px] font-bold rounded-full px-2.5 py-1 bg-white/10 text-sky-100">' + stage.committeeNumbers.length + ' فصول</span></div>' +
+      '<span class="text-[11px] font-bold rounded-full px-2.5 py-1 bg-white/10 text-sky-100">' + stageSectionCount(stage) + ' فصول</span></div>' +
       '<div class="mt-3"><h3 class="font-black text-white text-lg">لجان ' + SecurityUtils.escapeHtml(stage.label) + '</h3><p class="text-xs text-slate-300 mt-1">' + examCount + ' اختبارات في الجدول الرسمي</p></div>' +
       '<div class="mt-3 pt-2 border-t border-white/10 text-xs font-bold text-sky-100">فتح وإدارة اللجان ←</div></button>';
   }).join('');
@@ -436,7 +439,7 @@ function renderDashboard() {
       const heading = card.querySelector('h3');
       if (heading) heading.textContent = 'لجان ' + stage.label;
       const badge = document.getElementById(badgeId);
-      if (badge) badge.textContent = stage.committeeNumbers.length + (id === 'grade12' ? ' شعب' : ' فصول');
+      if (badge) badge.textContent = stageSectionCount(stage) + (id === 'grade12' ? ' شعب' : ' فصول');
     }
   });
 
