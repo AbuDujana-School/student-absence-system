@@ -604,15 +604,16 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const subjectGroups = {
     'الفيزياء': 'science-physics',
     'الكيمياء': 'science-chemistry',
-    'الأحياء': 'science-biology'
+    'الأحياء': 'science-biology',
+    'العلوم البيئية': 'science-biology'
   };
   // Resolve each science subject separately before considering a legacy
   // combined science directory marker.
   if (subjectGroups[subject]) return subjectGroups[subject];
-  if (subject === 'العلوم البيئية') return 'science-environmental';
-  if (['science','science-unclassified','science-environmental'].includes(directoryGroup)) return null;
+  if (directoryGroup === 'science-environmental') return 'science-biology'; // legacy alias
+  if (['science','science-unclassified'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
-    'science-physics','science-chemistry','science-biology','science-environmental',
+    'science-physics','science-chemistry','science-biology',
     'social','math','english','arabic','islamic',
     'activities-life-skills','activities-it','activities-sports','activities-arts','activities-music'
   ]);
@@ -694,11 +695,7 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
   },
   'science-biology': {
     label: 'معلمو الأحياء',
-    matchSubjects: ['الأحياء']
-  },
-  'science-environmental': {
-    label: 'معلمو العلوم البيئية',
-    matchSubjects: ['العلوم البيئية']
+    matchSubjects: ['الأحياء','العلوم البيئية']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
@@ -726,7 +723,7 @@ function getGradingGroupsForExam(exam) {
     'الفيزياء': ['science-physics'],
     'الكيمياء': ['science-chemistry'],
     'الأحياء': ['science-biology'],
-    'العلوم البيئية': ['science-environmental'],
+    'العلوم البيئية': ['science-biology'],
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
     'التاريخ': ['social'],
@@ -1143,7 +1140,7 @@ function classifySchoolDepartment(raw) {
   if (/فني/.test(v)) return { groupId: 'technical', groupLabel: 'الفنيون', subject: 'فني' };
   if (/اخصائي|اختصاصي/.test(v)) return { groupId: 'specialists', groupLabel: 'أخصائيون آخرون', subject: 'أخصائي' };
   if (v.includes('شامل') && v.includes('علوم')) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
-  if (/علوم بيئي|بيئ/.test(v)) return { groupId: 'science-environmental', groupLabel: 'معلمو العلوم البيئية', subject: 'العلوم البيئية' };
+  if (/علوم بيئي|بيئ/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
   if (/فيزيا/.test(v)) return { groupId: 'science-physics', groupLabel: 'معلمو الفيزياء', subject: 'الفيزياء' };
   if (/كيميا/.test(v)) return { groupId: 'science-chemistry', groupLabel: 'معلمو الكيمياء', subject: 'الكيمياء' };
   if (/احياء/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
@@ -1165,8 +1162,7 @@ function getTeacherDirectoryGroups(list) {
   const scienceGroupLabels = {
     'science-physics': 'معلمو الفيزياء',
     'science-chemistry': 'معلمو الكيمياء',
-    'science-biology': 'معلمو الأحياء',
-    'science-environmental': 'معلمو العلوم البيئية'
+    'science-biology': 'معلمو الأحياء'
   };
   (list || []).forEach(teacher => {
     const subject = normalizeTeacherExamSubject(teacher.subject);
@@ -1176,6 +1172,9 @@ function getTeacherDirectoryGroups(list) {
     if (isLifeSkills) {
       id = 'activities-life-skills';
       label = 'معلمو المهارات الحياتية';
+    } else if (id === 'science-environmental') {
+      id = 'science-biology';
+      label = 'معلمو الأحياء';
     } else if (id === 'science') {
       const inferred = classifySchoolDepartment(teacher.subject);
       if (scienceGroupLabels[inferred.groupId]) {
@@ -1190,7 +1189,7 @@ function getTeacherDirectoryGroups(list) {
     groups.get(id).teachers.push(teacher);
   });
   const order = [
-    'science-physics','science-chemistry','science-biology','science-environmental','science-unclassified',
+    'science-physics','science-chemistry','science-biology','science-unclassified',
     'english','math','arabic','islamic','social','activities-life-skills','activities-it',
     'activities-sports','activities-arts','activities-music','activities','career',
     'school-systems','school-activities-specialist','learning-resources','psychological',
