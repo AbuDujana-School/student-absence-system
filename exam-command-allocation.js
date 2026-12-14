@@ -513,13 +513,13 @@ const AllocationEngine = {
     // Independently build the per-period standby plan. Every period needs one
     // standby per active stage, with no teacher repeated on the same date.
     const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
-    if (!standbyPlan.ok) {
+    if (!standbyPlan.acceptable) {
       const shortage = standbyPlan.shortages[0];
       return {
         ok: false,
         error: shortage
-          ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب عدد اللجان (معلم لكل سبع لجان)، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
-          : 'تعذر استكمال الاحتياط للفترات النشطة.'
+          ? `تعذر توفير الحد الأدنى من الاحتياط يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required}، والمتاح ${shortage.assigned}. يلزم معلم احتياط واحد على الأقل لكل فترة. ${(shortage.issues || []).join('؛ ')}`
+          : 'تعذر التحقق من الحد الأدنى للاحتياط في الفترات النشطة.'
       };
     }
 
