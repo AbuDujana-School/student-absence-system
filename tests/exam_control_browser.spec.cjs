@@ -3077,7 +3077,7 @@ test("every mathematics teacher designation is barred from all mathematics exam 
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
-    const mathSubjects = ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"];
+    const mathSubjects = ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة", "الرياضيات العامة"];
     const designations = [
       "رياضيات",
       "معلم رياضيات",
@@ -3102,7 +3102,7 @@ test("every mathematics teacher designation is barred from all mathematics exam 
   for (const teacher of result) {
     expect(teacher.classifiedGroup, teacher.subject).toBe("math");
     expect(teacher.blockedKeys, teacher.subject).toEqual([
-      "الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"
+      "الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة", "الرياضيات العامة"
     ]);
     expect(teacher.conflicts, teacher.subject).toEqual([true, true, true]);
   }
