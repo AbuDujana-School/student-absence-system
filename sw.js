@@ -1,5 +1,5 @@
 // 2026-12-14: preserve the manual correction-release UI and fix explicit IT teacher specialty persistence and directory re-import.
-const CACHE_NAME = 'abudujana-app-v187';
+const CACHE_NAME = 'abudujana-app-v188';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261214-modal-layer-1',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261214-standby-quota-2',
+  './exam-command-rules.js?v=20261214-standby-quota-3',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
   './exam-command-reports.js?v=20261214-period-whatsapp-2',
   './exam-command-general-reports.js?v=20261213-general-reports-7',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1',
   './exam-command-distribution-manager.js?v=20261214-standby-quota-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v109';
+const RUNTIME_CACHE = 'abudujana-static-v110';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
