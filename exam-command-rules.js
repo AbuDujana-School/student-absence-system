@@ -32,6 +32,7 @@ function normalizeTeacherExamSubject(value) {
 function matchSubjectKeyword(raw) {
   if (!raw) return 'غير محدد (يراقب الكل)';
   const s = normalizeArabicExamToken(raw);
+  if (s.includes('شامل') && s.includes('علوم')) return 'غير محدد (يلزم تحديد التخصص)';
   if (s.includes('رياضيات')) return 'الرياضيات';
   if (s.includes('انجليز')) return 'اللغة الإنجليزية';
   if (s.includes('عربي')) return 'اللغة العربية';
