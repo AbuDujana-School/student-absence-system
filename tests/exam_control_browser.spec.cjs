@@ -1019,14 +1019,14 @@ test("manual monitor assignment remains savable and printable when reserve cover
       committees: state.assignments.length,
       filledSeats: state.assignments.reduce((count, item) => count + Number(!!item.inv1) + Number(!!item.inv2), 0),
       remainingTeachers: roster.length - new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean)).size,
-      validationOk: state.lastValidation?.ok === true
+      validationRejectsIncompletePlan: state.lastValidation?.ok === false
     };
   });
   expect(seeded).toEqual({
     committees: 8,
     filledSeats: 15,
     remainingTeachers: 2,
-    validationOk: true
+    validationRejectsIncompletePlan: true
   });
 
   await page.locator("#btn-run-algo").click();
