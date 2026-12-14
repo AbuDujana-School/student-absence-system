@@ -1944,13 +1944,51 @@
         return { ok: false, reason };
       }
 
+      const proposedByUid = new Map((proposal.committees || []).map(item => [String(item.uid), item]));
+      const lockViolations = [];
+      Object.entries(state.lockedCommittees || {}).forEach(([uid, lock]) => {
+        const proposed = proposedByUid.get(String(uid));
+        if (!proposed) return;
+        if (lock?.inv1Id && String(proposed.inv1?.id || '') !== String(lock.inv1Id)) {
+          lockViolations.push('لم يحافظ المقترح على المراقب الأول المثبت للجنة ' + (proposed.committeeLabel || uid));
+        }
+        if (lock?.inv2Id && String(proposed.inv2?.id || '') !== String(lock.inv2Id)) {
+          lockViolations.push('لم يحافظ المقترح على المراقب الثاني المثبت للجنة ' + (proposed.committeeLabel || uid));
+        }
+      });
+      if (lockViolations.length) {
+        const reason = lockViolations.slice(0, 4).join('؛ ');
+        showToast(reason, 'error');
+        return { ok: false, reason };
+      }
+
+      const rosterById = new Map(allTeachers.map(teacher => [String(teacher.id), teacher]));
+      const missingRosterTeachers = [];
+      (proposal.committees || []).forEach(committee => {
+        [committee.inv1, committee.inv2].filter(Boolean).forEach(invigilator => {
+          if (!rosterById.has(String(invigilator.id))) {
+            missingRosterTeachers.push('المعلم غير موجود في الدليل: ' + (invigilator.name || invigilator.id));
+          }
+        });
+      });
+      if (missingRosterTeachers.length) {
+        const reason = [...new Set(missingRosterTeachers)].slice(0, 4).join('؛ ');
+        showToast(reason, 'error');
+        return { ok: false, reason };
+      }
+
       const validation = ExamDistributionEngine.ConflictValidator.validate(proposal.committees, freshReleasePlan.releaseMap);
       if (!validation.ok) {
         const reason = validation.violations.slice(0, 5).join('؛ ') || 'فشل التحقق المستقل قبل الاعتماد.';
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, proposal.teacherStats, freshReleasePlan.releaseMap);
+      const freshTeacherStats = (proposal.teacherStats || []).map(item => ({
+        ...item,
+        standbyPeriods: [],
+        standbyDates: []
+      }));
+      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
       if (!standbyPlan.ok) {
         const shortage = standbyPlan.shortages[0];
         const reason = shortage
