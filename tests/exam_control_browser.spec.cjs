@@ -416,6 +416,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
+    grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
     isDemoMode: false
   };
