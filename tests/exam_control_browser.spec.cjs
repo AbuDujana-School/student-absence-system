@@ -2703,13 +2703,25 @@ test("teacher directory pure helpers normalize, classify and group without mutat
     const chemistry = classifySchoolDepartment("معلم كيميا");
     const biology = classifySchoolDepartment("معلم احياء");
     const environment = classifySchoolDepartment("العلوم البيئية");
+    const combinedScienceAndIt = classifySchoolDepartment("معلم العلوم - تقنية المعلومات");
+    const staleItTeacher = {
+      id: "it-with-stale-science-group",
+      name: "معلم تقنية المعلومات",
+      subject: "تقنية المعلومات",
+      directoryGroup: "science-unclassified",
+      directoryGroupLabel: "معلمو العلوم — بحاجة لتحديد التخصص"
+    };
+    const itGroups = getTeacherDirectoryGroups([staleItTeacher]).map(group => ({ id: group.id, label: group.label }));
+    const itBlocked = ConstraintValidator.getBlockedKeys(staleItTeacher.subject, staleItTeacher.directoryGroup);
+    const itConflictsWithPhysics = ConstraintValidator.isSubjectConflict(staleItTeacher, { subjKeys: ["الفيزياء"] });
+    const itReleaseGroup = getTeacherGradingReleaseGroupId(staleItTeacher);
     const stableId = stableSchoolTeacherId("معلم اختبار ثابت");
     const stableIdAgain = stableSchoolTeacherId("معلم اختبار ثابت");
     const groups = getTeacherDirectoryGroups([
       { id: "life-1", subject: "مهارات حياتية (شامل)", directoryGroup: "activities", directoryGroupLabel: "معلمو الأنشطة" },
       { id: "math-1", subject: "الرياضيات", directoryGroup: "math", directoryGroupLabel: "معلمو الرياضيات" }
     ]).map(group => ({ id: group.id, label: group.label, count: group.teachers.length }));
-    return { normalized, lab, science, systems, administration, physics, chemistry, biology, environment, stableId, stableIdAgain, groups };
+    return { normalized, lab, science, systems, administration, physics, chemistry, biology, environment, combinedScienceAndIt, itGroups, itBlocked, itConflictsWithPhysics, itReleaseGroup, stableId, stableIdAgain, groups };
   });
   expect(result.normalized).toBe("معلم علوم");
   expect(result.lab.groupId).toBe("science-lab-tech");
@@ -2718,6 +2730,11 @@ test("teacher directory pure helpers normalize, classify and group without mutat
   expect(result.chemistry).toMatchObject({ groupId: "science-chemistry", subject: "الكيمياء" });
   expect(result.biology).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
   expect(result.environment).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
+  expect(result.combinedScienceAndIt).toMatchObject({ groupId: "activities-it", subject: "تقنية المعلومات" });
+  expect(result.itGroups).toEqual([{ id: "activities-it", label: "معلمو تقنية المعلومات" }]);
+  expect(result.itBlocked).toEqual(["تقنية المعلومات"]);
+  expect(result.itConflictsWithPhysics).toBe(false);
+  expect(result.itReleaseGroup).toBe("activities-it");
   expect(result.systems.groupId).toBe("school-systems");
   expect(result.administration.excluded).toBe(true);
   expect(result.stableId).toMatch(/^school_/);
@@ -2725,6 +2742,68 @@ test("teacher directory pure helpers normalize, classify and group without mutat
   expect(result.groups.map(group => group.id)).toEqual(["math", "activities-life-skills"]);
   expect(result.groups[1].label).toBe("معلمو المهارات الحياتية");
   expect(result.groups.every(group => group.count === 1)).toBe(true);
+});
+
+
+
+test("IT specialty survives deleting and re-importing a teacher whose school directory category is broad science", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [{
+      id: "teacher-it-reimport",
+      name: "محمد عبدالله السعدي",
+      nat: "عماني",
+      subject: "تقنية المعلومات",
+      directoryGroup: "science-unclassified",
+      directoryGroupLabel: "معلمو العلوم — بحاجة لتحديد التخصص",
+      classificationNeedsReview: true,
+      excludedDates: ["2026/12/30"]
+    }],
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  await expect(page.locator("#teacher-group-overview")).toContainText("معلمو تقنية المعلومات");
+  await expect(page.locator("#teacher-group-overview")).not.toContainText("معلمو العلوم — بحاجة لتحديد التخصص");
+
+  const teacherName = "محمد عبدالله السعدي";
+  const nameKey = await page.evaluate(name => normalizeTeacherDirectoryName(name), teacherName);
+  await page.locator('[data-del-teacher="teacher-it-reimport"]').click();
+  await expect.poll(() => page.evaluate(() => state.teachers.omani.length + state.teachers.expat.length)).toBe(0);
+  await expect.poll(() => page.evaluate(key => state.teacherDirectorySubjectOverrides[key], nameKey)).toBe("تقنية المعلومات");
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.evaluate(async () => {
+    window.readSchoolTeacherDirectory = async () => [{
+      name: "محمد عبدالله السعدي",
+      category: "العلوم",
+      subjectHint: "",
+      department: classifySchoolDepartment("العلوم"),
+      nationality: "عماني"
+    }];
+    await importSchoolTeacherDirectory();
+  });
+
+  await expect.poll(() => page.evaluate(() => state.teachers.omani.length + state.teachers.expat.length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat][0];
+    return { subject: teacher?.subject, group: teacher?.directoryGroup, needsReview: teacher?.classificationNeedsReview };
+  })).toEqual({ subject: "تقنية المعلومات", group: "activities-it", needsReview: false });
+  await expect(page.locator("#teacher-group-overview")).toContainText("معلمو تقنية المعلومات");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  expect(saved.teacherDirectorySubjectOverrides[nameKey]).toBe("تقنية المعلومات");
+  expect([...saved.teachers.omani, ...saved.teachers.expat][0]).toMatchObject({
+    name: "محمد عبدالله السعدي",
+    subject: "تقنية المعلومات",
+    directoryGroup: "activities-it",
+    classificationNeedsReview: false
+  });
 });
 
 test("administrator applies the approved 16-teacher science and IT roster without duplicates or loss of teacher history", async ({ page }) => {
@@ -6230,7 +6309,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v106'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v107'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

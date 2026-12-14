@@ -601,6 +601,8 @@ function computePeakDailyCommitteeCount(committees) {
 function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
+  const explicit = getTeacherDirectorySubjectClassification(subject);
+  if (explicit) return explicit.groupId;
   const subjectGroups = {
     'الفيزياء': 'science-physics',
     'الكيمياء': 'science-chemistry',
@@ -767,8 +769,9 @@ function getGradingGroupsForExam(exam) {
 
 const ConstraintValidator = {
   getBlockedKeys(subject, directoryGroup) {
-    const group = String(directoryGroup || '').trim();
     const normalizedSubject = normalizeTeacherExamSubject(subject);
+    const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
+    const group = explicit?.groupId || String(directoryGroup || '').trim();
     const scienceGroups = new Set([
       'science','science-unclassified','science-environmental',
       'science-physics','science-chemistry','science-biology'
@@ -1144,11 +1147,13 @@ function classifySchoolDepartment(raw) {
   if (/فيزيا/.test(v)) return { groupId: 'science-physics', groupLabel: 'معلمو الفيزياء', subject: 'الفيزياء' };
   if (/كيميا/.test(v)) return { groupId: 'science-chemistry', groupLabel: 'معلمو الكيمياء', subject: 'الكيمياء' };
   if (/احياء/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
+  // IT may be recorded alongside a broad legacy "science" category. A specific
+  // IT keyword must win over that generic category, but not over a named science specialty.
+  if (/تقن|حاسوب/.test(v)) return { groupId: 'activities-it', groupLabel: 'معلمو تقنية المعلومات', subject: 'تقنية المعلومات' };
   if (/علوم/.test(v)) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
   if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
   if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
   if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
-  if (/تقن|حاسوب/.test(v)) return { groupId: 'activities-it', groupLabel: 'معلمو تقنية المعلومات', subject: 'تقنية المعلومات' };
   if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
   if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
   if (/موسيق/.test(v)) return { groupId: 'activities-music', groupLabel: 'معلمو المهارات الموسيقية', subject: 'المهارات الموسيقية' };
@@ -1157,6 +1162,19 @@ function classifySchoolDepartment(raw) {
   if (/اسلام/.test(v)) return { groupId: 'islamic', groupLabel: 'معلمو التربية الإسلامية', subject: 'التربية الإسلامية' };
   return { groupId: 'unclassified', groupLabel: 'موظفون يحتاجون مراجعة التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
 }
+function getTeacherDirectorySubjectClassification(value) {
+  const subject = normalizeTeacherExamSubject(value);
+  if (!subject) return null;
+  const classification = classifySchoolDepartment(subject);
+  const explicitGroups = new Set([
+    'science-physics','science-chemistry','science-biology',
+    'social','math','english','arabic','islamic',
+    'activities-life-skills','activities-it','activities-sports',
+    'activities-arts','activities-music'
+  ]);
+  return explicitGroups.has(classification.groupId) ? classification : null;
+}
+
 function getTeacherDirectoryGroups(list) {
   const groups = new Map();
   const scienceGroupLabels = {
@@ -1166,10 +1184,16 @@ function getTeacherDirectoryGroups(list) {
   };
   (list || []).forEach(teacher => {
     const subject = normalizeTeacherExamSubject(teacher.subject);
+    const explicit = getTeacherDirectorySubjectClassification(subject);
     const isLifeSkills = subject === 'المهارات الحياتية';
     let id = teacher.directoryGroup || 'general';
     let label = teacher.directoryGroupLabel || 'موظفون آخرون';
-    if (isLifeSkills) {
+    // A specific saved subject is more reliable than a stale broad directory group.
+    // This repairs existing records without requiring deletion or re-entry.
+    if (explicit) {
+      id = explicit.groupId;
+      label = explicit.groupLabel;
+    } else if (isLifeSkills) {
       id = 'activities-life-skills';
       label = 'معلمو المهارات الحياتية';
     } else if (id === 'science-environmental') {
