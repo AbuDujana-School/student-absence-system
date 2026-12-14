@@ -6352,7 +6352,7 @@ test("Exam Control date utilities preserve Oman-local dates and strict time pars
 });
 
 
-test("Grade 12 committees appear in the daily viewer by stage identity on 29 December", async ({ page }) => {
+test("Grade 12 committees appear in the daily timeline on 29 December by stable stage identity", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", url: APP_URL + "?mode=viewer", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
@@ -6378,28 +6378,35 @@ test("Grade 12 committees appear in the daily viewer by stage identity on 29 Dec
     state.g11ClassSettings = {};
     state.assignments = [{
       uid: "grade12-arabic-29_c22",
-      date: "2026/12/29",
-      stageId: "grade12",
-      grade: "الصف الثاني عشر",
       inv1: { id: "g12-monitor-1", name: "مراقب الثاني عشر الأول", subject: "أخصائي" },
       inv2: { id: "g12-monitor-2", name: "مراقب الثاني عشر الثاني", subject: "أخصائي" }
     }];
     renderExamViewer();
   });
   await expect(page.locator('#cmd-live-days [data-live-date="2026/12/29"]')).toBeVisible();
-  await page.locator('#cmd-live-days [data-live-date="2026/12/29"]').click();
-  const grade12Section = page.locator('#exam-viewer-list [data-view-grade-section="grade12"]');
-  await expect(grade12Section).toBeVisible();
-  await expect(grade12Section).toContainText("لجان صف الثاني عشر");
-  await expect(grade12Section).toContainText("لجنة رقم 22");
-  await expect(grade12Section).toContainText("اللغة العربية");
-  await expect(grade12Section).toContainText("مراقب الثاني عشر الأول");
-  await expect(grade12Section).toContainText("مراقب الثاني عشر الثاني");
   await expect(page.locator("#ev-sum-g12")).toHaveText("1");
-  await expect(page.locator("#exam-viewer-list [data-view-committee]")).toHaveCount(1);
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
-});
+  const viewerGrade12 = page.locator('#exam-viewer-list [data-view-grade-section="grade12"]');
+  await expect(viewerGrade12).toBeVisible();
+  await expect(viewerGrade12).toContainText("لجان صف الثاني عشر");
+  await expect(viewerGrade12).toContainText("لجنة رقم 22");
 
+  await page.locator('#cmd-live-days [data-live-date="2026/12/29"]').click();
+  const grade12Lane = page.locator('#cmd-live-lanes [data-live-stage="grade12"]');
+  await expect(grade12Lane).toBeVisible();
+  await expect(grade12Lane.locator(".cmd-live-stage-name")).toContainText("ثاني عشر");
+  await expect(grade12Lane.locator("[data-live-slot]")).toHaveCount(1);
+  await expect(grade12Lane.locator("[data-live-slot]")).toContainText("اللغة العربية");
+  await expect(grade12Lane.locator("[data-live-slot]")).toContainText("1 لجنة");
+
+  const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
+  await grade12Lane.locator("[data-live-slot]").click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
+  await expect(page.locator("#cmd-live-slot-list")).toContainText("لجنة 22");
+  await expect(page.locator("#cmd-live-slot-list")).toContainText("اللغة العربية");
+  await expect(page.locator("#cmd-live-slot-list")).toContainText("مراقب الثاني عشر الأول");
+  await expect(page.locator("#cmd-live-slot-list")).toContainText("مراقب الثاني عشر الثاني");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeModal);
+});
 
 test("committees viewer hosts the daily timeline, displays only scheduled dates and preserves all exam data", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-12T06:00:00.000Z") }); // 10:00 in Muscat
