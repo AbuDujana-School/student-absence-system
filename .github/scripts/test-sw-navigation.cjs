@@ -106,7 +106,7 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261214-timeline-committee-count-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261214-standby-shortage-3';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261214-boot-responsive-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261214-no-print-gates-8';
@@ -117,7 +117,7 @@ async function navigate(path) {
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261214-fair-standby-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261214-science-directory-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
