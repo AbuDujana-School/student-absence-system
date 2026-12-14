@@ -903,17 +903,31 @@
     if (dates.includes(current)) select.value = current;
   }
   function openSharedCenter() {
-    // Opening is read-only. The same authenticated viewer condition used by
-    // the print gate allows access without granting save or edit capabilities.
-    if (typeof state === 'undefined' || !state ||
-        ((typeof examCloudAccess === 'undefined' || !examCloudAccess) && !isAuthenticatedViewer()) ||
-        document.body.classList.contains('exam-booting') ||
-        document.body.classList.contains('exam-access-denied')) {
+    // Opening is read-only. Keep the authorization decision explicit so the
+    // viewer regression can distinguish a denied gate from a missed click.
+    var stateReady = typeof state !== 'undefined' && !!state;
+    var hasAccessRecord = typeof examCloudAccess !== 'undefined' && !!examCloudAccess;
+    var authenticatedViewer = isAuthenticatedViewer();
+    var booting = document.body.classList.contains('exam-booting');
+    var denied = document.body.classList.contains('exam-access-denied');
+    var modal = document.getElementById('modal-print-center');
+    var gatePassed = stateReady && (hasAccessRecord || authenticatedViewer) && !booting && !denied;
+    root.__examPrintCenterViewerDebug = {
+      stateReady:stateReady, hasAccessRecord:hasAccessRecord,
+      authenticatedViewer:authenticatedViewer, booting:booting, denied:denied,
+      modalFound:!!modal, modalParentIsBody:!!modal && modal.parentElement === document.body,
+      gatePassed:gatePassed, opened:false
+    };
+    if (!gatePassed) {
+      root.__examPrintCenterViewerDebug.blockReason = !stateReady ? 'state-not-ready' :
+        (!hasAccessRecord && !authenticatedViewer ? 'no-view-access' :
+          (booting ? 'booting' : (denied ? 'access-denied' : 'unknown')));
       notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
       return;
     }
     refreshDateOptions();
-    document.getElementById('modal-print-center')?.classList.remove('hidden');
+    if (modal) modal.classList.remove('hidden');
+    root.__examPrintCenterViewerDebug.opened = !!modal && !modal.classList.contains('hidden');
   }
   function injectCenter() {
     var modal = document.getElementById('modal-print-center');
@@ -967,13 +981,18 @@
     refreshDateOptions();
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
     // The print action is read-only and remains available to authenticated view-only users.
-    document.addEventListener('click',function (event) {
-      var viewerButton = event.target && event.target.closest
-        ? event.target.closest('#exam-viewer-print-center-button') : null;
+    // Capture at window level before viewer header listeners can stop bubbling.
+    root.addEventListener('click',function (event) {
+      var target = event.target && event.target.nodeType === 1
+        ? event.target : (event.target && event.target.parentElement);
+      var viewerButton = target && target.closest
+        ? target.closest('#exam-viewer-print-center-button') : null;
       if (!viewerButton) return;
       event.preventDefault();
+      root.__examPrintCenterViewerDebug = root.__examPrintCenterViewerDebug || {};
+      root.__examPrintCenterViewerDebug.clickCaptured = true;
       openSharedCenter();
-    });
+    },true);
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
       root.setTimeout(refreshDateOptions,0);
     });
