@@ -234,7 +234,7 @@ assert.ok(html.includes("'المهارات الحياتية': ['activities-life-
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
 assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && directoryReader.includes('onupgradeneeded') && directoryReader.includes('req.transaction?.abort()'), 'School directory import must abort a version-upgrade race and never create or upgrade the school database');
-assert.ok(directoryReader.includes("classifySchoolDepartment(category+' '+name)"), 'Test accounts must be excluded by both account name and category');
+assert.ok(directoryReader.includes("classifySchoolDepartment([subjectHint,category,name].filter(Boolean).join(' '))") && directoryReader.includes("getTeacherDirectorySubjectClassification(subjectHint)"), 'School import must honor explicit subject hints before broad category and account-name classification');
 assert.ok(html.includes('id="btn-import-school-teachers"'), 'The explicit read-only school directory import action must exist');
 assert.ok(html.includes('data-row-name='), 'Imported teacher names must be editable inside the exam control');
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
