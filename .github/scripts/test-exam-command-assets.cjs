@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+// Keep the standalone asset-version expectations aligned with exam-command.html.
+
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
