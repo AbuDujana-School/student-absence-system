@@ -3336,9 +3336,7 @@
         };
         const isGrade12Committee = isGrade12CommitteeRecord(c);
         const stageEligible = t => isGrade12Committee
-          ? (teacherServesReleaseStage(t, 'grade12') ||
-              (!isGrade12OnlyTeacher(t) &&
-                ['grade9','grade10','grade11'].some(stageId => teacherServesReleaseStage(t, stageId))))
+          ? teacherServesReleaseStage(t, 'grade12')
           : teacherServesReleaseStage(t, c.stageId || c.grade) &&
               !isCoreTeacherUnavailableOnDate(t, c.date);
         const cand = pool.filter(t =>
