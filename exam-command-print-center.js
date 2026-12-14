@@ -923,8 +923,10 @@
     var booting = document.body.classList.contains('exam-booting');
     var denied = document.body.classList.contains('exam-access-denied');
     var modal = document.getElementById('modal-print-center');
+    var clickCaptured = !!(root.__examPrintCenterViewerDebug && root.__examPrintCenterViewerDebug.clickCaptured);
     var gatePassed = stateReady && (hasAccessRecord || authenticatedViewer) && !booting && !denied;
     root.__examPrintCenterViewerDebug = {
+      clickCaptured:clickCaptured,
       stateReady:stateReady, hasAccessRecord:hasAccessRecord,
       authenticatedViewer:authenticatedViewer, booting:booting, denied:denied,
       modalFound:!!modal, modalParentIsBody:!!modal && modal.parentElement === document.body,
