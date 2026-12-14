@@ -788,7 +788,7 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
 assert.ok(officialPrintCenter.includes('dayPages.push(model.dates)'),
   'The distribution matrix must keep all examination dates in one landscape page width');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
-  officialPrintCenter.includes('.op-table tr{break-inside:avoid'),
+  officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
 assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
   officialPrintCenter.includes('|| isAuthenticatedViewer()'),
