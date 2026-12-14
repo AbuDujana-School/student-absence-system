@@ -7973,7 +7973,7 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
   ));
   expect(cacheDuringFlight).toBeTruthy();
   expect(cacheDuringFlight.payload.gradingReleaseDecisions[mathKey]).toEqual({
-    status: "release", date: "2026/12/21"
+    status: "release", date: "2026/12/24"
   });
   expect(cacheDuringFlight.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
@@ -7990,7 +7990,7 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
   const writes = calls.filter(call => call.action === "save_state");
   expect(writes.map(call => call.expected_revision)).toEqual([4, 5]);
   expect(writes[1].payload.gradingReleaseDecisions[mathKey]).toEqual({
-    status: "release", date: "2026/12/21"
+    status: "release", date: "2026/12/24"
   });
   expect(writes[1].payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
 
@@ -8001,7 +8001,7 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
   expect(durableCache).toBeTruthy();
   expect(durableCache.baseRevision).toBe(6);
   expect(durableCache.payload.gradingReleaseDecisions[mathKey]).toEqual({
-    status: "release", date: "2026/12/21"
+    status: "release", date: "2026/12/24"
   });
   expect(durableCache.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
 });
