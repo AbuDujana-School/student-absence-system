@@ -440,7 +440,7 @@ function buildMonitorWhatsAppMessage(dates, committees) {
   const plan = state.pendingDistributionProposal?.standbyPlan || state.coreStandbyPlan || state.standbyPlan || {};
   const formatDate = value => {
     const parts = normalizePrintDate(value).split('/');
-    return parts.length === 3 ? parts[2] + '\\\\' + parts[1] + '\\\\' + parts[0] : String(value || '');
+    return parts.length === 3 ? parts[2] + '\\' + parts[1] + '\\' + parts[0] : String(value || '');
   };
   dates.forEach(date => {
     const dateRows = committees.filter(committee => normalizePrintDate(committee.date) === date);
