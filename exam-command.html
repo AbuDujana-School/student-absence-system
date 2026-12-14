@@ -1291,6 +1291,7 @@
       g11CommitteeSubjects: defaultG11CommitteeSubjects(),
       openChecklistId: null,
       teachers: makeSampleTeachers(0, 0),
+      teacherDirectorySubjectOverrides: {},
       isDemoMode: false,
       selectedTeacherIds: new Set(),
       assignments: null,
@@ -1354,6 +1355,7 @@
           g11ClassSettings: state.g11ClassSettings,
           standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
+          teacherDirectorySubjectOverrides: state.teacherDirectorySubjectOverrides,
           enableGradingRelease: state.enableGradingRelease,
           gradingReleasePolicy: state.gradingReleasePolicy,
           gradingReleaseDecisions: state.gradingReleaseDecisions,
@@ -1413,6 +1415,14 @@
         const validTeacherRecords = [...parsed.teachers.omani, ...parsed.teachers.expat]
           .every(teacher => teacher && typeof teacher === 'object' && !Array.isArray(teacher));
         if (!validTeacherRecords) return false;
+        const validTeacherDirectorySubjectOverrides = parsed.teacherDirectorySubjectOverrides == null ||
+          (typeof parsed.teacherDirectorySubjectOverrides === 'object' &&
+            !Array.isArray(parsed.teacherDirectorySubjectOverrides) &&
+            Object.keys(parsed.teacherDirectorySubjectOverrides).length <= 3000 &&
+            Object.entries(parsed.teacherDirectorySubjectOverrides).every(([nameKey, subject]) =>
+              typeof nameKey === 'string' && nameKey.trim().length > 0 && nameKey.length <= 200 &&
+              typeof subject === 'string' && subject.trim().length > 0 && subject.length <= 120));
+        if (!validTeacherDirectorySubjectOverrides) return false;
         const importedTeachers = {
           omani: parsed.teachers.omani.map(teacher => ({
             ...teacher,
@@ -1508,6 +1518,18 @@
         ExamConfig.replaceSchedule(state.examSchedule);
 
         state.teachers = importedTeachers;
+        const teacherSubjectOverrides = parsed.teacherDirectorySubjectOverrides &&
+          typeof parsed.teacherDirectorySubjectOverrides === 'object' && !Array.isArray(parsed.teacherDirectorySubjectOverrides)
+          ? { ...parsed.teacherDirectorySubjectOverrides }
+          : {};
+        // One-time compatibility repair: promote already-saved specific subjects into
+        // durable overrides even when their old directory group is stale.
+        [...importedTeachers.omani, ...importedTeachers.expat].forEach(teacher => {
+          const key = normalizeTeacherDirectoryName(teacher.name);
+          const explicit = getTeacherDirectorySubjectClassification(teacher.subject);
+          if (key && explicit && !teacherSubjectOverrides[key]) teacherSubjectOverrides[key] = explicit.subject;
+        });
+        state.teacherDirectorySubjectOverrides = teacherSubjectOverrides;
         if (parsed.g11Selection) {
           const migrated = {};
           Object.entries(parsed.g11Selection).forEach(([k, arr]) => {
@@ -2169,6 +2191,27 @@
       return saved === true;
     }
 
+    function rememberTeacherDirectorySubjectOverride(teacher, clearWhenUnclassified = false) {
+      if (!state.teacherDirectorySubjectOverrides || typeof state.teacherDirectorySubjectOverrides !== 'object') {
+        state.teacherDirectorySubjectOverrides = {};
+      }
+      const nameKey = normalizeTeacherDirectoryName(teacher?.name);
+      if (!nameKey) return;
+      const explicit = getTeacherDirectorySubjectClassification(teacher?.subject);
+      if (explicit) state.teacherDirectorySubjectOverrides[nameKey] = explicit.subject;
+      else if (clearWhenUnclassified) delete state.teacherDirectorySubjectOverrides[nameKey];
+    }
+
+    function moveTeacherDirectorySubjectOverride(previousName, nextName) {
+      const previousKey = normalizeTeacherDirectoryName(previousName);
+      const nextKey = normalizeTeacherDirectoryName(nextName);
+      if (!previousKey || !nextKey || previousKey === nextKey) return;
+      const savedSubject = state.teacherDirectorySubjectOverrides?.[previousKey];
+      if (!savedSubject) return;
+      delete state.teacherDirectorySubjectOverrides[previousKey];
+      if (!state.teacherDirectorySubjectOverrides[nextKey]) state.teacherDirectorySubjectOverrides[nextKey] = savedSubject;
+    }
+
     function setTeacherDirectorySaveStatus(message, tone = 'neutral') {
       const status = document.getElementById('teacher-directory-save-status');
       if (!status) return;
@@ -2289,6 +2332,9 @@
               changed = true;
             }
           });
+          const explicitSubject = getTeacherDirectorySubjectClassification(spec.subject);
+          if (explicitSubject) state.teacherDirectorySubjectOverrides[nameKey] = explicitSubject.subject;
+          else delete state.teacherDirectorySubjectOverrides[nameKey];
           if (teacher.sourceCategory == null) {
             teacher.sourceCategory = 'قائمة معتمدة من مدير النظام';
             changed = true;
@@ -2307,6 +2353,9 @@
         let suffix = 2;
         while (usedIds.has(id)) id = baseId + '_' + suffix++;
         usedIds.add(id);
+        const explicitSubject = getTeacherDirectorySubjectClassification(spec.subject);
+        if (explicitSubject) state.teacherDirectorySubjectOverrides[nameKey] = explicitSubject.subject;
+        else delete state.teacherDirectorySubjectOverrides[nameKey];
         roster.push({
           id: id,
           name: spec.name,
@@ -2938,8 +2987,8 @@
       renderScheduleManager();
     }
 
-    async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
-    async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
+    async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),subjectHint=String(p.subject||p.specialty||p.specialization||p.teachingSubject||row?.subject||row?.specialty||row?.specialization||row?.teachingSubject||'').trim(),hintedDepartment=getTeacherDirectorySubjectClassification(subjectHint),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:(hintedDepartment||classifySchoolDepartment([subjectHint,category,name].filter(Boolean).join(' ')));return{name,category,subjectHint,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
+    async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const nameKey=normalizeTeacherDirectoryName(item.name),previous=oldByName.get(nameKey),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد',override=state.teacherDirectorySubjectOverrides?.[nameKey],preferredSubject=override||previous?.subject||item.subjectHint||'',preferredDepartment=getTeacherDirectorySubjectClassification(preferredSubject)||item.department,explicit=getTeacherDirectorySubjectClassification(preferredDepartment.subject);if(explicit)state.teacherDirectorySubjectOverrides[nameKey]=explicit.subject;return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:preferredDepartment.subject||'غير محدد (يراقب الكل)',directoryGroup:preferredDepartment.groupId||'unclassified',directoryGroupLabel:preferredDepartment.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:preferredDepartment.groupId==='unclassified'||preferredDepartment.groupId==='science-unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
     function renderAll() {
       renderDirtyState();
       const approvedRosterButton = document.getElementById('btn-apply-approved-teacher-roster');
@@ -3512,7 +3561,10 @@
           state.isDemoMode = false;
           state.lockedCommittees = {};
         }
-        items.forEach(t => (t.nat === 'وافد' ? state.teachers.expat : state.teachers.omani).push(t));
+        items.forEach(t => {
+          (t.nat === 'وافد' ? state.teachers.expat : state.teachers.omani).push(t);
+          rememberTeacherDirectorySubjectOverride(t);
+        });
         markDistributionDirty(`إضافة ${items.length} معلماً`);
         renderAll();
         showToast(`تمت إضافة ${items.length} معلماً بنجاح`, 'success');
@@ -3549,7 +3601,7 @@
       if (!requireExamManageAccess()) return;
       if (!state.selectedTeacherIds.size) { showToast('حدد معلماً واحداً على الأقل', 'warning'); return; }
       const subj = document.getElementById('bulk-assign-subject').value;
-      [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) { const group = classifySchoolDepartment(subj); t.subject = subj; t.directoryGroup = group.groupId || 'unclassified'; t.directoryGroupLabel = group.groupLabel || 'موظفون آخرون'; t.classificationNeedsReview = group.groupId === 'unclassified'; } });
+      [...state.teachers.omani, ...state.teachers.expat].forEach(t => { if (state.selectedTeacherIds.has(t.id)) { const group = classifySchoolDepartment(subj); t.subject = subj; t.directoryGroup = group.groupId || 'unclassified'; t.directoryGroupLabel = group.groupLabel || 'موظفون آخرون'; t.classificationNeedsReview = group.groupId === 'unclassified' || group.groupId === 'science-unclassified'; rememberTeacherDirectorySubjectOverride(t, true); } });
       const saved = markDistributionDirty(`تعديل تخصص ${state.selectedTeacherIds.size} معلم`);
       setTeacherDirectorySaveStatus(saved ? 'تم تسجيل تغيير التخصص محلياً. اضغط زر حفظ تغييرات المعلمين لتأكيده فوراً.' : 'تعذر حفظ التغيير محلياً؛ راجع حالة التخزين.', saved ? 'pending' : 'bad');
       renderTeachers();
@@ -3626,10 +3678,10 @@
       }
       const nameInput = e.target.closest('[data-row-name]');
       if (nameInput) {
-        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===nameInput.dataset.rowName),nextName=String(nameInput.value||'').trim();if(!nextName){nameInput.value=t?.name||'';showToast('لا يمكن ترك اسم المعلم فارغاً.','warning');return;}if(t&&nextName!==t.name){t.name=nextName;markDistributionDirty(`تعديل اسم ${nextName}`);renderTeachers();}return;}
+        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===nameInput.dataset.rowName),nextName=String(nameInput.value||'').trim();if(!nextName){nameInput.value=t?.name||'';showToast('لا يمكن ترك اسم المعلم فارغاً.','warning');return;}if(t&&nextName!==t.name){const previousName=t.name;t.name=nextName;moveTeacherDirectorySubjectOverride(previousName,nextName);rememberTeacherDirectorySubjectOverride(t);markDistributionDirty(`تعديل اسم ${nextName}`);renderTeachers();}return;}
       const subjSel = e.target.closest('[data-row-subj]');
       if (subjSel) {
-        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified';const saved=markDistributionDirty(`تغيير تخصص ${t.name}`);setTeacherDirectorySaveStatus(saved?'تم تسجيل تخصص '+t.name+' محلياً. اضغط زر حفظ تغييرات المعلمين لتأكيده فوراً.':'تعذر حفظ التخصص محلياً؛ راجع حالة التخزين.',saved?'pending':'bad');renderTeachers();} }
+        if (!requireExamManageAccess()) return; const t=[...state.teachers.omani,...state.teachers.expat].find(x=>x.id===subjSel.dataset.rowSubj);if(t){const group=classifySchoolDepartment(subjSel.value);t.subject=subjSel.value;t.directoryGroup=group.groupId||'unclassified';t.directoryGroupLabel=group.groupLabel||'موظفون آخرون';t.classificationNeedsReview=group.groupId==='unclassified'||group.groupId==='science-unclassified';rememberTeacherDirectorySubjectOverride(t,true);const saved=markDistributionDirty(`تغيير تخصص ${t.name}`);setTeacherDirectorySaveStatus(saved?'تم تسجيل تخصص '+t.name+' محلياً. اضغط زر حفظ تغييرات المعلمين لتأكيده فوراً.':'تعذر حفظ التخصص محلياً؛ راجع حالة التخزين.',saved?'pending':'bad');renderTeachers();} }
     });
 
     document.getElementById('btn-close-excuse').addEventListener('click', () => document.getElementById('modal-excuse').classList.add('hidden'));
