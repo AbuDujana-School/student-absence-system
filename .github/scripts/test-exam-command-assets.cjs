@@ -688,7 +688,7 @@ assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone=
 
 assert.match(allocation, /const dayCountCounts = countValues\(list\.map\(t => t\.daysSet\.size\)\)/,
   'Pass 3B must measure each teacher\'s number of distinct duty days');
-assert.ok(allocation.includes('nextDayCountSpread > Math.max(currentDayCountSpread, 1)'),
+assert.ok(allocation.includes('nextDayCountSpread > 1'),
   'Pass 3B may allow a one-day duty spread but must never exceed it');
 assert.match(allocation, /dayCountDelta = nextLowDayCount[\s\S]*?dayCountDelta \* 0\.15/,
   'Pass 3B must include distinct-day fairness in its local-search objective');
