@@ -946,6 +946,9 @@ test("one or two available reserve teachers are accepted with an explicit shorta
 });
 
 test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
+  // This scenario performs 16 distinct manual seat saves and verifies each cloud acknowledgement.
+  // Keep the test bounded, but allow time for all serialized persistence round-trips on CI.
+  test.setTimeout(90000);
   const teachers = Array.from({ length: 17 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
