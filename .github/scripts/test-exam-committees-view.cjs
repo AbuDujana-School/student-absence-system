@@ -228,8 +228,9 @@ assert.ok(html.includes("const subject=normalizeTeacherExamSubject(t.subject||'�
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية'"), 'Teacher department cards must group legacy life-skills records into the independent section');
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
 assert.ok(html.includes("'المهارات الحياتية': 'activities-life-skills'") &&
-  html.includes("groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']"),
-  'Life-skills grading release must remain a dedicated group, independent from other activities');
+  html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
+  html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
+  'Life-skills must map to a standalone release group and preserve its own subject/activity conflict restrictions');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
 assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && directoryReader.includes('onupgradeneeded') && directoryReader.includes('req.transaction?.abort()'), 'School directory import must abort a version-upgrade race and never create or upgrade the school database');
