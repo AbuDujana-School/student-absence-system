@@ -229,7 +229,12 @@
     else if (root.console && root.console.warn) root.console.warn(message);
   }
   function accessGate(kind) {
-    if (typeof state === 'undefined' || !state || typeof examCloudAccess === 'undefined' || !examCloudAccess) {
+    var authenticatedViewer = typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
+      EXAM_COMMITTEES_VIEWER_MODE === true && typeof state !== 'undefined' && !!state &&
+      !document.body.classList.contains('exam-booting') &&
+      !document.body.classList.contains('exam-access-denied');
+    if (typeof state === 'undefined' || !state ||
+        ((typeof examCloudAccess === 'undefined' || !examCloudAccess) && !authenticatedViewer)) {
       return { ok:false, message:'لم تكتمل مصادقة الكنترول. افتح قسم الاختبارات بعد تسجيل الدخول.' };
     }
     if (document.body.classList.contains('exam-booting') || document.body.classList.contains('exam-access-denied')) {
