@@ -665,7 +665,7 @@ function teacherServesReleaseStage(teacherObj, stageId) {
 // The returned offset is the number of working days after the exam; weekends are not counted.
 function getSchoolWorkingDayOffset(examDate, releaseDate) {
   const parse = value => {
-    const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
+    const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
     if (!match) return null;
     const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
     const stamp = Date.UTC(year, month - 1, day);
@@ -689,7 +689,7 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
 function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys) {
   const stage = String(stageId || '').trim();
   const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
-    .map(value => normalizeTeacherExamSubject(value).replace(/\\s+/g, ' ').trim())
+    .map(value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim())
     .filter(Boolean))];
   const noRelease = (reason) => ({ mode: 'fixed-none', reason });
   if (groupId === 'activities-arts') return noRelease('الفنون التشكيلية لا تُفرّغ للتصحيح');
