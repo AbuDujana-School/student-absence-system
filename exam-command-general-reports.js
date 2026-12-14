@@ -477,7 +477,7 @@
     ].join('');
   }
 
-  function validateExport(model, sourceState) {
+  function collectExportWarnings(model, sourceState) {
     var errors = [];
     var state = sourceState || {};
     if (state.isDemoMode === true) errors.push('البيانات الحالية في الوضع التجريبي؛ لا يمكن إصدار تقرير رسمي منها.');
@@ -605,9 +605,13 @@
       notify('تعذر قراءة بيانات التقرير: ' + error.message, 'error');
       return false;
     }
-    var errors = validateExport(model, state).concat(crossGrade12Conflicts(model));
-    if (errors.length) {
-      notify('أوقفنا إصدار التقرير حتى تُعالج البيانات التالية: ' + errors.slice(0, 3).join('؛ '), 'warning');
+    var warnings = collectExportWarnings(model, state).concat(crossGrade12Conflicts(model));
+    if (warnings.length) {
+      notify('تنبيه قبل إصدار التقرير: ' + warnings.slice(0, 3).join('؛ ') +
+        ' — سيُصدر التقرير بالبيانات المسجلة فعلياً فقط، دون إضافة مراقبين أو افتراض اكتمال النواقص.', 'warning');
+    }
+    if (!model.teachers.length && !model.committees.length) {
+      notify('لا توجد بيانات فعلية في دليل المعلمين أو اللجان لإنشاء هذا التقرير.', 'warning');
       return false;
     }
 
