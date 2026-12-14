@@ -1161,10 +1161,10 @@ const ConstraintValidator = {
     const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
       .some(ids => Array.isArray(ids) && ids.length > 0);
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
-    const mayOptimizeRecommendations = options.skipRecommendationOptimization !== true &&
-      Array.isArray(teacherRoster) && roster.length > 0 &&
-      source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
-      !hasManualStandbyPins && !hasManualCommitteeLocks;
+    // Release dates are an explicit General Admin decision. The engine may
+    // validate dates and expose the earliest permissible date as a blank/default
+    // aid, but it must never optimize or choose a delayed release date.
+    const mayOptimizeRecommendations = false;
 
     if (mayOptimizeRecommendations) {
       const manualRows = scheduleRows.filter(row => {
@@ -1376,8 +1376,8 @@ const ConstraintValidator = {
         row.recommendedReleaseOffset = 3;
         row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
         row.recommendationReason = options.skipRecommendationOptimization === true
-          ? 'الموعد الافتراضي بعد ثلاثة أيام عمل؛ أُجّل تحسين التغطية إلى ما بعد فتح قسم التفريغ.'
-          : 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+          ? 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ التاريخ للتهيئة فقط والاعتماد النهائي لمدير النظام.'
+          : 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ يختار مدير النظام تاريخ التفريغ النهائي يدوياً.';
       });
     }
 
