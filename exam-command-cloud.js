@@ -554,6 +554,7 @@ async function bootExamCloud() {
       document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
       document.getElementById('exam-viewer-root').style.display = 'block';
       document.getElementById('exam-viewer-root').removeAttribute('aria-hidden');
+      document.getElementById('exam-viewer-root').removeAttribute('inert');
       document.body.classList.remove('exam-booting', 'exam-access-denied');
       document.getElementById('exam-boot-overlay')?.classList.add('hidden');
       setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
@@ -574,6 +575,8 @@ async function bootExamCloud() {
       openScheduleManager();
     }
     document.body.classList.remove('exam-booting', 'exam-access-denied');
+    document.querySelector('body > header')?.removeAttribute('inert');
+    document.querySelector('body > main')?.removeAttribute('inert');
     document.getElementById('exam-viewer-root')?.removeAttribute('aria-hidden');
     document.getElementById('exam-boot-overlay')?.classList.add('hidden');
     setExamCloudStatus('متصل', 'good');
