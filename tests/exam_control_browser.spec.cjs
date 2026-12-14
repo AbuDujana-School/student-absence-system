@@ -4571,6 +4571,29 @@ test("Grade 12 auto assignment prioritizes the highest actual core duty count be
   await page.locator('[data-open-committee="' + uid + '"]').click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator("#btn-comm-auto").click();
+  await page.waitForTimeout(250);
+  const grade12AutoDiagnostic = await page.evaluate(() => {
+    const item = state.assignments.find(entry => entry.uid === "grade12-paid-priority_c22");
+    return {
+      assignment: item ? {
+        inv1Id:item.inv1Id || item.inv1?.id || null,
+        inv2Id:item.inv2Id || item.inv2?.id || null
+      } : null,
+      toast: document.getElementById("toast-container")?.innerText || "",
+      teacherStats: (state.teacherStats || []).map(teacher => ({
+        id:teacher.id, nat:teacher.nat, slotCount:(teacher.slots || []).length,
+        coreDutyCount:(teacher.slots || []).filter(slot => slot.stageId !== "grade12").length,
+        hours:teacher.hours
+      }))
+    };
+  });
+  const savedGrade12 = calls.filter(call =>
+    call.action === "save_state" && call.payload?.assignments
+  ).at(-1)?.payload?.assignments?.find(item => item.uid === "grade12-paid-priority_c22") || null;
+  console.log("[GRADE12_AUTO_DIAGNOSTIC]", JSON.stringify({
+    ...grade12AutoDiagnostic,
+    savedAssignment:savedGrade12 ? {inv1Id:savedGrade12.inv1Id,inv2Id:savedGrade12.inv2Id} : null
+  }));
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
