@@ -68,7 +68,10 @@ function writeExamLocalCache(payload, baseRevision = examCloudRevision) {
       savedAt: new Date().toISOString(),
       payload
     }));
-  } catch (error) {}
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
 
 function canonicalExamJson(value) {
@@ -274,6 +277,8 @@ async function examControlRequest(action, extra = {}) {
     throw error;
   }
   let response;
+  const controller = new AbortController();
+  const requestTimeout = setTimeout(() => controller.abort(), 20000);
   try {
     response = await fetch(EXAM_CONTROL_API, {
       method: 'POST',
@@ -283,12 +288,19 @@ async function examControlRequest(action, extra = {}) {
         Authorization: `Bearer ${token}`
       },
       body: JSON.stringify({ action, ...extra }),
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: controller.signal
     });
   } catch (networkError) {
-    const error = new Error('تعذر الاتصال بخدمة كنترول الاختبارات. تحقق من الإنترنت؛ لم يتم اعتماد أي تغيير.');
+    const timedOut = networkError?.name === 'AbortError';
+    const error = new Error(timedOut
+      ? 'انتهت مهلة الاتصال بخدمة كنترول الاختبارات بعد 20 ثانية. بقيت التغييرات محلياً؛ تحقق من الاتصال ثم أعد المحاولة.'
+      : 'تعذر الاتصال بخدمة كنترول الاختبارات. تحقق من الإنترنت؛ لم يتم اعتماد أي تغيير.');
     error.status = 0;
+    error.code = timedOut ? 'EXAM_CLOUD_TIMEOUT' : 'EXAM_CLOUD_NETWORK';
     throw error;
+  } finally {
+    clearTimeout(requestTimeout);
   }
   let data = {};
   try { data = await response.json(); } catch (error) {}
