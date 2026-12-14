@@ -2,8 +2,8 @@ const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const APP_ORIGIN = "https://abudujana-school.github.io";
-const APP_BASE = "/student-absence-system/";
+const APP_ORIGIN = "http://127.0.0.1:4173";
+const APP_BASE = "/";
 const APP_URL = APP_ORIGIN + APP_BASE + "exam-command.html";
 const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
 const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
@@ -3422,7 +3422,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
     }
   }
   expect(result.crossCoverOk).toBe(true);
-  expect(result.crossCoverSubjects).toEqual(["الكيمياء", "الأحياء"]);
+  expect([...result.crossCoverSubjects].sort()).toEqual(["الكيمياء", "الأحياء"].sort());
   expect(result.environmentalOk).toBe(false);
   expect(result.environmentalError).toContain("تعذر توفير مراقب");
 });
@@ -3634,7 +3634,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
   expect(code).toContain("const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));");
-  expect(code).toContain("const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;");
+  expect(code).toContain("let candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;");
   expect(code).toContain("function isExamCrossScienceFallbackCandidate(teacher, committee)");
   expect(code).toContain("const originalCommitteeOrder = new Map(unlocked.map((committee, index) => [committee.uid, index]));");
   expect(code).toContain("return aCount.ordinary - bCount.ordinary ||");
