@@ -7915,16 +7915,17 @@ test("legacy inclusive release dates are shown as manual corrections without aut
   await page.locator("#nav-exam-grading-release").click();
   const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
   const dateInput = row.locator("[data-edm-release-date]");
-  await expect(dateInput).toHaveValue(/2026-12-(27|28|29|30|31)/);
-  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
+  // The manager's previously saved calendar date remains valid even when
+  // it is earlier than the old three-workday threshold.
+  await expect(dateInput).toHaveValue("2026-12-24");
+  await expect(row).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 
   await row.locator("[data-edm-release-save]").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.date !== "2026/12/24" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.date >= "2026/12/27"
+    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/24"
   ), { timeout: 10000 }).toBe(true);
 });
 
@@ -8313,22 +8314,10 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     };
   });
   console.log("CURRENT_SCHOOL_RELEASE_AUDIT " + JSON.stringify(currentReleaseAudit));
-  expect(currentReleaseAudit.unresolved).toHaveLength(2);
-
-  // Hypothetical in-memory correction only: the current database snapshot is untouched.
-  await page.evaluate(() => {
-    const corrections = [
-      [JSON.stringify(["grade9", "g9_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
-      [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
-      [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/24"],
-      [JSON.stringify(["grade11", "g11_3", "الرياضة المدرسية", "activities-sports"]), "2026/12/27"]
-    ];
-    for (const [key, date] of corrections) {
-      const decision = state.gradingReleaseDecisions?.[key];
-      if (!decision || decision.status !== "release") throw new Error("Missing expected release decision: " + key);
-      state.gradingReleaseDecisions[key] = { ...decision, date };
-    }
-  });
+  // Every stored release date is a manager-selected calendar date. The
+  // former three-workday rule must not create unresolved or invalid rows.
+  expect(currentReleaseAudit.unresolved).toHaveLength(0);
+  expect(currentReleaseAudit.invalidRows).toHaveLength(0);
 
   const startedAt = Date.now();
   await page.locator("#btn-run-algo").click();
