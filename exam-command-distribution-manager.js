@@ -450,8 +450,8 @@
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
           !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
-        setStatus('تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'bad');
-        showToast('تعذر الاعتماد: اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار.', 'warning');
+        setStatus('يجب أن يأتي التفريغ بعد اكتمال 1–4 أيام عمل من الاختبار، ويكون في يوم عمل (الأحد إلى الخميس).', 'bad');
+        showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال يوم إلى أربعة أيام عمل من الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
