@@ -334,13 +334,19 @@
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
-        ? getSchoolWorkingDayDate(row.examDate, 3) : '';
+        ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\\//g, '-') : '';
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
-      const releaseDateInput = hasPendingDate ? String(pendingReleaseDateEdits.get(String(row.key)) || '') : storedDate;
+      const releaseDateInput = hasPendingDate
+        ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
+        : (row.status === 'invalid' && expectedReleaseDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
-      const statusText = hasPendingDate ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد' : (row.statusLabel || '');
+      const statusText = hasPendingDate
+        ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
+        : (row.status === 'invalid' && expectedReleaseDate
+          ? (row.statusLabel || 'التاريخ المحفوظ لا يطابق القاعدة') + ' — الموعد المقترح: ' + expectedReleaseDate.replace(/-/g, '/')
+          : (row.statusLabel || ''));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
