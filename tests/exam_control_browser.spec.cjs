@@ -3618,9 +3618,12 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
-  expect(code).toContain("const candidates = eligibleCandidates;");
-  expect(code).not.toContain("isExamCrossScienceFallbackCandidate");
-  expect(code).toContain("const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;");
+  expect(code).toContain("const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));");
+  expect(code).toContain("const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;");
+  expect(code).toContain("function isExamCrossScienceFallbackCandidate(teacher, committee)");
+  expect(code).toContain("const originalCommitteeOrder = new Map(unlocked.map((committee, index) => [committee.uid, index]));");
+  expect(code).toContain("return aCount.ordinary - bCount.ordinary ||");
+  expect(code).toContain("['العلوم', ownScienceSubject, 'العلوم البيئية']");
   expect(code).toContain("const stageDemandCounts = new Map();");
   expect(code).toContain("const stageShareA = stageCountA / stageDemand;");
   expect(code).toContain("const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>");
