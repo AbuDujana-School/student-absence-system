@@ -352,7 +352,7 @@
     setStatus('تم حفظ سياسة موارد الصف الثاني عشر.', 'warn');
   }
 
-  function saveGradingReleaseDecision(key, status, selectedDate) {
+  async function saveGradingReleaseDecision(key, status, selectedDate) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
       showToast('تحديد تفريغ المواد متاح لمدير النظام فقط.', 'warning');
       renderGradingReleaseControls();
@@ -363,9 +363,10 @@
       showToast('تعذر العثور على مادة الاختبار. حدّث الشاشة ثم أعد المحاولة.', 'error');
       return;
     }
+    let decision = null;
     if (status === 'release') {
       const date = String(selectedDate || '').trim().replace(/-/g, '/');
-      const validDate = /^\d{4}\/\d{2}\/\d{2}$/.test(date) &&
+      const validDate = /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) &&
         (() => {
           const [year, month, day] = date.split('/').map(Number);
           const parsed = new Date(Date.UTC(year, month - 1, day));
@@ -377,27 +378,48 @@
         showToast('اختر تاريخاً صحيحاً يأتي بعد تاريخ الاختبار.', 'warning');
         return;
       }
-      state.gradingReleaseDecisions = {
-        ...(state.gradingReleaseDecisions || {}),
-        [row.key]: { status: 'release', date }
-      };
+      decision = { status: 'release', date };
     } else if (status === 'none') {
-      state.gradingReleaseDecisions = {
-        ...(state.gradingReleaseDecisions || {}),
-        [row.key]: { status: 'none' }
-      };
+      decision = { status: 'none' };
     } else {
       return;
     }
-    recomputeDerivedState();
-    markDistributionDirty(status === 'release'
-      ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
-      : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+
+    saving = true;
     renderManager();
-    setStatus(status === 'release'
-      ? 'تم حفظ تاريخ التفريغ وتطبيقه على معلمي المادة في المرحلة المحددة فقط.'
-      : 'تم حفظ قرار عدم التفريغ لهذه المادة والمرحلة.', 'good');
-    showToast(status === 'release' ? 'حُفظ تاريخ التفريغ المحدد.' : 'حُفظ قرار «لا تفريغ».', 'success');
+    try {
+      state.gradingReleaseDecisions = {
+        ...(state.gradingReleaseDecisions || {}),
+        [row.key]: decision
+      };
+      recomputeDerivedState();
+      markDistributionDirty(status === 'release'
+        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
+        : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      renderManager();
+
+      const saved = await flushExamCloudSave();
+      if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        const message = status === 'release'
+          ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على جميع معلمي المادة في المرحلة المحددة فقط.'
+          : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
+        setStatus(message, 'good');
+        showToast('تم حفظ قرار التفريغ سحابياً.', 'success');
+      } else {
+        const message = examCloudConflict
+          ? 'احتُفظ بالقرار محلياً، لكن توجد نسخة سحابية أحدث. حدّث البيانات قبل أي تعديل آخر.'
+          : (saved?.error || 'احتُفظ بالقرار محلياً، لكن لم يصل تأكيد الحفظ السحابي. أعد المحاولة بعد مراجعة حالة المزامنة.');
+        setStatus(message, 'bad');
+        showToast(message, 'error');
+      }
+    } catch (error) {
+      const message = error?.message || 'تعذر تأكيد حفظ قرار التفريغ سحابياً.';
+      setStatus('احتُفظ بالقرار في النسخة المحلية للمراجعة، ولم يتأكد حفظه سحابياً: ' + message, 'bad');
+      showToast(message, 'error');
+    } finally {
+      saving = false;
+      renderManager();
+    }
   }
 
   function renderProposalNotice() {
